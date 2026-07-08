@@ -238,7 +238,6 @@ void bta_gattc_clcb_dealloc(tBTA_GATTC_CLCB* p_clcb) {
   p_clcb->p_srcb = NULL;
   p_clcb->request_during_discovery = 0;
   p_clcb->auto_update = 0;
-  p_clcb->disc_active = 0;
   p_clcb->in_use = 0;
   p_clcb->state = BTA_GATTC_CONN_ST;
   p_clcb->status = GATT_SUCCESS;

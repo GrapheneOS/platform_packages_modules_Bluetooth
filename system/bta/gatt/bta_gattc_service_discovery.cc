@@ -493,7 +493,7 @@ static void bta_gattc_read_ext_prop_desc_cmpl(tBTA_GATTC_SERV* p_srvc_cb,
   }
 
   tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_conn_id(p_srvc_cb->discovery_conn_id);
-  if (!p_clcb || !p_clcb->disc_active) {
+  if (!p_clcb || !p_srvc_cb->discovery_in_progress) {
     log::verbose("not active in discover state");
     return;
   }
@@ -557,9 +557,8 @@ void bta_gattc_reset_discover_st(tBTA_GATTC_SERV* p_srcb, tGATT_STATUS status) {
 void bta_gattc_disc_close(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   log::verbose("Discovery cancel conn_id=0x{:x}", p_clcb->bta_conn_id);
 
-  if (p_clcb->disc_active ||
-      (p_clcb->request_during_discovery == BTA_GATTC_DISCOVER_REQ_READ_DB_HASH ||
-       p_clcb->request_during_discovery == BTA_GATTC_DISCOVER_REQ_READ_DB_HASH_FOR_SVC_CHG)) {
+  if (p_clcb->p_srcb->discovery_in_progress &&
+      p_clcb->bta_conn_id == p_clcb->p_srcb->discovery_conn_id) {
     bta_gattc_reset_discover_st(p_clcb->p_srcb, GATT_ERROR);
   } else {
     bta_gattc_set_state(p_clcb, BTA_GATTC_CONN_ST);
@@ -617,10 +616,6 @@ static void bta_gattc_start_discover_internal(tBTA_GATTC_SERV* p_srcb) {
   if (status != GATT_SUCCESS) {
     log::error("discovery on server failed");
     bta_gattc_reset_discover_st(p_srcb, status);
-  } else {
-    tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_conn_id(p_srcb->discovery_conn_id);
-    if (!p_clcb) return;
-    p_clcb->disc_active = true;
   }
 }
 
@@ -744,7 +739,6 @@ void bta_gattc_disc_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA /* data */) {
             p_srcb->server_bda, false);
   }
   p_srcb->discovery_in_progress = false;
-  p_clcb->disc_active = false;
 
   if (p_clcb->status != GATT_SUCCESS) {
     /* clean up cache */

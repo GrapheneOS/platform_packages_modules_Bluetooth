@@ -222,7 +222,6 @@ typedef struct {
 #define BTA_GATTC_REQ_WAITING 0x10
 
   uint8_t auto_update; /* auto update is waiting */
-  bool disc_active;
   bool in_use;
   tBTA_GATTC_STATE state;
   tGATT_STATUS status;
