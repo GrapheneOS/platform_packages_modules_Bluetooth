@@ -46,7 +46,8 @@
     { "name": "net_test_stack_rnr" },
     { "name": "net_test_stack_sdp" },
     { "name": "net_test_stack_smp" },
-    { "name": "net_test_types" }
+    { "name": "net_test_types" },
+    { "name": "libbluetooth_storage_test" }
   ],
   "presubmit": [
     { "name": "bluetooth_le_audio_client_test" },
@@ -93,7 +94,8 @@
     { "name": "net_test_stack_rnr" },
     { "name": "net_test_stack_sdp" },
     { "name": "net_test_stack_smp" },
-    { "name": "net_test_types" }
+    { "name": "net_test_types" },
+    { "name": "libbluetooth_storage_test" }
   ],
   "hwasan-presubmit": [
     { "name": "avrc-fuzzer-validation-test" },
@@ -123,6 +125,7 @@
     { "name": "net_test_stack_smp" },
     { "name": "net_test_types" },
     { "name": "sdp-fuzzer-validation-test" },
-    { "name": "smp-fuzzer-validation-test" }
+    { "name": "smp-fuzzer-validation-test" },
+    { "name": "libbluetooth_storage_test" }
   ]
 }
