@@ -1104,7 +1104,11 @@ class HFPProxy(ProfileProxy):
         (IUT).
         """
 
-        self.hfp.AnswerCall()
+        def answer_call() -> None:
+            time.sleep(2)
+            self.hfp.AnswerCall()
+
+        threading.Thread(target=answer_call, daemon=True).start()
 
         return "OK"
 
