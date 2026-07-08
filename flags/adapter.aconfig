@@ -47,16 +47,6 @@ flag {
 }
 
 flag {
-    name : "send_class_change_intent_for_bonded_devices_only"
-    namespace: "bluetooth"
-    description: "Send the ACTION_CLASS_CHANGED intent only for bonded devices only"
-    bug: "479480553"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "wakeup_allow_list_for_tablet"
     namespace: "bluetooth"
     description: "Allow devices which match vid/pid to wake up tablet from screen off sleep."

@@ -1356,8 +1356,7 @@ public class RemoteDevices {
                             break;
                         }
                         deviceProperties.setBluetoothClass(newCod);
-                        if (Flags.sendClassChangeIntentForBondedDevicesOnly()
-                                && deviceProperties.getBondState() != BluetoothDevice.BOND_BONDED) {
+                        if (deviceProperties.getBondState() != BluetoothDevice.BOND_BONDED) {
                             break;
                         }
                         Intent intent =
