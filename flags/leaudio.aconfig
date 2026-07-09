@@ -122,6 +122,16 @@ flag {
 }
 
 flag {
+    name: "leaudio_fix_cis_handle_assign_on_cig_reuse"
+    namespace: "bluetooth"
+    description: "Assign CIS connection handles to ASEs when reusing a CREATED CIG"
+    bug: "532836228"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "leaudio_fix_stop_stream_race"
     namespace: "bluetooth"
     description: "Fix race when resume is called just after stream release"
