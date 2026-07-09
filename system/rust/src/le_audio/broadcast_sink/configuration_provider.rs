@@ -73,18 +73,20 @@ impl BroadcastConfigurationProvider {
         // Determine channel count per BIS: BIS-level overrides Subgroup-level.
         // Note: According to BAP specs, Audio_Channel_Allocation is typically defined at
         // BASE Level 3 (BIS level) to specify the location of each individual BIS.
-        let channel_count = if let Some(bis) = subgroup.bis_configs.first() {
-            bis.codec_specific_config
-                .audio_channel_allocation
-                .or(params.audio_channel_allocation)
-                .map(|location| location.bits().count_ones() as u8)
-                .unwrap_or(1)
-        } else {
-            params
-                .audio_channel_allocation
-                .map(|location| location.bits().count_ones() as u8)
-                .unwrap_or(1)
-        };
+        let allocation = subgroup
+            .bis_configs
+            .first()
+            .and_then(|bis| bis.codec_specific_config.audio_channel_allocation)
+            .or(params.audio_channel_allocation);
+
+        let channel_count = allocation
+            .map(|location| {
+                let count = location.bits().count_ones() as u8;
+                // If no bits are set (count == 0), the allocation is MONO_AUDIO (0x00000000),
+                // which represents 1 channel.
+                if count == 0 { 1 } else { count }
+            })
+            .unwrap_or(1);
 
         if params.sampling_frequency != Some(config.sampling_frequency) {
             log::debug!(
@@ -326,5 +328,52 @@ mod test {
         let result = provider.select_config(&subgroup);
 
         expect_that!(result, none());
+    }
+
+    fn make_subgroup_for_config(
+        config: &BroadcastConfiguration,
+    ) -> lea_types::BroadcastAudioSourceEndpointSubgroup {
+        let mut params = Vec::new();
+        params.extend(make_ltv(
+            lea_types::CodecSpecificLtvType::SamplingFrequency as u8,
+            vec![config.sampling_frequency as u8],
+        ));
+        params.extend(make_ltv(
+            lea_types::CodecSpecificLtvType::FrameDuration as u8,
+            vec![config.frame_duration as u8],
+        ));
+        params.extend(make_ltv(
+            lea_types::CodecSpecificLtvType::OctetsPerCodecFrame as u8,
+            config.octets_per_frame.to_le_bytes().to_vec(),
+        ));
+        // audio_channel_allocation = MONO_AUDIO (0)
+        params.extend(make_ltv(
+            lea_types::CodecSpecificLtvType::AudioChannelAllocation as u8,
+            (0u32).to_le_bytes().to_vec(),
+        ));
+
+        lea_types::BroadcastAudioSourceEndpointSubgroup {
+            codec_id: lea_types::LE_AUDIO_CODEC_ID_LC3,
+            codec_specific_config: lea_types::CodecSpecificConfiguration::decode(&params).unwrap(),
+            metadata: lea_types::Metadata::default(),
+            bis_configs: (1..=config.num_bis)
+                .map(|index| lea_types::BroadcastAudioSourceEndpointBis {
+                    bis_index: index,
+                    codec_specific_config: lea_types::CodecSpecificConfiguration::default(),
+                })
+                .collect(),
+        }
+    }
+
+    #[googletest::test]
+    fn select_config_matches_all_supported_configurations() {
+        // Verify that select_config successfully matches and returns the correct configuration
+        // for every supported static configuration in the priority list.
+        let provider = BroadcastConfigurationProvider::new();
+        for expected_config in &provider.priority_list {
+            let subgroup = make_subgroup_for_config(expected_config);
+            let matched_config = provider.select_config(&subgroup);
+            expect_that!(matched_config, some(eq(expected_config)));
+        }
     }
 }
