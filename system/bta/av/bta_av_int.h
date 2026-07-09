@@ -575,6 +575,13 @@ public:
    */
   bool IsAssigned() const { return !peer_address_.IsEmpty(); }
 
+  /**
+   * Get the local TSEP role.
+   *
+   * @return the local TSEP role (Source or Sink)
+   */
+  tAVDT_TSEP LocalTsep() const { return seps[sep_idx].tsep; }
+
 private:
   RawAddress peer_address_;  // Peer address
   uint16_t avdtp_version_;   // The AVDTP version of the peer device
