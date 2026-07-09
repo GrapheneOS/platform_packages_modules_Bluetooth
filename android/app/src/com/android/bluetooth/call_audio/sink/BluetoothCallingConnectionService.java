@@ -521,8 +521,26 @@ public class BluetoothCallingConnectionService extends ConnectionService {
 
     @Override
     public void onConference(Connection conn1, Connection conn2) {
-        BluetoothConnection btConn1 = (BluetoothConnection) conn1;
-        BluetoothConnection btConn2 = (BluetoothConnection) conn2;
+        if (!(conn1 instanceof BluetoothConnection btConn1)) {
+            Log.w(
+                    TAG,
+                    "onConference("
+                            + ("connection1=" + conn1)
+                            + (", connection2=" + conn2)
+                            + ("): Connection 1 is not a BluetoothConnection"));
+            return;
+        }
+
+        if (!(conn2 instanceof BluetoothConnection btConn2)) {
+            Log.w(
+                    TAG,
+                    "onConference("
+                            + ("connection1=" + conn1)
+                            + (", connection2=" + conn2)
+                            + ("): Connection 2 is not a BluetoothConnection"));
+            return;
+        }
+
         BluetoothDevice bd1 = btConn1.getDevice();
         BluetoothDevice bd2 = btConn2.getDevice();
 
@@ -574,7 +592,15 @@ public class BluetoothCallingConnectionService extends ConnectionService {
         // Note: the 150ms time is arbitrary.
         mHandler.postDelayed(
                 () -> {
-                    BluetoothConnection btConnection = (BluetoothConnection) connection;
+                    if (!(connection instanceof BluetoothConnection btConnection)) {
+                        Log.w(
+                                TAG,
+                                "onConnectionAdded("
+                                        + ("connection=" + connection)
+                                        + ("): Connection is not a BluetoothConnection"));
+                        return;
+                    }
+
                     BluetoothDevice device = btConnection.getDevice();
                     BluetoothCallingDevice callingDevice = getCallingDevice(device);
                     if (callingDevice == null) {

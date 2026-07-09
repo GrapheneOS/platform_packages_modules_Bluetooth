@@ -1096,6 +1096,26 @@ public class BluetoothCallingConnectionServiceTest {
         verify(mockCallingDevice).onConference(connection1, connection2);
     }
 
+    @Test
+    public void onConference_nonBluetoothConnection1_doesNotCallDevice() {
+        createService();
+        Connection connection1 = mock(Connection.class);
+        BluetoothConnection connection2 = mock(BluetoothConnection.class);
+        mConnectionService.onConference(connection1, connection2);
+        verify(mHeadsetClientService, never()).conference(any(), any(), any());
+        verify(mCallAudioServer, never()).conference(any(), any(), any());
+    }
+
+    @Test
+    public void onConference_nonBluetoothConnection2_doesNotCallDevice() {
+        createService();
+        BluetoothConnection connection1 = mock(BluetoothConnection.class);
+        Connection connection2 = mock(Connection.class);
+        mConnectionService.onConference(connection1, connection2);
+        verify(mHeadsetClientService, never()).conference(any(), any(), any());
+        verify(mCallAudioServer, never()).conference(any(), any(), any());
+    }
+
     // onConnectionAdded
 
     @Test
@@ -1209,6 +1229,24 @@ public class BluetoothCallingConnectionServiceTest {
         assertThat(connection.isAssociated()).isFalse();
         assertThat(mConnectionService.getCallingDevice(mDevice)).isNull();
         assertThat(mConnectionService.getAllConferences().size()).isEqualTo(0);
+    }
+
+    @Test
+    public void onConnectionAdded_nonBluetoothConnection_doesNotCrash() {
+        createService();
+
+        // Add non-Bluetooth connection
+        Connection connection = mock(Connection.class);
+        mConnectionService.onConnectionAdded(connection);
+
+        // Advance time and dispatch messages
+        mTestLooper.moveTimeForward(200);
+        mTestLooper.dispatchAll();
+
+        // The request should be dropped. There should be no cast to BluetoothConnection, which
+        // would ultimately cause a class cast exception. There's unfortunately nothing to verify
+        // here besides the fact that we don't crash, as no external state is changed and the
+        // function in question doesn't have a return value.
     }
 
     // ---------------------------------------------------------------------------------------------
