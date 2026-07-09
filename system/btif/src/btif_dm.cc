@@ -35,6 +35,7 @@
 #include <bluetooth/metrics/bluetooth_event.h>
 #include <bluetooth/metrics/metric_id_api.h>
 #include <bluetooth/metrics/os_metrics.h>
+#include <bluetooth/sdk_level.h>
 #include <bluetooth/storage/btif_config.h>
 #include <bluetooth/storage/config_keys.h>
 #include <bluetooth/sysprop.h>
@@ -329,7 +330,7 @@ static bool is_pairing() {
 }
 
 static bool is_repairing(const RawAddress& bd_addr) {
-  if (!is_autonomous_repairing_supported()) {
+  if (!os::sdk_level::IsAtLeastC()) {
     return false;
   }
 
@@ -3522,8 +3523,7 @@ void btif_dm_remove_bond(const RawAddress bd_addr) {
   log::verbose("bd_addr={}", bd_addr);
 
   // reset the bond lost status first
-  if (is_autonomous_repairing_supported() &&
-      !com_android_bluetooth_flags_reset_bond_loss_status()) {
+  if (os::sdk_level::IsAtLeastC() && !com_android_bluetooth_flags_reset_bond_loss_status()) {
     btm_reset_bond_loss_state(bd_addr);
   }
 

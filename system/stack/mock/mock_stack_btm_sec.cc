@@ -98,7 +98,6 @@ struct btm_sec_update_clock_offset btm_sec_update_clock_offset;
 struct btm_simple_pairing_complete btm_simple_pairing_complete;
 struct btm_is_bond_lost btm_is_bond_lost;
 struct btm_reset_bond_loss_state btm_reset_bond_loss_state;
-struct is_autonomous_repairing_supported is_autonomous_repairing_supported;
 struct btm_get_security_mode btm_get_security_mode;
 struct btm_sec_report_bond_loss btm_sec_report_bond_loss;
 struct btm_sec_hci_delete_stored_link_key btm_sec_hci_delete_stored_link_key;
@@ -135,7 +134,6 @@ tBTM_STATUS btm_sec_disconnect::return_value = tBTM_STATUS::BTM_SUCCESS;
 tBTM_STATUS btm_sec_l2cap_access_req::return_value = tBTM_STATUS::BTM_SUCCESS;
 tBTM_STATUS btm_sec_service_access_request::return_value = tBTM_STATUS::BTM_SUCCESS;
 bool btm_is_bond_lost::return_value = false;
-bool is_autonomous_repairing_supported::return_value = false;
 uint8_t btm_get_security_mode::return_value = 0;
 tBTM_STATUS btm_sec_report_bond_loss::return_value = tBTM_STATUS::BTM_SUCCESS;
 uint8_t btm_sec_get_min_enc_key_size::return_value = MIN_KEY_SIZE_DEFAULT;
@@ -408,11 +406,6 @@ void btm_reset_bond_loss_state(const RawAddress& bd_addr) {
   inc_func_call_count(__func__);
   test::mock::stack_btm_sec::btm_reset_bond_loss_state(bd_addr);
 }
-bool is_autonomous_repairing_supported() {
-  inc_func_call_count(__func__);
-  return test::mock::stack_btm_sec::is_autonomous_repairing_supported();
-}
-void set_autonomous_repairing_supported(bool) { inc_func_call_count(__func__); }
 uint8_t btm_get_security_mode() {
   inc_func_call_count(__func__);
   return test::mock::stack_btm_sec::btm_get_security_mode();
