@@ -245,6 +245,20 @@ class AutoOnTest {
     }
 
     @Test
+    fun apiIsSupported_whenNotSupported_isFalse() {
+        restoreSettings()
+
+        assertThat(autoOn.isSupported()).isFalse()
+    }
+
+    @Test
+    fun apiIsSupported_whenUserRestricted_isFalse() {
+        BluetoothRestrictionTest.disallowBluetooth()
+
+        assertThat(autoOn.isSupported()).isFalse()
+    }
+
+    @Test
     fun apiIsEnable_whenItWasNeverUsed_throwException() {
         restoreSettings()
 
