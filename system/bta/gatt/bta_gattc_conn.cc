@@ -77,6 +77,10 @@ void BTA_GATTC_Open(AppId app_id, const RawAddress& remote_bda, tBLE_ADDR_TYPE a
                     tBTM_BLE_CONN_TYPE connection_type, tBT_TRANSPORT transport,
                     bool prefer_relax_mode, bool auto_mtu_enabled, int8_t path_loss_threshold,
                     int8_t rssi_threshold) {
+  log::info("app_id={} addr_type={} connection_type={} transport={} prefer_relax_mode={} auto_mtu_enabled={} path_loss_threshold={} rssi_threshold={} remote_bda={}",
+            app_id, static_cast<int>(addr_type), static_cast<int>(connection_type),
+            static_cast<int>(transport), prefer_relax_mode, auto_mtu_enabled,
+            path_loss_threshold, rssi_threshold, remote_bda);
   do_in_main_thread(base::Bind(&bta_gattc_process_api_open, app_id, remote_bda, addr_type,
                                connection_type, transport, prefer_relax_mode, auto_mtu_enabled,
                                path_loss_threshold, rssi_threshold));
@@ -158,6 +162,7 @@ void bta_gattc_process_api_open(AppId app_id, const RawAddress& remote_bda,
 }
 
 void BTA_GATTC_CancelOpen(AppId app_id, const RawAddress& remote_bda, bool is_direct) {
+  log::info("app_id={} is_direct={} remote_bda={}", app_id, is_direct, remote_bda);
   do_in_main_thread(base::Bind(&bta_gattc_process_api_open_cancel, app_id, remote_bda, is_direct));
 }
 
@@ -320,6 +325,7 @@ void bta_gattc_conn(tBTA_GATTC_CLCB* p_clcb) {
 }
 
 void BTA_GATTC_Close(tCONN_ID conn_id) {
+  log::info("conn_id={}", conn_id);
   tBTA_GATTC_DATA data{.event = BTA_GATTC_API_CLOSE_EVT};
 
   bta_gatt_handle_msg(conn_id, std::move(data));

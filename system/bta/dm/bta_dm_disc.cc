@@ -591,6 +591,7 @@ static void bta_dm_gatt_disc_complete(tCONN_ID conn_id, tGATT_STATUS status) {
 /* This function close the GATT connection after delay timeout */
 static void bta_dm_close_gatt_conn(uint16_t conn_id) {
   if (conn_id != GATT_INVALID_CONN_ID) {
+    log::debug("BTA_GATTC_Close conn_id={}", conn_id);
     BTA_GATTC_Close(conn_id);
   }
 
