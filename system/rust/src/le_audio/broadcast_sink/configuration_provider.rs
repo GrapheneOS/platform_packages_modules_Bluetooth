@@ -50,6 +50,7 @@ impl BroadcastConfigurationProvider {
                 LC3_STEREO_24_2.clone(),
                 LC3_STEREO_16_2.clone(),
                 LC3_MONO_48_4.clone(),
+                LC3_MONO_24_2.clone(),
                 LC3_MONO_16_2.clone(),
             ],
         }
@@ -176,6 +177,16 @@ static LC3_MONO_48_4: Lazy<BroadcastConfiguration> = Lazy::new(|| BroadcastConfi
     sampling_frequency: lea_types::SamplingFrequency::Hz48000,
     frame_duration: lea_types::FrameDuration::Us10000,
     octets_per_frame: 120,
+    channel_count_per_bis: 1,
+    num_bis: 1,
+    data_path_configuration: LC3_DATA_PATH.clone(),
+});
+
+static LC3_MONO_24_2: Lazy<BroadcastConfiguration> = Lazy::new(|| BroadcastConfiguration {
+    name: "lc3_mono_24_2",
+    sampling_frequency: lea_types::SamplingFrequency::Hz24000,
+    frame_duration: lea_types::FrameDuration::Us10000,
+    octets_per_frame: 60,
     channel_count_per_bis: 1,
     num_bis: 1,
     data_path_configuration: LC3_DATA_PATH.clone(),
