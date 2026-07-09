@@ -101,7 +101,7 @@ void gatt_init(void) {
 
   EattExtension::GetInstance()->Start();
 
-  if (com_android_bluetooth_flags_gatt_offload_api() && !gatt_offload_init()) {
+  if (!gatt_offload_init()) {
     log::warn("error initializing gatt offload");
   }
 }
@@ -343,9 +343,7 @@ void gatt_update_app_use_link_flag(AppId app_id, tGATT_TCB* p_tcb, bool is_add,
     }
   } else {
     if (p_tcb->app_hold_link.empty()) {
-      if (com_android_bluetooth_flags_gatt_offload_api()) {
-        gatt_offload_clear_sessions_by_conn_id(gatt_create_conn_id(p_tcb->tcb_idx, app_id));
-      }
+      gatt_offload_clear_sessions_by_conn_id(gatt_create_conn_id(p_tcb->tcb_idx, app_id));
       // acl link is connected but no application needs to use the link
       if (p_tcb->att_lcid == L2CAP_ATT_CID && is_valid_handle) {
         /* Drop EATT before closing ATT */

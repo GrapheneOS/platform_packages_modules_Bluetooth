@@ -802,7 +802,6 @@ class GattClientTest {
     }
 
     @Test
-    @RequiresFlagsEnabled("com.android.bluetooth.flags.gatt_offload_api")
     fun clientOffloadCharacteristics() {
         assumeTrue(adapter.supportedGattOffloadCapabilities?.isClientOffloadSupported ?: false)
 
@@ -847,7 +846,6 @@ class GattClientTest {
     }
 
     @Test
-    @RequiresFlagsEnabled("com.android.bluetooth.flags.gatt_offload_api")
     fun clientsConcurrentOffloadDifferentCharacteristics() {
         assumeTrue(adapter.supportedGattOffloadCapabilities?.isClientOffloadSupported ?: false)
 
@@ -894,7 +892,6 @@ class GattClientTest {
     }
 
     @Test
-    @RequiresFlagsEnabled("com.android.bluetooth.flags.gatt_offload_api")
     fun clientOffloadSameCharacteristicsFails() {
         assumeTrue(adapter.supportedGattOffloadCapabilities?.isClientOffloadSupported ?: false)
 
@@ -935,7 +932,6 @@ class GattClientTest {
     }
 
     @Test
-    @RequiresFlagsEnabled("com.android.bluetooth.flags.gatt_offload_api")
     fun clientOffloadSameCharacteristicsDifferentEndpointFails() {
         assumeTrue(adapter.supportedGattOffloadCapabilities?.isClientOffloadSupported ?: false)
 
@@ -976,7 +972,6 @@ class GattClientTest {
     }
 
     @Test
-    @RequiresFlagsEnabled("com.android.bluetooth.flags.gatt_offload_api")
     fun differentClientsOffloadSameCharacteristicsFails() {
         assumeTrue(adapter.supportedGattOffloadCapabilities?.isClientOffloadSupported ?: false)
 
@@ -1023,7 +1018,6 @@ class GattClientTest {
     }
 
     @Test
-    @RequiresFlagsEnabled("com.android.bluetooth.flags.gatt_offload_api")
     fun clientUnoffloadCharacteristics() {
         assumeTrue(adapter.supportedGattOffloadCapabilities?.isClientOffloadSupported ?: false)
 
@@ -1070,7 +1064,6 @@ class GattClientTest {
     }
 
     @Test
-    @RequiresFlagsEnabled("com.android.bluetooth.flags.gatt_offload_api")
     fun clientUnoffloadCharacteristics_autoClose() {
         assumeTrue(adapter.supportedGattOffloadCapabilities?.isClientOffloadSupported ?: false)
 
@@ -1121,7 +1114,6 @@ class GattClientTest {
     }
 
     @Test
-    @RequiresFlagsEnabled("com.android.bluetooth.flags.gatt_offload_api")
     fun clientOffloadNotificationCharacteristicsFails_thenSuccess() {
         assumeTrue(adapter.supportedGattOffloadCapabilities?.isClientOffloadSupported ?: false)
 
@@ -1168,7 +1160,6 @@ class GattClientTest {
     }
 
     @Test
-    @RequiresFlagsEnabled("com.android.bluetooth.flags.gatt_offload_api")
     fun clientOffloadNotificationCharacteristics_thenUnoffloaded() {
         assumeTrue(adapter.supportedGattOffloadCapabilities?.isClientOffloadSupported ?: false)
 

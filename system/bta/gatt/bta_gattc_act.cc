@@ -677,9 +677,7 @@ static bool bta_gattc_process_srvc_chg_ind(tCONN_ID conn_id, tBTA_GATTC_RCB* p_c
     return true;
   }
 
-  if (com_android_bluetooth_flags_gatt_offload_api()) {
-    GATTC_InformServiceChangedIndication(p_srcb->server_bda);
-  }
+  GATTC_InformServiceChangedIndication(p_srcb->server_bda);
 
   /* mark service handle change pending */
   p_srcb->srvc_hdl_chg = true;

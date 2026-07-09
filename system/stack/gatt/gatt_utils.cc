@@ -1770,11 +1770,9 @@ void gatt_cleanup_upon_disc(const RawAddress& bda, tGATT_DISCONN_REASON reason,
     return;
   }
 
-  if (com_android_bluetooth_flags_gatt_offload_api()) {
-    /* Notify disconnection to offload HAL */
-    gatt_offload_clear_sessions_by_acl_handle(gatt_get_acl_handle_by_tcb(p_tcb),
-                                              bluetooth::hal::GATT_ERROR_NONE);
-  }
+  /* Notify disconnection to offload HAL */
+  gatt_offload_clear_sessions_by_acl_handle(gatt_get_acl_handle_by_tcb(p_tcb),
+                                            bluetooth::hal::GATT_ERROR_NONE);
 
   gatt_set_ch_state(p_tcb, GATT_CH_CLOSE);
 
