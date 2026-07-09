@@ -170,19 +170,22 @@ struct le_impl : public bluetooth::hci::LeAddressManagerCallback {
       case SubeventCode::CONNECTION_COMPLETE:
       case SubeventCode::ENHANCED_CONNECTION_COMPLETE: {
         uint16_t handle = kIllegalConnectionHandle;
+        ErrorCode status = ErrorCode::SUCCESS;
         if (code == SubeventCode::CONNECTION_COMPLETE) {
           auto connection_complete = LeConnectionCompleteView::Create(event_packet);
           log::assert_that(connection_complete.IsValid(),
                            "assert failed: connection_complete.IsValid()");
           handle = connection_complete.GetConnectionHandle();
+          status = connection_complete.GetStatus();
         } else {  // code == SubeventCode::ENHANCED_CONNECTION_COMPLETE
           auto enhanced_conn_complete = LeEnhancedConnectionCompleteView::Create(event_packet);
           log::assert_that(enhanced_conn_complete.IsValid(),
                            "assert failed: enhanced_conn_complete.IsValid()");
           handle = enhanced_conn_complete.GetConnectionHandle();
+          status = enhanced_conn_complete.GetStatus();
         }
 
-        if (round_robin_scheduler_.IsRegistered(handle)) {
+        if (status == ErrorCode::SUCCESS && round_robin_scheduler_.IsRegistered(handle)) {
           /**
            * There is already an ACL connection with the same handle, so this either could be a
            * dupe, or a disconnection is in progress. So, it is wise to wait for the disconnection
