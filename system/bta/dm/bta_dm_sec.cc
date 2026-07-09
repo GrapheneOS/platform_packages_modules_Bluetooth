@@ -18,6 +18,7 @@
 
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/bluetooth_event.h>
+#include <bluetooth/sdk_level.h>
 #include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/bt_transport.h>
@@ -809,7 +810,7 @@ static tBTM_STATUS bta_dm_ble_smp_cback(tBTM_LE_EVT event, const RawAddress& bda
           log::warn("bonded device disconnected when encrypting - no reason to unbond");
         } else {
           // Delete this device entry from Sec Dev DB
-          if (!is_autonomous_repairing_supported() || !btm_is_bond_lost(bda)) {
+          if (!os::sdk_level::IsAtLeastC() || !btm_is_bond_lost(bda)) {
             // DO NOT remove the device entry from DB. Only user should have the option to remove.
             bta_dm_remove_sec_dev_entry(bda);
           }

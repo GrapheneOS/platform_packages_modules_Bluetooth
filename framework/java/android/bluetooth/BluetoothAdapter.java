@@ -818,6 +818,9 @@ public final class BluetoothAdapter {
     private final Map<BluetoothDevice, List<Pair<OnMetadataChangedListener, Executor>>>
             mMetadataListeners = new HashMap<>();
 
+    private final CallbackWrapper<AdapterSuspendCallback, IBluetooth>
+            mAdapterSuspendCallbackWrapper;
+
     private static final class ProfileConnection {
         private final int mProfile;
         private final BluetoothProfile.ServiceListener mListener;
@@ -1022,6 +1025,10 @@ public final class BluetoothAdapter {
                 new CallbackWrapper<>(
                         this::registerBluetoothConnectionCallbackFn,
                         this::unregisterBluetoothConnectionCallbackFn);
+        mAdapterSuspendCallbackWrapper =
+                new CallbackWrapper<>(
+                        this::registerAdapterSuspendCallbacksFn,
+                        this::unregisterAdapterSuspendCallbacksFn);
 
         mServiceLock.writeLock().lock();
         try {
@@ -3293,6 +3300,7 @@ public final class BluetoothAdapter {
                         mAudioProfilesCallbackWrapper.registerToNewService(mService);
                         mQualityCallbackWrapper.registerToNewService(mService);
                         mBluetoothConnectionCallbackWrapper.registerToNewService(mService);
+                        mAdapterSuspendCallbackWrapper.registerToNewService(mService);
                         synchronized (mHciVendorSpecificCallbackRegistration) {
                             mHciVendorSpecificCallbackRegistration.registerToService(
                                     mService, mHciVendorSpecificCallbackStub);
@@ -5449,5 +5457,125 @@ public final class BluetoothAdapter {
             mServiceLock.readLock().unlock();
         }
         return null;
+    }
+
+    /**
+     * Check if adapter suspend is supported.
+     *
+     * @return true if adapter suspend is supported, false otherwise
+     */
+    @SystemApi(client = SystemApi.Client.MODULE_LIBRARIES)
+    @FlaggedApi(Flags.FLAG_POWERED_OFF_FINDING_CALLBACKS)
+    @RequiresPermission(BLUETOOTH_PRIVILEGED)
+    @SuppressLint("IncorrectRequiresPermissionPropagation")
+    @Hide
+    public boolean isAdapterSuspendSupported() {
+        enforcePermissionInFramework(BLUETOOTH_PRIVILEGED);
+        return BluetoothUtils.isAdapterSuspendSupported();
+    }
+
+    @RequiresPermission(BLUETOOTH_PRIVILEGED)
+    private void registerAdapterSuspendCallbacksFn(IBluetooth service) {
+        try {
+            service.registerForAdapterSuspendCallbacks(
+                    mAdapterSuspendCallbackTransport, mAttributionSource);
+        } catch (RemoteException e) {
+            logRemoteException(TAG, e);
+        }
+    }
+
+    @RequiresPermission(BLUETOOTH_PRIVILEGED)
+    private void unregisterAdapterSuspendCallbacksFn(IBluetooth service) {
+        try {
+            service.unregisterForAdapterSuspendCallbacks(
+                    mAdapterSuspendCallbackTransport, mAttributionSource);
+        } catch (RemoteException e) {
+            logRemoteException(TAG, e);
+        }
+    }
+
+    private final IAdapterSuspendCallbacks mAdapterSuspendCallbackTransport =
+            new IAdapterSuspendCallbacks.Stub() {
+                @Override
+                @RequiresNoPermission
+                public void adapterSuspended() {
+                    mAdapterSuspendCallbackWrapper.forEach(AdapterSuspendCallback::onSuspended);
+                }
+
+                @Override
+                @RequiresNoPermission
+                public void adapterResumed() {
+                    mAdapterSuspendCallbackWrapper.forEach(AdapterSuspendCallback::onResumed);
+                }
+            };
+
+    /**
+     * Register for callbacks when the Bluetooth adapter is ready for system suspend or resumes
+     * normal operations after system resume.
+     *
+     * <p>"Suspend" indicates that the Bluetooth adapter is transitioning to a low-power state to
+     * conserve power (e.g., during system sleep). This process suspends Bluetooth stack activities
+     * (disconnecting profiles, stopping scans, pausing advertisements).
+     *
+     * <p>"Resume" indicates that the adapter is transitioning back to its normal active state,
+     * restoring activities and reconnecting active devices.
+     *
+     * @param executor the {@link Executor} to run the callback on
+     * @param callback the {@link AdapterSuspendCallback} to register
+     * @return True if the callback was new and registered successfully, false otherwise.
+     */
+    @SystemApi(client = SystemApi.Client.MODULE_LIBRARIES)
+    @FlaggedApi(Flags.FLAG_POWERED_OFF_FINDING_CALLBACKS)
+    @RequiresPermission(BLUETOOTH_PRIVILEGED)
+    // Suppressed because registering suspend/resume callbacks is a system-level power monitoring
+    // event restricted to privileged system modules via BLUETOOTH_PRIVILEGED, and does not
+    // perform active Bluetooth connection operations (BLUETOOTH_CONNECT).
+    @SuppressLint("IncorrectRequiresPermissionPropagation")
+    @Hide
+    public boolean registerForAdapterSuspendCallbacks(
+            @NonNull @CallbackExecutor Executor executor,
+            @NonNull AdapterSuspendCallback callback) {
+        requireNonNull(executor, "executor cannot be null");
+        requireNonNull(callback, "callback cannot be null");
+        if (!isAdapterSuspendSupported()) {
+            Log.e(TAG, "AdapterSuspend is not supported.");
+            return false;
+        }
+        mServiceLock.readLock().lock();
+        try {
+            mAdapterSuspendCallbackWrapper.registerCallback(mService, callback, executor);
+            return true;
+        } finally {
+            mServiceLock.readLock().unlock();
+        }
+    }
+
+    /**
+     * Unregister an already registered callback.
+     *
+     * @param callback the {@link AdapterSuspendCallback} to unregister
+     * @return True if callback was removed, false otherwise.
+     */
+    @SystemApi(client = SystemApi.Client.MODULE_LIBRARIES)
+    @FlaggedApi(Flags.FLAG_POWERED_OFF_FINDING_CALLBACKS)
+    @RequiresPermission(BLUETOOTH_PRIVILEGED)
+    // Suppressed because unregistering suspend/resume callbacks is a system-level power monitoring
+    // event restricted to privileged system modules via BLUETOOTH_PRIVILEGED, and does not
+    // perform active Bluetooth connection operations (BLUETOOTH_CONNECT).
+    @SuppressLint("IncorrectRequiresPermissionPropagation")
+    @Hide
+    public boolean unregisterForAdapterSuspendCallbacks(@NonNull AdapterSuspendCallback callback) {
+        requireNonNull(callback, "callback cannot be null");
+        if (!isAdapterSuspendSupported()) {
+            Log.e(TAG, "AdapterSuspend is not supported.");
+            return false;
+        }
+        mServiceLock.readLock().lock();
+        try {
+            mAdapterSuspendCallbackWrapper.unregisterCallback(mService, callback);
+            return true;
+        } finally {
+            mServiceLock.readLock().unlock();
+        }
     }
 }

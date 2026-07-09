@@ -236,9 +236,7 @@ void bta_gattc_clcb_dealloc(tBTA_GATTC_CLCB* p_clcb) {
   p_clcb->transport = BT_TRANSPORT_AUTO;
   p_clcb->p_rcb = NULL;
   p_clcb->p_srcb = NULL;
-  p_clcb->request_during_discovery = 0;
   p_clcb->auto_update = 0;
-  p_clcb->disc_active = 0;
   p_clcb->in_use = 0;
   p_clcb->state = BTA_GATTC_CONN_ST;
   p_clcb->status = GATT_SUCCESS;
@@ -815,7 +813,6 @@ void bta_gatt_client_dump(int fd) {
     entry_count++;
     stream << "  server_address: " << p_known_server->server_bda.ToRedactedStringForLogging()
            << "  mtu: " << p_known_server->mtu
-           << "  blocked_conn_id: " << loghex(p_known_server->blocked_conn_id)
            << "  num_clcb: " << +p_known_server->num_clcb
            << "  discovery_in_progress: " << p_known_server->discovery_in_progress
            << "  connected: " << p_known_server->connected

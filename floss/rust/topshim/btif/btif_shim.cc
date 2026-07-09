@@ -154,7 +154,7 @@ void BtIntf::bluetooth_init(bool guest_mode, bool is_common_criteria_mode,
   ::bluetooth_init(&internal::bt_callbacks, guest_mode, is_common_criteria_mode,
                    config_compare_result, is_atv,
                    std::string(hci_instance_name.data(), hci_instance_name.size()),
-                   &internal::bt_os_callouts, /* autonomous_repairing_initiation = */ false);
+                   &internal::bt_os_callouts);
 }
 
 void BtIntf::bluetooth_enable(::rust::String local_name) const {

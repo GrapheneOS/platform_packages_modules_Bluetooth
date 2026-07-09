@@ -28,6 +28,7 @@ static_library("bluetooth_storage") {
     "src/device.cc",
     "src/legacy_config_file.cc",
     "src/shim_config.cc",
+    "src/storage_module.cc",
   ]
 
   include_dirs = [

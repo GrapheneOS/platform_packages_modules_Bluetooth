@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth.hfpclient;
+package com.android.bluetooth.call_audio.sink;
 
 import static java.util.Objects.requireNonNull;
 
@@ -26,9 +26,6 @@ import android.telecom.DisconnectCause;
 import android.telecom.PhoneAccount;
 import android.telecom.TelecomManager;
 import android.util.Log;
-
-import com.android.bluetooth.call_audio.sink.Call;
-import com.android.bluetooth.call_audio.sink.DirectCall;
 
 import java.util.UUID;
 
@@ -43,15 +40,17 @@ class BluetoothConnection extends Connection {
     // The AUDIO_STATE_LOCAL and AUDIO_STATE_REMOTE state integers below are 0 and 2 because they
     // used to be modeled off of connection states, 0 (DISCONNECTED) and 2 (CONNECTED) when this
     // was HFP Hands-Free and SCO based only.
-    public static final String KEY_AUDIO_STATE = "com.android.bluetooth.hfpclient.SCO_STATE";
-    public static final String EVENT_CONNECT_AUDIO = "com.android.bluetooth.hfpclient.SCO_CONNECT";
+    public static final String KEY_AUDIO_STATE =
+            "com.android.bluetooth.call_audio.sink.AUDIO_ROUTE";
+    public static final String EVENT_CONNECT_AUDIO =
+            "com.android.bluetooth.call_audio.sink.SET_ROUTE_LOCAL";
     public static final String EVENT_DISCONNECT_AUDIO =
-            "com.android.bluetooth.hfpclient.SCO_DISCONNECT";
+            "com.android.bluetooth.call_audio.sink.SET_ROUTE_REMOTE";
     public static final int AUDIO_STATE_REMOTE = 0;
     public static final int AUDIO_STATE_LOCAL = 2;
 
     private final BluetoothDevice mDevice;
-    private final HfpClientConnectionService mConnServ;
+    private final BluetoothCallingConnectionService mConnServ;
     private DirectCall mCurrentCall;
 
     private Call.State mPreviousCallState = Call.State.UNKNOWN;
@@ -64,7 +63,7 @@ class BluetoothConnection extends Connection {
     // Constructor to be used when there's an existing call (such as that created on the AG or
     // when connection happens and we see calls for the first time).
     BluetoothConnection(
-            BluetoothDevice device, DirectCall call, HfpClientConnectionService connServ) {
+            BluetoothDevice device, DirectCall call, BluetoothCallingConnectionService connServ) {
         mDevice = device;
         mConnServ = connServ;
         mCurrentCall = requireNonNull(call);

@@ -35,10 +35,13 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothHeadset;
 import android.bluetooth.BluetoothProfile;
 import android.bluetooth.BluetoothStatusCodes;
+import android.bluetooth.IAdapterSuspendCallbacks;
 import android.hardware.devicestate.DeviceState;
 import android.hardware.devicestate.DeviceStateManager;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.RemoteCallbackList;
+import android.os.RemoteException;
 import android.util.Log;
 
 import com.android.bluetooth.BluetoothEventLogger;
@@ -106,6 +109,9 @@ public class AdapterSuspend {
             new BluetoothEventLogger(18, "WakeLock Events");
     private final BluetoothEventLogger mSuspendLogger =
             new BluetoothEventLogger(6, "Suspend Events");
+
+    private final RemoteCallbackList<IAdapterSuspendCallbacks> mAdapterSuspendCallbacks =
+            new RemoteCallbackList<>();
 
     private final boolean mDisconnectAclOnSuspend;
     private final boolean mScanModeNoneOnSuspend;
@@ -302,6 +308,8 @@ public class AdapterSuspend {
         if (!isSuspendReady()) {
             mWakeLockLogger.add("+bt_suspend_ready");
             mAdapterService.acquireWakeLock("bt_suspend_ready");
+        } else {
+            notifyAdapterSuspended();
         }
     }
 
@@ -341,6 +349,7 @@ public class AdapterSuspend {
                     .getGattService()
                     .ifPresent(gatt -> gatt.getAdvertiseManager().exitSuspend());
         }
+        notifyAdapterResumed();
     }
 
     private void storeActiveAudioDevices() {
@@ -446,6 +455,7 @@ public class AdapterSuspend {
             Log.i(TAG, "suspend ready");
             mWakeLockLogger.add("-bt_suspend_ready");
             mAdapterService.releaseWakeLock("bt_suspend_ready");
+            notifyAdapterSuspended();
         }
     }
 
@@ -497,6 +507,64 @@ public class AdapterSuspend {
 
     private boolean isSuspendReady() {
         return mDelayedSuspendTasks.isEmpty();
+    }
+
+    /**
+     * Registers a callback to receive notifications when the adapter suspends or resumes.
+     *
+     * @param callbacks the suspend callbacks binder object to register
+     * @return true if the callback was registered successfully, false otherwise
+     */
+    public boolean registerForAdapterSuspendCallbacks(IAdapterSuspendCallbacks callbacks) {
+        if (!Flags.poweredOffFindingCallbacks()) {
+            return false;
+        }
+        Log.d(TAG, "registerForAdapterSuspendCallbacks");
+        return mAdapterSuspendCallbacks.register(callbacks);
+    }
+
+    /**
+     * Unregisters a previously registered callback for adapter suspend and resume notifications.
+     *
+     * @param callbacks the suspend callbacks binder object to unregister
+     * @return true if the callback was unregistered successfully, false otherwise
+     */
+    public boolean unregisterForAdapterSuspendCallbacks(IAdapterSuspendCallbacks callbacks) {
+        if (!Flags.poweredOffFindingCallbacks()) {
+            return false;
+        }
+        Log.d(TAG, "unregisterForAdapterSuspendCallbacks");
+        return mAdapterSuspendCallbacks.unregister(callbacks);
+    }
+
+    private void notifyAdapterSuspended() {
+        if (!Flags.poweredOffFindingCallbacks()) {
+            return;
+        }
+        int n = mAdapterSuspendCallbacks.beginBroadcast();
+        for (int i = 0; i < n; i++) {
+            try {
+                mAdapterSuspendCallbacks.getBroadcastItem(i).adapterSuspended();
+            } catch (RemoteException e) {
+                Log.e(TAG, "Failed to call adapterSuspended callback", e);
+            }
+        }
+        mAdapterSuspendCallbacks.finishBroadcast();
+    }
+
+    private void notifyAdapterResumed() {
+        if (!Flags.poweredOffFindingCallbacks()) {
+            return;
+        }
+        int n = mAdapterSuspendCallbacks.beginBroadcast();
+        for (int i = 0; i < n; i++) {
+            try {
+                mAdapterSuspendCallbacks.getBroadcastItem(i).adapterResumed();
+            } catch (RemoteException e) {
+                Log.e(TAG, "Failed to call adapterResumed callback", e);
+            }
+        }
+        mAdapterSuspendCallbacks.finishBroadcast();
     }
 
     protected void dump(FileDescriptor fd, PrintWriter writer, String[] args) {

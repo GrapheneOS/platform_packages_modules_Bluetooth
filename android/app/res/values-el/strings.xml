@@ -72,10 +72,8 @@
     <string name="upload_fail_line1_2" msgid="6102642590057711459">"Αρχείο: <xliff:g id="FILE">%1$s</xliff:g>"</string>
     <string name="upload_fail_cancel" msgid="1632528037932779727">"Κλείσιμο"</string>
     <string name="bluetooth_obex_attribution_label" msgid="5994979205221072554">"Κοινή χρήση μέσω Bluetooth OBEX"</string>
-    <!-- no translation found for battery_service_attribution_label (3574940996872815275) -->
-    <skip />
-    <!-- no translation found for bass_client_attribution_label (24060015908238118) -->
-    <skip />
+    <string name="battery_service_attribution_label" msgid="3574940996872815275">"Υπηρεσία μπαταρίας"</string>
+    <string name="bass_client_attribution_label" msgid="24060015908238118">"Υπηρεσία BassClient"</string>
     <string name="bt_error_btn_ok" msgid="2802751202009957372">"ΟΚ"</string>
     <string name="unknown_file" msgid="3719981572107052685">"Άγνωστο αρχείο"</string>
     <string name="unknown_file_desc" msgid="9185609398960437760">"Δεν υπάρχει καμία εφαρμογή για τη διαχείριση αυτού του τύπου αρχείου. \n"</string>
@@ -150,40 +148,22 @@
     <string name="auracast_default_stream_name" msgid="2824625871526576239">"Κοντά"</string>
     <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"Άγνωστη ροή"</string>
     <string name="auracast_default_device_name" msgid="15748131701036354">"συσκευές"</string>
-    <!-- no translation found for auracast_mic_title (2823617044137893015) -->
-    <skip />
-    <!-- no translation found for auracast_mic_add_image_label (1267120889154217844) -->
-    <skip />
-    <!-- no translation found for auracast_mic_private_channel (756152924284344295) -->
-    <skip />
-    <!-- no translation found for auracast_mic_private_channel_summary (4391675890065355617) -->
-    <skip />
-    <!-- no translation found for auracast_mic_broadcast_name_label (3826282061463405861) -->
-    <skip />
-    <!-- no translation found for auracast_mic_default_broadcast_name (4754644228760243762) -->
-    <skip />
-    <!-- no translation found for auracast_mic_password_label (21635366775600490) -->
-    <skip />
-    <!-- no translation found for auracast_mic_default_built_in_mic_name (4168843977668670381) -->
-    <skip />
-    <!-- no translation found for auracast_mic_default_wired_mic_name (9111124715209061689) -->
-    <skip />
-    <!-- no translation found for auracast_mic_umo_artist (1688287796630164529) -->
-    <skip />
-    <!-- no translation found for auracast_mic_password_error (2594444413230231635) -->
-    <skip />
-    <!-- no translation found for auracast_mic_start_btn (6627857853607469306) -->
-    <skip />
-    <!-- no translation found for auracast_mic_end_btn (9092688585922565352) -->
-    <skip />
-    <!-- no translation found for auracast_mic_mute_btn (908822218601935992) -->
-    <skip />
-    <!-- no translation found for auracast_mic_unmute_btn (3732021898100516634) -->
-    <skip />
-    <!-- no translation found for auracast_mic_show_password (6689355081120375535) -->
-    <skip />
-    <!-- no translation found for auracast_mic_bt_off_subtitle (6443114644010410113) -->
-    <skip />
-    <!-- no translation found for auracast_mic_add_image_error (8495715485868368498) -->
-    <skip />
+    <string name="auracast_mic_title" msgid="2823617044137893015">"Μετάδοση φωνής"</string>
+    <string name="auracast_mic_add_image_label" msgid="1267120889154217844">"Προσθήκη εικόνας"</string>
+    <string name="auracast_mic_private_channel" msgid="756152924284344295">"Ιδιωτικό κανάλι"</string>
+    <string name="auracast_mic_private_channel_summary" msgid="4391675890065355617">"Αν ενεργοποιηθεί αυτή η επιλογή, οι χρήστες θα πρέπει να εισαγάγουν κωδικό πρόσβασης"</string>
+    <string name="auracast_mic_broadcast_name_label" msgid="3826282061463405861">"Όνομα μετάδοσης"</string>
+    <string name="auracast_mic_default_broadcast_name" msgid="4754644228760243762">"Μετάδοση φωνής"</string>
+    <string name="auracast_mic_password_label" msgid="21635366775600490">"Κωδικός πρόσβασης"</string>
+    <string name="auracast_mic_default_built_in_mic_name" msgid="4168843977668670381">"Μικρόφωνο συσκευής"</string>
+    <string name="auracast_mic_default_wired_mic_name" msgid="9111124715209061689">"Ενσύρματο μικρόφωνο"</string>
+    <string name="auracast_mic_umo_artist" msgid="1688287796630164529">"Μετάδοση"</string>
+    <string name="auracast_mic_password_error" msgid="2594444413230231635">"Ο κωδικός πρόσβασης πρέπει να περιέχει 4-16 χαρακτήρες και να χρησιμοποιεί μόνο γράμματα, αριθμούς και σύμβολα"</string>
+    <string name="auracast_mic_start_btn" msgid="6627857853607469306">"Έναρξη"</string>
+    <string name="auracast_mic_end_btn" msgid="9092688585922565352">"Τέλος"</string>
+    <string name="auracast_mic_mute_btn" msgid="908822218601935992">"Σίγαση"</string>
+    <string name="auracast_mic_unmute_btn" msgid="3732021898100516634">"Κατάργηση σίγασης"</string>
+    <string name="auracast_mic_show_password" msgid="6689355081120375535">"Εμφάνιση κωδικού πρόσβασης"</string>
+    <string name="auracast_mic_bt_off_subtitle" msgid="6443114644010410113">"To Bluetooth είναι ανενεργό"</string>
+    <string name="auracast_mic_add_image_error" msgid="8495715485868368498">"Δεν ήταν δυνατή η επιλογή της εικόνας"</string>
 </resources>

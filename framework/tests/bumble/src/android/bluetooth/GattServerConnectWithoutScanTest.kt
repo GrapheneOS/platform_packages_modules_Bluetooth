@@ -19,7 +19,6 @@ package android.bluetooth
 import android.bluetooth.BluetoothGatt.GATT_SUCCESS
 import android.bluetooth.BluetoothProfile.STATE_CONNECTED
 import android.content.Context
-import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.util.Log
 import androidx.test.core.app.ApplicationProvider
@@ -141,7 +140,6 @@ class GattServerConnectWithoutScanTest {
     }
 
     @Test
-    @RequiresFlagsEnabled("com.android.bluetooth.flags.gatt_offload_api")
     fun serverOffloadCharacteristics() {
         assumeTrue(adapter.supportedGattOffloadCapabilities?.isServerOffloadSupported ?: false)
 
@@ -205,7 +203,6 @@ class GattServerConnectWithoutScanTest {
     }
 
     @Test
-    @RequiresFlagsEnabled("com.android.bluetooth.flags.gatt_offload_api")
     fun serverUnoffloadCharacteristics() {
         assumeTrue(adapter.supportedGattOffloadCapabilities?.isServerOffloadSupported ?: false)
 
@@ -273,7 +270,6 @@ class GattServerConnectWithoutScanTest {
     }
 
     @Test
-    @RequiresFlagsEnabled("com.android.bluetooth.flags.gatt_offload_api")
     fun serverUnoffloadCharacteristics_autoClose() {
         assumeTrue(adapter.supportedGattOffloadCapabilities?.isServerOffloadSupported ?: false)
 

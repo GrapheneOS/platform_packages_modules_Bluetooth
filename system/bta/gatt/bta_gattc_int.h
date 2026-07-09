@@ -144,6 +144,12 @@ typedef enum : uint8_t {
   BTA_GATTC_DISCOVER_ST, /* discover is in progress */
 } tBTA_GATTC_STATE;
 
+// request during discover state
+#define BTA_GATTC_DISCOVER_REQ_NONE 0
+#define BTA_GATTC_DISCOVER_REQ_READ_EXT_PROP_DESC 1
+#define BTA_GATTC_DISCOVER_REQ_READ_DB_HASH 2
+#define BTA_GATTC_DISCOVER_REQ_READ_DB_HASH_FOR_SVC_CHG 3
+
 typedef struct {
   bool in_use;
   RawAddress server_bda;
@@ -169,7 +175,10 @@ typedef struct {
   uint16_t mtu;
 
   bool disc_blocked_waiting_on_version;
-  tCONN_ID blocked_conn_id;
+
+  tCONN_ID discovery_conn_id;        /* conn_id used for service discovery */
+  tBT_TRANSPORT discovery_transport; /* transport used for service discovery */
+  uint8_t request_during_discovery;  /* request during discover state */
 } tBTA_GATTC_SERV;
 
 #ifndef BTA_GATTC_NOTIF_REG_MAX
@@ -207,20 +216,11 @@ typedef struct {
   std::optional<tBTA_GATTC_DATA> p_q_cmd; /* command in queue waiting for execution */
   std::deque<tBTA_GATTC_DATA> p_q_cmd_queue;
 
-// request during discover state
-#define BTA_GATTC_DISCOVER_REQ_NONE 0
-#define BTA_GATTC_DISCOVER_REQ_READ_EXT_PROP_DESC 1
-#define BTA_GATTC_DISCOVER_REQ_READ_DB_HASH 2
-#define BTA_GATTC_DISCOVER_REQ_READ_DB_HASH_FOR_SVC_CHG 3
-
-  uint8_t request_during_discovery; /* request during discover state */
-
 #define BTA_GATTC_NO_SCHEDULE 0
 #define BTA_GATTC_DISC_WAITING 0x01
 #define BTA_GATTC_REQ_WAITING 0x10
 
   uint8_t auto_update; /* auto update is waiting */
-  bool disc_active;
   bool in_use;
   tBTA_GATTC_STATE state;
   tGATT_STATUS status;

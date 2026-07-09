@@ -108,7 +108,7 @@ class A2DPProxy(ProfileProxy):
                 "AVDTP/SRC/ACP/SIG/SYN/BV-06-C",
         ]:
             # This MMI must be asynchronous for the above listed tests.
-            threading.Thread(target=wait_source).start()
+            threading.Thread(target=wait_source, daemon=True).start()
 
         elif "A2DP/SRC/AVP" in test or "A2DP/SNK/AVP" in test:
             # WaitSource is blocking and cannot be invoked in these tests
@@ -485,7 +485,7 @@ class A2DPProxy(ProfileProxy):
         def wait_connection() -> None:
             self.connection = self.host.WaitConnection(address=pts_addr).connection
 
-        threading.Thread(target=wait_connection).start()
+        threading.Thread(target=wait_connection, daemon=True).start()
 
         return "OK"
 

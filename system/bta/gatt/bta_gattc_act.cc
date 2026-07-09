@@ -677,9 +677,7 @@ static bool bta_gattc_process_srvc_chg_ind(tCONN_ID conn_id, tBTA_GATTC_RCB* p_c
     return true;
   }
 
-  if (com_android_bluetooth_flags_gatt_offload_api()) {
-    GATTC_InformServiceChangedIndication(p_srcb->server_bda);
-  }
+  GATTC_InformServiceChangedIndication(p_srcb->server_bda);
 
   /* mark service handle change pending */
   p_srcb->srvc_hdl_chg = true;
@@ -697,8 +695,8 @@ static bool bta_gattc_process_srvc_chg_ind(tCONN_ID conn_id, tBTA_GATTC_RCB* p_c
       for (auto& p_clcb_i : bta_gattc_cb.clcb_set) {
         if (p_clcb_i->in_use && p_clcb_i->p_srcb == p_srcb && !p_clcb_i->p_q_cmd.has_value()) {
           p_clcb = p_clcb_i.get();
-          if (p_clcb_i->disc_active) {
-            log::info("will reuse disc_active client to ", p_srcb->server_bda);
+          if (p_srcb->discovery_in_progress && p_clcb_i->bta_conn_id == p_srcb->discovery_conn_id) {
+            log::info("will reuse discovering client to ", p_srcb->server_bda);
             break;
           }
         }

@@ -231,7 +231,7 @@ class IUT:
                 mut_address = self._retry(
                     Host(channel).ReadLocalAddress)(wait_for_ready=True).address
 
-        thread = Thread(target=read_local_address)
+        thread = Thread(target=read_local_address, daemon=True)
         thread.start()
         thread.join(timeout=GRPC_SERVER_INIT_TIMEOUT)
 

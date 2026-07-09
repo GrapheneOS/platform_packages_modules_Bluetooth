@@ -275,7 +275,7 @@ class HAPProxy(ProfileProxy):
         def secure() -> None:
             self.security.Secure(connection=self.connection, le=LE_LEVEL3)
 
-        threading.Thread(target=secure).start()
+        threading.Thread(target=secure, daemon=True).start()
 
         return "OK"
 

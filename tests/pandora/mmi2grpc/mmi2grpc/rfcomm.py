@@ -93,7 +93,7 @@ class RFCOMMProxy(ProfileProxy):
         ]:
             # For the tests listed above, the PTS does not complete the service
             # level connection but only executes part of the setup.
-            threading.Thread(target=accept_connection).start()
+            threading.Thread(target=accept_connection, daemon=True).start()
         else:
             accept_connection()
 

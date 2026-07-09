@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth.hfpclient;
+package com.android.bluetooth.call_audio.sink;
 
 import android.bluetooth.BluetoothDevice;
 import android.net.Uri;
@@ -27,10 +27,6 @@ import android.telecom.PhoneAccount;
 import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
 import android.util.Log;
-
-import com.android.bluetooth.call_audio.sink.Call;
-import com.android.bluetooth.call_audio.sink.ConferenceCall;
-import com.android.bluetooth.call_audio.sink.DirectCall;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -62,27 +58,23 @@ class BluetoothCallingDevice {
     private BluetoothConference mConference;
 
     private final TelecomManager mTelecomManager;
-    private final HfpClientConnectionService mConnServ;
-    private final HeadsetClientServiceInterface mServiceInterface;
+    private final BluetoothCallingConnectionService mConnectionService;
 
     BluetoothCallingDevice(
-            BluetoothDevice device,
-            HfpClientConnectionService connServ,
-            HeadsetClientServiceInterface serviceInterface) {
+            BluetoothDevice device, BluetoothCallingConnectionService connectionService) {
         mDevice = device;
-        mConnServ = connServ;
-        mServiceInterface = serviceInterface;
-        mPhoneAccount = mConnServ.createAccount(device);
+        mConnectionService = connectionService;
+        mPhoneAccount = mConnectionService.createAccount(device);
         mPhoneAccountHandle = mPhoneAccount.getAccountHandle();
-        mTelecomManager = mConnServ.getSystemService(TelecomManager.class);
+        mTelecomManager = mConnectionService.getSystemService(TelecomManager.class);
 
         // Register the phone account since registry is created only when devices are connected
         mTelecomManager.registerPhoneAccount(mPhoneAccount);
         mTelecomManager.enablePhoneAccount(mPhoneAccountHandle, true);
         mTelecomManager.setUserSelectedOutgoingPhoneAccount(mPhoneAccountHandle);
 
-        List<DirectCall> calls = mServiceInterface.getCurrentCalls(mDevice);
-        List<ConferenceCall> conferences = mServiceInterface.getCurrentConferenceCalls(mDevice);
+        List<DirectCall> calls = mConnectionService.getCurrentCalls(mDevice);
+        List<ConferenceCall> conferences = mConnectionService.getCurrentConferenceCalls(mDevice);
         debug("Got calls " + calls);
         debug("Got conferences " + conferences);
 
@@ -145,7 +137,7 @@ class BluetoothCallingDevice {
      */
     synchronized BluetoothConnection onCreateOutgoingConnection(Uri address) {
         debug("Creating outgoing connection for address=" + address);
-        DirectCall call = mServiceInterface.dial(mDevice, address.getSchemeSpecificPart());
+        DirectCall call = mConnectionService.dial(mDevice, address.getSchemeSpecificPart());
         if (call == null) {
             error("Failed to create the call, dial failed.");
             return null;
@@ -177,7 +169,7 @@ class BluetoothCallingDevice {
         debug("onConference(connection1=" + conn1 + ", connection2=" + conn2 + ")");
         Call call1 = conn1.getCall();
         Call call2 = conn2.getCall();
-        mServiceInterface.conference(mDevice, call1, call2);
+        mConnectionService.conference(mDevice, call1, call2);
     }
 
     /*
@@ -290,7 +282,7 @@ class BluetoothCallingDevice {
     /** Create a new Telecom Connection based on a given non-null call */
     private synchronized BluetoothConnection createConnection(DirectCall call) {
         info("createConnection(call=" + call + ")");
-        BluetoothConnection connection = new BluetoothConnection(mDevice, call, mConnServ);
+        BluetoothConnection connection = new BluetoothConnection(mDevice, call, mConnectionService);
         return connection;
     }
 
@@ -403,7 +395,7 @@ class BluetoothCallingDevice {
         }
 
         info("notifyTelecomOfConference(): Conference added");
-        mConnServ.addConference(conference);
+        mConnectionService.addConference(conference);
         conference.onAssociated();
     }
 

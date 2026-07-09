@@ -1367,6 +1367,50 @@ void btm_ble_connected(const RawAddress& bda, uint16_t handle, uint8_t /* enc_mo
   }
 }
 
+static void get_appearance(const RawAddress& bda) {
+  BtmDevice* p_device = btm_get_dev(bda);
+  if (p_device == nullptr) {
+    log::warn("No security record for {}", bda);
+    return;
+  }
+
+  bool cod_known =
+          p_device->dev_class != kDevClassEmpty && p_device->dev_class != kDevClassUnclassified;
+
+  bool appearance_known = false;
+  if (com_android_bluetooth_flags_report_le_appearance_to_apps()) {
+    LeAppearance appearance = LE_APPEARANCE_UNKNOWN;
+    if (btif_storage_get_appearance(bda, &appearance) && appearance != LE_APPEARANCE_UNKNOWN) {
+      appearance_known = true;
+    }
+  } else {
+    // Prior to the flag report_le_appearance_to_apps, appearance was ignored
+    appearance_known = true;
+  }
+
+  if (cod_known && appearance_known) {
+    // Both COD and appearance are known, no need to read appearance characteristic
+    return;
+  }
+
+  // Read Appearance characteristic unless it is one of those devices which don't support it
+  if ((p_device->sec_rec.is_name_known() || BTM_GetRemoteDeviceName(bda, p_device->sec_bd_name)) &&
+      interop_match_name(INTEROP_DISABLE_READ_LE_APPEARANCE, (const char*)p_device->sec_bd_name)) {
+    log::warn("Name {} matches IOP database, not reading appearance for {}",
+              (const char*)p_device->sec_bd_name, bda);
+    return;
+  }
+
+  if (interop_match_manufacturer(INTEROP_DISABLE_READ_LE_APPEARANCE,
+                                 p_device->remote_version_info.manufacturer)) {
+    log::warn("Manufacturer {} matches IOP database, not reading appearance for {}",
+              p_device->remote_version_info.manufacturer, bda);
+    return;
+  }
+
+  btm_ble_read_appearance(bda);
+}
+
 /*******************************************************************************
  *
  * Function         btm_ble_connection_established
@@ -1394,24 +1438,8 @@ void btm_ble_connection_established(const RawAddress& bda) {
     btm_ble_read_remote_name(bda, nullptr);
   }
 
-  if (p_device != nullptr) {
-    // Unknown device
-    if (p_device->dev_class == kDevClassEmpty || p_device->dev_class == kDevClassUnclassified) {
-      // Class of device not known, read appearance characteristic ...
-      // Unless it is one of those devices which don't respond to this request
-      BD_NAME remote_name = {};
-      if (p_device->sec_rec.is_name_known() && BTM_GetRemoteDeviceName(bda, remote_name) &&
-          interop_match_name(INTEROP_DISABLE_READ_LE_APPEARANCE, (const char*)remote_name)) {
-        log::warn("Name {} matches IOP database, not reading appearance for {}",
-                  (const char*)remote_name, bda);
-      } else if (interop_match_manufacturer(INTEROP_DISABLE_READ_LE_APPEARANCE, p_device->remote_version_info.manufacturer)) {
-        log::warn("Manufacturer {} matches IOP database, not reading appearance for {}",
-                  p_device->remote_version_info.manufacturer, bda);
-      } else {
-        btm_ble_read_remote_cod(bda);
-      }
-    }
-  }
+  // Read appearance if it is not known already, we may need it for pairing
+  get_appearance(bda);
 }
 
 static bool btm_ble_complete_evt_ignore(const BtmDevice* p_device, const tBTM_LE_EVT_DATA* p_data) {

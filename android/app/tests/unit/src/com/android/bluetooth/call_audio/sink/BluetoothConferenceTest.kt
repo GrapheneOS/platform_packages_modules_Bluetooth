@@ -14,15 +14,12 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth.hfpclient
+package com.android.bluetooth.call_audio.sink
 
 import android.bluetooth.BluetoothDevice
 import android.telecom.Connection
 import android.telecom.PhoneAccountHandle
 import com.android.bluetooth.TestUtils.getTestDevice
-import com.android.bluetooth.call_audio.sink.Call
-import com.android.bluetooth.call_audio.sink.ConferenceCall
-import com.android.bluetooth.call_audio.sink.DirectCall
 import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat

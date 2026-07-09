@@ -51,7 +51,7 @@ bool BTM_BleLocalPrivacyEnabled(void) {
   inc_func_call_count(__func__);
   return false;
 }
-tBTM_STATUS btm_ble_read_remote_cod(const RawAddress& /* remote_bda */) {
+tBTM_STATUS btm_ble_read_appearance(const RawAddress& /* remote_bda */) {
   inc_func_call_count(__func__);
   return tBTM_STATUS::BTM_SUCCESS;
 }

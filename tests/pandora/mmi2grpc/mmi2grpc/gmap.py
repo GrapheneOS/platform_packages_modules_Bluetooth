@@ -86,7 +86,7 @@ class GMAPProxy(ProfileProxy):
             assert self.connection is not None
             self.security.Secure(connection=self.connection, le=LE_LEVEL3)
 
-        threading.Thread(target=secure).start()
+        threading.Thread(target=secure, daemon=True).start()
         return "OK"
 
     @match_description
@@ -135,7 +135,7 @@ class GMAPProxy(ProfileProxy):
             self.le_audio.LeAudioStart(connection=self.connection, audioUsage=AUDIO_USAGE_GAME)
             self.audio.start()
         elif "SOURCE" in ase_role:
-            capture_thread = threading.Thread(target=start_capture)
+            capture_thread = threading.Thread(target=start_capture, daemon=True)
             self.le_audio.LeAudioPrepareRecorder(
                 connection=self.connection,
                 audioSource=AUDIO_SOURCE_VOICE_PERFORMANCE,
@@ -162,8 +162,8 @@ class GMAPProxy(ProfileProxy):
             self.capture_stream = self.le_audio.LeAudioCaptureAudio(connection=self.connection)
             self.is_recording_active = True
 
-        capture_thread = threading.Thread(target=start_capture)
-        playback_thread = threading.Thread(target=start_playback)
+        capture_thread = threading.Thread(target=start_capture, daemon=True)
+        playback_thread = threading.Thread(target=start_playback, daemon=True)
         assert self.connection is not None
         self.le_audio.Open(connection=self.connection)
         self.le_audio.LeAudioPrepareRecorder(

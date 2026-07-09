@@ -605,7 +605,7 @@ class GAPProxy(ProfileProxy):
                     return
 
         # search for five seconds, if we don't find anything, give up
-        worker = Thread(target=search)
+        worker = Thread(target=search, daemon=True)
         worker.start()
         worker.join(timeout=5)
 
@@ -635,7 +635,7 @@ class GAPProxy(ProfileProxy):
                     return
 
         # search for five seconds, if we don't find anything, give up
-        worker = Thread(target=search)
+        worker = Thread(target=search, daemon=True)
         worker.start()
         worker.join(timeout=5)
 
@@ -709,7 +709,7 @@ class GAPProxy(ProfileProxy):
             def secure() -> None:
                 self.security.Secure(connection=self.connection, le=LE_LEVEL3)
 
-            Thread(target=secure).start()
+            Thread(target=secure, daemon=True).start()
 
         return "OK"
 
@@ -738,7 +738,7 @@ class GAPProxy(ProfileProxy):
                     discovered_bredr = True
                     return
 
-        bredr_worker = Thread(target=search_bredr)
+        bredr_worker = Thread(target=search_bredr, daemon=True)
         bredr_worker.start()
 
         discovered_le = False
@@ -753,7 +753,7 @@ class GAPProxy(ProfileProxy):
                     discovered_le = True
                     return
 
-        le_worker = Thread(target=search_le)
+        le_worker = Thread(target=search_le, daemon=True)
         le_worker.start()
 
         # search for five seconds, if we don't find anything, give up
@@ -1022,7 +1022,7 @@ class GAPProxy(ProfileProxy):
             time.sleep(5)
             self.host.Connect(address=pts_addr)
 
-        Thread(target=after_that).start()
+        Thread(target=after_that, daemon=True).start()
 
         return "OK"
 
@@ -1127,7 +1127,7 @@ class GAPProxy(ProfileProxy):
             time.sleep(1)
             self.host.Disconnect(connection=self.connection)
 
-        Thread(target=after_that).start()
+        Thread(target=after_that, daemon=True).start()
 
         return "OK"
 
@@ -1157,7 +1157,7 @@ class GAPProxy(ProfileProxy):
             self.pairing_events = self.security.OnPairing()
             self.security.Secure(connection=self.connection, le=LE_LEVEL3)
 
-        Thread(target=secure).start()
+        Thread(target=secure, daemon=True).start()
 
         return "OK"
 
@@ -1265,7 +1265,7 @@ class GAPProxy(ProfileProxy):
                         cnt += 1
                         pairing_events.send(PairingEventAnswer(event=event, confirm=True))
 
-        Thread(target=task).start()
+        Thread(target=task, daemon=True).start()
 
 
 def handle_format(handle: int) -> str:

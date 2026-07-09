@@ -26,6 +26,7 @@
 #include <memory>
 #include <string>
 
+#include "bta/ag/bta_ag_at.h"
 #include "bta/ag/bta_ag_int.h"
 #include "bta/include/bta_ag_api.h"
 #include "bta/include/bta_ag_swb_aptx.h"
@@ -64,6 +65,9 @@ const tBTA_SYS_REG bta_ag_reg = {bta_ag_hdl_event, BTA_AgDisable};
 }  // namespace
 
 const std::string kBtCodecAptxVoiceEnabled = "bluetooth.hfp.codec_aptx_voice.enabled";
+
+/* maximum AT command length */
+#define BTA_AG_CMD_MAX 512
 
 static bool enable_aptx_voice_property(bool enable) {
   const std::string value = enable ? "true" : "false";
@@ -438,6 +442,27 @@ TEST_F_WITH_FLAGS(BtaAgScoTest, ag_sco_shutdown,
   bta_ag_sco_shutdown(p_scb, tBTA_AG_DATA::kEmpty);
   ASSERT_EQ(bta_ag_cb.sco.state, BTA_AG_SCO_SHUTDOWN_ST);
   ASSERT_EQ(bta_ag_cb.sco.p_curr_scb, nullptr);
+}
+
+// Regression test for b/476894641
+TEST_F_WITH_FLAGS(BtaAgTest, bta_ag_at_parse_InvalidCommandPrefix,
+                  REQUIRES_FLAGS_ENABLED(ACONFIG_FLAG(TEST_BT, handle_abnormal_at_command))) {
+  tBTA_AG_SCB* p_scb = &bta_ag_cb.scb[0];
+  // Abnormal AT command
+  char p_buf[] = "01AT+IPHONEACCEV=1,1,9\n";
+  static bool invoked_p_err_cback = false;
+  p_scb->at_cb.p_user = p_scb;
+  p_scb->at_cb.cmd_max_len = BTA_AG_CMD_MAX;
+
+  p_scb->at_cb.p_err_cback = [](tBTA_AG_SCB* /*p_scb*/, bool unknown, const char* /*p_arg*/) {
+    // Verifies abnormal AT command
+    ASSERT_FALSE(unknown);
+    invoked_p_err_cback = true;
+  };
+
+  bta_ag_at_init(&p_scb->at_cb);
+  bta_ag_at_parse(&p_scb->at_cb, p_buf, strlen(p_buf));
+  ASSERT_TRUE(invoked_p_err_cback);
 }
 
 class BtaAgCmdAtHfpCbackTest : public BtaAgTest {

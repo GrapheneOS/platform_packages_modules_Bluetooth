@@ -38,6 +38,7 @@ import android.util.Log;
 
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.telephony.BluetoothInCallService;
+import com.android.modules.utils.build.SdkLevel;
 
 import java.util.List;
 import java.util.Optional;
@@ -380,8 +381,7 @@ class HeadsetSystemInterface {
      * @return true if SCO creation is managed by the audio service, false if it's done by Bluetooth
      */
     boolean isScoManagedByAudioEnabled() {
-        // TODO(b/437953494) Replace with SDK check when flag is fully rolled out
-        if (android.media.audio.Flags.amscoAvailableApi()) {
+        if (SdkLevel.isAtLeastC()) {
             boolean isScoManagedByAudio = mAudioManager.isScoManagedByAudio();
             Log.d(TAG, "isScoManagedByAudioEnabled state is: " + isScoManagedByAudio);
             return isScoManagedByAudio;

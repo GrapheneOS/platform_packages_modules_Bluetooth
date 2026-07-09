@@ -65,6 +65,7 @@ class HFPProxy(ProfileProxy):
 
         print("HFP placeholder mmi: asyncWaitConnection", file=sys.stderr)
         th = threading.Timer(interval=delay, function=waitConnectionCallback, args=(self, pts_addr))
+        th.daemon = True
         th.start()
 
     def test_started(self, test: str, pts_addr: bytes, **kwargs: Any) -> str:
@@ -102,7 +103,7 @@ class HFPProxy(ProfileProxy):
             else:
                 self.hfp.EnableSlc(connection=self.connection)
 
-        threading.Thread(target=enable_slc).start()
+        threading.Thread(target=enable_slc, daemon=True).start()
 
         return "OK"
 
@@ -126,7 +127,7 @@ class HFPProxy(ProfileProxy):
             time.sleep(2)
             self.connection = self.host.Connect(address=pts_addr).connection
 
-        threading.Thread(target=connect).start()
+        threading.Thread(target=connect, daemon=True).start()
 
         return "OK"
 
@@ -159,7 +160,7 @@ class HFPProxy(ProfileProxy):
             else:
                 self.hfp.DisableSlc(connection=self.connection)
 
-        threading.Thread(target=disable_slc).start()
+        threading.Thread(target=disable_slc, daemon=True).start()
 
         return "OK"
 
@@ -198,7 +199,7 @@ class HFPProxy(ProfileProxy):
             time.sleep(2)
             self.modem.call(IXIT_PHONE_NUMBER)
 
-        threading.Thread(target=enable_call).start()
+        threading.Thread(target=enable_call, daemon=True).start()
 
         return "OK"
 
@@ -235,7 +236,7 @@ class HFPProxy(ProfileProxy):
             time.sleep(2)
             self.hfp.DeclineCall()
 
-        threading.Thread(target=disable_call_external).start()
+        threading.Thread(target=disable_call_external, daemon=True).start()
 
         return "OK"
 
@@ -250,7 +251,7 @@ class HFPProxy(ProfileProxy):
             time.sleep(2)
             self.hfp.SetAudioPath(audio_path=AUDIO_PATH_HANDSFREE)
 
-        threading.Thread(target=enable_audio).start()
+        threading.Thread(target=enable_audio, daemon=True).start()
 
         return "OK"
 
@@ -265,7 +266,7 @@ class HFPProxy(ProfileProxy):
             time.sleep(2)
             self.hfp.SetAudioPath(audio_path=AUDIO_PATH_HANDSFREE)
 
-        threading.Thread(target=enable_audio).start()
+        threading.Thread(target=enable_audio, daemon=True).start()
 
         return "OK"
 
@@ -301,7 +302,7 @@ class HFPProxy(ProfileProxy):
                     except Exception as e:
                         print(f"Pre-emptive SetAudioPath failed: {e}")
 
-        threading.Thread(target=disable_audio).start()
+        threading.Thread(target=disable_audio, daemon=True).start()
 
         return "OK"
 
@@ -328,7 +329,7 @@ class HFPProxy(ProfileProxy):
             else:
                 self.hfp.SetAudioPath(audio_path=AUDIO_PATH_HANDSFREE)
 
-        threading.Thread(target=enable_audio).start()
+        threading.Thread(target=enable_audio, daemon=True).start()
 
         return "OK"
 
@@ -345,7 +346,7 @@ class HFPProxy(ProfileProxy):
             assert self.connection is not None
             self.hfp.DisableSlc(connection=self.connection)
 
-        threading.Thread(target=disable_slc).start()
+        threading.Thread(target=disable_slc, daemon=True).start()
 
         return "OK"
 
@@ -375,7 +376,7 @@ class HFPProxy(ProfileProxy):
             time.sleep(2)
             self.modem.call(IXIT_SECOND_PHONE_NUMBER)
 
-        threading.Thread(target=enable_second_call).start()
+        threading.Thread(target=enable_second_call, daemon=True).start()
 
         return "OK"
 
@@ -488,7 +489,7 @@ class HFPProxy(ProfileProxy):
             assert self.connection is not None
             self.hfp.DisableSlc(connection=self.connection)
 
-        threading.Thread(target=disable_slc).start()
+        threading.Thread(target=disable_slc, daemon=True).start()
 
         return "OK"
 
@@ -552,7 +553,7 @@ class HFPProxy(ProfileProxy):
             self.log("Answering")
             self.modem.answer_outgoing_call(IXIT_PHONE_NUMBER)
 
-        threading.Thread(target=answer_call).start()
+        threading.Thread(target=answer_call, daemon=True).start()
 
         return "OK"
 
@@ -604,7 +605,7 @@ class HFPProxy(ProfileProxy):
             time.sleep(2)
             self.hfp.DeclineCall()
 
-        threading.Thread(target=disable_call).start()
+        threading.Thread(target=disable_call, daemon=True).start()
 
         return "OK"
 
@@ -718,7 +719,7 @@ class HFPProxy(ProfileProxy):
             else:
                 self.hfp.DeclineCall()
 
-        threading.Thread(target=reject_call).start()
+        threading.Thread(target=reject_call, daemon=True).start()
 
         return "OK"
 
@@ -734,7 +735,7 @@ class HFPProxy(ProfileProxy):
             assert self.connection is not None
             self.hfp.AnswerCallAsHandsfree(connection=self.connection)
 
-        threading.Thread(target=answer_call).start()
+        threading.Thread(target=answer_call, daemon=True).start()
 
         return "OK"
 
@@ -781,7 +782,7 @@ class HFPProxy(ProfileProxy):
             assert self.connection is not None
             self.hfp.EndCallAsHandsfree(connection=self.connection)
 
-        threading.Thread(target=disable_call).start()
+        threading.Thread(target=disable_call, daemon=True).start()
 
         return "OK"
 
@@ -824,7 +825,7 @@ class HFPProxy(ProfileProxy):
             assert self.connection is not None
             self.hfp.MakeCallAsHandsfree(connection=self.connection, number="42")
 
-        threading.Thread(target=disable_call).start()
+        threading.Thread(target=disable_call, daemon=True).start()
 
         return "OK"
 
@@ -841,7 +842,7 @@ class HFPProxy(ProfileProxy):
             assert self.connection is not None
             self.hfp.MakeCallAsHandsfree(connection=self.connection, number=">1")
 
-        threading.Thread(target=enable_call).start()
+        threading.Thread(target=enable_call, daemon=True).start()
 
         return "OK"
 
@@ -863,7 +864,7 @@ class HFPProxy(ProfileProxy):
             assert self.connection is not None
             self.hfp.CallTransferAsHandsfree(connection=self.connection)
 
-        threading.Thread(target=call_swap_then_disable_held_alternative).start()
+        threading.Thread(target=call_swap_then_disable_held_alternative, daemon=True).start()
 
         return "OK"
 
@@ -960,7 +961,7 @@ class HFPProxy(ProfileProxy):
             time.sleep(2)
             self.rootcanal.move_out_of_range()
 
-        threading.Thread(target=shield_iut_or_pts).start()
+        threading.Thread(target=shield_iut_or_pts, daemon=True).start()
 
         return "OK"
 
@@ -976,7 +977,7 @@ class HFPProxy(ProfileProxy):
             time.sleep(2)
             self.rootcanal.move_in_range()
 
-        threading.Thread(target=shield_open).start()
+        threading.Thread(target=shield_open, daemon=True).start()
 
         return "OK"
 
@@ -1023,7 +1024,7 @@ class HFPProxy(ProfileProxy):
             assert self.connection is not None
             self.hfp.MakeCallAsHandsfree(connection=self.connection, number=">9999")
 
-        threading.Thread(target=enable_call).start()
+        threading.Thread(target=enable_call, daemon=True).start()
 
         return "OK"
 
@@ -1084,7 +1085,7 @@ class HFPProxy(ProfileProxy):
             assert self.connection is not None
             self.hfp.MakeCallAsHandsfree(connection=self.connection, number="123")
 
-        threading.Thread(target=enable_call).start()
+        threading.Thread(target=enable_call, daemon=True).start()
 
         return "OK"
 
@@ -1103,7 +1104,11 @@ class HFPProxy(ProfileProxy):
         (IUT).
         """
 
-        self.hfp.AnswerCall()
+        def answer_call() -> None:
+            time.sleep(2)
+            self.hfp.AnswerCall()
+
+        threading.Thread(target=answer_call, daemon=True).start()
 
         return "OK"
 
@@ -1127,4 +1132,4 @@ class HFPProxy(ProfileProxy):
                         cnt += 1
                         pairing_events.send(PairingEventAnswer(event=event, confirm=True))
 
-        threading.Thread(target=task).start()
+        threading.Thread(target=task, daemon=True).start()

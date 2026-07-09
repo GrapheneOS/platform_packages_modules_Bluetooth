@@ -18,6 +18,7 @@ package android.bluetooth;
 
 import android.app.PendingIntent;
 import android.bluetooth.IBluetoothActivityEnergyInfoListener;
+import android.bluetooth.IAdapterSuspendCallbacks;
 import android.bluetooth.IBluetoothGatt;
 import android.bluetooth.IBluetoothHciVendorSpecificCallback;
 import android.bluetooth.IBluetoothPreferredAudioProfilesCallback;
@@ -347,4 +348,13 @@ interface IBluetooth {
 
     @JavaPassthrough(annotation="@android.annotation.RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT,android.Manifest.permission.BLUETOOTH_PRIVILEGED})")
     boolean setHeadUnitSoftwareVersion(in BluetoothDevice device, in String value, in AttributionSource source);
+
+    @JavaPassthrough(annotation="@android.annotation.RequiresPermission(android.Manifest.permission.BLUETOOTH_PRIVILEGED)")
+    boolean isAdapterSuspendSupported(in AttributionSource source);
+
+    @JavaPassthrough(annotation="@android.annotation.RequiresPermission(android.Manifest.permission.BLUETOOTH_PRIVILEGED)")
+    oneway void registerForAdapterSuspendCallbacks(in IAdapterSuspendCallbacks callbacks, in AttributionSource source);
+
+    @JavaPassthrough(annotation="@android.annotation.RequiresPermission(android.Manifest.permission.BLUETOOTH_PRIVILEGED)")
+    oneway void unregisterForAdapterSuspendCallbacks(in IAdapterSuspendCallbacks callbacks, in AttributionSource source);
 }

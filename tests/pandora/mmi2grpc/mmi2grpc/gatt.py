@@ -497,7 +497,7 @@ class GATTProxy(ProfileProxy):
             self.read_response = self.gatt.ReadCharacteristicFromHandle(\
                     connection=self.connection, handle=handle)
 
-        worker = Thread(target=read)
+        worker = Thread(target=read, daemon=True)
         worker.start()
         worker.join(timeout=30)
         return "OK"
@@ -791,7 +791,7 @@ class GATTProxy(ProfileProxy):
             self.write_response = self.gatt.WriteAttFromHandle(connection=self.connection,\
                 handle=handle, value=data)
 
-        worker = Thread(target=write)
+        worker = Thread(target=write, daemon=True)
         worker.start()
         worker.join(timeout=30)
         return "OK"

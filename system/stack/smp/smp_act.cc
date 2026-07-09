@@ -19,6 +19,7 @@
 #define LOG_TAG "smp_act"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sdk_level.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/bt_octets.h>
 #include <com_android_bluetooth_flags.h>
@@ -476,7 +477,7 @@ void smp_proc_sec_req(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
 
   tBTM_BLE_SEC_REQ_ACT sec_req_act;
   if (com_android_bluetooth_flags_avoid_encrypting_while_repairing() &&
-      is_autonomous_repairing_supported() && btm_is_bond_lost(p_cb->pairing_bda)) {
+      os::sdk_level::IsAtLeastC() && btm_is_bond_lost(p_cb->pairing_bda)) {
     log::warn("Ignoring security request as bond loss handling would have triggered repairing");
     sec_req_act = BTM_BLE_SEC_REQ_ACT_DISCARD;
   } else {
@@ -581,7 +582,7 @@ void smp_proc_pair_cmd(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
         }
       }
 
-      if (!is_autonomous_repairing_supported() || !p_device->bond_loss_reason.has_value()) {
+      if (!os::sdk_level::IsAtLeastC() || !p_device->bond_loss_reason.has_value()) {
         // continue with pairing if it's a bond loss scenario.
         return;
       }
@@ -1435,8 +1436,7 @@ void smp_key_distribution(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
         if ((p_device->sec_rec.sec_flags & BTM_SEC_LE_LINK_KEY_AUTHED) ||
             !(p_device->sec_rec.sec_flags & BTM_SEC_LINK_KEY_AUTHED)) {
           smp_derive_link_key_from_long_term_key(p_cb, NULL);
-        } else if (is_autonomous_repairing_supported() &&
-                   p_device->bond_loss_reason.has_value()) {
+        } else if (os::sdk_level::IsAtLeastC() && p_device->bond_loss_reason.has_value()) {
           // Derive the LK again, if the device is recovering from a bond loss.
           log::error("Forcing LK derivation from LTK due to bond loss recovery!!");
           smp_derive_link_key_from_long_term_key(p_cb, NULL);

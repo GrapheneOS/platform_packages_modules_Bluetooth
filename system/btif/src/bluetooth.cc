@@ -440,9 +440,8 @@ int GetAdapterIndex() { return 0; }  // Unsupported outside of FLOSS
 
 void bluetooth_init(bt_callbacks_t* callbacks, bool start_restricted, bool is_common_criteria_mode,
                     int config_compare_result, bool is_atv, std::string hci_instance_name,
-                    bt_os_callouts_t* callouts, bool autonomous_repairing_initiation) {
+                    bt_os_callouts_t* callouts) {
   log::assert_that(callbacks != nullptr, "assert failed: callbacks != nullptr");
-  set_autonomous_repairing_supported(autonomous_repairing_initiation);
 
   log::info(
           "start_restricted={} common_criteria_mode={}, config_compare_result={} instance_name={}",
@@ -819,9 +818,7 @@ static void dump(int fd, const char** /*arguments*/) {
   btif_sock_dump(fd);
   bluetooth::avrcp::AvrcpService::DebugDump(fd);
   gatt_tcb_dump(fd);
-  if (com_android_bluetooth_flags_gatt_offload_api()) {
-    gatt_offload_sessions_dump(fd);
-  }
+  gatt_offload_sessions_dump(fd);
   bta_gatt_client_dump(fd);
   device_debug_iot_config_dump(fd);
   BTA_HfClientDumpStatistics(fd);

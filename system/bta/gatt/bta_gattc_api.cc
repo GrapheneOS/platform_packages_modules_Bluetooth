@@ -29,7 +29,6 @@
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/bt_transport.h>
 #include <bluetooth/types/uuid.h>
-#include <com_android_bluetooth_flags.h>
 #include <frameworks/proto_logging/stats/enums/bluetooth/gatt/enums.pb.h>
 
 #include <ios>
@@ -301,7 +300,7 @@ tGATT_STATUS BTA_GATTC_RegisterForNotifications(AppId app_id, const RawAddress& 
   } else {
     log::error("app_id={} Not Registered", app_id);
   }
-  if (com_android_bluetooth_flags_gatt_offload_api() && status == GATT_SUCCESS) {
+  if (status == GATT_SUCCESS) {
     GATTC_InformNotificationHandle(bda, handle);
   }
 

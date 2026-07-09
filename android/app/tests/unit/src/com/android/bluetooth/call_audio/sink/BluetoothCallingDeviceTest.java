@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth.hfpclient;
+package com.android.bluetooth.call_audio.sink;
 
 import static com.android.bluetooth.TestUtils.getTestDevice;
 import static com.android.bluetooth.TestUtils.mockGetSystemService;
@@ -40,13 +40,8 @@ import android.telecom.TelecomManager;
 
 import androidx.test.filters.MediumTest;
 
-import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.call_audio.sink.Call;
-import com.android.bluetooth.call_audio.sink.ConferenceCall;
-import com.android.bluetooth.call_audio.sink.DirectCall;
-import com.android.dx.mockito.inline.extended.ExtendedMockito;
 import com.android.tests.bluetooth.BluetoothTestRunner;
-import com.android.tests.bluetooth.StaticMockitoRule;
+import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -59,19 +54,15 @@ import org.mockito.Mock;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 /** Test cases for {@link BluetoothCallingDevice}. */
 @MediumTest
 @RunWith(BluetoothTestRunner.class)
 public class BluetoothCallingDeviceTest {
-    @Rule public final StaticMockitoRule mMockitoRule = new StaticMockitoRule(AdapterService.class);
+    @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
-    @Mock private AdapterService mAdapterService;
-    @Mock private HeadsetClientService mHeadsetClientService;
-    @Mock private HfpClientConnectionService mConnServ;
-    @Mock private HeadsetClientServiceInterface mMockServiceInterface;
+    @Mock private BluetoothCallingConnectionService mConnectionService;
     @Mock private TelecomManager mTelecomManager;
     @Mock private Context mApplicationContext;
 
@@ -87,20 +78,14 @@ public class BluetoothCallingDeviceTest {
 
     @Before
     public void setUp() {
-        // HfpClientConnectionService.createAccount is static and can't be mocked, so the
+        // BluetoothCallingConnectionService.createAccount is static and can't be mocked, so the
         // application context must be mocked to avoid NPE when creating a BluetoothCallingDevice
         // for testing.
-        doReturn(mApplicationContext).when(mConnServ).getApplicationContext();
-        doReturn(TEST_PACKAGE).when(mConnServ).getPackageName();
-        doCallRealMethod().when(mConnServ).createAccount(any());
+        doReturn(mApplicationContext).when(mConnectionService).getApplicationContext();
+        doReturn(TEST_PACKAGE).when(mConnectionService).getPackageName();
+        doCallRealMethod().when(mConnectionService).createAccount(any());
 
-        mockGetSystemService(mConnServ, TelecomManager.class, mTelecomManager);
-
-        ExtendedMockito.doReturn(mAdapterService)
-                .when(() -> AdapterService.deprecatedGetAdapterService());
-        doReturn(Optional.of(mHeadsetClientService))
-                .when(mAdapterService)
-                .getHeadsetClientService();
+        mockGetSystemService(mConnectionService, TelecomManager.class, mTelecomManager);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -202,7 +187,7 @@ public class BluetoothCallingDeviceTest {
     @Test
     public void testOnCreateOutgoingConnection_dialSucceeds_returnsConnection() {
         DirectCall call = createCall(0, Call.State.DIALING, TEST_NUMBER, null);
-        doReturn(call).when(mMockServiceInterface).dial(mDevice, TEST_NUMBER);
+        doReturn(call).when(mConnectionService).dial(mDevice, TEST_NUMBER);
         initialize(Collections.emptyList(), Collections.emptyList());
 
         BluetoothConnection connection =
@@ -215,7 +200,7 @@ public class BluetoothCallingDeviceTest {
 
     @Test
     public void testOnCreateOutgoingConnection_dialFails_returnsNull() {
-        doReturn(null).when(mMockServiceInterface).dial(mDevice, TEST_NUMBER);
+        doReturn(null).when(mConnectionService).dial(mDevice, TEST_NUMBER);
         initialize(Collections.emptyList(), Collections.emptyList());
 
         BluetoothConnection connection =
@@ -266,7 +251,7 @@ public class BluetoothCallingDeviceTest {
         mBluetoothCallingDevice.onConnectionAssociated(connection2);
 
         mBluetoothCallingDevice.onConference(connection1, connection2);
-        verify(mMockServiceInterface).conference(mDevice, call1, call2);
+        verify(mConnectionService).conference(mDevice, call1, call2);
 
         ConferenceCall conferenceCall = new TestConferenceCall(mDevice, -2);
         mBluetoothCallingDevice.onConferenceCallAdded(conferenceCall);
@@ -297,7 +282,7 @@ public class BluetoothCallingDeviceTest {
         mBluetoothCallingDevice.onConnectionAssociated(connection2);
 
         mBluetoothCallingDevice.onConference(connection1, connection2);
-        verify(mMockServiceInterface).conference(mDevice, call1, call2);
+        verify(mConnectionService).conference(mDevice, call1, call2);
 
         ConferenceCall conferenceCall = new TestConferenceCall(mDevice, -2);
         mBluetoothCallingDevice.onConferenceCallAdded(conferenceCall);
@@ -321,7 +306,7 @@ public class BluetoothCallingDeviceTest {
         mBluetoothCallingDevice.onConnectionAssociated(connection3);
 
         mBluetoothCallingDevice.onConference(connection2, connection3);
-        verify(mMockServiceInterface).conference(mDevice, call2, call3);
+        verify(mConnectionService).conference(mDevice, call2, call3);
 
         conferenceCall.addCall(call3);
         mBluetoothCallingDevice.onCallChanged(call3);
@@ -427,7 +412,7 @@ public class BluetoothCallingDeviceTest {
 
         // Verify that our internal state *knowns* about the conference, but that it never got
         // propagated to Telecom. We should await an onConferenceCallAdded before doing so.
-        verify(mConnServ, never()).addConference(any());
+        verify(mConnectionService, never()).addConference(any());
         assertThat(mBluetoothCallingDevice.getConference()).isNull();
         assertThat(connection.getCall().getParent()).isEqualTo(conference);
         assertThat(connection.getConference()).isNull();
@@ -530,7 +515,7 @@ public class BluetoothCallingDeviceTest {
         mBluetoothCallingDevice.onCreateUnknownConnection(call1.getUuid());
         mBluetoothCallingDevice.onCreateUnknownConnection(call2.getUuid());
 
-        verify(mConnServ, never()).addConference(any());
+        verify(mConnectionService, never()).addConference(any());
         verifyCallsAndConferences(List.of(call1, call2), conference);
     }
 
@@ -584,11 +569,10 @@ public class BluetoothCallingDeviceTest {
     // ---------------------------------------------------------------------------------------------
 
     private void initialize(List<DirectCall> calls, List<ConferenceCall> conferences) {
-        doReturn(calls).when(mMockServiceInterface).getCurrentCalls(mDevice);
-        doReturn(conferences).when(mMockServiceInterface).getCurrentConferenceCalls(mDevice);
+        doReturn(calls).when(mConnectionService).getCurrentCalls(mDevice);
+        doReturn(conferences).when(mConnectionService).getCurrentConferenceCalls(mDevice);
 
-        mBluetoothCallingDevice =
-                new BluetoothCallingDevice(mDevice, mConnServ, mMockServiceInterface);
+        mBluetoothCallingDevice = new BluetoothCallingDevice(mDevice, mConnectionService);
 
         // verify device state
         assertThat(mBluetoothCallingDevice.getDevice()).isEqualTo(mDevice);
@@ -656,7 +640,7 @@ public class BluetoothCallingDeviceTest {
 
         // Regardless of the conference state, we should not add the conference until after the
         // children are associated with Telecom, particularly due to lifecycle issues.
-        verify(mConnServ, never()).addConference(any());
+        verify(mConnectionService, never()).addConference(any());
     }
 
     private DirectCall createCall(

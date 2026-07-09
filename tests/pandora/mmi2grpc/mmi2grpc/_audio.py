@@ -42,7 +42,7 @@ class AudioSignal:
 
     def start(self, duration_s: float = 8.0) -> None:
         """Generates the audio signal and send it to the transport."""
-        self.thread = Thread(target=self._run, args=(duration_s,))
+        self.thread = Thread(target=self._run, args=(duration_s,), daemon=True)
         self.thread.start()
 
     def _run(self, duration_s: float) -> None:

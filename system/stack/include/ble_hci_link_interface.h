@@ -32,7 +32,7 @@ void btm_ble_read_resolving_list_entry_complete(bluetooth::hci::CommandCompleteV
 void btm_ble_remove_resolving_list_entry_complete(bluetooth::hci::CommandCompleteView view);
 void btm_ble_add_resolving_list_entry_complete(bluetooth::hci::CommandCompleteView view);
 void btm_ble_clear_resolving_list_complete(bluetooth::hci::CommandCompleteView view);
-tBTM_STATUS btm_ble_read_remote_cod(const RawAddress& remote_bda);
+tBTM_STATUS btm_ble_read_appearance(const RawAddress& remote_bda);
 tBTM_STATUS btm_ble_read_remote_name(const RawAddress& remote_bda, tBTM_NAME_CMPL_CB* p_cb);
 bool btm_ble_cancel_remote_name(const RawAddress& remote_bda);
 void btm_ble_decrement_link_topology_mask(uint8_t link_role);

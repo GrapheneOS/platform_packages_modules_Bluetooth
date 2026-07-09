@@ -43,6 +43,7 @@ import android.util.Log;
 
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.call_audio.sink.BluetoothCallingConnectionService;
 import com.android.bluetooth.profile.ConnectableProfile;
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
@@ -111,10 +112,10 @@ public class HeadsetClientService extends ConnectableProfile {
         filter.addAction(Intent.ACTION_BATTERY_CHANGED);
         registerReceiver(mBroadcastReceiver, filter);
 
-        // Start the HfpClientConnectionService to create connection with telecom when HFP
+        // Start the BluetoothCallingConnectionService to create connection with telecom when HFP
         // connection is available on non-wearable device.
         if (!Util.isWatch(getAdapterService())) {
-            Intent startIntent = new Intent(this, HfpClientConnectionService.class);
+            Intent startIntent = new Intent(this, BluetoothCallingConnectionService.class);
             startService(startIntent);
         }
 
@@ -137,9 +138,9 @@ public class HeadsetClientService extends ConnectableProfile {
         Log.i(TAG, "cleanup()");
 
         synchronized (HeadsetClientService.class) {
-            // Stop the HfpClientConnectionService for non-wearables devices.
+            // Stop the BluetoothCallingConnectionService for non-wearables devices.
             if (!Util.isWatch(getAdapterService())) {
-                Intent stopIntent = new Intent(this, HfpClientConnectionService.class);
+                Intent stopIntent = new Intent(this, BluetoothCallingConnectionService.class);
                 getAdapterService().stopService(stopIntent);
             }
         }
@@ -602,7 +603,7 @@ public class HeadsetClientService extends ConnectableProfile {
         return true;
     }
 
-    HfpClientCall dial(BluetoothDevice device, String number) {
+    public HfpClientCall dial(BluetoothDevice device, String number) {
         HeadsetClientStateMachine sm = getStateMachine(device);
         if (sm == null) {
             Log.e(TAG, "SM does not exist for device " + device);
@@ -626,7 +627,7 @@ public class HeadsetClientService extends ConnectableProfile {
         return sm.dial(number);
     }
 
-    boolean conference(BluetoothDevice device, UUID uuid1, UUID uuid2) {
+    public boolean conference(BluetoothDevice device, UUID uuid1, UUID uuid2) {
         if (device == null || uuid1 == null || uuid2 == null) {
             Log.w(
                     TAG,
@@ -676,7 +677,7 @@ public class HeadsetClientService extends ConnectableProfile {
         return true;
     }
 
-    List<HfpClientCall> getCurrentCalls(BluetoothDevice device) {
+    public List<HfpClientCall> getCurrentCalls(BluetoothDevice device) {
         HeadsetClientStateMachine sm = getStateMachine(device);
         if (sm == null) {
             Log.e(TAG, "SM does not exist for device " + device);
@@ -690,7 +691,7 @@ public class HeadsetClientService extends ConnectableProfile {
         return sm.getCurrentCalls();
     }
 
-    List<HfpClientConferenceCall> getCurrentConferenceCalls(BluetoothDevice device) {
+    public List<HfpClientConferenceCall> getCurrentConferenceCalls(BluetoothDevice device) {
         HeadsetClientStateMachine sm = getStateMachine(device);
         if (sm == null) {
             Log.e(TAG, "SM does not exist for device " + device);
@@ -917,7 +918,7 @@ public class HeadsetClientService extends ConnectableProfile {
             }
 
             sb.append("\n");
-            HfpClientConnectionService.dump(sb);
+            BluetoothCallingConnectionService.dump(sb);
         }
     }
 

@@ -2,6 +2,17 @@
 // - style=java
 package android.bluetooth {
 
+  @FlaggedApi("com.android.bluetooth.flags.powered_off_finding_callbacks") public interface AdapterSuspendCallback {
+    method @FlaggedApi("com.android.bluetooth.flags.powered_off_finding_callbacks") public void onResumed();
+    method @FlaggedApi("com.android.bluetooth.flags.powered_off_finding_callbacks") public void onSuspended();
+  }
+
+  public final class BluetoothAdapter {
+    method @FlaggedApi("com.android.bluetooth.flags.powered_off_finding_callbacks") @RequiresPermission(android.Manifest.permission.BLUETOOTH_PRIVILEGED) public boolean isAdapterSuspendSupported();
+    method @FlaggedApi("com.android.bluetooth.flags.powered_off_finding_callbacks") @RequiresPermission(android.Manifest.permission.BLUETOOTH_PRIVILEGED) public boolean registerForAdapterSuspendCallbacks(@NonNull java.util.concurrent.Executor, @NonNull android.bluetooth.AdapterSuspendCallback);
+    method @FlaggedApi("com.android.bluetooth.flags.powered_off_finding_callbacks") @RequiresPermission(android.Manifest.permission.BLUETOOTH_PRIVILEGED) public boolean unregisterForAdapterSuspendCallbacks(@NonNull android.bluetooth.AdapterSuspendCallback);
+  }
+
   public class BluetoothFrameworkInitializer {
     method public static void registerServiceWrappers();
     method public static void setBinderCallsStatsInitializer(@NonNull java.util.function.Consumer<android.content.Context>);

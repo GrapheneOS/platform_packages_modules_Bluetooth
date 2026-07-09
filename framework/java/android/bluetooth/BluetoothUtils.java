@@ -25,8 +25,11 @@ import android.os.Binder;
 import android.os.Parcel;
 import android.os.Process;
 import android.os.RemoteException;
+import android.os.SystemProperties;
 import android.os.UserHandle;
 import android.util.Log;
+
+import com.android.bluetooth.flags.Flags;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -521,5 +524,26 @@ public final class BluetoothUtils {
         for (String permission : permissions) {
             context.enforcePermission(permission, pid, uid, null);
         }
+    }
+
+    /**
+     * Check if AdapterSuspend is supported.
+     *
+     * @return true if the adapter suspend management flag is enabled and at least one of the
+     *     suspend configuration system properties is set to true.
+     */
+    @Hide
+    @RequiresNoPermission
+    public static boolean isAdapterSuspendSupported() {
+        if (!Flags.adapterSuspendMgmt()) {
+            return false;
+        }
+        return SystemProperties.getBoolean("bluetooth.power.suspend.disconnect_acl.enabled", false)
+                || SystemProperties.getBoolean(
+                        "bluetooth.power.suspend.scan_mode_none.enabled", false)
+                || SystemProperties.getBoolean(
+                        "bluetooth.power.suspend.stop_le_scan.enabled", false)
+                || SystemProperties.getBoolean(
+                        "bluetooth.power.suspend.pause_advertisement.enabled", false);
     }
 }

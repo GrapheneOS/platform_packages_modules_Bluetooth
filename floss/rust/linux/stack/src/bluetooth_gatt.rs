@@ -1151,8 +1151,6 @@ pub trait IScannerCallback: RPCProxy {
 
     /// When an LE advertisement matching aggregate filters is no longer detected. The criteria of
     /// how a device is considered lost is specified by ScanFilter.
-    // TODO(b/269343922): Rename this to on_advertisement_lost for symmetry with
-    // on_advertisement_found.
     fn on_advertisement_lost(&mut self, scanner_id: u8, scan_result: ScanResult);
 
     /// When LE Scan module changes suspend mode due to system suspend/resume.

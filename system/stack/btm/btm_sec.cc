@@ -29,6 +29,7 @@
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/bluetooth_event.h>
 #include <bluetooth/metrics/os_metrics.h>
+#include <bluetooth/sdk_level.h>
 #include <bluetooth/storage/btif_config.h>
 #include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
@@ -213,7 +214,7 @@ static tBTM_STATUS btm_sec_report_bond_loss(BtmDevice* p_device, tBT_TRANSPORT t
   const std::string disc_reason = bond_loss_reason_text(reason);
 
   // Mark this device as bond lost
-  if (is_autonomous_repairing_supported()) {
+  if (os::sdk_level::IsAtLeastC()) {
     p_device->bond_loss_reason = reason;
   }
 
@@ -233,7 +234,7 @@ static tBTM_STATUS btm_sec_report_bond_loss(BtmDevice* p_device, tBT_TRANSPORT t
     return tBTM_STATUS::BTM_SUCCESS;
   }
 
-  if (!is_autonomous_repairing_supported()) {
+  if (!os::sdk_level::IsAtLeastC()) {
     btm_sec_disconnect(handle, HCI_ERR_AUTH_FAILURE, disc_reason.c_str());
   }
 
@@ -1812,12 +1813,12 @@ void btm_io_capabilities_req(const RawAddress& bda) {
     /* Encrypted link means that the device is already authenticated and is trying to upgrade
      * security */
     if (!p_device->sec_rec.is_device_encrypted()) {
-      if (!is_autonomous_repairing_supported()) {
+      if (!os::sdk_level::IsAtLeastC()) {
         btsnd_hcic_io_cap_req_neg_reply(bda, HCI_ERR_PAIRING_NOT_ALLOWED);
       }
       btm_sec_report_bond_loss(p_device, BT_TRANSPORT_BR_EDR,
                                BondLossReason::kBredrIncomingPairing);
-      if (!is_autonomous_repairing_supported()) {
+      if (!os::sdk_level::IsAtLeastC()) {
         // continue with pairing process
         return;
       }
@@ -1830,7 +1831,7 @@ void btm_io_capabilities_req(const RawAddress& bda) {
                       : "NA");
 
     if (!com_android_bluetooth_flags_security_updgrade_repairing()) {
-      if (!is_autonomous_repairing_supported() || !p_device->bond_loss_reason.has_value()) {
+      if (!os::sdk_level::IsAtLeastC() || !p_device->bond_loss_reason.has_value()) {
         // Do not remove the device, just proceed with re-pairing.
         bta_dm_process_remove_device(bda);
       }
@@ -2015,7 +2016,7 @@ void btm_io_capabilities_rsp(const tBTM_SP_IO_RSP evt_data) {
   if (p_device->sec_rec.is_bonded(BT_TRANSPORT_BR_EDR) &&
       !p_device->sec_rec.is_device_encrypted() &&
       !(com::android::bluetooth::flags::process_iocap_rsp_while_repairing() &&
-        is_autonomous_repairing_supported())) {
+        os::sdk_level::IsAtLeastC())) {
     log::warn("Incoming bond request, but {} is already bonded (notifying user)", evt_data.bd_addr);
     return;
   }
@@ -2425,7 +2426,7 @@ void btm_sec_auth_complete(uint16_t handle, tHCI_STATUS status) {
         }
       }
 
-      if (is_autonomous_repairing_supported()) {
+      if (os::sdk_level::IsAtLeastC()) {
         // Reset the security state to IDLE to allow for a new pairing attempt.
         p_device->sec_rec.classic_link = tSECURITY_STATE::IDLE;
       }
@@ -2981,7 +2982,7 @@ void btm_sec_encryption_change_evt(uint16_t handle, tHCI_STATUS status, uint8_t 
   if (status != HCI_SUCCESS && encr_enable == 0) {
     if (status == HCI_ERR_LMP_ERR_TRANS_COLLISION || status == HCI_ERR_DIFF_TRANSACTION_COLLISION) {
       // Do nothing as collision is handled in btm_sec_encrypt_change()
-    } else if (is_autonomous_repairing_supported() && status == HCI_ERR_KEY_MISSING) {
+    } else if (os::sdk_level::IsAtLeastC() && status == HCI_ERR_KEY_MISSING) {
       // Skip the disconnection in case of bond-loss, instead proceed with re-pairing
     } else {
       log::error("Encryption failure {}, disconnecting {}", status, handle);
@@ -3790,8 +3791,7 @@ static void btm_sec_pairing_timeout(void* /* data */) {
                                         bluetooth::metrics::EventType::BONDING,
                                         bluetooth::metrics::State::TIMEOUT);
 
-  if (is_autonomous_repairing_supported() &&
-      btm_is_bond_lost(BtmSecurity::Get().link_spec_.addrt.bda)) {
+  if (os::sdk_level::IsAtLeastC() && btm_is_bond_lost(BtmSecurity::Get().link_spec_.addrt.bda)) {
     bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::BOND_REPAIR_LOCAL_TIMEOUT);
   }
 
