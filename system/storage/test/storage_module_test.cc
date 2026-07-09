@@ -144,9 +144,8 @@ static const std::string kReadTestConfig =
 TEST_F(StorageModuleTest, read_existing_config_test) {
   ASSERT_TRUE(bluetooth::os::WriteToFile(temp_config_.string(), kReadTestConfig));
 
-  storage_ = std::unique_ptr<StorageModule>(
-          new StorageModuleImpl(handler_, temp_config_.string(), kTestConfigSaveDelay,
-                                kTestTempDevicesCapacity, false, false));
+  storage_ = std::unique_ptr<StorageModule>(new StorageModuleImpl(
+          handler_, temp_config_.string(), kTestConfigSaveDelay, kTestTempDevicesCapacity));
 
   // Test
   ASSERT_TRUE(HasSection("Metrics"));
@@ -169,9 +168,8 @@ TEST_F(StorageModuleTest, save_config_test) {
   // Prepare config file
   ASSERT_TRUE(bluetooth::os::WriteToFile(temp_config_.string(), kReadTestConfig));
 
-  storage_ = std::unique_ptr<StorageModule>(
-          new StorageModuleImpl(handler_, temp_config_.string(), kTestConfigSaveDelay,
-                                kTestTempDevicesCapacity, false, false));
+  storage_ = std::unique_ptr<StorageModule>(new StorageModuleImpl(
+          handler_, temp_config_.string(), kTestConfigSaveDelay, kTestTempDevicesCapacity));
 
   // Test
   // Change a property
@@ -212,9 +210,8 @@ TEST_F(StorageModuleTest, get_bonded_devices_test) {
   // Prepare config file
   ASSERT_TRUE(bluetooth::os::WriteToFile(temp_config_.string(), kReadTestConfig));
 
-  storage_ = std::unique_ptr<StorageModule>(
-          new StorageModuleImpl(handler_, temp_config_.string(), kTestConfigSaveDelay,
-                                kTestTempDevicesCapacity, false, false));
+  storage_ = std::unique_ptr<StorageModule>(new StorageModuleImpl(
+          handler_, temp_config_.string(), kTestConfigSaveDelay, kTestTempDevicesCapacity));
 
   ASSERT_EQ(storage_->GetBondedDevices().size(), 1u);
   auto address = Address::FromString("01:02:03:ab:cd:ea");
@@ -227,9 +224,8 @@ TEST_F(StorageModuleTest, unchanged_config_causes_no_write) {
   // Prepare config file
   ASSERT_TRUE(bluetooth::os::WriteToFile(temp_config_.string(), kReadTestConfig));
 
-  storage_ = std::unique_ptr<StorageModule>(
-          new StorageModuleImpl(handler_, temp_config_.string(), kTestConfigSaveDelay,
-                                kTestTempDevicesCapacity, false, false));
+  storage_ = std::unique_ptr<StorageModule>(new StorageModuleImpl(
+          handler_, temp_config_.string(), kTestConfigSaveDelay, kTestTempDevicesCapacity));
 
   ASSERT_EQ(storage_->GetBondedDevices().size(), 1u);
   auto address = Address::FromString("01:02:03:ab:cd:ea");
@@ -248,9 +244,8 @@ TEST_F(StorageModuleTest, changed_config_causes_a_write) {
   // Prepare config file
   ASSERT_TRUE(bluetooth::os::WriteToFile(temp_config_.string(), kReadTestConfig));
 
-  storage_ = std::unique_ptr<StorageModule>(
-          new StorageModuleImpl(handler_, temp_config_.string(), kTestConfigSaveDelay,
-                                kTestTempDevicesCapacity, false, false));
+  storage_ = std::unique_ptr<StorageModule>(new StorageModuleImpl(
+          handler_, temp_config_.string(), kTestConfigSaveDelay, kTestTempDevicesCapacity));
 
   // Remove the file after it was read, so we can check if it was written with exists()
   DeleteConfigFiles();
@@ -267,9 +262,8 @@ TEST_F(StorageModuleTest, changed_config_causes_a_write) {
 }
 
 TEST_F(StorageModuleTest, startModule_onEmptyConfig_noWriteOnDisk) {
-  storage_ = std::unique_ptr<StorageModule>(
-          new StorageModuleImpl(handler_, temp_config_.string(), kTestConfigSaveDelay,
-                                kTestTempDevicesCapacity, false, false));
+  storage_ = std::unique_ptr<StorageModule>(new StorageModuleImpl(
+          handler_, temp_config_.string(), kTestConfigSaveDelay, kTestTempDevicesCapacity));
   storage_.reset();
 
   ASSERT_FALSE(std::filesystem::exists(temp_config_));

@@ -54,6 +54,5 @@ size_t btif_config_get_bin_length(const std::string& section, const std::string&
 std::vector<RawAddress> btif_config_get_paired_devices();
 
 void btif_config_convert_encrypt_or_decrypt_key_if_needed();
-bool btif_config_clear(void);
 bool btif_get_device_clockoffset(const RawAddress& bda, int* p_clock_offset);
 bool btif_set_device_clockoffset(const RawAddress& bda, int clock_offset);
