@@ -166,3 +166,13 @@ flag {
     bug: "529893709"
 }
 
+flag {
+    name: "le_appearance_sysprop"
+    namespace: "bluetooth"
+    description: "Support local LE appearance sysprop configuration"
+    bug: "532836649"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
