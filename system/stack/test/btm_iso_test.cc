@@ -156,7 +156,7 @@ protected:
     big_callbacks_.reset(new MockBigCallbacks());
     cig_callbacks_.reset(new MockCigCallbacks());
     is_iso_active_ = false;
-    AclHandleToMockBtmDevice = {};
+    AclHandleToMockBtmDevice.clear();
 
     iso_sizes_.total_num_le_packets_ = 6;
     iso_sizes_.le_data_packet_length_ = 1024;
@@ -2662,7 +2662,8 @@ TEST_F(IsoManagerTest, AddMultipleIncomingCisEventsListeners) {
   // Fake the BtmDevice for the btm_find_dev_by_handle(acl_conn_handle)
   BtmDevice mock_btm_device = BtmDevice();
   mock_btm_device.ble.pseudo_addr = test_address;
-  AclHandleToMockBtmDevice = {{acl_conn_handle, mock_btm_device}};
+  AclHandleToMockBtmDevice.clear();
+  AclHandleToMockBtmDevice.emplace(acl_conn_handle, std::move(mock_btm_device));
 
   // Expect a callback only for the registered as a listener
   EXPECT_CALL(*cig_callbacks_, OnCisEvent(bluetooth::hci::iso_manager::kIsoEventCisRequest, _))
@@ -2709,7 +2710,8 @@ TEST_F(IsoManagerTest, RemoveIncomingCisEventsListener) {
   // Fake the BtmDevice for the btm_find_dev_by_handle(acl_conn_handle)
   BtmDevice mock_btm_device;
   mock_btm_device.ble.pseudo_addr = test_address;
-  AclHandleToMockBtmDevice = {{acl_conn_handle, mock_btm_device}};
+  AclHandleToMockBtmDevice.clear();
+  AclHandleToMockBtmDevice.emplace(acl_conn_handle, std::move(mock_btm_device));
 
   // Expect no callback when not registered as a listener
   EXPECT_CALL(*cig_callbacks_, OnCisEvent(bluetooth::hci::iso_manager::kIsoEventCisRequest, _))
@@ -2741,7 +2743,8 @@ TEST_F(IsoManagerTest, AcceptIncomingCisConnectionHciCall) {
   // Fake the BtmDevice for the btm_find_dev_by_handle(acl_conn_handle)
   BtmDevice mock_btm_device;
   mock_btm_device.ble.pseudo_addr = test_address;
-  AclHandleToMockBtmDevice = {{acl_conn_handle, mock_btm_device}};
+  AclHandleToMockBtmDevice.clear();
+  AclHandleToMockBtmDevice.emplace(acl_conn_handle, std::move(mock_btm_device));
 
   // Expect a callback when registered as a listener
   EXPECT_CALL(*cig_callbacks_, OnCisEvent(bluetooth::hci::iso_manager::kIsoEventCisRequest, _))
@@ -2784,7 +2787,8 @@ TEST_F(IsoManagerTest, RejectIncomingCisConnectionHciCall) {
   // Fake the BtmDevice for the btm_find_dev_by_handle(acl_conn_handle)
   BtmDevice mock_btm_device;
   mock_btm_device.ble.pseudo_addr = test_address;
-  AclHandleToMockBtmDevice = {{acl_conn_handle, mock_btm_device}};
+  AclHandleToMockBtmDevice.clear();
+  AclHandleToMockBtmDevice.emplace(acl_conn_handle, std::move(mock_btm_device));
 
   // Expect a callback when registered as a listener
   EXPECT_CALL(*cig_callbacks_, OnCisEvent(bluetooth::hci::iso_manager::kIsoEventCisRequest, _))
@@ -4676,7 +4680,8 @@ TEST_F(IncomingCisTest, AddIncomingCisEventsListenerRejectOverrideValidHandle) {
 
   BtmDevice mock_btm_device;
   mock_btm_device.ble.pseudo_addr = test_address;
-  AclHandleToMockBtmDevice = {{acl_conn_handle, mock_btm_device}};
+  AclHandleToMockBtmDevice.clear();
+  AclHandleToMockBtmDevice.emplace(acl_conn_handle, std::move(mock_btm_device));
 
   ASSERT_TRUE(manager_instance_->AddIncomingCisEventsListener(client_handle_, test_address, cig_id,
                                                               cis_id));
@@ -4743,7 +4748,8 @@ TEST_F(IncomingCisTest, RemoveIncomingCisEventsListenerRejectWhenConnected) {
 
   BtmDevice mock_btm_device;
   mock_btm_device.ble.pseudo_addr = test_address;
-  AclHandleToMockBtmDevice = {{acl_conn_handle, mock_btm_device}};
+  AclHandleToMockBtmDevice.clear();
+  AclHandleToMockBtmDevice.emplace(acl_conn_handle, std::move(mock_btm_device));
 
   ASSERT_TRUE(manager_instance_->AddIncomingCisEventsListener(client_handle_, test_address, cig_id,
                                                               cis_id));
@@ -4775,7 +4781,8 @@ TEST_F(IncomingCisTest, RemoveListenerAfterRemoteDisconnect) {
 
   BtmDevice mock_btm_device;
   mock_btm_device.ble.pseudo_addr = test_address;
-  AclHandleToMockBtmDevice = {{acl_conn_handle, mock_btm_device}};
+  AclHandleToMockBtmDevice.clear();
+  AclHandleToMockBtmDevice.emplace(acl_conn_handle, std::move(mock_btm_device));
 
   ASSERT_TRUE(manager_instance_->AddIncomingCisEventsListener(client_handle_, test_address, cig_id,
                                                               cis_id));
@@ -4840,7 +4847,8 @@ TEST_F(IncomingCisTest, DisconnectAfterDeregisterSafeCleanup) {
 
   BtmDevice mock_btm_device;
   mock_btm_device.ble.pseudo_addr = test_address;
-  AclHandleToMockBtmDevice = {{acl_conn_handle, mock_btm_device}};
+  AclHandleToMockBtmDevice.clear();
+  AclHandleToMockBtmDevice.emplace(acl_conn_handle, std::move(mock_btm_device));
 
   ASSERT_TRUE(manager_instance_->AddIncomingCisEventsListener(client_handle_, test_address, cig_id,
                                                               cis_id));
@@ -4900,7 +4908,8 @@ TEST_F(IsoManagerTest, RejectStrayCisRequest) {
   // Fake the BtmDevice for the btm_find_dev_by_handle(acl_conn_handle)
   BtmDevice mock_btm_device;
   mock_btm_device.ble.pseudo_addr = test_address;
-  AclHandleToMockBtmDevice = {{acl_conn_handle, mock_btm_device}};
+  AclHandleToMockBtmDevice.clear();
+  AclHandleToMockBtmDevice.emplace(acl_conn_handle, std::move(mock_btm_device));
 
   // Expect a call to HCI interface to reject the request and simulate controller response
   EXPECT_CALL(hcic_interface_, RejectCis(cis_conn_handle, HCI_ERR_HOST_REJECT_DEVICE, _))

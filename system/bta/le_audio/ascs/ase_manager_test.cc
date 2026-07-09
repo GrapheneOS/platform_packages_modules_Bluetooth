@@ -182,7 +182,7 @@ public:
     ASSERT_NE(mock_iso_manager_, nullptr);
 
     // Mock the security record
-    AclHandleToMockBtmDevice = {};
+    AclHandleToMockBtmDevice.clear();
   }
 
   void SetSystemPropertyForTest(const char* key, const char* value) {
@@ -509,7 +509,9 @@ public:
     // In this test, the mock BTM device table is populated just before the
     // CIS request event. This is because the ACL handle is not available
     // when the device connection is simulated earlier in the test.
-    AclHandleToMockBtmDevice[cis_request_evt.acl_conn_hdl] = BtmDevice{.ble.pseudo_addr = address};
+    AclHandleToMockBtmDevice.erase(cis_request_evt.acl_conn_hdl);
+    AclHandleToMockBtmDevice.emplace(cis_request_evt.acl_conn_hdl,
+                                     BtmDevice{.ble.pseudo_addr = address});
 
     cig_callbacks_to_ase_manager_->OnCisEvent(hci::iso_manager::kIsoEventCisRequest,
                                               &cis_request_evt);
@@ -596,7 +598,9 @@ public:
     // In this test, the mock BTM device table is populated just before the
     // CIS request event. This is because the ACL handle is not available
     // when the device connection is simulated earlier in the test.
-    AclHandleToMockBtmDevice[cis_request_evt.acl_conn_hdl] = BtmDevice{.ble.pseudo_addr = address};
+    AclHandleToMockBtmDevice.erase(cis_request_evt.acl_conn_hdl);
+    AclHandleToMockBtmDevice.emplace(cis_request_evt.acl_conn_hdl,
+                                     BtmDevice{.ble.pseudo_addr = address});
 
     cig_callbacks_to_ase_manager_->OnCisEvent(hci::iso_manager::kIsoEventCisRequest,
                                               &cis_request_evt);
@@ -1698,8 +1702,9 @@ TEST_F(AseManagerTest, ConfigureCodecAndVerifyTargetLatency) {
   cis_request_evt.cig_id = cig_id;
   cis_request_evt.cis_id = cis_id;
 
-  AclHandleToMockBtmDevice[cis_request_evt.acl_conn_hdl] =
-          BtmDevice{.ble.pseudo_addr = test_address1_};
+  AclHandleToMockBtmDevice.erase(cis_request_evt.acl_conn_hdl);
+  AclHandleToMockBtmDevice.emplace(cis_request_evt.acl_conn_hdl,
+                                   BtmDevice{.ble.pseudo_addr = test_address1_});
 
   cig_callbacks_to_ase_manager_->OnCisEvent(hci::iso_manager::kIsoEventCisRequest,
                                             &cis_request_evt);
@@ -1805,8 +1810,9 @@ TEST_F(AseManagerTest, SecondAseIsoSetupWhenCisAlreadyEstablished) {
   cis_request_evt.cig_id = cig_id;
   cis_request_evt.cis_id = cis_id;
 
-  AclHandleToMockBtmDevice[cis_request_evt.acl_conn_hdl] =
-          BtmDevice{.ble.pseudo_addr = test_address1_};
+  AclHandleToMockBtmDevice.erase(cis_request_evt.acl_conn_hdl);
+  AclHandleToMockBtmDevice.emplace(cis_request_evt.acl_conn_hdl,
+                                   BtmDevice{.ble.pseudo_addr = test_address1_});
 
   cig_callbacks_to_ase_manager_->OnCisEvent(hci::iso_manager::kIsoEventCisRequest,
                                             &cis_request_evt);

@@ -2549,6 +2549,7 @@ cc_library_static {
         "libbluetooth_hci_pdl", // TODO: remove this dependency
         "libbluetooth_log",
         "libbluetooth_private_gatt_rs_bridge", // TODO: remove this dependency
+        "libbluetooth_sysprop_mock",
         "libbluetooth_types",
         "libchrome",
         "libgmock",

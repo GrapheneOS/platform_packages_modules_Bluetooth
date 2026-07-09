@@ -141,7 +141,8 @@ protected:
     evt.cis_id = cis_id;
 
     // Mock the security record
-    AclHandleToMockBtmDevice[evt.acl_conn_hdl] = BtmDevice{.ble.pseudo_addr = peer_address_};
+    AclHandleToMockBtmDevice.erase(evt.acl_conn_hdl);
+    AclHandleToMockBtmDevice.emplace(evt.acl_conn_hdl, BtmDevice{.ble.pseudo_addr = peer_address_});
 
     iso_manager_callbacks_->OnCisEvent(hci::iso_manager::kIsoEventCisRequest, &evt);
   }
@@ -188,7 +189,8 @@ protected:
     evt.cis_id = cis_id;
 
     // Mock the security record
-    AclHandleToMockBtmDevice[evt.acl_conn_hdl] = BtmDevice{.ble.pseudo_addr = peer_address_};
+    AclHandleToMockBtmDevice.erase(evt.acl_conn_hdl);
+    AclHandleToMockBtmDevice.emplace(evt.acl_conn_hdl, BtmDevice{.ble.pseudo_addr = peer_address_});
 
     iso_manager_callbacks_->OnCisEvent(hci::iso_manager::kIsoEventCisRequest, &evt);
   }
@@ -222,7 +224,8 @@ protected:
     evt.cis_id = cis_id;
 
     // Mock the security record
-    AclHandleToMockBtmDevice[evt.acl_conn_hdl] = BtmDevice{.ble.pseudo_addr = peer_address_};
+    AclHandleToMockBtmDevice.erase(evt.acl_conn_hdl);
+    AclHandleToMockBtmDevice.emplace(evt.acl_conn_hdl, BtmDevice{.ble.pseudo_addr = peer_address_});
 
     iso_manager_callbacks_->OnCisEvent(hci::iso_manager::kIsoEventCisRequest, &evt);
   }

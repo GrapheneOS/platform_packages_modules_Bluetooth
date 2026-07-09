@@ -77,6 +77,8 @@ static tBTM_STATUS StaticSirkVerificationCallback(const RawAddress&) {
   return tBTM_STATUS::BTM_SUCCESS;
 }
 
+static void StaticTakCallback(const RawAddress&, TakState, tBTM_STATUS) {}
+
 TEST_F(BtmSecRmtNameRequestCompleteTest, NullAddress) {
   btm_sec_rmt_name_request_complete(nullptr, kBdName, HCI_SUCCESS);
   // Should not crash
@@ -132,6 +134,7 @@ TEST_F(BtmSecRmtNameRequestCompleteTest, WaitLocalPinState) {
           .le_callback = StaticLeCallback,
           .le_key_callback = StaticLeKeyCallback,
           .sirk_verification_callback = StaticSirkVerificationCallback,
+          .tak_callback = StaticTakCallback,
   };
   btm_sec_register(app_reg);
 

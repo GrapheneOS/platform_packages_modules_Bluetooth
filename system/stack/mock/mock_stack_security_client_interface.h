@@ -137,6 +137,8 @@ public:
               (const, override));
   MOCK_METHOD(void, BTM_BleUpdateSecKeySize, (const RawAddress& bd_addr, uint8_t enc_key_size),
               (const, override));
+  MOCK_METHOD(void, BTM_BleStartTak, (const RawAddress& bd_addr, const Tak& key),
+              (const, override));
   MOCK_METHOD(void, BTM_BleResetId, (), (const, override));
   // clang-format on
 };
