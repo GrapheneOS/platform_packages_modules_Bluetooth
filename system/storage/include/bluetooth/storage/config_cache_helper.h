@@ -40,25 +40,22 @@ public:
     return ConfigCacheHelper(config_cache);
   }
   explicit ConfigCacheHelper(ConfigCache& config_cache) : config_cache_(config_cache) {}
-  virtual ~ConfigCacheHelper() = default;
-  virtual void SetBool(const std::string& section, const std::string& property, bool value);
-  virtual std::optional<bool> GetBool(const std::string& section,
-                                      const std::string& property) const;
-  virtual void SetUint64(const std::string& section, const std::string& property, uint64_t value);
-  virtual std::optional<uint64_t> GetUint64(const std::string& section,
-                                            const std::string& property) const;
-  virtual void SetUint32(const std::string& section, const std::string& property, uint32_t value);
-  virtual std::optional<uint32_t> GetUint32(const std::string& section,
-                                            const std::string& property) const;
-  virtual void SetInt64(const std::string& section, const std::string& property, int64_t value);
-  virtual std::optional<int64_t> GetInt64(const std::string& section,
-                                          const std::string& property) const;
-  virtual void SetInt(const std::string& section, const std::string& property, int value);
-  virtual std::optional<int> GetInt(const std::string& section, const std::string& property) const;
-  virtual void SetBin(const std::string& section, const std::string& property,
-                      const std::vector<uint8_t>& value);
-  virtual std::optional<std::vector<uint8_t>> GetBin(const std::string& section,
-                                                     const std::string& property) const;
+  ~ConfigCacheHelper() = default;
+
+  void SetBool(const std::string& section, const std::string& property, bool value);
+  std::optional<bool> GetBool(const std::string& section, const std::string& property) const;
+  void SetUint64(const std::string& section, const std::string& property, uint64_t value);
+  std::optional<uint64_t> GetUint64(const std::string& section, const std::string& property) const;
+  void SetUint32(const std::string& section, const std::string& property, uint32_t value);
+  std::optional<uint32_t> GetUint32(const std::string& section, const std::string& property) const;
+  void SetInt64(const std::string& section, const std::string& property, int64_t value);
+  std::optional<int64_t> GetInt64(const std::string& section, const std::string& property) const;
+  void SetInt(const std::string& section, const std::string& property, int value);
+  std::optional<int> GetInt(const std::string& section, const std::string& property) const;
+  void SetBin(const std::string& section, const std::string& property,
+              const std::vector<uint8_t>& value);
+  std::optional<std::vector<uint8_t>> GetBin(const std::string& section,
+                                             const std::string& property) const;
 
   template <typename T,
             typename std::enable_if<std::is_signed_v<T> && std::is_integral_v<T>, int>::type = 0>
@@ -84,31 +81,6 @@ public:
       return std::nullopt;
     }
     return static_cast<T>(*value);
-  }
-
-  template <typename T, typename std::enable_if<std::is_same_v<T, std::string>, int>::type = 0>
-  std::optional<T> Get(const std::string& section, const std::string& property) {
-    return config_cache_.GetProperty(section, property);
-  }
-
-  template <typename T,
-            typename std::enable_if<std::is_same_v<T, std::vector<uint8_t>>, int>::type = 0>
-  std::optional<T> Get(const std::string& section, const std::string& property) {
-    return GetBin(section, property);
-  }
-
-  template <typename T, typename std::enable_if<std::is_same_v<T, bool>, int>::type = 0>
-  std::optional<T> Get(const std::string& section, const std::string& property) {
-    return GetBool(section, property);
-  }
-
-  template <typename T, typename std::enable_if<std::is_enum_v<T>, int>::type = 0>
-  std::optional<T> Get(const std::string& section, const std::string& property) {
-    auto value = config_cache_.GetProperty(section, property);
-    if (!value) {
-      return std::nullopt;
-    }
-    return bluetooth::FromLegacyConfigString<T>(*value);
   }
 
 private:
