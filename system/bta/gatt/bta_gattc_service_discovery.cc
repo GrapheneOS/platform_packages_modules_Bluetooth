@@ -69,8 +69,6 @@ static void bta_gattc_continue_with_version_and_cache_known(tBTA_GATTC_SERV* p_s
                                                             RobustCachingSupport cache_support,
                                                             bool is_svc_chg);
 
-static void bta_gattc_disc_cmpl(tBTA_GATTC_CLCB* p_clcb);
-
 // Define the max retry count for DATABASE_OUT_OF_SYNC
 #define BTA_GATTC_DISCOVER_RETRY_COUNT 2
 
@@ -310,6 +308,9 @@ void bta_gattc_disc_res_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, tGATT
 void bta_gattc_disc_cmpl_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, tGATT_STATUS status) {
   tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_conn_id(conn_id);
   tBTA_GATTC_SERV* p_srvc_cb = bta_gattc_find_scb_by_cid(conn_id);
+  if (!p_srvc_cb) {
+    return;
+  }
 
   if (p_clcb && (status != GATT_SUCCESS || p_clcb->status != GATT_SUCCESS)) {
     if (status == GATT_SUCCESS) {
@@ -318,7 +319,7 @@ void bta_gattc_disc_cmpl_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, tGAT
 
     // If db out of sync is received, try to start service discovery if possible
     if (status == GATT_DATABASE_OUT_OF_SYNC) {
-      if (p_srvc_cb && p_srvc_cb->srvc_disc_count < BTA_GATTC_DISCOVER_RETRY_COUNT) {
+      if (p_srvc_cb->srvc_disc_count < BTA_GATTC_DISCOVER_RETRY_COUNT) {
         p_srvc_cb->srvc_disc_count++;
         p_clcb->auto_update = BTA_GATTC_DISC_WAITING;
       } else {
@@ -326,11 +327,7 @@ void bta_gattc_disc_cmpl_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, tGAT
       }
     }
 
-    bta_gattc_disc_cmpl(p_clcb);
-    return;
-  }
-
-  if (!p_srvc_cb) {
+    bta_gattc_reset_discover_st(p_srvc_cb, status);
     return;
   }
 
@@ -534,17 +531,6 @@ static void bta_gattc_read_ext_prop_desc_cmpl(tBTA_GATTC_SERV* p_srvc_cb,
   bta_gattc_explore_next_service(p_srvc_cb);
 }
 
-/** when a SRCB finished discovery, tell all related clcb */
-void bta_gattc_reset_discover_st(tBTA_GATTC_SERV* p_srcb, tGATT_STATUS status) {
-  for (auto& p_clcb : bta_gattc_cb.clcb_set) {
-    if (p_clcb->p_srcb != p_srcb) {
-      continue;
-    }
-    p_clcb->status = status;
-    bta_gattc_disc_cmpl(p_clcb.get());
-  }
-}
-
 /** close a GATTC connection while in discovery state */
 void bta_gattc_disc_close(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   log::verbose("Discovery cancel conn_id=0x{:x}", p_clcb->bta_conn_id);
@@ -709,26 +695,8 @@ static void bta_gattc_continue_with_version_and_cache_known(tBTA_GATTC_SERV* p_s
   log::info("service_discovery({}): read db hash first", p_srcb->server_bda);
 }
 
-static void bta_gatt_notify_clients_discovery_done(const RawAddress& bd_addr) {
-  log::info("bd_addr:{}", bd_addr);
-  for (const auto& [app_id, p_rcb] : bta_gattc_cb.cl_rcb_map) {
-    if (p_rcb->cback.p_srvc_disc_done_cb) {
-      log::verbose("app_id:{}", app_id);
-      p_rcb->cback.p_srvc_disc_done_cb(bd_addr);
-    }
-  }
-}
-
-/** discovery on server is finished */
-static void bta_gattc_disc_cmpl(tBTA_GATTC_CLCB* p_clcb) {
-  if (p_clcb->state == BTA_GATTC_CONN_ST) {
-    return;
-  }
-
-  /* we are in BTA_GATTC_DISCOVER_ST */
-  bta_gattc_set_state(p_clcb, BTA_GATTC_CONN_ST);
-
-  tBTA_GATTC_SERV* p_srcb = p_clcb->p_srcb;
+/** when a SRCB finished discovery, tell all related clcb */
+void bta_gattc_reset_discover_st(tBTA_GATTC_SERV* p_srcb, tGATT_STATUS status) {
   log::verbose("service_discovery({}): finished", p_srcb->server_bda);
 
   if (p_srcb->discovery_transport == BT_TRANSPORT_LE) {
@@ -737,49 +705,62 @@ static void bta_gattc_disc_cmpl(tBTA_GATTC_CLCB* p_clcb) {
   }
   p_srcb->discovery_in_progress = false;
 
-  if (p_clcb->status != GATT_SUCCESS) {
+  if (status != GATT_SUCCESS) {
     // Clean up cache
-    if (p_srcb) {
-      p_srcb->gatt_database.Clear();
-    }
+    p_srcb->gatt_database.Clear();
 
     // Used to reset cache in application
     bta_gattc_cache_reset(p_srcb->server_bda);
   }
 
-  if (p_srcb) {
-    p_srcb->pending_discovery.Clear();
-  }
+  p_srcb->pending_discovery.Clear();
 
-  if (p_clcb->auto_update == BTA_GATTC_DISC_WAITING) {
-    // Start discovery again
-    p_clcb->auto_update = BTA_GATTC_REQ_WAITING;
-    bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
-  } else if (p_clcb->p_q_cmd.has_value()) {
-    // Get any queued command to proceed
-    tBTA_GATTC_DATA q_cmd = std::move(*p_clcb->p_q_cmd);
-    p_clcb->p_q_cmd.reset();
-    // Execute pending operation of link block still present
-    if (bluetooth::stack::l2cap::get_interface().L2CA_IsLinkEstablished(p_srcb->server_bda,
-                                                                        p_clcb->transport)) {
-      bta_gattc_sm_execute(p_clcb, std::move(q_cmd));
+  tBTA_GATTC_CLCB* p_restart_clcb = nullptr;
+  for (auto& p_clcb : bta_gattc_cb.clcb_set) {
+    if (p_clcb->p_srcb == p_srcb && p_clcb->auto_update == BTA_GATTC_DISC_WAITING) {
+      p_clcb->auto_update = BTA_GATTC_REQ_WAITING;
+      p_restart_clcb = p_clcb.get();
     }
   }
 
-  // Make sure that if there is any queued GATT command. If it is, let's execute it.
-  bta_gattc_continue(p_clcb);
-
-  if (com_android_bluetooth_flags_gatt_fix_service_discovery_done_cb()) {
-    bta_gatt_notify_clients_discovery_done(p_srcb->server_bda);
+  if (p_restart_clcb) {
+    // Start discovery again
+    bta_gattc_set_state(p_restart_clcb, BTA_GATTC_CONN_ST);
+    bta_gattc_sm_execute(p_restart_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
     return;
   }
 
-  if (p_clcb->p_rcb->cback.p_srvc_disc_done_cb) {
-    if (com_android_bluetooth_flags_fix_service_discovery_cancel_status()) {
-      if (p_clcb->status == GATT_CANCEL) {
-        return;
+  for (auto& p_clcb : bta_gattc_cb.clcb_set) {
+    if (p_clcb->p_srcb != p_srcb) {
+      continue;
+    }
+    p_clcb->status = status;
+
+    bta_gattc_set_state(p_clcb.get(), BTA_GATTC_CONN_ST);
+
+    if (p_clcb->p_q_cmd.has_value()) {
+      // Get any queued command to proceed
+      tBTA_GATTC_DATA q_cmd = std::move(*p_clcb->p_q_cmd);
+      p_clcb->p_q_cmd.reset();
+      // Execute pending operation of link block still present
+      if (bluetooth::stack::l2cap::get_interface().L2CA_IsLinkEstablished(p_srcb->server_bda,
+                                                                          p_clcb->transport)) {
+        bta_gattc_sm_execute(p_clcb.get(), std::move(q_cmd));
       }
     }
+
+    // Make sure that if there is any queued GATT command. If it is, let's execute it.
+    bta_gattc_continue(p_clcb.get());
+
+    if (!p_clcb->in_use || !p_clcb->p_rcb || !p_clcb->p_rcb->cback.p_srvc_disc_done_cb) {
+      continue;
+    }
+
+    if (com_android_bluetooth_flags_fix_service_discovery_cancel_status() &&
+        p_clcb->status == GATT_CANCEL) {
+      continue;
+    }
+
     p_clcb->p_rcb->cback.p_srvc_disc_done_cb(p_srcb->server_bda);
   }
 }
