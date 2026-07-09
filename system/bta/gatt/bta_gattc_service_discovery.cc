@@ -53,11 +53,7 @@ using namespace bluetooth::legacy::stack::sdp;
 using namespace bluetooth;
 
 using bluetooth::Uuid;
-using gatt::Characteristic;
 using gatt::DatabaseBuilder;
-using gatt::Descriptor;
-using gatt::IncludedService;
-using gatt::Service;
 
 static void bta_gattc_explore_srvc_finished(tBTA_GATTC_SERV* p_srvc_cb);
 
@@ -73,11 +69,10 @@ static void bta_gattc_continue_with_version_and_cache_known(tBTA_GATTC_SERV* p_s
                                                             RobustCachingSupport cache_support,
                                                             bool is_svc_chg);
 
-// define the max retry count for DATABASE_OUT_OF_SYNC
+// Define the max retry count for DATABASE_OUT_OF_SYNC
 #define BTA_GATTC_DISCOVER_RETRY_COUNT 2
 
-#if (BTA_GATT_DEBUG == TRUE)
-/* utility functions */
+#if (BTA_GATT_DEBUG == TRUE)  // Utility functions
 
 /* debug function to display the server cache */
 static void bta_gattc_display_cache_server(const gatt::Database& database) {
@@ -98,7 +93,7 @@ static void bta_gattc_display_explore_record(const DatabaseBuilder& database) {
   }
   log::info("<=--------------= End Explore Queue =-----------=>");
 }
-#endif /* BTA_GATT_DEBUG == TRUE */
+#endif  // BTA_GATT_DEBUG == TRUE
 
 /** Start primary service discovery */
 static tGATT_STATUS bta_gattc_discover_pri_service(tBTA_GATTC_SERV* p_srcb,
@@ -114,8 +109,7 @@ static tGATT_STATUS bta_gattc_discover_pri_service(tBTA_GATTC_SERV* p_srcb,
   return GATTC_Discover(p_srcb->discovery_conn_id, disc_type, 0x0001, 0xFFFF);
 }
 
-/** start exploring next service, or finish discovery if no more services left
- */
+/** start exploring next service, or finish discovery if no more services left */
 static void bta_gattc_explore_next_service(tBTA_GATTC_SERV* p_srvc_cb) {
   tCONN_ID conn_id = p_srvc_cb->discovery_conn_id;
   if (p_srvc_cb->pending_discovery.StartNextServiceExploration()) {
@@ -131,11 +125,11 @@ static void bta_gattc_explore_next_service(tBTA_GATTC_SERV* p_srvc_cb) {
   }
   // No more services to discover
 
-  // As part of service discovery, read the values of "Characteristic Extended
-  // Properties" descriptor
+  // As part of service discovery, read the values of "Characteristic Extended properties"
+  // descriptor
   const auto& descriptors = p_srvc_cb->pending_discovery.DescriptorHandlesToRead();
   if (!descriptors.empty()) {
-    // set request field to READ_EXT_PROP_DESC
+    // Set request field to READ_EXT_PROP_DESC
     p_srvc_cb->request_during_discovery = BTA_GATTC_DISCOVER_REQ_READ_EXT_PROP_DESC;
 
     if (p_srvc_cb->read_multiple_not_supported || descriptors.size() == 1) {
@@ -144,14 +138,13 @@ static void bta_gattc_explore_next_service(tBTA_GATTC_SERV* p_srvc_cb) {
       if (GATTC_Read(conn_id, GATT_READ_BY_HANDLE, &read_param) != GATT_SUCCESS) {
         log::warn("Unable to read GATT client conn_id:{}", conn_id);
       }
-      // asynchronous continuation in bta_gattc_op_cmpl_during_discovery
+      // Asynchronous continuation in bta_gattc_op_cmpl_during_discovery
       return;
     }
 
     // TODO(jpawlowski): as a limit we should use MTU/2 rather than
     // GATT_MAX_READ_MULTI_HANDLES
-    /* each descriptor contains just 2 bytes, so response size is same as
-     * request size */
+    // Each descriptor contains just 2 bytes, so response size is same as request size
     size_t num_handles = std::min(descriptors.size(), (size_t)GATT_MAX_READ_MULTI_HANDLES);
 
     tGATT_READ_PARAM read_param;
@@ -164,7 +157,7 @@ static void bta_gattc_explore_next_service(tBTA_GATTC_SERV* p_srvc_cb) {
       log::warn("Unable to read GATT client conn_id:{}", conn_id);
     }
 
-    // asynchronous continuation in bta_gattc_op_cmpl_during_discovery
+    // Asynchronous continuation in bta_gattc_op_cmpl_during_discovery
     return;
   }
 
@@ -172,7 +165,7 @@ static void bta_gattc_explore_next_service(tBTA_GATTC_SERV* p_srvc_cb) {
 }
 
 static void bta_gattc_explore_srvc_finished(tBTA_GATTC_SERV* p_srvc_cb) {
-  /* no service found at all, the end of server discovery*/
+  // No service found at all, the end of server discovery
   log::info("service discovery finished");
 
   p_srvc_cb->gatt_database = p_srvc_cb->pending_discovery.Build();
@@ -216,7 +209,7 @@ static void bta_gattc_start_disc_char_dscp(tBTA_GATTC_SERV* p_srvc_cb) {
   return;
 
 descriptor_discovery_done:
-  /* all characteristic has been explored, start with next service if any */
+  // All characteristic has been explored, start with next service if any
   bta_gattc_explore_next_service(p_srvc_cb);
   return;
 }
@@ -225,11 +218,9 @@ descriptor_discovery_done:
 void bta_gattc_op_cmpl_during_discovery(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   tBTA_GATTC_SERV* p_srcb = p_clcb->p_srcb;
 
-  /*
-   * As early MTU exchange related response can arrive when discovery in progress,
-   * this enables pushing the callback to application when MTU response arrives
-   * while GATT discovery is in progress
-   */
+  // As early MTU exchange related response can arrive when discovery in progress, this enables
+  // pushing the callback to application when MTU response arrives while GATT discovery is in
+  // progress
   auto& op_cmpl = std::get<tBTA_GATTC_OP_CMPL>(data.data);
 
   if (!p_clcb->p_q_cmd.has_value()) {
@@ -241,8 +232,8 @@ void bta_gattc_op_cmpl_during_discovery(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA
   }
 
   if (p_srcb->discovery_conn_id != p_clcb->bta_conn_id) {
-    /* for clients in "discovery" state that are not actually performing discovery, let the commands
-     * pass through */
+    // For clients in "discovery" state that are not actually performing discovery, let the commands
+    // pass through
     if (p_clcb->p_q_cmd.has_value()) {
       bta_gattc_op_cmpl(p_clcb, std::move(data));
     }
@@ -250,8 +241,8 @@ void bta_gattc_op_cmpl_during_discovery(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA
   }
 
   // Currently, there are two cases needed to be handled.
-  // 1. Read ext prop descriptor value after service discovery
-  // 2. Read db hash before starting service discovery
+  //   1. Read ext prop descriptor value after service discovery
+  //   2. Read db hash before starting service discovery
   switch (p_srcb->request_during_discovery) {
     case BTA_GATTC_DISCOVER_REQ_READ_EXT_PROP_DESC:
       bta_gattc_read_ext_prop_desc_cmpl(p_srcb, &op_cmpl);
@@ -323,7 +314,7 @@ void bta_gattc_disc_cmpl_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, tGAT
       p_clcb->status = status;
     }
 
-    // if db out of sync is received, try to start service discovery if possible
+    // If db out of sync is received, try to start service discovery if possible
     if (status == GATT_DATABASE_OUT_OF_SYNC) {
       if (p_srvc_cb && p_srvc_cb->srvc_disc_count < BTA_GATTC_DISCOVER_RETRY_COUNT) {
         p_srvc_cb->srvc_disc_count++;
@@ -344,8 +335,7 @@ void bta_gattc_disc_cmpl_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, tGAT
   switch (disc_type) {
     case GATT_DISC_SRVC_ALL:
     case GATT_DISC_SRVC_BY_UUID:
-// definition of all services are discovered, now it's time to discover
-// their content
+// Definition of all services are discovered, now it's time to discover their content
 #if (BTA_GATT_DEBUG == TRUE)
       bta_gattc_display_explore_record(p_srvc_cb->pending_discovery);
 #endif
@@ -354,7 +344,7 @@ void bta_gattc_disc_cmpl_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, tGAT
 
     case GATT_DISC_INC_SRVC: {
       auto& service = p_srvc_cb->pending_discovery.CurrentlyExploredService();
-      /* start discovering characteristic */
+      // Start discovering characteristic
       if (GATTC_Discover(conn_id, GATT_DISC_CHAR, service.first, service.second) != GATT_SUCCESS) {
         log::warn("Unable to discover GATT client conn_id:{}", conn_id);
       }
@@ -370,7 +360,7 @@ void bta_gattc_disc_cmpl_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, tGAT
     }
 
     case GATT_DISC_CHAR_DSCPT:
-      /* start discovering next characteristic for char descriptor */
+      // Start discovering next characteristic for char descriptor
       bta_gattc_start_disc_char_dscp(p_srvc_cb);
       break;
 
@@ -416,11 +406,11 @@ static void bta_gattc_read_db_hash_cmpl(tBTA_GATTC_SERV* p_srcb, const tBTA_GATT
 
   p_srcb->request_during_discovery = BTA_GATTC_DISCOVER_REQ_NONE;
 
-  // run match flow only if the status is success
+  // Run match flow only if the status is success
   bool matched = false;
   bool found = false;
   if (p_data->status == GATT_SUCCESS && p_data->cmpl) {
-    // start to compare local hash and remote hash
+    // Start to compare local hash and remote hash
     uint16_t len = p_data->cmpl->att_value.len;
     const uint8_t* data = p_data->cmpl->att_value.value;
 
@@ -502,7 +492,7 @@ static void bta_gattc_read_ext_prop_desc_cmpl(tBTA_GATTC_SERV* p_srvc_cb,
   const uint8_t status = p_data->status;
 
   if (status == GATT_REQ_NOT_SUPPORTED && !p_srvc_cb->read_multiple_not_supported) {
-    // can't do "read multiple request", fall back to "read request"
+    // Can't do "read multiple request", fall back to "read request"
     p_srvc_cb->read_multiple_not_supported = true;
     bta_gattc_explore_next_service(p_srvc_cb);
     return;
@@ -516,8 +506,7 @@ static void bta_gattc_read_ext_prop_desc_cmpl(tBTA_GATTC_SERV* p_srvc_cb,
 
   const tGATT_VALUE& att_value = p_data->cmpl->att_value;
   if (p_srvc_cb->read_multiple_not_supported && att_value.len != 2) {
-    // Just one Characteristic Extended Properties value at a time in Read
-    // Response
+    // Just one Characteristic Extended Properties value at a time in Read Response
     log::warn("Read Response should be just 2 bytes!");
     bta_gattc_reset_discover_st(p_srvc_cb, GATT_INVALID_PDU);
     return;
@@ -565,9 +554,9 @@ void bta_gattc_disc_close(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
     bta_gattc_set_state(p_clcb, BTA_GATTC_CONN_ST);
   }
 
-  // This function only gets called as the result of a BTA_GATTC_API_CLOSE_EVT
-  // while in the BTA_GATTC_DISCOVER_ST state. Once the state changes, the
-  // connection itself still needs to be closed to resolve the original event.
+  // This function only gets called as the result of a BTA_GATTC_API_CLOSE_EVT while in the
+  // BTA_GATTC_DISCOVER_ST state. Once the state changes, the connection itself still needs to be
+  // closed to resolve the original event.
   if (p_clcb->state == BTA_GATTC_CONN_ST) {
     log::verbose("State is back to BTA_GATTC_CONN_ST. Trigger connection close");
     bta_gattc_close(p_clcb, std::move(data));
@@ -586,7 +575,7 @@ static void bta_gattc_set_discover_st(tBTA_GATTC_SERV* p_srcb) {
     }
 
     if (p_clcb->state == BTA_GATTC_DISCOVER_ST) {
-      /* do not reset state if already discovering */
+      // Do not reset state if already discovering
       if (com_android_bluetooth_flags_gatt_op_completion_during_discovery_fix()) {
         continue;
       }
@@ -598,9 +587,8 @@ static void bta_gattc_set_discover_st(tBTA_GATTC_SERV* p_srcb) {
   }
 }
 
-/** process service change in discovery state, mark up the auto update flag and
- * set status to be discovery cancel for current discovery.
- */
+/** Process service change in discovery state, mark up the auto update flag and
+ * set status to be discovery cancel for current discovery. */
 void bta_gattc_restart_discover(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA /* data */) {
   p_clcb->status = GATT_CANCEL;
   p_clcb->auto_update = BTA_GATTC_DISC_WAITING;
@@ -635,15 +623,15 @@ void bta_gattc_initiate_discover(tBTA_GATTC_CLCB* p_clcb, bool force_discover) {
        !p_srcb->discovery_in_progress)) {
     p_clcb->auto_update = BTA_GATTC_NO_SCHEDULE;
 
-    /* set all srcb related clcb into discovery ST */
+    // Set all srcb related clcb into discovery ST
     bta_gattc_set_discover_st(p_srcb);
 
     // Before clear mask, set is_svc_chg to
-    // 1. true, invoked by service changed indication
-    // 2. false, invoked by connect API
+    //   1. true, invoked by service changed indication
+    //   2. false, invoked by connect API
     bool is_svc_chg = p_srcb->srvc_hdl_chg;
 
-    /* clear the service change mask */
+    // Clear the service change mask
     p_srcb->srvc_hdl_chg = false;
     p_srcb->discovery_conn_id = p_clcb->bta_conn_id;
     p_srcb->discovery_transport = p_clcb->transport;
@@ -661,7 +649,7 @@ void bta_gattc_initiate_discover(tBTA_GATTC_CLCB* p_clcb, bool force_discover) {
 
     bta_gattc_continue_with_version_and_cache_known(p_srcb, cache_support, is_svc_chg);
   } else {
-    /* pending operation, wait until it finishes */
+    // Pending operation, wait until it finishes
     p_clcb->auto_update = BTA_GATTC_DISC_WAITING;
 
     if (!p_srcb->discovery_in_progress) {
@@ -696,11 +684,10 @@ void bta_gattc_continue_discovery_if_needed(const RawAddress& bda, uint16_t /* a
 static void bta_gattc_continue_with_version_and_cache_known(tBTA_GATTC_SERV* p_srcb,
                                                             RobustCachingSupport cache_support,
                                                             bool is_svc_chg) {
-  /* Skip initial DB hash read if:
-   * * no DB hash is known
-   * * we have strong reason to believe that it is unsupported (interop, or a prior discovery)
-   * * full service discovery is forced
-   */
+  // Skip initial DB hash read if:
+  //   * No DB hash is known
+  //   * We have strong reason to believe that it is unsupported (interop, or a prior discovery)
+  //   * Full service discovery is forced
   if (cache_support == RobustCachingSupport::UNSUPPORTED ||
       (com_android_bluetooth_flags_skip_unknown_robust_caching() &&
        cache_support == RobustCachingSupport::UNKNOWN) ||
@@ -742,12 +729,12 @@ void bta_gattc_disc_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA /* data */) {
   p_srcb->discovery_in_progress = false;
 
   if (p_clcb->status != GATT_SUCCESS) {
-    /* clean up cache */
+    // Clean up cache
     if (p_srcb) {
       p_srcb->gatt_database.Clear();
     }
 
-    /* used to reset cache in application */
+    // Used to reset cache in application
     bta_gattc_cache_reset(p_srcb->server_bda);
   }
 
@@ -756,21 +743,21 @@ void bta_gattc_disc_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA /* data */) {
   }
 
   if (p_clcb->auto_update == BTA_GATTC_DISC_WAITING) {
-    /* start discovery again */
+    // Start discovery again
     p_clcb->auto_update = BTA_GATTC_REQ_WAITING;
     bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
   } else if (p_clcb->p_q_cmd.has_value()) {
-    /* get any queued command to proceed */
+    // Get any queued command to proceed
     tBTA_GATTC_DATA q_cmd = std::move(*p_clcb->p_q_cmd);
     p_clcb->p_q_cmd.reset();
-    /* execute pending operation of link block still present */
+    // Execute pending operation of link block still present
     if (bluetooth::stack::l2cap::get_interface().L2CA_IsLinkEstablished(p_srcb->server_bda,
                                                                         p_clcb->transport)) {
       bta_gattc_sm_execute(p_clcb, std::move(q_cmd));
     }
   }
 
-  /* Make sure that if there is any queued gatt command. If it is, let's execute it. */
+  // Make sure that if there is any queued GATT command. If it is, let's execute it.
   bta_gattc_continue(p_clcb);
 
   if (com_android_bluetooth_flags_gatt_fix_service_discovery_done_cb()) {
@@ -788,8 +775,7 @@ void bta_gattc_disc_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA /* data */) {
   }
 }
 
-/** process refresh API to delete cache and start a new discovery if currently
- * connected */
+/** process refresh API to delete cache and start a new discovery if currently connected */
 void bta_gattc_process_api_refresh(AppId app_id, const RawAddress& remote_bda) {
   tBTA_GATTC_SERV* p_srvc_cb = bta_gattc_find_srvr_cache(remote_bda);
   if (p_srvc_cb) {
@@ -797,7 +783,7 @@ void bta_gattc_process_api_refresh(AppId app_id, const RawAddress& remote_bda) {
     if (p_srvc_cb->discovery_in_progress) {
       return;
     }
-    /* try to find a CLCB */
+    // Try to find a CLCB
     if (p_srvc_cb->connected && p_srvc_cb->num_clcb != 0) {
       bool found = false;
       tBTA_GATTC_CLCB* p_clcb = nullptr;
@@ -815,11 +801,11 @@ void bta_gattc_process_api_refresh(AppId app_id, const RawAddress& remote_bda) {
         return;
       }
     }
-    /* in all other cases, mark it and delete the cache */
+    // In all other cases, mark it and delete the cache
 
     p_srvc_cb->gatt_database.Clear();
   }
 
-  /* used to reset cache in application */
+  // Used to reset cache in application
   bta_gattc_cache_reset(remote_bda);
 }
