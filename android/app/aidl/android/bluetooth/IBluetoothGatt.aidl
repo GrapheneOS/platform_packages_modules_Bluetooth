@@ -19,9 +19,11 @@ package android.bluetooth;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothGattConnectionSettings;
 import android.bluetooth.BluetoothGattCharacteristic;
+import android.bluetooth.BluetoothGattDatabase;
 import android.bluetooth.BluetoothGattService;
 import android.bluetooth.ILeConnectionCallback;
 import android.bluetooth.IBluetoothGattCallback;
+import android.bluetooth.IBluetoothGattDatabaseCallback;
 import android.bluetooth.IBluetoothGattServerCallback;
 import android.bluetooth.GattOffloadSession;
 import android.content.AttributionSource;
@@ -116,4 +118,6 @@ interface IBluetoothGatt {
     @JavaPassthrough(annotation="@android.annotation.RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT,android.Manifest.permission.BLUETOOTH_PRIVILEGED}, conditional=true)")
     int subrateModeRequest(in ILeConnectionCallback callback, in BluetoothDevice device, in int subrateMode, in AttributionSource attributionSource);
 
+    @JavaPassthrough(annotation="@android.annotation.RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT,android.Manifest.permission.BLUETOOTH_PRIVILEGED})")
+    void preloadGattDatabase(in BluetoothGattDatabase db, in IBluetoothGattDatabaseCallback callback, in AttributionSource attributionSource);
 }

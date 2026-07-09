@@ -32,6 +32,7 @@ flag {
     namespace: "bluetooth"
     description: "Add API to allow apps to preload GATT databases to allow skipping service discovery on initial connection."
     bug: "407051373"
+    is_exported: true
 }
 
 flag {

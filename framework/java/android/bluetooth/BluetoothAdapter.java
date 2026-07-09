@@ -5583,4 +5583,74 @@ public final class BluetoothAdapter {
             mServiceLock.readLock().unlock();
         }
     }
+
+    /**
+     * Preloads the GATT database.
+     *
+     * <p>This allows injecting a {@link BluetoothGattDatabase}, enabling the stack to skip service
+     * discovery and improve connection performance for devices with a matching Database Hash, as
+     * defined in the Bluetooth Core Specification.
+     *
+     * @param db The {@link BluetoothGattDatabase} to preload.
+     * @param executor The executor to run the callback on.
+     * @param callback The {@link BluetoothGattDatabaseCallback} to notify when the database is
+     *     preloaded. The callback will provide the 16-byte Database Hash, as defined in the
+     *     Bluetooth Core Specification, of the preloaded database.
+     */
+    @Hide
+    @SystemApi
+    @FlaggedApi(Flags.FLAG_PRELOAD_GATT_DATABASE)
+    @RequiresBluetoothConnectPermission
+    @RequiresPermission(
+            allOf = {
+                android.Manifest.permission.BLUETOOTH_CONNECT,
+                android.Manifest.permission.BLUETOOTH_PRIVILEGED
+            })
+    public void preloadGattDatabase(
+            @NonNull BluetoothGattDatabase db,
+            @NonNull @CallbackExecutor Executor executor,
+            @NonNull BluetoothGattDatabaseCallback callback) {
+        requireNonNull(db);
+        requireNonNull(executor);
+        requireNonNull(callback);
+
+        IBluetoothGatt service = getBluetoothGatt();
+        if (service == null) {
+            Log.e(TAG, "BluetoothGatt service not available");
+            executor.execute(() -> callback.onError(BluetoothGatt.GATT_FAILURE));
+            return;
+        }
+
+        try {
+            service.preloadGattDatabase(
+                    db,
+                    new IBluetoothGattDatabaseCallback.Stub() {
+                        @Override
+                        @RequiresNoPermission
+                        public void onGattDatabasePreloaded(@NonNull byte[] hash) {
+                            final long identity = Binder.clearCallingIdentity();
+                            try {
+                                executor.execute(() -> callback.onGattDatabasePreloaded(hash));
+                            } finally {
+                                Binder.restoreCallingIdentity(identity);
+                            }
+                        }
+
+                        @Override
+                        @RequiresNoPermission
+                        public void onError(@BluetoothGatt.GattStatus int status) {
+                            final long identity = Binder.clearCallingIdentity();
+                            try {
+                                executor.execute(() -> callback.onError(status));
+                            } finally {
+                                Binder.restoreCallingIdentity(identity);
+                            }
+                        }
+                    },
+                    mAttributionSource);
+        } catch (RemoteException e) {
+            Log.e(TAG, "RemoteException in preloadGattDatabase", e);
+            executor.execute(() -> callback.onError(BluetoothGatt.GATT_FAILURE));
+        }
+    }
 }
