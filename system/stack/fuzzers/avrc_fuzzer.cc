@@ -107,26 +107,6 @@ public:
 
 }  // namespace
 
-#ifdef __ANDROID__
-namespace android {
-namespace sysprop {
-namespace bluetooth {
-namespace AvrcpTarget {
-bool IsAbsoluteVolumeEnabled() { return true; }
-}  // namespace AvrcpTarget
-
-namespace Bta {
-std::optional<std::int32_t> disable_delay() { return 200; }
-}  // namespace Bta
-
-namespace Pan {
-std::optional<bool> nap() { return false; }
-}  // namespace Pan
-}  // namespace bluetooth
-}  // namespace sysprop
-}  // namespace android
-#endif
-
 static void ctrl_cb(uint8_t handle, tAVRC_EVENT event, AvctResult result,
                     const RawAddress* peer_addr) {}
 
