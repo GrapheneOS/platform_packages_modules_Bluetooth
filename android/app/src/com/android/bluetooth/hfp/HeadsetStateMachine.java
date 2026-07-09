@@ -679,6 +679,10 @@ class HeadsetStateMachine extends StateMachine {
                         HeadsetHalConstants.CONNECTION_STATE_CONNECTING -> {
                     if (mHeadsetService.okToAcceptConnection(mDevice, false)) {
                         stateLogI("accept incoming connection");
+                        if (Flags.hfpClccRfcommCompletedFix()
+                                && state == HeadsetHalConstants.CONNECTION_STATE_CONNECTED) {
+                            mHasRfcommConnectionCompleted = true;
+                        }
                         logHfpSessionMetric(
                                 mDevice,
                                 BluetoothStatsLog
@@ -895,6 +899,9 @@ class HeadsetStateMachine extends StateMachine {
                 }
                 case HeadsetHalConstants.CONNECTION_STATE_SLC_CONNECTED -> {
                     stateLogD("SLC connected");
+                    if (Flags.hfpClccRfcommCompletedFix()) {
+                        mHasRfcommConnectionCompleted = true;
+                    }
                     transitionTo(mConnected);
                 }
                 case HeadsetHalConstants.CONNECTION_STATE_CONNECTING -> {} // Ignored
@@ -978,6 +985,9 @@ class HeadsetStateMachine extends StateMachine {
                 }
                 case HeadsetHalConstants.CONNECTION_STATE_SLC_CONNECTED -> {
                     stateLogD("processConnectionEvent: Connected");
+                    if (Flags.hfpClccRfcommCompletedFix()) {
+                        mHasRfcommConnectionCompleted = true;
+                    }
                     transitionTo(mConnected);
                 }
                 default -> stateLogE("processConnectionEvent: Bad state: " + state);
@@ -1249,6 +1259,9 @@ class HeadsetStateMachine extends StateMachine {
         @Override
         public void enter() {
             super.enter();
+            if (Flags.hfpClccRfcommCompletedFix()) {
+                mHasRfcommConnectionCompleted = true;
+            }
             if (mPrevState == mConnecting) {
                 // Reset AG indicator subscriptions, HF can set this later using AT+BIA command
                 updateAgIndicatorEnableState(DEFAULT_AG_INDICATOR_ENABLE_STATE);

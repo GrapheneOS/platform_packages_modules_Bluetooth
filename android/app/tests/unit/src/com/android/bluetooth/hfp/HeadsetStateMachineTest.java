@@ -1890,4 +1890,42 @@ public class HeadsetStateMachineTest extends BaseRealStorageManagerTest {
                         HeadsetStackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED, halState, mDevice));
         verifyNoIntentSent();
     }
+
+    @Test
+    @EnableFlags(Flags.FLAG_HFP_CLCC_RFCOMM_COMPLETED_FIX)
+    public void testClccResponse_afterRemoteInitiatedConnection() {
+        // Step 1: Simulate remote-initiated RFCOMM connection from carkit
+        generateConnectionMessageFromNative(
+                HeadsetHalConstants.CONNECTION_STATE_CONNECTED,
+                STATE_DISCONNECTED,
+                STATE_CONNECTING);
+        assertThat(mStateMachine.mHasRfcommConnectionCompleted).isTrue();
+
+        // Step 2: Simulate SLC connection completion
+        generateConnectionMessageFromNative(
+                HeadsetHalConstants.CONNECTION_STATE_SLC_CONNECTED,
+                STATE_CONNECTING,
+                STATE_CONNECTED);
+        assertThat(mStateMachine.mHasRfcommConnectionCompleted).isTrue();
+
+        // Step 3: Simulate carkit sending AT+CLCC
+        doReturn(true).when(mSystemInterface).listCurrentCalls(any());
+        mStateMachine.processAtClcc(mDevice);
+
+        // Step 4: Send CLCC response message (as BluetoothInCallService would reply to AT+CLCC)
+        HeadsetClccResponse clcc =
+                new HeadsetClccResponse(
+                        /* index= */ 1,
+                        /* direction= */ 0,
+                        /* status= */ 0,
+                        /* mode= */ 0,
+                        /* mpty= */ false,
+                        /* number= */ "1234567890",
+                        /* type= */ 129);
+        sendAndDispatchMessage(HeadsetStateMachine.SEND_CLCC_RESPONSE, clcc);
+
+        // Step 5: Verify that clccResponse is sent to native interface and NOT dropped!
+        verify(mNativeInterface)
+                .clccResponse(mDevice, 1, 0, 0, 0, false, "1234567890", 129);
+    }
 }
