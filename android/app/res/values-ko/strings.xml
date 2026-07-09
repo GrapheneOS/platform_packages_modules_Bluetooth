@@ -148,22 +148,4 @@
     <string name="auracast_default_stream_name" msgid="2824625871526576239">"Nearby"</string>
     <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"알 수 없는 스트림"</string>
     <string name="auracast_default_device_name" msgid="15748131701036354">"기기"</string>
-    <string name="auracast_mic_title" msgid="2823617044137893015">"음성 명령"</string>
-    <string name="auracast_mic_add_image_label" msgid="1267120889154217844">"이미지 추가"</string>
-    <string name="auracast_mic_private_channel" msgid="756152924284344295">"비공개 채널"</string>
-    <string name="auracast_mic_private_channel_summary" msgid="4391675890065355617">"이 기능을 사용 설정하면 사용자가 비밀번호를 입력해야 합니다."</string>
-    <string name="auracast_mic_broadcast_name_label" msgid="3826282061463405861">"브로드캐스트 이름"</string>
-    <string name="auracast_mic_default_broadcast_name" msgid="4754644228760243762">"음성 명령"</string>
-    <string name="auracast_mic_password_label" msgid="21635366775600490">"비밀번호"</string>
-    <string name="auracast_mic_default_built_in_mic_name" msgid="4168843977668670381">"기기 마이크"</string>
-    <string name="auracast_mic_default_wired_mic_name" msgid="9111124715209061689">"유선 마이크"</string>
-    <string name="auracast_mic_umo_artist" msgid="1688287796630164529">"브로드캐스팅"</string>
-    <string name="auracast_mic_password_error" msgid="2594444413230231635">"비밀번호는 4~16자(영문 기준)여야 하며 문자, 숫자, 기호만 사용해야 합니다."</string>
-    <string name="auracast_mic_start_btn" msgid="6627857853607469306">"시작"</string>
-    <string name="auracast_mic_end_btn" msgid="9092688585922565352">"종료"</string>
-    <string name="auracast_mic_mute_btn" msgid="908822218601935992">"음소거"</string>
-    <string name="auracast_mic_unmute_btn" msgid="3732021898100516634">"음소거 해제"</string>
-    <string name="auracast_mic_show_password" msgid="6689355081120375535">"비밀번호 표시"</string>
-    <string name="auracast_mic_bt_off_subtitle" msgid="6443114644010410113">"블루투스 사용 안함"</string>
-    <string name="auracast_mic_add_image_error" msgid="8495715485868368498">"이미지를 선택할 수 없음"</string>
 </resources>

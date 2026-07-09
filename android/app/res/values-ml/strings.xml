@@ -148,22 +148,4 @@
     <string name="auracast_default_stream_name" msgid="2824625871526576239">"സമീപമുള്ളവ"</string>
     <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"അജ്ഞാത സ്ട്രീം"</string>
     <string name="auracast_default_device_name" msgid="15748131701036354">"ഉപകരണങ്ങൾ"</string>
-    <string name="auracast_mic_title" msgid="2823617044137893015">"വോയ്‌സ്‌കാസ്റ്റ്"</string>
-    <string name="auracast_mic_add_image_label" msgid="1267120889154217844">"ചിത്രം ചേർക്കുക"</string>
-    <string name="auracast_mic_private_channel" msgid="756152924284344295">"സ്വകാര്യ ചാനൽ"</string>
-    <string name="auracast_mic_private_channel_summary" msgid="4391675890065355617">"ഇത് ഓണാക്കിയാൽ, ഉപയോക്താക്കൾ ഒരു പാസ്‌വേഡ് നൽകേണ്ടി വരും"</string>
-    <string name="auracast_mic_broadcast_name_label" msgid="3826282061463405861">"ബ്രോഡ്‌കാസ്‌റ്റിന്റെ പേര്"</string>
-    <string name="auracast_mic_default_broadcast_name" msgid="4754644228760243762">"വോയ്‌സ്‌കാസ്റ്റ്"</string>
-    <string name="auracast_mic_password_label" msgid="21635366775600490">"പാസ്‌വേഡ്"</string>
-    <string name="auracast_mic_default_built_in_mic_name" msgid="4168843977668670381">"ഉപകരണ മൈക്ക്"</string>
-    <string name="auracast_mic_default_wired_mic_name" msgid="9111124715209061689">"വയേർഡ് മൈക്ക്"</string>
-    <string name="auracast_mic_umo_artist" msgid="1688287796630164529">"ബ്രോഡ്കാസ്റ്റ് ചെയ്യുന്നു"</string>
-    <string name="auracast_mic_password_error" msgid="2594444413230231635">"നിങ്ങളുടെ പാസ്‌വേഡിൽ 4-16 പ്രതീകങ്ങൾ അടങ്ങിയിരിക്കുകയും അക്ഷരങ്ങളും അക്കങ്ങളും ചിഹ്നങ്ങളും മാത്രം ഉപയോഗിച്ചിരിക്കുകയും വേണം"</string>
-    <string name="auracast_mic_start_btn" msgid="6627857853607469306">"ആരംഭിക്കുക"</string>
-    <string name="auracast_mic_end_btn" msgid="9092688585922565352">"അവസാനിപ്പിക്കുക"</string>
-    <string name="auracast_mic_mute_btn" msgid="908822218601935992">"മ്യൂട്ട് ചെയ്യുക"</string>
-    <string name="auracast_mic_unmute_btn" msgid="3732021898100516634">"അൺമ്യൂട്ട് ചെയ്യുക"</string>
-    <string name="auracast_mic_show_password" msgid="6689355081120375535">"പാസ്‌വേഡ് കാണിക്കുക"</string>
-    <string name="auracast_mic_bt_off_subtitle" msgid="6443114644010410113">"ബ്ലൂടൂത്ത് ഓഫാണ്"</string>
-    <string name="auracast_mic_add_image_error" msgid="8495715485868368498">"ചിത്രം തിരഞ്ഞെടുക്കാനായില്ല"</string>
 </resources>

@@ -148,22 +148,4 @@
     <string name="auracast_default_stream_name" msgid="2824625871526576239">"नजिकै"</string>
     <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"अज्ञात स्ट्रिम"</string>
     <string name="auracast_default_device_name" msgid="15748131701036354">"डिभाइसहरू"</string>
-    <string name="auracast_mic_title" msgid="2823617044137893015">"भ्वाइसकास्ट"</string>
-    <string name="auracast_mic_add_image_label" msgid="1267120889154217844">"फोटो हाल्नुहोस्"</string>
-    <string name="auracast_mic_private_channel" msgid="756152924284344295">"निजी च्यानल"</string>
-    <string name="auracast_mic_private_channel_summary" msgid="4391675890065355617">"तपाईंले यो सुविधा अन गर्नुभयो भने प्रयोगकर्ताहरूले पासवर्ड हाल्नु पर्ने हुन्छ"</string>
-    <string name="auracast_mic_broadcast_name_label" msgid="3826282061463405861">"प्रसारणको नाम"</string>
-    <string name="auracast_mic_default_broadcast_name" msgid="4754644228760243762">"भ्वाइसकास्ट"</string>
-    <string name="auracast_mic_password_label" msgid="21635366775600490">"पासवर्ड"</string>
-    <string name="auracast_mic_default_built_in_mic_name" msgid="4168843977668670381">"डिभाइसको माइक"</string>
-    <string name="auracast_mic_default_wired_mic_name" msgid="9111124715209061689">"तारयुक्त माइक"</string>
-    <string name="auracast_mic_umo_artist" msgid="1688287796630164529">"ब्रोडकास्ट गरिँदै छ"</string>
-    <string name="auracast_mic_password_error" msgid="2594444413230231635">"तपाईंको पासवर्डमा अनिवार्य रूपमा ४ देखि १६ वर्ण हुनु पर्छ र त्यसमा अक्षर, अङ्क र सङ्केतहरू मात्र प्रयोग गरिनु पर्छ"</string>
-    <string name="auracast_mic_start_btn" msgid="6627857853607469306">"सुरु गर्नुहोस्"</string>
-    <string name="auracast_mic_end_btn" msgid="9092688585922565352">"अन्त्य गर्नुहोस्"</string>
-    <string name="auracast_mic_mute_btn" msgid="908822218601935992">"म्युट गर्नुहोस्"</string>
-    <string name="auracast_mic_unmute_btn" msgid="3732021898100516634">"अनम्युट गर्नुहोस्"</string>
-    <string name="auracast_mic_show_password" msgid="6689355081120375535">"पासवर्ड देखाउनुहोस्"</string>
-    <string name="auracast_mic_bt_off_subtitle" msgid="6443114644010410113">"ब्लुटुथ अफ छ"</string>
-    <string name="auracast_mic_add_image_error" msgid="8495715485868368498">"फोटो चयन गर्न सकिएन"</string>
 </resources>
