@@ -346,6 +346,7 @@ public:
                                 const tBTM_LE_KEY_VALUE& key, bool pass_to_application) const = 0;
   virtual void BTM_BleUpdateSecKeySize(const RawAddress& bd_addr, uint8_t enc_key_size) const = 0;
   virtual void BTM_BleResetId(void) const = 0;
+  virtual void BTM_BleStartTak(const RawAddress& bd_addr, const Tak& key) const = 0;
 };
 
 const SecurityClientInterface& get_security_client_interface();

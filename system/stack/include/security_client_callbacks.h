@@ -96,6 +96,13 @@ typedef tBTM_STATUS(BtmSirkVerificationCallback)(const RawAddress& bd_addr);
  */
 typedef void(BtmRemoteNameCallback)(const RawAddress& bd_addr, const BD_NAME& bd_name);
 
+/* TAK Callback. Parameters are
+ *              BD Address of remote device
+ *              TAK state
+ *              tBTM_STATUS
+ */
+typedef void(BtmTakCallback)(const RawAddress& bd_addr, TakState state, tBTM_STATUS status);
+
 struct BtmAppReg {
   BtmPinCallback& pin_callback;
   BtmLinkKeyCallback& link_key_callback;
@@ -105,4 +112,5 @@ struct BtmAppReg {
   BtmLeCallback& le_callback;
   BtmLeKeyCallback& le_key_callback;
   BtmSirkVerificationCallback& sirk_verification_callback;
+  BtmTakCallback& tak_callback;
 };

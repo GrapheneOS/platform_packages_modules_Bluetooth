@@ -20,6 +20,7 @@
 
 #include <bluetooth/types/acl_link_spec.h>
 #include <bluetooth/types/ble_address_with_type.h>
+#include <bluetooth/types/bt_octets.h>
 #include <bluetooth/types/uuid.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -620,6 +621,24 @@ static inline std::string encryption_algorithm_text(
   }
 }
 
+enum TakState : uint8_t {
+  TAK_STATE_NONE = 0,
+  TAK_STATE_ENCRYPTING = 1,
+  TAK_STATE_WAITING = 2,
+  TAK_STATE_ENCRYPTED = 3,
+};
+
+inline std::string tak_state_text(const TakState& state) {
+  switch (state) {
+    CASE_RETURN_STRING(TAK_STATE_NONE);
+    CASE_RETURN_STRING(TAK_STATE_ENCRYPTING);
+    CASE_RETURN_STRING(TAK_STATE_WAITING);
+    CASE_RETURN_STRING(TAK_STATE_ENCRYPTED);
+    default:
+      return std::format("UNKNOWN[{}]", static_cast<uint8_t>(state));
+  }
+}
+
 typedef struct {
   RawAddress bd_addr;
   uint8_t status; /* bt_hci_error_code_t */
@@ -827,6 +846,9 @@ typedef void (*bond_loss_callback)(const RawAddress bd_addr, uint8_t reason);
 
 typedef void (*encryption_change_callback)(const bt_encryption_change_evt encryption_change);
 
+typedef void (*tak_session_status_change_callback)(const RawAddress bd_addr, TakState state,
+                                                   int reason);
+
 /** TODO: Add callbacks for Link Up/Down and other generic
  *  notifications/callbacks */
 
@@ -853,6 +875,7 @@ typedef struct {
   le_rand_callback le_rand_cb;
   bond_loss_callback bond_loss_cb;
   encryption_change_callback encryption_change_cb;
+  tak_session_status_change_callback tak_session_status_change_cb;
 } bt_callbacks_t;
 
 typedef int (*acquire_wake_lock_callout)(const char* lock_name);
@@ -1145,6 +1168,9 @@ typedef struct {
 
   /** check if pbap pse dynamic version upgrade is enable */
   bool (*pbap_pse_dynamic_version_upgrade_is_enabled)();
+
+  /** Start the TAK session */
+  int (*start_tak_session)(RawAddress bd_addr, Tak tak);
 } bt_interface_t;
 
 #define BLUETOOTH_INTERFACE_STRING "bluetoothInterface"
@@ -1182,6 +1208,8 @@ template <>
 struct formatter<PairingType> : string_formatter<PairingType, &pairing_type_text> {};
 template <>
 struct formatter<BondLossReason> : string_formatter<BondLossReason, &bond_loss_reason_text> {};
+template <>
+struct formatter<TakState> : string_formatter<TakState, &tak_state_text> {};
 }  // namespace std
 
 #endif  // __has_include(<bluetooth/log.h>)

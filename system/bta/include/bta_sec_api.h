@@ -64,6 +64,7 @@ typedef enum : uint8_t {
   BTA_DM_SIRK_VERIFICATION_REQ_EVT = 35,
   BTA_DM_BOND_LOSS_EVT = 36,
   BTA_DM_ENCRYPTION_CHANGE_EVT = 37,
+  BTA_DM_TAK_STATE_CHANGE_EVT = 38,  /* TAK state change event */
 } tBTA_DM_SEC_EVT;
 
 /* Structure associated with BTA_DM_PIN_REQ_EVT */
@@ -97,9 +98,9 @@ typedef uint8_t tBTA_LE_KEY_TYPE; /* can be used as a bit mask */
 
 typedef union {
   tBTM_LE_PENC_KEYS penc_key;   /* received peer encryption key */
-  tBTM_LE_PCSRK_KEYS pcsrk_key;  /* received peer device SRK */
+  tBTM_LE_PCSRK_KEYS pcsrk_key; /* received peer device SRK */
   tBTM_LE_PID_KEYS pid_key;     /* peer device ID key */
-  tBTM_LE_LENC_KEYS lenc_key;   /* local encryption reproduction keys LTK = = d1(ER,DIV,0)*/
+  tBTM_LE_LENC_KEYS lenc_key;   /* local encryption reproduction keys LTK == d1(ER,DIV,0)*/
   tBTM_LE_LCSRK_KEYS lcsrk_key; /* local device CSRK = d1(ER,DIV,1)*/
   tBTM_LE_PID_KEYS lid_key;     /* local device ID key for the particular remote */
 } tBTA_LE_KEY_VALUE;
@@ -150,6 +151,13 @@ typedef struct {
   bool is_ctkd; /* True if key is derived using CTKD procedure */
   PairingVariant ctkd_pairing_variant; /* The pairing variant used (meant for CTKD only) */
 } tBTA_DM_AUTH_CMPL;
+
+/* Structure associated with BTA_DM_TAK_STATE_CHANGE_EVT */
+typedef struct {
+  RawAddress bd_addr; /* BD address peer device. */
+  TakState state;     /* The state of the TAK session */
+  tBTM_STATUS status; /* The status of the TAK session */
+} tBTA_DM_TAK_STATE_CHANGE;
 
 /* Structure associated with BTA_DM_DEV_UNPAIRED_EVT */
 typedef struct {
@@ -243,6 +251,7 @@ typedef union {
   tBTA_DM_PROC_ID_ADDR proc_id_addr; /* Identity address event */
   tBTA_DM_BOND_LOSS bond_loss;
   bt_encryption_change_evt encryption_change;
+  tBTA_DM_TAK_STATE_CHANGE tak_state_change;
 } tBTA_DM_SEC;
 
 /* Security callback */
@@ -502,6 +511,20 @@ void BTA_DmSirkConfirmDeviceReply(const RawAddress& bd_addr, bool accept);
  *
  ******************************************************************************/
 void BTA_DmBleAuthCmplCbRegister(const tBTA_DM_SEC_CBACK& cback);
+
+/*******************************************************************************
+ *
+ * Function         BTA_DmBleStartTak
+ *
+ * Description      Start TAK (Transient Application Key) session for the device.
+ *
+ * Parameters       bd_addr: remote device address.
+ *                  key: TAK key.
+ *
+ * Returns          void
+ *
+ ******************************************************************************/
+void BTA_DmBleStartTak(const RawAddress& bd_addr, const Tak& key);
 
 namespace std {
 template <>

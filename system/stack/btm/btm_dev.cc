@@ -40,6 +40,7 @@
 #include "connection_manager/connection_manager.h"
 #include "internal_include/bt_target.h"
 #include "main/shim/dumpsys.h"
+#include "osi/include/alarm.h"
 #include "osi/include/allocator.h"
 #include "stack/btm/btm_sec.h"
 #include "stack/btm/internal/btm_api.h"
@@ -565,7 +566,6 @@ void btm_consolidate_dev(BtmDevice* p_target) {
     }
 
     BtmDevice* p_device = &device;
-    BtmDevice temp_dev = *p_target;
 
     if (p_device->bd_addr != p_target->bd_addr) {
       /* an RPA device entry is a duplicate of the target record */
@@ -584,7 +584,13 @@ void btm_consolidate_dev(BtmDevice* p_target) {
 
     log::info("Consolidating records for {}", p_device->bd_addr);
 
-    *p_target = *p_device;
+    if (com_android_bluetooth_flags_encryption_using_transient_application_key()) {
+      p_device->sec_rec.tak_info.reset();
+      p_target->sec_rec.tak_info.reset();
+    }
+
+    BtmDevice temp_dev = std::move(*p_target);
+    std::swap(*p_target, *p_device);
     p_target->ble = temp_dev.ble;
     p_target->sec_rec.ble_keys = temp_dev.sec_rec.ble_keys;
     p_target->ble_hci_handle = temp_dev.ble_hci_handle;

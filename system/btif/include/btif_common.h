@@ -169,4 +169,5 @@ void invoke_link_quality_report_cb(uint64_t timestamp, int report_id, int rssi, 
 
 void invoke_bond_loss_cb(RawAddress bd_addr, BondLossReason reason);
 void invoke_encryption_change_cb(bt_encryption_change_evt encryption_change);
+void invoke_tak_session_status_change_cb(RawAddress bd_addr, TakState state, int reason);
 #endif /* BTIF_COMMON_H */

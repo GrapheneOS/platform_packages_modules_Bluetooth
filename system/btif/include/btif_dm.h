@@ -157,6 +157,8 @@ bool btif_check_cod_hid_major(RawAddress bd_addr, uint32_t cod);
 bool is_device_le_audio_capable(RawAddress bd_addr);
 bool is_le_audio_capable(const RawAddress& bd_addr);
 
+void btif_dm_start_tak_session(const RawAddress& bd_addr, const Tak& key);
+
 namespace bluetooth::legacy::testing {
 void bta_energy_info_cb(tBTM_BLE_TX_TIME_MS tx_time, tBTM_BLE_RX_TIME_MS rx_time,
                         tBTM_BLE_IDLE_TIME_MS idle_time, tBTM_BLE_ENERGY_USED energy_used,

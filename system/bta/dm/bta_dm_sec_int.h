@@ -91,6 +91,7 @@ void bta_dm_set_encryption(const RawAddress& bd_addr, tBT_TRANSPORT transport,
                            tBTA_DM_ENCRYPT_CBACK* p_callback, tBTM_BLE_SEC_ACT sec_act);
 void btm_dm_sec_init();
 void bta_dm_remote_bond_loss(const RawAddress& bd_addr, BondLossReason reason);
+void bta_dm_ble_start_tak(const RawAddress& bd_addr, const Tak& key);
 
 namespace bluetooth::legacy::testing {
 tBTM_STATUS bta_dm_sp_cback(tBTM_SP_EVT event, tBTM_SP_EVT_DATA* p_data);

@@ -252,6 +252,10 @@ public:
     btm_ble_update_sec_key_size(bd_addr, enc_key_size);
   }
   void BTM_BleResetId(void) const override { btm_ble_reset_id(); }
+
+  void BTM_BleStartTak(const RawAddress& bd_addr, const Tak& key) const override {
+    btm_ble_start_tak(bd_addr, key);
+  }
 };
 
 static SecurityClientInterfaceImpl security;

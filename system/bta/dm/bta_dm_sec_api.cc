@@ -317,3 +317,19 @@ void BTA_DmBleAuthCmplCbRegister(const tBTA_DM_SEC_CBACK& cback) {
   log::debug("");
   bta_dm_ble_auth_cmpl_cb_register(cback);
 }
+
+/*******************************************************************************
+ *
+ * Function         BTA_DmBleStartTak
+ *
+ * Description      Start TAK (Transient Application Key) session for the device.
+ *
+ * Parameters       bd_addr: remote device address.
+ *                  key: TAK key.
+ *
+ * Returns          void
+ *
+ ******************************************************************************/
+void BTA_DmBleStartTak(const RawAddress& bd_addr, const Tak& key) {
+  bta_dm_ble_start_tak(bd_addr, key);
+}

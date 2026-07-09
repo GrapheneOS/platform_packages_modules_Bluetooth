@@ -38,6 +38,7 @@ void btm_send_start_encryption_command_helper(uint16_t handle, Octet8 rand, uint
                                               Octet16 ltk);
 tBTM_STATUS btm_ble_start_encrypt(const RawAddress& bda, bool use_stk, Octet16* p_stk);
 void btm_ble_link_encrypted(const RawAddress& bd_addr, uint8_t encr_enable);
+void btm_ble_start_tak(const RawAddress& bd_addr, const Tak& key);
 
 void btm_ble_reset_id(void);
 
