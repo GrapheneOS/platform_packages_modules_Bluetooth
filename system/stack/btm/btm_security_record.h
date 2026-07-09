@@ -24,14 +24,13 @@
 #include <cstdint>
 #include <string>
 
-#include "internal_include/bt_target.h"
 #include "macros.h"
 #include "stack/include/btm_sec_api_types.h"
 #include "stack/include/hci_error_code.h"
 
 /* LE Security information of device in Peripheral Role */
 typedef struct {
-  Octet16 irk;   /* peer diverified identity root */
+  Octet16 irk;   /* peer identity resolving key */
   Octet16 pltk;  /* peer long term key */
   Octet16 pcsrk; /* peer SRK peer device used to secured sign local data */
 
