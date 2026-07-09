@@ -41,7 +41,6 @@ using namespace bluetooth;
 /* state machine action enumeration list */
 enum {
   BTA_GATTC_START_DISCOVER,
-  BTA_GATTC_DISC_CMPL,
   BTA_GATTC_Q_CMD,
   BTA_GATTC_CLOSE,
   BTA_GATTC_READ,
@@ -63,7 +62,6 @@ typedef void (*tBTA_GATTC_ACTION)(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data)
 /* action function list */
 const tBTA_GATTC_ACTION bta_gattc_action[] = {
         bta_gattc_start_discover,           /* BTA_GATTC_START_DISCOVER */
-        bta_gattc_disc_cmpl,                /* BTA_GATTC_DISC_CMPL */
         bta_gattc_q_cmd,                    /* BTA_GATTC_Q_CMD */
         bta_gattc_close,                    /* BTA_GATTC_CLOSE */
         bta_gattc_read,                     /* BTA_GATTC_READ */
@@ -96,7 +94,6 @@ static const uint8_t bta_gattc_st_connected[][BTA_GATTC_NUM_COLS] = {
         /* BTA_GATTC_API_SEARCH_EVT         */ {BTA_GATTC_SEARCH, BTA_GATTC_CONN_ST},
 
         /* BTA_GATTC_INT_DISCOVER_EVT       */ {BTA_GATTC_START_DISCOVER, BTA_GATTC_DISCOVER_ST},
-        /* BTA_GATTC_DISCOVER_CMPL_EVT       */ {BTA_GATTC_IGNORE, BTA_GATTC_CONN_ST},
         /* BTA_GATTC_OP_CMPL_EVT            */ {BTA_GATTC_OP_CMPL, BTA_GATTC_CONN_ST},
 };
 
@@ -113,7 +110,6 @@ static const uint8_t bta_gattc_st_discover[][BTA_GATTC_NUM_COLS] = {
         /* BTA_GATTC_API_SEARCH_EVT         */ {BTA_GATTC_Q_CMD, BTA_GATTC_DISCOVER_ST},
 
         /* BTA_GATTC_INT_DISCOVER_EVT       */ {BTA_GATTC_RESTART_DISCOVER, BTA_GATTC_DISCOVER_ST},
-        /* BTA_GATTC_DISCOVER_CMPL_EVT      */ {BTA_GATTC_DISC_CMPL, BTA_GATTC_CONN_ST},
         /* BTA_GATTC_OP_CMPL_EVT            */
         {BTA_GATTC_OP_CMPL_DURING_DISCOVERY, BTA_GATTC_DISCOVER_ST},
 };

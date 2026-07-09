@@ -69,6 +69,8 @@ static void bta_gattc_continue_with_version_and_cache_known(tBTA_GATTC_SERV* p_s
                                                             RobustCachingSupport cache_support,
                                                             bool is_svc_chg);
 
+static void bta_gattc_disc_cmpl(tBTA_GATTC_CLCB* p_clcb);
+
 // Define the max retry count for DATABASE_OUT_OF_SYNC
 #define BTA_GATTC_DISCOVER_RETRY_COUNT 2
 
@@ -324,7 +326,7 @@ void bta_gattc_disc_cmpl_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, tGAT
       }
     }
 
-    bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_DISCOVER_CMPL_EVT});
+    bta_gattc_disc_cmpl(p_clcb);
     return;
   }
 
@@ -539,7 +541,7 @@ void bta_gattc_reset_discover_st(tBTA_GATTC_SERV* p_srcb, tGATT_STATUS status) {
       continue;
     }
     p_clcb->status = status;
-    bta_gattc_sm_execute(p_clcb.get(), tBTA_GATTC_DATA{.event = BTA_GATTC_DISCOVER_CMPL_EVT});
+    bta_gattc_disc_cmpl(p_clcb.get());
   }
 }
 
@@ -718,7 +720,14 @@ static void bta_gatt_notify_clients_discovery_done(const RawAddress& bd_addr) {
 }
 
 /** discovery on server is finished */
-void bta_gattc_disc_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA /* data */) {
+static void bta_gattc_disc_cmpl(tBTA_GATTC_CLCB* p_clcb) {
+  if (p_clcb->state == BTA_GATTC_CONN_ST) {
+    return;
+  }
+
+  /* we are in BTA_GATTC_DISCOVER_ST */
+  bta_gattc_set_state(p_clcb, BTA_GATTC_CONN_ST);
+
   tBTA_GATTC_SERV* p_srcb = p_clcb->p_srcb;
   log::verbose("service_discovery({}): finished", p_srcb->server_bda);
 
