@@ -5528,6 +5528,7 @@ public final class BluetoothAdapter {
      * @param executor the {@link Executor} to run the callback on
      * @param callback the {@link AdapterSuspendCallback} to register
      * @return True if the callback was new and registered successfully, false otherwise.
+     * @throws UnsupportedOperationException if AdapterSuspend is not supported on this device
      */
     @SystemApi(client = SystemApi.Client.MODULE_LIBRARIES)
     @FlaggedApi(Flags.FLAG_POWERED_OFF_FINDING_CALLBACKS)
@@ -5543,8 +5544,7 @@ public final class BluetoothAdapter {
         requireNonNull(executor, "executor cannot be null");
         requireNonNull(callback, "callback cannot be null");
         if (!isAdapterSuspendSupported()) {
-            Log.e(TAG, "AdapterSuspend is not supported.");
-            return false;
+            throw new UnsupportedOperationException("AdapterSuspend is not supported.");
         }
         mServiceLock.readLock().lock();
         try {
@@ -5560,6 +5560,7 @@ public final class BluetoothAdapter {
      *
      * @param callback the {@link AdapterSuspendCallback} to unregister
      * @return True if callback was removed, false otherwise.
+     * @throws UnsupportedOperationException if AdapterSuspend is not supported on this device
      */
     @SystemApi(client = SystemApi.Client.MODULE_LIBRARIES)
     @FlaggedApi(Flags.FLAG_POWERED_OFF_FINDING_CALLBACKS)
@@ -5572,8 +5573,7 @@ public final class BluetoothAdapter {
     public boolean unregisterForAdapterSuspendCallbacks(@NonNull AdapterSuspendCallback callback) {
         requireNonNull(callback, "callback cannot be null");
         if (!isAdapterSuspendSupported()) {
-            Log.e(TAG, "AdapterSuspend is not supported.");
-            return false;
+            throw new UnsupportedOperationException("AdapterSuspend is not supported.");
         }
         mServiceLock.readLock().lock();
         try {
