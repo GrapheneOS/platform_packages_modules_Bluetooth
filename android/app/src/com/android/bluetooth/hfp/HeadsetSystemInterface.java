@@ -73,7 +73,7 @@ class HeadsetSystemInterface {
         mVoiceRecognitionWakeLock =
                 powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, TAG + ":VoiceRecognition");
         mVoiceRecognitionWakeLock.setReferenceCounted(false);
-        mHeadsetPhoneState = new HeadsetPhoneState(mAdapterService, mHeadsetService, looper);
+        mHeadsetPhoneState = new CellularPhoneState(mAdapterService, mHeadsetService, looper);
         mTelephonyManager = mAdapterService.getSystemService(TelephonyManager.class);
         mTelecomManager = mAdapterService.getSystemService(TelecomManager.class);
     }
