@@ -1245,28 +1245,10 @@ AvctResult AVRC_OpenBrowse(uint8_t handle, tAVCT_ROLE conn_role) {
  *****************************************************************************/
 AvctResult AVRC_CloseBrowse(uint8_t handle) { return AVCT_RemoveBrowse(handle); }
 
-/******************************************************************************
- *
- * Function         AVRC_MsgReq
- *
- * Description      This function is used to send the AVRCP byte stream in p_pkt
- *                  down to AVCTP.
- *
- *                  It is expected that p_pkt->offset is at least
- *                  AVCT_MSG_OFFSET
- *                  p_pkt->layer_specific is AVCT_DATA_CTRL or AVCT_DATA_BROWSE
- *                  p_pkt->event is AVRC_OP_VENDOR, AVRC_OP_PASS_THRU or
- *                  AVRC_OP_BROWSE
- *                  The above BT_HDR settings are set by the AVRC_Bld*
- *                  functions.
- *
- * Returns          AvctResult::kSuccess if successful.
- *                  AvctResult::kBadHandle if handle is invalid.
- *
- *****************************************************************************/
+/* See header file for documentation. */
 /* legacy and new avrcp send the different packet format for VENDOR op */
 AvctResult AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_pkt,
-                       bool is_new_avrcp) {
+                       bool vendor_header_present) {
   uint8_t* p_data;
   uint8_t cr = AVCT_CMD;
   bool chk_frag = true;
@@ -1287,7 +1269,7 @@ AvctResult AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_p
   }
 
   if (p_pkt->event == AVRC_OP_VENDOR) {
-    if (is_new_avrcp) {
+    if (vendor_header_present) {
       p_start = avrc_get_data_ptr(p_pkt) + AVRC_VENDOR_HDR_SIZE;
     } else {
       /* add AVRCP Vendor Dependent headers */

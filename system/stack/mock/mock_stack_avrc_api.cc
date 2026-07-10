@@ -63,7 +63,7 @@ uint16_t AVRC_GetProfileVersion() {
   return 0;
 }
 AvctResult AVRC_MsgReq(uint8_t /* handle */, uint8_t /* label */, uint8_t /* ctype */,
-                       BT_HDR* /* p_pkt */, bool /* is_new_avrcp */) {
+                       BT_HDR* /* p_pkt */, bool /* vendor_header_present */) {
   inc_func_call_count(__func__);
   return AvctResult::kSuccess;
 }

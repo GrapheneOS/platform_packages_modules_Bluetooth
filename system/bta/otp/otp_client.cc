@@ -158,10 +158,31 @@ bool OtpClient::ContainsHandle(uint16_t handle) const {
 
 void OtpClient::OnCharacteristicRead(tGATT_STATUS status, uint16_t handle, uint16_t len,
                                      uint8_t* value) {
+  if (handle == features_handle_) {
+    if (active_procedure_ != ActiveProcedure::GETTING_FEATURES) {
+      log::warn("{}, Ignored features read callback because active procedure is {}", addr_,
+                ProcedureToString(active_procedure_));
+      return;
+    }
+  } else if (ContainsHandle(handle)) {
+    if (active_procedure_ != ActiveProcedure::OLCP_SELECTION &&
+        active_procedure_ != ActiveProcedure::OLCP_DISCOVERY) {
+      log::warn(
+              "{}, Ignored metadata read callback for handle 0x{:04x} because active procedure is "
+              "{}",
+              addr_, handle, ProcedureToString(active_procedure_));
+      return;
+    }
+  } else {
+    log::warn("{}, Ignored read callback for unknown handle 0x{:04x}", addr_, handle);
+    return;
+  }
+
   if (status != GATT_SUCCESS) {
     log::error("{}, Read failed: handle 0x{:04x}, status {}", addr_, handle,
                gatt_status_text(status));
     if (handle == features_handle_) {
+      active_procedure_ = ActiveProcedure::NONE;
       if (auto cb = callbacks_.lock()) {
         cb->OnFeaturesRead(addr_, start_handle_, status, 0, 0);
       }
@@ -171,32 +192,51 @@ void OtpClient::OnCharacteristicRead(tGATT_STATUS status, uint16_t handle, uint1
     return;
   }
 
-  const uint8_t* p = value;
   if (handle == features_handle_) {
-    if (len < kOtsFeaturesLen) {
-      log::error("{}, Invalid OTS Features length {}", addr_, len);
-      if (auto cb = callbacks_.lock()) {
-        cb->OnFeaturesRead(addr_, start_handle_, GATT_INVALID_PDU, 0, 0);
-      }
-      return;
-    }
-    STREAM_TO_UINT32(oacp_features_, p);
-    STREAM_TO_UINT32(olcp_features_, p);
-    features_loaded_ = true;
-    log::debug("{}, Parsed OTS Features: OACP=0x{:08x}, OLCP=0x{:08x}", addr_, oacp_features_,
-               olcp_features_);
+    active_procedure_ = ActiveProcedure::NONE;
+    tGATT_STATUS parse_status = ParseFeatures(len, value);
     if (auto cb = callbacks_.lock()) {
-      cb->OnFeaturesRead(addr_, start_handle_, GATT_SUCCESS, oacp_features_, olcp_features_);
+      cb->OnFeaturesRead(addr_, start_handle_, parse_status, oacp_features_, olcp_features_);
     }
-  } else if (handle == object_name_handle_) {
+    return;
+  }
+
+  tGATT_STATUS parse_status = ParseMetadataCharacteristic(handle, len, value);
+  if (parse_status != GATT_SUCCESS) {
+    NotifyObjectSelected(OtsStatus::METADATA_READ_FAILED);
+    return;
+  }
+  TriggerNextMetadataRead(handle);
+}
+
+tGATT_STATUS OtpClient::ParseFeatures(uint16_t len, const uint8_t* value) {
+  if (len < kOtsFeaturesLen) {
+    log::error("{}, Invalid OTS Features length {}", addr_, len);
+    return GATT_INVALID_PDU;
+  }
+  const uint8_t* p = value;
+  STREAM_TO_UINT32(oacp_features_, p);
+  STREAM_TO_UINT32(olcp_features_, p);
+  features_loaded_ = true;
+  log::debug("{}, Parsed OTS Features: OACP=0x{:08x}, OLCP=0x{:08x}", addr_, oacp_features_,
+             olcp_features_);
+  return GATT_SUCCESS;
+}
+
+tGATT_STATUS OtpClient::ParseMetadataCharacteristic(uint16_t handle, uint16_t len,
+                                                    const uint8_t* value) {
+  const uint8_t* p = value;
+  if (handle == object_name_handle_) {
     if (len > 0 && value != nullptr) {
       metadata_.name = std::string(reinterpret_cast<const char*>(value), len);
     } else {
       metadata_.name.clear();
     }
     log::debug("{}, Parsed Object Name: '{}'", addr_, metadata_.name);
-    ReadCharacteristic(object_type_handle_);
-  } else if (handle == object_type_handle_) {
+    return GATT_SUCCESS;
+  }
+
+  if (handle == object_type_handle_) {
     if (len == kUuid16Len) {
       uint16_t uuid16;
       STREAM_TO_UINT16(uuid16, p);
@@ -205,146 +245,203 @@ void OtpClient::OnCharacteristicRead(tGATT_STATUS status, uint16_t handle, uint1
       metadata_.type = bluetooth::Uuid::From128BitLE(value);
     } else {
       log::error("{}, Invalid Object Type UUID length {}", addr_, len);
-      NotifyObjectSelected(OtsStatus::METADATA_READ_FAILED);
-      return;
+      return GATT_INVALID_PDU;
     }
     log::debug("{}, Parsed Object Type: {}", addr_, metadata_.type.ToString());
-    ReadCharacteristic(object_size_handle_);
-  } else if (handle == object_size_handle_) {
+    return GATT_SUCCESS;
+  }
+
+  if (handle == object_size_handle_) {
     if (len < kObjectSizeLen) {
       log::error("{}, Invalid Object Size length {}", addr_, len);
-      NotifyObjectSelected(OtsStatus::METADATA_READ_FAILED);
-      return;
+      return GATT_INVALID_PDU;
     }
     STREAM_TO_UINT32(metadata_.current_size, p);
     STREAM_TO_UINT32(metadata_.allocated_size, p);
     log::debug("{}, Parsed Object Size: current={}, allocated={}", addr_, metadata_.current_size,
                metadata_.allocated_size);
-    ReadCharacteristic(object_id_handle_);
-  } else if (handle == object_id_handle_) {
+    return GATT_SUCCESS;
+  }
+
+  if (handle == object_id_handle_) {
     if (len < kObjectIdLen) {
       log::error("{}, Invalid Object ID length {}", addr_, len);
-      NotifyObjectSelected(OtsStatus::METADATA_READ_FAILED);
-      return;
+      return GATT_INVALID_PDU;
     }
     STREAM_TO_UINT48(object_id_, p);
     metadata_.object_id = object_id_;
     log::debug("{}, Parsed Object ID: 0x{:012x}", addr_, metadata_.object_id);
-    ReadCharacteristic(object_properties_handle_);
-  } else if (handle == object_properties_handle_) {
+    return GATT_SUCCESS;
+  }
+
+  if (handle == object_properties_handle_) {
     if (len < kObjectPropertiesLen) {
       log::error("{}, Invalid Object Properties length {}", addr_, len);
-      NotifyObjectSelected(OtsStatus::METADATA_READ_FAILED);
-      return;
+      return GATT_INVALID_PDU;
     }
     STREAM_TO_UINT32(metadata_.properties, p);
     log::debug("{}, Parsed Object Properties: 0x{:08x}", addr_, metadata_.properties);
+    return GATT_SUCCESS;
+  }
+
+  return GATT_READ_NOT_PERMIT;
+}
+
+void OtpClient::TriggerNextMetadataRead(uint16_t current_handle) {
+  if (current_handle == object_name_handle_) {
+    ReadCharacteristic(object_type_handle_);
+  } else if (current_handle == object_type_handle_) {
+    ReadCharacteristic(object_size_handle_);
+  } else if (current_handle == object_size_handle_) {
+    ReadCharacteristic(object_id_handle_);
+  } else if (current_handle == object_id_handle_) {
+    ReadCharacteristic(object_properties_handle_);
+  } else if (current_handle == object_properties_handle_) {
     NotifyObjectSelected(OtsStatus::SUCCESS);
   }
 }
 
 void OtpClient::OnNotification(uint16_t handle, uint16_t len, const uint8_t* value,
                                [[maybe_unused]] bool is_notify) {
-  const uint8_t* p = value;
   if (handle == oacp_handle_) {
-    if (len < kOacpIndicationMinLen) {
-      log::error("{}, Invalid OACP Indication length {}", addr_, len);
-      return;
-    }
-    uint8_t op_code;
-    uint8_t req_op_code;
-    uint8_t result_code_raw;
-    STREAM_TO_UINT8(op_code, p);
-    STREAM_TO_UINT8(req_op_code, p);
-    STREAM_TO_UINT8(result_code_raw, p);
-
-    if (op_code != kOacpOpcodeResponseCode) {
-      log::error("{}, Invalid OACP Indication opcode 0x{:02x}", addr_, op_code);
-      return;
-    }
-
-    log::debug("{}, Received OACP Indication: Req Opcode=0x{:02x}, Result Code=0x{:02x}", addr_,
-               req_op_code, result_code_raw);
-    if (req_op_code == kOacpOpcodeRead) {
-      if (result_code_raw != static_cast<uint8_t>(OacpResultCode::SUCCESS)) {
-        if (active_procedure_ == ActiveProcedure::OACP_READ) {
-          active_procedure_ = ActiveProcedure::NONE;
-          ScheduleL2capInactivityClose();
-        }
-        if (auto cb = callbacks_.lock()) {
-          cb->OnObjectRead(addr_, OtsStatus::READ_FAILED, {});
-        }
-      }
-    } else if (req_op_code == kOacpOpcodeAbort) {
-      active_procedure_ = ActiveProcedure::NONE;
-      CloseL2cap();
-      if (auto cb = callbacks_.lock()) {
-        cb->OnObjectAborted(addr_, result_code_raw == static_cast<uint8_t>(OacpResultCode::SUCCESS)
-                                           ? OtsStatus::SUCCESS
-                                           : OtsStatus::ABORT_FAILED);
-      }
-    }
+    OnOacpIndication(len, value);
   } else if (handle == olcp_handle_) {
-    if (len < kOlcpIndicationMinLen) {
-      log::error("{}, Invalid OLCP Indication length {}", addr_, len);
-      NotifyObjectSelected(OtsStatus::SELECTION_FAILED);
+    OnOlcpIndication(len, value);
+  } else if (handle == object_changed_handle_) {
+    OnObjectChangedIndication(len, value);
+  }
+}
+
+void OtpClient::OnOacpIndication(uint16_t len, const uint8_t* value) {
+  if (active_procedure_ != ActiveProcedure::OACP_READ &&
+      active_procedure_ != ActiveProcedure::OACP_ABORT) {
+    log::warn("{}, Ignored OACP indication because active procedure is {}", addr_,
+              ProcedureToString(active_procedure_));
+    return;
+  }
+  if (len < kOacpIndicationMinLen) {
+    log::error("{}, Invalid OACP Indication length {}", addr_, len);
+    return;
+  }
+  const uint8_t* p = value;
+  uint8_t op_code;
+  uint8_t req_op_code;
+  uint8_t result_code_raw;
+  STREAM_TO_UINT8(op_code, p);
+  STREAM_TO_UINT8(req_op_code, p);
+  STREAM_TO_UINT8(result_code_raw, p);
+
+  if (op_code != kOacpOpcodeResponseCode) {
+    log::error("{}, Invalid OACP Indication opcode 0x{:02x}", addr_, op_code);
+    return;
+  }
+
+  log::debug("{}, Received OACP Indication: Req Opcode=0x{:02x}, Result Code=0x{:02x}", addr_,
+             req_op_code, result_code_raw);
+  if (req_op_code == kOacpOpcodeRead) {
+    if (active_procedure_ != ActiveProcedure::OACP_READ) {
+      log::warn("{}, Received OACP Read Indication while not reading, ignoring", addr_);
       return;
     }
-    uint8_t op_code;
-    uint8_t req_op_code;
-    uint8_t result_code_raw;
-    STREAM_TO_UINT8(op_code, p);
-    STREAM_TO_UINT8(req_op_code, p);
-    STREAM_TO_UINT8(result_code_raw, p);
-
-    if (op_code != kOlcpOpcodeResponseCode) {
-      log::error("{}, Invalid OLCP Indication opcode 0x{:02x}", addr_, op_code);
-      NotifyObjectSelected(OtsStatus::SELECTION_FAILED);
+    if (result_code_raw != static_cast<uint8_t>(OacpResultCode::SUCCESS)) {
+      active_procedure_ = ActiveProcedure::NONE;
+      ScheduleL2capInactivityClose();
+      if (auto cb = callbacks_.lock()) {
+        cb->OnObjectRead(addr_, OtsStatus::READ_FAILED, {});
+      }
+    }
+  } else if (req_op_code == kOacpOpcodeAbort) {
+    if (active_procedure_ != ActiveProcedure::OACP_ABORT) {
+      log::warn("{}, Received OACP Abort Indication while not aborting, ignoring", addr_);
       return;
     }
+    active_procedure_ = ActiveProcedure::NONE;
+    CloseL2cap();
+    if (auto cb = callbacks_.lock()) {
+      cb->OnObjectAborted(addr_, result_code_raw == static_cast<uint8_t>(OacpResultCode::SUCCESS)
+                                         ? OtsStatus::SUCCESS
+                                         : OtsStatus::ABORT_FAILED);
+    }
+  }
+}
 
-    OlcpResultCode result_code = static_cast<OlcpResultCode>(result_code_raw);
-    log::debug("{}, Received OLCP Indication: Req Opcode=0x{:02x}, Result Code=0x{:02x}", addr_,
-               req_op_code, result_code_raw);
-    if (req_op_code == kOlcpOpcodeGoto || req_op_code == kOlcpOpcodeFirst ||
-        req_op_code == kOlcpOpcodeLast || req_op_code == kOlcpOpcodeNext ||
-        req_op_code == kOlcpOpcodePrevious) {
-      if (result_code == OlcpResultCode::SUCCESS) {
-        ReadCharacteristic(object_name_handle_);
+void OtpClient::OnOlcpIndication(uint16_t len, const uint8_t* value) {
+  if (active_procedure_ != ActiveProcedure::OLCP_SELECTION &&
+      active_procedure_ != ActiveProcedure::OLCP_DISCOVERY) {
+    log::warn("{}, Ignored OLCP indication because active procedure is {}", addr_,
+              ProcedureToString(active_procedure_));
+    return;
+  }
+  if (len < kOlcpIndicationMinLen) {
+    log::error("{}, Invalid OLCP Indication length {}", addr_, len);
+    NotifyObjectSelected(OtsStatus::SELECTION_FAILED);
+    return;
+  }
+  const uint8_t* p = value;
+  uint8_t op_code;
+  uint8_t req_op_code;
+  uint8_t result_code_raw;
+  STREAM_TO_UINT8(op_code, p);
+  STREAM_TO_UINT8(req_op_code, p);
+  STREAM_TO_UINT8(result_code_raw, p);
+
+  if (op_code != kOlcpOpcodeResponseCode) {
+    log::error("{}, Invalid OLCP Indication opcode 0x{:02x}", addr_, op_code);
+    NotifyObjectSelected(OtsStatus::SELECTION_FAILED);
+    return;
+  }
+
+  OlcpResultCode result_code = static_cast<OlcpResultCode>(result_code_raw);
+  log::debug("{}, Received OLCP Indication: Req Opcode=0x{:02x}, Result Code=0x{:02x}", addr_,
+             req_op_code, result_code_raw);
+  if (req_op_code == kOlcpOpcodeGoto || req_op_code == kOlcpOpcodeFirst ||
+      req_op_code == kOlcpOpcodeLast || req_op_code == kOlcpOpcodeNext ||
+      req_op_code == kOlcpOpcodePrevious) {
+    if (result_code == OlcpResultCode::SUCCESS) {
+      ReadCharacteristic(object_name_handle_);
+    } else {
+      if (active_procedure_ == ActiveProcedure::OLCP_DISCOVERY &&
+          (result_code == OlcpResultCode::OUT_OF_BOUNDS ||
+           result_code == OlcpResultCode::NO_OBJECT)) {
+        NotifyObjectSelected(OtsStatus::DISCOVERY_COMPLETE);
       } else {
         NotifyObjectSelected(OtsStatus::SELECTION_FAILED);
       }
     }
-  } else if (handle == object_changed_handle_) {
-    if (len < kObjectChangedNotificationLen) {
-      log::error("{}, Invalid Object Changed Indication length {}", addr_, len);
-      return;
-    }
-    uint8_t flags;
-    uint64_t obj_id;
-    STREAM_TO_UINT8(flags, p);
-    STREAM_TO_UINT48(obj_id, p);
-
-    bool source_client = (flags & kObjectChangedFlagSourceClient) != 0;
-    bool contents_changed = (flags & kObjectChangedFlagContentsChanged) != 0;
-    bool metadata_changed = (flags & kObjectChangedFlagMetadataChanged) != 0;
-    bool object_created = (flags & kObjectChangedFlagObjectCreated) != 0;
-    bool object_deleted = (flags & kObjectChangedFlagObjectDeleted) != 0;
-
-    log::debug(
-            "{}, Received Object Changed Indication: Object ID=0x{:012x}, Source={}, "
-            "Contents={}, Metadata={}, Created={}, Deleted={}",
-            addr_, obj_id, source_client ? "Client" : "Server", contents_changed, metadata_changed,
-            object_created, object_deleted);
   }
+}
+
+void OtpClient::OnObjectChangedIndication(uint16_t len, const uint8_t* value) {
+  if (len < kObjectChangedNotificationLen) {
+    log::error("{}, Invalid Object Changed Indication length {}", addr_, len);
+    return;
+  }
+  const uint8_t* p = value;
+  uint8_t flags;
+  uint64_t obj_id;
+  STREAM_TO_UINT8(flags, p);
+  STREAM_TO_UINT48(obj_id, p);
+
+  bool source_client = (flags & kObjectChangedFlagSourceClient) != 0;
+  bool contents_changed = (flags & kObjectChangedFlagContentsChanged) != 0;
+  bool metadata_changed = (flags & kObjectChangedFlagMetadataChanged) != 0;
+  bool object_created = (flags & kObjectChangedFlagObjectCreated) != 0;
+  bool object_deleted = (flags & kObjectChangedFlagObjectDeleted) != 0;
+
+  log::debug(
+          "{}, Received Object Changed Indication: Object ID=0x{:012x}, Source={}, "
+          "Contents={}, Metadata={}, Created={}, Deleted={}",
+          addr_, obj_id, source_client ? "Client" : "Server", contents_changed, metadata_changed,
+          object_created, object_deleted);
 }
 
 void OtpClient::InitializeState() {
   features_loaded_ = false;
-  active_procedure_ = ActiveProcedure::NONE;
+  active_procedure_ = ActiveProcedure::GETTING_FEATURES;
   metadata_ = {};
   if (features_handle_ == kInvalidGattHandle) {
     log::error("{}, OTS Features characteristic is missing!", addr_);
+    active_procedure_ = ActiveProcedure::NONE;
     if (auto cb = callbacks_.lock()) {
       cb->OnFeaturesRead(addr_, start_handle_, GATT_ERROR, 0, 0);
     }
@@ -363,6 +460,9 @@ void OtpClient::ReadCharacteristic(uint16_t handle) {
 }
 
 void OtpClient::NotifyObjectSelected(OtsStatus status) {
+  if (active_procedure_ == ActiveProcedure::NONE) {
+    return;
+  }
   if (status == OtsStatus::BUSY) {
     log::warn(
             "{}, Object selection is already in progress. Rejecting concurrent selection request.",
@@ -372,11 +472,28 @@ void OtpClient::NotifyObjectSelected(OtsStatus status) {
     }
     return;
   }
-  active_procedure_ = ActiveProcedure::NONE;
-  if (auto cb = callbacks_.lock()) {
-    if (status != OtsStatus::SUCCESS) {
+
+  if (active_procedure_ == ActiveProcedure::OLCP_DISCOVERY) {
+    if (status == OtsStatus::SUCCESS) {
+      if (auto cb = callbacks_.lock()) {
+        cb->OnObjectDiscovered(addr_, OtsStatus::SUCCESS, metadata_);
+      }
+      WriteOlcp({kOlcpOpcodeNext});
+    } else {
+      active_procedure_ = ActiveProcedure::NONE;
       metadata_ = {};
+      if (auto cb = callbacks_.lock()) {
+        cb->OnObjectDiscovered(addr_, status, {});
+      }
     }
+    return;
+  }
+
+  active_procedure_ = ActiveProcedure::NONE;
+  if (status != OtsStatus::SUCCESS) {
+    metadata_ = {};
+  }
+  if (auto cb = callbacks_.lock()) {
     cb->OnObjectSelected(addr_, status, metadata_);
   }
 }
@@ -385,85 +502,58 @@ void OtpClient::OnControlPointWriteFailed(tGATT_STATUS status, uint16_t handle, 
   log::error("{}, Write failed for handle 0x{:04x}, status {}", addr_, handle,
              gatt_status_text(status));
   if (handle == oacp_handle_) {
-    active_procedure_ = ActiveProcedure::NONE;
-    if (opcode == kOacpOpcodeRead) {
-      ScheduleL2capInactivityClose();
-    } else if (opcode == kOacpOpcodeAbort) {
-      CloseL2cap();
-    }
-    if (auto cb = callbacks_.lock()) {
+    if (active_procedure_ == ActiveProcedure::OACP_READ ||
+        active_procedure_ == ActiveProcedure::OACP_ABORT) {
+      active_procedure_ = ActiveProcedure::NONE;
       if (opcode == kOacpOpcodeRead) {
-        cb->OnObjectRead(addr_, OtsStatus::READ_FAILED, {});
+        ScheduleL2capInactivityClose();
+        if (auto cb = callbacks_.lock()) {
+          cb->OnObjectRead(addr_, OtsStatus::READ_FAILED, {});
+        }
       } else if (opcode == kOacpOpcodeAbort) {
-        cb->OnObjectAborted(addr_, OtsStatus::ABORT_FAILED);
+        CloseL2cap();
+        if (auto cb = callbacks_.lock()) {
+          cb->OnObjectAborted(addr_, OtsStatus::ABORT_FAILED);
+        }
       }
     }
   } else if (handle == olcp_handle_) {
-    NotifyObjectSelected(OtsStatus::SELECTION_FAILED);
+    if (active_procedure_ == ActiveProcedure::OLCP_SELECTION ||
+        active_procedure_ == ActiveProcedure::OLCP_DISCOVERY) {
+      NotifyObjectSelected(OtsStatus::SELECTION_FAILED);
+    }
   }
 }
 
-void OtpClient::SelectFirstObject() {
+bool OtpClient::StartOlcpProcedure(const std::vector<uint8_t>& command) {
   if (active_procedure_ != ActiveProcedure::NONE) {
     NotifyObjectSelected(OtsStatus::BUSY);
-    return;
+    return false;
   }
+  active_procedure_ = ActiveProcedure::OLCP_SELECTION;
   if (olcp_handle_ == kInvalidGattHandle) {
     log::error("{}, OLCP/Navigation not supported", addr_);
     NotifyObjectSelected(OtsStatus::UNSUPPORTED_FEATURES);
-    return;
+    return false;
   }
-  active_procedure_ = ActiveProcedure::OLCP_SELECTION;
-  WriteOlcp({kOlcpOpcodeFirst});
+  WriteOlcp(command);
+  return true;
 }
 
-void OtpClient::SelectLastObject() {
-  if (active_procedure_ != ActiveProcedure::NONE) {
-    NotifyObjectSelected(OtsStatus::BUSY);
-    return;
-  }
-  if (olcp_handle_ == kInvalidGattHandle) {
-    log::error("{}, OLCP/Navigation not supported", addr_);
-    NotifyObjectSelected(OtsStatus::UNSUPPORTED_FEATURES);
-    return;
-  }
-  active_procedure_ = ActiveProcedure::OLCP_SELECTION;
-  WriteOlcp({kOlcpOpcodeLast});
-}
+void OtpClient::SelectFirstObject() { StartOlcpProcedure({kOlcpOpcodeFirst}); }
 
-void OtpClient::SelectNextObject() {
-  if (active_procedure_ != ActiveProcedure::NONE) {
-    NotifyObjectSelected(OtsStatus::BUSY);
-    return;
-  }
-  if (olcp_handle_ == kInvalidGattHandle) {
-    log::error("{}, OLCP/Navigation not supported", addr_);
-    NotifyObjectSelected(OtsStatus::UNSUPPORTED_FEATURES);
-    return;
-  }
-  active_procedure_ = ActiveProcedure::OLCP_SELECTION;
-  WriteOlcp({kOlcpOpcodeNext});
-}
+void OtpClient::SelectLastObject() { StartOlcpProcedure({kOlcpOpcodeLast}); }
 
-void OtpClient::SelectPreviousObject() {
-  if (active_procedure_ != ActiveProcedure::NONE) {
-    NotifyObjectSelected(OtsStatus::BUSY);
-    return;
-  }
-  if (olcp_handle_ == kInvalidGattHandle) {
-    log::error("{}, OLCP/Navigation not supported", addr_);
-    NotifyObjectSelected(OtsStatus::UNSUPPORTED_FEATURES);
-    return;
-  }
-  active_procedure_ = ActiveProcedure::OLCP_SELECTION;
-  WriteOlcp({kOlcpOpcodePrevious});
-}
+void OtpClient::SelectNextObject() { StartOlcpProcedure({kOlcpOpcodeNext}); }
+
+void OtpClient::SelectPreviousObject() { StartOlcpProcedure({kOlcpOpcodePrevious}); }
 
 void OtpClient::SelectObjectById(uint64_t object_id) {
   if (active_procedure_ != ActiveProcedure::NONE) {
     NotifyObjectSelected(OtsStatus::BUSY);
     return;
   }
+  active_procedure_ = ActiveProcedure::OLCP_SELECTION;
   if (olcp_handle_ == kInvalidGattHandle) {
     log::error("{}, OLCP/Navigation not supported", addr_);
     NotifyObjectSelected(OtsStatus::UNSUPPORTED_FEATURES);
@@ -474,12 +564,34 @@ void OtpClient::SelectObjectById(uint64_t object_id) {
     NotifyObjectSelected(OtsStatus::UNSUPPORTED_FEATURES);
     return;
   }
-  active_procedure_ = ActiveProcedure::OLCP_SELECTION;
   std::vector<uint8_t> value(kOlcpGotoLen);
   uint8_t* p = value.data();
   UINT8_TO_STREAM(p, kOlcpOpcodeGoto);
   UINT48_TO_STREAM(p, object_id);
   WriteOlcp(value);
+}
+
+void OtpClient::DiscoverAllObjects() {
+  if (active_procedure_ != ActiveProcedure::NONE) {
+    if (auto cb = callbacks_.lock()) {
+      cb->OnObjectDiscovered(addr_, OtsStatus::BUSY, {});
+    }
+    return;
+  }
+  active_procedure_ = ActiveProcedure::OLCP_DISCOVERY;
+  if (olcp_handle_ == kInvalidGattHandle) {
+    log::error("{}, OLCP/Navigation not supported for discovery", addr_);
+    NotifyObjectSelected(OtsStatus::UNSUPPORTED_FEATURES);
+    return;
+  }
+  SetNoFilter();
+  WriteOlcp({kOlcpOpcodeFirst});
+}
+
+void OtpClient::AbortDiscovery() {
+  if (active_procedure_ == ActiveProcedure::OLCP_DISCOVERY) {
+    NotifyObjectSelected(OtsStatus::DISCOVERY_ABORTED);
+  }
 }
 
 void OtpClient::ReadObject(uint32_t offset, uint32_t length) {

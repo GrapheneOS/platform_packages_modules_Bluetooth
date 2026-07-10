@@ -433,9 +433,9 @@ uint8_t bta_av_rc_create(tBTA_AV_CB* p_cb, tAVCT_ROLE role, uint8_t shdl, uint8_
   p_rcb->shdl = shdl;
   p_rcb->lidx = lidx;
   p_rcb->cover_art_psm = 0;
-  p_rcb->peer_features = 0;
-  p_rcb->peer_ct_features = 0;
-  p_rcb->peer_tg_features = 0;
+  p_rcb->peer_features = BTA_AV_FEAT_NONE;
+  p_rcb->peer_ct_features = BTA_AV_FEAT_NONE;
+  p_rcb->peer_tg_features = BTA_AV_FEAT_NONE;
   if (lidx == (BTA_AV_NUM_LINKS + 1)) {
     /* this LIDX is reserved for the AVRCP ACP connection */
     p_cb->rc_acp_handle = p_rcb->handle;
@@ -655,12 +655,12 @@ void bta_av_rc_opened(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
     }
     rc_open.status = BTA_AV_SUCCESS;
     log::debug(
-            "local features:{:#x} peer_features:{:#x}, peer_ct_feature:{:#x}, "
-            "peer_tg_feature:{:#x}",
+            "local features:{} peer_features:{}, peer_ct_feature:{}, "
+            "peer_tg_feature:{}",
             p_cb->features, rc_open.peer_features, rc_open.peer_ct_features,
             rc_open.peer_tg_features);
-    if (rc_open.peer_features == 0 && rc_open.peer_ct_features == 0 &&
-        rc_open.peer_tg_features == 0) {
+    if (rc_open.peer_features == BTA_AV_FEAT_NONE && rc_open.peer_ct_features == BTA_AV_FEAT_NONE &&
+        rc_open.peer_tg_features == BTA_AV_FEAT_NONE) {
       /* we have not done SDP on peer RC capabilities.
        * peer must have initiated the RC connection
        * We Don't have SDP records of Peer, so we by
@@ -689,9 +689,9 @@ void bta_av_rc_opened(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
     return;
   }
   rc_open.status = BTA_AV_SUCCESS;
-  log::debug("local features:{:#x} peer_features:{:#x}", p_cb->features, rc_open.peer_features);
+  log::debug("local features:{} peer_features:{}", p_cb->features, rc_open.peer_features);
   log::debug("cover art psm:{:#x}", rc_open.cover_art_psm);
-  if (rc_open.peer_features == 0) {
+  if (rc_open.peer_features == BTA_AV_FEAT_NONE) {
     /* we have not done SDP on peer RC capabilities.
      * peer must have initiated the RC connection */
     if (p_cb->features & BTA_AV_FEAT_RCCT) {
@@ -800,7 +800,7 @@ void bta_av_rc_meta_rsp(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
       p_rcb = &p_cb->rcb[p_data->hdr.layer_specific];
       if (p_rcb->handle != BTA_AV_RC_HANDLE_NONE) {
         AVRC_MsgReq(p_rcb->handle, p_data->api_meta_rsp.label, p_data->api_meta_rsp.rsp_code,
-                    p_data->api_meta_rsp.p_pkt, false);
+                    p_data->api_meta_rsp.p_pkt, /* vendor_header_present= */ false);
         do_free = false;
       }
     }
@@ -1161,7 +1161,8 @@ void bta_av_rc_msg(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
       AVRC_BldResponse(0, &rc_rsp, &p_pkt);
     }
     if (p_pkt) {
-      AVRC_MsgReq(p_data->rc_msg.handle, p_data->rc_msg.label, ctype, p_pkt, false);
+      AVRC_MsgReq(p_data->rc_msg.handle, p_data->rc_msg.label, ctype, p_pkt,
+                  /* vendor_header_present= */ false);
     }
   }
 
@@ -1838,7 +1839,7 @@ static void bta_av_store_peer_rc_version() {
  *
  ******************************************************************************/
 static tBTA_AV_FEAT bta_av_check_peer_features(uint16_t service_uuid) {
-  tBTA_AV_FEAT peer_features = 0;
+  tBTA_AV_FEAT peer_features = BTA_AV_FEAT_NONE;
   tBTA_AV_CB* p_cb = &bta_av_cb;
   tSDP_DISC_REC* p_rec = NULL;
   tSDP_DISC_ATTR* p_attr;
@@ -1897,7 +1898,7 @@ static tBTA_AV_FEAT bta_av_check_peer_features(uint16_t service_uuid) {
       }
     }
   }
-  log::debug("peer_features:{:#x}", peer_features);
+  log::debug("peer_features:{}", peer_features);
   return peer_features;
 }
 
@@ -1912,7 +1913,7 @@ static tBTA_AV_FEAT bta_av_check_peer_features(uint16_t service_uuid) {
  *
  ******************************************************************************/
 static tBTA_AV_FEAT bta_avk_check_peer_features(uint16_t service_uuid) {
-  tBTA_AV_FEAT peer_features = 0;
+  tBTA_AV_FEAT peer_features = BTA_AV_FEAT_NONE;
   tBTA_AV_CB* p_cb = &bta_av_cb;
 
   log::debug("service_uuid:x{:x}", service_uuid);
@@ -1984,7 +1985,7 @@ static tBTA_AV_FEAT bta_avk_check_peer_features(uint16_t service_uuid) {
     /* get next record; if none found, we're done */
     p_rec = get_legacy_stack_sdp_api()->SDP_FindServiceInDb(p_cb->p_disc_db, service_uuid, p_rec);
   }
-  log::debug("peer_features:{:#x}", peer_features);
+  log::debug("peer_features:{}", peer_features);
   return peer_features;
 }
 
@@ -2086,8 +2087,8 @@ static void bta_av_rc_disc_done_all(tBTA_AV_DATA* /* p_data */) {
   tBTA_AV_SCB* p_scb = NULL;
   tBTA_AV_LCB* p_lcb;
   uint8_t rc_handle = BTA_AV_RC_HANDLE_NONE;
-  tBTA_AV_FEAT peer_tg_features = 0;
-  tBTA_AV_FEAT peer_ct_features = 0;
+  tBTA_AV_FEAT peer_tg_features = BTA_AV_FEAT_NONE;
+  tBTA_AV_FEAT peer_ct_features = BTA_AV_FEAT_NONE;
   uint16_t cover_art_psm = 0x0000;
 
   log::debug("disc:{:#x}", p_cb->disc);
@@ -2122,7 +2123,7 @@ static void bta_av_rc_disc_done_all(tBTA_AV_DATA* /* p_data */) {
   if (p_cb->sdp_a2dp_snk_handle) {
     /* This is Sink + CT + TG(Abs Vol) */
     peer_tg_features = bta_avk_check_peer_features(UUID_SERVCLASS_AV_REM_CTRL_TARGET);
-    log::debug("populating rem ctrl target features {:#x}", peer_tg_features);
+    log::debug("populating rem ctrl target features {}", peer_tg_features);
     if (BTA_AV_FEAT_ADV_CTRL & bta_avk_check_peer_features(UUID_SERVCLASS_AV_REMOTE_CONTROL)) {
       peer_tg_features |= (BTA_AV_FEAT_ADV_CTRL | BTA_AV_FEAT_RCCT);
     }
@@ -2171,7 +2172,7 @@ static void bta_av_rc_disc_done_all(tBTA_AV_DATA* /* p_data */) {
     p_cb->rc_feature.peer_addr = p_scb->PeerAddress();
   }
 
-  log::debug("peer_tg_features:{:#x} peer_ct_features:{:#x} features:{:#x}", peer_tg_features,
+  log::debug("peer_tg_features:{} peer_ct_features:{} features:{}", peer_tg_features,
              peer_ct_features, p_cb->features);
 
   /* if we have no rc connection */
@@ -2187,7 +2188,7 @@ static void bta_av_rc_disc_done_all(tBTA_AV_DATA* /* p_data */) {
           if (rc_handle != BTA_AV_RC_HANDLE_NONE) {
             p_cb->rcb[rc_handle].peer_ct_features = peer_ct_features;
             p_cb->rcb[rc_handle].peer_tg_features = peer_tg_features;
-            p_cb->rcb[rc_handle].peer_features = 0;
+            p_cb->rcb[rc_handle].peer_features = BTA_AV_FEAT_NONE;
             p_cb->rcb[rc_handle].cover_art_psm = cover_art_psm;
           } else {
             /* cannot create valid rc_handle for current device. report failure
@@ -2216,7 +2217,7 @@ static void bta_av_rc_disc_done_all(tBTA_AV_DATA* /* p_data */) {
                                 .rc_handle = BTA_AV_RC_HANDLE_NONE,
                                 .peer_addr = p_scb->PeerAddress(),
                                 .cover_art_psm = 0,
-                                .peer_features = 0,
+                                .peer_features = BTA_AV_FEAT_NONE,
                                 .peer_ct_features = peer_ct_features,
                                 .peer_tg_features = peer_tg_features,
                                 .status = BTA_AV_FAIL_SDP,
@@ -2228,7 +2229,7 @@ static void bta_av_rc_disc_done_all(tBTA_AV_DATA* /* p_data */) {
   } else {
     p_cb->rcb[rc_handle].peer_ct_features = peer_ct_features;
     p_cb->rcb[rc_handle].peer_tg_features = peer_tg_features;
-    p_cb->rcb[rc_handle].peer_features = 0;
+    p_cb->rcb[rc_handle].peer_features = BTA_AV_FEAT_NONE;
     p_cb->rcb[rc_handle].cover_art_psm = cover_art_psm;
 
     uint8_t lidx = p_cb->rcb[rc_handle].lidx;
@@ -2256,8 +2257,8 @@ static void bta_av_rc_disc_done_all(tBTA_AV_DATA* /* p_data */) {
     };
     (*p_cb->p_cback)(tBTA_AV_EVT::RC_PSM, &bta_av_psm);
 
-    log::debug("Send rc data peer_addr:{} ct_features:{:#x} tg_features:{:#x} rc_psm:{:#x}",
-               peer_addr, peer_ct_features, peer_tg_features, cover_art_psm);
+    log::debug("Send rc data peer_addr:{} ct_features:{} tg_features:{} rc_psm:{:#x}", peer_addr,
+               peer_ct_features, peer_tg_features, cover_art_psm);
   }
 }
 
@@ -2305,11 +2306,11 @@ void bta_av_rc_disc_done(tBTA_AV_DATA* p_data) {
   }
 
   log::debug("rc_handle {}", rc_handle);
-  tBTA_AV_FEAT peer_features = 0; /* peer features mask */
+  tBTA_AV_FEAT peer_features = BTA_AV_FEAT_NONE; /* peer features mask */
   if (p_cb->sdp_a2dp_snk_handle) {
     /* This is Sink + CT + TG(Abs Vol) */
     peer_features = bta_avk_check_peer_features(UUID_SERVCLASS_AV_REM_CTRL_TARGET);
-    log::debug("populating rem ctrl target features {:#x}", peer_features);
+    log::debug("populating rem ctrl target features {}", peer_features);
     if (BTA_AV_FEAT_ADV_CTRL & bta_avk_check_peer_features(UUID_SERVCLASS_AV_REMOTE_CONTROL)) {
       peer_features |= (BTA_AV_FEAT_ADV_CTRL | BTA_AV_FEAT_RCCT);
     }
@@ -2353,7 +2354,7 @@ void bta_av_rc_disc_done(tBTA_AV_DATA* p_data) {
   p_cb->disc = 0;
   osi_free_and_reset((void**)&p_cb->p_disc_db);
 
-  log::debug("peer_features:{:#x} p_cb->features:{:#x}", peer_features, p_cb->features);
+  log::debug("peer_features:{} p_cb->features:{}", peer_features, p_cb->features);
 
   /* if we have no rc connection */
   if (rc_handle == BTA_AV_RC_HANDLE_NONE) {
@@ -2379,9 +2380,9 @@ void bta_av_rc_disc_done(tBTA_AV_DATA* p_data) {
                                     .rc_handle = BTA_AV_RC_HANDLE_NONE,
                                     .peer_addr = p_scb->PeerAddress(),
                                     .cover_art_psm = 0,
-                                    .peer_features = 0,
-                                    .peer_ct_features = 0,
-                                    .peer_tg_features = 0,
+                                    .peer_features = BTA_AV_FEAT_NONE,
+                                    .peer_ct_features = BTA_AV_FEAT_NONE,
+                                    .peer_tg_features = BTA_AV_FEAT_NONE,
                                     .status = BTA_AV_FAIL_RESOURCES,
                             },
             };
@@ -2399,13 +2400,13 @@ void bta_av_rc_disc_done(tBTA_AV_DATA* p_data) {
                                 .rc_handle = BTA_AV_RC_HANDLE_NONE,
                                 .peer_addr = p_scb->PeerAddress(),
                                 .cover_art_psm = 0,
-                                .peer_features = 0,
+                                .peer_features = BTA_AV_FEAT_NONE,
                                 .status = BTA_AV_FAIL_SDP,
                         },
         };
         (*p_cb->p_cback)(tBTA_AV_EVT::RC_OPEN, &bta_av_data);
       }
-      if (peer_features != 0) {
+      if (peer_features != BTA_AV_FEAT_NONE) {
         DEVICE_IOT_CONFIG_ADDR_SET_HEX(p_scb->PeerAddress(), IOT_CONF_KEY_AVRCP_FEATURES,
                                        peer_features, IOT_CONF_BYTE_NUM_2);
       }
@@ -2429,7 +2430,7 @@ void bta_av_rc_disc_done(tBTA_AV_DATA* p_data) {
       lidx++;
     }
     RawAddress peer_addr = (p_scb == NULL) ? p_cb->lcb[lidx - 1].addr : p_scb->PeerAddress();
-    if (peer_features != 0) {
+    if (peer_features != BTA_AV_FEAT_NONE) {
       DEVICE_IOT_CONFIG_ADDR_SET_HEX(peer_addr, IOT_CONF_KEY_AVRCP_FEATURES, peer_features,
                                      IOT_CONF_BYTE_NUM_2);
     }
@@ -2451,8 +2452,8 @@ void bta_av_rc_disc_done(tBTA_AV_DATA* p_data) {
     };
     (*p_cb->p_cback)(tBTA_AV_EVT::RC_PSM, &bta_av_psm);
 
-    log::debug("Send rc data peer_addr:{} handle:{} features:{:#x} rc_psm:{:#x}", peer_addr,
-               rc_handle, peer_features, cover_art_psm);
+    log::debug("Send rc data peer_addr:{} handle:{} features:{} rc_psm:{:#x}", peer_addr, rc_handle,
+               peer_features, cover_art_psm);
   }
 }
 
@@ -2496,9 +2497,9 @@ void bta_av_rc_closed(tBTA_AV_DATA* p_data) {
       rc_close.rc_handle = i;
       p_rcb->status &= ~BTA_AV_RC_CONN_MASK;
       p_rcb->cover_art_psm = 0;
-      p_rcb->peer_features = 0;
-      p_rcb->peer_ct_features = 0;
-      p_rcb->peer_tg_features = 0;
+      p_rcb->peer_features = BTA_AV_FEAT_NONE;
+      p_rcb->peer_ct_features = BTA_AV_FEAT_NONE;
+      p_rcb->peer_tg_features = BTA_AV_FEAT_NONE;
       p_cb->rc_feature = {};
       log::debug("shdl:{}, lidx:{}", p_rcb->shdl, p_rcb->lidx);
       if (p_rcb->shdl) {
@@ -2751,9 +2752,9 @@ void bta_av_dereg_comp(tBTA_AV_DATA* p_data) {
     if (p_cb->disabling) {
       p_cb->disabling = false;
       // reset enabling parameters
-      p_cb->features = 0;
+      p_cb->features = BTA_AV_FEAT_NONE;
       p_cb->sec_mask = 0;
-      bta_av_cb.sink_features = 0;
+      bta_av_cb.sink_features = BTA_AV_FEAT_NONE;
       bta_av_cb.reg_role = 0;
     }
 

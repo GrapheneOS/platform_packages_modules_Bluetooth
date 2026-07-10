@@ -122,13 +122,15 @@ class AutoOn(
             setEnabledUnchecked(defaultFeatureValue)
             Log.i(TAG, "Feature reset to default: $defaultFeatureValue")
         } else {
-            // When Bluetooth turned on state, any saved time will be obsolete.
-            // This happen only when the phone reboot while Bluetooth is ON
+            // When Bluetooth reaches State.ON, the timer in memory is obsolete
+            // This happens only when the phone reboot while Bluetooth was ON
             resetStorage(contentResolver)
         }
     }
 
-    fun isSupported() = Settings.Secure.getInt(contentResolver, AUTO_ON_KEY, -1) != -1
+    fun isSupported() =
+        BluetoothRestriction.isBluetoothAllowed &&
+            Settings.Secure.getInt(contentResolver, AUTO_ON_KEY, -1) != -1
 
     fun isEnabled(): Boolean {
         check(isSupported()) { "AutoOn not supported for $user" }
@@ -197,7 +199,7 @@ class AutoOn(
             this@AutoOn.timer = null
         }
 
-        /** Save timer to storage and stop it */
+        /** Save timer to storage and stop it (timezone change / airplane mode / user switch) */
         internal fun pause() {
             Log.i(TAG, "[$this]: Pausing timer")
             context.unregisterReceiver(receiver)
@@ -205,7 +207,7 @@ class AutoOn(
             handler.removeCallbacksAndMessages(null)
         }
 
-        /** Stop timer and reset storage */
+        /** Stop timer and reset storage (timer no longer needed at all) */
         @VisibleForTesting
         internal fun cancel() {
             Log.i(TAG, "[$this]: Cancelling timer")

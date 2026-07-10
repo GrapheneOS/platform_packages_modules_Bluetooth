@@ -252,3 +252,12 @@ prop {
     access: Readonly
     prop_name: "bluetooth.core.classic.sniff_timeouts"
 }
+
+# TAK (Transient Application Key) timeout
+prop {
+    api_name: "getLeTakTimeout"
+    type: UInt
+    scope: Internal
+    access: Readonly
+    prop_name: "bluetooth.core.le.tak_timeout"
+}

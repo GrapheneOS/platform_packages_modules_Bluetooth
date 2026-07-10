@@ -20,7 +20,6 @@
 #include <fuzzer/FuzzedDataProvider.h>
 
 #include <cstdint>
-#include <vector>
 
 #include "bt_status.h"
 #include "mock_btif_config.h"
@@ -29,7 +28,6 @@
 #include "stack/include/avct_api.h"
 #include "stack/include/avrc_api.h"
 #include "stack/include/bt_psm_types.h"
-#include "stack/mock/mock_stack_acl.h"
 #include "stack/mock/mock_stack_btm_dev.h"
 #include "stack/mock/mock_stack_l2cap_interface.h"
 
@@ -108,37 +106,6 @@ public:
 };
 
 }  // namespace
-
-#ifdef __ANDROID__
-namespace android {
-namespace sysprop {
-namespace bluetooth {
-namespace AvrcpTarget {
-bool IsAbsoluteVolumeEnabled() { return true; }
-}  // namespace AvrcpTarget
-
-namespace AvrcpController {
-enum class GetVolumeStrategy_values {
-  RELATIVE,
-  ABSOLUTE,
-  LOUD,
-};
-bool IsCoverArtEnabled() { return true; }
-bool IsBrowsingEnabled() { return true; }
-GetVolumeStrategy_values GetVolumeStrategy() { return GetVolumeStrategy_values::ABSOLUTE; }
-}  // namespace AvrcpController
-
-namespace Bta {
-std::optional<std::int32_t> disable_delay() { return 200; }
-}  // namespace Bta
-
-namespace Pan {
-std::optional<bool> nap() { return false; }
-}  // namespace Pan
-}  // namespace bluetooth
-}  // namespace sysprop
-}  // namespace android
-#endif
 
 static void ctrl_cb(uint8_t handle, tAVRC_EVENT event, AvctResult result,
                     const RawAddress* peer_addr) {}

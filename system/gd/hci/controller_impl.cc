@@ -364,16 +364,6 @@ struct ControllerImpl::impl {
     acl_monitor_credits_callback_ = {};
   }
 
-  void register_monitor_completed_acl_packets_callback(CompletedAclPacketsCallback callback) {
-    ASSERT(!acl_monitor_credits_callback_);
-    acl_monitor_credits_callback_ = callback;
-  }
-
-  void unregister_monitor_completed_acl_packets_callback() {
-    ASSERT(acl_monitor_credits_callback_);
-    acl_monitor_credits_callback_ = {};
-  }
-
   void write_secure_connections_host_support_complete_handler(CommandCompleteView view) {
     auto complete_view = WriteSecureConnectionsHostSupportCompleteView::Create(view);
     log::assert_that(complete_view.IsValid(), "Complete view is invalid");

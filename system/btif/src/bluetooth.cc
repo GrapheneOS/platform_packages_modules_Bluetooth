@@ -381,6 +381,7 @@ static bluetooth::core::CoreInterface* CreateInterfaceToProfiles() {
           .invoke_link_quality_report_cb = invoke_link_quality_report_cb,
           .invoke_bond_loss_cb = invoke_bond_loss_cb,
           .invoke_encryption_change_cb = invoke_encryption_change_cb,
+          .invoke_tak_session_status_change_cb = invoke_tak_session_status_change_cb,
   };
   static bluetooth::core::HACK_ProfileInterface profileInterface{
           // HID
@@ -1105,6 +1106,14 @@ static void interop_database_add_remove_name(bool do_add, const char* feature_na
   }
 }
 
+static int start_tak_session(RawAddress bd_addr, Tak tak) {
+  if (!interface_ready()) {
+    return BT_STATUS_NOT_READY;
+  }
+  do_in_main_thread(base::BindOnce(btif_dm_start_tak_session, bd_addr, tak));
+  return BT_STATUS_SUCCESS;
+}
+
 extern bt_interface_t bluetoothInterface;
 EXPORT_SYMBOL bt_interface_t bluetoothInterface = {
         sizeof(bluetoothInterface),
@@ -1159,6 +1168,7 @@ EXPORT_SYMBOL bt_interface_t bluetoothInterface = {
         .interop_database_add_remove_name = interop_database_add_remove_name,
         .get_remote_pbap_pce_version = get_remote_pbap_pce_version,
         .pbap_pse_dynamic_version_upgrade_is_enabled = pbap_pse_dynamic_version_upgrade_is_enabled,
+        .start_tak_session = start_tak_session,
 };
 
 // callback reporting helpers
@@ -1404,6 +1414,15 @@ void invoke_encryption_change_cb(bt_encryption_change_evt encryption_change) {
             HAL_CBACK(bt_hal_cbacks, encryption_change_cb, encryption_change);
           },
           encryption_change));
+}
+
+void invoke_tak_session_status_change_cb(RawAddress bd_addr, TakState state, int reason) {
+  log::info("bd_addr:{}, state:{}, reason:{}", bd_addr, state, reason);
+  do_in_jni_thread(base::BindOnce(
+          [](RawAddress bd_addr, TakState state, int reason) {
+            HAL_CBACK(bt_hal_cbacks, tak_session_status_change_cb, bd_addr, state, reason);
+          },
+          bd_addr, state, reason));
 }
 
 namespace bluetooth::testing {

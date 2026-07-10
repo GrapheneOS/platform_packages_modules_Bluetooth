@@ -148,22 +148,4 @@
     <string name="auracast_default_stream_name" msgid="2824625871526576239">"በአቅራቢያ"</string>
     <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"ያልታወቀ ዥረት"</string>
     <string name="auracast_default_device_name" msgid="15748131701036354">"መሣሪያዎች"</string>
-    <string name="auracast_mic_title" msgid="2823617044137893015">"Voicecast"</string>
-    <string name="auracast_mic_add_image_label" msgid="1267120889154217844">"ምስል አክል"</string>
-    <string name="auracast_mic_private_channel" msgid="756152924284344295">"የግል ሰርጥ"</string>
-    <string name="auracast_mic_private_channel_summary" msgid="4391675890065355617">"ይህን ማብራት ተጠቃሚዎች የይለፍ ቃል እንዲያስገቡ ይጠይቃል"</string>
-    <string name="auracast_mic_broadcast_name_label" msgid="3826282061463405861">"የሥርጭት ስም"</string>
-    <string name="auracast_mic_default_broadcast_name" msgid="4754644228760243762">"Voicecast"</string>
-    <string name="auracast_mic_password_label" msgid="21635366775600490">"የይለፍ ቃል"</string>
-    <string name="auracast_mic_default_built_in_mic_name" msgid="4168843977668670381">"የመሣሪያ ማይክሮፎን"</string>
-    <string name="auracast_mic_default_wired_mic_name" msgid="9111124715209061689">"ባለገመድ ማይክሮፎን"</string>
-    <string name="auracast_mic_umo_artist" msgid="1688287796630164529">"በማሰራጨት ላይ"</string>
-    <string name="auracast_mic_password_error" msgid="2594444413230231635">"የይለፍ ቃልዎ 4–16 ቁምፊዎችን መያዝ እና ፊደላት፣ ቁጥሮች እና ምልክቶችን ብቻ መጠቀም አለበት"</string>
-    <string name="auracast_mic_start_btn" msgid="6627857853607469306">"ጀምር"</string>
-    <string name="auracast_mic_end_btn" msgid="9092688585922565352">"አብቅቷል"</string>
-    <string name="auracast_mic_mute_btn" msgid="908822218601935992">"ድምጸ-ከል አድርግ"</string>
-    <string name="auracast_mic_unmute_btn" msgid="3732021898100516634">"ድምጸ-ከል አንሳ"</string>
-    <string name="auracast_mic_show_password" msgid="6689355081120375535">"የይለፍ ቃልን አሳይ"</string>
-    <string name="auracast_mic_bt_off_subtitle" msgid="6443114644010410113">"ብሉቱዝ ጠፍቷል"</string>
-    <string name="auracast_mic_add_image_error" msgid="8495715485868368498">"ምስልን መምረጥ አልተሳካም"</string>
 </resources>

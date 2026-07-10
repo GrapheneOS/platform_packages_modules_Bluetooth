@@ -3146,6 +3146,12 @@ void btif_dm_sec_evt(tBTA_DM_SEC_EVT event, tBTA_DM_SEC* p_data) {
       GetInterfaceToProfiles()->events->invoke_encryption_change_cb(p_data->encryption_change);
       break;
 
+    case BTA_DM_TAK_STATE_CHANGE_EVT:
+      GetInterfaceToProfiles()->events->invoke_tak_session_status_change_cb(
+              p_data->tak_state_change.bd_addr, p_data->tak_state_change.state,
+              static_cast<int>(p_data->tak_state_change.status));
+      break;
+
     default:
       log::warn("unhandled event({})", event);
       break;
@@ -4960,6 +4966,10 @@ void btif_dm_allow_wake_by_hid(std::vector<RawAddress> classic_addrs,
 void btif_dm_set_suspend_state(bool suspend) {
   // Autoplumbed
   BTA_DmSetSuspendState(suspend);
+}
+
+void btif_dm_start_tak_session(const RawAddress& bd_addr, const Tak& key) {
+  BTA_DmBleStartTak(bd_addr, key);
 }
 
 void btif_dm_metadata_changed(const RawAddress& remote_bd_addr, int key,

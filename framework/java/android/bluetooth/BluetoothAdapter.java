@@ -4936,7 +4936,12 @@ public final class BluetoothAdapter {
         }
     }
 
-    /** Returns true if the auto on feature is supported on the device */
+    /**
+     * Returns true if the auto on feature is supported on the device.
+     *
+     * <p>Note: This will return false if there are user restriction that disallows Bluetooth. See
+     * {@link android.os.UserManager#DISALLOW_BLUETOOTH}
+     */
     @Hide
     @SystemApi
     @RequiresPermission(BLUETOOTH_PRIVILEGED)

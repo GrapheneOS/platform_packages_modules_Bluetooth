@@ -310,16 +310,6 @@ flag {
 }
 
 flag {
-    name: "leaudio_bass_read_characteristics_after_encryption"
-    namespace: "bluetooth"
-    description: "Read Bass characteristics after encryption is established"
-    bug: "459915166"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "leaudio_improve_configuration_caching"
     namespace: "bluetooth"
     description: "Improve configuration caching"

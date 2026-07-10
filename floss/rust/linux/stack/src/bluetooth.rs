@@ -2731,7 +2731,6 @@ impl IBluetooth for Bluetooth {
                     .map_or(ProfileConnectionState::Disconnected, |media| {
                         media.lock().unwrap().get_hfp_connection_state()
                     }),
-                // TODO: (b/223431229) Profile::Hid and Profile::Hogp
                 _ => ProfileConnectionState::Disconnected,
             }
         } else {

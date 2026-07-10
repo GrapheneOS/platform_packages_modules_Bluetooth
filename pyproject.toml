@@ -14,7 +14,6 @@ dependencies = [
     "pandora_services",
     "mmi2grpc",
     "navi",
-    "avatar",
 ]
 
 [tool.setuptools]
@@ -27,7 +26,6 @@ mypy_path = [
     "tests/pandora/bumble_server",
     "tests/pandora/mmi2grpc",
     "tests/navi",
-    "tests/pandora/test",
 ]
 explicit_package_bases = true
 exclude = [
@@ -72,7 +70,6 @@ members = [
     "tests/pandora/bumble_server",
     "tests/pandora/mmi2grpc",
     "tests/navi",
-    "tests/pandora/test",
 ]
 
 [tool.uv.sources]
@@ -80,6 +77,5 @@ pandora = { workspace = true }
 pandora_services = { workspace = true }
 mmi2grpc = { workspace = true }
 navi = { workspace = true }
-avatar = { workspace = true }
 
 

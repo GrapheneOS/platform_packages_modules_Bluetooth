@@ -1018,7 +1018,7 @@ public class BluetoothCallingConnectionServiceTest {
         BluetoothCallingConnectionService.dump(sb);
 
         assertThat(sb.toString()).contains("BluetoothCallingConnectionService:");
-        assertThat(sb.toString()).contains("Devices:");
+        assertThat(sb.toString()).contains("Devices (size=");
     }
 
     @Test

@@ -61,6 +61,7 @@ struct EventCallbacks {
                                         int negative_acknowledgement_count);
   void (*invoke_bond_loss_cb)(RawAddress bd_addr, BondLossReason reason);
   void (*invoke_encryption_change_cb)(bt_encryption_change_evt encryption_change);
+  void (*invoke_tak_session_status_change_cb)(RawAddress bd_addr, TakState state, int reason);
 
   EventCallbacks& operator=(const EventCallbacks&) = delete;
 };

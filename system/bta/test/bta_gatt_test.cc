@@ -454,23 +454,3 @@ TEST_F_WITH_FLAGS(BtaGattTest, bta_gattc_op_cmpl_during_discovery_write,
   ASSERT_EQ(GATT_SUCCESS, param::bta_gatt_write_complete_callback.status);
   ASSERT_EQ(this, param::bta_gatt_write_complete_callback.data);
 }
-
-TEST_F(BtaGattTest, bta_gattc_disc_cmpl_cancelled_with_flag_enabled) {
-  set_com_android_bluetooth_flags_fix_service_discovery_cancel_status(true);
-  set_com_android_bluetooth_flags_gatt_fix_service_discovery_done_cb(false);
-
-  client_channel_control_block.status = GATT_CANCEL;
-
-  bta_gattc_disc_cmpl(&client_channel_control_block, {});
-  ASSERT_EQ(false, param::bta_gattc_event_complete_callback.event_is_p_srvc_disc_done_cb);
-}
-
-TEST_F(BtaGattTest, bta_gattc_disc_cmpl_cancelled_with_flag_disabled) {
-  set_com_android_bluetooth_flags_fix_service_discovery_cancel_status(false);
-  set_com_android_bluetooth_flags_gatt_fix_service_discovery_done_cb(false);
-
-  client_channel_control_block.status = GATT_CANCEL;
-
-  bta_gattc_disc_cmpl(&client_channel_control_block, {});
-  ASSERT_EQ(true, param::bta_gattc_event_complete_callback.event_is_p_srvc_disc_done_cb);
-}

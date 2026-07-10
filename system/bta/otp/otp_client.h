@@ -43,6 +43,8 @@ public:
   virtual void OnObjectRead(const RawAddress& address, OtsStatus status,
                             const std::vector<uint8_t>& data) = 0;
   virtual void OnObjectAborted(const RawAddress& address, OtsStatus status) = 0;
+  virtual void OnObjectDiscovered(const RawAddress& address, OtsStatus status,
+                                  const ObjectMetadata& metadata) = 0;
 };
 
 class OtpClient : public OtpL2capClientInterface {
@@ -68,6 +70,10 @@ public:
   void SelectNextObject();
   void SelectPreviousObject();
   void SelectObjectById(uint64_t object_id);
+
+  // Automated multi-object discovery loop (Discover All Objects)
+  void DiscoverAllObjects();
+  void AbortDiscovery();
 
   // OACP transfer methods
   void ReadObject(uint32_t offset, uint32_t length);
@@ -106,15 +112,32 @@ public:
   bluetooth::Uuid GetObjectType() const { return metadata_.type; }
   const ObjectMetadata& GetObjectMetadata() const { return metadata_; }
 
+  // OtpL2capClientInterface overrides
+  void OnL2capConnected() override;
+  void OnL2capDisconnected() override;
+  void OnL2capConnectFailed() override;
+  void OnL2capDataAvailable(uint16_t gap_handle) override;
+
 private:
-  enum class ActiveProcedure { NONE, OLCP_SELECTION, OACP_READ, OACP_ABORT };
+  enum class ActiveProcedure {
+    NONE,
+    GETTING_FEATURES,
+    OLCP_SELECTION,
+    OLCP_DISCOVERY,
+    OACP_READ,
+    OACP_ABORT
+  };
 
   static std::string ProcedureToString(ActiveProcedure proc) {
     switch (proc) {
       case ActiveProcedure::NONE:
         return "NONE";
+      case ActiveProcedure::GETTING_FEATURES:
+        return "GETTING_FEATURES";
       case ActiveProcedure::OLCP_SELECTION:
         return "OLCP_SELECTION";
+      case ActiveProcedure::OLCP_DISCOVERY:
+        return "OLCP_DISCOVERY";
       case ActiveProcedure::OACP_READ:
         return "OACP_READ";
       case ActiveProcedure::OACP_ABORT:
@@ -152,6 +175,13 @@ private:
   uint16_t object_changed_ccc_handle_ = bluetooth::otp::kInvalidGattHandle;
 
   // Internal helpers
+  tGATT_STATUS ParseFeatures(uint16_t len, const uint8_t* value);
+  tGATT_STATUS ParseMetadataCharacteristic(uint16_t handle, uint16_t len, const uint8_t* value);
+  void TriggerNextMetadataRead(uint16_t current_handle);
+  bool StartOlcpProcedure(const std::vector<uint8_t>& command);
+  void OnOacpIndication(uint16_t len, const uint8_t* value);
+  void OnOlcpIndication(uint16_t len, const uint8_t* value);
+  void OnObjectChangedIndication(uint16_t len, const uint8_t* value);
   void WriteOacp(const std::vector<uint8_t>& value);
   void WriteOlcp(const std::vector<uint8_t>& value);
   void ReadCharacteristic(uint16_t handle);
@@ -167,12 +197,6 @@ private:
 
   void CloseL2cap();
   void ScheduleL2capInactivityClose();
-
-  // OtpL2capClientInterface overrides
-  void OnL2capConnected() override;
-  void OnL2capDisconnected() override;
-  void OnL2capConnectFailed() override;
-  void OnL2capDataAvailable(uint16_t gap_handle) override;
 
   std::weak_ptr<OtpClientCallbacks> callbacks_;
 };

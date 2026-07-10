@@ -550,6 +550,7 @@ static void dummy_le_key_callback(uint8_t, tBTM_BLE_LOCAL_KEYS*) {}
 static tBTM_STATUS dummy_sirk_verification_callback(const RawAddress&) {
   return tBTM_STATUS::BTM_SUCCESS;
 }
+static void dummy_tak_callback(const RawAddress&, TakState, tBTM_STATUS) {}
 
 static BtmAppReg dummy_app_reg = {dummy_pin_callback,
                                   dummy_link_key_callback,
@@ -558,7 +559,8 @@ static BtmAppReg dummy_app_reg = {dummy_pin_callback,
                                   dummy_sp_callback,
                                   dummy_le_callback,
                                   dummy_le_key_callback,
-                                  dummy_sirk_verification_callback};
+                                  dummy_sirk_verification_callback,
+                                  dummy_tak_callback};
 
 TEST_F(StackBtmSecWithInitFreeTest, btm_sec_register_success) {
   // Ensure IR is zero to trigger btm_ble_reset_id which might generate keys

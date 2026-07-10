@@ -18,7 +18,7 @@ use std::cmp::{max, min};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, RwLock};
-use std::thread::{self, sleep, JoinHandle};
+use std::thread::{self, JoinHandle, sleep};
 use std::time::{Duration, Instant};
 
 pub struct Streamer<Cb: Callbacks> {
@@ -38,6 +38,7 @@ pub trait Callbacks: Send + Sync + 'static {
 #[derive(Clone, Copy, Default)]
 struct IsoState {
     streams: [IsoStream; 2],
+    input_channel_count: usize,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -123,7 +124,11 @@ impl<Cb: Callbacks> Streamer<Cb> {
             let sample_rate = self.audio.sample_rate;
             let frame_duration_us = self.audio.frame_duration_us;
             let frame_len = ((sample_rate as u64 * frame_duration_us as u64) / 1_000_000) as usize;
-            let channels = self.iso.read().unwrap().total_channels();
+            let channels = if bluetooth_swoffload_aconfig_flags_rust::swoffload_mono_downmix() {
+                self.iso.read().unwrap().input_channel_count()
+            } else {
+                self.iso.read().unwrap().total_channel_count()
+            };
             let fifo = Fifo::new(channels, self.audio.bitdepth, frame_len);
 
             let cb_clone = self.callbacks.clone();
@@ -215,10 +220,16 @@ impl IsoState {
             return Err("Missing allocation for Left or Right channel".to_string());
         }
 
-        Ok(Self { streams })
+        let input_channel_count = if channels_mask == 0 { 1 } else { 2 };
+
+        Ok(Self { streams, input_channel_count })
     }
 
-    fn total_channels(&self) -> usize {
+    fn input_channel_count(&self) -> usize {
+        self.input_channel_count
+    }
+
+    fn total_channel_count(&self) -> usize {
         self.streams.iter().map(|s| s.channels).sum()
     }
 
@@ -370,6 +381,8 @@ where
     }
 
     fn run(&mut self, frame: FifoFrame, iso: IsoState, seq_nums: [Option<u64>; 2]) {
+        let active_streams = seq_nums.iter().filter(|s| s.is_some()).count();
+
         for (i, (iso, sn)) in iso.streams.iter().zip(seq_nums).enumerate() {
             let Some(sn) = sn else {
                 self.encoders[i] = None;
@@ -385,6 +398,10 @@ where
                 1 => {
                     if frame.channels == 1 {
                         PcmFrame::from_fifo(&frame)
+                    } else if active_streams == 1
+                        && bluetooth_swoffload_aconfig_flags_rust::swoffload_mono_downmix()
+                    {
+                        PcmFrame::from_fifo(&frame).downmix()
                     } else {
                         PcmFrame::from_fifo(&frame).channel(i)
                     }

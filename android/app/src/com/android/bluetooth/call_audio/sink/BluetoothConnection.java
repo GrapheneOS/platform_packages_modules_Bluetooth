@@ -74,8 +74,12 @@ class BluetoothConnection extends Connection {
         handleCallChanged();
     }
 
+    public synchronized Integer getProtocolId() {
+        return mCurrentCall != null ? mCurrentCall.getProtocolId() : null;
+    }
+
     UUID getUUID() {
-        return mCurrentCall.getUuid();
+        return mCurrentCall != null ? mCurrentCall.getUuid() : null;
     }
 
     void onAssociated() {
@@ -265,14 +269,34 @@ class BluetoothConnection extends Connection {
         }
     }
 
+    // -------------------------------------------------------------------------------------------//
+    // UTILITIES                                                                                  //
+    // -------------------------------------------------------------------------------------------//
+
+    private String getIdSummary() {
+        return ("uuid=" + getUUID())
+                + (", id=" + getProtocolId())
+                + (", telecomId=" + getTelecomCallId());
+    }
+
     @Override
     public String toString() {
         return "BluetoothConnection{"
-                + getAddress()
-                + ","
-                + stateToString(getState())
-                + ","
-                + mCurrentCall
+                + getIdSummary()
+                + (", state=" + stateToString(getState()))
+                + (", parent=" + Utils.getConferenceParentSummary(getConference()))
+                + "}";
+    }
+
+    public String dump() {
+        return "BluetoothConnection{"
+                + getIdSummary()
+                + (", state=" + stateToString(getState()))
+                + (", address=" + getAddress())
+                + (", holdable=" + Utils.isHoldable(this))
+                + (", conferenceables=" + Utils.getConferenceablesSummary(getConferenceables()))
+                + (", parent=" + Utils.getConferenceParentSummary(getConference()))
+                + (", associated=" + isAssociated())
                 + "}";
     }
 

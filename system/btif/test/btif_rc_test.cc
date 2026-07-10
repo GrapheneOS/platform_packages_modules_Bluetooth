@@ -983,8 +983,8 @@ TEST_F(BtifRcConnectionTest, bt_av_rc_open_evt) {
                           .rc_handle = 0,
                           .peer_addr = kDeviceAddress,
                           .cover_art_psm = 0,
-                          .peer_features = 0,
-                          .peer_ct_features = 0,
+                          .peer_features = BTA_AV_FEAT_NONE,
+                          .peer_ct_features = BTA_AV_FEAT_NONE,
                           .peer_tg_features = (BTA_AV_FEAT_METADATA | BTA_AV_FEAT_VENDOR |
                                                BTA_AV_FEAT_RCTG | BTA_AV_FEAT_RCCT),
                           .status = BTA_AV_SUCCESS,
@@ -1022,8 +1022,8 @@ TEST_F(BtifRcConnectionTest, bt_av_rc_open_evt_coexist_disabled) {
                           .rc_handle = 0,
                           .peer_addr = kDeviceAddress,
                           .cover_art_psm = 0,
-                          .peer_features = 0,
-                          .peer_ct_features = 0,
+                          .peer_features = BTA_AV_FEAT_NONE,
+                          .peer_ct_features = BTA_AV_FEAT_NONE,
                           .peer_tg_features = (BTA_AV_FEAT_METADATA | BTA_AV_FEAT_VENDOR |
                                                BTA_AV_FEAT_RCTG | BTA_AV_FEAT_RCCT),
                           .status = BTA_AV_FAIL,
@@ -1055,8 +1055,8 @@ TEST_F(BtifRcConnectionTest, bt_av_rc_open_evt_rc_state_connected) {
                           .rc_handle = 0,
                           .peer_addr = kDeviceAddress,
                           .cover_art_psm = 0,
-                          .peer_features = 0,
-                          .peer_ct_features = 0,
+                          .peer_features = BTA_AV_FEAT_NONE,
+                          .peer_ct_features = BTA_AV_FEAT_NONE,
                           .peer_tg_features = (BTA_AV_FEAT_METADATA | BTA_AV_FEAT_VENDOR |
                                                BTA_AV_FEAT_RCTG | BTA_AV_FEAT_RCCT),
                           .status = BTA_AV_SUCCESS,
@@ -1439,7 +1439,7 @@ TEST_F(BtifRcHandlerTest, bt_av_rc_feat_evt) {
                   .peer_features = (BTA_AV_FEAT_RCTG | BTA_AV_FEAT_ADV_CTRL | BTA_AV_FEAT_RCCT |
                                     BTA_AV_FEAT_METADATA | BTA_AV_FEAT_VENDOR | BTA_AV_FEAT_BROWSE |
                                     BTA_AV_FEAT_COVER_ARTWORK),
-                  .peer_ct_features = 0,
+                  .peer_ct_features = BTA_AV_FEAT_NONE,
                   .peer_tg_features = (BTA_AV_FEAT_RCTG | BTA_AV_FEAT_ADV_CTRL | BTA_AV_FEAT_RCCT |
                                        BTA_AV_FEAT_METADATA | BTA_AV_FEAT_VENDOR |
                                        BTA_AV_FEAT_BROWSE | BTA_AV_FEAT_COVER_ARTWORK),
@@ -2211,7 +2211,7 @@ TEST_F(BtifRcHandlerTest, handle_get_folder_items_response_success_zero_items_te
 
   btif_rc_device_cb_t* p_dev =
           bluetooth::testing::avrc::btif_rc_ctrl_get_interface()->get_device_cb(0);
-  p_dev->rc_features = 0;  // No app setting feature
+  p_dev->rc_features = BTA_AV_FEAT_NONE;  // No app setting feature
 
   tBTA_AV_META_MSG meta_msg = {.rc_handle = kRcHandle};
   tAVRC_GET_ITEMS_RSP rsp = {.status = AVRC_STS_NO_ERROR, .item_count = 0};
@@ -2434,7 +2434,7 @@ TEST_F(BtifRcTest, cleanup_ctrl_resets_device) {
   // Set some fields to non-default values to verify they get reset
   p_dev->rc_handle = 123;
   p_dev->bd_addr = kDeviceAddress;
-  p_dev->rc_features = 0x1234;
+  p_dev->rc_features = static_cast<tBTA_AV_FEAT>(0x1234);
   p_dev->rc_cover_art_psm = 0x5678;
   p_dev->rc_state = BTRC_CONNECTION_STATE_CONNECTED;
   p_dev->br_state = BTRC_CONNECTION_STATE_CONNECTED;
@@ -2443,8 +2443,8 @@ TEST_F(BtifRcTest, cleanup_ctrl_resets_device) {
   p_dev->rc_features_processed = true;
   p_dev->rc_playing_uid = 0x11223344;
   p_dev->rc_procedure_complete = true;
-  p_dev->peer_ct_features = 0x1111;
-  p_dev->peer_tg_features = 0x2222;
+  p_dev->peer_ct_features = static_cast<tBTA_AV_FEAT>(0x1111);
+  p_dev->peer_tg_features = static_cast<tBTA_AV_FEAT>(0x2222);
   p_dev->launch_cmd_pending = 1;
 
   // Allocate a list to ensure it gets freed
@@ -2460,7 +2460,7 @@ TEST_F(BtifRcTest, cleanup_ctrl_resets_device) {
   // Verify fields are safely reset to their default states
   EXPECT_EQ(p_dev->rc_handle, 0);
   EXPECT_EQ(p_dev->bd_addr, RawAddress::kEmpty);
-  EXPECT_EQ(p_dev->rc_features, 0u);
+  EXPECT_EQ(p_dev->rc_features, BTA_AV_FEAT_NONE);
   EXPECT_EQ(p_dev->rc_cover_art_psm, 0);
   EXPECT_EQ(p_dev->rc_state, BTRC_CONNECTION_STATE_DISCONNECTED);
   EXPECT_EQ(p_dev->br_state, BTRC_CONNECTION_STATE_DISCONNECTED);
@@ -2470,8 +2470,8 @@ TEST_F(BtifRcTest, cleanup_ctrl_resets_device) {
   EXPECT_FALSE(p_dev->rc_features_processed);
   EXPECT_EQ(p_dev->rc_playing_uid, 0u);
   EXPECT_FALSE(p_dev->rc_procedure_complete);
-  EXPECT_EQ(p_dev->peer_ct_features, 0u);
-  EXPECT_EQ(p_dev->peer_tg_features, 0u);
+  EXPECT_EQ(p_dev->peer_ct_features, BTA_AV_FEAT_NONE);
+  EXPECT_EQ(p_dev->peer_tg_features, BTA_AV_FEAT_NONE);
   EXPECT_EQ(p_dev->launch_cmd_pending, 0u);
   EXPECT_FALSE(p_dev->transaction_set.transaction[0].in_use);
   EXPECT_EQ(p_dev->transaction_set.transaction[0].label, 0);

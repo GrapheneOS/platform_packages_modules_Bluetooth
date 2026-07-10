@@ -17,21 +17,27 @@
 #pragma once
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <bluetooth/types/bt_octets.h>
+#include <bluetooth/types/hci_role.h>
 #include <bluetooth/types/remote_version.h>
 
+#include <algorithm>
 #include <cstdint>
+#include <memory>
 #include <string>
 
-#include "internal_include/bt_target.h"
 #include "macros.h"
+#include "osi/include/alarm.h"
+#include "stack/include/btm_ble_sec_api_types.h"
 #include "stack/include/btm_sec_api_types.h"
 #include "stack/include/hci_error_code.h"
+#include "stack/include/security_client_callbacks.h"
 
 /* LE Security information of device in Peripheral Role */
 typedef struct {
-  Octet16 irk;   /* peer diverified identity root */
+  Octet16 irk;   /* peer identity resolving key */
   Octet16 pltk;  /* peer long term key */
   Octet16 pcsrk; /* peer SRK peer device used to secured sign local data */
 
@@ -53,6 +59,36 @@ typedef struct {
 
   tBTM_LE_KEY_TYPE key_type; /* bit mask of valid key types in record */
 } tBTM_SEC_BLE_KEYS;
+
+#define BTM_BLE_TAK_TIMEOUT_MIN_MS 2000
+#define BTM_BLE_TAK_TIMEOUT_MAX_MS 3000
+
+/* TAK (Transient Application Key) information */
+struct BtmSecTakInfo {
+  BtmSecTakInfo(const Tak& key, bool role_central)
+      : state(role_central ? TAK_STATE_ENCRYPTING : TAK_STATE_WAITING),
+        key(key),
+        retry_count(0),
+        timer(alarm_new("btm_tak_timer")),
+        role_central(role_central) {
+    timeout_ms =
+            std::clamp(android::sysprop::bluetooth::Core::getLeTakTimeout().value_or(
+                               BTM_BLE_TAK_TIMEOUT_MIN_MS),
+                       (uint32_t)BTM_BLE_TAK_TIMEOUT_MIN_MS, (uint32_t)BTM_BLE_TAK_TIMEOUT_MAX_MS);
+  }
+  ~BtmSecTakInfo() { alarm_free(timer); }
+
+  std::string ToString() const {
+    return std::format("state:{}, retry_count:{}, timeout_ms:{}, role_central:{}",
+                       tak_state_text(state), retry_count, timeout_ms, role_central);
+  }
+  TakState state;
+  Tak key;
+  uint8_t retry_count;
+  alarm_t* timer;
+  uint64_t timeout_ms;
+  bool role_central;
+};
 
 enum : uint16_t {
   BTM_SEC_AUTHENTICATED = 0x0002,
@@ -137,10 +173,10 @@ struct BtmSecurityRecord {
   tBTM_SEC_CALLBACK* p_callback;
   void* p_ref_data;
 
-  bool link_key_not_sent;          /* link key notification has not been sent waiting for
-                                      name */
-  BtIoCap rmt_io_caps;             /* IO capability of the peer device */
-  tBTM_AUTH_REQ rmt_auth_req;      /* the auth_req flag as in the IO caps rsp evt */
+  bool link_key_not_sent;     /* link key notification has not been sent waiting for
+                                 name */
+  BtIoCap rmt_io_caps;        /* IO capability of the peer device */
+  tBTM_AUTH_REQ rmt_auth_req; /* the auth_req flag as in the IO caps rsp evt */
 
   /* Whether BR/EDR pairing succeeded recently. Helps decide whether to perform CTKD or not */
   enum class BrEdrScEncReason : uint8_t {
@@ -169,10 +205,11 @@ struct BtmSecurityRecord {
 
   // LE Link Key Info
   tBTM_SEC_BLE_KEYS ble_keys;
-  PairingAlgorithm ble_pairing_algorithm; /* The pairing algorithm used for LE pairing */
+  PairingAlgorithm ble_pairing_algorithm;  /* The pairing algorithm used for LE pairing */
   bool auth_retry_allowed = false;        /* Whether authentication retry is allowed after CTKD */
   bool is_link_key_ctkd_derived = false;  /* Whether current Classic Link Key was derived via
                                              CTKD */
+  std::unique_ptr<BtmSecTakInfo> tak_info; /* TAK info for LE link encryption */
   // LE Hdt Info
   uint8_t mic_length;           /* The length of the MIC being used when encryption is enabled */
   uint8_t key_sched_enabled;    /* Whether Encryption Key Schedule based encryption is used */
@@ -261,18 +298,20 @@ public:
   void increment_sign_counter(bool local);
 
   std::string ToString() const {
+    std::string tak_info_str =
+            (tak_info) ? std::string(",tak_info:[") + tak_info->ToString() + "]" : "";
     return std::format(
             "bredr_linkkey_known:{:c},le_linkkey_known:{:c},bond_type:{},bredr_linkkey_type:{},ble_"
             "enc_key_size:{},le_enc_key_size:{},bredr_authenticated:{:c},le_authenticated:{:c},16_"
             "digit_key_authenticated:{:c},bredr_encrypted:{:c},le_encrypted:{:c}, "
-            "pairing_algorithm:{}, ble_pairing_algorithm:{}",
+            "pairing_algorithm:{}, ble_pairing_algorithm:{}{}",
             is_link_key_known() ? 'T' : 'F', is_le_link_key_known() ? 'T' : 'F',
             bond_type_text(bond_type), linkkey_type_text(link_key_type), enc_key_size,
             le_enc_key_size, is_device_authenticated() ? 'T' : 'F',
             is_le_device_authenticated() ? 'T' : 'F',
             is_le_link_16_digit_key_authenticated() ? 'T' : 'F', is_device_encrypted() ? 'T' : 'F',
             is_le_device_encrypted() ? 'T' : 'F', pairing_algorithm_text(pairing_algorithm),
-            pairing_algorithm_text(ble_pairing_algorithm));
+            pairing_algorithm_text(ble_pairing_algorithm), tak_info_str);
   }
 };
 

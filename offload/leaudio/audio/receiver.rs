@@ -284,7 +284,7 @@ impl IsoRxStream {
 #[derive(Clone, Copy, Default)]
 struct IsoState {
     streams: [IsoStream; 2],
-    channel_count: usize,
+    output_channel_count: usize,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -536,7 +536,12 @@ impl<Cb: Callbacks> Receiver<Cb> {
             // Re-acquire state lock to write to pcm_buffer
             let mut state = self.state.lock().unwrap();
 
-            let channel_count = iso.channel_count;
+            let channel_count = if bluetooth_swoffload_aconfig_flags_rust::swoffload_mono_downmix()
+            {
+                iso.output_channel_count()
+            } else {
+                iso.total_channel_count()
+            };
             let frames_per_sdu = frames
                 .iter()
                 .zip(sorted_iso.iter())
@@ -748,16 +753,14 @@ impl IsoState {
             let mut streams = [Default::default(); 2];
             streams[0] =
                 IsoStream { handle: src[0].handle, channel_count: 1, channel_allocation: 0 };
-            return Ok(Self { streams, channel_count: 1 });
+            return Ok(Self { streams, output_channel_count: 1 });
         }
 
         let mut streams = [Default::default(); 2];
         let mut channels_mask = 0;
-        let mut channel_count = 0;
 
         for s in src.iter() {
             let ch_count = s.channel_allocation.count_ones() as usize;
-            channel_count += ch_count;
 
             let idx = s.channel_allocation.trailing_zeros() as usize;
             if idx >= 2 || channels_mask & s.channel_allocation != 0 {
@@ -776,7 +779,23 @@ impl IsoState {
             return Err("Missing channel allocation".to_string());
         }
 
-        Ok(Self { streams, channel_count })
+        // Enforce that only Left and/or Right channels are configured for stereo sessions.
+        assert_eq!(
+            channels_mask & !0b11,
+            0,
+            "Invalid channel allocation for stereo session: {:#b}",
+            channels_mask
+        );
+
+        Ok(Self { streams, output_channel_count: 2 })
+    }
+
+    fn output_channel_count(&self) -> usize {
+        self.output_channel_count
+    }
+
+    fn total_channel_count(&self) -> usize {
+        self.streams.iter().map(|s| s.channel_count).sum()
     }
 }
 

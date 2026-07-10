@@ -148,22 +148,4 @@
     <string name="auracast_default_stream_name" msgid="2824625871526576239">"In de buurt"</string>
     <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"Onbekende stream"</string>
     <string name="auracast_default_device_name" msgid="15748131701036354">"apparaten"</string>
-    <string name="auracast_mic_title" msgid="2823617044137893015">"Voicecast"</string>
-    <string name="auracast_mic_add_image_label" msgid="1267120889154217844">"Afbeelding toevoegen"</string>
-    <string name="auracast_mic_private_channel" msgid="756152924284344295">"Privékanaal"</string>
-    <string name="auracast_mic_private_channel_summary" msgid="4391675890065355617">"Als je dit aanzet, moeten gebruikers een wachtwoord invoeren"</string>
-    <string name="auracast_mic_broadcast_name_label" msgid="3826282061463405861">"Naam van uitzending"</string>
-    <string name="auracast_mic_default_broadcast_name" msgid="4754644228760243762">"Voicecast"</string>
-    <string name="auracast_mic_password_label" msgid="21635366775600490">"Wachtwoord"</string>
-    <string name="auracast_mic_default_built_in_mic_name" msgid="4168843977668670381">"Microfoon van apparaat"</string>
-    <string name="auracast_mic_default_wired_mic_name" msgid="9111124715209061689">"Bedrade microfoon"</string>
-    <string name="auracast_mic_umo_artist" msgid="1688287796630164529">"Uitzending"</string>
-    <string name="auracast_mic_password_error" msgid="2594444413230231635">"Je wachtwoord moet 4 tot 16 tekens bevatten en mag alleen letters, cijfers en symbolen bevatten"</string>
-    <string name="auracast_mic_start_btn" msgid="6627857853607469306">"Starten"</string>
-    <string name="auracast_mic_end_btn" msgid="9092688585922565352">"Beëindigen"</string>
-    <string name="auracast_mic_mute_btn" msgid="908822218601935992">"Geluid uitzetten"</string>
-    <string name="auracast_mic_unmute_btn" msgid="3732021898100516634">"Geluid aanzetten"</string>
-    <string name="auracast_mic_show_password" msgid="6689355081120375535">"Wachtwoord tonen"</string>
-    <string name="auracast_mic_bt_off_subtitle" msgid="6443114644010410113">"Bluetooth uit"</string>
-    <string name="auracast_mic_add_image_error" msgid="8495715485868368498">"Kan afbeelding niet selecteren"</string>
 </resources>

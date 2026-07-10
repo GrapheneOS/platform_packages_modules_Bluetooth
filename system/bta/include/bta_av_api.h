@@ -29,8 +29,11 @@
 #include <bluetooth/types/address.h>
 
 #include <cstdint>
+#include <format>
 #include <string>
+#include <string_view>
 
+#include "bitmask_enum.h"
 #include "bta/include/bta_api.h"
 #include "stack/include/avdt_api.h"
 #include "stack/include/avrc_defs.h"
@@ -51,31 +54,102 @@
 
 typedef uint8_t tBTA_AV_STATUS;
 
-/* AV features masks */
-#define BTA_AV_FEAT_RCTG 0x0001    /* remote control target */
-#define BTA_AV_FEAT_RCCT 0x0002    /* remote control controller */
-#define BTA_AV_FEAT_PROTECT 0x0004 /* streaming media contect protection */
-#define BTA_AV_FEAT_VENDOR                                                           \
-  0x0008                                 /* remote control vendor dependent commands \
-                                          */
-#define BTA_AV_FEAT_REPORT 0x0020        /* use reporting service for VDP */
-#define BTA_AV_FEAT_METADATA 0x0040      /* remote control Metadata Transfer command/response */
-#define BTA_AV_FEAT_MULTI_AV 0x0080      /* use multi-av, if controller supports it */
-#define BTA_AV_FEAT_BROWSE 0x0010        /* use browsing channel */
-#define BTA_AV_FEAT_ADV_CTRL 0x0200      /* remote control Advanced Control command/response */
-#define BTA_AV_FEAT_DELAY_RPT 0x0400     /* allow delay reporting */
-#define BTA_AV_FEAT_ACP_START 0x0800     /* start stream when 2nd SNK was accepted   */
-#define BTA_AV_FEAT_COVER_ARTWORK 0x1000 /* use cover art feature */
-#define BTA_AV_FEAT_APP_SETTING 0x2000   /* Player app setting support */
+// AV features masks. Used to represent the supported features of the local
+// AV service and the discovered features of the remote peer AV service
+// (via SDP). Typically configured during initialization and service discovery.
+enum tBTA_AV_FEAT : uint16_t {
+  BTA_AV_FEAT_NONE = 0x0000,      // Empty feature set
+  BTA_AV_FEAT_RCTG = 0x0001,      // AVRCP Target Role
+  BTA_AV_FEAT_RCCT = 0x0002,      // AVRCP Controller Role
+  BTA_AV_FEAT_PROTECT = 0x0004,   // A2DP Streaming Media Content Protection
+  BTA_AV_FEAT_VENDOR = 0x0008,    // AVRCP Vendor Dependent Commands
+  BTA_AV_FEAT_BROWSE = 0x0010,    // AVRCP 1.4 Browsing Channel Support
+  BTA_AV_FEAT_REPORT = 0x0020,    // VDP Reporting Service Specification
+  BTA_AV_FEAT_METADATA = 0x0040,  // AVRCP 1.3 Metadata Transfer
+  BTA_AV_FEAT_MULTI_AV = 0x0080,  // INTERNAL Multi-AV Connection Support
+  // UNUSED = 0x100
+  BTA_AV_FEAT_ADV_CTRL = 0x0200,       // AVRCP 1.4 Advanced Control
+  BTA_AV_FEAT_DELAY_RPT = 0x0400,      // A2DP Delay Reporting
+  BTA_AV_FEAT_ACP_START = 0x0800,      // INTERNAL Start Stream When 2nd SNK is Accepted
+  BTA_AV_FEAT_COVER_ARTWORK = 0x1000,  // AVRCP 1.6 Cover Art
+  BTA_AV_FEAT_APP_SETTING = 0x2000,    // AVRCP 1.3 Player Application Settings
+  BTA_AV_FEAT_SRC = 0x4000,            // INTERNAL Indicates the Feature is for AV Source
+  BTA_AV_FEAT_NO_SCO_SSPD = 0x8000,    // INTERNAL Do Not Suspend AV Streaming During SCO/Call
 
-/* Internal features */
-#define BTA_AV_FEAT_NO_SCO_SSPD \
-  0x8000 /* Do not suspend av streaming as to AG events(SCO or Call) */
+  // Helper mask containing all known features
+  BTA_AV_FEAT_ALL_MSK = BTA_AV_FEAT_RCTG | BTA_AV_FEAT_RCCT | BTA_AV_FEAT_PROTECT |
+                        BTA_AV_FEAT_VENDOR | BTA_AV_FEAT_BROWSE | BTA_AV_FEAT_REPORT |
+                        BTA_AV_FEAT_METADATA | BTA_AV_FEAT_MULTI_AV | BTA_AV_FEAT_ADV_CTRL |
+                        BTA_AV_FEAT_DELAY_RPT | BTA_AV_FEAT_ACP_START | BTA_AV_FEAT_COVER_ARTWORK |
+                        BTA_AV_FEAT_APP_SETTING | BTA_AV_FEAT_SRC | BTA_AV_FEAT_NO_SCO_SSPD,
+};
 
-/* it indicates the feature is for source */
-#define BTA_AV_FEAT_SRC 0x4000
+template <>
+struct is_bitmask_enum<tBTA_AV_FEAT> : std::true_type {};
 
-typedef uint16_t tBTA_AV_FEAT;
+inline std::string bta_av_feat_text(const tBTA_AV_FEAT& feat) {
+  if (feat == BTA_AV_FEAT_NONE) {
+    return "NONE";
+  }
+  std::string s;
+  auto append = [&](std::string_view name) {
+    if (!s.empty()) {
+      s += "|";
+    }
+    s += name;
+  };
+  if (feat & BTA_AV_FEAT_RCTG) {
+    append("RCTG");
+  }
+  if (feat & BTA_AV_FEAT_RCCT) {
+    append("RCCT");
+  }
+  if (feat & BTA_AV_FEAT_PROTECT) {
+    append("PROTECT");
+  }
+  if (feat & BTA_AV_FEAT_VENDOR) {
+    append("VENDOR");
+  }
+  if (feat & BTA_AV_FEAT_BROWSE) {
+    append("BROWSE");
+  }
+  if (feat & BTA_AV_FEAT_REPORT) {
+    append("REPORT");
+  }
+  if (feat & BTA_AV_FEAT_METADATA) {
+    append("METADATA");
+  }
+  if (feat & BTA_AV_FEAT_MULTI_AV) {
+    append("MULTI_AV");
+  }
+  if (feat & BTA_AV_FEAT_ADV_CTRL) {
+    append("ADV_CTRL");
+  }
+  if (feat & BTA_AV_FEAT_DELAY_RPT) {
+    append("DELAY_RPT");
+  }
+  if (feat & BTA_AV_FEAT_ACP_START) {
+    append("ACP_START");
+  }
+  if (feat & BTA_AV_FEAT_COVER_ARTWORK) {
+    append("COVER_ARTWORK");
+  }
+  if (feat & BTA_AV_FEAT_APP_SETTING) {
+    append("APP_SETTING");
+  }
+  if (feat & BTA_AV_FEAT_SRC) {
+    append("SRC");
+  }
+  if (feat & BTA_AV_FEAT_NO_SCO_SSPD) {
+    append("NO_SCO_SSPD");
+  }
+
+  tBTA_AV_FEAT unknown = feat & ~BTA_AV_FEAT_ALL_MSK;
+  if (unknown != BTA_AV_FEAT_NONE) {
+    append(std::format("UNKNOWN(0x{:x})", static_cast<uint16_t>(unknown)));
+  }
+  return s;
+}
 
 /* AV channel values */
 #define BTA_AV_CHNL_MSK 0xC0
@@ -818,5 +892,10 @@ void BTA_AvSetPeerSep(const RawAddress& bdaddr, tAVDT_TSEP sep);
  * @return true if optional codecs are enabled for device
  */
 bool bta_av_optional_codecs_enabled(const RawAddress& peer_address);
+
+namespace std {
+template <>
+struct formatter<tBTA_AV_FEAT> : string_formatter<tBTA_AV_FEAT, bta_av_feat_text> {};
+}  // namespace std
 
 #endif /* BTA_AV_API_H */

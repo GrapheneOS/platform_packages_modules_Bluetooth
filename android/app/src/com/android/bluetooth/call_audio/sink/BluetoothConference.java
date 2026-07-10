@@ -44,6 +44,10 @@ class BluetoothConference extends Conference {
         onConferenceUpdated(conferenceCall);
     }
 
+    public synchronized Integer getProtocolId() {
+        return mConferenceCall != null ? mConferenceCall.getProtocolId() : null;
+    }
+
     public synchronized void onConferenceUpdated(ConferenceCall conferenceCall) {
         mConferenceCall = conferenceCall;
         Call.State state =
@@ -199,12 +203,33 @@ class BluetoothConference extends Conference {
         }
     }
 
+    // -------------------------------------------------------------------------------------------//
+    // UTILITIES                                                                                  //
+    // -------------------------------------------------------------------------------------------//
+
+    private String getIdSummary() {
+        return ("uuid=" + getUUID())
+                + (", id=" + getProtocolId())
+                + (", telecomId=" + getTelecomCallId());
+    }
+
     @Override
     public String toString() {
         return "BluetoothConference{"
-                + Connection.stateToString(getState())
-                + ","
-                + mConferenceCall
+                + getIdSummary()
+                + (", state=" + Connection.stateToString(getState()))
+                + (", calls=" + Utils.getConferencedCallsSummary(getConnections()))
+                + "}";
+    }
+
+    public String dump() {
+        return "BluetoothConference{"
+                + getIdSummary()
+                + (", state=" + Connection.stateToString(getState()))
+                + (", holdable=" + Utils.isHoldable(this))
+                + (", calls=" + Utils.getConferencedCallsSummary(getConnections()))
+                + (", conferenceables=" + Utils.getConferenceablesSummary(getConferenceables()))
+                + (", associated=" + isAssociated())
                 + "}";
     }
 

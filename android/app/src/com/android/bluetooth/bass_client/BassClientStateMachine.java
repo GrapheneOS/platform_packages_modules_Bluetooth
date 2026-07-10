@@ -54,7 +54,6 @@ import android.util.Log;
 import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.le_audio.LeAudioConstants;
 import com.android.bluetooth.le_audio.LeAudioUtils;
 import com.android.bluetooth.le_scan.ScanController;
@@ -1073,16 +1072,12 @@ class BassClientStateMachine extends StateMachine {
         public void onMtuChanged(BluetoothGatt gatt, int mtu, int status) {
             if (mMTUChangeRequested && mBluetoothGatt != null) {
                 mMTUChangeRequested = false;
-                if (Flags.leaudioBassReadCharacteristicsAfterEncryption()) {
-                    boolean isEncrypted = mService.isEncrypted(mDevice);
-                    if (isEncrypted) {
-                        acquireAllBassChars();
-                    } else {
-                        mIsWaitingForEncryption = true;
-                        Log.i(TAG, "MTU changed, waiting for encryption");
-                    }
-                } else {
+                boolean isEncrypted = mService.isEncrypted(mDevice);
+                if (isEncrypted) {
                     acquireAllBassChars();
+                } else {
+                    mIsWaitingForEncryption = true;
+                    Log.i(TAG, "MTU changed, waiting for encryption");
                 }
             } else {
                 Log.v(

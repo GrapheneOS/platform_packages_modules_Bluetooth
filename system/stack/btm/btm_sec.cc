@@ -519,6 +519,21 @@ tBTM_STATUS btm_sec_bond_by_transport(const RawAddress& bd_addr, tBLE_ADDR_TYPE 
     return tBTM_STATUS::BTM_NO_RESOURCES;
   }
 
+  if (com_android_bluetooth_flags_encryption_using_transient_application_key()) {
+    if (transport == BT_TRANSPORT_LE && p_device->sec_rec.tak_info &&
+        p_device->sec_rec.tak_info->state != TAK_STATE_NONE) {
+      // If LE link is already encrypted with TAK, reject pairing.
+      if (p_device->sec_rec.tak_info->state == TAK_STATE_ENCRYPTED) {
+        log::warn("TAK encrypted, rejecting pairing {}", bd_addr);
+        return tBTM_STATUS::BTM_BUSY;
+      }
+      // If TAK is in progress, abort it in favor of pairing.
+      log::info("TAK in progress, aborting for pairing {}", bd_addr);
+      p_device->sec_rec.tak_info.reset();
+      BtmSecurity::Get().app_->tak_callback(bd_addr, TAK_STATE_NONE, tBTM_STATUS::BTM_BUSY);
+    }
+  }
+
   if (bluetooth::shim::GetController() == nullptr) {
     log::error("controller module is not ready");
     return tBTM_STATUS::BTM_NO_RESOURCES;
@@ -2073,7 +2088,7 @@ void btm_proc_sp_req_evt(tBTM_SP_EVT event, const RawAddress& bd_addr, const uin
   const BtIoCap local_io_caps = btm_sec_get_local_iocaps();
 
   log::info("BDA:{}, event:{}, state:{}", bd_addr, sp_evt_to_text(event),
-             btm_pair_state_descr(BtmSecurity::Get().pairing_state_));
+            btm_pair_state_descr(BtmSecurity::Get().pairing_state_));
 
   const BtmDevice* p_device = btm_find_dev(bd_addr);
   if (p_device != NULL && BtmSecurity::Get().pairing_state_ != BTM_PAIR_STATE_IDLE &&
@@ -2688,7 +2703,10 @@ void btm_sec_encrypt_change(uint16_t handle, tHCI_STATUS status, uint8_t encr_en
                                           ? BT_TRANSPORT_LE
                                           : BT_TRANSPORT_BR_EDR;
 
-  if (transport == BT_TRANSPORT_LE) {
+  if (transport == BT_TRANSPORT_LE &&
+      (!com_android_bluetooth_flags_encryption_using_transient_application_key() ||
+       !p_device->sec_rec.tak_info ||
+       p_device->sec_rec.tak_info->state == TAK_STATE_NONE)) {
     key_size = p_device->sec_rec.ble_keys.key_size;
     if (key_size == 0 && status == HCI_SUCCESS && encr_enable == HCI_ENCRYPT_MODE_ON) {
       /* Only case when key size is 0 during successfull encryption is pairing - for this case look
@@ -2889,6 +2907,50 @@ void btm_sec_encrypt_change(uint16_t handle, tHCI_STATUS status, uint8_t encr_en
   }
 }
 
+static bool btm_sec_tak_encryption_change_evt(uint16_t handle, tHCI_STATUS status,
+                                              uint8_t encr_enable) {
+  if (!com_android_bluetooth_flags_encryption_using_transient_application_key() ||
+      !BTM_IsBleConnection(handle)) {
+    return false;
+  }
+  BtmDevice* p_device = btm_get_dev_by_handle(handle);
+  if (p_device == nullptr || !p_device->sec_rec.tak_info ||
+      p_device->sec_rec.tak_info->state == TAK_STATE_NONE) {
+    return false;
+  }
+
+  if (status != HCI_SUCCESS && encr_enable == 0 &&
+      p_device->sec_rec.tak_info->state == TAK_STATE_ENCRYPTING &&
+      p_device->sec_rec.tak_info->retry_count < BTM_TAK_MAX_RETRIES) {
+    p_device->sec_rec.tak_info->retry_count++;
+    log::warn("TAK encryption failed, retrying({})...", p_device->sec_rec.tak_info->retry_count);
+    tBTM_STATUS enc_status =
+            btm_ble_start_encrypt(p_device->bd_addr, true, &p_device->sec_rec.tak_info->key);
+    if (enc_status == tBTM_STATUS::BTM_CMD_STARTED) {
+      return true;
+    }
+    p_device->sec_rec.tak_info.reset();
+    BtmSecurity::Get().app_->tak_callback(p_device->bd_addr, TAK_STATE_NONE, enc_status);
+    return true;
+  }
+
+  if (p_device->sec_rec.tak_info->timer) {
+    alarm_cancel(p_device->sec_rec.tak_info->timer);
+  }
+
+  log::info("TAK encryption change for {}", p_device->bd_addr);
+  if (status == HCI_SUCCESS && encr_enable) {
+    p_device->sec_rec.tak_info->state = TAK_STATE_ENCRYPTED;
+    BtmSecurity::Get().app_->tak_callback(p_device->bd_addr, TAK_STATE_ENCRYPTED,
+                                          tBTM_STATUS::BTM_SUCCESS);
+  } else {
+    p_device->sec_rec.tak_info.reset();
+    BtmSecurity::Get().app_->tak_callback(p_device->bd_addr, TAK_STATE_NONE,
+                                          tBTM_STATUS::BTM_ERR_PROCESSING);
+  }
+  return true;
+}
+
 static void read_encryption_key_size_complete_after_encryption_change(uint8_t encr_enable,
                                                                       uint8_t status,
                                                                       uint16_t handle,
@@ -2949,6 +3011,10 @@ static void read_encryption_key_size_complete_after_encryption_change(uint8_t en
 void btm_sec_encryption_change_evt(uint16_t handle, tHCI_STATUS status, uint8_t encr_enable,
                                    uint8_t key_size, uint8_t mic_length, uint8_t key_sched_enabled,
                                    uint8_t key_sched_debug_flag) {
+  if (btm_sec_tak_encryption_change_evt(handle, status, encr_enable)) {
+    return;
+  }
+
   if (status == HCI_SUCCESS && encr_enable != 0 && !BTM_IsBleConnection(handle)) {
     // Key size is negotiated every time for BR/EDR encryption, so we need it for reporting
     // encryption change event further
@@ -3413,6 +3479,11 @@ void btm_sec_disconnected(uint16_t handle, tHCI_REASON reason, std::string comme
     if ((p_device->sec_rec.sec_flags & BTM_SEC_LE_LINK_KEY_KNOWN) == 0) {
       p_device->sec_rec.sec_flags &= ~(BTM_SEC_LE_LINK_KEY_AUTHED | BTM_SEC_LE_AUTHENTICATED);
     }
+
+    if (com_android_bluetooth_flags_encryption_using_transient_application_key()) {
+      // Clear TAK info
+      p_device->sec_rec.tak_info.reset();
+    }
   } else {
     p_device->hci_handle = HCI_INVALID_HANDLE;
     p_device->sec_rec.sec_flags &= ~(BTM_SEC_AUTHENTICATED | BTM_SEC_ENCRYPTED |
@@ -3642,9 +3713,9 @@ void btm_sec_link_key_notification(const RawAddress& bda, const Octet16& link_ke
 
     /* If it is for bonding nothing else will follow, so we need to start name resolution */
     if (locally_initiated) {
-      bluetooth::shim::ACL_RemoteNameRequest(
-              bda, HCI_PAGE_SCAN_REP_MODE_R1, HCI_MANDATARY_PAGE_SCAN_MODE,
-              BTM_GetCachedClockOffset(bda));
+      bluetooth::shim::ACL_RemoteNameRequest(bda, HCI_PAGE_SCAN_REP_MODE_R1,
+                                             HCI_MANDATARY_PAGE_SCAN_MODE,
+                                             BTM_GetCachedClockOffset(bda));
     }
 
     log::verbose("rmt_io_caps:{}, sec_flags:x{:x}, dev_class[1]:x{:02x}",
@@ -3902,7 +3973,7 @@ void btm_sec_pin_code_request(const RawAddress& bda) {
   l2c_pin_code_request(bda);
 
   log::info("Controller requests PIN code device:{} state:{}", bda,
-             btm_pair_state_descr(BtmSecurity::Get().pairing_state_));
+            btm_pair_state_descr(BtmSecurity::Get().pairing_state_));
 
   RawAddress local_bd_addr =
           bluetooth::ToRawAddress(bluetooth::shim::GetController()->GetMacAddress());
@@ -4083,8 +4154,8 @@ void btm_sec_update_clock_offset(uint16_t handle, uint16_t clock_offset) {
 tBTM_STATUS btm_sec_execute_procedure(BtmDevice* p_device) {
   log::assert_that(p_device != nullptr, "assert failed: p_device != nullptr");
   log::info("security_required:0x{:x} security_flags:0x{:x} le_link:{} classic_link:{}",
-             p_device->sec_rec.security_required, p_device->sec_rec.sec_flags,
-             p_device->sec_rec.le_link, p_device->sec_rec.classic_link);
+            p_device->sec_rec.security_required, p_device->sec_rec.sec_flags,
+            p_device->sec_rec.le_link, p_device->sec_rec.classic_link);
 
   if (p_device->sec_rec.classic_link != tSECURITY_STATE::IDLE) {
     log::info("No immediate action taken in busy state: le_link={} classic_link={}",

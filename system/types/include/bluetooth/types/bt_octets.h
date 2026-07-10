@@ -39,6 +39,7 @@ constexpr Octet32 ZERO_OCTET32 = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
 
 using PinCode = Octet16;
 using LinkKey = Octet16;
+using Tak = Octet16;
 
 /* Sample LTK from BT Spec 5.1 | Vol 6, Part C 1
  * 0x4C68384139F574D836BCF34E9DFB01BF */

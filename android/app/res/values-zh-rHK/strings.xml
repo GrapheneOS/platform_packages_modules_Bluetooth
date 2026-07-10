@@ -148,22 +148,4 @@
     <string name="auracast_default_stream_name" msgid="2824625871526576239">"附近"</string>
     <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"不明串流"</string>
     <string name="auracast_default_device_name" msgid="15748131701036354">"裝置"</string>
-    <string name="auracast_mic_title" msgid="2823617044137893015">"Voicecast"</string>
-    <string name="auracast_mic_add_image_label" msgid="1267120889154217844">"新增圖片"</string>
-    <string name="auracast_mic_private_channel" msgid="756152924284344295">"私人頻道"</string>
-    <string name="auracast_mic_private_channel_summary" msgid="4391675890065355617">"開啟此設定後，使用者將需要輸入密碼"</string>
-    <string name="auracast_mic_broadcast_name_label" msgid="3826282061463405861">"廣播名稱"</string>
-    <string name="auracast_mic_default_broadcast_name" msgid="4754644228760243762">"Voicecast"</string>
-    <string name="auracast_mic_password_label" msgid="21635366775600490">"密碼"</string>
-    <string name="auracast_mic_default_built_in_mic_name" msgid="4168843977668670381">"裝置麥克風"</string>
-    <string name="auracast_mic_default_wired_mic_name" msgid="9111124715209061689">"有線麥克風"</string>
-    <string name="auracast_mic_umo_artist" msgid="1688287796630164529">"廣播"</string>
-    <string name="auracast_mic_password_error" msgid="2594444413230231635">"密碼必須包含 4 至 16 個字元，只可使用字母、數字和符號"</string>
-    <string name="auracast_mic_start_btn" msgid="6627857853607469306">"開始"</string>
-    <string name="auracast_mic_end_btn" msgid="9092688585922565352">"結束"</string>
-    <string name="auracast_mic_mute_btn" msgid="908822218601935992">"靜音"</string>
-    <string name="auracast_mic_unmute_btn" msgid="3732021898100516634">"取消靜音"</string>
-    <string name="auracast_mic_show_password" msgid="6689355081120375535">"顯示密碼"</string>
-    <string name="auracast_mic_bt_off_subtitle" msgid="6443114644010410113">"藍牙已關閉"</string>
-    <string name="auracast_mic_add_image_error" msgid="8495715485868368498">"無法選取圖片"</string>
 </resources>

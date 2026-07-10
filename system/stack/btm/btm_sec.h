@@ -47,6 +47,7 @@
 constexpr int MIN_KEY_SIZE = 7;
 constexpr int MIN_KEY_SIZE_DEFAULT = MIN_KEY_SIZE;
 constexpr int MAX_KEY_SIZE = 16;
+constexpr uint8_t BTM_TAK_MAX_RETRIES = 3;
 
 #define BTM_SEC_IS_SM4(sm) ((bool)(BTM_SM4_TRUE == ((sm) & BTM_SM4_TRUE)))
 #define BTM_SEC_IS_SM4_LEGACY(sm) ((bool)(BTM_SM4_KNOWN == ((sm) & BTM_SM4_TRUE)))

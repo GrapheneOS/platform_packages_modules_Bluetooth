@@ -55,7 +55,6 @@ using namespace bluetooth;
 
 using bluetooth::Uuid;
 using gatt::Characteristic;
-using gatt::DatabaseBuilder;
 using gatt::Descriptor;
 using gatt::IncludedService;
 using gatt::Service;

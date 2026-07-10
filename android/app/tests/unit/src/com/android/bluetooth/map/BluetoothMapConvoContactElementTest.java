@@ -31,7 +31,10 @@ import org.xmlpull.v1.XmlSerializer;
 
 import java.io.StringReader;
 import java.io.StringWriter;
-import java.text.SimpleDateFormat;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
 /** Test cases for {@link BluetoothMapConvoContactElement}. */
 @RunWith(BluetoothTestRunner.class)
@@ -46,7 +49,9 @@ public class BluetoothMapConvoContactElementTest {
     private static final int TEST_PRIORITY = 1;
     private static final String TEST_BT_UID = "1111";
 
-    private final SimpleDateFormat format = new SimpleDateFormat("yyyyMMdd'T'HHmmss");
+    private final DateTimeFormatter format =
+            DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss", Locale.ROOT)
+                    .withZone(ZoneId.systemDefault());
 
     @Test
     public void constructorWithArguments() {
@@ -68,7 +73,7 @@ public class BluetoothMapConvoContactElementTest {
         assertThat(contactElement.getPresenceStatus()).isEqualTo(TEST_PRESENCE_STATUS);
         assertThat(contactElement.getPresenceAvailability()).isEqualTo(TEST_PRESENCE_AVAILABILITY);
         assertThat(contactElement.getLastActivityString())
-                .isEqualTo(format.format(TEST_LAST_ACTIVITY));
+                .isEqualTo(format.format(Instant.ofEpochMilli(TEST_LAST_ACTIVITY)));
         assertThat(contactElement.getChatState()).isEqualTo(TEST_CHAT_STATE);
         assertThat(contactElement.getPriority()).isEqualTo(TEST_PRIORITY);
         assertThat(contactElement.getBtUid()).isEqualTo(TEST_BT_UID);
@@ -105,7 +110,7 @@ public class BluetoothMapConvoContactElementTest {
         assertThat(contactElement.getPresenceStatus()).isEqualTo(TEST_PRESENCE_STATUS);
         assertThat(contactElement.getPresenceAvailability()).isEqualTo(TEST_PRESENCE_AVAILABILITY);
         assertThat(contactElement.getLastActivityString())
-                .isEqualTo(format.format(TEST_LAST_ACTIVITY));
+                .isEqualTo(format.format(Instant.ofEpochMilli(TEST_LAST_ACTIVITY)));
         assertThat(contactElement.getChatState()).isEqualTo(TEST_CHAT_STATE);
         assertThat(contactElement.getPriority()).isEqualTo(TEST_PRIORITY);
         assertThat(contactElement.getBtUid()).isEqualTo(TEST_BT_UID);
@@ -151,7 +156,7 @@ public class BluetoothMapConvoContactElementTest {
         assertThat(contactElementFromXml.getPresenceAvailability())
                 .isEqualTo(TEST_PRESENCE_AVAILABILITY);
         assertThat(contactElementFromXml.getLastActivityString())
-                .isEqualTo(format.format(TEST_LAST_ACTIVITY));
+                .isEqualTo(format.format(Instant.ofEpochMilli(TEST_LAST_ACTIVITY)));
         assertThat(contactElementFromXml.getChatState()).isEqualTo(TEST_CHAT_STATE);
         assertThat(contactElementFromXml.getPriority()).isEqualTo(TEST_PRIORITY);
         assertThat(contactElementFromXml.getBtUid()).isEqualTo(TEST_BT_UID);

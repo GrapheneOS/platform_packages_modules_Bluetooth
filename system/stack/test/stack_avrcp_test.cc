@@ -2716,15 +2716,15 @@ TEST_F(StackAvrcpTest, MsgReq_NullPacket) {
   uint8_t label = 0;
   uint8_t ctype = AVRC_CMD_CTRL;
   BT_HDR* p_pkt = NULL;
-  bool is_new_avrcp = false;
-  EXPECT_EQ(AvctResult::kBadParam, AVRC_MsgReq(handle, label, ctype, p_pkt, is_new_avrcp));
+  bool vendor_header_present = false;
+  EXPECT_EQ(AvctResult::kBadParam, AVRC_MsgReq(handle, label, ctype, p_pkt, vendor_header_present));
 }
 
 TEST_F(StackAvrcpTest, MsgReq_BadHandle) {
   uint8_t handle = 0;
   uint8_t label = 0;
   uint8_t ctype = AVRC_CMD_CTRL;
-  bool is_new_avrcp = false;
+  bool vendor_header_present = false;
   BT_HDR* p_pkt = (BT_HDR*)osi_calloc(AVRC_CMD_BUF_SIZE);
   p_pkt->offset = AVCT_MSG_OFFSET;
   p_pkt->layer_specific = AVCT_DATA_CTRL;
@@ -2732,7 +2732,8 @@ TEST_F(StackAvrcpTest, MsgReq_BadHandle) {
   // This will fail because the handle is not open.
   // AVRC_MsgReq will call AVCT_MsgReq, which will return AVCT_BAD_HANDLE
   // and free p_pkt.
-  EXPECT_EQ(AvctResult::kBadHandle, AVRC_MsgReq(handle, label, ctype, p_pkt, is_new_avrcp));
+  EXPECT_EQ(AvctResult::kBadHandle,
+            AVRC_MsgReq(handle, label, ctype, p_pkt, vendor_header_present));
 }
 
 TEST_F(StackAvrcpTest, AVRC_ParsCommand_null_message) {

@@ -58,7 +58,6 @@ enum {
   BTA_GATTC_API_SEARCH_EVT,
 
   BTA_GATTC_INT_DISCOVER_EVT,
-  BTA_GATTC_DISCOVER_CMPL_EVT,
   BTA_GATTC_OP_CMPL_EVT,
   BTA_GATTC_INT_DISCONN_EVT
 };
@@ -305,7 +304,6 @@ void bta_gattc_disc_close(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 
 void bta_gattc_start_discover(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 void bta_gattc_initiate_discover(tBTA_GATTC_CLCB* p_clcb, bool force_discover);
-void bta_gattc_disc_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 void bta_gattc_read(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 void bta_gattc_write(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
@@ -427,7 +425,6 @@ inline const std::string bta_gattc_evt_code_text(tBTA_GATTC_INT_EVT evt_code) {
     CASE_RETURN_TEXT(BTA_GATTC_API_SEARCH_EVT);
 
     CASE_RETURN_TEXT(BTA_GATTC_INT_DISCOVER_EVT);
-    CASE_RETURN_TEXT(BTA_GATTC_DISCOVER_CMPL_EVT);
     CASE_RETURN_TEXT(BTA_GATTC_OP_CMPL_EVT);
     CASE_RETURN_TEXT(BTA_GATTC_API_CFG_MTU_EVT);
     default:

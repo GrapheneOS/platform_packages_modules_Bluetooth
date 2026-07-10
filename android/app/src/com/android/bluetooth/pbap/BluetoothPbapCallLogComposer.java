@@ -34,14 +34,20 @@ import com.android.vcard.VCardConfig;
 import com.android.vcard.VCardConstants;
 import com.android.vcard.VCardUtils;
 
-import java.text.SimpleDateFormat;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
-import java.util.Calendar;
 import java.util.Locale;
 
 /** VCard composer especially for Call Log used in Bluetooth. */
 public class BluetoothPbapCallLogComposer implements AutoCloseable {
     private static final String TAG = BluetoothPbapCallLogComposer.class.getSimpleName();
+
+    /** Format according to RFC 2445 DATETIME type. The format is: ("%Y%m%dT%H%M%S"). */
+    private static final DateTimeFormatter DATE_TIME_FORMATTER_RFC2455 =
+            DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss", Locale.ROOT)
+                    .withZone(ZoneId.systemDefault());
 
     @VisibleForTesting
     static final String FAILURE_REASON_FAILED_TO_GET_DATABASE_INFO =
@@ -212,11 +218,7 @@ public class BluetoothPbapCallLogComposer implements AutoCloseable {
 
     /** Format according to RFC 2445 DATETIME type. The format is: ("%Y%m%dT%H%M%S"). */
     private static String toRfc2455Format(final long millSecs) {
-        String rfc2455Format = "yyyyMMdd'T'HHmmss";
-        Calendar cal = Calendar.getInstance();
-        cal.setTimeInMillis(millSecs);
-        SimpleDateFormat df = new SimpleDateFormat(rfc2455Format, Locale.ROOT);
-        return df.format(cal.getTime());
+        return DATE_TIME_FORMATTER_RFC2455.format(Instant.ofEpochMilli(millSecs));
     }
 
     /**

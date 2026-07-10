@@ -364,6 +364,18 @@ public:
     log::debug("{}, OTS Object Aborted: status={:02x}", address, static_cast<uint8_t>(status));
   }
 
+  void OnObjectDiscovered(const RawAddress& address, otp::OtsStatus status,
+                          const otp::ObjectMetadata& metadata) override {
+    if (status == otp::OtsStatus::SUCCESS) {
+      log::debug("{}, OTS Discovered Object: ID=0x{:012x}, name='{}', type={}, size={}", address,
+                 metadata.object_id, metadata.name, metadata.type.ToString(),
+                 metadata.current_size);
+    } else {
+      log::debug("{}, OTS Object Discovery Complete: status={:02x}", address,
+                 static_cast<uint8_t>(status));
+    }
+  }
+
   void OnGattConnected(tCONN_ID conn_id, tGATT_STATUS status, [[maybe_unused]] AppId app_id,
                        const RawAddress& remote_bda, [[maybe_unused]] tBT_TRANSPORT transport) {
     log::info("Connected to {}, conn_id {}", remote_bda, conn_id);

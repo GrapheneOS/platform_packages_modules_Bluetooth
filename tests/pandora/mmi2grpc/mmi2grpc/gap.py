@@ -416,9 +416,9 @@ class GAPProxy(ProfileProxy):
 
         inquiry_responses = self.host.Inquiry()
         for response in inquiry_responses:
-            assert response.address == pts_addr, (response.address, pts_addr)
-            inquiry_responses.cancel()
-            return "Yes"
+            if response.address == pts_addr:
+                inquiry_responses.cancel()
+                return "Yes"
 
         assert False
 
@@ -445,9 +445,9 @@ class GAPProxy(ProfileProxy):
         #Verifying if the BD Address matches in Inquiry
         inquiry_responses = self.host.Inquiry()
         for response in inquiry_responses:
-            assert response.address == pts_addr, (response.address, pts_addr)
-            inquiry_responses.cancel()
-            return "Yes"
+            if response.address == pts_addr:
+                inquiry_responses.cancel()
+                return "Yes"
 
         assert False
 

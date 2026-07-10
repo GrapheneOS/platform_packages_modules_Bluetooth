@@ -23,6 +23,7 @@
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/bt_transport.h>
 #include <com_android_bluetooth_flags.h>
+#include <hardware/bluetooth.h>
 
 #include <cstdint>
 
@@ -59,6 +60,7 @@ static void bta_dm_authentication_complete_cback(const RawAddress& bd_addr, cons
                                                  tHCI_REASON result);
 static void bta_dm_ble_id_key_cback(uint8_t key_type, tBTM_BLE_LOCAL_KEYS* p_key);
 static void bta_dm_bond_cancel_complete_cback(tBTM_STATUS result);
+static void bta_dm_tak_cback(const RawAddress& bd_addr, TakState state, tBTM_STATUS status);
 static void bta_dm_remove_sec_dev_entry(const RawAddress& remote_bd_addr);
 static void bta_dm_reset_sec_dev_pending(const RawAddress& remote_bd_addr);
 static BtIoCap bta_dm_le_iocap_from_sysprop();
@@ -72,7 +74,8 @@ static const BtmAppReg bta_security = {
         .sp_callback = bta_dm_sp_cback,
         .le_callback = bta_dm_ble_smp_cback,
         .le_key_callback = bta_dm_ble_id_key_cback,
-        .sirk_verification_callback = bta_dm_sirk_verification_cback};
+        .sirk_verification_callback = bta_dm_sirk_verification_cback,
+        .tak_callback = bta_dm_tak_cback};
 
 void btm_sec_on_hw_on() {
   tBTA_DM_SEC_CBACK temp_sec_cback = bta_dm_sec_cb.sec_cback;
@@ -985,6 +988,29 @@ static tBTM_STATUS bta_dm_sirk_verification_cback(const RawAddress& bd_addr) {
 
 /*******************************************************************************
  *
+ * Function         bta_dm_tak_cback
+ *
+ * Description      TAK state change callback.
+ *
+ * Returns          void
+ *
+ ******************************************************************************/
+static void bta_dm_tak_cback(const RawAddress& bd_addr, TakState state, tBTM_STATUS status) {
+  if (!com_android_bluetooth_flags_encryption_using_transient_application_key()) {
+    return;
+  }
+  tBTA_DM_SEC sec_event = {.tak_state_change = {
+                                   .bd_addr = bd_addr,
+                                   .state = state,
+                                   .status = status,
+                           }};
+  if (bta_dm_sec_cb.sec_cback) {
+    bta_dm_sec_cb.sec_cback(BTA_DM_TAK_STATE_CHANGE_EVT, &sec_event);
+  }
+}
+
+/*******************************************************************************
+ *
  * Function         bta_dm_add_blekey
  *
  * Description      This function adds a BLE Key to an security database entry.
@@ -1065,6 +1091,10 @@ void bta_dm_ble_confirm_reply(const RawAddress& bd_addr, bool accept) {
 
 /** This function set the local device LE privacy settings. */
 void bta_dm_ble_config_local_privacy(bool privacy_enable) { BTM_BleConfigPrivacy(privacy_enable); }
+
+void bta_dm_ble_start_tak(const RawAddress& bd_addr, const Tak& key) {
+  get_security_client_interface().BTM_BleStartTak(bd_addr, key);
+}
 
 namespace bluetooth {
 namespace legacy {

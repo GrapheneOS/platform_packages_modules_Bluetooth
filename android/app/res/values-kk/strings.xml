@@ -148,22 +148,4 @@
     <string name="auracast_default_stream_name" msgid="2824625871526576239">"Маңайда"</string>
     <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"Белгісіз трансляция"</string>
     <string name="auracast_default_device_name" msgid="15748131701036354">"құрылғылар"</string>
-    <string name="auracast_mic_title" msgid="2823617044137893015">"Voicecast"</string>
-    <string name="auracast_mic_add_image_label" msgid="1267120889154217844">"Сурет қосу"</string>
-    <string name="auracast_mic_private_channel" msgid="756152924284344295">"Жеке арна"</string>
-    <string name="auracast_mic_private_channel_summary" msgid="4391675890065355617">"Бұл параметр қосылса, пайдаланушылардан құпия сөз енгізу талап етіледі."</string>
-    <string name="auracast_mic_broadcast_name_label" msgid="3826282061463405861">"Тарату хабарының атауы"</string>
-    <string name="auracast_mic_default_broadcast_name" msgid="4754644228760243762">"Voicecast"</string>
-    <string name="auracast_mic_password_label" msgid="21635366775600490">"Құпия сөз"</string>
-    <string name="auracast_mic_default_built_in_mic_name" msgid="4168843977668670381">"Құрылғы микрофоны"</string>
-    <string name="auracast_mic_default_wired_mic_name" msgid="9111124715209061689">"Сымды микрофон"</string>
-    <string name="auracast_mic_umo_artist" msgid="1688287796630164529">"Таратылып жатыр"</string>
-    <string name="auracast_mic_password_error" msgid="2594444413230231635">"Құпия сөзіңізде 4–16 таңба болуы керек және тек әріптерден, сандардан және символдардан тұруы керек."</string>
-    <string name="auracast_mic_start_btn" msgid="6627857853607469306">"Бастау"</string>
-    <string name="auracast_mic_end_btn" msgid="9092688585922565352">"Аяқтау"</string>
-    <string name="auracast_mic_mute_btn" msgid="908822218601935992">"Дыбысты өшіру"</string>
-    <string name="auracast_mic_unmute_btn" msgid="3732021898100516634">"Дыбысты қосу"</string>
-    <string name="auracast_mic_show_password" msgid="6689355081120375535">"Құпия сөзді көрсету"</string>
-    <string name="auracast_mic_bt_off_subtitle" msgid="6443114644010410113">"Bluetooth өшірулі."</string>
-    <string name="auracast_mic_add_image_error" msgid="8495715485868368498">"Сурет таңдалмады"</string>
 </resources>

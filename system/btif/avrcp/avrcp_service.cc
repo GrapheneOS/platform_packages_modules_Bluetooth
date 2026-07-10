@@ -132,7 +132,7 @@ public:
   AvctResult CloseBrowse(uint8_t handle) override { return AVRC_CloseBrowse(handle); }
 
   AvctResult MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_pkt) override {
-    return AVRC_MsgReq(handle, label, ctype, p_pkt, true);
+    return AVRC_MsgReq(handle, label, ctype, p_pkt, /* vendor_header_present= */ true);
   }
 
   void SaveControllerVersion(const RawAddress& bdaddr, uint16_t version) override {
