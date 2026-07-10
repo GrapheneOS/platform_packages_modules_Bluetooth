@@ -178,6 +178,7 @@ typedef struct {
   tCONN_ID discovery_conn_id;        /* conn_id used for service discovery */
   tBT_TRANSPORT discovery_transport; /* transport used for service discovery */
   uint8_t request_during_discovery;  /* request during discover state */
+  uint8_t auto_update;               /* auto update is waiting */
 } tBTA_GATTC_SERV;
 
 #ifndef BTA_GATTC_NOTIF_REG_MAX
@@ -219,7 +220,6 @@ typedef struct {
 #define BTA_GATTC_DISC_WAITING 0x01
 #define BTA_GATTC_REQ_WAITING 0x10
 
-  uint8_t auto_update; /* auto update is waiting */
   bool in_use;
   tBTA_GATTC_STATE state;
   tGATT_STATUS status;
