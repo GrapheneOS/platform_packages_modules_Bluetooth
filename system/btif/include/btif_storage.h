@@ -211,59 +211,6 @@ void btif_storage_load_le_devices(void);
  ******************************************************************************/
 bt_status_t btif_storage_load_bonded_devices(void);
 
-/*******************************************************************************
- *
- * Function         btif_storage_add_hid_device_info
- *
- * Description      BTIF storage API - Adds the hid information of bonded hid
- *                  devices-to NVRAM
- *
- * Returns          BT_STATUS_SUCCESS if the store was successful,
- *                  BT_STATUS_FAIL otherwise
- *
- ******************************************************************************/
-
-bt_status_t btif_storage_add_hid_device_info(const AclLinkSpec& link_spec, uint16_t attr_mask,
-                                             uint8_t sub_class, uint8_t app_id, uint16_t vendor_id,
-                                             uint16_t product_id, uint16_t version,
-                                             uint8_t ctry_code, uint16_t ssr_max_latency,
-                                             uint16_t ssr_min_tout, uint16_t dl_len,
-                                             uint8_t* dsc_list);
-
-/*******************************************************************************
- *
- * Function         btif_storage_load_bonded_hid_info
- *
- * Description      BTIF storage API - Loads hid info for all the bonded devices
- *                  from NVRAM and adds those devices  to the BTA_HH.
- *
- * Returns          BT_STATUS_SUCCESS if successful, BT_STATUS_FAIL otherwise
- *
- ******************************************************************************/
-bt_status_t btif_storage_load_bonded_hid_info(void);
-
-/*******************************************************************************
- *
- * Function         btif_storage_remove_hid_info
- *
- * Description      BTIF storage API - Deletes the bonded hid device info from
- *                  NVRAM
- *
- * Returns          BT_STATUS_SUCCESS if the deletion was successful,
- *                  BT_STATUS_FAIL otherwise
- *
- ******************************************************************************/
-bt_status_t btif_storage_remove_hid_info(const AclLinkSpec& link_spec);
-
-/** Loads information about bonded hearing aid devices */
-void btif_storage_load_bonded_hearing_aids();
-
-/** Deletes the bonded hearing aid device info from NVRAM */
-void btif_storage_remove_hearing_aid(const RawAddress& address);
-
-/** Set/Unset the hearing aid device HEARING_AID_IS_ACCEPTLISTED flag. */
-void btif_storage_set_hearing_aid_acceptlist(const RawAddress& address, bool add_to_acceptlist);
-
 /** Stores information about GATT Client supported features support */
 void btif_storage_set_gatt_cl_supp_feat(const RawAddress& bd_addr, uint8_t feat);
 
@@ -293,56 +240,6 @@ Octet16 btif_storage_get_gatt_cl_db_hash(const RawAddress& bd_addr);
 
 /** Remove last server database hash for remote client */
 void btif_storage_remove_gatt_cl_db_hash(const RawAddress& bd_addr);
-
-namespace bluetooth::asha {
-struct ReadOnlyProperties;
-}
-
-/** Get the hearing aid device properties. */
-bool btif_storage_get_hearing_aid_prop(const RawAddress& address,
-                                       bluetooth::asha::ReadOnlyProperties* properties);
-
-/** Store Le Audio device autoconnect flag */
-void btif_storage_set_leaudio_autoconnect(const RawAddress& addr, bool autoconnect);
-
-/** Store PACs information */
-void btif_storage_leaudio_update_pacs_bin(const RawAddress& addr);
-
-/** Store ASEs information */
-void btif_storage_leaudio_update_ase_bin(const RawAddress& addr);
-
-/** Store Handles information */
-void btif_storage_leaudio_update_handles_bin(const RawAddress& addr);
-
-/** Store Le Audio device audio locations */
-void btif_storage_set_leaudio_sink_audio_location(const RawAddress& addr, uint32_t sink_location);
-
-/** Store Le Audio device audio locations */
-void btif_storage_set_leaudio_source_audio_location(const RawAddress& addr,
-                                                    uint32_t source_location);
-
-/** Store Le Audio device context types */
-void btif_storage_set_leaudio_supported_context_types(const RawAddress& addr,
-                                                      uint16_t sink_supported_context_type,
-                                                      uint16_t source_supported_context_type);
-
-/** Remove Le Audio device service data */
-void btif_storage_leaudio_clear_service_data(const RawAddress& address);
-
-/** Remove Le Audio device from the storage */
-void btif_storage_remove_leaudio(const RawAddress& address);
-
-/** Load bonded Le Audio devices */
-void btif_storage_load_bonded_leaudio(void);
-
-/** Loads information about bonded HAS devices */
-void btif_storage_load_bonded_leaudio_has_devices(void);
-
-/** Deletes the bonded HAS device info from NVRAM */
-void btif_storage_remove_leaudio_has(const RawAddress& address);
-
-/** Set/Unset the HAS device acceptlist flag. */
-void btif_storage_set_leaudio_has_acceptlist(const RawAddress& address, bool add_to_acceptlist);
 
 /*******************************************************************************
  *
@@ -433,32 +330,6 @@ bool btif_storage_get_cod(const RawAddress& bd_addr, uint32_t* cod);
  *
  ******************************************************************************/
 bool btif_storage_get_appearance(const RawAddress& bd_addr, LeAppearance* appearance);
-
-/*******************************************************************************
- *
- * Function         btif_storage_set_hid_connection_policy
- *
- * Description      Stores connection policy info in nvram.
- *
- * Returns          BT_STATUS_SUCCESS
- *
- ******************************************************************************/
-
-bt_status_t btif_storage_set_hid_connection_policy(const AclLinkSpec& link_spec,
-                                                   bool reconnect_allowed);
-
-/*******************************************************************************
- *
- * Function         btif_storage_get_hid_connection_policy
- *
- * Description      Get connection policy info from nvram.
- *
- * Returns          BT_STATUS_SUCCESS
- *
- ******************************************************************************/
-
-bt_status_t btif_storage_get_hid_connection_policy(const AclLinkSpec& link_spec,
-                                                   bool* reconnect_allowed);
 
 /*******************************************************************************
  *

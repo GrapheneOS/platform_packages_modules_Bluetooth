@@ -41,6 +41,7 @@
 
 #include "bta_gatt_api.h"
 #include "bta_gatt_queue.h"
+#include "btif/include/btif_profile_storage.h"
 #include "btif/include/btif_storage.h"
 #include "common/le_conn_params.h"
 #include "hardware/bluetooth.h"
