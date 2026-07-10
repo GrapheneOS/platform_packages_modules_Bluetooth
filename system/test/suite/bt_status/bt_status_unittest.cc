@@ -101,6 +101,25 @@ TEST_F(BtStatusTest, BtStatusExplicitConstructorCheck) {
                 "BtStatus must not be assignable from raw ErrorCode");
   static_assert(!std::is_assignable_v<BtStatus&, int>,
                 "BtStatus must not be assignable from raw int");
+
+  // Check that BtStatus and HciStatus cannot be directly compared against raw enums or integers
+  static_assert(!std::equality_comparable_with<BtStatus, ErrorCode>,
+                "BtStatus must not be directly equality comparable with raw ErrorCode");
+  static_assert(!std::equality_comparable_with<HciStatus, ErrorCode>,
+                "HciStatus must not be directly equality comparable with raw ErrorCode");
+  static_assert(!std::equality_comparable_with<BtStatus, int>,
+                "BtStatus must not be directly equality comparable with raw int");
+  static_assert(!std::equality_comparable_with<HciStatus, int>,
+                "HciStatus must not be directly equality comparable with raw int");
+}
+
+// Verify the C++23 'Deducing this' template .equals() method across derived classes
+TEST_F(BtStatusTest, BtStatusDeducingThisEqualsHelper) {
+  HciStatus status(ErrorCode::UNKNOWN_HCI_COMMAND);
+
+  // Direct derived class .equals check against enum (status.equals(code))
+  ASSERT_TRUE(status.equals(ErrorCode::UNKNOWN_HCI_COMMAND));
+  ASSERT_FALSE(status.equals(ErrorCode::SUCCESS));
 }
 
 }  // namespace bttest

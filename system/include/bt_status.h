@@ -90,6 +90,16 @@ public:
     requires(std::is_integral_v<T> || std::is_enum_v<T>)
   BtStatus& operator=(T) = delete;
 
+  // Automatically deduce the derived class to compare against a raw enum or integral code (C++23)
+  template <typename Self, typename Enum>
+    requires std::is_constructible_v<Self, Enum> && (!std::derived_from<Enum, BtStatus>)
+  bool equals(this const Self& self, Enum code) {
+    return self == Self(code);
+  }
+
+  // Compare against another BtStatus object
+  bool equals(const BtStatus& other) const { return *this == other; }
+
   // Used to cast to bool, true if is success, false otherwise.
   operator bool() const { return code_ == BT_UNIVERSAL_SUCCESS; }
 
