@@ -47,10 +47,9 @@ import com.android.bluetooth.flags.Flags;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 
@@ -568,10 +567,18 @@ public final class BluetoothLeBroadcastSink implements AutoCloseable, BluetoothP
             if (DBG) Log.d(TAG, Log.getStackTraceString(new Throwable()));
         } else if (isEnabled()) {
             try {
-                return Arrays.stream(service.getSyncedSources(mAttributionSource))
-                        .map(BluetoothLeBroadcastSinkSyncStatus::fromParcel)
-                        .filter(Objects::nonNull)
-                        .toList();
+                BluetoothLeBroadcastSinkSyncStatus.InnerParcel[] parcelList =
+                        service.getSyncedSources(mAttributionSource);
+                List<BluetoothLeBroadcastSinkSyncStatus> syncedSources =
+                        new ArrayList<>(parcelList.length);
+                for (BluetoothLeBroadcastSinkSyncStatus.InnerParcel parcel : parcelList) {
+                    BluetoothLeBroadcastSinkSyncStatus status =
+                            BluetoothLeBroadcastSinkSyncStatus.fromParcel(parcel);
+                    if (status != null) {
+                        syncedSources.add(status);
+                    }
+                }
+                return Collections.unmodifiableList(syncedSources);
             } catch (RemoteException exception) {
                 Log.e(TAG, exception.toString() + "\n" + Log.getStackTraceString(new Throwable()));
             }
