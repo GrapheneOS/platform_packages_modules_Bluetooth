@@ -39,9 +39,6 @@
 namespace bluetooth {
 namespace common {
 
-os::BlockedThreads MessageLoopThread::blocked_threads_;
-int MessageLoopThread::sync_task_posted_count_ = 0;
-
 MessageLoopThread::MessageLoopThread(const std::string& thread_name)
     : MessageLoopThread(thread_name, os::Thread::Priority::NORMAL) {}
 
