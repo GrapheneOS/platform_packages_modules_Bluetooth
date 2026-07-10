@@ -17,13 +17,16 @@
  ******************************************************************************/
 
 #include <bluetooth/types/address.h>
+#include <com_android_bluetooth_flags.h>
 #include <gtest/gtest.h>
 
 #include <memory>
 
 #include "bta/hf_client/bta_hf_client_int.h"
 #include "osi/fake/fake_osi.h"
-#include "stack/include/port_api.h"
+#include "osi/include/allocator.h"
+#include "stack/include/sdp_api.h"
+#include "stack/include/sdp_status.h"
 #include "test/common/mock_functions.h"
 
 extern std::function<bool(RawAddress)> PORT_IsCollisionDetected_Fn;
@@ -34,6 +37,7 @@ const RawAddress bdaddr2("66:55:44:33:22:11");
 
 constexpr uint8_t BTA_HF_CLIENT_INIT_ST = 0;
 constexpr uint8_t BTA_HF_CLIENT_OPENING_ST = 1;
+static bool s_is_sdp_cancelled_on_rfc_close = false;
 }  // namespace
 
 class BtaHfClientTest : public testing::Test {
@@ -47,6 +51,7 @@ protected:
     PORT_IsCollisionDetected_Fn = nullptr;
   }
   void TearDown() override {
+    com_android_bluetooth_flags_reset_flags();
     // Clean up the collision timers to satisfy the memory checker
     for (int i = 0; i < HF_CLIENT_MAX_DEVICES; i++) {
       alarm_free(bta_hf_client_cb_arr.cb[i].collision_timer);
@@ -54,7 +59,24 @@ protected:
       alarm_free(bta_hf_client_cb_arr.cb[i].at_cb.hold_timer);
     }
     PORT_IsCollisionDetected_Fn = nullptr;
+
+    // Restore mocked SDP functions
+    auto sdp_api = const_cast<bluetooth::legacy::stack::sdp::tSdpApi*>(
+            bluetooth::legacy::stack::sdp::get_legacy_stack_sdp_api());
+    if (original_SDP_CancelServiceSearch) {
+      sdp_api->SDP_CancelServiceSearch = original_SDP_CancelServiceSearch;
+      original_SDP_CancelServiceSearch = nullptr;
+    }
+    if (original_SDP_ServiceSearchAttributeRequest2) {
+      sdp_api->SDP_ServiceSearchAttributeRequest2 = original_SDP_ServiceSearchAttributeRequest2;
+      original_SDP_ServiceSearchAttributeRequest2 = nullptr;
+    }
   }
+
+  bool (*original_SDP_CancelServiceSearch)(const tSDP_DISCOVERY_DB*) = nullptr;
+  bool (*original_SDP_ServiceSearchAttributeRequest2)(
+          const RawAddress&, tSDP_DISCOVERY_DB*,
+          base::RepeatingCallback<tSDP_DISC_CMPL_CB> complete_callback) = nullptr;
 
 private:
   std::unique_ptr<test::fake::FakeOsi> fake_osi_;
@@ -118,7 +140,7 @@ TEST_F(BtaHfClientTest, test_start_open_collision) {
   ASSERT_NE(client_cb, nullptr);
 
   client_cb->state = BTA_HF_CLIENT_OPENING_ST;
-  client_cb->role = 0; // 0: None, 1: Initiator, 2: Accepter
+  client_cb->role = 0;  // 0: None, 1: Initiator, 2: Accepter
   PORT_IsCollisionDetected_Fn = [](RawAddress /* addr */) { return true; };
 
   tBTA_HF_CLIENT_DATA data;
@@ -130,4 +152,178 @@ TEST_F(BtaHfClientTest, test_start_open_collision) {
   EXPECT_EQ(client_cb->state, BTA_HF_CLIENT_INIT_ST);
   EXPECT_EQ(client_cb->role, 0);
   EXPECT_EQ(client_cb->p_disc_db, nullptr);
+}
+
+// Test that SDP resources are properly cleaned up after RFCOMM disconnection,
+// preventing stale SDP callbacks from affecting subsequent connections.
+TEST_F(BtaHfClientTest, test_sdp_cleanup_on_disconnect) {
+  set_com_android_bluetooth_flags_hfp_sdp_cleanup_on_disconnect(true);
+  auto sdp_api = const_cast<bluetooth::legacy::stack::sdp::tSdpApi*>(
+          bluetooth::legacy::stack::sdp::get_legacy_stack_sdp_api());
+
+  // 1. Allocate handle for connection 1
+  uint16_t handle1 = 0;
+  bool status = bta_hf_client_allocate_handle(bdaddr1, &handle1);
+  ASSERT_TRUE(status);
+  ASSERT_GT(handle1, 0);
+
+  tBTA_HF_CLIENT_CB* client_cb = bta_hf_client_find_cb_by_handle(handle1);
+  ASSERT_NE(nullptr, client_cb);
+
+  // Simulate that connection 1 is in OPEN_ST
+  client_cb->state = 2;  // BTA_HF_CLIENT_OPEN_ST
+  client_cb->role = 1;   // BTA_HF_CLIENT_ACP
+
+  // Simulate SDP start by allocating p_disc_db
+  client_cb->p_disc_db = (tSDP_DISCOVERY_DB*)osi_malloc(BT_DEFAULT_BUFFER_SIZE);
+
+  s_is_sdp_cancelled_on_rfc_close = false;
+
+  // Mock SDP_CancelServiceSearch
+  original_SDP_CancelServiceSearch = sdp_api->SDP_CancelServiceSearch;
+  sdp_api->SDP_CancelServiceSearch = [](const tSDP_DISCOVERY_DB*) -> bool {
+    tBTA_HF_CLIENT_CB* cb = &bta_hf_client_cb_arr.cb[0];
+    if (cb->is_allocated) {
+      s_is_sdp_cancelled_on_rfc_close = true;
+    }
+    return true;
+  };
+
+  // Mock SDP_ServiceSearchAttributeRequest2 to do nothing
+  original_SDP_ServiceSearchAttributeRequest2 = sdp_api->SDP_ServiceSearchAttributeRequest2;
+  sdp_api->SDP_ServiceSearchAttributeRequest2 =
+          [](const RawAddress&, tSDP_DISCOVERY_DB*,
+             base::RepeatingCallback<tSDP_DISC_CMPL_CB> /* complete_callback */) -> bool {
+    return true;
+  };
+
+  // 2. Disconnect connection 1 (simulate peer disconnect)
+  tBTA_HF_CLIENT_DATA close_data;
+  close_data.hdr.layer_specific = handle1;
+  bta_hf_client_sm_execute(BTA_HF_CLIENT_RFC_CLOSE_EVT, &close_data);
+
+  // Assert state transitioned to INIT_ST (0)
+  EXPECT_EQ(0, client_cb->state);
+  EXPECT_FALSE(client_cb->is_allocated);
+
+  // 3. Immediately Reconnect (Connection 2)
+  uint16_t handle2 = 0;
+  status = bta_hf_client_allocate_handle(bdaddr1, &handle2);
+  ASSERT_TRUE(status);
+  ASSERT_EQ(handle1, handle2);  // It reuses the same slot
+
+  // 4. Open Connection 2 (simulating acceptor open)
+  tBTA_HF_CLIENT_DATA open_data;
+  open_data.rfc.port_handle = 1;
+  open_data.hdr.layer_specific = handle2;
+  bta_hf_client_sm_execute(BTA_HF_CLIENT_RFC_OPEN_EVT, &open_data);
+
+  // State should be OPEN_ST (2)
+  EXPECT_EQ(2, client_cb->state);
+  ASSERT_NE(nullptr, client_cb->p_disc_db);
+
+  // 5. Simulate stale callback firing (for CCB#1, but targeting the recycled slot)
+  // If the fix did NOT cancel it during close, we simulate the callback firing
+  // by manually sending the event to the SM.
+  if (!s_is_sdp_cancelled_on_rfc_close) {
+    tBTA_HF_CLIENT_DATA disc_data;
+    disc_data.disc_result.status = tSDP_STATUS::SDP_CANCEL;
+    disc_data.hdr.layer_specific = handle2;
+    bta_hf_client_sm_execute(BTA_HF_CLIENT_DISC_ACP_RES_EVT, &disc_data);
+  }
+
+  // We assert that the active discovery DB is still valid (not freed by the stale callback).
+  EXPECT_NE(nullptr, client_cb->p_disc_db);
+
+  // Clean up if it was not freed
+  if (client_cb->p_disc_db != nullptr) {
+    osi_free(client_cb->p_disc_db);
+    client_cb->p_disc_db = nullptr;
+  }
+}
+
+// Test that SDP resources are properly cleaned up after RFCOMM connection failure,
+// preventing stale SDP callbacks from affecting subsequent connections.
+TEST_F(BtaHfClientTest, test_sdp_cleanup_on_rfc_fail) {
+  set_com_android_bluetooth_flags_hfp_sdp_cleanup_on_disconnect(true);
+  auto sdp_api = const_cast<bluetooth::legacy::stack::sdp::tSdpApi*>(
+          bluetooth::legacy::stack::sdp::get_legacy_stack_sdp_api());
+
+  // 1. Allocate handle for connection 1
+  uint16_t handle1 = 0;
+  bool status = bta_hf_client_allocate_handle(bdaddr1, &handle1);
+  ASSERT_TRUE(status);
+  ASSERT_GT(handle1, 0);
+
+  tBTA_HF_CLIENT_CB* client_cb = bta_hf_client_find_cb_by_handle(handle1);
+  ASSERT_NE(nullptr, client_cb);
+
+  // Simulate that connection 1 is in OPENING_ST
+  client_cb->state = 1;  // BTA_HF_CLIENT_OPENING_ST
+  client_cb->role = 1;   // BTA_HF_CLIENT_ACP
+
+  // Simulate SDP start by allocating p_disc_db
+  client_cb->p_disc_db = (tSDP_DISCOVERY_DB*)osi_malloc(BT_DEFAULT_BUFFER_SIZE);
+
+  s_is_sdp_cancelled_on_rfc_close = false;
+
+  // Mock SDP_CancelServiceSearch
+  original_SDP_CancelServiceSearch = sdp_api->SDP_CancelServiceSearch;
+  sdp_api->SDP_CancelServiceSearch = [](const tSDP_DISCOVERY_DB*) -> bool {
+    tBTA_HF_CLIENT_CB* cb = &bta_hf_client_cb_arr.cb[0];
+    if (cb->is_allocated) {
+      s_is_sdp_cancelled_on_rfc_close = true;
+    }
+    return true;
+  };
+
+  // Mock SDP_ServiceSearchAttributeRequest2 to do nothing
+  original_SDP_ServiceSearchAttributeRequest2 = sdp_api->SDP_ServiceSearchAttributeRequest2;
+  sdp_api->SDP_ServiceSearchAttributeRequest2 =
+          [](const RawAddress&, tSDP_DISCOVERY_DB*,
+             base::RepeatingCallback<tSDP_DISC_CMPL_CB> /* complete_callback */) -> bool {
+    return true;
+  };
+
+  // 2. Disconnect connection 1 (simulate RFCOMM connection fail)
+  tBTA_HF_CLIENT_DATA fail_data;
+  fail_data.hdr.layer_specific = handle1;
+  bta_hf_client_sm_execute(BTA_HF_CLIENT_RFC_CLOSE_EVT, &fail_data);
+
+  // Assert state transitioned to INIT_ST (0)
+  EXPECT_EQ(0, client_cb->state);
+  EXPECT_FALSE(client_cb->is_allocated);
+
+  // 3. Immediately Reconnect (Connection 2)
+  uint16_t handle2 = 0;
+  status = bta_hf_client_allocate_handle(bdaddr1, &handle2);
+  ASSERT_TRUE(status);
+  ASSERT_EQ(handle1, handle2);  // It reuses the same slot
+
+  // 4. Open Connection 2 (simulating acceptor open)
+  tBTA_HF_CLIENT_DATA open_data;
+  open_data.rfc.port_handle = 1;
+  open_data.hdr.layer_specific = handle2;
+  bta_hf_client_sm_execute(BTA_HF_CLIENT_RFC_OPEN_EVT, &open_data);
+
+  // State should be OPEN_ST (2)
+  EXPECT_EQ(2, client_cb->state);
+  ASSERT_NE(nullptr, client_cb->p_disc_db);
+
+  // 5. Simulate stale callback firing (for CCB#1, but targeting the recycled slot)
+  if (!s_is_sdp_cancelled_on_rfc_close) {
+    tBTA_HF_CLIENT_DATA disc_data;
+    disc_data.disc_result.status = tSDP_STATUS::SDP_CANCEL;
+    disc_data.hdr.layer_specific = handle2;
+    bta_hf_client_sm_execute(BTA_HF_CLIENT_DISC_ACP_RES_EVT, &disc_data);
+  }
+
+  // We assert that the active discovery DB is still valid (not freed by the stale callback).
+  EXPECT_NE(nullptr, client_cb->p_disc_db);
+
+  // Clean up if it was not freed
+  if (client_cb->p_disc_db != nullptr) {
+    osi_free(client_cb->p_disc_db);
+    client_cb->p_disc_db = nullptr;
+  }
 }
