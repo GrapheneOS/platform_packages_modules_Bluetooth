@@ -584,9 +584,7 @@ public final class BondStateMachine extends StateMachine {
         if (SdkLevel.isAtLeastC()) {
             intent.putExtra(BluetoothDevice.EXTRA_PAIRING_CONTEXT, pairingContext);
         }
-        if (Flags.providePairingAlgo()) {
-            intent.putExtra(BluetoothDevice.EXTRA_PAIRING_ALGORITHM, pairingAlgo);
-        }
+        intent.putExtra(BluetoothDevice.EXTRA_PAIRING_ALGORITHM, pairingAlgo);
         intent.setFlags(Intent.FLAG_RECEIVER_FOREGROUND);
         // Workaround for Android Auto until pre-accepting pairing requests is added.
         intent.addFlags(Intent.FLAG_RECEIVER_INCLUDE_BACKGROUND);

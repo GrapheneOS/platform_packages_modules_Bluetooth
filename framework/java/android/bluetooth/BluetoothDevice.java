@@ -612,7 +612,6 @@ public final class BluetoothDevice implements Parcelable, Attributable {
      * #PAIRING_ALGORITHM_BREDR_LEGACY}, {@link #PAIRING_ALGORITHM_BREDR_SSP}, and {@link
      * #PAIRING_ALGORITHM_SC}.
      */
-    @FlaggedApi(Flags.FLAG_PROVIDE_PAIRING_ALGO)
     @SuppressLint("ActionValue")
     public static final String EXTRA_PAIRING_ALGORITHM =
             "android.bluetooth.device.extra.PAIRING_ALGORITHM";
@@ -1308,28 +1307,24 @@ public final class BluetoothDevice implements Parcelable, Attributable {
                 PAIRING_ALGORITHM_BREDR_SSP,
                 PAIRING_ALGORITHM_SC,
             })
-    @FlaggedApi(Flags.FLAG_PROVIDE_PAIRING_ALGO)
     public @interface PairingAlgorithm {}
 
     /**
      * Indicates usage of the LE Legacy pairing algorithm. Refer to Bluetooth Core Spec v6.2, Vol 1,
      * Part A, Section 5 for security requirements and procedure details.
      */
-    @FlaggedApi(Flags.FLAG_PROVIDE_PAIRING_ALGO)
     public static final int PAIRING_ALGORITHM_LE_LEGACY = 0;
 
     /**
      * Indicates usage of the BR/EDR Legacy pairing algorithm. Refer to Bluetooth Core Spec v6.2,
      * Vol 1, Part A, Section 5 for security requirements and procedure details.
      */
-    @FlaggedApi(Flags.FLAG_PROVIDE_PAIRING_ALGO)
     public static final int PAIRING_ALGORITHM_BREDR_LEGACY = 1;
 
     /**
      * Indicates usage of the BR/EDR Secure Simple Pairing (SSP) algorithm. Refer to Bluetooth Core
      * Spec v6.2, Vol 1, Part A, Section 5 for security requirements and procedure details.
      */
-    @FlaggedApi(Flags.FLAG_PROVIDE_PAIRING_ALGO)
     public static final int PAIRING_ALGORITHM_BREDR_SSP = 2;
 
     /**
@@ -1337,7 +1332,6 @@ public final class BluetoothDevice implements Parcelable, Attributable {
      * transports. Refer to Bluetooth Core Spec v6.2, Vol 1, Part A, Section 5 for security
      * requirements and procedure details.
      */
-    @FlaggedApi(Flags.FLAG_PROVIDE_PAIRING_ALGO)
     public static final int PAIRING_ALGORITHM_SC = 3;
 
     /**
