@@ -30,3 +30,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "handle_disconnect_failure"
+    namespace: "bluetooth"
+    description: "Handle disconnect failure as success to allow proper cleanup"
+    bug: "533238592"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
