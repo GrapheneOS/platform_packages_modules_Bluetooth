@@ -61,6 +61,6 @@ class BtifStatus : public BtStatus {
 public:
   BtifStatus()
       : BtStatus(static_cast<BtStatusCode>(SUCCESS), BtStatusOrigin::BTIF, btif_status_text) {}
-  BtifStatus(BtStatusCode code)
+  explicit BtifStatus(BtStatusCode code)
       : BtStatus(static_cast<BtStatusCode>(code), BtStatusOrigin::BTIF, btif_status_text) {}
 };
