@@ -57,6 +57,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import android.bluetooth.BluetoothClass;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothHeadset;
 import android.bluetooth.BluetoothSinkAudioPolicy;
@@ -1672,6 +1673,34 @@ public class HeadsetStateMachineTest extends BaseRealStorageManagerTest {
 
         // Should set nrec and wbs properties when AMSCO enabled
         verify(mAudioManager).setParameters(any());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_REPORT_LE_APPEARANCE_TO_APPS)
+    public void
+            testStateTransition_ConnectingToConnected_StackSlcConnected_withLeAppearanceAndCod() {
+        setUpConnectingState();
+        doReturn(1234).when(mAdapterService).getRemoteLeAppearance(mDevice);
+        doReturn(BluetoothClass.Device.Major.UNCATEGORIZED)
+                .when(mAdapterService)
+                .getRemoteClass(mDevice);
+
+        // Indicate SLC connection is successful to test state machine
+        sendAndDispatchStackEvent(
+                new HeadsetStackEvent(
+                        HeadsetStackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED,
+                        HeadsetHalConstants.CONNECTION_STATE_SLC_CONNECTED,
+                        mDevice));
+
+        verifyIntentSent(
+                hasAction(ACTION_CONNECTION_STATE_CHANGED),
+                hasExtra(BluetoothDevice.EXTRA_DEVICE, mDevice),
+                hasExtra(EXTRA_STATE, STATE_CONNECTED),
+                hasExtra(EXTRA_PREVIOUS_STATE, STATE_CONNECTING),
+                hasExtra(
+                        BluetoothDevice.EXTRA_CLASS,
+                        new BluetoothClass(BluetoothClass.Device.Major.UNCATEGORIZED)),
+                hasExtra(BluetoothDevice.EXTRA_LE_APPEARANCE, 1234));
     }
 
     /**

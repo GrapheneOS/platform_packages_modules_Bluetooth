@@ -218,12 +218,16 @@ public final class BluetoothLeAudio implements BluetoothProfile, AutoCloseable {
      * that in the binaural case, there will be two different LE devices for the left and right side
      * and each device will have their own connection state changes.
      *
-     * <p>This intent will have 3 extras:
+     * <p>This intent will have the following extras:
      *
      * <ul>
      *   <li>{@link #EXTRA_STATE} - The current state of the profile.
      *   <li>{@link #EXTRA_PREVIOUS_STATE}- The previous state of the profile.
      *   <li>{@link BluetoothDevice#EXTRA_DEVICE} - The remote device.
+     *   <li>{@link BluetoothDevice#EXTRA_CLASS} - The class of the remote device, if available,
+     *       when the new state is {@link #STATE_CONNECTED}.
+     *   <li>{@link BluetoothDevice#EXTRA_LE_APPEARANCE} - The LE appearance of the remote device,
+     *       if available, when the new state is {@link #STATE_CONNECTED}.
      * </ul>
      *
      * <p>{@link #EXTRA_STATE} or {@link #EXTRA_PREVIOUS_STATE} can be any of {@link

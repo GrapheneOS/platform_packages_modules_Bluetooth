@@ -66,7 +66,7 @@ public final class BluetoothA2dp implements BluetoothProfile {
     /**
      * Intent used to broadcast the change in connection state of the A2DP profile.
      *
-     * <p>This intent will have 3 extras:
+     * <p>This intent will have the following extras:
      *
      * <ul>
      *   <li>{@link #EXTRA_STATE} - The current state of the profile.
@@ -74,6 +74,10 @@ public final class BluetoothA2dp implements BluetoothProfile {
      *   <li>{@link BluetoothDevice#EXTRA_DEVICE} - The remote device.
      *   <li>{@link #EXTRA_DISCONNECTED_REASON} - The reason for the profile disconnection in case
      *       the new state is {@link #STATE_DISCONNECTED}.
+     *   <li>{@link BluetoothDevice#EXTRA_CLASS} - The class of the remote device, if available,
+     *       when the new state is {@link #STATE_CONNECTED}.
+     *   <li>{@link BluetoothDevice#EXTRA_LE_APPEARANCE} - The LE appearance of the remote device,
+     *       if available, when the new state is {@link #STATE_CONNECTED}.
      * </ul>
      *
      * <p>{@link #EXTRA_STATE} or {@link #EXTRA_PREVIOUS_STATE} can be any of {@link

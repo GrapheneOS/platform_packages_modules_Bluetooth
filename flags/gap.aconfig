@@ -157,6 +157,7 @@ flag {
 flag {
     name: "report_le_appearance_to_apps"
     namespace: "bluetooth"
+    is_exported: true
     description: "Expose LE appearance value to applications to improve audio routing"
     bug: "529893709"
 }

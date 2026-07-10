@@ -49,6 +49,7 @@ import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTING;
 import static android.bluetooth.BluetoothProfile.getConnectionStateName;
 
+import android.bluetooth.BluetoothClass;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothHapClient;
 import android.bluetooth.BluetoothProfile;
@@ -158,6 +159,16 @@ final class HapClientStateMachine extends StateMachine {
                         .addFlags(
                                 Intent.FLAG_RECEIVER_REGISTERED_ONLY_BEFORE_BOOT
                                         | Intent.FLAG_RECEIVER_INCLUDE_BACKGROUND);
+        if (Flags.reportLeAppearanceToApps() && mConnectionState == STATE_CONNECTED) {
+            int deviceClass = mService.getAdapterService().getRemoteClass(mDevice);
+            if (deviceClass != 0) {
+                intent.putExtra(BluetoothDevice.EXTRA_CLASS, new BluetoothClass(deviceClass));
+            }
+            int appearance = mService.getAdapterService().getRemoteLeAppearance(mDevice);
+            if (appearance != 0) {
+                intent.putExtra(BluetoothDevice.EXTRA_LE_APPEARANCE, appearance);
+            }
+        }
         mService.getBaseContext()
                 .sendBroadcastWithMultiplePermissions(
                         intent, new String[] {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED});

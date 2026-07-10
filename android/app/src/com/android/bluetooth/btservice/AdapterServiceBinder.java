@@ -816,6 +816,18 @@ class AdapterServiceBinder extends IBluetooth.Stub {
     }
 
     @Override
+    public int getRemoteLeAppearance(BluetoothDevice device, AttributionSource source) {
+        requireNonNull(device);
+        var service =
+                getServiceAndEnforceCallerUserAndConnectAllowPcc(source, "getRemoteLeAppearance");
+        if (service == null) {
+            return 0;
+        }
+
+        return service.getRemoteLeAppearance(device);
+    }
+
+    @Override
     public int getRemoteClass(BluetoothDevice device, AttributionSource source) {
         requireNonNull(device);
         var service = getServiceAndEnforceCallerUserAndConnectAllowPcc(source, "getRemoteClass");

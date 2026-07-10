@@ -49,6 +49,7 @@ import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTING;
 import static android.bluetooth.BluetoothProfile.getConnectionStateName;
 
+import android.bluetooth.BluetoothClass;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothHearingAid;
 import android.bluetooth.BluetoothProfile;
@@ -58,6 +59,7 @@ import android.os.Message;
 import android.util.Log;
 
 import com.android.bluetooth.Util;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.profile.ProfileService;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.util.State;
@@ -466,6 +468,16 @@ final class HearingAidStateMachine extends StateMachine {
         intent.putExtra(BluetoothProfile.EXTRA_PREVIOUS_STATE, mLastConnectionState);
         intent.putExtra(BluetoothProfile.EXTRA_STATE, newState);
         intent.putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice);
+        if (Flags.reportLeAppearanceToApps() && newState == STATE_CONNECTED) {
+            int deviceClass = mService.getAdapterService().getRemoteClass(mDevice);
+            if (deviceClass != 0) {
+                intent.putExtra(BluetoothDevice.EXTRA_CLASS, new BluetoothClass(deviceClass));
+            }
+            int appearance = mService.getAdapterService().getRemoteLeAppearance(mDevice);
+            if (appearance != 0) {
+                intent.putExtra(BluetoothDevice.EXTRA_LE_APPEARANCE, appearance);
+            }
+        }
         intent.addFlags(
                 Intent.FLAG_RECEIVER_REGISTERED_ONLY_BEFORE_BOOT
                         | Intent.FLAG_RECEIVER_INCLUDE_BACKGROUND);

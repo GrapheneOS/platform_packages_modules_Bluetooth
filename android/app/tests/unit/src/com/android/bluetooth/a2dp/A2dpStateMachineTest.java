@@ -47,16 +47,20 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import android.bluetooth.BluetoothA2dp;
+import android.bluetooth.BluetoothClass;
 import android.bluetooth.BluetoothCodecConfig;
 import android.bluetooth.BluetoothCodecStatus;
 import android.bluetooth.BluetoothDevice;
 import android.content.Intent;
 import android.os.Bundle;
+import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
 
 import androidx.test.filters.MediumTest;
 
 import com.android.bluetooth.TestLooper;
+import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.flags.Flags;
 import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
@@ -124,8 +128,11 @@ public class A2dpStateMachineTest {
     private TestLooper mLooper;
     private A2dpStateMachine mStateMachine;
 
+    @Mock private AdapterService mAdapterService;
+
     @Before
     public void setUp() throws Exception {
+        doReturn(mAdapterService).when(mService).getAdapterService();
         doReturn(true).when(mService).okToConnect(any(), anyBoolean());
 
         doReturn(true).when(mNativeInterface).connectA2dp(any(BluetoothDevice.class));
@@ -378,6 +385,32 @@ public class A2dpStateMachineTest {
                 hasExtra(EXTRA_STATE, STATE_NOT_PLAYING),
                 hasExtra(EXTRA_PREVIOUS_STATE, STATE_PLAYING));
         assertThat(mStateMachine.isPlaying()).isFalse();
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_REPORT_LE_APPEARANCE_TO_APPS)
+    public void incomingConnect_whenOkToConnect_isConnected_withLeAppearanceAndCod() {
+        // Arrange properties
+        doReturn(mAdapterService).when(mService).getAdapterService();
+        doReturn(1234).when(mAdapterService).getRemoteLeAppearance(mDevice);
+        doReturn(BluetoothClass.Device.Major.UNCATEGORIZED)
+                .when(mAdapterService)
+                .getRemoteClass(mDevice);
+
+        // Act
+        sendAndDispatchMessage(MESSAGE_CONNECTION_STATE_CHANGED, STATE_CONNECTING);
+        sendAndDispatchMessage(MESSAGE_CONNECTION_STATE_CHANGED, STATE_CONNECTED);
+
+        // Assert
+        verifyIntentSent(
+                hasAction(ACTION_CONNECTION_STATE_CHANGED),
+                hasExtra(BluetoothDevice.EXTRA_DEVICE, mDevice),
+                hasExtra(EXTRA_STATE, STATE_CONNECTED),
+                hasExtra(EXTRA_PREVIOUS_STATE, STATE_CONNECTING),
+                hasExtra(
+                        BluetoothDevice.EXTRA_CLASS,
+                        new BluetoothClass(BluetoothClass.Device.Major.UNCATEGORIZED)),
+                hasExtra(BluetoothDevice.EXTRA_LE_APPEARANCE, 1234));
     }
 
     private void sendAndDispatchMessage(int what, Object obj) {

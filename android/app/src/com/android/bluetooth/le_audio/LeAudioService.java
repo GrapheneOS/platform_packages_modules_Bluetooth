@@ -37,6 +37,7 @@ import static java.util.Objects.requireNonNullElseGet;
 import android.app.ActivityManager;
 import android.app.ActivityManager.RunningAppProcessInfo;
 import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothClass;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothLeAudio;
 import android.bluetooth.BluetoothLeAudioCodecConfig;
@@ -2255,6 +2256,16 @@ public class LeAudioService extends ConnectableProfile {
         intent.putExtra(BluetoothProfile.EXTRA_PREVIOUS_STATE, prevState);
         intent.putExtra(BluetoothProfile.EXTRA_STATE, newState);
         intent.putExtra(BluetoothDevice.EXTRA_DEVICE, device);
+        if (Flags.reportLeAppearanceToApps() && newState == BluetoothProfile.STATE_CONNECTED) {
+            int deviceClass = getAdapterService().getRemoteClass(device);
+            if (deviceClass != 0) {
+                intent.putExtra(BluetoothDevice.EXTRA_CLASS, new BluetoothClass(deviceClass));
+            }
+            int appearance = getAdapterService().getRemoteLeAppearance(device);
+            if (appearance != 0) {
+                intent.putExtra(BluetoothDevice.EXTRA_LE_APPEARANCE, appearance);
+            }
+        }
         intent.addFlags(
                 Intent.FLAG_RECEIVER_REGISTERED_ONLY_BEFORE_BOOT
                         | Intent.FLAG_RECEIVER_INCLUDE_BACKGROUND);
@@ -3438,9 +3449,12 @@ public class LeAudioService extends ConnectableProfile {
         Log.i(
                 TAG,
                 "deactivateUnicastDueToActivatingBroadcast: Direct resume of Auracast Mic"
-                        + " broadcast id: " + broadcastId
-                        + " with active broadcast device: " + mActiveBroadcastAudioDevice
-                        + " and current broadcast device: " + broadcastDevice);
+                        + " broadcast id: "
+                        + broadcastId
+                        + " with active broadcast device: "
+                        + mActiveBroadcastAudioDevice
+                        + " and current broadcast device: "
+                        + broadcastDevice);
         if (!broadcastDevice.equals(mActiveBroadcastAudioDevice)) {
             updateBroadcastActiveDevice(broadcastDevice, mActiveBroadcastAudioDevice, true);
         }

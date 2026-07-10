@@ -1389,6 +1389,19 @@ public class RemoteDevices {
                                 header
                                         + "Remote LE appearance: "
                                         + Integer.toHexString(newAppearance));
+                        if ((Flags.reportLeAppearanceToApps())
+                                && deviceProperties.getBondState() == BluetoothDevice.BOND_BONDED) {
+                            Intent intent =
+                                    new Intent(BluetoothDevice.ACTION_LE_APPEARANCE_CHANGED)
+                                            .putExtra(BluetoothDevice.EXTRA_DEVICE, bdDevice)
+                                            .putExtra(
+                                                    BluetoothDevice.EXTRA_LE_APPEARANCE,
+                                                    newAppearance)
+                                            .addFlags(Intent.
+                                                        FLAG_RECEIVER_REGISTERED_ONLY_BEFORE_BOOT);
+                            mAdapterService.sendBroadcast(
+                                    intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
+                        }
                     }
                     case AbstractionLayer.BT_PROPERTY_UUIDS -> {
                         final ParcelUuid[] newUuids = Util.byteArrayToUuid(val);
@@ -2691,6 +2704,13 @@ public class RemoteDevices {
             if ((discoveryResultType & BluetoothDevice.DEVICE_TYPE_LE) != 0) {
                 ParcelUuid[] uuids = deviceProp.getUuidsFromLeAdvertisingData();
                 intent.putExtra(BluetoothDevice.EXTRA_UUID_LE, uuids);
+            }
+        }
+
+        if (Flags.reportLeAppearanceToApps()) {
+            int appearance = deviceProp.getLeAppearance();
+            if (appearance != 0) {
+                intent.putExtra(BluetoothDevice.EXTRA_LE_APPEARANCE, appearance);
             }
         }
 
