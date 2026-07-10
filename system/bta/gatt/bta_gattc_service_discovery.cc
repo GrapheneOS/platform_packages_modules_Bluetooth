@@ -558,9 +558,6 @@ static void bta_gattc_set_discover_st(tBTA_GATTC_SERV* p_srcb) {
     if (p_clcb->p_srcb != p_srcb) {
       continue;
     }
-    if (com_android_bluetooth_flags_fix_service_discovery_cancel_status()) {
-      p_clcb->status = GATT_SUCCESS;
-    }
 
     if (p_clcb->state == BTA_GATTC_DISCOVER_ST) {
       // Do not reset state if already discovering
@@ -575,10 +572,8 @@ static void bta_gattc_set_discover_st(tBTA_GATTC_SERV* p_srcb) {
   }
 }
 
-/** Process service change in discovery state, mark up the auto update flag and
- * set status to be discovery cancel for current discovery. */
+/** Process service change in discovery state, mark up the auto update flag */
 void bta_gattc_restart_discover(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA /* data */) {
-  p_clcb->status = GATT_CANCEL;
   p_clcb->auto_update = BTA_GATTC_DISC_WAITING;
 }
 
@@ -753,11 +748,6 @@ void bta_gattc_reset_discover_st(tBTA_GATTC_SERV* p_srcb, tGATT_STATUS status) {
     bta_gattc_continue(p_clcb.get());
 
     if (!p_clcb->in_use || !p_clcb->p_rcb || !p_clcb->p_rcb->cback.p_srvc_disc_done_cb) {
-      continue;
-    }
-
-    if (com_android_bluetooth_flags_fix_service_discovery_cancel_status() &&
-        p_clcb->status == GATT_CANCEL) {
       continue;
     }
 
