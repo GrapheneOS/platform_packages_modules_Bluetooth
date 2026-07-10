@@ -85,6 +85,9 @@ public:
   virtual void OnLeSuspendInitiatedDisconnect(uint16_t handle, ErrorCode reason) = 0;
   virtual void SetSystemSuspendState(bool suspended, std::promise<void> promise) = 0;
   virtual Address HACK_GetLeAddress(uint16_t connection_handle) = 0;
+
+  virtual void LeSetDefaultSubrate(uint16_t subrate_min, uint16_t subrate_max, uint16_t max_latency,
+                                   uint16_t cont_num, uint16_t sup_tout) = 0;
 };
 
 }  // namespace hci

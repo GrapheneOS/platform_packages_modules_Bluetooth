@@ -395,6 +395,52 @@ prop {
     prop_name: "persist.bluetooth.core.le.max_local_mps"
 }
 
+# Bluetooth Default Subrate parameters
+prop {
+    api_name: "default_subrate_min"
+    type: Integer
+    default_value: "1"
+    scope: Internal
+    access: Readonly
+    prop_name: "bluetooth.core.le.default_subrate_min"
+}
+
+prop {
+    api_name: "default_subrate_max"
+    type: Integer
+    default_value: "50"
+    scope: Internal
+    access: Readonly
+    prop_name: "bluetooth.core.le.default_subrate_max"
+}
+
+prop {
+    api_name: "default_subrate_max_latency"
+    type: Integer
+    default_value: "9"
+    scope: Internal
+    access: Readonly
+    prop_name: "bluetooth.core.le.default_subrate_max_latency"
+}
+
+prop {
+    api_name: "default_subrate_cont_num"
+    type: Integer
+    default_value: "0"
+    scope: Internal
+    access: Readonly
+    prop_name: "bluetooth.core.le.default_subrate_cont_num"
+}
+
+prop {
+    api_name: "default_subrate_sup_tout"
+    type: Integer
+    default_value: "3200"
+    scope: Internal
+    access: Readonly
+    prop_name: "bluetooth.core.le.default_subrate_sup_tout"
+}
+
 prop {
     api_name: "gap_appearance"
     type: UInt

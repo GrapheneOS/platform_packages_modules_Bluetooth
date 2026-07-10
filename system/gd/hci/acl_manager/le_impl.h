@@ -1546,6 +1546,24 @@ public:
     promise.set_value();
   }
 
+  void set_default_subrate(uint16_t subrate_min, uint16_t subrate_max, uint16_t max_latency,
+                           uint16_t cont_num, uint16_t sup_tout) {
+    auto command = LeSetDefaultSubrateBuilder::Create(subrate_min, subrate_max, max_latency,
+                                                      cont_num, sup_tout);
+    hci_layer_.EnqueueCommand(std::move(command),
+                              handler_->BindOnceOn(this,
+                                                   &le_impl::on_set_default_subrate_complete));
+  }
+
+  void on_set_default_subrate_complete(const CommandCompleteView& view) {
+    auto complete_view = LeSetDefaultSubrateCompleteView::Create(view);
+    log::assert_that(complete_view.IsValid(), "assert failed: complete_view.IsValid()");
+    ErrorCode status = complete_view.GetStatus();
+    if (status != ErrorCode::SUCCESS) {
+      log::error("Set default subrate failed, status: {}", ErrorCodeText(status));
+    }
+  }
+
   HciInterface& hci_layer_;
   Controller& controller_;
   os::Handler* handler_ = nullptr;

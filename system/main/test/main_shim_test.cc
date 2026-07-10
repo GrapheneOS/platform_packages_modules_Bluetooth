@@ -52,6 +52,7 @@
 #include "hci/le_scanning_manager_mock.h"
 #include "include/hardware/ble_scanner.h"
 #include "main/shim/acl.h"
+#include "main/shim/acl_api.h"
 #include "main/shim/acl_interface.h"
 #include "main/shim/ble_scanner_interface_impl.h"
 #include "main/shim/dumpsys.h"
@@ -503,6 +504,16 @@ TEST_F(MainShimTest, Acl_Lifecycle) {
   auto acl = MakeAcl();
   acl.reset();
   acl = MakeAcl();
+}
+
+TEST_F(MainShimTest, LeSetDefaultSubrate) {
+  auto acl = MakeAcl();
+
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              LeSetDefaultSubrate(0x0001, 0x0002, 0x0003, 0x0004, 0x0005))
+          .Times(1);
+
+  acl->LeSetDefaultSubrate(0x0001, 0x0002, 0x0003, 0x0004, 0x0005);
 }
 
 TEST_F(MainShimTest, helpers) {
