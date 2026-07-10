@@ -156,6 +156,7 @@ public class AdvertiseManager {
                         manager.onStopAdvertisingSet(advertiserId);
                     });
             mNativeInterface.stopAdvertisingSet(advertiserId);
+            mAdvertiserMap.removeAppAdvertiseStats(regId);
             return;
         }
 

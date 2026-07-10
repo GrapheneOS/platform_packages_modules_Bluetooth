@@ -38,9 +38,11 @@ import org.mockito.Mock
 import org.mockito.Mockito.any
 import org.mockito.Mockito.anyInt
 import org.mockito.Mockito.eq
+import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.kotlin.doNothing
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
 /** Test cases for [AdvertiseManager]. */
@@ -157,6 +159,50 @@ class AdvertiseManagerTest {
         val periodicData = AdvertiseData.Builder().build()
         advertiseManager.setPeriodicAdvertisingData(advertiserId, periodicData)
         verify(advertiserMap).setPeriodicAdvertisingData(advertiserId, periodicData)
+    }
+
+    @Test
+    fun onAdvertisingSetStarted_withUnknownRegId_removesAppAdvertiseStats() {
+        val unknownRegId = -999
+        val advId = 123
+        advertiseManager.onAdvertisingSetStarted(unknownRegId, advId, 0, 0)
+        verify(advertiserMap).removeAppAdvertiseStats(unknownRegId)
+    }
+
+    @Test
+    fun onAdvertisingSetStarted_withUnknownRegId_stopsAdvertisingSet() {
+        val unknownRegId = -999
+        val advId = 123
+        advertiseManager.onAdvertisingSetStarted(unknownRegId, advId, 0, 0)
+        verify(nativeInterface).stopAdvertisingSet(advId)
+    }
+
+    @Test
+    fun stopAdvertisingSet_beforeRegistrationCompletes_unlinksDeathRecipient() {
+        val localCallback = mock<IAdvertisingSetCallback>()
+        val localBinder = mock<IBinder>()
+        doReturn(localBinder).whenever(localCallback).asBinder()
+        doNothing().whenever(localBinder).linkToDeath(any(), eq(0))
+
+        advertiseManager.startAdvertisingSet(
+            AdvertisingSetParameters.Builder().build(),
+            AdvertiseData.Builder().build(),
+            AdvertiseData.Builder().build(),
+            PeriodicAdvertisingParameters.Builder().build(),
+            AdvertiseData.Builder().build(),
+            10,
+            15,
+            null,
+            localCallback,
+            source,
+        )
+
+        advertiseManager.stopAdvertisingSet(localCallback)
+
+        verify(localBinder).unlinkToDeath(any(), eq(0))
+        // Verify stopAdvertisingSet is not called from nativeInterface since registration
+        // hasn't completed.
+        verify(nativeInterface, never()).stopAdvertisingSet(anyInt())
     }
 
     private companion object {
