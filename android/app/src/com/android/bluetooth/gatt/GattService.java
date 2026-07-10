@@ -48,12 +48,14 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothGatt;
 import android.bluetooth.BluetoothGattCharacteristic;
 import android.bluetooth.BluetoothGattConnectionSettings;
+import android.bluetooth.BluetoothGattDatabase;
 import android.bluetooth.BluetoothGattDescriptor;
 import android.bluetooth.BluetoothGattService;
 import android.bluetooth.BluetoothProfile;
 import android.bluetooth.BluetoothProtoEnums;
 import android.bluetooth.BluetoothStatusCodes;
 import android.bluetooth.IBluetoothGattCallback;
+import android.bluetooth.IBluetoothGattDatabaseCallback;
 import android.bluetooth.IBluetoothGattServerCallback;
 import android.bluetooth.ILeConnectionCallback;
 import android.companion.CompanionDeviceManager;
@@ -62,6 +64,7 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.RemoteException;
 import android.provider.Settings;
 import android.sysprop.BluetoothProperties;
 import android.util.Log;
@@ -73,6 +76,7 @@ import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.profile.ProfileService;
 import com.android.bluetooth.util.Text;
+import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.modules.utils.build.SdkLevel;
 
@@ -127,6 +131,22 @@ public class GattService extends ProfileService {
     private final Map<BluetoothDevice, Integer> mCachedPeripheralLatency = new HashMap<>();
 
     private final CompanionDeviceManager mCompanionDeviceManager;
+
+    /** Record data class for GATT database preloading requests */
+    private static final class PreloadRequest {
+        final IBluetoothGattDatabaseCallback mCallback;
+
+        PreloadRequest(IBluetoothGattDatabaseCallback callback) {
+            mCallback = callback;
+        }
+    }
+
+    private final Object mPreloadLock = new Object();
+
+    @GuardedBy("mPreloadLock")
+    @Nullable
+    private PreloadRequest mActivePreloadRequest = null;
+
     private final GattServerManager mServerManager;
     private final GattNativeInterface mNativeInterface;
     private final LeConnectionManager mLeConnectionManager;
@@ -861,6 +881,74 @@ public class GattService extends ProfileService {
                 innerParcel.isAutoMtuEnabled(),
                 pathlossThreshold,
                 rssiThreshold);
+    }
+
+    void preloadGattDatabase(
+            BluetoothGattDatabase db,
+            IBluetoothGattDatabaseCallback callback,
+            AttributionSource source) {
+        int uid = source.getUid();
+        Log.d(TAG, "preloadGattDatabase(): db size=" + db.getElements().size() + ", uid=" + uid);
+
+        synchronized (mPreloadLock) {
+            if (mActivePreloadRequest != null) {
+                Log.e(TAG, "preloadGattDatabase(): preload already in progress globally");
+                try {
+                    callback.onError(BluetoothGatt.GATT_FAILURE);
+                } catch (RemoteException e) {
+                    Log.e(TAG, "Failed to call onError", e);
+                }
+                return;
+            }
+
+            List<GattDbElement> elements;
+            try {
+                elements = GattDbUtils.toNativeElements(db.getElements());
+            } catch (RuntimeException e) {
+                Log.e(TAG, "Failed to map db elements", e);
+                try {
+                    callback.onError(BluetoothGatt.GATT_FAILURE);
+                } catch (RemoteException ex) {
+                    Log.e(TAG, "Failed to call onError", ex);
+                }
+                return;
+            }
+
+            mActivePreloadRequest = new PreloadRequest(callback);
+            mNativeInterface.gattClientPreload(elements);
+        }
+    }
+
+    void onGattDatabasePreloadedFromNative(int status, byte[] hash) {
+        Log.d(TAG, "onGattDatabasePreloadedFromNative(): status=" + status);
+        PreloadRequest request;
+        synchronized (mPreloadLock) {
+            request = mActivePreloadRequest;
+            mActivePreloadRequest = null;
+        }
+
+        if (request != null) {
+            try {
+                if (status == BluetoothGatt.GATT_SUCCESS && hash != null && hash.length == 16) {
+                    // The native stack returns the hash in Little Endian.
+                    // We reverse it to Big Endian to match the Bluetooth Core Specification
+                    // representation.
+                    for (int i = 0; i < 8; i++) {
+                        byte temp = hash[i];
+                        hash[i] = hash[15 - i];
+                        hash[15 - i] = temp;
+                    }
+                    request.mCallback.onGattDatabasePreloaded(hash);
+                } else {
+                    request.mCallback.onError(
+                            status == BluetoothGatt.GATT_SUCCESS
+                                    ? BluetoothGatt.GATT_FAILURE
+                                    : status);
+                }
+            } catch (RemoteException e) {
+                Log.e(TAG, "onGattDatabasePreloadedFromNative: RemoteException", e);
+            }
+        }
     }
 
     void clientDisconnect(

@@ -231,7 +231,7 @@ TEST(GattDatabaseTest, hash_test) {
   builder.AddService(0x0001, 0x0005, Uuid::From16Bit(0x1800), true);
   builder.AddService(0x0006, 0x000D, Uuid::From16Bit(0x1801), true);
   builder.AddService(0x000E, 0x0013, Uuid::From16Bit(0x1808), true);
-  builder.AddService(0x0014, 0xFFFF, Uuid::From16Bit(0x180F), false);
+  builder.AddService(0x0014, 0x0016, Uuid::From16Bit(0x180F), false);
 
   builder.AddCharacteristic(0x0002, 0x0003, Uuid::From16Bit(0x2A00), 0x0A);
   builder.AddCharacteristic(0x0004, 0x0005, Uuid::From16Bit(0x2A01), 0x02);
@@ -501,7 +501,7 @@ TEST(GattDatabaseTest, serialized_hash_test) {
   builder.AddService(0x0001, 0x0005, Uuid::From16Bit(0x1800), true);
   builder.AddService(0x0006, 0x000D, Uuid::From16Bit(0x1801), true);
   builder.AddService(0x000E, 0x0013, Uuid::From16Bit(0x1808), true);
-  builder.AddService(0x0014, 0xFFFF, Uuid::From16Bit(0x180F), false);
+  builder.AddService(0x0014, 0x0016, Uuid::From16Bit(0x180F), false);
 
   builder.AddCharacteristic(0x0002, 0x0003, Uuid::From16Bit(0x2A00), 0x0A);
   builder.AddCharacteristic(0x0004, 0x0005, Uuid::From16Bit(0x2A01), 0x02);

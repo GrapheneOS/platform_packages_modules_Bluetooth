@@ -22,9 +22,11 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattConnectionSettings
+import android.bluetooth.BluetoothGattDatabase
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.IBluetoothGattCallback
+import android.bluetooth.IBluetoothGattDatabaseCallback
 import android.bluetooth.ILeConnectionCallback
 import android.companion.CompanionDeviceManager
 import android.content.AttributionSource
@@ -912,6 +914,155 @@ class GattServiceTest(flags: FlagsWrapper) {
             device,
         )
         assertThat(service.getRestrictedHandles()).doesNotContainKey(CLIENT_CONN_ID)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_PRELOAD_GATT_DATABASE, Flags.FLAG_FIX_PRELOAD_BUGS)
+    fun preloadGattDatabaseHashTest() {
+        val device = getTestDevice("01:02:03:04:05:06")
+
+        // Replicate database from spec: V5.2, Vol 3, Part G, APPENDIX B
+        val db =
+            BluetoothGattDatabase.Builder()
+                // 1. Generic Access Service (0x1800), handles 0x0001-0x0005
+                .addPrimaryService(
+                    UUID.fromString("00001800-0000-1000-8000-00805f9b34fb"),
+                    0x0001,
+                    0x0005,
+                )
+                .addCharacteristic(
+                    UUID.fromString("00002a00-0000-1000-8000-00805f9b34fb"),
+                    0x0002,
+                    0x0003,
+                    0x0A,
+                )
+                .addCharacteristic(
+                    UUID.fromString("00002a01-0000-1000-8000-00805f9b34fb"),
+                    0x0004,
+                    0x0005,
+                    0x02,
+                )
+
+                // 2. Generic Attribute Service (0x1801), handles 0x0006-0x000D
+                .addPrimaryService(
+                    UUID.fromString("00001801-0000-1000-8000-00805f9b34fb"),
+                    0x0006,
+                    0x000D,
+                )
+                .addCharacteristic(
+                    UUID.fromString("00002a05-0000-1000-8000-00805f9b34fb"),
+                    0x0007,
+                    0x0008,
+                    0x20,
+                )
+                .addDescriptor(UUID.fromString("00002902-0000-1000-8000-00805f9b34fb"), 0x0009)
+                .addCharacteristic(
+                    UUID.fromString("00002b29-0000-1000-8000-00805f9b34fb"),
+                    0x000A,
+                    0x000B,
+                    0x0A,
+                )
+                .addCharacteristic(
+                    UUID.fromString("00002b2a-0000-1000-8000-00805f9b34fb"),
+                    0x000C,
+                    0x000D,
+                    0x02,
+                )
+
+                // 3. Link Loss Service (0x1803) - Note: Using 0x1808 (Glucose) as per spec appendix
+                // example
+                .addPrimaryService(
+                    UUID.fromString("00001808-0000-1000-8000-00805f9b34fb"),
+                    0x000E,
+                    0x0013,
+                )
+                .addIncludedService(
+                    UUID.fromString("0000180f-0000-1000-8000-00805f9b34fb"),
+                    0x000F,
+                    0x0014,
+                    0x0016,
+                )
+                .addCharacteristic(
+                    UUID.fromString("00002a18-0000-1000-8000-00805f9b34fb"),
+                    0x0010,
+                    0x0011,
+                    0xA2,
+                )
+                .addDescriptor(UUID.fromString("00002902-0000-1000-8000-00805f9b34fb"), 0x0012)
+                .addDescriptor(UUID.fromString("00002900-0000-1000-8000-00805f9b34fb"), 0x0013)
+
+                // 4. Battery Service (0x180F) - secondary service
+                .addSecondaryService(
+                    UUID.fromString("0000180f-0000-1000-8000-00805f9b34fb"),
+                    0x0014,
+                    0x0016,
+                )
+                .addCharacteristic(
+                    UUID.fromString("00002a19-0000-1000-8000-00805f9b34fb"),
+                    0x0015,
+                    0x0016,
+                    0x02,
+                )
+                .build()
+
+        val callback = mock<IBluetoothGattDatabaseCallback>()
+
+        service.preloadGattDatabase(db, callback, source)
+
+        // Capture elements passed to native
+        val elementsCaptor = argumentCaptor<List<GattDbElement>>()
+        verify(nativeInterface).gattClientPreload(elementsCaptor.capture())
+        // Spec Hash (Big Endian): F1CA2D48ECF58BAC8A8830BBB9FBA990
+        val expectedHash =
+            byteArrayOf(
+                0xF1.toByte(),
+                0xCA.toByte(),
+                0x2D.toByte(),
+                0x48.toByte(),
+                0xEC.toByte(),
+                0xF5.toByte(),
+                0x8B.toByte(),
+                0xAC.toByte(),
+                0x8A.toByte(),
+                0x88.toByte(),
+                0x30.toByte(),
+                0xBB.toByte(),
+                0xB9.toByte(),
+                0xFB.toByte(),
+                0xA9.toByte(),
+                0x90.toByte(),
+            )
+
+        // The native layer returns the hash in Little Endian to Java via the callback
+        // We simulate the native response with the expected spec hash (LE).
+        val expectedHashLe = expectedHash.reversedArray()
+        service.onGattDatabasePreloadedFromNative(0, expectedHashLe)
+
+        verify(callback).onGattDatabasePreloaded(eq(expectedHash))
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_PRELOAD_GATT_DATABASE, Flags.FLAG_FIX_PRELOAD_BUGS)
+    fun preloadGattDatabase_error() {
+        val db = BluetoothGattDatabase.Builder().addPrimaryService(UUID.randomUUID(), 1, 1).build()
+        val callback = mock<IBluetoothGattDatabaseCallback>()
+
+        service.preloadGattDatabase(db, callback, source)
+        service.onGattDatabasePreloadedFromNative(BluetoothGatt.GATT_FAILURE, null)
+
+        verify(callback).onError(eq(BluetoothGatt.GATT_FAILURE))
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_PRELOAD_GATT_DATABASE, Flags.FLAG_FIX_PRELOAD_BUGS)
+    fun preloadGattDatabase_invalidHash_error() {
+        val db = BluetoothGattDatabase.Builder().addPrimaryService(UUID.randomUUID(), 1, 1).build()
+        val callback = mock<IBluetoothGattDatabaseCallback>()
+
+        service.preloadGattDatabase(db, callback, source)
+        service.onGattDatabasePreloadedFromNative(0 /* GATT_SUCCESS */, byteArrayOf(0x01))
+
+        verify(callback).onError(eq(BluetoothGatt.GATT_FAILURE))
     }
 
     companion object {

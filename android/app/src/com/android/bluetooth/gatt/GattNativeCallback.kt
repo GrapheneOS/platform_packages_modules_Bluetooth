@@ -93,6 +93,10 @@ class GattNativeCallback(
         onClientCharacteristicsUnoffloadedFromNative(connId, sessionId, status)
     }
 
+    fun onGattDatabasePreloaded(status: Int, hash: ByteArray?) = post {
+        onGattDatabasePreloadedFromNative(status, hash)
+    }
+
     /* Server callbacks */
 
     fun onServerRegistered(status: Int, serverIf: Int, uuid: UUID) = serverPost {

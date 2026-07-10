@@ -98,7 +98,7 @@ TEST(BtaGattcPreloadTest, PreloadHashTest) {
   add_included_service(db_elements, 0x000F, 0x0014, 0x0016, bluetooth::Uuid::From16Bit(0x180F));
   add_characteristic(db_elements, 0x0010, 0xA2, bluetooth::Uuid::From16Bit(0x2A18));
   add_descriptor(db_elements, 0x0012, bluetooth::Uuid::From16Bit(0x2902));
-  add_descriptor(db_elements, 0x0013, bluetooth::Uuid::From16Bit(0x2900));
+  add_descriptor(db_elements, 0x0013, bluetooth::Uuid::From16Bit(0x2900), 0x0000);
 
   add_characteristic(db_elements, 0x0015, 0x02, bluetooth::Uuid::From16Bit(0x2A19));
 
@@ -107,7 +107,7 @@ TEST(BtaGattcPreloadTest, PreloadHashTest) {
   builder2.AddService(0x0001, 0x0005, bluetooth::Uuid::From16Bit(0x1800), true);
   builder2.AddService(0x0006, 0x000D, bluetooth::Uuid::From16Bit(0x1801), true);
   builder2.AddService(0x000E, 0x0013, bluetooth::Uuid::From16Bit(0x1808), true);
-  builder2.AddService(0x0014, 0xFFFF, bluetooth::Uuid::From16Bit(0x180F), false);
+  builder2.AddService(0x0014, 0x0016, bluetooth::Uuid::From16Bit(0x180F), false);
 
   builder2.AddCharacteristic(0x0002, 0x0003, bluetooth::Uuid::From16Bit(0x2A00), 0x0A);
   builder2.AddCharacteristic(0x0004, 0x0005, bluetooth::Uuid::From16Bit(0x2A01), 0x02);
@@ -123,6 +123,11 @@ TEST(BtaGattcPreloadTest, PreloadHashTest) {
   builder2.AddDescriptor(0x0013, bluetooth::Uuid::From16Bit(0x2900));
 
   builder2.AddCharacteristic(0x0015, 0x0016, bluetooth::Uuid::From16Bit(0x2A19), 0x02);
+
+  // set characteristic extended properties descriptor values
+  std::vector<uint16_t> descriptorValues = {0x0000};
+  builder2.SetValueOfDescriptors(descriptorValues);
+
   gatt::Database db2 = builder2.Build();
 
   // Compare hashes via reconstruction API (bypassing storage)
@@ -137,6 +142,38 @@ TEST(BtaGattcPreloadTest, PreloadHashTest) {
 
   // Convert output hash from little endian to big endian
   std::reverse(hash1.begin(), hash1.end());
+  EXPECT_EQ(hash1, expected_hash);
+}
+
+TEST(BtaGattcPreloadTest, PreloadHashJavaOrderTest) {
+  test::fake::FakeOsi fake_osi;
+  std::vector<btgatt_db_element_t> db_elements;
+
+  add_primary_service(db_elements, 0x0001, 0x0005, bluetooth::Uuid::From16Bit(0x1800));
+  add_characteristic(db_elements, 0x0002, 0x0A, bluetooth::Uuid::From16Bit(0x2A00));
+  add_characteristic(db_elements, 0x0004, 0x02, bluetooth::Uuid::From16Bit(0x2A01));
+
+  add_primary_service(db_elements, 0x0006, 0x000D, bluetooth::Uuid::From16Bit(0x1801));
+  add_characteristic(db_elements, 0x0007, 0x20, bluetooth::Uuid::From16Bit(0x2A05));
+  add_descriptor(db_elements, 0x0009, bluetooth::Uuid::From16Bit(0x2902));
+  add_characteristic(db_elements, 0x000A, 0x0A, bluetooth::Uuid::From16Bit(0x2B29));
+  add_characteristic(db_elements, 0x000C, 0x02, bluetooth::Uuid::From16Bit(0x2B2A));
+
+  add_primary_service(db_elements, 0x000E, 0x0013, bluetooth::Uuid::From16Bit(0x1808));
+  add_included_service(db_elements, 0x000F, 0x0014, 0x0016, bluetooth::Uuid::From16Bit(0x180F));
+  add_characteristic(db_elements, 0x0010, 0xA2, bluetooth::Uuid::From16Bit(0x2A18));
+  add_descriptor(db_elements, 0x0012, bluetooth::Uuid::From16Bit(0x2902));
+  add_descriptor(db_elements, 0x0013, bluetooth::Uuid::From16Bit(0x2900), 0x0000);
+
+  add_secondary_service(db_elements, 0x0014, 0x0016, bluetooth::Uuid::From16Bit(0x180F));
+  add_characteristic(db_elements, 0x0015, 0x02, bluetooth::Uuid::From16Bit(0x2A19));
+
+  gatt::Database reconstructed_db = bta_gattc_reconstruct_gatt_db(db_elements);
+  Octet16 hash1 = reconstructed_db.Hash();
+  std::reverse(hash1.begin(), hash1.end());
+
+  Octet16 expected_hash{0xF1, 0xCA, 0x2D, 0x48, 0xEC, 0xF5, 0x8B, 0xAC,
+                        0x8A, 0x88, 0x30, 0xBB, 0xB9, 0xFB, 0xA9, 0x90};
   EXPECT_EQ(hash1, expected_hash);
 }
 

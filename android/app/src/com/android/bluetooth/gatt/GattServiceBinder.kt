@@ -36,6 +36,7 @@ import android.bluetooth.ILeConnectionCallback
 import android.content.AttributionSource
 import android.os.Build
 import android.os.ParcelUuid
+import android.os.RemoteException
 import android.util.Log
 import com.android.bluetooth.PermissionUtil.callerHasPrivileged
 import com.android.bluetooth.PermissionUtil.callerIsSystemOrActiveOrManagedUser
@@ -112,9 +113,26 @@ class GattServiceBinder(internal var gattService: GattService?) :
         source: AttributionSource,
     ) {
         if (!Flags.preloadGattDatabase()) {
-            throw UnsupportedOperationException("preloadGattDatabase flag is not enabled")
+            throw UnsupportedOperationException("GATT database preloading is not enabled")
         }
-        gattEnforceConnectAndPrivileged(source)
+        val gatt = gattEnforceConnectAndPrivileged(source)
+        if (!Flags.fixPreloadBugs()) {
+            try {
+                callback.onError(BluetoothGatt.GATT_FAILURE)
+            } catch (e: RemoteException) {
+                Log.e(TAG, "Failed to call onError", e)
+            }
+            return
+        }
+        if (gatt == null) {
+            try {
+                callback.onError(BluetoothGatt.GATT_FAILURE)
+            } catch (e: RemoteException) {
+                Log.e(TAG, "Failed to call onError", e)
+            }
+            return
+        }
+        gatt.preloadGattDatabase(db, callback, source)
     }
 
     override fun setPreferredPhy(

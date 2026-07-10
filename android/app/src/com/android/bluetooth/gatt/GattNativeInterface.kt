@@ -186,6 +186,8 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
 
     private external fun gattServerUnoffloadCharacteristicsNative(connId: Int, sessionId: Int)
 
+    private external fun gattClientPreloadNative(elements: List<GattDbElement>)
+
     /** Initialize the native interface and native components */
     fun init() = initializeNative()
 
@@ -495,4 +497,7 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
 
     fun subrateModeRequest(appId: Int, device: BluetoothDevice, subrateMode: Int) =
         subrateModeRequestNative(appId, device.address, subrateMode)
+
+    /** Preload GATT database */
+    fun gattClientPreload(elements: List<GattDbElement>) = gattClientPreloadNative(elements)
 }

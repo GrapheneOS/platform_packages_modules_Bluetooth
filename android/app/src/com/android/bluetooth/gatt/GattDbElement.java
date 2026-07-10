@@ -49,6 +49,10 @@ public class GattDbElement {
      * the characteristic.
      */
     public int properties;
+
+    /** The descriptor extended properties. */
+    public int extendedProperties;
+
     public int permissions;
 
     public static GattDbElement createPrimaryService(UUID uuid) {
