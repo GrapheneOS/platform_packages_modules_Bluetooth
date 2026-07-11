@@ -557,6 +557,7 @@ package android.bluetooth {
     method @Nullable @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public android.bluetooth.EncryptionStatus getEncryptionStatus(int);
     method @NonNull @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public android.bluetooth.BluetoothDevice.BluetoothAddress getIdentityAddressWithType();
     method @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public int getKeyMissingCount();
+    method @FlaggedApi("com.android.bluetooth.flags.report_le_appearance_to_apps") @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public int getLeAppearance();
     method @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public String getName();
     method @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public int getType();
     method @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public android.os.ParcelUuid[] getUuids();
@@ -574,6 +575,7 @@ package android.bluetooth {
     field @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public static final String ACTION_ENCRYPTION_CHANGE = "android.bluetooth.device.action.ENCRYPTION_CHANGE";
     field @RequiresPermission(android.Manifest.permission.BLUETOOTH_SCAN) public static final String ACTION_FOUND = "android.bluetooth.device.action.FOUND";
     field @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}, conditional=true) public static final String ACTION_KEY_MISSING = "android.bluetooth.device.action.KEY_MISSING";
+    field @FlaggedApi("com.android.bluetooth.flags.report_le_appearance_to_apps") @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public static final String ACTION_LE_APPEARANCE_CHANGED = "android.bluetooth.device.action.LE_APPEARANCE_CHANGED";
     field @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public static final String ACTION_NAME_CHANGED = "android.bluetooth.device.action.NAME_CHANGED";
     field @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public static final String ACTION_PAIRING_REQUEST = "android.bluetooth.device.action.PAIRING_REQUEST";
     field @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public static final String ACTION_UUID = "android.bluetooth.device.action.UUID";
@@ -609,6 +611,7 @@ package android.bluetooth {
     field public static final String EXTRA_ENCRYPTION_STATUS = "android.bluetooth.device.extra.ENCRYPTION_STATUS";
     field public static final String EXTRA_IS_COORDINATED_SET_MEMBER = "android.bluetooth.extra.IS_COORDINATED_SET_MEMBER";
     field public static final String EXTRA_KEY_SIZE = "android.bluetooth.device.extra.KEY_SIZE";
+    field @FlaggedApi("com.android.bluetooth.flags.report_le_appearance_to_apps") public static final String EXTRA_LE_APPEARANCE = "android.bluetooth.device.extra.LE_APPEARANCE";
     field public static final String EXTRA_NAME = "android.bluetooth.device.extra.NAME";
     field @FlaggedApi("com.android.bluetooth.flags.provide_pairing_algo") public static final String EXTRA_PAIRING_ALGORITHM = "android.bluetooth.device.extra.PAIRING_ALGORITHM";
     field public static final String EXTRA_PAIRING_CONTEXT = "android.bluetooth.device.extra.PAIRING_CONTEXT";
@@ -619,6 +622,7 @@ package android.bluetooth {
     field public static final String EXTRA_TRANSPORT = "android.bluetooth.device.extra.TRANSPORT";
     field public static final String EXTRA_UUID = "android.bluetooth.device.extra.UUID";
     field public static final String EXTRA_UUID_LE = "android.bluetooth.device.extra.UUID_LE";
+    field @FlaggedApi("com.android.bluetooth.flags.report_le_appearance_to_apps") public static final int LE_APPEARANCE_UNKNOWN = 0; // 0x0
     field @FlaggedApi("com.android.bluetooth.flags.provide_pairing_algo") public static final int PAIRING_ALGORITHM_BREDR_LEGACY = 1; // 0x1
     field @FlaggedApi("com.android.bluetooth.flags.provide_pairing_algo") public static final int PAIRING_ALGORITHM_BREDR_SSP = 2; // 0x2
     field @FlaggedApi("com.android.bluetooth.flags.provide_pairing_algo") public static final int PAIRING_ALGORITHM_LE_LEGACY = 0; // 0x0

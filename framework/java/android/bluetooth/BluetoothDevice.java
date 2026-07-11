@@ -142,9 +142,10 @@ public final class BluetoothDevice implements Parcelable, Attributable {
      *   <li>If {@link #EXTRA_DISCOVERY_RESULT_TYPE} is {@link #DEVICE_TYPE_CLASSIC}, it can contain
      *       {@link #EXTRA_UUID} for BR/EDR UUIDs.
      *   <li>If {@link #EXTRA_DISCOVERY_RESULT_TYPE} is {@link #DEVICE_TYPE_LE}, it can contain
-     *       {@link #EXTRA_UUID_LE} for LE UUIDs.
+     *       {@link #EXTRA_UUID_LE} for LE UUIDs and {@link #EXTRA_LE_APPEARANCE} for LE appearance.
      *   <li>If {@link #EXTRA_DISCOVERY_RESULT_TYPE} is {@link #DEVICE_TYPE_DUAL}, it can contain
-     *       {@link #EXTRA_UUID} for BR/EDR UUIDs and {@link #EXTRA_UUID_LE} for LE UUIDs.
+     *       {@link #EXTRA_UUID} for BR/EDR UUIDs, {@link #EXTRA_UUID_LE} for LE UUIDs and {@link
+     *       #EXTRA_LE_APPEARANCE} for LE appearance.
      * </ul>
      *
      * <p>{@link #EXTRA_UUID} includes BR/EDR UUIDs in the extended inquiry response (EIR). A {@code
@@ -158,6 +159,11 @@ public final class BluetoothDevice implements Parcelable, Attributable {
      * #EXTRA_UUID_LE} indicates the AD does not include Service UUID or Service DATA. An empty
      * {@link #EXTRA_UUID} indicates AD includes Service UUID and/or Service DATA, but the list is
      * empty.
+     *
+     * <p>{@link #EXTRA_LE_APPEARANCE} includes the LE Appearance value in the BLE advertising data
+     * (AD). Specifically, it includes the appearance data type, as defined by Bluetooth Core
+     * Specification Supplement (CSS). An {@link #LE_APPEARANCE_UNKNOWN} or absent {@link
+     * #EXTRA_LE_APPEARANCE} indicates the AD does not include appearance data.
      */
     // TODO: Change API to not broadcast RSSI if not available (incoming connection)
     // TODO: Remove the discovery result / UUID part in the Javadoc if the flag is not enabled.
@@ -167,6 +173,21 @@ public final class BluetoothDevice implements Parcelable, Attributable {
     @RequiresPermission(BLUETOOTH_SCAN)
     @SdkConstant(SdkConstantType.BROADCAST_INTENT_ACTION)
     public static final String ACTION_FOUND = "android.bluetooth.device.action.FOUND";
+
+    /**
+     * This intent will be broadcasted for bonded devices after LE connection is established, if the
+     * LE Appearance value was not known already or changed.
+     *
+     * <p>Always contains the extra fields {@link #EXTRA_DEVICE} and {@link #EXTRA_LE_APPEARANCE}.
+     */
+    @SuppressLint("ActionValue")
+    @RequiresBluetoothConnectPermission
+    @RequiresPermission(BLUETOOTH_CONNECT)
+    @SdkConstant(SdkConstantType.BROADCAST_INTENT_ACTION)
+    @BroadcastBehavior(protectedBroadcast = true)
+    @FlaggedApi(Flags.FLAG_REPORT_LE_APPEARANCE_TO_APPS)
+    public static final String ACTION_LE_APPEARANCE_CHANGED =
+            "android.bluetooth.device.action.LE_APPEARANCE_CHANGED";
 
     /**
      * Broadcast Action: Bluetooth class of a remote device has changed.
@@ -427,6 +448,19 @@ public final class BluetoothDevice implements Parcelable, Attributable {
      * #ACTION_CLASS_CHANGED} intents.
      */
     public static final String EXTRA_CLASS = "android.bluetooth.device.extra.CLASS";
+
+    /**
+     * Used as an integer extra field in {@link #ACTION_FOUND}, {@link
+     * #ACTION_LE_APPEARANCE_CHANGED} intents, and in {@code ACTION_*_CONNECTION_STATE_CHANGED}
+     * intents for audio related profiles. Contains the LE Appearance of the device.
+     */
+    @SuppressLint("ActionValue")
+    @FlaggedApi(Flags.FLAG_REPORT_LE_APPEARANCE_TO_APPS)
+    public static final String EXTRA_LE_APPEARANCE = "android.bluetooth.device.extra.LE_APPEARANCE";
+
+    /** Value indicating that the LE Appearance of the device is unknown. */
+    @FlaggedApi(Flags.FLAG_REPORT_LE_APPEARANCE_TO_APPS)
+    public static final int LE_APPEARANCE_UNKNOWN = 0;
 
     /**
      * Used as an int extra field in {@link #ACTION_BOND_STATE_CHANGED} intents. Contains the bond
@@ -1842,6 +1876,40 @@ public final class BluetoothDevice implements Parcelable, Attributable {
     private @Nullable String trimAlias(@Nullable String alias) {
         if (alias == null) return getName();
         return trim(alias);
+    }
+
+    /**
+     * Get the Bluetooth LE Appearance of the remote device.
+     *
+     * <p>The LE Appearance values are defined by the Bluetooth SIG and provide a visual
+     * representation of the device type. For a complete list of valid LE Appearance values, refer
+     * to the <a
+     * href="https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Assigned_Numbers/out/en/Assigned_Numbers.pdf">Bluetooth
+     * Assigned Numbers</a> document.
+     *
+     * <p>This value is returned from the local cache and can be retrieved even when the device is
+     * disconnected. The value represents a static physical characteristic and typically stays
+     * constant throughout the lifetime of a device.
+     *
+     * <p>The cache is populated either by extracting Appearance AD type from LE advertisements
+     * during device discovery prior to pairing, or by performing a GATT read on the GAP service's
+     * Appearance characteristic on first LE connection.
+     *
+     * <p>According to the Bluetooth SIG GAP specifications, the Appearance characteristic does not
+     * support GATT notifications/indications. The changes to a device's appearance are only
+     * broadcasted for bonded devices using the {@link #ACTION_LE_APPEARANCE_CHANGED} intent
+     * containing the new {@link #EXTRA_LE_APPEARANCE} value.
+     *
+     * @return the LE Appearance value, or {@link #LE_APPEARANCE_UNKNOWN} if the appearance is
+     *     unknown or not yet available.
+     */
+    @RequiresLegacyBluetoothPermission
+    @RequiresBluetoothConnectPermission
+    @RequiresPermission(BLUETOOTH_CONNECT)
+    @FlaggedApi(Flags.FLAG_REPORT_LE_APPEARANCE_TO_APPS)
+    public int getLeAppearance() {
+        return callServiceIfEnabled(
+                s -> s.getRemoteLeAppearance(this, mAttributionSource), LE_APPEARANCE_UNKNOWN);
     }
 
     @Hide

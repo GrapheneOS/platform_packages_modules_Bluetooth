@@ -480,7 +480,7 @@ void bta_av_sink_data_cback(uint8_t handle, BT_HDR* p_pkt, uint32_t /*time_stamp
   /* Get SCB and correct sep type */
   for (index = 0; index < BTA_AV_NUM_STRS; index++) {
     p_scb = bta_av_cb.p_scb[index];
-    if ((p_scb->avdt_handle == handle) && (p_scb->seps[p_scb->sep_idx].tsep == AVDT_TSEP_SNK)) {
+    if ((p_scb->avdt_handle == handle) && (p_scb->LocalTsep() == AVDT_TSEP_SNK)) {
       break;
     }
   }
@@ -691,9 +691,9 @@ void bta_av_role_res(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
                                 .sep = AVDT_TSEP_INVALID,
                         },
         };
-        if (p_scb->seps[p_scb->sep_idx].tsep == AVDT_TSEP_SRC) {
+        if (p_scb->LocalTsep() == AVDT_TSEP_SRC) {
           bta_av_data.open.sep = AVDT_TSEP_SNK;
-        } else if (p_scb->seps[p_scb->sep_idx].tsep == AVDT_TSEP_SNK) {
+        } else if (p_scb->LocalTsep() == AVDT_TSEP_SNK) {
           bta_av_data.open.sep = AVDT_TSEP_SRC;
         }
         (*bta_av_cb.p_cback)(tBTA_AV_EVT::OPEN, &bta_av_data);
@@ -1249,10 +1249,10 @@ void bta_av_str_opened(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
         }
       }
     }
-    if (p_scb->seps[p_scb->sep_idx].tsep == AVDT_TSEP_SRC) {
+    if (p_scb->LocalTsep() == AVDT_TSEP_SRC) {
       open.starting = false;
       open.sep = AVDT_TSEP_SNK;
-    } else if (p_scb->seps[p_scb->sep_idx].tsep == AVDT_TSEP_SNK) {
+    } else if (p_scb->LocalTsep() == AVDT_TSEP_SNK) {
       open.starting = bta_av_chk_start(p_scb);
       open.sep = AVDT_TSEP_SRC;
     }
@@ -1690,9 +1690,9 @@ void bta_av_open_failed(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
     /* set the state back to initial state */
     bta_av_set_scb_sst_init(p_scb);
 
-    if (p_scb->seps[p_scb->sep_idx].tsep == AVDT_TSEP_SRC) {
+    if (p_scb->LocalTsep() == AVDT_TSEP_SRC) {
       bta_av_data.open.sep = AVDT_TSEP_SNK;
-    } else if (p_scb->seps[p_scb->sep_idx].tsep == AVDT_TSEP_SNK) {
+    } else if (p_scb->LocalTsep() == AVDT_TSEP_SNK) {
       bta_av_data.open.sep = AVDT_TSEP_SRC;
     }
 
@@ -2139,6 +2139,11 @@ void bta_av_data_path(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* /* p_data */) {
     return;
   }
 
+  // A2DP Sink streams should not process source data path.
+  if (p_scb->LocalTsep() != AVDT_TSEP_SRC) {
+    return;
+  }
+
   if (p_scb->cong) {
     return;
   }
@@ -2263,7 +2268,7 @@ void bta_av_start_ok(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
   uint8_t new_role = p_scb->role;
   BT_HDR_RIGID hdr;
   tHCI_ROLE cur_role;
-  uint8_t local_tsep = p_scb->seps[p_scb->sep_idx].tsep;
+  uint8_t local_tsep = p_scb->LocalTsep();
 
   log::info("peer {} bta_handle:0x{:x} wait:0x{:x} role:0x{:x} local_tsep:{}", p_scb->PeerAddress(),
             p_scb->hndl, p_scb->wait, p_scb->role, local_tsep);
@@ -2494,9 +2499,9 @@ void bta_av_str_closed(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
     data.open.chnl = p_scb->chnl;
     data.open.hndl = p_scb->hndl;
 
-    if (p_scb->seps[p_scb->sep_idx].tsep == AVDT_TSEP_SRC) {
+    if (p_scb->LocalTsep() == AVDT_TSEP_SRC) {
       data.open.sep = AVDT_TSEP_SNK;
-    } else if (p_scb->seps[p_scb->sep_idx].tsep == AVDT_TSEP_SNK) {
+    } else if (p_scb->LocalTsep() == AVDT_TSEP_SNK) {
       data.open.sep = AVDT_TSEP_SRC;
     }
 
@@ -2990,7 +2995,7 @@ void bta_av_open_rc(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
       if (btif_av_both_enable()) {
         log::debug("Both a2dp source and sink profiles are enabled");
         /* if peer is sink, it should run avrcp */
-        if ((p_scb->seps[p_scb->sep_idx].tsep == AVDT_TSEP_SRC) && is_avrcp_target_enabled()) {
+        if ((p_scb->LocalTsep() == AVDT_TSEP_SRC) && is_avrcp_target_enabled()) {
           if (bluetooth::avrcp::AvrcpService::Get() != nullptr) {
             bluetooth::avrcp::AvrcpService::Get()->ConnectDevice(p_scb->PeerAddress());
             log::info("Local a2dp source connecting as avrcp target to peer:{}",

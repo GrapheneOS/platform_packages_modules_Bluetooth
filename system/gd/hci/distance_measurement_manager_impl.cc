@@ -1137,11 +1137,17 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
                 ChannelSoundingStopReason::REASON_PROCEDURE_ENABLE_COMMAND_STATUS_ERROR);
       } else {
         req_it->second.procedure_schedule_guard_alarm->Cancel();
-        log::info("schedule next procedure enable after {} ms", req_it->second.interval_ms);
+        log::info(
+                "Recreating config due to procedure enable failure. Schedule next setup after "
+                "{} ms, "
+                "retry counter {}",
+                req_it->second.interval_ms, req_it->second.retry_counter_for_cs_enable);
+        req_it->second.setup_complete = false;
+        req_it->second.used_config_id = kInvalidConfigId;
         req_it->second.procedure_schedule_guard_alarm->Schedule(
-                common::Bind(&impl::send_le_cs_procedure_enable, common::Unretained(this),
-                             connection_handle, Enable::ENABLED),
-                std::chrono::milliseconds(cs_requester_trackers_[connection_handle].interval_ms));
+                common::Bind(&impl::send_le_cs_read_remote_supported_capabilities,
+                             common::Unretained(this), connection_handle),
+                std::chrono::milliseconds(req_it->second.interval_ms));
       }
     }
   }
@@ -1735,10 +1741,16 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
                     ChannelSoundingStopReason::REASON_PROCEDURE_ENABLE_COMPLETE_FAILED);
           } else {
             req_it->second.procedure_schedule_guard_alarm->Cancel();
-            log::info("schedule next procedure enable after {} ms", req_it->second.interval_ms);
+            log::info(
+                    "Recreating config due to procedure enable failure. Schedule next setup after "
+                    "{} ms, "
+                    "retry counter {}",
+                    req_it->second.interval_ms, req_it->second.retry_counter_for_cs_enable);
+            req_it->second.setup_complete = false;
+            req_it->second.used_config_id = kInvalidConfigId;
             req_it->second.procedure_schedule_guard_alarm->Schedule(
-                    common::Bind(&impl::send_le_cs_procedure_enable, common::Unretained(this),
-                                 connection_handle, Enable::ENABLED),
+                    common::Bind(&impl::send_le_cs_read_remote_supported_capabilities,
+                                 common::Unretained(this), connection_handle),
                     std::chrono::milliseconds(req_it->second.interval_ms));
           }
         }

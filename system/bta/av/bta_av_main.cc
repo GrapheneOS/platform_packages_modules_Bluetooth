@@ -740,7 +740,9 @@ static void bta_av_ci_data(tBTA_AV_DATA* p_data) {
   for (i = 0; i < BTA_AV_NUM_STRS; i++) {
     p_scb = bta_av_cb.p_scb[i];
 
-    if (p_scb && p_scb->chnl == chnl) {
+    // Only send SRC_DATA_READY to started Source streams. Sink streams
+    // should not attempt to transmit source data.
+    if (p_scb && p_scb->chnl == chnl && p_scb->started && p_scb->LocalTsep() == AVDT_TSEP_SRC) {
       bta_av_ssm_execute(p_scb, BTA_AV_SRC_DATA_READY_EVT, p_data);
     }
   }
@@ -1027,6 +1029,10 @@ void bta_av_dup_audio_buf(tBTA_AV_SCB* p_scb, BT_HDR* p_buf) {
     }
     if ((p_scbi == NULL) || !p_scbi->co_started) {
       continue; /* Ignore if SCB is not used or started */
+    }
+    // Do not duplicate A2DP Source audio data to A2DP Sink streams.
+    if (p_scbi->LocalTsep() != AVDT_TSEP_SRC) {
+      continue;
     }
     if (!(bta_av_cb.conn_audio & BTA_AV_HNDL_TO_MSK(i))) {
       continue; /* Audio is not connected */

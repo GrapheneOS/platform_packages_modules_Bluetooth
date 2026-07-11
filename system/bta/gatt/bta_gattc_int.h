@@ -178,6 +178,7 @@ typedef struct {
   tCONN_ID discovery_conn_id;        /* conn_id used for service discovery */
   tBT_TRANSPORT discovery_transport; /* transport used for service discovery */
   uint8_t request_during_discovery;  /* request during discover state */
+  uint8_t auto_update;               /* auto update is waiting */
 } tBTA_GATTC_SERV;
 
 #ifndef BTA_GATTC_NOTIF_REG_MAX
@@ -219,7 +220,6 @@ typedef struct {
 #define BTA_GATTC_DISC_WAITING 0x01
 #define BTA_GATTC_REQ_WAITING 0x10
 
-  uint8_t auto_update; /* auto update is waiting */
   bool in_use;
   tBTA_GATTC_STATE state;
   tGATT_STATUS status;
@@ -373,6 +373,7 @@ const gatt::Descriptor* bta_gattc_get_descriptor(tCONN_ID conn_id, uint16_t hand
 const gatt::Characteristic* bta_gattc_get_owning_characteristic(tCONN_ID conn_id, uint16_t handle);
 void bta_gattc_get_gatt_db(tCONN_ID conn_id, uint16_t start_handle, uint16_t end_handle,
                            btgatt_db_element_t** db, int* count);
+tGATT_STATUS bta_gattc_preload_gatt_db(const std::vector<btgatt_db_element_t>& db, Octet16* p_hash);
 void bta_gattc_init_cache(tBTA_GATTC_SERV* p_srvc_cb);
 void bta_gattc_link_cache_for_bonded_device(const RawAddress& bd_addr);
 
@@ -392,6 +393,7 @@ bool bta_gattc_conn_dealloc(const RawAddress& remote_bda);
 gatt::Database bta_gattc_hash_load(const Octet16& hash);
 bool bta_gattc_hash_write(const Octet16& hash, const gatt::Database& database);
 gatt::Database bta_gattc_cache_load(const RawAddress& server_bda);
+gatt::Database bta_gattc_reconstruct_gatt_db(const std::vector<btgatt_db_element_t>& db);
 void bta_gattc_cache_write(const RawAddress& server_bda, const gatt::Database& database);
 void bta_gattc_cache_link(const RawAddress& server_bda, const Octet16& hash);
 void bta_gattc_cache_reset(const RawAddress& server_bda);

@@ -471,6 +471,7 @@ class PeripheralPolicyManager(
                         CONTEXT_TYPE_NOTIFICATIONS,
                         CONTEXT_TYPE_ALERTS,
                         CONTEXT_TYPE_EMERGENCY_ALARM,
+                        CONTEXT_TYPE_UNSPECIFIED,
                     ),
                 BluetoothLeAudioPeripheral.STREAM_TYPE_GAME to listOf(CONTEXT_TYPE_GAME),
                 BluetoothLeAudioPeripheral.STREAM_TYPE_VOICE_ASSISTANT to

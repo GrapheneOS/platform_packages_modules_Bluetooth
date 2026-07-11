@@ -16,17 +16,24 @@
 
 package com.android.bluetooth.hearingaid
 
+import android.bluetooth.BluetoothClass
+import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothHearingAid.ACTION_CONNECTION_STATE_CHANGED
+import android.bluetooth.BluetoothProfile.EXTRA_PREVIOUS_STATE
 import android.bluetooth.BluetoothProfile.EXTRA_STATE
 import android.bluetooth.BluetoothProfile.STATE_CONNECTED
 import android.bluetooth.BluetoothProfile.STATE_CONNECTING
 import android.bluetooth.BluetoothProfile.STATE_DISCONNECTED
 import android.content.Intent
 import android.os.Bundle
+import android.platform.test.annotations.EnableFlags
+import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.TestLooper
+import com.android.bluetooth.btservice.AdapterService
+import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.getTestDevice
 import com.android.bluetooth.hearingaid.HearingAidStateMachine.MESSAGE_CONNECTION_STATE_CHANGED
 import com.android.tests.bluetooth.BluetoothTestRunner
@@ -54,6 +61,7 @@ import org.mockito.kotlin.whenever
 @RunWith(BluetoothTestRunner::class)
 class HearingAidStateMachineTest {
     @get:Rule val mockitoRule = MockitoRule()
+    @get:Rule val setFlagsRule = SetFlagsRule()
 
     @Mock private lateinit var service: HearingAidService
     @Mock private lateinit var nativeInterface: HearingAidNativeInterface
@@ -64,11 +72,14 @@ class HearingAidStateMachineTest {
     private lateinit var inOrder: InOrder
     private lateinit var looper: TestLooper
 
+    @Mock private lateinit var adapterService: AdapterService
+
     @Before
     fun setUp() {
         inOrder = inOrder(service)
         looper = TestLooper()
 
+        doReturn(adapterService).whenever(service).adapterService
         doReturn(true).whenever(service).okToConnect(any())
         doReturn(true).whenever(service).isConnectedPeerDevices(device)
         doReturn(true).whenever(nativeInterface).connectHearingAid(any())
@@ -180,6 +191,42 @@ class HearingAidStateMachineTest {
             hasAction(ACTION_CONNECTION_STATE_CHANGED),
             hasExtra(EXTRA_STATE, STATE_DISCONNECTED),
         )
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_REPORT_LE_APPEARANCE_TO_APPS)
+    fun incomingConnect_whenOkToConnect_isConnected_withLeAppearanceAndCod() {
+        doReturn(1234).whenever(adapterService).getRemoteLeAppearance(device)
+        doReturn(BluetoothClass.Device.Major.UNCATEGORIZED)
+            .whenever(adapterService)
+            .getRemoteClass(device)
+
+        stateMachine.sendMessage(MESSAGE_CONNECTION_STATE_CHANGED, STATE_CONNECTING)
+        looper.dispatchAll()
+
+        verifyIntentSent(
+            hasAction(ACTION_CONNECTION_STATE_CHANGED),
+            hasExtra(EXTRA_STATE, STATE_CONNECTING),
+        )
+        assertThat(stateMachine.currentState)
+            .isInstanceOf(HearingAidStateMachine.Connecting::class.java)
+
+        stateMachine.sendMessage(MESSAGE_CONNECTION_STATE_CHANGED, STATE_CONNECTED)
+        looper.dispatchAll()
+
+        verifyIntentSent(
+            hasAction(ACTION_CONNECTION_STATE_CHANGED),
+            hasExtra(BluetoothDevice.EXTRA_DEVICE, device),
+            hasExtra(EXTRA_STATE, STATE_CONNECTED),
+            hasExtra(EXTRA_PREVIOUS_STATE, STATE_CONNECTING),
+            hasExtra(
+                BluetoothDevice.EXTRA_CLASS,
+                BluetoothClass(BluetoothClass.Device.Major.UNCATEGORIZED),
+            ),
+            hasExtra(BluetoothDevice.EXTRA_LE_APPEARANCE, 1234),
+        )
+        assertThat(stateMachine.currentState)
+            .isInstanceOf(HearingAidStateMachine.Connected::class.java)
     }
 
     private fun sendAndDispatchMessage(what: Int, obj: Any?) {

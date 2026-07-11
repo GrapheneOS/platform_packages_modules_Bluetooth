@@ -37,7 +37,6 @@
 #include "btm_security.h"
 #include "hci/controller.h"
 #include "main/shim/entry.h"
-#include "main/shim/shim.h"
 #include "stack/btm/btm_int_types.h"
 #include "stack/btm/btm_sec.h"
 #include "stack/btm/internal/btm_api.h"

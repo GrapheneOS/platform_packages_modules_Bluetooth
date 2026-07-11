@@ -26,7 +26,6 @@
 #include "hci/msft.h"
 #include "hci/remote_name_request.h"
 #include "lpp/lpp_offload_manager.h"
-#include "main/shim/shim.h"
 #include "main/shim/stack.h"
 #include "os/handler.h"
 

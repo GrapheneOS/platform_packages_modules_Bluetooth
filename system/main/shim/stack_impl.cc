@@ -35,6 +35,8 @@
 #include "main/shim/le_advertising_manager.h"
 #include "main/shim/le_scanning_manager.h"
 #include "os/wakelock_manager.h"
+#include "stack/include/btu_hcif.h"
+#include "stack/include/main_thread.h"
 
 using ::bluetooth::os::WakelockManager;
 
@@ -111,7 +113,6 @@ void StackImpl::Stop() {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
   bluetooth::shim::hci_on_shutting_down();
 
-  // Make sure gd acl flag is enabled and we started it up
   modules_->acl_->FinalShutdown();
   delete modules_->acl_;
   modules_->acl_ = nullptr;
@@ -136,6 +137,22 @@ void StackImpl::Stop() {
 
   log::info("Successfully shut down Gd stack");
 }
+
+static void post_to_main(BT_HDR* p_msg) {
+  if (!do_in_main_thread(base::Bind(&btu_hci_msg_process, p_msg))) {
+    bluetooth::log::error("do_in_main_thread failed");
+  }
+}
+
+void Stack::init() {
+  const hci_t* hci = bluetooth::shim::hci_layer_get_interface();
+  bluetooth::log::assert_that(hci, "could not get hci layer interface.");
+
+  hci->set_data_cb(base::Bind(&post_to_main));
+  GetInstance()->StartEverything();
+}
+
+void Stack::cleanup() { GetInstance()->Stop(); }
 
 bool StackImpl::IsRunning() {
   std::lock_guard<std::recursive_mutex> lock(mutex_);

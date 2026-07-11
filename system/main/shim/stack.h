@@ -45,6 +45,8 @@ class Acl;
 class Stack {
 public:
   static Stack* GetInstance();
+  static void init();
+  static void cleanup();
 
   virtual ~Stack() = default;
 

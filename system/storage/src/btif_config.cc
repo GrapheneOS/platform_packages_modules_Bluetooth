@@ -37,7 +37,7 @@
 #include <unordered_map>
 
 #include "common/address_obfuscator.h"
-#include "main/shim/shim.h"
+#include "main/shim/entry.h"
 #include "shim_config.h"
 
 #define TEMPORARY_SECTION_CAPACITY 10000

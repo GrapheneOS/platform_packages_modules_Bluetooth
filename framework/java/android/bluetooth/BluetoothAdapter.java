@@ -5528,6 +5528,7 @@ public final class BluetoothAdapter {
      * @param executor the {@link Executor} to run the callback on
      * @param callback the {@link AdapterSuspendCallback} to register
      * @return True if the callback was new and registered successfully, false otherwise.
+     * @throws UnsupportedOperationException if AdapterSuspend is not supported on this device
      */
     @SystemApi(client = SystemApi.Client.MODULE_LIBRARIES)
     @FlaggedApi(Flags.FLAG_POWERED_OFF_FINDING_CALLBACKS)
@@ -5543,8 +5544,7 @@ public final class BluetoothAdapter {
         requireNonNull(executor, "executor cannot be null");
         requireNonNull(callback, "callback cannot be null");
         if (!isAdapterSuspendSupported()) {
-            Log.e(TAG, "AdapterSuspend is not supported.");
-            return false;
+            throw new UnsupportedOperationException("AdapterSuspend is not supported.");
         }
         mServiceLock.readLock().lock();
         try {
@@ -5560,6 +5560,7 @@ public final class BluetoothAdapter {
      *
      * @param callback the {@link AdapterSuspendCallback} to unregister
      * @return True if callback was removed, false otherwise.
+     * @throws UnsupportedOperationException if AdapterSuspend is not supported on this device
      */
     @SystemApi(client = SystemApi.Client.MODULE_LIBRARIES)
     @FlaggedApi(Flags.FLAG_POWERED_OFF_FINDING_CALLBACKS)
@@ -5572,8 +5573,7 @@ public final class BluetoothAdapter {
     public boolean unregisterForAdapterSuspendCallbacks(@NonNull AdapterSuspendCallback callback) {
         requireNonNull(callback, "callback cannot be null");
         if (!isAdapterSuspendSupported()) {
-            Log.e(TAG, "AdapterSuspend is not supported.");
-            return false;
+            throw new UnsupportedOperationException("AdapterSuspend is not supported.");
         }
         mServiceLock.readLock().lock();
         try {
@@ -5581,6 +5581,76 @@ public final class BluetoothAdapter {
             return true;
         } finally {
             mServiceLock.readLock().unlock();
+        }
+    }
+
+    /**
+     * Preloads the GATT database.
+     *
+     * <p>This allows injecting a {@link BluetoothGattDatabase}, enabling the stack to skip service
+     * discovery and improve connection performance for devices with a matching Database Hash, as
+     * defined in the Bluetooth Core Specification.
+     *
+     * @param db The {@link BluetoothGattDatabase} to preload.
+     * @param executor The executor to run the callback on.
+     * @param callback The {@link BluetoothGattDatabaseCallback} to notify when the database is
+     *     preloaded. The callback will provide the 16-byte Database Hash, as defined in the
+     *     Bluetooth Core Specification, of the preloaded database.
+     */
+    @Hide
+    @SystemApi
+    @FlaggedApi(Flags.FLAG_PRELOAD_GATT_DATABASE)
+    @RequiresBluetoothConnectPermission
+    @RequiresPermission(
+            allOf = {
+                android.Manifest.permission.BLUETOOTH_CONNECT,
+                android.Manifest.permission.BLUETOOTH_PRIVILEGED
+            })
+    public void preloadGattDatabase(
+            @NonNull BluetoothGattDatabase db,
+            @NonNull @CallbackExecutor Executor executor,
+            @NonNull BluetoothGattDatabaseCallback callback) {
+        requireNonNull(db);
+        requireNonNull(executor);
+        requireNonNull(callback);
+
+        IBluetoothGatt service = getBluetoothGatt();
+        if (service == null) {
+            Log.e(TAG, "BluetoothGatt service not available");
+            executor.execute(() -> callback.onError(BluetoothGatt.GATT_FAILURE));
+            return;
+        }
+
+        try {
+            service.preloadGattDatabase(
+                    db,
+                    new IBluetoothGattDatabaseCallback.Stub() {
+                        @Override
+                        @RequiresNoPermission
+                        public void onGattDatabasePreloaded(@NonNull byte[] hash) {
+                            final long identity = Binder.clearCallingIdentity();
+                            try {
+                                executor.execute(() -> callback.onGattDatabasePreloaded(hash));
+                            } finally {
+                                Binder.restoreCallingIdentity(identity);
+                            }
+                        }
+
+                        @Override
+                        @RequiresNoPermission
+                        public void onError(@BluetoothGatt.GattStatus int status) {
+                            final long identity = Binder.clearCallingIdentity();
+                            try {
+                                executor.execute(() -> callback.onError(status));
+                            } finally {
+                                Binder.restoreCallingIdentity(identity);
+                            }
+                        }
+                    },
+                    mAttributionSource);
+        } catch (RemoteException e) {
+            Log.e(TAG, "RemoteException in preloadGattDatabase", e);
+            executor.execute(() -> callback.onError(BluetoothGatt.GATT_FAILURE));
         }
     }
 }

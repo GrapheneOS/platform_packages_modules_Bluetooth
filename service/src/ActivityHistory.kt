@@ -65,12 +65,7 @@ class ActivityHistory {
     private val logs = ArrayDeque<LogEntry>(MAX_TOGGLES_STORED)
 
     @JvmOverloads
-    fun toggle(
-        reason: Int,
-        enable: Boolean,
-        name: String = DEFAULT_PACKAGE,
-        isBle: Boolean = false,
-    ) {
+    fun toggle(reason: Int, enable: Boolean, name: String? = null, isBle: Boolean = false) {
         val lastToggle = logs.lastOrNull { it is ToggleLog } as? ToggleLog
         val log = ToggleLog(Reason(reason), name, enable, isBle)
         Log.d(TAG, "$log")
@@ -145,7 +140,7 @@ class ActivityHistory {
         lastToggle: ToggleLog?,
         reason: Int,
         enable: Boolean,
-        name: String,
+        name: String?,
         isBle: Boolean,
     ) {
         val state =
@@ -169,7 +164,7 @@ class ActivityHistory {
             null,
             state,
             reason,
-            name,
+            name ?: DEFAULT_PACKAGE,
             lastState,
             timeSinceLastChanged,
         )
@@ -293,7 +288,7 @@ internal sealed class LogEntry {
 @VisibleForTesting
 internal class ToggleLog(
     internal val reason: Reason,
-    internal val packageName: String,
+    internal val packageName: String?,
     internal val enable: Boolean,
     private val isBle: Boolean,
 ) : LogEntry() {
@@ -301,11 +296,15 @@ internal class ToggleLog(
         get() = (if (enable) "Enable" else "Disable") + (if (isBle) "Ble" else "")
 
     val details: String
-        get() = "$reason ($packageName)"
+        get() = if (packageName != null) "$reason ($packageName)" else "$reason"
 
     override fun toString() =
         Log.timeToStringWithZone(timestamp) +
-            " Package [$packageName] requested to [$action]. Reason is $reason"
+            if (packageName != null) {
+                " Package [$packageName] requested to [$action]. Reason is $reason"
+            } else {
+                " Requested to [$action]. Reason is $reason"
+            }
 }
 
 @VisibleForTesting

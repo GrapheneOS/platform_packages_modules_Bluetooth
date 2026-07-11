@@ -59,6 +59,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import android.app.ActivityManager;
+import android.bluetooth.BluetoothClass;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothLeAudio;
 import android.bluetooth.BluetoothLeAudioCodecConfig;
@@ -4085,6 +4086,31 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         // Verify isAudioModeChangedFromCommunicationToNormal() returned false,
         // leaving the pending transition state intact
         assertThat(mService.mBroadcastIdDeactivatedForUnicastTransition.isPresent()).isTrue();
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_REPORT_LE_APPEARANCE_TO_APPS)
+    public void testDeviceConnected_withLeAppearanceAndCod() {
+        // Arrange properties
+        doReturn(1234).when(mAdapterService).getRemoteLeAppearance(mSingleDevice);
+        doReturn(BluetoothClass.Device.Major.UNCATEGORIZED)
+                .when(mAdapterService)
+                .getRemoteClass(mSingleDevice);
+
+        // Act
+        mService.notifyConnectionStateChanged(
+                mSingleDevice, BluetoothProfile.STATE_CONNECTED, BluetoothProfile.STATE_CONNECTING);
+
+        // Assert
+        verifyIntentSent(
+                hasAction(BluetoothLeAudio.ACTION_LE_AUDIO_CONNECTION_STATE_CHANGED),
+                hasExtra(BluetoothDevice.EXTRA_DEVICE, mSingleDevice),
+                hasExtra(BluetoothProfile.EXTRA_STATE, BluetoothProfile.STATE_CONNECTED),
+                hasExtra(BluetoothProfile.EXTRA_PREVIOUS_STATE, BluetoothProfile.STATE_CONNECTING),
+                hasExtra(
+                        BluetoothDevice.EXTRA_CLASS,
+                        new BluetoothClass(BluetoothClass.Device.Major.UNCATEGORIZED)),
+                hasExtra(BluetoothDevice.EXTRA_LE_APPEARANCE, 1234));
     }
 
     @SafeVarargs

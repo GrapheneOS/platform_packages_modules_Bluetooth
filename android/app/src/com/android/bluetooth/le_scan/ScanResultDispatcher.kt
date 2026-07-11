@@ -25,6 +25,7 @@ import android.bluetooth.le.ScanSettings.CALLBACK_TYPE_ALL_MATCHES_AUTO_BATCH
 import android.net.MacAddress
 import android.util.Log
 import com.android.bluetooth.btservice.AdapterService
+import com.android.internal.annotations.VisibleForTesting
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
@@ -33,14 +34,15 @@ import kotlin.time.Duration.Companion.seconds
 private const val TAG = ScanUtil.TAG_PREFIX + "ScanResultDispatcher"
 
 /** Tracks reasons why scan results were filtered out for specific clients. */
-data class ScanResultValidator(
-    val scanTypeMismatch: MutableList<ScanClient> = mutableListOf(),
-    val legacyScanNonLegacyResult: MutableList<ScanClient> = mutableListOf(),
-    val locationDenyList: MutableList<ScanClient> = mutableListOf(),
-    val noPermission: MutableList<ScanClient> = mutableListOf(),
-    val noFilterMatched: MutableList<ScanClient> = mutableListOf(),
-    val notAllMatches: MutableList<ScanClient> = mutableListOf(),
-) {
+class ScanResultValidator {
+
+    @VisibleForTesting val scanTypeMismatch = mutableListOf<ScanClient>()
+    @VisibleForTesting val legacyScanNonLegacyResult = mutableListOf<ScanClient>()
+    private val locationDenyList = mutableListOf<ScanClient>()
+    internal val noPermission = mutableListOf<ScanClient>()
+    internal val noFilterMatched = mutableListOf<ScanClient>()
+    private val notAllMatches = mutableListOf<ScanClient>()
+
     fun logIfPresent(tag: String) {
         if (scanTypeMismatch.isNotEmpty()) {
             Log.v(tag, "Scan type mismatch for $scanTypeMismatch; Skip")

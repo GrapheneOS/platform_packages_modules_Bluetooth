@@ -59,7 +59,6 @@
 #include "internal_include/bt_target.h"
 #include "main/shim/entry.h"
 #include "main/shim/helpers.h"
-#include "main/shim/shim.h"
 #include "stack/include/bt_uuid16.h"
 
 /* This is a local property to add a device found */

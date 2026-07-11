@@ -137,6 +137,9 @@ typedef void (*subrate_change_callback)(int conn_id, uint16_t subrate_factor, ui
  */
 typedef void (*characteristics_unoffloaded_callback)(int conn_id, int session_id, uint8_t status);
 
+/** Callback invoked when GATT database preloading is completed */
+typedef void (*preload_gatt_db_callback)(int status, const uint8_t* hash);
+
 typedef struct {
   register_client_callback register_client_cb;
   connect_callback open_cb;
@@ -155,6 +158,7 @@ typedef struct {
   services_added_callback services_added_cb;
   service_changed_callback service_changed_cb;
   characteristics_unoffloaded_callback characteristics_unoffloaded_cb;
+  preload_gatt_db_callback preload_gatt_db_cb;
 } btgatt_client_callbacks_t;
 
 /** Represents the standard BT-GATT client interface. */
@@ -228,6 +232,9 @@ typedef struct {
 
   /** Unoffload GATT characteristics */
   BtStatus (*unoffload_characteristics)(int conn_id, int session_id);
+
+  /** Preload GATT database */
+  BtStatus (*preload_gatt_db)(btgatt_db_element_t* db, int count);
 } btgatt_client_interface_t;
 
 __END_DECLS

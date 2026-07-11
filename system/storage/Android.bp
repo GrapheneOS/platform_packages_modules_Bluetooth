@@ -60,6 +60,7 @@ cc_test {
     defaults: [
         "bluetooth_cflags",
         "bluetooth_tidy",
+        "mts_defaults",
     ],
     local_include_dirs: [
         "include/bluetooth/storage",

@@ -27,6 +27,7 @@ import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTING;
 
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
+import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtraWithKey;
 
 import static com.android.bluetooth.TestUtils.getTestDevice;
 import static com.android.bluetooth.hap.HapClientStateMachine.CONNECT_TIMEOUT;
@@ -36,18 +37,24 @@ import static com.android.bluetooth.hap.HapClientStateMachine.MESSAGE_DISCONNECT
 
 import static com.google.common.truth.Truth.assertThat;
 
+import static org.hamcrest.CoreMatchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import android.bluetooth.BluetoothClass;
 import android.bluetooth.BluetoothDevice;
 import android.content.Intent;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
 
 import androidx.test.filters.SmallTest;
 
 import com.android.bluetooth.TestLooper;
+import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.flags.Flags;
 import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
@@ -66,6 +73,7 @@ import org.mockito.hamcrest.MockitoHamcrest;
 @RunWith(BluetoothTestRunner.class)
 public class HapClientStateMachineTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
+    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     @Mock private HapClientService mService;
     @Mock private HapClientNativeInterface mNativeInterface;
@@ -76,8 +84,11 @@ public class HapClientStateMachineTest {
     private InOrder mInOrder;
     private TestLooper mLooper;
 
+    @Mock private AdapterService mAdapterService;
+
     @Before
     public void setUp() throws Exception {
+        doReturn(mAdapterService).when(mService).getAdapterService();
         doReturn(true).when(mService).okToConnect(any());
         doReturn(mService).when(mService).getBaseContext();
 
@@ -264,6 +275,56 @@ public class HapClientStateMachineTest {
 
         /* Verify Connected and Disconnecting states  */
         generateConnectionMessageFromNative(STATE_DISCONNECTED, STATE_DISCONNECTING);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_REPORT_LE_APPEARANCE_TO_APPS)
+    public void incomingConnect_whenOkToConnect_isConnected_withLeAppearanceAndCod() {
+        // Arrange properties
+        doReturn(1234).when(mAdapterService).getRemoteLeAppearance(mDevice);
+        doReturn(BluetoothClass.Device.Major.UNCATEGORIZED)
+                .when(mAdapterService)
+                .getRemoteClass(mDevice);
+
+        // Act
+        generateConnectionMessageFromNativeNoVerify(STATE_CONNECTING);
+        verifyConnectionStateIntent(STATE_CONNECTING, STATE_DISCONNECTED);
+
+        generateConnectionMessageFromNativeNoVerify(STATE_CONNECTED);
+
+        // Assert
+        verifyIntentSent(
+                hasAction(ACTION_HAP_CONNECTION_STATE_CHANGED),
+                hasExtra(BluetoothDevice.EXTRA_DEVICE, mDevice),
+                hasExtra(EXTRA_STATE, STATE_CONNECTED),
+                hasExtra(EXTRA_PREVIOUS_STATE, STATE_CONNECTING),
+                hasExtra(
+                        BluetoothDevice.EXTRA_CLASS,
+                        new BluetoothClass(BluetoothClass.Device.Major.UNCATEGORIZED)),
+                hasExtra(BluetoothDevice.EXTRA_LE_APPEARANCE, 1234));
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_REPORT_LE_APPEARANCE_TO_APPS)
+    public void incomingConnect_withZeroAppearanceAndCod_doesNotPutExtras() {
+        doReturn(0).when(mAdapterService).getRemoteLeAppearance(mDevice);
+        doReturn(0).when(mAdapterService).getRemoteClass(mDevice);
+
+        // Act
+        generateConnectionMessageFromNativeNoVerify(STATE_CONNECTING);
+        verifyConnectionStateIntent(STATE_CONNECTING, STATE_DISCONNECTED);
+
+        generateConnectionMessageFromNativeNoVerify(STATE_CONNECTED);
+
+        // Assert
+        verifyIntentSent(
+                hasAction(ACTION_HAP_CONNECTION_STATE_CHANGED),
+                hasExtra(BluetoothDevice.EXTRA_DEVICE, mDevice),
+                hasExtra(EXTRA_STATE, STATE_CONNECTED),
+                hasExtra(EXTRA_PREVIOUS_STATE, STATE_CONNECTING),
+                not(hasExtraWithKey(BluetoothDevice.EXTRA_LE_APPEARANCE)),
+                not(hasExtraWithKey(BluetoothDevice.EXTRA_CLASS)));
+        assertThat(mStateMachine.getConnectionState()).isEqualTo(STATE_CONNECTED);
     }
 
     private void sendAndDispatchMessage(int what) {

@@ -85,6 +85,8 @@ public:
                                       std::string attribution_tag,
                                       std::promise<btgatt_offload_result_t> promise) = 0;
   virtual void UnoffloadCharacteristics(tCONN_ID conn_id, int session_id) = 0;
+  virtual tGATT_STATUS PreloadGattDb(const std::vector<btgatt_db_element_t>& db,
+                                     Octet16* p_hash) = 0;
   virtual void InitGattPmCallbacks() = 0;
   virtual void LinkCacheForBondedDevice(const RawAddress& bd_addr) = 0;
   virtual void ClientDump(int fd) = 0;
@@ -173,6 +175,8 @@ public:
                std::promise<btgatt_offload_result_t> promise),
               (override));
   MOCK_METHOD((void), UnoffloadCharacteristics, (tCONN_ID conn_id, int session_id), (override));
+  MOCK_METHOD((tGATT_STATUS), PreloadGattDb,
+              (const std::vector<btgatt_db_element_t>& db, Octet16* p_hash), (override));
   MOCK_METHOD((void), InitGattPmCallbacks, (), (override));
   MOCK_METHOD((void), LinkCacheForBondedDevice, (const RawAddress& bd_addr), (override));
   MOCK_METHOD((void), ClientDump, (int fd), (override));

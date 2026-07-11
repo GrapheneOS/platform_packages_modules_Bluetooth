@@ -134,6 +134,7 @@ package android.bluetooth {
     method @RequiresPermission(android.Manifest.permission.BLUETOOTH_PRIVILEGED) public boolean isRfcommSocketOffloadSupported();
     method @NonNull public static String nameForState(int);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int notifyActiveDeviceChangeApplied(@NonNull android.bluetooth.BluetoothDevice);
+    method @FlaggedApi("com.android.bluetooth.flags.preload_gatt_database") @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public void preloadGattDatabase(@NonNull android.bluetooth.BluetoothGattDatabase, @NonNull java.util.concurrent.Executor, @NonNull android.bluetooth.BluetoothGattDatabaseCallback);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public boolean registerBluetoothConnectionCallback(@NonNull java.util.concurrent.Executor, @NonNull android.bluetooth.BluetoothAdapter.BluetoothConnectionCallback);
     method @RequiresPermission(android.Manifest.permission.BLUETOOTH_PRIVILEGED) public void registerBluetoothHciVendorSpecificCallback(@NonNull java.util.Set<Integer>, @NonNull java.util.concurrent.Executor, @NonNull android.bluetooth.BluetoothAdapter.BluetoothHciVendorSpecificCallback);
     method @RequiresPermission(android.Manifest.permission.BLUETOOTH_PRIVILEGED) public void registerBluetoothHciVendorSpecificCallback(@NonNull java.util.Set<Integer>, @NonNull java.util.Set<Integer>, @NonNull java.util.concurrent.Executor, @NonNull android.bluetooth.BluetoothAdapter.BluetoothHciVendorSpecificCallback);
@@ -394,6 +395,48 @@ package android.bluetooth {
   public abstract class BluetoothGattCallback {
     method @FlaggedApi("com.android.bluetooth.flags.gatt_offload_api") public void onCharacteristicsOffloaded(@NonNull android.bluetooth.BluetoothGatt, @Nullable android.bluetooth.GattOffloadSession, int);
     method @FlaggedApi("com.android.bluetooth.flags.gatt_offload_api") public void onCharacteristicsUnoffloaded(@NonNull android.bluetooth.BluetoothGatt, int, int);
+  }
+
+  @FlaggedApi("com.android.bluetooth.flags.preload_gatt_database") public final class BluetoothGattDatabase implements android.os.Parcelable {
+    method public int describeContents();
+    method @NonNull public java.util.List<android.bluetooth.BluetoothGattDbElement> getElements();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @NonNull public static final android.os.Parcelable.Creator<android.bluetooth.BluetoothGattDatabase> CREATOR;
+  }
+
+  @FlaggedApi("com.android.bluetooth.flags.preload_gatt_database") public static final class BluetoothGattDatabase.Builder {
+    ctor public BluetoothGattDatabase.Builder();
+    method @NonNull public android.bluetooth.BluetoothGattDatabase.Builder addCharacteristic(@NonNull java.util.UUID, int, int, int);
+    method @NonNull public android.bluetooth.BluetoothGattDatabase.Builder addDescriptor(@NonNull java.util.UUID, int);
+    method @NonNull public android.bluetooth.BluetoothGattDatabase.Builder addDescriptor(@NonNull java.util.UUID, int, int);
+    method @NonNull public android.bluetooth.BluetoothGattDatabase.Builder addIncludedService(@NonNull java.util.UUID, int, int, int);
+    method @NonNull public android.bluetooth.BluetoothGattDatabase.Builder addPrimaryService(@NonNull java.util.UUID, int, int);
+    method @NonNull public android.bluetooth.BluetoothGattDatabase.Builder addSecondaryService(@NonNull java.util.UUID, int, int);
+    method @NonNull public android.bluetooth.BluetoothGattDatabase build();
+  }
+
+  @FlaggedApi("com.android.bluetooth.flags.preload_gatt_database") public interface BluetoothGattDatabaseCallback {
+    method public void onError(int);
+    method public void onGattDatabasePreloaded(@NonNull byte[]);
+  }
+
+  @FlaggedApi("com.android.bluetooth.flags.preload_gatt_database") public final class BluetoothGattDbElement implements android.os.Parcelable {
+    method public int describeContents();
+    method public int getAttributeHandle();
+    method public int getEndHandle();
+    method public int getExtendedProperties();
+    method public int getPermissions();
+    method public int getProperties();
+    method public int getStartHandle();
+    method public int getType();
+    method @NonNull public java.util.UUID getUuid();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @NonNull public static final android.os.Parcelable.Creator<android.bluetooth.BluetoothGattDbElement> CREATOR;
+    field public static final int TYPE_CHARACTERISTIC = 3; // 0x3
+    field public static final int TYPE_DESCRIPTOR = 4; // 0x4
+    field public static final int TYPE_INCLUDED_SERVICE = 2; // 0x2
+    field public static final int TYPE_PRIMARY_SERVICE = 0; // 0x0
+    field public static final int TYPE_SECONDARY_SERVICE = 1; // 0x1
   }
 
   public final class BluetoothGattServer implements android.bluetooth.BluetoothProfile {

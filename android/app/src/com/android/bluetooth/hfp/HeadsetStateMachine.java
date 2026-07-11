@@ -28,6 +28,7 @@ import static java.util.Objects.requireNonNull;
 
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothAssignedNumbers;
+import android.bluetooth.BluetoothClass;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothHeadset;
 import android.bluetooth.BluetoothProfile;
@@ -363,6 +364,16 @@ class HeadsetStateMachine extends StateMachine {
             if (toState == BluetoothProfile.STATE_DISCONNECTED
                     && fromState == BluetoothProfile.STATE_CONNECTING) {
                 intent.putExtra(BluetoothHeadset.EXTRA_DISCONNECTED_REASON, mReason);
+            }
+            if (Flags.reportLeAppearanceToApps() && toState == BluetoothProfile.STATE_CONNECTED) {
+                int deviceClass = mAdapterService.getRemoteClass(mDevice);
+                if (deviceClass != 0) {
+                    intent.putExtra(BluetoothDevice.EXTRA_CLASS, new BluetoothClass(deviceClass));
+                }
+                int appearance = mAdapterService.getRemoteLeAppearance(mDevice);
+                if (appearance != 0) {
+                    intent.putExtra(BluetoothDevice.EXTRA_LE_APPEARANCE, appearance);
+                }
             }
             intent.addFlags(Intent.FLAG_RECEIVER_INCLUDE_BACKGROUND);
             mHeadsetService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());

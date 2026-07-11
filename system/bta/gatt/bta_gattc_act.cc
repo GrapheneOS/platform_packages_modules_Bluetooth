@@ -540,7 +540,7 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   /* Except for MTU configuration, discard responses if service change
    * indication is received before operation completed
    */
-  if (p_clcb->auto_update == BTA_GATTC_DISC_WAITING && p_clcb->p_srcb->srvc_hdl_chg &&
+  if (p_clcb->p_srcb->auto_update == BTA_GATTC_DISC_WAITING && p_clcb->p_srcb->srvc_hdl_chg &&
       op != GATTC_OPTYPE_CONFIG) {
     log::verbose("Discard all responses when service change indication is received.");
     op_cmpl.status = GATT_ERROR;
@@ -574,13 +574,13 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   // discovery immediately
   if (op_cmpl.status == GATT_DATABASE_OUT_OF_SYNC) {
     log::info("DATABASE_OUT_OF_SYNC, re-discover service");
-    p_clcb->auto_update = BTA_GATTC_REQ_WAITING;
+    p_clcb->p_srcb->auto_update = BTA_GATTC_REQ_WAITING;
     bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
     return;
   }
 
-  if (p_clcb->auto_update == BTA_GATTC_DISC_WAITING) {
-    p_clcb->auto_update = BTA_GATTC_REQ_WAITING;
+  if (p_clcb->p_srcb->auto_update == BTA_GATTC_DISC_WAITING) {
+    p_clcb->p_srcb->auto_update = BTA_GATTC_REQ_WAITING;
 
     bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
     return;

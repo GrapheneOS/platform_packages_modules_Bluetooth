@@ -997,7 +997,6 @@ void btif_storage_load_bonded_csis_devices(void) {
 /** Removes information about the bonded CSIS device */
 void btif_storage_remove_csis_device(const RawAddress& address) {
   std::string addrstr = address.ToString();
-  btif_config_remove(addrstr, BTIF_STORAGE_KEY_CSIS_AUTOCONNECT);
   btif_config_remove(addrstr, BTIF_STORAGE_KEY_CSIS_SET_INFO_BIN);
 }
 

@@ -23,12 +23,14 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattConnectionSettings
+import android.bluetooth.BluetoothGattDatabase
 import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.BluetoothStatusCodes.ERROR_PROFILE_SERVICE_NOT_BOUND
 import android.bluetooth.GattOffloadSession
 import android.bluetooth.IBluetoothGatt
 import android.bluetooth.IBluetoothGattCallback
+import android.bluetooth.IBluetoothGattDatabaseCallback
 import android.bluetooth.IBluetoothGattServerCallback
 import android.bluetooth.ILeConnectionCallback
 import android.content.AttributionSource
@@ -42,6 +44,7 @@ import com.android.bluetooth.PermissionUtil.enforceCdmAssociationIfNotBluetoothP
 import com.android.bluetooth.PermissionUtil.enforceConnectForDataDelivery
 import com.android.bluetooth.Util
 import com.android.bluetooth.Util.checkProfileAvailable
+import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.gatt.GattUtil.isHidCharUuid
 import com.android.bluetooth.profile.ProfileService
 import com.android.bluetooth.util.getLastAttributionTag
@@ -100,6 +103,18 @@ class GattServiceBinder(internal var gattService: GattService?) :
         source: AttributionSource,
     ) {
         onGattThreadEnforceConnect(source) { clientDisconnect(callback, device, source) }
+    }
+
+    @RequiresPermission(allOf = [BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED])
+    override fun preloadGattDatabase(
+        db: BluetoothGattDatabase,
+        callback: IBluetoothGattDatabaseCallback,
+        source: AttributionSource,
+    ) {
+        if (!Flags.preloadGattDatabase()) {
+            throw UnsupportedOperationException("preloadGattDatabase flag is not enabled")
+        }
+        gattEnforceConnectAndPrivileged(source)
     }
 
     override fun setPreferredPhy(

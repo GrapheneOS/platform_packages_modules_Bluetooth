@@ -321,7 +321,7 @@ void bta_gattc_disc_cmpl_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, tGAT
     if (status == GATT_DATABASE_OUT_OF_SYNC) {
       if (p_srvc_cb->srvc_disc_count < BTA_GATTC_DISCOVER_RETRY_COUNT) {
         p_srvc_cb->srvc_disc_count++;
-        p_clcb->auto_update = BTA_GATTC_DISC_WAITING;
+        p_srvc_cb->auto_update = BTA_GATTC_DISC_WAITING;
       } else {
         log::error("retry limit exceeds for db out of sync, conn_id={}", conn_id);
       }
@@ -558,9 +558,6 @@ static void bta_gattc_set_discover_st(tBTA_GATTC_SERV* p_srcb) {
     if (p_clcb->p_srcb != p_srcb) {
       continue;
     }
-    if (com_android_bluetooth_flags_fix_service_discovery_cancel_status()) {
-      p_clcb->status = GATT_SUCCESS;
-    }
 
     if (p_clcb->state == BTA_GATTC_DISCOVER_ST) {
       // Do not reset state if already discovering
@@ -575,11 +572,9 @@ static void bta_gattc_set_discover_st(tBTA_GATTC_SERV* p_srcb) {
   }
 }
 
-/** Process service change in discovery state, mark up the auto update flag and
- * set status to be discovery cancel for current discovery. */
+/** Process service change in discovery state, mark up the auto update flag */
 void bta_gattc_restart_discover(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA /* data */) {
-  p_clcb->status = GATT_CANCEL;
-  p_clcb->auto_update = BTA_GATTC_DISC_WAITING;
+  p_clcb->p_srcb->auto_update = BTA_GATTC_DISC_WAITING;
 }
 
 static void bta_gattc_start_discover_internal(tBTA_GATTC_SERV* p_srcb) {
@@ -607,9 +602,9 @@ void bta_gattc_initiate_discover(tBTA_GATTC_CLCB* p_clcb, bool force_discover) {
                p_srcb->discovery_in_progress);
 
   if (force_discover ||
-      ((!p_clcb->p_q_cmd.has_value() || p_clcb->auto_update == BTA_GATTC_REQ_WAITING) &&
+      ((!p_clcb->p_q_cmd.has_value() || p_srcb->auto_update == BTA_GATTC_REQ_WAITING) &&
        !p_srcb->discovery_in_progress)) {
-    p_clcb->auto_update = BTA_GATTC_NO_SCHEDULE;
+    p_srcb->auto_update = BTA_GATTC_NO_SCHEDULE;
 
     // Set all srcb related clcb into discovery ST
     bta_gattc_set_discover_st(p_srcb);
@@ -638,7 +633,7 @@ void bta_gattc_initiate_discover(tBTA_GATTC_CLCB* p_clcb, bool force_discover) {
     bta_gattc_continue_with_version_and_cache_known(p_srcb, cache_support, is_svc_chg);
   } else {
     // Pending operation, wait until it finishes
-    p_clcb->auto_update = BTA_GATTC_DISC_WAITING;
+    p_srcb->auto_update = BTA_GATTC_DISC_WAITING;
 
     if (!p_srcb->discovery_in_progress) {
       bta_gattc_set_state(p_clcb, BTA_GATTC_CONN_ST);
@@ -715,19 +710,24 @@ void bta_gattc_reset_discover_st(tBTA_GATTC_SERV* p_srcb, tGATT_STATUS status) {
 
   p_srcb->pending_discovery.Clear();
 
-  tBTA_GATTC_CLCB* p_restart_clcb = nullptr;
-  for (auto& p_clcb : bta_gattc_cb.clcb_set) {
-    if (p_clcb->p_srcb == p_srcb && p_clcb->auto_update == BTA_GATTC_DISC_WAITING) {
-      p_clcb->auto_update = BTA_GATTC_REQ_WAITING;
-      p_restart_clcb = p_clcb.get();
+  if (p_srcb->auto_update == BTA_GATTC_DISC_WAITING) {
+    p_srcb->auto_update = BTA_GATTC_REQ_WAITING;
+    tBTA_GATTC_CLCB* p_restart_clcb = nullptr;
+    for (auto& p_clcb : bta_gattc_cb.clcb_set) {
+      if (p_clcb->p_srcb == p_srcb) {
+        p_restart_clcb = p_clcb.get();
+        break;
+      }
     }
-  }
 
-  if (p_restart_clcb) {
-    // Start discovery again
-    bta_gattc_set_state(p_restart_clcb, BTA_GATTC_CONN_ST);
-    bta_gattc_sm_execute(p_restart_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
-    return;
+    if (p_restart_clcb) {
+      // Start discovery again
+      bta_gattc_set_state(p_restart_clcb, BTA_GATTC_CONN_ST);
+      bta_gattc_sm_execute(p_restart_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
+      return;
+    } else {
+      log::error("No client to restart service discovery to {}", p_srcb->server_bda);
+    }
   }
 
   for (auto& p_clcb : bta_gattc_cb.clcb_set) {
@@ -753,11 +753,6 @@ void bta_gattc_reset_discover_st(tBTA_GATTC_SERV* p_srcb, tGATT_STATUS status) {
     bta_gattc_continue(p_clcb.get());
 
     if (!p_clcb->in_use || !p_clcb->p_rcb || !p_clcb->p_rcb->cback.p_srvc_disc_done_cb) {
-      continue;
-    }
-
-    if (com_android_bluetooth_flags_fix_service_discovery_cancel_status() &&
-        p_clcb->status == GATT_CANCEL) {
       continue;
     }
 

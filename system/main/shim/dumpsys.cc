@@ -23,7 +23,6 @@
 #include <unordered_map>
 
 #include "main/shim/entry.h"
-#include "main/shim/shim.h"
 #include "main/shim/stack.h"
 
 namespace {

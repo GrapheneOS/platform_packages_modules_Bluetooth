@@ -178,7 +178,8 @@ static const tBTA_GATTC_CBACK btif_gattc_callbacks = {
                   BTA_GATTC_GetGattDb(conn_id, 0x0000, 0xFFFF, &db, &count);
 
                   do_in_jni_thread(base::BindOnce(
-                          [](tCONN_ID conn_id, tGATT_STATUS status, btgatt_db_element_t* db, int count) {
+                          [](tCONN_ID conn_id, tGATT_STATUS status, btgatt_db_element_t* db,
+                             int count) {
                             log::debug("p_search_cmpl_cb GATT db ready conn_id={}, status={}",
                                        conn_id, status);
 
@@ -660,6 +661,28 @@ static BtStatus btif_gattc_unoffload_characteristics(int conn_id, int session_id
                                     static_cast<tCONN_ID>(conn_id), session_id));
 }
 
+static void btif_gattc_preload_gatt_db_cb_impl(int status, const Octet16& hash) {
+  auto callbacks = bt_gatt_callbacks;
+  if (callbacks && callbacks->client->preload_gatt_db_cb) {
+    callbacks->client->preload_gatt_db_cb(status, hash.data());
+  }
+}
+
+static void btif_gattc_preload_gatt_db_impl(std::vector<btgatt_db_element_t> db) {
+  Octet16 hash{0};
+  tGATT_STATUS status = BTA_GATTC_PreloadGattDb(db, &hash);
+  do_in_jni_thread(BindOnce(&btif_gattc_preload_gatt_db_cb_impl, (int)status, hash));
+}
+
+static BtStatus btif_gattc_preload_gatt_db(btgatt_db_element_t* db, int count) {
+  CHECK_BTGATT_INIT();
+  if (db == nullptr || count <= 0) {
+    return BtifStatus(PARM_INVALID);
+  }
+  return do_in_main_thread(BindOnce(&btif_gattc_preload_gatt_db_impl,
+                                    std::vector<btgatt_db_element_t>(db, db + count)));
+}
+
 }  // namespace
 
 const btgatt_client_interface_t btgattClientInterface = {
@@ -681,4 +704,5 @@ const btgatt_client_interface_t btgattClientInterface = {
         btif_gattc_configure_mtu,
         btif_gattc_offload_characteristics,
         btif_gattc_unoffload_characteristics,
+        btif_gattc_preload_gatt_db,
 };

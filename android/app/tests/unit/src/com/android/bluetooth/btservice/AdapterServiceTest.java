@@ -1646,6 +1646,18 @@ public class AdapterServiceTest {
         assertThat(info.getHeadUnitSoftwareVersion()).isEqualTo("v1.0");
     }
 
+    @Test
+    public void testGetRemoteLeAppearance() {
+        mAdapter.getRemoteDevices()
+                .addDeviceProperties(Util.getBytesFromAddress(mDevice1.getAddress()));
+        mAdapter.getRemoteDevices().getDeviceProperties(mDevice1).setLeAppearance(1234);
+
+        int appearance = mAdapter.getRemoteLeAppearance(mDevice1);
+        assertThat(appearance).isEqualTo(1234);
+
+        assertThat(mAdapter.getRemoteLeAppearance(getTestDevice(1))).isEqualTo(0);
+    }
+
     @SafeVarargs
     private void verifyIntentSent(Matcher<Intent>... matchers) {
         verify(mContext)

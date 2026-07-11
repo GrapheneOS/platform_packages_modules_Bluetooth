@@ -30,7 +30,6 @@
 #define BTIF_STORAGE_KEY_CLOCK_OFFSET "ClockOffset"
 #define BTIF_STORAGE_KEY_CONTROLLER_SECURE_CONNECTIONS_SUPPORTED \
   "ControllerSecureConnectionsSupported"
-#define BTIF_STORAGE_KEY_CSIS_AUTOCONNECT "CsisAutoconnect"
 #define BTIF_STORAGE_KEY_CSIS_SET_INFO_BIN "CsisSetInfoBin"
 #define BTIF_STORAGE_KEY_DEV_CLASS "DevClass"
 #define BTIF_STORAGE_KEY_DEV_TYPE "DevType"
