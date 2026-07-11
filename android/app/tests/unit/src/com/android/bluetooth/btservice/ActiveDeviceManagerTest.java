@@ -2043,7 +2043,7 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
         order.verify(mLeAudioService, never()).setActiveDevice(any());
 
         doReturn(groupId).when(mLeAudioService).getGroupId(any());
-        doReturn(groupDevices).when(mLeAudioService).getGroupDevices(groupId);
+        doReturn(groupDevices).when(mLeAudioService).getGroupDevices(mLeAudioDevice);
 
         leAudioDisconnected(mLeAudioDevice2);
         mTestLooper.dispatchAll();
@@ -2083,7 +2083,7 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
         order.verify(mLeAudioService, never()).setActiveDevice(any());
 
         doReturn(groupId).when(mLeAudioService).getGroupId(any());
-        doReturn(groupDevices).when(mLeAudioService).getGroupDevices(groupId);
+        doReturn(groupDevices).when(mLeAudioService).getGroupDevices(mLeAudioDevice);
 
         leAudioDisconnected(mLeAudioDevice2);
         mTestLooper.dispatchAll();
@@ -2117,13 +2117,13 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
         doReturn(mLeAudioDevice).when(mLeAudioService).getLeadDevice(mLeAudioDevice2);
         doReturn(groupId).when(mLeAudioService).getGroupId(mLeAudioDevice);
         doReturn(groupId).when(mLeAudioService).getGroupId(mLeAudioDevice2);
-        doReturn(groupDevices).when(mLeAudioService).getGroupDevices(groupId);
+        doReturn(groupDevices).when(mLeAudioService).getGroupDevices(mLeAudioDevice);
 
         int groupId2 = 2;
         List<BluetoothDevice> groupDevicesId2 = List.of(mLeAudioDevice3);
 
         doReturn(groupId2).when(mLeAudioService).getGroupId(mLeAudioDevice3);
-        doReturn(groupDevicesId2).when(mLeAudioService).getGroupDevices(groupId2);
+        doReturn(groupDevicesId2).when(mLeAudioService).getGroupDevices(mLeAudioDevice3);
 
         leAudioConnected(mLeAudioDevice3);
         mTestLooper.dispatchAll();
@@ -2174,13 +2174,13 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
         doReturn(mLeAudioDevice).when(mLeAudioService).getLeadDevice(mLeAudioDevice2);
         doReturn(groupId).when(mLeAudioService).getGroupId(mLeAudioDevice);
         doReturn(groupId).when(mLeAudioService).getGroupId(mLeAudioDevice2);
-        doReturn(groupDevices).when(mLeAudioService).getGroupDevices(groupId);
+        doReturn(groupDevices).when(mLeAudioService).getGroupDevices(mLeAudioDevice);
 
         int groupId2 = 2;
         List<BluetoothDevice> groupDevicesId2 = List.of(mLeAudioDevice3);
 
         doReturn(groupId2).when(mLeAudioService).getGroupId(mLeAudioDevice3);
-        doReturn(groupDevicesId2).when(mLeAudioService).getGroupDevices(groupId2);
+        doReturn(groupDevicesId2).when(mLeAudioService).getGroupDevices(mLeAudioDevice3);
 
         leAudioConnected(mLeAudioDevice3);
         mTestLooper.dispatchAll();
@@ -3189,7 +3189,7 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
         leAudioDisconnected(mLeAudioDevice2);
         mTestLooper.dispatchAll();
 
-        verify(mLeAudioService, never()).setActiveDevice(null);
+        verify(mLeAudioService, never()).removeActiveDevice(anyBoolean());
         assertThat(mActiveDeviceManager.getLeAudioActiveDevice()).isEqualTo(mLeAudioDevice);
 
         Mockito.clearInvocations(mLeAudioService);
@@ -3237,7 +3237,7 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
         leAudioDisconnected(mLeAudioDevice);
         mTestLooper.dispatchAll();
 
-        verify(mLeAudioService, never()).setActiveDevice(null);
+        verify(mLeAudioService, never()).removeActiveDevice(anyBoolean());
         verify(mA2dpService, never()).setActiveDevice(mA2dpDevice);
         assertThat(mActiveDeviceManager.getLeAudioActiveDevice()).isEqualTo(mLeAudioDevice);
 
@@ -3287,7 +3287,7 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
         leAudioDisconnected(mLeAudioDevice);
         mTestLooper.dispatchAll();
 
-        verify(mLeAudioService, never()).setActiveDevice(null);
+        verify(mLeAudioService, never()).removeActiveDevice(anyBoolean());
         verify(mHearingAidService, never()).setActiveDevice(mHearingAidDevice);
         assertThat(mActiveDeviceManager.getLeAudioActiveDevice()).isEqualTo(mLeAudioDevice);
 
@@ -3337,7 +3337,7 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
         leAudioDisconnected(mLeAudioDevice);
         mTestLooper.dispatchAll();
 
-        verify(mLeAudioService, never()).setActiveDevice(null);
+        verify(mLeAudioService, never()).removeActiveDevice(anyBoolean());
         verify(mLeAudioService, never()).setActiveDevice(mLeAudioDevice3);
         assertThat(mActiveDeviceManager.getLeAudioActiveDevice()).isEqualTo(mLeAudioDevice);
 
