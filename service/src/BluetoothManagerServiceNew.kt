@@ -18,6 +18,7 @@ package com.android.server.bluetooth
 
 import android.Manifest.permission.BLUETOOTH_CONNECT
 import android.app.BroadcastOptions
+import android.bluetooth.BluetoothProtoEnums.ENABLE_DISABLE_REASON_RESTORE_USER_SETTING
 import android.bluetooth.IBluetoothManager.ACTION_LOCAL_NAME_CHANGED
 import android.bluetooth.IBluetoothManager.EXTRA_LOCAL_NAME
 import android.bluetooth.IBluetoothManagerCallback
@@ -153,6 +154,12 @@ class BluetoothManagerServiceNew(
 
     fun onSettingsRestored(enabled: Boolean) {
         Log.i(TAG, "onSettingsRestored(enabled=$enabled)")
+        if (enabled) {
+            enable(ENABLE_DISABLE_REASON_RESTORE_USER_SETTING, context.packageName)
+        } else {
+            setBluetoothPersistedState(BLUETOOTH_OFF)
+            disable(context.packageName, persist = false)
+        }
     }
 
     // API Delegate methods
