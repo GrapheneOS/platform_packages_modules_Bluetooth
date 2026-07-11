@@ -458,8 +458,6 @@ class A2dpSinkTest(navi_test_base.TwoDevicesTestBase):
         self.assertLen(children, 1)
         self.assertEqual(children[0].title, _SAMPLE_TRACK.displayable_name)
 
-    @navi_test_base.TwoDevicesTestBase.require_flag(
-        "com.android.bluetooth.flags.avrcp_controller_abs_vol_changed_notification")
     async def test_set_volume_from_dut(self) -> None:
         """Tests AVRCP set absolute volume.
 

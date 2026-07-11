@@ -18,14 +18,12 @@ package com.android.bluetooth.avrcpcontroller
 
 import android.content.Intent
 import android.media.AudioManager
-import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
 import android.sysprop.bluetooth.AvrcpController
 import android.sysprop.bluetooth.AvrcpController.GetVolumeStrategy_values as Strategy
 import com.android.bluetooth.TestLooper
 import com.android.bluetooth.TestUtils.getTestDevice
 import com.android.bluetooth.btservice.AdapterService
-import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.mockGetSystemService
 import com.android.dx.mockito.inline.extended.ExtendedMockito
 import com.android.tests.bluetooth.BluetoothTestRunner
@@ -203,7 +201,6 @@ class AvrcpControllerVolumeHandlerTest {
 
     /** Loud devices should not trigger the callback after a volume changed event */
     @Test
-    @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
     fun testEvent_isStrategyLoud_verifiesNoCallback() {
         makeVolumeHandler("loud")
 
@@ -214,7 +211,6 @@ class AvrcpControllerVolumeHandlerTest {
 
     /** Absolute volume devices should trigger the callback after a volume changed event */
     @Test
-    @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
     fun testEvent_isStrategyAbsolute_verifiesCallback() {
         makeVolumeHandler("absolute")
 
@@ -228,7 +224,6 @@ class AvrcpControllerVolumeHandlerTest {
      * not trigger the callback.
      */
     @Test
-    @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
     fun testEvent_isStrategyAbsolute_currentVol_verifiesNoCallback() {
         makeVolumeHandler("absolute")
 
@@ -243,7 +238,6 @@ class AvrcpControllerVolumeHandlerTest {
      * was set, absolute volume devices should trigger the callback.
      */
     @Test
-    @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
     fun testEvent_isStrategyAbsolute_afterSetAbsVol_differentVol_verifiesCallback() {
         makeVolumeHandler("absolute")
 
@@ -264,7 +258,6 @@ class AvrcpControllerVolumeHandlerTest {
      * set, absolute volume devices should not trigger the callback.
      */
     @Test
-    @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
     fun testEvent_isStrategyAbsolute_afterSetAbsVol_sameVol_verifiesNoCallback() {
         makeVolumeHandler("absolute")
 
@@ -285,7 +278,6 @@ class AvrcpControllerVolumeHandlerTest {
      * the event, absolute volume devices should not change the stream volume.
      */
     @Test
-    @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
     fun testEvent_isStrategyAbsolute_beforeSetAbsVol_differentVol_setsStreamVolume() {
         makeVolumeHandler("absolute")
 
@@ -308,7 +300,6 @@ class AvrcpControllerVolumeHandlerTest {
      * event, absolute volume devices should not change the stream volume.
      */
     @Test
-    @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
     fun testEvent_isStrategyAbsolute_beforeSetAbsVol_sameVol_doesNotSetStreamVolume() {
         makeVolumeHandler("absolute")
 
@@ -374,8 +365,6 @@ class AvrcpControllerVolumeHandlerTest {
     /**
      * Send a volume changed event for volume level: [localVol], in the device's domain, not the
      * absolute volume domain.
-     *
-     * Only use with [Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION].
      */
     private fun sendVolumeChangedEvent(localVol: Int) {
         doReturn(localVol).whenever(audioManager).getStreamVolume(eq(AudioManager.STREAM_MUSIC))

@@ -253,16 +253,9 @@ public class AvrcpControllerStateMachineTest {
         // Capture broadcast receiver
         ArgumentCaptor<BroadcastReceiver> receiverCaptor =
                 ArgumentCaptor.forClass(BroadcastReceiver.class);
-        // The temporary workaround below is done because the receiver is only registered when
-        // Flags.avrcpControllerAbsVolChangedNotification() is true
-        verify(mAdapterService, atLeast(0))
+        verify(mAdapterService)
                 .registerReceiver(receiverCaptor.capture(), any(IntentFilter.class), any(), any());
-        List<BroadcastReceiver> receivers = receiverCaptor.getAllValues();
-        mBroadcastReceiver = !receivers.isEmpty() ? receivers.getLast() : null;
-        // Use this when removing flag
-        // verify(mAdapterService, atLeastOnce())
-        //     .registerReceiver(receiverCaptor.capture(), any(IntentFilter.class));
-        // mBroadcastReceiver = receiverCaptor.getValue();
+        mBroadcastReceiver = receiverCaptor.getValue();
         verifyAndCaptureMediaSourceRegistration();
     }
 
@@ -482,8 +475,6 @@ public class AvrcpControllerStateMachineTest {
     /**
      * Send a volume changed event for volume level: {@code localVol}, in the device's domain, not
      * the absolute volume domain.
-     *
-     * <p>Only use with {@link Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION}
      */
     private void sendVolumeChangedEvent(int localVol) {
         doReturn(localVol).when(mAudioManager).getStreamVolume(eq(AudioManager.STREAM_MUSIC));
@@ -1368,7 +1359,6 @@ public class AvrcpControllerStateMachineTest {
 
     /** Loud devices should not send a notification after a volume changed event */
     @Test
-    @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
     public void testEvent_isStrategyLoud_notificationNotSent() {
         makeStateMachineForAbsVolumeTests("loud");
         setUpConnectedState(true, true);
@@ -1388,7 +1378,6 @@ public class AvrcpControllerStateMachineTest {
      * devices should send a notification after a volume changed event.
      */
     @Test
-    @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
     public void testEvent_isStrategyAbsolute_notificationSent() {
         makeStateMachineForAbsVolumeTests("absolute");
         setUpConnectedState(true, true);
@@ -1408,7 +1397,6 @@ public class AvrcpControllerStateMachineTest {
      * devices should not send a notification after a volume changed event.
      */
     @Test
-    @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
     public void testEvent_isStrategyAbsolute_noRegistration_notificationNotSent() {
         makeStateMachineForAbsVolumeTests("absolute");
         setUpConnectedState(true, true);
@@ -1423,7 +1411,6 @@ public class AvrcpControllerStateMachineTest {
      * not send a notification.
      */
     @Test
-    @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
     public void testEvent_isStrategyAbsolute_currentVol_notificationNotSent() {
         makeStateMachineForAbsVolumeTests("absolute");
         setUpConnectedState(true, true);
@@ -1444,7 +1431,6 @@ public class AvrcpControllerStateMachineTest {
      * was set, absolute volume devices should send a notification.
      */
     @Test
-    @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
     public void testEvent_isStrategyAbsolute_afterSetAbsVol_differentVol_notificationSent() {
         makeStateMachineForAbsVolumeTests("absolute");
         setUpConnectedState(true, true);
@@ -1471,7 +1457,6 @@ public class AvrcpControllerStateMachineTest {
      * set, absolute volume devices should not send a notification.
      */
     @Test
-    @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
     public void testEvent_isStrategyAbsolute_afterSetAbsVol_sameVol_notificationNotSent() {
         makeStateMachineForAbsVolumeTests("absolute");
         setUpConnectedState(true, true);
@@ -1498,7 +1483,6 @@ public class AvrcpControllerStateMachineTest {
      * the event, absolute volume devices should not send a notification.
      */
     @Test
-    @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
     public void testEvent_isStrategyAbsolute_beforeSetAbsVol_differentVol_setsStreamVolume() {
         makeStateMachineForAbsVolumeTests("absolute");
         setUpConnectedState(true, true);
@@ -1532,7 +1516,6 @@ public class AvrcpControllerStateMachineTest {
      * event, absolute volume devices should not send a notification.
      */
     @Test
-    @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
     public void testEvent_isStrategyAbsolute_beforeSetAbsVol_sameVol_doesNotSetStreamVolume() {
         makeStateMachineForAbsVolumeTests("absolute");
         setUpConnectedState(true, true);
