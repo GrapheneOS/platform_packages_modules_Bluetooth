@@ -36,6 +36,16 @@ flag {
 }
 
 flag {
+    name: "fix_preload_bugs"
+    namespace: "bluetooth"
+    description: "Fix bugs in GATT database preloading implementation."
+    bug: "533445725"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "migrate_btm_scan_to_gd"
     namespace: "bluetooth"
     description: "Migrate btm scan logic to gd le scanning manager"
