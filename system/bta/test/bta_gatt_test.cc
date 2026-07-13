@@ -243,18 +243,29 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_execute) {
 }
 
 TEST_F(BtaGattTest, bta_gattc_op_cmpl_read_interrupted) {
-  client_channel_control_block.p_q_cmd =
-          tBTA_GATTC_DATA{.event = BTA_GATTC_API_READ_EVT,
-                          .data = tBTA_GATTC_API_READ{
-                                  .read_type = GATT_READ_BY_HANDLE,
-                                  .read_param = {.by_handle = {.handle = 123}},
-                                  .read_cb = bta_gatt_read_complete_callback,
-                                  .read_cb_data = static_cast<void*>(this),
-                          }};
+  extern tBTA_GATTC_CB bta_gattc_cb;
+  bta_gattc_cb.clcb_set.clear();
+
+  tBTA_GATTC_SERV srcb1{};
+
+  auto clcb1 = std::make_unique<tBTA_GATTC_CLCB>();
+  clcb1->in_use = true;
+  clcb1->bta_conn_id = 1;
+  clcb1->p_rcb = &app_control_block;
+  clcb1->p_srcb = &srcb1;
+  clcb1->p_q_cmd = tBTA_GATTC_DATA{.event = BTA_GATTC_API_READ_EVT,
+                                   .data = tBTA_GATTC_API_READ{
+                                           .read_type = GATT_READ_BY_HANDLE,
+                                           .read_param = {.by_handle = {.handle = 123}},
+                                           .read_cb = bta_gatt_read_complete_callback,
+                                           .read_cb_data = static_cast<void*>(this),
+                                   }};
+
+  tBTA_GATTC_CLCB* trigger_clcb = clcb1.get();
+  bta_gattc_cb.clcb_set.emplace(std::move(clcb1));
 
   // Create interrupt condition
-  client_channel_control_block.p_srcb->auto_update = BTA_GATTC_DISC_WAITING;
-  client_channel_control_block.p_srcb->srvc_hdl_chg = true;
+  bta_gattc_invalidate_requests_in_range(&srcb1, 0x0001, 0x0FFF);
 
   tBTA_GATTC_DATA data = {
           .event = BTA_GATTC_OP_CMPL_EVT,
@@ -266,8 +277,10 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_read_interrupted) {
                   },
   };
 
-  bta_gattc_op_cmpl(&client_channel_control_block, data);
+  bta_gattc_op_cmpl(trigger_clcb, data);
   ASSERT_EQ(GATT_ERROR, param::bta_gatt_read_complete_callback.status);
+
+  bta_gattc_cb.clcb_set.clear();
 }
 
 TEST_F(BtaGattTest, bta_gattc_op_cmpl_config_multi_device) {

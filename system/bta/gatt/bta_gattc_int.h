@@ -136,6 +136,10 @@ typedef struct {
   std::variant<std::monostate, tBTA_GATTC_API_READ, tBTA_GATTC_API_SEARCH, tBTA_GATTC_API_WRITE,
                tBTA_GATTC_API_EXEC, tBTA_GATTC_API_CFG_MTU, tBTA_GATTC_OP_CMPL, tBTA_GATTC_INT_CONN>
           data;
+
+  /* if this request was interrupted by "service changed" indication, and it was accessing the
+   * modified handle range, this flag will be set to true to discard response */
+  bool interrupted_by_srvc_chg = false;
 } tBTA_GATTC_DATA;
 
 typedef enum : uint8_t {
@@ -361,6 +365,8 @@ bool bta_gattc_check_bg_conn(AppId app_id, const RawAddress& remote_bda, uint8_t
 uint8_t bta_gattc_num_reg_app(void);
 void bta_gattc_clear_notif_registration(tBTA_GATTC_SERV* p_srcb, tCONN_ID conn_id,
                                         uint16_t start_handle, uint16_t end_handle);
+void bta_gattc_invalidate_requests_in_range(tBTA_GATTC_SERV* p_srcb, uint16_t s_handle,
+                                            uint16_t e_handle);
 tBTA_GATTC_SERV* bta_gattc_find_srvr_cache(const RawAddress& bda);
 
 /* discovery functions */

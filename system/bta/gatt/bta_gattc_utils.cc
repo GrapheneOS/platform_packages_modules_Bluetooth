@@ -835,3 +835,56 @@ void bta_gatt_client_dump(int fd) {
   dprintf(fd, "BTA_GATTC_CB state %s\n%s\n", bta_gattc_state_text(bta_gattc_cb.state).c_str(),
           stream.str().c_str());
 }
+
+static bool bta_gattc_cmd_targets_handle_range(const tBTA_GATTC_DATA& test_cmd, uint16_t s_handle,
+                                               uint16_t e_handle) {
+  if (const auto* api_read = std::get_if<tBTA_GATTC_API_READ>(&test_cmd.data)) {
+    switch (api_read->read_type) {
+      case GATT_READ_BY_TYPE:
+      case GATT_READ_CHAR_VALUE:
+        return (api_read->read_param.char_type.s_handle <= e_handle &&
+                api_read->read_param.char_type.e_handle >= s_handle);
+      case GATT_READ_BY_HANDLE:
+        return (api_read->read_param.by_handle.handle >= s_handle &&
+                api_read->read_param.by_handle.handle <= e_handle);
+      case GATT_READ_MULTIPLE:
+      case GATT_READ_MULTIPLE_VAR_LEN: {
+        for (uint16_t i = 0; i < api_read->read_param.read_multiple.num_handles; i++) {
+          uint16_t h = api_read->read_param.read_multiple.handles[i];
+          if (h >= s_handle && h <= e_handle) return true;
+        }
+        return false;
+      }
+      case GATT_READ_PARTIAL:
+        return (api_read->read_param.partial.handle >= s_handle &&
+                api_read->read_param.partial.handle <= e_handle);
+      default:
+        return false;
+    }
+  }
+
+  if (const auto* api_write = std::get_if<tBTA_GATTC_API_WRITE>(&test_cmd.data)) {
+    return (api_write->handle >= s_handle && api_write->handle <= e_handle);
+  }
+  return false;
+}
+
+void bta_gattc_invalidate_requests_in_range(tBTA_GATTC_SERV* p_srcb, uint16_t s_handle,
+                                            uint16_t e_handle) {
+  CHECK(p_srcb != nullptr);
+  for (const auto& cb : bta_gattc_cb.clcb_set) {
+    tBTA_GATTC_CLCB* p_clcb = cb.get();
+    if (!p_clcb || !p_clcb->in_use || p_clcb->p_srcb != p_srcb) continue;
+
+    if (p_clcb->p_q_cmd.has_value() &&
+        bta_gattc_cmd_targets_handle_range(*p_clcb->p_q_cmd, s_handle, e_handle)) {
+      p_clcb->p_q_cmd->interrupted_by_srvc_chg = true;
+    }
+
+    for (auto& q_cmd : p_clcb->p_q_cmd_queue) {
+      if (bta_gattc_cmd_targets_handle_range(q_cmd, s_handle, e_handle)) {
+        q_cmd.interrupted_by_srvc_chg = true;
+      }
+    }
+  }
+}

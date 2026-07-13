@@ -540,16 +540,13 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
     return;
   }
 
-  /* Except for MTU configuration, discard responses if service change
-   * indication is received before operation completed
-   */
-  if (p_clcb->p_srcb->auto_update == BTA_GATTC_DISC_WAITING && p_clcb->p_srcb->srvc_hdl_chg &&
-      op != GATTC_OPTYPE_CONFIG) {
-    log::verbose("Discard all responses when service change indication is received.");
+  /* If service changed indication is received before operation completed, discard the response.
+   * If remote supports robust caching, and responds with GATT_DATABASE_OUT_OF_SYNC, let this
+   * particular status through */
+  if (p_clcb->p_q_cmd->interrupted_by_srvc_chg && op_cmpl.status != GATT_DATABASE_OUT_OF_SYNC) {
     op_cmpl.status = GATT_ERROR;
   }
 
-  /* service handle change void the response, discard it */
   if (op == GATTC_OPTYPE_READ) {
     bta_gattc_read_cmpl(p_clcb, &op_cmpl);
   } else if (op == GATTC_OPTYPE_WRITE) {
@@ -594,7 +591,7 @@ void bta_gattc_search(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   }
 
   if (p_clcb->p_srcb && p_clcb->p_srcb->gatt_database.IsEmpty() &&
-      (p_clcb->p_srcb->srvc_hdl_chg == true || p_clcb->p_srcb->discovery_in_progress)) {
+      p_clcb->p_srcb->discovery_in_progress) {
     /* Service discovery to device is scheduled. Do not return failure. Client will be notified when
      * the service discovery finishes, and should retry service search then */
     log::info(
@@ -672,6 +669,8 @@ static bool bta_gattc_process_srvc_chg_ind(tCONN_ID conn_id, tBTA_GATTC_RCB* p_c
   p_srcb->srvc_hdl_chg = true;
   /* clear up all notification/indication registration */
   bta_gattc_clear_notif_registration(p_srcb, conn_id, s_handle, e_handle);
+  bta_gattc_invalidate_requests_in_range(p_srcb, s_handle, e_handle);
+
   /* service change indication all received, do discovery update */
   if (++p_srcb->update_count == bta_gattc_num_reg_app()) {
     /* send confirmation here if this is an indication, it should always be */
