@@ -170,7 +170,7 @@ void PacketDef::GenValidator(std::ostream& s) const {
   // Generate the public validator IsValid().
   // The method only needs to be generated for the top most class.
   if (parent_ == nullptr) {
-    s << "bool IsValid() {\n" << std::endl;
+    s << "bool IsValid() const {\n" << std::endl;
     s << "  if (was_validated_) {\n" << std::endl;
     s << "    return true;\n" << std::endl;
     s << "  } else {\n" << std::endl;
@@ -277,7 +277,7 @@ void PacketDef::GenValidator(std::ostream& s) const {
   s << "return true;\n";
   s << "}\n";
   if (parent_ == nullptr) {
-    s << "bool was_validated_{false};\n";
+    s << "mutable bool was_validated_{false};\n";
   }
 }
 
