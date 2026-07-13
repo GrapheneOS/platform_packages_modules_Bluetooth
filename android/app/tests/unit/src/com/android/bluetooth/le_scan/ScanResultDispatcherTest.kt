@@ -78,7 +78,7 @@ class ScanResultDispatcherTest {
         val client = createMockClient()
         val time = 1.milliseconds
         val rawResult = createRawScanResult(timestamp = time)
-        val isNewDiscovery = dispatcher.getIsNewDevice(rawResult)
+        val isNewDiscovery = dispatcher.isNewDiscovery(rawResult)
         dispatcher.recordRawScanResult(rawResult)
         assertThat(isNewDiscovery).isTrue()
 
@@ -297,7 +297,7 @@ class ScanResultDispatcherTest {
         // sighting new Device B at 5s should bypass backoff
         val t2 = t1 + 5.seconds
         val rawResultB = createRawScanResult(address = addressB, timestamp = t2)
-        val isNewDiscovery = dispatcher.getIsNewDevice(rawResultB)
+        val isNewDiscovery = dispatcher.isNewDiscovery(rawResultB)
         dispatcher.recordRawScanResult(rawResultB)
         assertThat(isNewDiscovery).isTrue()
 
@@ -336,7 +336,7 @@ class ScanResultDispatcherTest {
         // new sighting at 10s should trigger Scan B immediately but keep Scan A throttled
         val t2 = t1 + 10.seconds
         val rawResult_t2 = createRawScanResult(timestamp = t2)
-        val isNew = dispatcher.getIsNewDevice(rawResult_t2)
+        val isNew = dispatcher.isNewDiscovery(rawResult_t2)
         dispatcher.recordRawScanResult(rawResult_t2)
 
         dispatcher.dispatchPendingIntentsWithBackOff(
@@ -602,7 +602,7 @@ class ScanResultDispatcherTest {
                 timestamp = time,
                 eventType = 0x13, // Legacy, Connectable and Scannable
             )
-        val isNewDiscovery = dispatcher.getIsNewDevice(rawScanResult)
+        val isNewDiscovery = dispatcher.isNewDiscovery(rawScanResult)
         dispatcher.recordRawScanResult(rawScanResult)
         assertThat(isNewDiscovery).isFalse()
         dispatcher.dispatchPendingIntentsWithBackOff(
@@ -623,7 +623,7 @@ class ScanResultDispatcherTest {
                 timestamp = time,
                 eventType = 0x13, // Legacy, Connectable and Scannable
             )
-        val isNewDiscovery2 = dispatcher.getIsNewDevice(rawScanResult2)
+        val isNewDiscovery2 = dispatcher.isNewDiscovery(rawScanResult2)
         dispatcher.recordRawScanResult(rawScanResult2)
         assertThat(isNewDiscovery2).isTrue()
         dispatcher.dispatchPendingIntentsWithBackOff(
@@ -666,7 +666,7 @@ class ScanResultDispatcherTest {
                 timestamp = time,
                 eventType = 0x1B, // Legacy, Scan Response
             )
-        val isNewDiscovery = dispatcher.getIsNewDevice(rawScanResult)
+        val isNewDiscovery = dispatcher.isNewDiscovery(rawScanResult)
         assertThat(isNewDiscovery).isTrue()
         dispatcher.recordRawScanResult(rawScanResult)
         dispatcher.dispatchPendingIntentsWithBackOff(

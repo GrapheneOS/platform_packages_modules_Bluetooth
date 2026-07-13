@@ -232,24 +232,7 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
         scanResultBufferRegistry.clear()
     }
 
-    fun recordRawScanResult(result: RawScanResult) {
-        val freshnessLimit = result.timestamp - SCAN_RESULT_FRESHNESS
-        val activeBuffer = scanResultBufferRegistry.getOrPut(result.address) { LinkedHashMap() }
-
-        // Prune stale results for this specific device before adding the new one
-        pruneStaleResultsForDevice(activeBuffer, freshnessLimit)
-
-        // Deduplication: remove existing item with same key (advData)
-        activeBuffer.remove(result.key)
-
-        if (activeBuffer.size >= MAX_BUFFER_SIZE) {
-            val firstKey = activeBuffer.keys.first()
-            activeBuffer.remove(firstKey)
-        }
-        activeBuffer[result.key] = result
-    }
-
-    fun getIsNewDevice(result: RawScanResult): Boolean {
+    fun isNewDiscovery(result: RawScanResult): Boolean {
         val activeBuffer = scanResultBufferRegistry[result.address] ?: return true
         val activeBufferIterator = activeBuffer.reversed().values.iterator()
         val mostRecentResult =
@@ -272,6 +255,23 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
 
         val knownDeviceThreshold = result.timestamp - KNOWN_DEVICE_THRESHOLD
         return lastHistoricalResult == null || lastHistoricalResult.timestamp < knownDeviceThreshold
+    }
+
+    fun recordRawScanResult(result: RawScanResult) {
+        val freshnessLimit = result.timestamp - SCAN_RESULT_FRESHNESS
+        val activeBuffer = scanResultBufferRegistry.getOrPut(result.address) { LinkedHashMap() }
+
+        // Prune stale results for this specific device before adding the new one
+        pruneStaleResultsForDevice(activeBuffer, freshnessLimit)
+
+        // Deduplication: remove existing item with same key (advData)
+        activeBuffer.remove(result.key)
+
+        if (activeBuffer.size >= MAX_BUFFER_SIZE) {
+            val firstKey = activeBuffer.keys.first()
+            activeBuffer.remove(firstKey)
+        }
+        activeBuffer[result.key] = result
     }
 
     private fun pruneStaleResultsForDevice(
