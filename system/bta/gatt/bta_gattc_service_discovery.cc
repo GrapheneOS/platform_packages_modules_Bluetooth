@@ -747,38 +747,35 @@ void bta_gattc_reset_discover_st(tBTA_GATTC_SERV* p_srcb, tGATT_STATUS status) {
 }
 
 /** process refresh API to delete cache and start a new discovery if currently connected */
-void bta_gattc_process_api_refresh(AppId app_id, const RawAddress& remote_bda) {
-  tBTA_GATTC_SERV* p_srvc_cb = bta_gattc_find_srvr_cache(remote_bda);
-  if (p_srvc_cb) {
-    // Service discovery is in progress, ignore the request.
-    if (p_srvc_cb->discovery_in_progress) {
-      return;
-    }
-    // Try to find a CLCB
-    if (p_srvc_cb->connected && p_srvc_cb->num_clcb != 0) {
-      bool found = false;
-      tBTA_GATTC_CLCB* p_clcb = nullptr;
-      for (auto& p_clcb_i : bta_gattc_cb.clcb_set) {
-        if (p_clcb_i->in_use && p_clcb_i->p_srcb == p_srvc_cb &&
-            (app_id == 0 || p_clcb_i->p_rcb->app_id == app_id)) {
-          p_clcb = p_clcb_i.get();
-          found = true;
-          break;
-        }
-      }
-      if (found) {
-        p_srvc_cb->force_full_discovery = true;
-        bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
-        return;
-      }
-    }
-    // In all other cases, mark it and delete the cache
-
-    p_srvc_cb->gatt_database.Clear();
+void bta_gattc_process_api_refresh(AppId /*app_id*/, const RawAddress& bda) {
+  tBTA_GATTC_SERV* p_srcb = bta_gattc_find_srvr_cache(bda);
+  if (!p_srcb) {
+    // Used to reset cache in application
+    bta_gattc_cache_reset(bda);
+    return;
   }
 
-  // Used to reset cache in application
-  bta_gattc_cache_reset(remote_bda);
+  // Service discovery is in progress, ignore the request.
+  if (p_srcb->discovery_in_progress) {
+    return;
+  }
+
+  //TODO: pass transport from Java through API down to here rather than guessing
+  tCONN_ID central_conn_id = 0;
+  tBT_TRANSPORT transport = BT_TRANSPORT_LE;
+  if (!GATT_GetConnIdIfConnected(central_client_app_id, bda, &central_conn_id,
+                                 BT_TRANSPORT_LE)) {
+    transport = BT_TRANSPORT_BR_EDR;
+    if (!GATT_GetConnIdIfConnected(central_client_app_id, bda, &central_conn_id,
+                                   BT_TRANSPORT_BR_EDR)) {
+      // In all other cases, mark it and delete the cache
+      p_srcb->gatt_database.Clear();
+      bta_gattc_cache_reset(bda);
+      return;
+    }
+  }
+  p_srcb->force_full_discovery = true;
+  bta_gattc_initiate_discover_internal(bda, transport, true);
 }
 
 static void central_conn_cback(AppId /* app_id */, const RawAddress& bda, tCONN_ID conn_id,
