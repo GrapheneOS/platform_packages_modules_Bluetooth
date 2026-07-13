@@ -2,16 +2,6 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-  name: "btsec_cycle_irks"
-  namespace: "bluetooth"
-  description: "Change the IRK per BT spec when all devices are unbonded"
-  bug: "372714979"
-  metadata {
-    purpose: PURPOSE_BUGFIX
-  }
-}
-
-flag {
   name: "opp_check_content_uri_permissions"
   namespace: "bluetooth"
   description: "Check that the launching application for OPP has read access to the given content URI, on Android V+"
@@ -50,4 +40,3 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
-

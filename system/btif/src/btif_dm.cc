@@ -2895,12 +2895,6 @@ static void btif_add_local_irk_to_resolving_list() {
 }
 
 void btif_remove_local_irk_from_resolving_list() {
-  if (!com_android_bluetooth_flags_btsec_cycle_irks()) {
-    // we should only be calling this from a block that's already checked, but
-    // let's make sure anyway
-    return;
-  }
-
   if (bluetooth::shim::GetController() &&
       bluetooth::shim::GetController()->IsRpaGenerationSupported()) {
     log::info("Removing local IRK from resolving list before reset");
