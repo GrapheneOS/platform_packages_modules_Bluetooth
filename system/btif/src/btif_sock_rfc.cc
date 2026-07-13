@@ -1298,6 +1298,11 @@ void btsock_rfc_signaled(int fd, int flags, uint32_t id) {
     return;
   }
 
+  if (fd != slot->fd) {
+    log::warn("fd={} is not slot->fd={}", fd, slot->fd);
+    return;
+  }
+
   // Data available from app, tell stack we have outgoing data.
   if (flags & SOCK_THREAD_FD_RD) {
     if (!slot->f.server) {
