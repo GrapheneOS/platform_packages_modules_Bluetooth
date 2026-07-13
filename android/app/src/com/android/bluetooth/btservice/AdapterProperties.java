@@ -80,7 +80,6 @@ public class AdapterProperties {
 
     private volatile byte[] mAddress;
     private volatile BluetoothClass mBluetoothClass;
-    private volatile int mScanMode;
     private volatile int mDiscoverableTimeout;
     private volatile ParcelUuid[] mUuids;
 
@@ -881,7 +880,7 @@ public class AdapterProperties {
     }
 
     void onBluetoothReady() {
-        debugLog("onBluetoothReady ScanMode=" + mScanMode);
+        debugLog("onBluetoothReady");
 
         synchronized (mObject) {
             // Reset adapter and profile connection states
