@@ -95,6 +95,7 @@ static void bta_gattc_enable() {
     /* initialize control block */
     bta_gattc_cb = tBTA_GATTC_CB();
     bta_gattc_cb.state = BTA_GATTC_STATE_ENABLED;
+    bta_gattc_service_discovery_client_init();
   } else {
     log::verbose("GATTC is already enabled");
   }
@@ -113,6 +114,8 @@ void bta_gattc_disable() {
   if (!bta_gattc_cb.cl_rcb_map.empty()) {
     bta_gattc_cb.state = BTA_GATTC_STATE_DISABLING;
   }
+
+  bta_gattc_service_discovery_client_deinit();
 
   // An entry can be erased during deregister, use a copied collection
   std::vector<AppId> app_ids;
@@ -631,7 +634,7 @@ void bta_gattc_fail(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA /* data */) {
 
 /** process service change indication */
 static bool bta_gattc_process_srvc_chg_ind(tCONN_ID conn_id, tBTA_GATTC_RCB* p_clrcb,
-                                           tBTA_GATTC_SERV* p_srcb, tBTA_GATTC_CLCB* p_clcb,
+                                           tBTA_GATTC_SERV* p_srcb, tBT_TRANSPORT transport,
                                            tBTA_GATTC_NOTIFY* p_notify, tGATT_VALUE* att_value) {
   Uuid gattp_uuid = Uuid::From16Bit(UUID_SERVCLASS_GATT_SERVER);
   Uuid srvc_chg_uuid = Uuid::From16Bit(GATT_UUID_GATT_SRV_CHGD);
@@ -685,49 +688,13 @@ static bool bta_gattc_process_srvc_chg_ind(tCONN_ID conn_id, tBTA_GATTC_RCB* p_c
   bta_gattc_clear_notif_registration(p_srcb, conn_id, s_handle, e_handle);
   /* service change indication all received, do discovery update */
   if (++p_srcb->update_count == bta_gattc_num_reg_app()) {
-    /* not an opened connection; or connection busy */
-    /**
-     * Iterate through all clcbs in order to find and reuse a discovering client.
-     * If a discovering client is not found, an available clcb will be used to start discovery.
-     */
-    /* search for first available clcb and start discovery */
-    if (p_clcb == nullptr || p_clcb->p_q_cmd.has_value()) {
-      for (auto& p_clcb_i : bta_gattc_cb.clcb_set) {
-        if (p_clcb_i->in_use && p_clcb_i->p_srcb == p_srcb && !p_clcb_i->p_q_cmd.has_value()) {
-          p_clcb = p_clcb_i.get();
-          if (p_srcb->discovery_in_progress && p_clcb_i->bta_conn_id == p_srcb->discovery_conn_id) {
-            log::info("will reuse discovering client to ", p_srcb->server_bda);
-            break;
-          }
-        }
-      }
-    }
-    // Use a busy CLCB to start discovery if no CLCB is available, this will be queued.
-    if (p_clcb == NULL) {
-      for (auto& p_clcb_i : bta_gattc_cb.clcb_set) {
-        if (p_clcb_i->in_use && p_clcb_i->p_srcb == p_srcb) {
-          log::info("will use busy client to {}", p_srcb->server_bda);
-          p_clcb = p_clcb_i.get();
-          bta_gattc_init_cache(p_clcb->p_srcb);
-          break;
-        }
-      }
-    }
-
     /* send confirmation here if this is an indication, it should always be */
     if (GATTC_SendHandleValueConfirm(conn_id, p_notify->cid) != GATT_SUCCESS) {
       log::warn("Unable to send GATT client handle value confirmation conn_id:{} cid:{}", conn_id,
                 p_notify->cid);
     }
 
-    /* if connection available, refresh cache by doing discovery now */
-    if (p_clcb) {
-      bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
-    } else {
-      log::warn("No clcb is available to handle service change indication");
-      // To respond to the next service change indication
-      p_srcb->update_count = 0;
-    }
+    bta_gattc_initiate_discover_internal(p_srcb->server_bda, transport, true);
   }
 
   /* notify application or service change */
@@ -804,19 +771,18 @@ static void bta_gattc_process_indicate(tCONN_ID conn_id, tGATTC_OPTYPE op,
     return;
   }
 
-  tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_conn_id(conn_id);
-
   notify.handle = handle;
   notify.cid = p_data->cid;
 
   /* if service change indication/notification, don't forward to application */
-  if (bta_gattc_process_srvc_chg_ind(conn_id, p_clrcb, p_srcb, p_clcb, &notify,
+  if (bta_gattc_process_srvc_chg_ind(conn_id, p_clrcb, p_srcb, transport, &notify,
                                      &p_data->att_value)) {
     return;
   }
 
   /* if app registered for the notification */
   if (bta_gattc_check_notif_registry(p_clrcb, p_srcb, &notify)) {
+    tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_conn_id(conn_id);
     /* connection not open yet */
     if (p_clcb == NULL) {
       p_clcb = bta_gattc_clcb_alloc(app_id, remote_bda, transport);

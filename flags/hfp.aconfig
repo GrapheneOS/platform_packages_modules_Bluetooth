@@ -244,3 +244,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "hfp_amsco_sco_open_timeout_acl_disconnected_fix"
+    namespace: "bluetooth"
+    description: "Notify AHAL when SCO connection times out or ACL disconnects in AMSCO mode"
+    bug: "532817450"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}

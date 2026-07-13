@@ -56,6 +56,8 @@
 
 using bluetooth::Uuid;
 
+static constexpr int kGattDbHashSize = 16;
+
 static RawAddress str2addr(JNIEnv* env, jstring address) {
   const char* c_address = env->GetStringUTFChars(address, NULL);
   if (!c_address) {
@@ -103,6 +105,7 @@ static jmethodID method_onConnUpdate;
 static jmethodID method_onServiceChanged;
 static jmethodID method_onSubrateChange;
 static jmethodID method_onClientCharacteristicsUnoffloaded;
+static jmethodID method_onGattDatabasePreloaded;
 
 /**
  * Server callback methods
@@ -428,6 +431,22 @@ static void btgattc_characteristics_unoffloaded_cb(int conn_id, int session_id, 
                                session_id, status);
 }
 
+static void btgattc_preload_gatt_db_cb(int status, const uint8_t* hash) {
+  std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
+  CallbackEnv sCallbackEnv(__func__);
+  log::assert_that(sCallbackEnv.valid(), "CallbackEnv is not valid");
+  if (!mCallbacksObj) {
+    return;
+  }
+
+  ScopedLocalRef<jbyteArray> jhash(sCallbackEnv.get(), nullptr);
+  if (status == 0 /* GATT_SUCCESS */ && hash != nullptr) {
+    jhash.reset(sCallbackEnv->NewByteArray(kGattDbHashSize));
+    sCallbackEnv->SetByteArrayRegion(jhash.get(), 0, kGattDbHashSize, (jbyte*)hash);
+  }
+
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onGattDatabasePreloaded, status, jhash.get());
+}
 static const btgatt_client_callbacks_t sGattClientCallbacks = {
         btgattc_register_app_cb,
         btgattc_open_cb,
@@ -446,6 +465,7 @@ static const btgatt_client_callbacks_t sGattClientCallbacks = {
         NULL, /* services_added_cb */
         btgattc_service_changed_cb,
         btgattc_characteristics_unoffloaded_cb,
+        btgattc_preload_gatt_db_cb,
 };
 
 /**
@@ -1172,6 +1192,17 @@ static void gattClientConfigureMTUNative(JNIEnv* /* env */, jobject /* object */
   sGattIf->client->configure_mtu(conn_id, mtu);
 }
 
+static std::vector<btgatt_db_element_t> convertToDbElementsVector(JNIEnv* env,
+                                                                  jobject gatt_db_elements);
+
+static void gattClientPreloadNative(JNIEnv* env, jobject /* object */, jobject gatt_db_elements) {
+  if (!sGattIf) {
+    return;
+  }
+
+  std::vector<btgatt_db_element_t> db = convertToDbElementsVector(env, gatt_db_elements);
+  sGattIf->client->preload_gatt_db(db.data(), db.size());
+}
 /**
  * Native server functions
  */
@@ -1274,6 +1305,9 @@ static std::vector<btgatt_db_element_t> convertToDbElementsVector(JNIEnv* env,
 
     fid = env->GetFieldID(gattDbElementClazz, "properties", "I");
     curr.properties = env->GetIntField(element.get(), fid);
+
+    fid = env->GetFieldID(gattDbElementClazz, "extendedProperties", "I");
+    curr.extended_properties = env->GetIntField(element.get(), fid);
 
     fid = env->GetFieldID(gattDbElementClazz, "permissions", "I");
     curr.permissions = env->GetIntField(element.get(), fid);
@@ -1971,8 +2005,8 @@ static jint subrateModeRequestNative(JNIEnv* env, jobject /* object */, jint app
     return 1;  // BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED
   }
 
-  BtStatus status = sGattIf->le_connection->subrate_mode_request(appId, str2addr(env, address),
-                                                                 subrate_mode);
+  BtStatus status =
+          sGattIf->le_connection->subrate_mode_request(appId, str2addr(env, address), subrate_mode);
   if (status.code() == UNSUPPORTED) {
     return 11;  // BluetoothStatusCodes.FEATURE_NOT_SUPPORTED
   }
@@ -2039,6 +2073,7 @@ static int register_com_android_bluetooth_gatt_(JNIEnv* env) {
            (void*)gattClientUnoffloadCharacteristicsNative},
           {"gattServerUnoffloadCharacteristicsNative", "(II)V",
            (void*)gattServerUnoffloadCharacteristicsNative},
+          {"gattClientPreloadNative", "(Ljava/util/List;)V", (void*)gattClientPreloadNative},
   };
   const char* jniNativeInterfaceClass = "com/android/bluetooth/gatt/GattNativeInterface";
   const int result = REGISTER_NATIVE_METHODS(env, jniNativeInterfaceClass, methods);
@@ -2069,6 +2104,7 @@ static int register_com_android_bluetooth_gatt_(JNIEnv* env) {
           {"onServiceChanged", "(I)V", &method_onServiceChanged},
           {"onClientCharacteristicsUnoffloaded", "(III)V",
            &method_onClientCharacteristicsUnoffloaded},
+          {"onGattDatabasePreloaded", "(I[B)V", &method_onGattDatabasePreloaded},
 
           // Server callbacks
           {"onServerRegistered", "(IILjava/util/UUID;)V", &method_onServerRegistered},

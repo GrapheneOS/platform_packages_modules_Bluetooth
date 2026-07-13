@@ -461,13 +461,21 @@ gatt::Database bta_gattc_reconstruct_gatt_db(const std::vector<btgatt_db_element
   gatt::DatabaseBuilder builder;
   std::vector<uint16_t> ext_prop_values;
 
+  // First pass: Add all Primary and Secondary Services
+  for (const auto& elem : db) {
+    if (elem.type == BTGATT_DB_PRIMARY_SERVICE) {
+      builder.AddService(elem.attribute_handle, elem.end_handle, elem.uuid, true);
+    } else if (elem.type == BTGATT_DB_SECONDARY_SERVICE) {
+      builder.AddService(elem.attribute_handle, elem.end_handle, elem.uuid, false);
+    }
+  }
+
+  // Second pass: Add Included Services, Characteristics, and Descriptors
   for (const auto& elem : db) {
     switch (elem.type) {
       case BTGATT_DB_PRIMARY_SERVICE:
-        builder.AddService(elem.attribute_handle, elem.end_handle, elem.uuid, true);
-        break;
       case BTGATT_DB_SECONDARY_SERVICE:
-        builder.AddService(elem.attribute_handle, elem.end_handle, elem.uuid, false);
+        // Already added in the first pass
         break;
       case BTGATT_DB_INCLUDED_SERVICE:
         builder.AddIncludedService(elem.attribute_handle, elem.uuid, elem.start_handle,

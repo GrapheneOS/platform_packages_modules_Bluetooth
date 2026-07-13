@@ -17,16 +17,23 @@
 package com.android.bluetooth.gatt
 
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattConnectionSettings
+import android.bluetooth.BluetoothGattDatabase
 import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.IBluetoothGattCallback
+import android.bluetooth.IBluetoothGattDatabaseCallback
 import android.bluetooth.IBluetoothGattServerCallback
 import android.bluetooth.ILeConnectionCallback
 import android.companion.CompanionDeviceManager
 import android.content.AttributionSource
 import android.os.ParcelUuid
+import android.os.RemoteException
+import android.platform.test.annotations.EnableFlags
+import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.filters.SmallTest
+import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.getTestDevice
 import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
@@ -36,8 +43,10 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.ArgumentMatchers.eq
 import org.mockito.Mock
 import org.mockito.Mockito.doAnswer
+import org.mockito.Mockito.doThrow
 import org.mockito.Mockito.verify
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
@@ -48,11 +57,13 @@ import org.mockito.kotlin.whenever
 @SmallTest
 @RunWith(BluetoothTestRunner::class)
 class GattServiceBinderTest {
+    @get:Rule val setFlagsRule = SetFlagsRule()
     @get:Rule val mockitoRule = MockitoRule()
 
     @Mock private lateinit var source: AttributionSource
     @Mock private lateinit var serverCallback: IBluetoothGattServerCallback
     @Mock private lateinit var callback: IBluetoothGattCallback
+    @Mock private lateinit var databaseCallback: IBluetoothGattDatabaseCallback
     @Mock private lateinit var leConnectionCallback: ILeConnectionCallback
     @Mock private lateinit var service: GattService
     @Mock private lateinit var serverManager: GattServerManager
@@ -90,6 +101,40 @@ class GattServiceBinderTest {
 
         doReturn(GattServiceBinderTest::class.java.packageName).whenever(source).packageName
         binder = GattServiceBinder(service)
+    }
+
+    private fun createDefaultDb() =
+        BluetoothGattDatabase.Builder().addPrimaryService(UUID.randomUUID(), 1, 1).build()
+
+    @Test
+    @EnableFlags(Flags.FLAG_PRELOAD_GATT_DATABASE, Flags.FLAG_FIX_PRELOAD_BUGS)
+    fun preloadGattDatabase() {
+        val db = createDefaultDb()
+        binder.preloadGattDatabase(db, databaseCallback, source)
+        verify(service).preloadGattDatabase(db, databaseCallback, source)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_PRELOAD_GATT_DATABASE, Flags.FLAG_FIX_PRELOAD_BUGS)
+    fun preloadGattDatabase_serviceNotAvailable_callsOnError() {
+        doReturn(false).whenever(service).isAvailable
+        val db = createDefaultDb()
+
+        binder.preloadGattDatabase(db, databaseCallback, source)
+
+        verify(databaseCallback).onError(eq(BluetoothGatt.GATT_FAILURE))
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_PRELOAD_GATT_DATABASE, Flags.FLAG_FIX_PRELOAD_BUGS)
+    fun preloadGattDatabase_serviceNotAvailable_remoteException_doesNotCrash() {
+        doReturn(false).whenever(service).isAvailable
+        doThrow(RemoteException()).whenever(databaseCallback).onError(any())
+        val db = createDefaultDb()
+
+        binder.preloadGattDatabase(db, databaseCallback, source)
+
+        verify(databaseCallback).onError(eq(BluetoothGatt.GATT_FAILURE))
     }
 
     @Test
