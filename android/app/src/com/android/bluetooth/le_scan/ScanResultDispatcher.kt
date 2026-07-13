@@ -232,16 +232,9 @@ class ScanResultDispatcher(private val adapterService: AdapterService) {
         scanResultBufferRegistry.clear()
     }
 
-    /**
-     * Records a new raw scan result.
-     *
-     * @return true if this device is considered "newly" discovered (not seen in recent threshold).
-     */
     fun recordRawScanResult(result: RawScanResult) {
         val freshnessLimit = result.timestamp - SCAN_RESULT_FRESHNESS
-        val address = result.address
-
-        val activeBuffer = scanResultBufferRegistry.getOrPut(address) { LinkedHashMap() }
+        val activeBuffer = scanResultBufferRegistry.getOrPut(result.address) { LinkedHashMap() }
 
         // Prune stale results for this specific device before adding the new one
         pruneStaleResultsForDevice(activeBuffer, freshnessLimit)
