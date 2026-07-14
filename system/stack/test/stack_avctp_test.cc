@@ -194,7 +194,7 @@ protected:
                         g_active_test->OnMsgBrowseCback(handle, label, cr, p_pkt);
                       }
                     },
-            .pid = kProfileId,
+            .profile_id = kProfileId,
             .role = AVCT_ROLE_INITIATOR,
             .is_controller = false,
             .is_target = true,
@@ -251,7 +251,7 @@ protected:
                                       BT_HDR* /* p_pkt */) {},
             .p_msg_browse_cback = [](uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */,
                                      BT_HDR* /* p_pkt */) {},
-            .pid = kProfileId,
+            .profile_id = kProfileId,
             .role = AVCT_ROLE_ACCEPTOR,
             .is_controller = false,
             .is_target = true,
@@ -294,7 +294,7 @@ TEST_F(StackAvctpTest, AVCT_CreateBrowse_Acceptor) {
                                     BT_HDR* /* p_pkt */) {},
           .p_msg_browse_cback = [](uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */,
                                    BT_HDR* /* p_pkt */) {},
-          .pid = kProfileId,
+          .profile_id = kProfileId,
           .role = AVCT_ROLE_ACCEPTOR,
           .is_controller = false,
           .is_target = true,
@@ -318,7 +318,7 @@ TEST_F(StackAvctpTest, AVCT_CreateBrowse_NotOpen_NoLcb) {
                                     BT_HDR* /* p_pkt */) {},
           .p_msg_browse_cback = [](uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */,
                                    BT_HDR* /* p_pkt */) {},
-          .pid = kProfileId,
+          .profile_id = kProfileId,
           .role = AVCT_ROLE_ACCEPTOR,  // Acceptor connection does not create an LCB
           .is_controller = false,
           .is_target = true,
@@ -436,7 +436,7 @@ TEST_F(StackAvctpWithMocksTest, AVCT_Lifecycle) {
                                     BT_HDR* /* p_pkt */) {},
           .p_msg_browse_cback = [](uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */,
                                    BT_HDR* /* p_pkt */) {},
-          .pid = kProfileId,
+          .profile_id = kProfileId,
           .role = AVCT_ROLE_INITIATOR,
           .is_controller = false,
           .is_target = true,
@@ -535,7 +535,7 @@ TEST_F(StackAvctpTest, AVCT_ReceiveBrowseMessage_CallsBrowseCallback) {
           .p_ctrl_cback = static_control_callback,
           .p_msg_control_cback = static_message_callback,
           .p_msg_browse_cback = static_message_browse_callback,
-          .pid = kProfileId,
+          .profile_id = kProfileId,
           .role = AVCT_ROLE_INITIATOR,
           .is_target = true,
   };
@@ -602,7 +602,7 @@ TEST_F(StackAvctpTest, AVCT_ReceiveBrowseMessage_NoBrowseCallback_DropsPacket) {
           .p_ctrl_cback = static_control_callback,
           .p_msg_control_cback = static_message_callback,
           .p_msg_browse_cback = nullptr,  // No browse callback
-          .pid = kProfileId,
+          .profile_id = kProfileId,
           .role = AVCT_ROLE_INITIATOR,
           .is_target = true,
   };
@@ -659,7 +659,7 @@ TEST_F(StackAvctpTest, AVCT_ReceiveControlMessage_NoControlCallback_DropsPacket)
           .p_ctrl_cback = static_control_callback,
           .p_msg_control_cback = nullptr,  // No control callback
           .p_msg_browse_cback = static_message_browse_callback,
-          .pid = kProfileId,
+          .profile_id = kProfileId,
           .role = AVCT_ROLE_INITIATOR,
           .is_target = true,
   };

@@ -40,14 +40,14 @@
 
 // API function return value result codes
 enum class AvctResult : uint16_t {
-  kSuccess = 0,      // Function successful
-  kNoResources = 1,  // Not enough resources
-  kBadHandle = 2,    // Bad handle
-  kPidInUse = 3,     // PID already in use
-  kNotOpen = 4,      // Connection not open
-  kFail = 5,         // General purpose failure
-  kMsgTooBig = 6,    // Message too big
-  kBadParam = 0x11,  // Bad parameter
+  kSuccess = 0,         // Function successful
+  kNoResources = 1,     // Not enough resources
+  kBadHandle = 2,       // Bad handle
+  kProfileIdInUse = 3,  // Profile ID already in use
+  kNotOpen = 4,         // Connection not open
+  kFail = 5,            // General purpose failure
+  kMsgTooBig = 6,       // Message too big
+  kBadParam = 0x11,     // Bad parameter
 };
 
 inline std::string avct_result_text(const AvctResult& result) {
@@ -58,8 +58,8 @@ inline std::string avct_result_text(const AvctResult& result) {
       return "NO_RESOURCES";
     case AvctResult::kBadHandle:
       return "BAD_HANDLE";
-    case AvctResult::kPidInUse:
-      return "PID_IN_USE";
+    case AvctResult::kProfileIdInUse:
+      return "PROFILE_ID_IN_USE";
     case AvctResult::kNotOpen:
       return "NOT_OPEN";
     case AvctResult::kFail:
@@ -153,7 +153,7 @@ typedef struct {
   tAVCT_CTRL_CBACK* p_ctrl_cback;        // Control callback
   tAVCT_MSG_CBACK* p_msg_control_cback;  // Control message callback
   tAVCT_MSG_CBACK* p_msg_browse_cback;   // Browse message callback
-  uint16_t pid;                          // Profile ID
+  uint16_t profile_id;                   // Profile ID
   tAVCT_ROLE role;                       // Initiator/acceptor role
   bool is_controller;                    // Request Controller role
   bool is_target;                        // Request Target role

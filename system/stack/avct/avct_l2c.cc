@@ -150,8 +150,8 @@ void avct_l2c_connect_ind_cback(const RawAddress& bd_addr, uint16_t lcid, uint16
           p_ccb->p_lcb = p_lcb;
           log::verbose(
                   "Source and sink coexistance enabled acceptor bind ccb to lcb idx:{} "
-                  "allocated:{} role {} pid 0x{:x}",
-                  i, p_ccb->allocated, avct_role_text(p_ccb->cc.role), p_ccb->cc.pid);
+                  "allocated:{} role {} profile_id 0x{:04x}",
+                  i, p_ccb->allocated, avct_role_text(p_ccb->cc.role), p_ccb->cc.profile_id);
         }
       }
     }

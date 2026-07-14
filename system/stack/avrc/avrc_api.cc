@@ -769,8 +769,7 @@ static void avrc_msg_control_cback(uint8_t handle, uint8_t label, uint8_t cr, BT
   }
 
   if (cr == AVCT_REJ) {
-    /* The peer thinks that this PID is no longer open - remove this handle */
-    /*  */
+    // The peer thinks that this profile ID is no longer open so remove this handle
     osi_free(p_pkt);
     AVCT_RemoveConnection(handle);
     return;
@@ -1158,11 +1157,11 @@ uint16_t AVRC_GetProfileVersion() {
  *****************************************************************************/
 AvctResult AVRC_Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& peer_addr) {
   tAVCT_CC cc = {
-          .p_ctrl_cback = avrc_ctrl_cback,               /* Control callback */
-          .p_msg_control_cback = avrc_msg_control_cback, /* Control message callback */
-          .p_msg_browse_cback = avrc_msg_browse_cback,   /* Browse message callback */
-          .pid = UUID_SERVCLASS_AV_REMOTE_CONTROL,       /* Profile ID */
-          .role = p_ccb->conn,                           /* Initiator/acceptor role */
+          .p_ctrl_cback = avrc_ctrl_cback,                /* Control callback */
+          .p_msg_control_cback = avrc_msg_control_cback,  /* Control message callback */
+          .p_msg_browse_cback = avrc_msg_browse_cback,    /* Browse message callback */
+          .profile_id = UUID_SERVCLASS_AV_REMOTE_CONTROL, /* Profile ID */
+          .role = p_ccb->conn,                            /* Initiator/acceptor role */
           .is_controller = p_ccb->is_controller,
           .is_target = p_ccb->is_target,
           .is_passive = p_ccb->is_passive, /* If conflict, allow the other side to succeed */

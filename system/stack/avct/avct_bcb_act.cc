@@ -148,9 +148,9 @@ void avct_bcb_unbind_disc(tAVCT_BCB* /* p_bcb */, tAVCT_LCB_EVT* p_data) {
  *
  * Description      Handle an LL_OPEN event.
  *                  For the allocated ccb already bound to the bcb, send a
- *                  connect event. For the unbound ccb with a new PID, bind that
- *                  ccb to the bcb with the same bd_addr and send a connect
- *                  event.
+ *                  connect event. For the unbound ccb with a new profile ID,
+ *                  bind that ccb to the bcb with the same bd_addr and send a
+ *                  connect event.
  *
  *
  * Returns          Nothing.
@@ -476,7 +476,7 @@ void avct_bcb_send_msg(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
   }
 
   avct_bcb_send_msg_internal(p_bcb, p_data->ul_msg.p_buf, p_data->ul_msg.label, p_data->ul_msg.cr,
-                             p_data->ul_msg.p_ccb->cc.pid);
+                             p_data->ul_msg.p_ccb->cc.profile_id);
 }
 
 /*******************************************************************************
@@ -544,9 +544,9 @@ void avct_bcb_msg_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
   uint8_t label, type, cr_ipid;
   AVCT_PARSE_HDR(p, label, type, cr_ipid);
 
-  // parse PID
-  uint16_t pid;
-  BE_STREAM_TO_UINT16(pid, p);
+  // parse profile ID
+  uint16_t profile_id;
+  BE_STREAM_TO_UINT16(profile_id, p);
 
   // check for invalid cr_ipid
   if (cr_ipid == AVCT_CR_IPID_INVALID) {
@@ -558,16 +558,16 @@ void avct_bcb_msg_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
   tAVCT_LCB* p_lcb = avct_lcb_by_bcb(p_bcb);
 
   if (btif_av_src_sink_coexist_enabled()) {
-    bool bind = avct_msg_ind_for_src_sink_coexist(p_lcb, p_data, label, cr_ipid, pid, true);
+    bool bind = avct_msg_ind_for_src_sink_coexist(p_lcb, p_data, label, cr_ipid, profile_id, true);
     osi_free_and_reset((void**)&p_data->p_buf);
     if (bind) {
       return;
     }
   } else {
-    // lookup PID
-    tAVCT_CCB* p_ccb = avct_lcb_has_pid(p_lcb, pid);
+    // lookup profile ID
+    tAVCT_CCB* p_ccb = avct_lcb_has_profile_id(p_lcb, profile_id);
     if (p_ccb) {
-      // PID found; send msg up, adjust bt hdr and call msg callback
+      // profile ID found; send msg up, adjust bt hdr and call msg callback
       p_data->p_buf->offset += AVCT_HDR_LEN_SINGLE;
       p_data->p_buf->len -= AVCT_HDR_LEN_SINGLE;
       tAVCT_MSG_CBACK* p_cback = p_ccb->cc.p_msg_browse_cback;
@@ -581,8 +581,8 @@ void avct_bcb_msg_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
     }
   }
 
-  // PID not found; drop message
-  log::warn("No ccb for PID=0x{:x} peer:{}", pid, p_bcb->peer_addr);
+  // profile ID not found; drop message
+  log::warn("No ccb for profile_id=0x{:04x} peer:{}", profile_id, p_bcb->peer_addr);
   osi_free_and_reset((void**)&p_data->p_buf);
 
   // if command send reject
@@ -591,7 +591,7 @@ void avct_bcb_msg_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
     p_buf->len = 0;
     p_buf->offset = AVCT_MSG_OFFSET;
 
-    avct_bcb_send_msg_internal(p_bcb, p_buf, label, AVCT_REJ, pid);
+    avct_bcb_send_msg_internal(p_bcb, p_buf, label, AVCT_REJ, profile_id);
   }
 }
 

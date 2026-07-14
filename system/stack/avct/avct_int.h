@@ -159,7 +159,7 @@ tAVCT_LCB* avct_lcb_by_bd(const RawAddress& bd_addr);
 tAVCT_LCB* avct_lcb_alloc(const RawAddress& bd_addr);
 void avct_lcb_dealloc(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data);
 tAVCT_LCB* avct_lcb_by_lcid(uint16_t lcid);
-tAVCT_CCB* avct_lcb_has_pid(tAVCT_LCB* p_lcb, uint16_t pid);
+tAVCT_CCB* avct_lcb_has_profile_id(tAVCT_LCB* p_lcb, uint16_t profile_id);
 bool avct_lcb_last_ccb(tAVCT_LCB* p_lcb, tAVCT_CCB* p_ccb_last);
 
 /* LCB action functions */

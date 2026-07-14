@@ -224,9 +224,8 @@ void avct_lcb_unbind_disc(tAVCT_LCB* /* p_lcb */, tAVCT_LCB_EVT* p_data) {
  *
  * Description      Handle an LL_OPEN event.  For each allocated ccb already
  *                  bound to this lcb, send a connect event.  For each
- *                  unbound ccb with a new PID, bind that ccb to this lcb and
- *                  send a connect event.
- *
+ *                  unbound ccb with a new profile ID, bind that ccb to this
+ *                  lcb and send a connect event.
  *
  * Returns          Nothing.
  *
@@ -252,8 +251,8 @@ void avct_lcb_open_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
       /* if ccb allocated and */
       /** M: to avoid avctp collision, make sure the collision can be checked @{
        */
-      log::verbose("{} ccb to lcb, alloc {}, role {}, pid 0x{:04x}", i, p_ccb->allocated,
-                   avct_role_text(p_ccb->cc.role), p_ccb->cc.pid);
+      log::verbose("{} ccb to lcb, alloc {}, role {}, profile_id 0x{:04x}", i, p_ccb->allocated,
+                   avct_role_text(p_ccb->cc.role), p_ccb->cc.profile_id);
       if (p_ccb->allocated && (p_ccb->p_lcb == p_lcb)) {
         /* if bound to this lcb send connect confirm event */
         if (p_ccb->cc.role == AVCT_ROLE_INITIATOR) {
@@ -267,10 +266,10 @@ void avct_lcb_open_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
           p_ccb->cc.p_ctrl_cback(i, tAVCT_EVENT::CONNECT_CFM, AvctResult::kSuccess,
                                  &p_lcb->peer_addr);
         } else if ((p_ccb->cc.role == AVCT_ROLE_ACCEPTOR) &&
-                   avct_lcb_has_pid(p_lcb, p_ccb->cc.pid)) {
-          /* if unbound acceptor and lcb doesn't already have a ccb for this PID */
-          /* to avoid avctp collision, make sure the collision can be checked */
-          /* bind ccb to lcb and send connect ind event  */
+                   avct_lcb_has_profile_id(p_lcb, p_ccb->cc.profile_id)) {
+          // if bound acceptor and lcb has a ccb for this profile ID
+          // to avoid avctp collision, unbind if we are the originator, otherwise send connect ind
+          // event
           if (is_originater) {
             log::error("int exist, unbind acp handle:{}", i);
             p_ccb->p_lcb = nullptr;
@@ -303,9 +302,9 @@ void avct_lcb_open_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
           p_ccb->cc.p_ctrl_cback(i, tAVCT_EVENT::CONNECT_CFM, AvctResult::kSuccess,
                                  &p_lcb->peer_addr);
         } else if ((p_ccb->p_lcb == nullptr) && (p_ccb->cc.role == AVCT_ROLE_ACCEPTOR) &&
-                   (avct_lcb_has_pid(p_lcb, p_ccb->cc.pid) == nullptr)) {
-          /* if unbound acceptor and lcb doesn't already have a ccb for this PID */
-          /* bind ccb to lcb and send connect ind event */
+                   (avct_lcb_has_profile_id(p_lcb, p_ccb->cc.profile_id) == nullptr)) {
+          // if unbound acceptor and lcb doesn't already have a ccb for this profile ID
+          // bind ccb to lcb and send connect ind event
           bind = true;
           p_ccb->p_lcb = p_lcb;
           if (!stack::l2cap::get_interface().L2CA_SetTxPriority(p_lcb->ch_lcid,
@@ -609,7 +608,7 @@ void avct_lcb_send_msg(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
       UINT8_TO_STREAM(p, nosp);
     }
     if ((pkt_type == AVCT_PKT_TYPE_START) || (pkt_type == AVCT_PKT_TYPE_SINGLE)) {
-      UINT16_TO_BE_STREAM(p, p_data->ul_msg.p_ccb->cc.pid);
+      UINT16_TO_BE_STREAM(p, p_data->ul_msg.p_ccb->cc.profile_id);
     }
 
     if (p_lcb->cong) {
@@ -664,7 +663,7 @@ void avct_lcb_free_msg_ind(tAVCT_LCB* /* p_lcb */, tAVCT_LCB_EVT* p_data) {
 void avct_lcb_msg_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
   uint8_t* p;
   uint8_t label, type, cr_ipid;
-  uint16_t pid;
+  uint16_t profile_id;
   tAVCT_CCB* p_ccb;
 
   /* this p_buf is to be reported through p_msg_control_cback. The layer_specific
@@ -683,8 +682,8 @@ void avct_lcb_msg_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
 
   /* parse header byte */
   AVCT_PARSE_HDR(p, label, type, cr_ipid);
-  /* parse PID */
-  BE_STREAM_TO_UINT16(pid, p);
+  /* parse profile ID */
+  BE_STREAM_TO_UINT16(profile_id, p);
 
   /* check for invalid cr_ipid */
   if (cr_ipid == AVCT_CR_IPID_INVALID) {
@@ -695,14 +694,14 @@ void avct_lcb_msg_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
 
   bool bind = false;
   if (btif_av_src_sink_coexist_enabled()) {
-    bind = avct_msg_ind_for_src_sink_coexist(p_lcb, p_data, label, cr_ipid, pid, false);
+    bind = avct_msg_ind_for_src_sink_coexist(p_lcb, p_data, label, cr_ipid, profile_id, false);
     osi_free_and_reset((void**)&p_data->p_buf);
     if (bind) {
       return;
     }
   } else {
-    /* lookup PID */
-    p_ccb = avct_lcb_has_pid(p_lcb, pid);
+    // lookup profile ID
+    p_ccb = avct_lcb_has_profile_id(p_lcb, profile_id);
     if (p_ccb) {
       p_data->p_buf->offset += AVCT_HDR_LEN_SINGLE;
       p_data->p_buf->len -= AVCT_HDR_LEN_SINGLE;
@@ -717,8 +716,8 @@ void avct_lcb_msg_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
     }
   }
 
-  /* PID not found; drop message */
-  log::warn("No ccb for PID=0x{:04x}", pid);
+  // profile ID not found; drop message
+  log::warn("No ccb for profile_id=0x{:04x}", profile_id);
   osi_free_and_reset((void**)&p_data->p_buf);
 
   /* if command send reject */
@@ -728,7 +727,7 @@ void avct_lcb_msg_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
     p_buf->offset = AVCT_MSG_OFFSET - AVCT_HDR_LEN_SINGLE;
     p = (uint8_t*)(p_buf + 1) + p_buf->offset;
     AVCT_BUILD_HDR(p, label, AVCT_PKT_TYPE_SINGLE, AVCT_REJ);
-    UINT16_TO_BE_STREAM(p, pid);
+    UINT16_TO_BE_STREAM(p, profile_id);
 
     uint16_t len = p_buf->len;
 
@@ -745,26 +744,26 @@ void avct_lcb_msg_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
  *
  * This function is called when an AVCTP message is received. When both A2DP Source
  * and Sink roles coexist, multiple Connection Control Blocks (CCBs) might share the
- * same Protocol ID (PID) on the same Link Control Block (LCB).
+ * same Profile ID (profile_id) on the same Link Control Block (LCB).
  *
  * This function iterates through all allocated CCBs, and for each CCB that matches
- * the incoming LCB and PID, it duplicates the message buffer (after stripping the
+ * the incoming LCB and profile ID, it duplicates the message buffer (after stripping the
  * AVCTP single packet header) and delivers it to the registered callback.
  *
- * @param p_lcb     Pointer to the Link Control Block (LCB) on which the message
- *                  was received.
- * @param p_data    Pointer to the event data containing the incoming message buffer.
- * @param label     The AVCTP transaction label.
- * @param cr_ipid   Command/Response and Profile ID indicator.
- * @param pid       The Protocol ID (PID) of the message.
- * @param is_browse Identifies if the message is from the browse channel (true) or
- *                  control channel (false).
+ * @param p_lcb        Pointer to the Link Control Block (LCB) on which the message
+ *                     was received.
+ * @param p_data       Pointer to the event data containing the incoming message buffer.
+ * @param label        The AVCTP transaction label.
+ * @param cr_ipid      Command/Response and Profile ID indicator.
+ * @param profile_id   The Profile ID of the message.
+ * @param is_browse    Identifies if the message is from the browse channel (true) or
+ *                     control channel (false).
  *
  * @return true     If at least one matching CCB was found and the message was delivered.
  * @return false    If no matching CCB was found.
  */
 bool avct_msg_ind_for_src_sink_coexist(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data, uint8_t label,
-                                       uint8_t cr_ipid, uint16_t pid, bool is_browse) {
+                                       uint8_t cr_ipid, uint16_t profile_id, bool is_browse) {
   bool bind = false;
   tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
   int p_buf_len = BT_HDR_SIZE + p_data->p_buf->offset + p_data->p_buf->len;
@@ -773,8 +772,8 @@ bool avct_msg_ind_for_src_sink_coexist(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data, 
   p_data->p_buf->len -= AVCT_HDR_LEN_SINGLE;
 
   for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
-    if (p_ccb->allocated && (p_ccb->p_lcb == p_lcb) && (p_ccb->cc.pid == pid)) {
-      /* PID found; send msg up, adjust bt hdr and call msg callback */
+    if (p_ccb->allocated && (p_ccb->p_lcb == p_lcb) && (p_ccb->cc.profile_id == profile_id)) {
+      // profile ID found; send msg up, adjust bt hdr and call msg callback
       bind = true;
       tAVCT_MSG_CBACK* p_cback =
               (is_browse) ? p_ccb->cc.p_msg_browse_cback : p_ccb->cc.p_msg_control_cback;
