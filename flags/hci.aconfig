@@ -2,16 +2,6 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "discard_unknown_acl_packet"
-    namespace: "bluetooth"
-    description: "Fix retry_unknown_acl to properly discard invalid ACL packets"
-    bug: "472652734"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "hci_le_read_all_local_and_remote_supported_features_command"
     namespace: "bluetooth"
     description: "LE Read All Local and Remote Supported Features command support"

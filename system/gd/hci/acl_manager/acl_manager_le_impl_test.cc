@@ -829,14 +829,7 @@ TEST_F(AclManagerTest, acl_packet_dropped_after_timeout) {
   while (queue_end->TryDequeue() != nullptr) {
     received_count++;
   }
-
-  if (com_android_bluetooth_flags_discard_unknown_acl_packet()) {
-    ASSERT_EQ(received_count, total_packets - 1);
-  } else {
-    // No packets are rejected because just alarm is rescheduled as per old behaviour and when after
-    // establishing connection, all waiting packets would be sent successfully in retry_unknown_acl.
-    ASSERT_EQ(received_count, total_packets + 1);
-  }
+  ASSERT_EQ(received_count, total_packets - 1);
 }
 
 }  // namespace acl_manager
