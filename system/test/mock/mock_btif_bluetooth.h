@@ -35,14 +35,6 @@ namespace mock {
 namespace btif_bluetooth {
 
 // Shared state between mocked functions and tests
-// Name: is_atv_device
-// Params:
-// Returns: bool
-struct is_atv_device {
-  std::function<bool()> body{[]() { return false; }};
-  bool operator()() { return body(); }
-};
-extern struct is_atv_device is_atv_device;
 // Name: is_common_criteria_mode
 // Params:
 // Returns: bool

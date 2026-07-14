@@ -868,7 +868,7 @@ static bt_os_callouts_t sBluetoothOsCallouts = {
 };
 
 static bool initNative(JNIEnv* env, jobject obj, jboolean isGuest, jboolean isCommonCriteriaMode,
-                       int configCompareResult, jboolean isAtvDevice, jstring jHciInstanceName) {
+                       int configCompareResult, jstring jHciInstanceName) {
   {
     std::unique_lock<std::shared_timed_mutex> lock(jniObjMutex);
 
@@ -888,7 +888,7 @@ static bool initNative(JNIEnv* env, jobject obj, jboolean isGuest, jboolean isCo
   const std::string hci_instance_name = stringFromJstring(env, jHciInstanceName);
 
   bluetooth_init(&sBluetoothCallbacks, isGuest == JNI_TRUE, isCommonCriteriaMode == JNI_TRUE,
-                 configCompareResult, isAtvDevice == JNI_TRUE, std::move(hci_instance_name),
+                 configCompareResult, std::move(hci_instance_name),
                  &sBluetoothOsCallouts);
 
   sBluetoothSocketInterface = reinterpret_cast<const btsock_interface_t*>(
@@ -1829,7 +1829,7 @@ static jboolean startTakSessionNative(JNIEnv* env, jobject /* obj */, jbyteArray
 
 static int register_com_android_bluetooth_btservice_AdapterService(JNIEnv* env) {
   const JNINativeMethod methods[] = {
-          {"initNative", "(ZZIZLjava/lang/String;)Z", reinterpret_cast<void*>(initNative)},
+          {"initNative", "(ZZILjava/lang/String;)Z", reinterpret_cast<void*>(initNative)},
           {"cleanupNative", "()V", reinterpret_cast<void*>(cleanupNative)},
           {"enableNative", "(Ljava/lang/String;)V", reinterpret_cast<void*>(enableNative)},
           {"disableNative", "()V", reinterpret_cast<void*>(disableNative)},

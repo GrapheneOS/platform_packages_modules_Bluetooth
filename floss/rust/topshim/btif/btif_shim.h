@@ -39,7 +39,7 @@ public:
 
   void set_adapter_index(int adapter_index) const;
   void bluetooth_init(bool guest_mode, bool is_common_criteria_mode, int config_compare_result,
-                      bool is_atv, const ::rust::String hci_instance_name) const;
+                      const ::rust::String hci_instance_name) const;
   void bluetooth_enable(::rust::String local_name) const;
   void bluetooth_disable() const;
   void bluetooth_cleanup() const;

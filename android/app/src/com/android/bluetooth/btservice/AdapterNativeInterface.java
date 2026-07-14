@@ -44,14 +44,12 @@ public class AdapterNativeInterface {
             boolean startRestricted,
             boolean isCommonCriteriaMode,
             int configCompareResult,
-            boolean isAtvDevice,
             String hciInstanceName) {
         mNativeCallback = new AdapterNativeCallback(service, adapterProperties);
         return initNative(
                 startRestricted,
                 isCommonCriteriaMode,
                 configCompareResult,
-                isAtvDevice,
                 hciInstanceName);
     }
 
@@ -273,7 +271,6 @@ public class AdapterNativeInterface {
             boolean startRestricted,
             boolean isCommonCriteriaMode,
             int configCompareResult,
-            boolean isAtvDevice,
             String hciInstanceName);
 
     private native void cleanupNative();

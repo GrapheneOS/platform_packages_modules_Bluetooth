@@ -70,7 +70,6 @@ struct EventCallbacks {
 // could change at runtime
 struct ConfigInterface {
   virtual bool isA2DPOffloadEnabled() = 0;
-  virtual bool isAndroidTVDevice() = 0;
   virtual bool isRestrictedMode() = 0;
 
   explicit ConfigInterface() = default;

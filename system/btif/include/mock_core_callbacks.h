@@ -77,7 +77,6 @@ EventCallbacks mock_event_callbacks = {
 // could change at runtime
 struct MockConfigInterface : public ConfigInterface {
   MOCK_METHOD((bool), isA2DPOffloadEnabled, (), ());
-  MOCK_METHOD((bool), isAndroidTVDevice, (), ());
   MOCK_METHOD((bool), isRestrictedMode, (), ());
 };
 MockConfigInterface mock_config_interface;
