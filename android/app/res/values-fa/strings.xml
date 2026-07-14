@@ -19,7 +19,7 @@
     <string name="app_name" msgid="2326164424236203271">"بلوتوث"</string>
     <string name="permlab_bluetoothShareManager" msgid="5297865456717871041">"‏دسترسی به Download Manager."</string>
     <string name="permdesc_bluetoothShareManager" msgid="1588034776955941477">"‏به برنامه برای دسترسی به مدیر BluetoothShare و استفاده از آن برای انتقال فایل‌ها اجازه می‌دهد."</string>
-    <string name="permlab_bluetoothAcceptlist" msgid="5785922051395856524">"مجاز کردن دسترسی به دستگاه بلوتوثی."</string>
+    <string name="permlab_bluetoothAcceptlist" msgid="5785922051395856524">"مجاز کردن دسترسی دستگاه بلوتوثی."</string>
     <string name="permdesc_bluetoothAcceptlist" msgid="259308920158011885">"به برنامه اجازه می‌دهد موقتاً یک دستگاه بلوتوث را در فهرست مجاز قرار دهد؛ با این کار دستگاه موردنظر مجاز خواهد بود بدون تأیید کاربر برای این دستگاه فایل ارسال کند."</string>
     <string name="permlab_bluetoothBackup" msgid="49451988877877942">"مجاز کردن همه‌فرستی‌های «پشتیبان‌گیری بلوتوث»."</string>
     <string name="permdesc_bluetoothBackup" msgid="2871500153259509669">"به برنامه بلوتوث اجازه می‌دهد همه‌فرستی‌ها را برای راه‌اندازی پشتیبان‌گیری از داده‌های تنظیمات بپذیرد"</string>

@@ -72,7 +72,7 @@
     <string name="upload_fail_line1_2" msgid="6102642590057711459">"Archivo: <xliff:g id="FILE">%1$s</xliff:g>"</string>
     <string name="upload_fail_cancel" msgid="1632528037932779727">"Cerrar"</string>
     <string name="bluetooth_obex_attribution_label" msgid="5994979205221072554">"Compartir por Bluetooth OBEX"</string>
-    <string name="battery_service_attribution_label" msgid="3574940996872815275">"Servicios de baterías"</string>
+    <string name="battery_service_attribution_label" msgid="3574940996872815275">"Servicio de baterías"</string>
     <string name="bass_client_attribution_label" msgid="24060015908238118">"Servicio BassClient"</string>
     <string name="bt_error_btn_ok" msgid="2802751202009957372">"Aceptar"</string>
     <string name="unknown_file" msgid="3719981572107052685">"Archivo desconocido"</string>
