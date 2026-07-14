@@ -394,6 +394,10 @@ private:
       }
 
       PreparePeriodicData(announcement_copy, periodic_data);
+      if (com_android_bluetooth_flags_leaudio_broadcast_announcement_no_fragment() &&
+          periodic_data.size() < kMaxPeriodicAdvertisingDataSize) {
+        periodic_data.resize(kMaxPeriodicAdvertisingDataSize, 0);
+      }
       sm_config_.announcement = std::move(announcement_copy);
 
       adv_params.min_interval = 0x00A0; /* 160 * 0,625 = 100ms */
