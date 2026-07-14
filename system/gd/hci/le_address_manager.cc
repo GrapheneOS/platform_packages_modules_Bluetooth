@@ -766,8 +766,7 @@ void LeAddressManager::on_command_complete(const CommandCompleteView& view) {
   }
 }
 
-void LeAddressManager::OnCommandComplete(const bluetooth::hci::CommandCompleteView& v) {
-  bluetooth::hci::CommandCompleteView view = v;  // Manual copy for IsValid
+void LeAddressManager::OnCommandComplete(const bluetooth::hci::CommandCompleteView& view) {
   if (!view.IsValid()) {
     log::error("Received command complete with invalid packet");
     return;

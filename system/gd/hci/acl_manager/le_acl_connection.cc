@@ -211,8 +211,7 @@ void LeAclConnection::Disconnect(DisconnectReason reason) {
   is_disconnecting_ = true;
   pimpl_->tracker.le_acl_connection_interface_->EnqueueCommand(
           DisconnectBuilder::Create(handle_, reason),
-          pimpl_->tracker.client_handler_->BindOnce([](const CommandStatusView& s) {
-            CommandStatusView status = s;  // Manual copy for IsValid
+          pimpl_->tracker.client_handler_->BindOnce([](const CommandStatusView& status) {
             log::assert_that(status.IsValid(), "assert failed: status.IsValid()");
             log::assert_that(status.GetCommandOpCode() == OpCode::DISCONNECT,
                              "assert failed: status.GetCommandOpCode() == OpCode::DISCONNECT");
@@ -292,8 +291,7 @@ bool LeAclConnection::LeConnectionUpdate(uint16_t conn_interval_min, uint16_t co
 bool LeAclConnection::ReadRemoteVersionInformation() {
   pimpl_->tracker.le_acl_connection_interface_->EnqueueCommand(
           ReadRemoteVersionInformationBuilder::Create(handle_),
-          pimpl_->tracker.client_handler_->BindOnce([](const CommandStatusView& s) {
-            CommandStatusView status = s;  // Manual copy for IsValid
+          pimpl_->tracker.client_handler_->BindOnce([](const CommandStatusView& status) {
             log::assert_that(status.IsValid(), "assert failed: status.IsValid()");
             log::assert_that(status.GetCommandOpCode() == OpCode::READ_REMOTE_VERSION_INFORMATION,
                              "assert failed: status.GetCommandOpCode() == "
@@ -305,8 +303,7 @@ bool LeAclConnection::ReadRemoteVersionInformation() {
 bool LeAclConnection::LeReadRemoteFeatures() {
   pimpl_->tracker.le_acl_connection_interface_->EnqueueCommand(
           LeReadRemoteFeaturesBuilder::Create(handle_),
-          pimpl_->tracker.client_handler_->BindOnce([](const CommandStatusView& s) {
-            CommandStatusView status = s;  // Manual copy for IsValid
+          pimpl_->tracker.client_handler_->BindOnce([](const CommandStatusView& status) {
             log::assert_that(status.IsValid(), "assert failed: status.IsValid()");
             log::assert_that(
                     status.GetCommandOpCode() == OpCode::LE_READ_REMOTE_FEATURES,

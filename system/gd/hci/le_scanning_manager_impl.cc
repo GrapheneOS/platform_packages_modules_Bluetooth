@@ -344,7 +344,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
            (o.truncated ? 0x0001 << 6 : 0);
   }
 
-  void handle_advertising_report(LeAdvertisingReportRawView event_view) {
+  void handle_advertising_report(const LeAdvertisingReportRawView& event_view) {
     if (!event_view.IsValid()) {
       log::verbose("Dropping invalid advertising event");
       return;
@@ -396,7 +396,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     log::warn("HCI Directed Advertising Report events are not supported");
   }
 
-  void handle_extended_advertising_report(LeExtendedAdvertisingReportRawView event_view) {
+  void handle_extended_advertising_report(const LeExtendedAdvertisingReportRawView& event_view) {
     if (!event_view.IsValid()) {
       log::verbose("Dropping invalid advertising event");
       return;
@@ -1637,8 +1637,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     }
   }
 
-  void on_advertising_filter_complete(const CommandCompleteView& v) {
-    CommandCompleteView view = v;  // Manual copy for IsValid
+  void on_advertising_filter_complete(const CommandCompleteView& view) {
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
     auto status_view = LeAdvFilterCompleteView::Create(view);
     log::assert_that(status_view.IsValid(), "assert failed: status_view.IsValid()");
@@ -1724,8 +1723,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     }
   }
 
-  void on_apcf_read_extended_features_complete(const CommandCompleteView& v) {
-    CommandCompleteView view = v;  // Manual copy for IsValid
+  void on_apcf_read_extended_features_complete(const CommandCompleteView& view) {
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
     auto status_view = LeAdvFilterCompleteView::Create(view);
     if (!status_view.IsValid()) {
@@ -1753,8 +1751,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
             is_ad_type_filter_supported_, is_transport_discovery_data_filter_supported_);
   }
 
-  void on_batch_scan_complete(const CommandCompleteView& v) {
-    CommandCompleteView view = v;  // Manual copy for IsValid
+  void on_batch_scan_complete(const CommandCompleteView& view) {
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
     auto status_view = LeBatchScanCompleteView::Create(view);
     log::assert_that(status_view.IsValid(), "assert failed: status_view.IsValid()");
@@ -1766,8 +1763,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     }
   }
 
-  void on_batch_scan_enable_complete(const CommandCompleteView& v) {
-    CommandCompleteView view = v;  // Manual copy for IsValid
+  void on_batch_scan_enable_complete(const CommandCompleteView& view) {
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
     auto status_view = LeBatchScanCompleteView::Create(view);
     log::assert_that(status_view.IsValid(), "assert failed: status_view.IsValid()");
@@ -1782,8 +1778,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     }
   }
 
-  void on_batch_scan_disable_complete(const CommandCompleteView& v) {
-    CommandCompleteView view = v;  // Manual copy for IsValid
+  void on_batch_scan_disable_complete(const CommandCompleteView& view) {
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
     auto status_view = LeBatchScanCompleteView::Create(view);
     log::assert_that(status_view.IsValid(), "assert failed: status_view.IsValid()");
@@ -1795,8 +1790,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
   }
 
   void on_batch_scan_read_result_complete(ScannerId scanner_id, uint16_t total_num_of_records,
-                                          const CommandCompleteView& v) {
-    CommandCompleteView view = v;  // Manual copy for IsValid
+                                          const CommandCompleteView& view) {
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
     auto status_view = LeBatchScanCompleteView::Create(view);
     log::assert_that(status_view.IsValid(), "assert failed: status_view.IsValid()");

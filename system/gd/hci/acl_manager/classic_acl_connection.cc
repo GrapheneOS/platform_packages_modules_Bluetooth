@@ -292,18 +292,15 @@ public:
     OnReadRssiComplete(complete_view.GetRssi());
   }
 
-  void on_read_remote_version_information_status(const CommandStatusView& v) {
-    CommandStatusView view = v;  // Manual copy for IsValid
+  void on_read_remote_version_information_status(const CommandStatusView& view) {
     log::assert_that(view.IsValid(), "Bad status packet!");
   }
 
-  void on_read_remote_supported_features_status(const CommandStatusView& v) {
-    CommandStatusView view = v;  // Manual copy for IsValid
+  void on_read_remote_supported_features_status(const CommandStatusView& view) {
     log::assert_that(view.IsValid(), "Bad status packet!");
   }
 
-  void on_read_remote_extended_features_status(const CommandStatusView& v) {
-    CommandStatusView view = v;  // Manual copy for IsValid
+  void on_read_remote_extended_features_status(const CommandStatusView& view) {
     log::assert_that(view.IsValid(), "Bad status packet!");
   }
 

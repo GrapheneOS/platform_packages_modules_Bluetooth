@@ -999,8 +999,7 @@ public:
     }
   }
 
-  void on_extended_create_connection(const CommandStatusView& s) {
-    CommandStatusView status = s;  // Manual copy for IsValid
+  void on_extended_create_connection(const CommandStatusView& status) {
     log::assert_that(status.IsValid(), "assert failed: status.IsValid()");
     log::assert_that(
             status.GetCommandOpCode() == OpCode::LE_EXTENDED_CREATE_CONNECTION,
@@ -1008,8 +1007,7 @@ public:
     update_connectability_state_after_armed(status.GetStatus());
   }
 
-  void on_create_connection(const CommandStatusView& s) {
-    CommandStatusView status = s;  // Manual copy for IsValid
+  void on_create_connection(const CommandStatusView& status) {
     log::assert_that(status.IsValid(), "assert failed: status.IsValid()");
     log::assert_that(status.GetCommandOpCode() == OpCode::LE_CREATE_CONNECTION,
                      "assert failed: status.GetCommandOpCode() == OpCode::LE_CREATE_CONNECTION");

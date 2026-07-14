@@ -314,8 +314,7 @@ public:
             handler_->BindOnceOn(this, &classic_impl::on_create_connection_status, address));
   }
 
-  void on_create_connection_status(Address address, const CommandStatusView& s) {
-    CommandStatusView status = s;  // Manual copy for IsValid
+  void on_create_connection_status(Address address, const CommandStatusView& status) {
     log::assert_that(status.IsValid(), "assert failed: status.IsValid()");
     log::assert_that(status.GetCommandOpCode() == OpCode::CREATE_CONNECTION,
                      "assert failed: status.GetCommandOpCode() == OpCode::CREATE_CONNECTION");

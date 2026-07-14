@@ -733,8 +733,8 @@ static void btu_hcif_log_command_complete_metrics(const bluetooth::hci::CommandC
   }
 }
 
-static void btu_hcif_command_complete_evt_with_cb_on_task(bluetooth::hci::CommandCompleteView view,
-                                                          void* context) {
+static void btu_hcif_command_complete_evt_with_cb_on_task(
+        const bluetooth::hci::CommandCompleteView& view, void* context) {
   if (!view.IsValid()) {
     log::error("Invalid command complete view");
     return;

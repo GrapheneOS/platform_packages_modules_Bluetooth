@@ -708,8 +708,7 @@ tBTM_STATUS BTM_StartInquiry(tBTM_INQ_RESULTS_CB* p_results_cb, tBTM_INQUIRY_CMP
   // TODO: Register for the inquiry interface and use that
   bluetooth::shim::GetHciLayer()->EnqueueCommand(
           InquiryBuilder::Create(lap, btm_cb.btm_inq_vars.inqparms.duration, 0),
-          get_main_thread()->BindOnce([](const CommandStatusView& view) {
-            CommandStatusView status_view = view;  // Manual copy for IsValid
+          get_main_thread()->BindOnce([](const CommandStatusView& status_view) {
             log::assert_that(status_view.IsValid(), "assert failed: status_view.IsValid()");
             auto status = status_view.GetStatus();
             if (status == ErrorCode::SUCCESS) {

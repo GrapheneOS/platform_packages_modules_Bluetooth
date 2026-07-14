@@ -946,8 +946,7 @@ struct ControllerImpl::impl {
             handler_->BindOnceOn(this, &ControllerImpl::impl::le_rand_cb, std::move(cb)));
   }
 
-  void le_rand_cb(LeRandCallback cb, const CommandCompleteView& v) {
-    CommandCompleteView view = v;  // Manual copy for IsValid
+  void le_rand_cb(LeRandCallback cb, const CommandCompleteView& view) {
     log::assert_that(view.IsValid(), "View is invalid");
     auto status_view = LeRandCompleteView::Create(view);
     log::assert_that(status_view.IsValid(), "Status view is invalid");

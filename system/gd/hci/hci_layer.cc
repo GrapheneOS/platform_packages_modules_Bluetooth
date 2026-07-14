@@ -507,7 +507,7 @@ struct HciLayer::impl {
     }
   }
 
-  void on_hci_event(EventView event) {
+  void on_hci_event(const EventView& event) {
     log::assert_that(event.IsValid(), "assert failed: event.IsValid()");
     if (command_queue_.empty()) {
       auto event_code = event.GetEventCode();

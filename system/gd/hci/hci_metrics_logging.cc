@@ -27,7 +27,7 @@
 namespace bluetooth {
 namespace hci {
 
-void log_hci_event(std::unique_ptr<CommandView>& command_view, EventView event_view,
+void log_hci_event(std::unique_ptr<CommandView>& command_view, const EventView& event_view,
                    storage::StorageModule* storage_module) {
   log::assert_that(event_view.IsValid(), "assert failed: event_view.IsValid()");
   EventCode event_code = event_view.GetEventCode();
