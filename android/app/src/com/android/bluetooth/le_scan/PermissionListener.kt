@@ -19,26 +19,25 @@ package com.android.bluetooth.le_scan
 import android.Manifest.permission.BLUETOOTH_SCAN
 import android.annotation.RequiresPermission
 import android.content.pm.PackageManager
-import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
 
-class PermissionListener(private val adapterService: AdapterService) :
-    PackageManager.OnPermissionsChangedListener {
+class PermissionListener(
+    private val packageManager: PackageManager?,
+    private val scanController: ScanController,
+) : PackageManager.OnPermissionsChangedListener {
 
     init {
-        adapterService.packageManager?.addOnPermissionsChangeListener(this)
+        packageManager?.addOnPermissionsChangeListener(this)
     }
 
     fun close() {
-        adapterService.packageManager?.removeOnPermissionsChangeListener(this)
+        packageManager?.removeOnPermissionsChangeListener(this)
     }
 
     @RequiresPermission(BLUETOOTH_SCAN)
     override fun onPermissionsChanged(uid: Int) {
         if (Flags.scanPiOptimizationEnabled()) {
-            adapterService.bluetoothScanController?.let { scan ->
-                scan.post { scan.onPermissionChanged(uid) }
-            }
+            scanController.post { onPermissionChanged(uid) }
         }
     }
 }

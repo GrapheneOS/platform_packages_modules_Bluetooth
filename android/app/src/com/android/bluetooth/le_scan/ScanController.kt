@@ -168,7 +168,8 @@ constructor(
         isScreenOn = adapterService.displayListener.isScreenOn()
         post { onDisplayChanged(isScreenOn) }
         if (Flags.scanPiOptimizationEnabled()) {
-            permissionListener = permissionListenerParam ?: PermissionListener(adapterService)
+            permissionListener =
+                permissionListenerParam ?: PermissionListener(adapterService.packageManager, this)
         }
     }
 
