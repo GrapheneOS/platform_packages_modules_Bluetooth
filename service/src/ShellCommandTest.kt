@@ -77,7 +77,7 @@ class ShellCommandTest(flags: FlagsWrapper, private val returnValue: Boolean) {
 
     @Before
     fun setUp() {
-        BluetoothComponentTest.setup()
+        BluetoothComponentTest.setupComponent()
         BluetoothRestrictionTest.setup()
 
         doReturn(PermissionManager.PERMISSION_HARD_DENIED)

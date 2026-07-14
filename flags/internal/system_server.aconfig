@@ -1,2 +1,12 @@
 package: "com.android.bluetooth.beta.flags"
 container: "com.android.bt"
+
+flag {
+    name: "system_server_enforce_signature"
+    namespace: "com_android_bt"
+    description: "Look at the signature of the Bluetooth apk and validate the SeLinux is properly set"
+    bug: "535234537"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}

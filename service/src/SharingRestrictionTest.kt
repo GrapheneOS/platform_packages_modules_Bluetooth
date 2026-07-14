@@ -16,17 +16,11 @@
 
 package com.android.server.bluetooth.test
 
-import android.bluetooth.IAdapter
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED
 import android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-import android.content.pm.ServiceInfo
 import android.os.Looper
-import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
 import androidx.test.core.app.ApplicationProvider
@@ -53,25 +47,7 @@ class SharingRestrictionTest {
     @Before
     fun setUp() {
         BluetoothRestrictionTest.setup()
-        val pm = Shadows.shadowOf(context.packageManager)
-
-        val packageName = "com.android.bluetooth"
-        val className = "com.android.bluetooth.btservice.AdapterService"
-        val componentName = ComponentName(packageName, className)
-
-        val serviceInfo =
-            ServiceInfo().apply {
-                this.packageName = packageName
-                name = className
-                applicationInfo = ApplicationInfo().apply { flags = ApplicationInfo.FLAG_SYSTEM }
-            }
-        pm.addOrUpdateService(serviceInfo)
-
-        val intentFilter = IntentFilter(IAdapter::class.java.name)
-        pm.addIntentFilterForService(componentName, intentFilter)
-        pm.setPackagesForUid(Process.BLUETOOTH_UID, packageName)
-
-        bluetoothComponent = BluetoothComponent(context)
+        bluetoothComponent = BluetoothComponentTest.setupComponent()
         BluetoothRestrictionTest.allowBluetooth()
     }
 

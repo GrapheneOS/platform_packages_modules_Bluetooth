@@ -27,6 +27,8 @@ import android.content.AttributionSource
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import android.content.pm.Signature
+import android.content.pm.SigningInfo
 import android.os.Process
 import android.os.UserHandle
 import android.permission.PermissionManager
@@ -302,13 +304,7 @@ class PermissionCheckerTest(private val flags: FlagsWrapper) {
         grantBluetoothConnect(permissionManager)
         denyBluetoothPrivileged()
 
-        val sig =
-            android.content.pm.SigningInfo(
-                1,
-                listOf(android.content.pm.Signature("1234")),
-                null,
-                null,
-            )
+        val sig = SigningInfo(1, listOf(Signature("1234")), null, null)
 
         val appInfo =
             ApplicationInfo().apply {
