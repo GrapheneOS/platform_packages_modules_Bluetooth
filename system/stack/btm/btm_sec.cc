@@ -121,8 +121,6 @@ static void btm_sec_queue_encrypt_request(const RawAddress& bd_addr, tBT_TRANSPO
                                           void* ref);
 static void btm_sec_remove_encrypt_request(const RawAddress& bd_addr, tBT_TRANSPORT transport,
                                            tBTM_SEC_CALLBACK* callback, void* ref);
-static void btm_sec_check_pending_enc_req(BtmDevice* p_device, tBT_TRANSPORT transport,
-                                          bool encrypted);
 
 static bool btm_sec_use_smp_br_chnl(BtmDevice* p_device);
 
@@ -2776,7 +2774,12 @@ void btm_sec_encrypt_change(uint16_t handle, tHCI_STATUS status, uint8_t encr_en
 
   log::debug("after update p_device->sec_rec.sec_flags=0x{:x}", p_device->sec_rec.sec_flags);
 
-  btm_sec_check_pending_enc_req(p_device, transport, encr_enable != HCI_ENCRYPT_MODE_DISABLED);
+  // LE transport requests will be processed later in either btm_ble_link_encrypted or
+  // btm_ble_complete. At this stage, we only process BR/EDR transport for pending encryption
+  // requests.
+  if (!com_android_bluetooth_flags_encrypt_post_pairing() || transport == BT_TRANSPORT_BR_EDR) {
+    btm_sec_check_pending_enc_req(p_device, transport, encr_enable != HCI_ENCRYPT_MODE_DISABLED);
+  }
 
   if (!from_key_refresh) {
     // Determine encryption_algo as per BT spec section `Encryption Change event`.
@@ -4494,11 +4497,6 @@ void btm_sec_dev_rec_cback_event(BtmDevice* p_device, tBTM_STATUS btm_status,
     (*p_callback)(address, transport, p_device->sec_rec.p_ref_data, btm_status);
   }
 
-  if (com_android_bluetooth_flags_encrypt_post_pairing()) {
-    // Start processing the pending pushed encryption requests.
-    btm_sec_check_pending_enc_req(p_device, transport, btm_is_encrypted(address, transport));
-  }
-
   BtmServiceAccess::Get().CheckPendingReqs();
 }
 
@@ -4645,20 +4643,7 @@ void btm_sec_process_pending_enc_reqs(const RawAddress& bd_addr, tBT_TRANSPORT t
  * Returns          void
  *
  ******************************************************************************/
-static void btm_sec_check_pending_enc_req(BtmDevice* p_device, tBT_TRANSPORT transport,
-                                          bool encrypted) {
-  BtmSecurity& btm_security = BtmSecurity::Get();
-
-  // Skip processing the encryption request for LE transport while in pairing mode. The pushed
-  // encryption requests will be handled post successful pairing to avoid interfering with the
-  // pairing process.
-  if (com_android_bluetooth_flags_encrypt_post_pairing() && transport == BT_TRANSPORT_LE &&
-      (p_device->MatchesAddress(btm_security.link_spec_.addrt.bda) &&
-       btm_security.pairing_state_ != BTM_PAIR_STATE_IDLE)) {
-    log::info("Skipping encryption request for LE transport while pairing");
-    return;
-  }
-
+void btm_sec_check_pending_enc_req(BtmDevice* p_device, tBT_TRANSPORT transport, bool encrypted) {
   std::list<tBTM_SEC_REQ> pending_to_process =
           btm_sec_pop_pending_enc_reqs(p_device, p_device->bd_addr, transport);
 

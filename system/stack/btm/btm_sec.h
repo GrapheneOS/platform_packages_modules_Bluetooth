@@ -794,3 +794,15 @@ uint8_t btm_sec_get_min_enc_key_size();
  *
  ******************************************************************************/
 void btm_sec_process_pending_enc_reqs(const RawAddress& bd_addr, tBT_TRANSPORT transport);
+
+/*******************************************************************************
+ *
+ * Function         btm_sec_check_pending_enc_req
+ *
+ * Description      This function is called to send pending encryption callback if waiting. Remove
+ * all the encryption requests for the given device and transport, and inform the callers. If the
+ * link is encrypted but the link key is not authenticated, retry the security procedure.
+ * Returns          void
+ *
+ ******************************************************************************/
+void btm_sec_check_pending_enc_req(BtmDevice* p_device, tBT_TRANSPORT transport, bool encrypted);

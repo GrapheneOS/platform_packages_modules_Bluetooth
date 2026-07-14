@@ -832,3 +832,43 @@ TEST_F(StackBtmSecWithInitFreeTest, BondedLeCallbackImmediatelyAfterEncryption) 
   bluetooth::testing::stack::l2cap::reset_interface();
   wipe_secrets_and_remove(p_device);
 }
+
+TEST_F(StackBtmSecWithInitFreeTest, ConcurrentEncryptionExclusivity) {
+  set_com_android_bluetooth_flags_encrypt_post_pairing(true);
+
+  auto org_is_acl_up = get_btm_client_interface().peer.BTM_IsAclConnectionUp;
+  get_btm_client_interface().peer.BTM_IsAclConnectionUp = [](const RawAddress&, tBT_TRANSPORT) {
+    return true;
+  };
+
+  BtmDevice* p_device = btm_sec_allocate_dev_rec(kRawAddress);
+  ASSERT_NE(nullptr, p_device);
+  p_device->hci_handle = 0x1234;
+  p_device->ble_hci_handle = 0x5678;
+
+  // Simulate LE is already encrypting
+  p_device->sec_rec.le_link = tSECURITY_STATE::ENCRYPTING;
+
+  // Clear queue just in case
+  BtmSecurity::Get().enc_request_q_.clear();
+
+  g_callback_tracker.reset();
+
+  // Try to start encryption on BR/EDR
+  tBTM_STATUS status = get_security_client_interface().BTM_SetEncryption(
+          kRawAddress, BT_TRANSPORT_BR_EDR, encryption_callback, nullptr, BTM_BLE_SEC_NONE);
+
+  // It should return BTM_CMD_STARTED because LE is encrypting (exclusivity)
+  EXPECT_EQ(tBTM_STATUS::BTM_CMD_STARTED, status);
+
+  // Verify that the request was queued
+  EXPECT_EQ(1U, BtmSecurity::Get().enc_request_q_.size());
+  EXPECT_EQ(BT_TRANSPORT_BR_EDR, BtmSecurity::Get().enc_request_q_.front().transport);
+
+  // Verify that the callback was not called yet
+  EXPECT_FALSE(g_callback_tracker.called);
+
+  get_btm_client_interface().peer.BTM_IsAclConnectionUp = org_is_acl_up;
+  BtmSecurity::Get().enc_request_q_.clear();
+  wipe_secrets_and_remove(p_device);
+}

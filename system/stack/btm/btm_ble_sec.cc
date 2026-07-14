@@ -1233,15 +1233,30 @@ void btm_ble_link_encrypted(const RawAddress& bd_addr, uint8_t encr_enable) {
   p_device->sec_rec.le_link = tSECURITY_STATE::IDLE;
   if ((com_android_bluetooth_flags_encrypt_post_pairing() || p_device->sec_rec.p_callback) &&
       enc_cback) {
+    bool process_pending_req = false;
+    tBTM_STATUS status = tBTM_STATUS::BTM_UNDEFINED;
     if (encr_enable) {
-      btm_sec_dev_rec_cback_event(p_device, tBTM_STATUS::BTM_SUCCESS, true);
+      status = tBTM_STATUS::BTM_SUCCESS;
+      process_pending_req = true;
     } else if (p_device->role_central && (p_device->sec_rec.sec_status == HCI_ERR_KEY_MISSING)) {
       /* LTK missing on peripheral */
-      btm_sec_dev_rec_cback_event(p_device, tBTM_STATUS::BTM_ERR_KEY_MISSING, true);
+      status = tBTM_STATUS::BTM_ERR_KEY_MISSING;
+      process_pending_req = true;
     } else if (!(p_device->sec_rec.sec_flags & BTM_SEC_LE_LINK_KEY_KNOWN)) {
-      btm_sec_dev_rec_cback_event(p_device, tBTM_STATUS::BTM_FAILED_ON_SECURITY, true);
+      status = tBTM_STATUS::BTM_FAILED_ON_SECURITY;
+      process_pending_req = true;
     } else if (p_device->role_central) {
-      btm_sec_dev_rec_cback_event(p_device, tBTM_STATUS::BTM_ERR_PROCESSING, true);
+      status = tBTM_STATUS::BTM_ERR_PROCESSING;
+      process_pending_req = true;
+    }
+
+    if (process_pending_req) {
+      if (com_android_bluetooth_flags_encrypt_post_pairing()) {
+        // Start processing the pending pushed encryption requests.
+        btm_sec_check_pending_enc_req(p_device, BT_TRANSPORT_LE,
+                                      btm_is_encrypted(bd_addr, BT_TRANSPORT_LE));
+      }
+      btm_sec_dev_rec_cback_event(p_device, status, true);
     }
   }
 
@@ -1728,6 +1743,12 @@ static void btm_ble_complete_evt(const RawAddress& bd_addr, BtmDevice* p_device,
       interop_match_name(INTEROP_SUSPEND_ATT_TRAFFIC_DURING_PAIRING, (const char*)remote_name)) {
     log::debug("Notifying encryption cmpl delayed due to IOP match");
     btm_ble_notify_enc_cmpl(p_device->ble.pseudo_addr, true);
+  }
+
+  if (com_android_bluetooth_flags_encrypt_post_pairing()) {
+    // Start processing the pending pushed encryption requests.
+    btm_sec_check_pending_enc_req(p_device, BT_TRANSPORT_LE,
+                                  btm_is_encrypted(bd_addr, BT_TRANSPORT_LE));
   }
 
   btm_sec_dev_rec_cback_event(p_device, res, true);
