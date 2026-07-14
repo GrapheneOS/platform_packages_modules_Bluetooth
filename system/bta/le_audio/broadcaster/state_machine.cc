@@ -201,24 +201,36 @@ public:
     }
   }
 
-  void UpdatePublicBroadcastAnnouncement(
-          uint32_t broadcast_id, const std::string& broadcast_name,
-          const bluetooth::le_audio::PublicBroadcastAnnouncementData& announcement) override {
-    std::vector<uint8_t> adv_data;
-    PrepareAdvertisingData(true, broadcast_name, broadcast_id, announcement, adv_data);
+  void UpdateBroadcastInfo(
+          const std::string& broadcast_name,
+          const bluetooth::le_audio::BasicAudioAnnouncementData& broadcast_announcement,
+          const bluetooth::le_audio::PublicBroadcastAnnouncementData& public_announcement)
+          override {
+    bluetooth::le_audio::BroadcastId broadcast_id = GetBroadcastId();
+    auto broadcast_announcement_copy = broadcast_announcement;
+    auto public_announcement_copy = public_announcement;
+    if (com_android_bluetooth_flags_leaudio_broadcast_announcement_no_fragment()) {
+      TruncateMetadataIfNeeded(broadcast_name, broadcast_id, public_announcement_copy,
+                               broadcast_announcement_copy);
+    }
 
-    sm_config_.broadcast_name = broadcast_name;
-    sm_config_.public_announcement = announcement;
-    advertiser_if_->SetData(advertising_sid_, false, adv_data, base::DoNothing());
-  }
+    if (broadcast_announcement_copy != sm_config_.announcement) {
+      std::vector<uint8_t> periodic_data;
+      PreparePeriodicData(broadcast_announcement_copy, periodic_data);
+      sm_config_.announcement = std::move(broadcast_announcement_copy);
+      advertiser_if_->SetPeriodicAdvertisingData(advertising_sid_, periodic_data,
+                                                 base::DoNothing());
+    }
 
-  void UpdateBroadcastAnnouncement(
-          bluetooth::le_audio::BasicAudioAnnouncementData announcement) override {
-    std::vector<uint8_t> periodic_data;
-    PreparePeriodicData(announcement, periodic_data);
-
-    sm_config_.announcement = std::move(announcement);
-    advertiser_if_->SetPeriodicAdvertisingData(advertising_sid_, periodic_data, base::DoNothing());
+    if (IsPublicBroadcast() && (public_announcement_copy != sm_config_.public_announcement ||
+                                broadcast_name != sm_config_.broadcast_name)) {
+      std::vector<uint8_t> adv_data;
+      PrepareAdvertisingData(true, broadcast_name, broadcast_id, public_announcement_copy,
+                             adv_data);
+      sm_config_.broadcast_name = broadcast_name;
+      sm_config_.public_announcement = std::move(public_announcement_copy);
+      advertiser_if_->SetData(advertising_sid_, false, adv_data, base::DoNothing());
+    }
   }
 
   void ProcessMessage(Message msg, const void* data = nullptr) override {
@@ -367,9 +379,22 @@ private:
       std::vector<uint8_t> adv_data;
       std::vector<uint8_t> periodic_data;
 
-      PrepareAdvertisingData(is_public, broadcast_name, broadcast_id, public_announcement,
+      bluetooth::le_audio::PublicBroadcastAnnouncementData public_announcement_copy =
+              public_announcement;
+      bluetooth::le_audio::BasicAudioAnnouncementData announcement_copy = announcement;
+      if (com_android_bluetooth_flags_leaudio_broadcast_announcement_no_fragment()) {
+        TruncateMetadataIfNeeded(broadcast_name, broadcast_id, public_announcement_copy,
+                                 announcement_copy);
+      }
+
+      PrepareAdvertisingData(is_public, broadcast_name, broadcast_id, public_announcement_copy,
                              adv_data);
-      PreparePeriodicData(announcement, periodic_data);
+      if (is_public) {
+        sm_config_.public_announcement = std::move(public_announcement_copy);
+      }
+
+      PreparePeriodicData(announcement_copy, periodic_data);
+      sm_config_.announcement = std::move(announcement_copy);
 
       adv_params.min_interval = 0x00A0; /* 160 * 0,625 = 100ms */
       adv_params.max_interval = 0x0140; /* 320 * 0,625 = 200ms */

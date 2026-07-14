@@ -141,11 +141,10 @@ public:
               (const override));
   MOCK_METHOD((bluetooth::le_audio::PublicBroadcastAnnouncementData&),
               GetPublicBroadcastAnnouncement, (), (const override));
-  MOCK_METHOD((void), UpdateBroadcastAnnouncement,
-              (bluetooth::le_audio::BasicAudioAnnouncementData announcement), (override));
-  MOCK_METHOD((void), UpdatePublicBroadcastAnnouncement,
-              (uint32_t broadcast_id, const std::string& broadcast_name,
-               const bluetooth::le_audio::PublicBroadcastAnnouncementData& announcement),
+  MOCK_METHOD((void), UpdateBroadcastInfo,
+              (const std::string& broadcast_name,
+               const bluetooth::le_audio::BasicAudioAnnouncementData& broadcast_announcement,
+               const bluetooth::le_audio::PublicBroadcastAnnouncementData& public_announcement),
               (override));
   MOCK_METHOD((uint8_t), GetPaInterval, (), (const override));
   MOCK_METHOD((void), HandleHciEvent, (uint16_t event, void* data), (override));
