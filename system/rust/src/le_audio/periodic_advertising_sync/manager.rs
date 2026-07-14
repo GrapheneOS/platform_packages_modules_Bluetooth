@@ -23,7 +23,6 @@
 
 use cxx::UniquePtr;
 use futures::future::{FutureExt, ready};
-use log::{error, info};
 use once_cell::sync::Lazy;
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
@@ -172,7 +171,7 @@ impl PeriodicAdvertisingSyncManagerImpl {
     }
 
     fn terminate_sync_internal(&self, handle: SyncHandle, reg_id: RegId) -> Result<()> {
-        info!("terminate_sync_internal: handle: {}, reg_id: {}", handle, reg_id);
+        log::info!("terminate_sync_internal: handle: {}, reg_id: {}", handle, reg_id);
         let mut sync_registry = self.sync_registry.lock().unwrap();
 
         // 1. Decrement logical reference count for this (reg_id, handle).
@@ -180,10 +179,11 @@ impl PeriodicAdvertisingSyncManagerImpl {
             let count = match sync_registry.logical_ref_counts.get_mut(&(reg_id, handle)) {
                 Some(c) => c,
                 None => {
-                    info!(
+                    log::info!(
                         "terminate_sync_internal: (reg_id {}, handle {}) not found in \
                          logical_ref_counts",
-                        reg_id, handle
+                        reg_id,
+                        handle
                     );
                     return Ok(());
                 }
@@ -193,10 +193,11 @@ impl PeriodicAdvertisingSyncManagerImpl {
         };
 
         if new_logical_count == 0 {
-            info!(
+            log::info!(
                 "terminate_sync_internal: logical count for (reg_id {}, handle {}) \
                  reached 0, removing from active_syncs",
-                reg_id, handle
+                reg_id,
+                handle
             );
             sync_registry.logical_ref_counts.remove(&(reg_id, handle));
             sync_registry.active_syncs.remove(&(reg_id, handle));
@@ -207,7 +208,7 @@ impl PeriodicAdvertisingSyncManagerImpl {
             let count = match sync_registry.physical_ref_counts.get_mut(&handle) {
                 Some(c) => c,
                 None => {
-                    info!(
+                    log::info!(
                         "terminate_sync_internal: handle {} already gone \
                          (sync lost), skipping physical termination",
                         handle
@@ -220,10 +221,11 @@ impl PeriodicAdvertisingSyncManagerImpl {
         };
 
         if new_physical_count > 0 {
-            info!(
+            log::info!(
                 "terminate_sync_internal: handle {} still has {} active \
                  physical leases",
-                handle, new_physical_count
+                handle,
+                new_physical_count
             );
             return Ok(());
         }
@@ -232,7 +234,7 @@ impl PeriodicAdvertisingSyncManagerImpl {
         sync_registry.physical_ref_counts.remove(&handle);
         sync_registry.event_subscribers.remove(&handle);
 
-        info!(
+        log::info!(
             "terminate_sync_internal: physical count reached 0, calling \
              shim.terminate_sync for {}",
             handle
@@ -242,7 +244,7 @@ impl PeriodicAdvertisingSyncManagerImpl {
     }
 
     pub(super) fn force_terminate_sync(&self, handle: SyncHandle, reg_id: RegId) {
-        info!("force_terminate_sync: handle: {}, reg_id: {}", handle, reg_id);
+        log::info!("force_terminate_sync: handle: {}, reg_id: {}", handle, reg_id);
         let mut sync_registry = self.sync_registry.lock().unwrap();
         sync_registry.active_syncs.remove(&(reg_id, handle));
         sync_registry.physical_ref_counts.remove(&handle);
@@ -362,9 +364,11 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
 
         let sync_request_token = NEXT_SYNC_REQUEST_TOKEN.fetch_add(1, Ordering::Relaxed);
 
-        info!(
+        log::info!(
             "create_sync: reg_id: {}, token: {}, advertiser: {:?}",
-            reg_id, sync_request_token, advertiser
+            reg_id,
+            sync_request_token,
+            advertiser
         );
 
         let (receiver, _guard) = {
@@ -378,9 +382,10 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
                 .cloned();
 
             if let Some(info) = existing_info {
-                info!(
+                log::info!(
                     "create_sync: token: {}, returning existing sync for reg_id {}",
-                    sync_request_token, reg_id
+                    sync_request_token,
+                    reg_id
                 );
                 let handle = info.sync_handle;
 
@@ -430,10 +435,11 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
             }
 
             if ffi_needed {
-                info!(
+                log::info!(
                     "create_sync: token: {}, No ongoing hardware sync for {:?}, calling \
                      shim.create_sync",
-                    sync_request_token, advertiser
+                    sync_request_token,
+                    advertiser
                 );
                 self.shim.lock().unwrap().pin_mut().create_sync(
                     advertiser.advertising_sid.into(),
@@ -444,10 +450,11 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
                     i32::from(reg_id),
                 );
             } else {
-                info!(
+                log::info!(
                     "create_sync: token: {}, Attaching to ongoing hardware sync for \
                      {:?}",
-                    sync_request_token, advertiser
+                    sync_request_token,
+                    advertiser
                 );
             }
 
@@ -491,9 +498,11 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
             };
 
             if let Err(error) = &result {
-                error!(
+                log::error!(
                     "create_sync failed: reg_id: {}, advertiser: {:?}, error: {:?}",
-                    reg_id, advertiser, error
+                    reg_id,
+                    advertiser,
+                    error
                 );
             }
             result
@@ -502,7 +511,7 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
     }
 
     fn create_sync_cancel(&self, advertiser: PeriodicAdvertiser) -> Result<()> {
-        info!("create_sync_cancel: advertiser: {:?}", advertiser);
+        log::info!("create_sync_cancel: advertiser: {:?}", advertiser);
         self.shim.lock().unwrap().pin_mut().create_sync_cancel(
             advertiser.advertising_sid.into(),
             &advertiser.advertiser_addr,
@@ -518,10 +527,13 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
         sync_handle: SyncHandle,
         pa_source: PaSource,
     ) -> impl Future<Output = Result<()>> + Send {
-        info!(
+        log::info!(
             "sync_transfer: address: {}, service_data: {}, sync_handle: {}, \
              pa_source: {:?}",
-            address, service_data, sync_handle, pa_source
+            address,
+            service_data,
+            sync_handle,
+            pa_source
         );
         let (sender, receiver) = oneshot::channel();
         let mut is_pending = false;
@@ -565,7 +577,7 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
                 Err(_) => Err(PeriodicAdvertisingSyncError::Timeout),
             };
             if let Err(error) = &result {
-                error!("sync_transfer failed: address: {}, error: {:?}", address, error);
+                log::error!("sync_transfer failed: address: {}, error: {:?}", address, error);
             } else {
                 guard.completed = true;
             }
@@ -580,10 +592,13 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
         advertising_handle: u8,
         pa_source: PaSource,
     ) -> impl Future<Output = Result<()>> + Send {
-        info!(
+        log::info!(
             "set_info_transfer: address: {}, service_data: {}, \
              advertising_handle: {}, pa_source: {:?}",
-            address, service_data, advertising_handle, pa_source
+            address,
+            service_data,
+            advertising_handle,
+            pa_source
         );
 
         let (sender, receiver) = oneshot::channel();
@@ -628,7 +643,7 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
                 Err(_) => Err(PeriodicAdvertisingSyncError::Timeout),
             };
             if let Err(error) = &result {
-                error!("set_info_transfer failed: address: {}, error: {:?}", address, error);
+                log::error!("set_info_transfer failed: address: {}, error: {:?}", address, error);
             } else {
                 guard.completed = true;
             }

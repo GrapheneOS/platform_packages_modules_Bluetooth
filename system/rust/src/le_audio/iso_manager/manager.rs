@@ -25,7 +25,6 @@
 #![allow(dead_code)]
 
 use cxx::UniquePtr;
-use log::{error, info, warn};
 use std::collections::HashMap;
 use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -242,7 +241,7 @@ impl Drop for CisInner {
         };
         let conn_handle = self.conn_handle;
         tokio::spawn(async move {
-            info!("drop: cis_conn_handle: {}", conn_handle);
+            log::info!("drop: cis_conn_handle: {}", conn_handle);
             let _ = manager
                 .disconnect_cis_internal(conn_handle, HciStatus::RemoteUserTerminatedConnection)
                 .await;
@@ -272,7 +271,7 @@ impl Drop for CigInner {
         let cig_id = self.cig_id;
         let cis_connections = self.cis_connections.lock().unwrap().drain(..).collect::<Vec<_>>();
         tokio::spawn(async move {
-            info!("drop: cig_id: {}", cig_id);
+            log::info!("drop: cig_id: {}", cig_id);
             drop(cis_connections); // Triggers Drop for each CIS.
             let _ = manager.remove_cig_internal(cig_id, true).await;
         });
@@ -308,7 +307,7 @@ impl Drop for BigInner {
         let big_handle = self.big_handle;
         let is_source = self.is_source;
         tokio::spawn(async move {
-            info!("drop: big_handle: {}", big_handle);
+            log::info!("drop: big_handle: {}", big_handle);
             if is_source {
                 let _ = manager
                     .terminate_big_internal(big_handle, HciStatus::RemoteUserTerminatedConnection)
@@ -361,7 +360,7 @@ impl IsoRegistry {
                     Ok(_) => true,
                     Err(mpsc::error::TrySendError::Closed(_)) => false,
                     Err(mpsc::error::TrySendError::Full(_)) => {
-                        warn!("CIS {} data buffer full, skipping.", cis_conn_handle);
+                        log::warn!("CIS {} data buffer full, skipping.", cis_conn_handle);
                         true
                     }
                 }
@@ -383,7 +382,7 @@ impl IsoRegistry {
                     Ok(_) => true,
                     Err(mpsc::error::TrySendError::Closed(_)) => false,
                     Err(mpsc::error::TrySendError::Full(_)) => {
-                        warn!("BIS {} data buffer full, skipping.", bis_conn_handle);
+                        log::warn!("BIS {} data buffer full, skipping.", bis_conn_handle);
                         true
                     }
                 }
@@ -464,7 +463,7 @@ impl IsoDataStream for CisImpl {
             return Err(IsoManagerError::Disconnected);
         }
         let manager = self.0.manager.upgrade().ok_or(IsoManagerError::Disconnected)?;
-        info!("setup_iso_data_path: cis_conn_handle: {}", self.0.conn_handle);
+        log::info!("setup_iso_data_path: cis_conn_handle: {}", self.0.conn_handle);
         manager.setup_iso_data_path_internal(self.0.conn_handle, path_params).await
     }
 
@@ -473,7 +472,7 @@ impl IsoDataStream for CisImpl {
             return Err(IsoManagerError::Disconnected);
         }
         let manager = self.0.manager.upgrade().ok_or(IsoManagerError::Disconnected)?;
-        info!("remove_iso_data_path: cis_conn_handle: {}", self.0.conn_handle);
+        log::info!("remove_iso_data_path: cis_conn_handle: {}", self.0.conn_handle);
         manager.remove_iso_data_path_internal(self.0.conn_handle, data_path_dir).await
     }
 }
@@ -484,7 +483,7 @@ impl Cis for CisImpl {
             return Err(IsoManagerError::Disconnected);
         }
         let manager = self.0.manager.upgrade().ok_or(IsoManagerError::Disconnected)?;
-        info!("disconnect: cis_conn_handle: {}", self.0.conn_handle);
+        log::info!("disconnect: cis_conn_handle: {}", self.0.conn_handle);
         let result = manager.disconnect_cis_internal(self.0.conn_handle, reason).await;
         if result.is_ok() {
             self.0.terminated.store(true, Ordering::SeqCst);
@@ -497,7 +496,7 @@ impl Cis for CisImpl {
             return Err(IsoManagerError::Disconnected);
         }
         let manager = self.0.manager.upgrade().ok_or(IsoManagerError::Disconnected)?;
-        info!("read_iso_link_quality: cis_conn_handle: {}", self.0.conn_handle);
+        log::info!("read_iso_link_quality: cis_conn_handle: {}", self.0.conn_handle);
         manager.read_iso_link_quality_internal(self.0.conn_handle).await
     }
 
@@ -529,7 +528,7 @@ impl Cig for CigImpl {
 
     fn cis_connections(&self) -> Vec<Self::Cis> {
         let cis_list = self.0.cis_connections.lock().unwrap().clone();
-        info!("cis_connections: cig_id: {}, count: {}", self.0.cig_id, cis_list.len());
+        log::info!("cis_connections: cig_id: {}, count: {}", self.0.cig_id, cis_list.len());
         cis_list
     }
 
@@ -548,7 +547,7 @@ impl Cig for CigImpl {
             return Err(IsoManagerError::Disconnected);
         }
         let manager = self.0.manager.upgrade().ok_or(IsoManagerError::Disconnected)?;
-        info!("reconfigure: cig_id: {}", self.0.cig_id);
+        log::info!("reconfigure: cig_id: {}", self.0.cig_id);
         let _event = manager.reconfigure_cig_internal(self.0.cig_id, params).await?;
         Ok(())
     }
@@ -558,7 +557,7 @@ impl Cig for CigImpl {
             return Err(IsoManagerError::Disconnected);
         }
         let manager = self.0.manager.upgrade().ok_or(IsoManagerError::Disconnected)?;
-        info!("remove: cig_id: {}", self.0.cig_id);
+        log::info!("remove: cig_id: {}", self.0.cig_id);
         let result = manager.remove_cig_internal(self.0.cig_id, force).await;
         if result.is_ok() {
             self.0.terminated.store(true, Ordering::SeqCst);
@@ -571,7 +570,7 @@ impl Cig for CigImpl {
             return Err(IsoManagerError::Disconnected);
         }
         let manager = self.0.manager.upgrade().ok_or(IsoManagerError::Disconnected)?;
-        info!(
+        log::info!(
             "create_cis: cig_id: {}, count: {}",
             self.0.cig_id,
             conn_params.conn_handle_pairs.len()
@@ -648,7 +647,7 @@ impl IsoDataStream for BisImpl {
             return Err(IsoManagerError::Disconnected);
         }
         let manager = self.0.manager.upgrade().ok_or(IsoManagerError::Disconnected)?;
-        info!("setup_iso_data_path: bis_conn_handle: {}", self.0.conn_handle);
+        log::info!("setup_iso_data_path: bis_conn_handle: {}", self.0.conn_handle);
         manager.setup_iso_data_path_internal(self.0.conn_handle, path_params).await
     }
 
@@ -657,7 +656,7 @@ impl IsoDataStream for BisImpl {
             return Err(IsoManagerError::Disconnected);
         }
         let manager = self.0.manager.upgrade().ok_or(IsoManagerError::Disconnected)?;
-        info!("remove_iso_data_path: bis_conn_handle: {}", self.0.conn_handle);
+        log::info!("remove_iso_data_path: bis_conn_handle: {}", self.0.conn_handle);
         manager.remove_iso_data_path_internal(self.0.conn_handle, data_path_dir).await
     }
 }
@@ -676,7 +675,7 @@ impl BigSource for BigSourceImpl {
     }
 
     fn bis_connections(&self) -> Vec<Self::Bis> {
-        info!(
+        log::info!(
             "bis_connections: big_handle: {}, count: {}",
             self.0.big_handle,
             self.0.bis_connections.len()
@@ -697,7 +696,7 @@ impl BigSource for BigSourceImpl {
             return Err(IsoManagerError::Disconnected);
         }
         let manager = self.0.manager.upgrade().ok_or(IsoManagerError::Disconnected)?;
-        info!("terminate: big_handle: {}, reason: {:?}", self.0.big_handle, reason);
+        log::info!("terminate: big_handle: {}, reason: {:?}", self.0.big_handle, reason);
         let result = manager.terminate_big_internal(self.0.big_handle, reason).await;
         if result.is_ok() {
             self.0.terminated.store(true, Ordering::SeqCst);
@@ -718,7 +717,7 @@ impl BigSync for BigSyncImpl {
     }
 
     fn bis_connections(&self) -> Vec<Self::Bis> {
-        info!(
+        log::info!(
             "bis_connections: big_handle: {}, count: {}",
             self.0.big_handle,
             self.0.bis_connections.len()
@@ -739,7 +738,7 @@ impl BigSync for BigSyncImpl {
             return Err(IsoManagerError::Disconnected);
         }
         let manager = self.0.manager.upgrade().ok_or(IsoManagerError::Disconnected)?;
-        info!("terminate: big_handle: {}", self.0.big_handle);
+        log::info!("terminate: big_handle: {}", self.0.big_handle);
         let result = manager.big_terminate_sync_internal(self.0.big_handle).await;
         if result.is_ok() {
             self.0.terminated.store(true, Ordering::SeqCst);
@@ -841,7 +840,7 @@ impl IsoManagerImpl {
         {
             let mut reg = self.iso_registry.lock().unwrap();
             if reg.pending_requests.create_cig.contains_key(&cig_id) {
-                warn!("CIG create for {} already in progress", cig_id);
+                log::warn!("CIG create for {} already in progress", cig_id);
                 return Err(IsoManagerError::AlreadyInProgress);
             }
             reg.pending_requests.create_cig.insert(cig_id, sender);
@@ -875,7 +874,7 @@ impl IsoManagerImpl {
         self.iso_registry.lock().unwrap().pending_requests.create_cig.remove(&cig_id);
 
         if let Err(error) = &result {
-            error!("create_cig failed: cig_id: {}, error: {:?}", cig_id, error);
+            log::error!("create_cig failed: cig_id: {}, error: {:?}", cig_id, error);
         }
         result
     }
@@ -889,7 +888,7 @@ impl IsoManagerImpl {
         {
             let mut reg = self.iso_registry.lock().unwrap();
             if reg.pending_requests.create_cig.contains_key(&cig_id) {
-                warn!("CIG reconfigure for {} already in progress", cig_id);
+                log::warn!("CIG reconfigure for {} already in progress", cig_id);
                 return Err(IsoManagerError::AlreadyInProgress);
             }
             reg.pending_requests.create_cig.insert(cig_id, sender);
@@ -923,7 +922,7 @@ impl IsoManagerImpl {
         self.iso_registry.lock().unwrap().pending_requests.create_cig.remove(&cig_id);
 
         if let Err(error) = &result {
-            error!("reconfigure_cig failed: cig_id: {}, error: {:?}", cig_id, error);
+            log::error!("reconfigure_cig failed: cig_id: {}, error: {:?}", cig_id, error);
         }
         result
     }
@@ -933,7 +932,7 @@ impl IsoManagerImpl {
         {
             let mut iso_registry = self.iso_registry.lock().unwrap();
             if iso_registry.pending_requests.remove_cig.contains_key(&cig_id) {
-                warn!("CIG remove request for cig_id {} is already in progress", cig_id);
+                log::warn!("CIG remove request for cig_id {} is already in progress", cig_id);
                 return Err(IsoManagerError::AlreadyInProgress);
             }
             iso_registry.pending_requests.remove_cig.insert(cig_id, sender);
@@ -950,7 +949,7 @@ impl IsoManagerImpl {
         self.iso_registry.lock().unwrap().pending_requests.remove_cig.remove(&cig_id);
 
         if let Err(error) = &result {
-            error!("remove_cig failed: cig_id: {}, error: {:?}", cig_id, error);
+            log::error!("remove_cig failed: cig_id: {}, error: {:?}", cig_id, error);
         }
         result
     }
@@ -964,7 +963,7 @@ impl IsoManagerImpl {
             let mut iso_registry = self.iso_registry.lock().unwrap();
             for conn_pair in &conn_params.conn_handle_pairs {
                 if iso_registry.pending_requests.create_cis.contains_key(&conn_pair.0) {
-                    warn!(
+                    log::warn!(
                         "CIS establishment for cis_conn_handle {} is already in progress",
                         conn_pair.0
                     );
@@ -1010,7 +1009,7 @@ impl IsoManagerImpl {
         {
             let mut iso_registry = self.iso_registry.lock().unwrap();
             if iso_registry.pending_requests.disconnect_cis.contains_key(&cis_conn_handle) {
-                warn!(
+                log::warn!(
                     "CIS disconnection for cis_conn_handle {} is already in progress",
                     cis_conn_handle
                 );
@@ -1030,9 +1029,10 @@ impl IsoManagerImpl {
         self.iso_registry.lock().unwrap().pending_requests.disconnect_cis.remove(&cis_conn_handle);
 
         if let Err(error) = &result {
-            error!(
+            log::error!(
                 "disconnect_cis failed: cis_conn_handle: {}, error: {:?}",
-                cis_conn_handle, error
+                cis_conn_handle,
+                error
             );
         }
         result
@@ -1046,7 +1046,10 @@ impl IsoManagerImpl {
         {
             let mut iso_registry = self.iso_registry.lock().unwrap();
             if iso_registry.pending_requests.create_big.contains_key(&big_handle) {
-                warn!("BIG create request for big_handle {} is already in progress", big_handle);
+                log::warn!(
+                    "BIG create request for big_handle {} is already in progress",
+                    big_handle
+                );
                 return Err(IsoManagerError::AlreadyInProgress);
             }
             iso_registry.pending_requests.create_big.insert(big_handle, sender);
@@ -1076,7 +1079,7 @@ impl IsoManagerImpl {
         self.iso_registry.lock().unwrap().pending_requests.create_big.remove(&big_handle);
 
         if let Err(error) = &result {
-            error!("create_big failed: big_handle: {}, error: {:?}", big_handle, error);
+            log::error!("create_big failed: big_handle: {}, error: {:?}", big_handle, error);
         }
         result
     }
@@ -1086,7 +1089,10 @@ impl IsoManagerImpl {
         {
             let mut iso_registry = self.iso_registry.lock().unwrap();
             if iso_registry.pending_requests.terminate_big.contains_key(&big_handle) {
-                warn!("BIG terminate request for big_handle {} is already in progress", big_handle);
+                log::warn!(
+                    "BIG terminate request for big_handle {} is already in progress",
+                    big_handle
+                );
                 return Err(IsoManagerError::AlreadyInProgress);
             }
             iso_registry.pending_requests.terminate_big.insert(big_handle, sender);
@@ -1103,7 +1109,7 @@ impl IsoManagerImpl {
         self.iso_registry.lock().unwrap().pending_requests.terminate_big.remove(&big_handle);
 
         if let Err(error) = &result {
-            error!("terminate_big failed: big_handle: {}, error: {:?}", big_handle, error);
+            log::error!("terminate_big failed: big_handle: {}, error: {:?}", big_handle, error);
         }
         result
     }
@@ -1117,7 +1123,7 @@ impl IsoManagerImpl {
         {
             let mut iso_registry = self.iso_registry.lock().unwrap();
             if iso_registry.pending_requests.big_create_sync.contains_key(&big_handle) {
-                warn!(
+                log::warn!(
                     "BIG sync create request for big_handle {} is already in progress",
                     big_handle
                 );
@@ -1140,7 +1146,7 @@ impl IsoManagerImpl {
             Ok(Ok(res)) => res,
             Ok(Err(_)) => Err(IsoManagerError::ChannelClosed),
             Err(_) => {
-                warn!("big_create_sync timed out for big_handle {}, terminating", big_handle);
+                log::warn!("big_create_sync timed out for big_handle {}, terminating", big_handle);
                 let _ = self.big_terminate_sync_internal(big_handle).await;
                 Err(IsoManagerError::Timeout)
             }
@@ -1149,7 +1155,7 @@ impl IsoManagerImpl {
         self.iso_registry.lock().unwrap().pending_requests.big_create_sync.remove(&big_handle);
 
         if let Err(error) = &result {
-            error!("big_create_sync failed: big_handle: {}, error: {:?}", big_handle, error);
+            log::error!("big_create_sync failed: big_handle: {}, error: {:?}", big_handle, error);
         }
         result
     }
@@ -1159,7 +1165,7 @@ impl IsoManagerImpl {
         {
             let mut iso_registry = self.iso_registry.lock().unwrap();
             if iso_registry.pending_requests.big_terminate_sync.contains_key(&big_handle) {
-                warn!(
+                log::warn!(
                     "BIG sync terminate request for big_handle {} is already in progress",
                     big_handle
                 );
@@ -1179,7 +1185,11 @@ impl IsoManagerImpl {
         self.iso_registry.lock().unwrap().pending_requests.big_terminate_sync.remove(&big_handle);
 
         if let Err(error) = &result {
-            error!("big_terminate_sync failed: big_handle: {}, error: {:?}", big_handle, error);
+            log::error!(
+                "big_terminate_sync failed: big_handle: {}, error: {:?}",
+                big_handle,
+                error
+            );
         }
         result
     }
@@ -1193,7 +1203,10 @@ impl IsoManagerImpl {
         {
             let mut iso_registry = self.iso_registry.lock().unwrap();
             if iso_registry.pending_requests.setup_iso_data_path.contains_key(&conn_handle) {
-                warn!("Setup data path for conn_handle {} is already in progress", conn_handle);
+                log::warn!(
+                    "Setup data path for conn_handle {} is already in progress",
+                    conn_handle
+                );
                 return Err(IsoManagerError::AlreadyInProgress);
             }
             iso_registry.pending_requests.setup_iso_data_path.insert(conn_handle, sender);
@@ -1219,7 +1232,11 @@ impl IsoManagerImpl {
         self.iso_registry.lock().unwrap().pending_requests.setup_iso_data_path.remove(&conn_handle);
 
         if let Err(error) = &result {
-            error!("setup_iso_data_path failed: conn_handle: {}, error: {:?}", conn_handle, error);
+            log::error!(
+                "setup_iso_data_path failed: conn_handle: {}, error: {:?}",
+                conn_handle,
+                error
+            );
         }
         result
     }
@@ -1233,7 +1250,10 @@ impl IsoManagerImpl {
         {
             let mut iso_registry = self.iso_registry.lock().unwrap();
             if iso_registry.pending_requests.remove_iso_data_path.contains_key(&conn_handle) {
-                warn!("Remove data path for conn_handle {} is already in progress", conn_handle);
+                log::warn!(
+                    "Remove data path for conn_handle {} is already in progress",
+                    conn_handle
+                );
                 return Err(IsoManagerError::AlreadyInProgress);
             }
             iso_registry.pending_requests.remove_iso_data_path.insert(conn_handle, sender);
@@ -1259,10 +1279,12 @@ impl IsoManagerImpl {
             .remove(&conn_handle);
 
         if let Err(error) = &result {
-            error!(
+            log::error!(
                 "remove_iso_data_path failed: conn_handle: {}, data_path_dir: {:?}, \
                 error: {:?}",
-                conn_handle, data_path_dir, error
+                conn_handle,
+                data_path_dir,
+                error
             );
         }
 
@@ -1281,7 +1303,10 @@ impl IsoManagerImpl {
         {
             let mut iso_registry = self.iso_registry.lock().unwrap();
             if iso_registry.pending_requests.read_iso_link_quality.contains_key(&conn_handle) {
-                warn!("Link quality read for conn_handle {} is already in progress", conn_handle);
+                log::warn!(
+                    "Link quality read for conn_handle {} is already in progress",
+                    conn_handle
+                );
                 return Err(IsoManagerError::AlreadyInProgress);
             }
             iso_registry.pending_requests.read_iso_link_quality.insert(conn_handle, sender);
@@ -1303,9 +1328,10 @@ impl IsoManagerImpl {
             .remove(&conn_handle);
 
         if let Err(error) = &result {
-            error!(
+            log::error!(
                 "read_iso_link_quality failed: conn_handle: {}, error: {:?}",
-                conn_handle, error
+                conn_handle,
+                error
             );
         }
         result
@@ -1351,7 +1377,7 @@ impl IsoManager for Arc<IsoManagerImpl> {
 
     async fn create_cig(&self, params: CigParameters) -> Result<Self::Cig> {
         let cig_id = CigId::from_masked(self.iso_registry.lock().unwrap().allocate_cid_id()?);
-        info!("create_cig: cig_id: {}", cig_id);
+        log::info!("create_cig: cig_id: {}", cig_id);
         let event = self.create_cig_internal(cig_id, params).await?;
         let cig_inner = Arc::new(CigInner {
             cig_id: event.cig_id,
@@ -1371,7 +1397,7 @@ impl IsoManager for Arc<IsoManagerImpl> {
     async fn create_big(&self, params: CreateBigParameters) -> Result<Self::BigSource> {
         let big_handle =
             BigHandle::from_masked(self.iso_registry.lock().unwrap().allocate_cid_id()?);
-        info!("create_big: big_handle: {}", big_handle);
+        log::info!("create_big: big_handle: {}", big_handle);
         let event = self.create_big_internal(big_handle, params).await?;
         let (sender, _) = broadcast::channel(1);
         let terminated = Arc::new(AtomicBool::new(false));
@@ -1418,7 +1444,7 @@ impl IsoManager for Arc<IsoManagerImpl> {
     async fn big_create_sync(&self, params: BigCreateSyncParameters) -> Result<Self::BigSync> {
         let big_handle =
             BigHandle::from_masked(self.iso_registry.lock().unwrap().allocate_cid_id()?);
-        info!("big_create_sync: big_handle: {}", big_handle);
+        log::info!("big_create_sync: big_handle: {}", big_handle);
         let event = self.big_create_sync_internal(big_handle, params).await?;
         let (sender, _) = broadcast::channel(1);
         let terminated = Arc::new(AtomicBool::new(false));

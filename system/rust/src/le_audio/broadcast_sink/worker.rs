@@ -16,7 +16,6 @@
 
 #![allow(dead_code)]
 
-use log::{error, info, warn};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::sync::{Arc, mpsc as std_mpsc};
@@ -192,7 +191,9 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                     .send(StateMachineMessage::CreatePaSync { broadcast_id, params, responder })
                     .await
                 {
-                    error!("Failed to send CreatePaSync to broadcast_id {broadcast_id}: {error}.");
+                    log::error!(
+                        "Failed to send CreatePaSync to broadcast_id {broadcast_id}: {error}."
+                    );
                     let _ = responder_clone.send(Err(Error::WorkerClosed));
                 }
             }
@@ -202,7 +203,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                     if let Err(error) =
                         sender.send(StateMachineMessage::TerminatePaSync { responder }).await
                     {
-                        error!("Failed to send TerminatePaSync to SM {broadcast_id}: {error}");
+                        log::error!("Failed to send TerminatePaSync to SM {broadcast_id}: {error}");
                         let _ = responder_clone.send(Err(Error::WorkerClosed));
                     }
                 } else {
@@ -225,7 +226,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                         })
                         .await
                     {
-                        error!("Failed to send JoinSource to SM {broadcast_id}: {error}");
+                        log::error!("Failed to send JoinSource to SM {broadcast_id}: {error}");
                         let _ = responder_clone.send(Err(Error::WorkerClosed));
                     }
                 } else {
@@ -238,7 +239,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                     if let Err(error) =
                         sender.send(StateMachineMessage::LeaveSource { responder }).await
                     {
-                        error!("Failed to send LeaveSource to SM {broadcast_id}: {error}");
+                        log::error!("Failed to send LeaveSource to SM {broadcast_id}: {error}");
                         let _ = responder_clone.send(Err(Error::WorkerClosed));
                     }
                 } else {
@@ -261,7 +262,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                         })
                         .await
                     {
-                        error!("Failed to send UpdateSource to SM {broadcast_id}: {error}");
+                        log::error!("Failed to send UpdateSource to SM {broadcast_id}: {error}");
                         let _ = responder_clone.send(Err(Error::WorkerClosed));
                     }
                 } else {
@@ -290,7 +291,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                 big_sync,
                 iso_conn_handle_to_location,
             } => {
-                info!("Starting data path for broadcast id: {broadcast_id}");
+                log::info!("Starting data path for broadcast id: {broadcast_id}");
 
                 let mut bis_objects = big_sync
                     .bis_connections()
@@ -314,7 +315,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                     match new_streams_sender.send(data).await {
                         Ok(_) => return,
                         Err(error) => {
-                            warn!(
+                            log::warn!(
                                 "Failed to send new streams to running task \
                                  (might have exited): {:?}",
                                 error
@@ -361,13 +362,13 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                     self.streams.control = Some(control_sender);
                     self.streams.new_streams = Some(new_streams_sender);
                 } else {
-                    error!(
+                    log::error!(
                         "StreamingStarted: Failed to setup codecs for broadcast_id {broadcast_id}"
                     );
                 }
             }
             StateMachineEvent::StreamingStopped { broadcast_id, bis_handles } => {
-                info!("Removing streams for broadcast_id: {broadcast_id}");
+                log::info!("Removing streams for broadcast_id: {broadcast_id}");
                 if let Some(control_sender) = &self.streams.control {
                     let _ = control_sender.send(DataPathControl::RemoveStreams(bis_handles)).await;
                 }
@@ -383,7 +384,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
         if let Some(sender) = self.sources.state_machines.get(&broadcast_id)
             && let Err(error) = sender.send(message).await
         {
-            error!("Failed to send message to state machine {broadcast_id}: {error}.");
+            log::error!("Failed to send message to state machine {broadcast_id}: {error}.");
         }
     }
 }

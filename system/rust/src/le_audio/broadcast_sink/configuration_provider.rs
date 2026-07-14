@@ -16,7 +16,6 @@
 
 #![allow(dead_code)]
 
-use log::debug;
 use once_cell::sync::Lazy;
 use std::time::Duration;
 
@@ -88,39 +87,47 @@ impl BroadcastConfigurationProvider {
         };
 
         if params.sampling_frequency != Some(config.sampling_frequency) {
-            debug!(
+            log::debug!(
                 "{}: Sampling frequency mismatch: source={:?}, config={:?}",
-                config.name, params.sampling_frequency, config.sampling_frequency
+                config.name,
+                params.sampling_frequency,
+                config.sampling_frequency
             );
             return false;
         }
 
         if params.frame_duration != Some(config.frame_duration) {
-            debug!(
+            log::debug!(
                 "{}: Frame duration mismatch: source={:?}, config={:?}",
-                config.name, params.frame_duration, config.frame_duration
+                config.name,
+                params.frame_duration,
+                config.frame_duration
             );
             return false;
         }
 
         if params.octets_per_codec_frame.map(u16::from) != Some(config.octets_per_frame) {
-            debug!(
+            log::debug!(
                 "{}: Octets per frame mismatch: source={:?}, config={:?}",
-                config.name, params.octets_per_codec_frame, config.octets_per_frame
+                config.name,
+                params.octets_per_codec_frame,
+                config.octets_per_frame
             );
             return false;
         }
 
         if channel_count != config.channel_count_per_bis {
-            debug!(
+            log::debug!(
                 "{}: Channel count mismatch: source={}, config={}",
-                config.name, channel_count, config.channel_count_per_bis
+                config.name,
+                channel_count,
+                config.channel_count_per_bis
             );
             return false;
         }
 
         if subgroup.bis_configs.len() as u8 != config.num_bis {
-            debug!(
+            log::debug!(
                 "{}: BIS count mismatch: source={}, config={}",
                 config.name,
                 subgroup.bis_configs.len(),
@@ -129,7 +136,7 @@ impl BroadcastConfigurationProvider {
             return false;
         }
 
-        debug!("{}: Config matched!", config.name);
+        log::debug!("{}: Config matched!", config.name);
         true
     }
 }

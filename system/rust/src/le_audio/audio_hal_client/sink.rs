@@ -22,7 +22,6 @@
 #![allow(dead_code)]
 
 use cxx::UniquePtr;
-use log::debug;
 use std::fmt;
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
@@ -78,7 +77,7 @@ impl SinkAudioHalClientImpl {
     }
 
     fn confirm_streaming_request(&self) {
-        debug!("Sink Audio HAL: confirm_streaming_request");
+        log::debug!("Sink Audio HAL: confirm_streaming_request");
         let mut inner = self.0.lock().unwrap();
         if !inner.hal_client.is_null() {
             inner.hal_client.pin_mut().sink_confirm_streaming_request();
@@ -86,7 +85,7 @@ impl SinkAudioHalClientImpl {
     }
 
     fn cancel_streaming_request(&self) {
-        debug!("Sink Audio HAL: cancel_streaming_request");
+        log::debug!("Sink Audio HAL: cancel_streaming_request");
         let mut inner = self.0.lock().unwrap();
         if !inner.hal_client.is_null() {
             inner.hal_client.pin_mut().sink_cancel_streaming_request();
@@ -112,7 +111,7 @@ impl StreamingRequestResponder for SinkResponder {
 
 impl AudioHalClient for SinkAudioHalClientImpl {
     fn stop(&self) {
-        debug!("Sink Audio HAL: stop");
+        log::debug!("Sink Audio HAL: stop");
         let mut inner = self.0.lock().unwrap();
         if !inner.hal_client.is_null() {
             inner.hal_client.pin_mut().stop_sink_client();
@@ -120,7 +119,7 @@ impl AudioHalClient for SinkAudioHalClientImpl {
     }
 
     fn update_remote_delay(&self, delay: Duration) {
-        debug!("Sink Audio HAL: update_remote_delay: delay={delay:?}");
+        log::debug!("Sink Audio HAL: update_remote_delay: delay={delay:?}");
         let mut inner = self.0.lock().unwrap();
         if !inner.hal_client.is_null() {
             inner.hal_client.pin_mut().sink_update_remote_delay(delay.as_millis() as u16);
@@ -128,7 +127,9 @@ impl AudioHalClient for SinkAudioHalClientImpl {
     }
 
     fn set_codec_priority(&self, codec_id: CodecId, priority: i32) {
-        debug!("Sink Audio HAL: set_codec_priority: codec_id={codec_id:?}, priority={priority}");
+        log::debug!(
+            "Sink Audio HAL: set_codec_priority: codec_id={codec_id:?}, priority={priority}"
+        );
         let mut inner = self.0.lock().unwrap();
         if !inner.hal_client.is_null() {
             inner.hal_client.pin_mut().sink_set_codec_priority(&codec_id, priority);
@@ -136,7 +137,7 @@ impl AudioHalClient for SinkAudioHalClientImpl {
     }
 
     fn suspended_for_reconfiguration(&self) {
-        debug!("Sink Audio HAL: suspended_for_reconfiguration");
+        log::debug!("Sink Audio HAL: suspended_for_reconfiguration");
         let mut inner = self.0.lock().unwrap();
         if !inner.hal_client.is_null() {
             inner.hal_client.pin_mut().sink_suspended_for_reconfiguration();
@@ -144,7 +145,7 @@ impl AudioHalClient for SinkAudioHalClientImpl {
     }
 
     fn reconfiguration_complete(&self) {
-        debug!("Sink Audio HAL: reconfiguration_complete");
+        log::debug!("Sink Audio HAL: reconfiguration_complete");
         let mut inner = self.0.lock().unwrap();
         if !inner.hal_client.is_null() {
             inner.hal_client.pin_mut().sink_reconfiguration_complete();
@@ -152,7 +153,7 @@ impl AudioHalClient for SinkAudioHalClientImpl {
     }
 
     fn stream_suspended(&self) {
-        debug!("Sink Audio HAL: stream_suspended");
+        log::debug!("Sink Audio HAL: stream_suspended");
         let mut inner = self.0.lock().unwrap();
         if !inner.hal_client.is_null() {
             inner.hal_client.pin_mut().sink_stream_suspended();
@@ -167,10 +168,10 @@ impl SinkAudioHalClient for SinkAudioHalClientImpl {
         dsa_modes: Option<Vec<lea_types::DsaMode>>,
         callbacks: Box<dyn SinkAudioHalClientCallbacks>,
     ) -> Result<()> {
-        debug!("Sink Audio HAL: start: config={config:?}, dsa_modes={dsa_modes:?}");
+        log::debug!("Sink Audio HAL: start: config={config:?}, dsa_modes={dsa_modes:?}");
         let mut inner = self.0.lock().unwrap();
         if inner.hal_client.is_null() {
-            debug!("Sink Audio HAL: start failed: HAL client is not initialized");
+            log::debug!("Sink Audio HAL: start failed: HAL client is not initialized");
             return Err(AudioHalError::NotInitialized);
         }
 
@@ -189,10 +190,10 @@ impl SinkAudioHalClient for SinkAudioHalClientImpl {
         );
 
         if success {
-            debug!("Sink Audio HAL: start success");
+            log::debug!("Sink Audio HAL: start success");
             Ok(())
         } else {
-            debug!("Sink Audio HAL: start failed (start_sink_client returned false)");
+            log::debug!("Sink Audio HAL: start failed (start_sink_client returned false)");
             Err(AudioHalError::StartFailed)
         }
     }

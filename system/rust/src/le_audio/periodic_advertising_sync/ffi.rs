@@ -16,7 +16,6 @@
 
 #![allow(dead_code)]
 
-use log::{error, warn};
 use std::result;
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
@@ -199,7 +198,7 @@ impl PeriodicAdvertisingSyncCallbacks {
         let sync_handle = match SyncHandle::try_from(sync_handle_raw) {
             Ok(h) => h,
             Err(_) => {
-                error!(
+                log::error!(
                     "on_periodic_advertising_sync_created: invalid sync handle {}",
                     sync_handle_raw
                 );
@@ -215,7 +214,7 @@ impl PeriodicAdvertisingSyncCallbacks {
         let advertiser = match advertiser {
             Some(adv) => adv,
             None => {
-                error!(
+                log::error!(
                     "on_periodic_advertising_sync_created: invalid advertising sid {}",
                     advertising_sid_raw
                 );
@@ -282,7 +281,7 @@ impl PeriodicAdvertisingSyncCallbacks {
                     }
                 } else {
                     // Orphan sync. No active waiter exists for this established sync source.
-                    warn!(
+                    log::warn!(
                         "on_periodic_advertising_sync_created: Orphan sync \
                          detected for handle {}, terminating it",
                         sync_handle
