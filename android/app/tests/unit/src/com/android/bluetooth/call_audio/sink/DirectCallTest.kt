@@ -17,7 +17,7 @@
 package com.android.bluetooth.call_audio.sink
 
 import android.bluetooth.BluetoothDevice
-import com.android.bluetooth.TestUtils.getRealDevice
+import com.android.bluetooth.TestUtils.getTestDevice
 import com.android.tests.bluetooth.BluetoothTestRunner
 import com.google.common.truth.Expect
 import org.junit.Rule
@@ -29,7 +29,7 @@ class DirectCallTest {
 
     @get:Rule val expect = Expect.create()
 
-    private val device = getRealDevice("01:23:45:67:89:AB")
+    private val device = getTestDevice("01:23:45:67:89:AB")
     private val protocolId = 1
 
     private var directCall = TestDirectCall(device, protocolId)

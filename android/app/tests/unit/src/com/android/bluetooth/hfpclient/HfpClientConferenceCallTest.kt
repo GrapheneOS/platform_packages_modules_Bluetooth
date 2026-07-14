@@ -17,7 +17,7 @@
 package com.android.bluetooth.hfpclient
 
 import android.bluetooth.BluetoothDevice
-import com.android.bluetooth.TestUtils.getRealDevice
+import com.android.bluetooth.TestUtils.getTestDevice
 import com.android.bluetooth.call_audio.sink.Call
 import com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_ACTIVE
 import com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_ALERTING
@@ -43,7 +43,7 @@ class HfpClientConferenceCallTest {
 
     @Mock private lateinit var mockStateMachine: HeadsetClientStateMachine
 
-    private val device: BluetoothDevice = getRealDevice("01:23:45:67:89:AB")
+    private val device: BluetoothDevice = getTestDevice("01:23:45:67:89:AB")
 
     private lateinit var conferenceCall: HfpClientConferenceCall
 
