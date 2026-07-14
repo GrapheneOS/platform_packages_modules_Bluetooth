@@ -353,6 +353,13 @@ class MetricsLoggerTest {
             testableMetricsLogger.getAllowlistedDeviceNameHash(deviceName, true)
 
         assertThat(actualMedicalDeviceSha256).isEqualTo(expectMedicalDeviceSha256)
+
+        val starkeyDeviceName = "Sam's starkey hearing aid"
+        val expectStarkeySha256 = MetricsLogger.getSha256String("starkey")
+        val actualStarkeySha256 =
+            testableMetricsLogger.getAllowlistedDeviceNameHash(starkeyDeviceName, true)
+
+        assertThat(actualStarkeySha256).isEqualTo(expectStarkeySha256)
     }
 
     @Test
