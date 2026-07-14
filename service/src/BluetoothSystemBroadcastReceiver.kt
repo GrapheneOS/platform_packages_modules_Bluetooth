@@ -16,21 +16,14 @@
 
 package com.android.server.bluetooth
 
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import com.android.bluetooth.util.registerReceiver
 
 private const val TAG = "BluetoothSystemBroadcastReceiver"
-
-// Due to test compilation issues, we need to re-declared existing API from Intent:
-internal val ACTION_SETTING_RESTORED = "android.os.action.SETTING_RESTORED"
-internal val EXTRA_SETTING_NAME = "setting_name"
-internal val EXTRA_SETTING_PREVIOUS_VALUE = "previous_value"
-internal val EXTRA_SETTING_NEW_VALUE = "new_value"
 
 class BluetoothSystemBroadcastReceiver(
     private val context: Context,
@@ -38,24 +31,23 @@ class BluetoothSystemBroadcastReceiver(
     private val onShutdown: () -> Unit,
     private val onSettingsRestored: (Boolean) -> Unit,
 ) {
-
     init {
-        val receiver =
-            object : BroadcastReceiver() {
-                override fun onReceive(context: Context, intent: Intent) {
-                    when (intent.action) {
-                        Intent.ACTION_SHUTDOWN -> handleShutdown()
-                        ACTION_SETTING_RESTORED -> handleSettingRestored(intent)
-                        else -> Log.w(TAG, "Unknown action received: ${intent.action}")
-                    }
-                }
-            }
+        context.registerReceiver(
+            looper,
+            Intent.ACTION_SHUTDOWN,
+            ACTION_SETTING_RESTORED,
+            priority = IntentFilter.SYSTEM_HIGH_PRIORITY,
+        ) { _, intent ->
+            onReceiveIntent(intent)
+        }
+    }
 
-        val filter = IntentFilter()
-        filter.addAction(Intent.ACTION_SHUTDOWN)
-        filter.addAction(ACTION_SETTING_RESTORED)
-        filter.priority = IntentFilter.SYSTEM_HIGH_PRIORITY
-        context.registerReceiver(receiver, filter, null, Handler(looper))
+    fun onReceiveIntent(intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_SHUTDOWN -> handleShutdown()
+            ACTION_SETTING_RESTORED -> handleSettingRestored(intent)
+            else -> Log.w(TAG, "Unknown action received: ${intent.action}")
+        }
     }
 
     private fun handleShutdown() {
@@ -65,6 +57,8 @@ class BluetoothSystemBroadcastReceiver(
 
     private fun handleSettingRestored(intent: Intent) {
         val name = intent.getStringExtra(EXTRA_SETTING_NAME)
+        // The only settings being restored by the system is BLUETOOTH_ON, that defines if Bluetooth
+        // should be ON or OFF for the user.
         if (Settings.Global.BLUETOOTH_ON != name) {
             return
         }
@@ -81,5 +75,13 @@ class BluetoothSystemBroadcastReceiver(
         }
         Log.i(TAG, "SETTING_RESTORED: $prevValue -> $newValue")
         onSettingsRestored(newValue != "0")
+    }
+
+    companion object {
+        // Due to test compilation issues, we need to re-declared existing API from Intent:
+        internal const val ACTION_SETTING_RESTORED = "android.os.action.SETTING_RESTORED"
+        internal const val EXTRA_SETTING_NAME = "setting_name"
+        internal const val EXTRA_SETTING_PREVIOUS_VALUE = "previous_value"
+        internal const val EXTRA_SETTING_NEW_VALUE = "new_value"
     }
 }

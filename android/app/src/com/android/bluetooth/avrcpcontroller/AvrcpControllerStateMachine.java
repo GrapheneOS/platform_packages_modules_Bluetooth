@@ -1488,9 +1488,6 @@ class AvrcpControllerStateMachine extends StateMachine {
             new AvrcpControllerVolumeHandler.Callback() {
                 @Override
                 public void onAbsoluteVolumeChanged(int absVol) {
-                    if (!Flags.avrcpControllerAbsVolChangedNotification()) {
-                        return;
-                    }
                     debug("onAbsoluteVolumeChanged: absVol=" + absVol);
                     sendMessage(MESSAGE_PROCESS_VOLUME_CHANGED_NOTIFICATION, absVol);
                 }

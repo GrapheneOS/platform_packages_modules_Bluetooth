@@ -255,12 +255,14 @@ protected:
     ON_CALL(*mock_config_manager_, GetPacsDescriptor(_, _))
             .WillByDefault(Return(le_audio::Pacs::ServiceDescriptor()));
 
-    le_audio::LeAudioServer::Initialize(&mock_callbacks_, std::move(dependencies));
+    server_instance_ =
+            le_audio::LeAudioServer::Initialize(&mock_callbacks_, std::move(dependencies));
+    ASSERT_NE(server_instance_, nullptr);
     ASSERT_NE(ase_manager_callbacks_, nullptr);
   }
 
   void TearDown() override {
-    le_audio::LeAudioServer::Cleanup();
+    server_instance_.reset();
     delete shim::mock_ble_advertiser_interface_;
     delete mock_audio_factory_;
     delete mock_audio_provider_factory_;
@@ -275,6 +277,7 @@ protected:
     gatt::SetMockBtaGattServerInterface(nullptr);
   }
 
+  std::unique_ptr<le_audio::LeAudioServer> server_instance_;
   testing::NiceMock<MockBtmClientInterface> mock_btm_interface_;
   testing::NiceMock<gatt::MockBtaGattServerInterface> mock_gatt_server_if_;
   MockLeAudioServerCallbacks mock_callbacks_;
@@ -308,32 +311,8 @@ TEST_F(LeAudioServerTest, InitializeFailsIfNoIsoSupport) {
           .WillByDefault(Return(false));
 
   EXPECT_CALL(mock_callbacks_, OnInitialized()).Times(0);
-  le_audio::LeAudioServer::Initialize(&mock_callbacks_, std::move(dependencies));
-}
-
-TEST_F(LeAudioServerTest, DoubleInitializeIsHarmless) {
-  Initialize();
-  // Expect that the second Initialize() is a no-op and does not crash.
-  auto dependencies = std::make_unique<le_audio::LeAudioServerDependencies>();
-  dependencies->config_manager_factory = [this]() { return mock_config_manager_; };
-  dependencies->pacs_factory = [this]() { return mock_pacs_; };
-  dependencies->ascs_factory = [this]() { return mock_ascs_; };
-  dependencies->ase_manager_factory = [this](auto) { return mock_ase_manager_; };
-  dependencies->peripheral_audio_session_factory = []() { return nullptr; };
-  dependencies->peripheral_audio_provider_factory = []() { return nullptr; };
-
-  le_audio::LeAudioServer::Initialize(&mock_callbacks_, std::move(dependencies));
-}
-
-TEST_F(LeAudioServerTest, CleanupWithoutInitializeIsHarmless) {
-  // Intentionally not calling Initialize()
-  // This should not crash and just log an error.
-  le_audio::LeAudioServer::Cleanup();
-}
-
-TEST_F(LeAudioServerTest, GetFailsBeforeInitialize) {
-  // Intentionally not calling Initialize()
-  ASSERT_DEATH(le_audio::LeAudioServer::Get(), "");
+  server_instance_ = le_audio::LeAudioServer::Initialize(&mock_callbacks_, std::move(dependencies));
+  ASSERT_EQ(server_instance_, nullptr);
 }
 
 TEST_F(LeAudioServerTest, OnClientDisconnected) {
@@ -389,7 +368,7 @@ TEST_F(LeAudioServerTest, ConfirmStreamStartRequest_Allowed) {
   RawAddress addr = std::array<uint8_t, 6>{0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
 
   EXPECT_CALL(*mock_ase_manager_, ConfirmAseEnableRequest(addr, true));
-  le_audio::LeAudioServer::Get()->ConfirmStreamStartRequest(addr, true);
+  server_instance_->ConfirmStreamStartRequest(addr, true);
 }
 
 TEST_F(LeAudioServerTest, ConfirmStreamStartRequest_Denied) {
@@ -397,7 +376,7 @@ TEST_F(LeAudioServerTest, ConfirmStreamStartRequest_Denied) {
   RawAddress addr = std::array<uint8_t, 6>{0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
 
   EXPECT_CALL(*mock_ase_manager_, ConfirmAseEnableRequest(addr, false));
-  le_audio::LeAudioServer::Get()->ConfirmStreamStartRequest(addr, false);
+  server_instance_->ConfirmStreamStartRequest(addr, false);
 }
 
 TEST_F(LeAudioServerTest, StopStream) {
@@ -406,7 +385,7 @@ TEST_F(LeAudioServerTest, StopStream) {
   uint8_t stream_id = 1;
 
   EXPECT_CALL(*mock_ase_manager_, ReleaseAse(addr, stream_id));
-  le_audio::LeAudioServer::Get()->StopStream(addr, stream_id);
+  server_instance_->StopStream(addr, stream_id);
 }
 
 TEST_F(LeAudioServerTest, OnAseEnableRequest) {
@@ -710,7 +689,7 @@ TEST_F(LeAudioServerTest, SetAvailableAudioContexts) {
   EXPECT_CALL(*mock_config_manager_, SetAvailableAudioContexts(addr, contexts));
   EXPECT_CALL(*mock_pacs_, UpdateAvailableAudioContexts(addr, contexts)).WillOnce(Return(true));
 
-  le_audio::LeAudioServer::Get()->SetAvailableAudioContexts(addr, context_type);
+  server_instance_->SetAvailableAudioContexts(addr, context_type);
   EXPECT_TRUE(storage_sink_set);
   EXPECT_TRUE(storage_source_set);
 }
@@ -732,7 +711,7 @@ TEST_F(LeAudioServerTest, RemoveDevice) {
   EXPECT_CALL(*mock_config_manager_, EraseAvailableAudioContexts(addr));
   EXPECT_CALL(mock_callbacks_, OnDeviceRemoved(addr));
 
-  le_audio::LeAudioServer::Get()->RemoveDevice(addr);
+  server_instance_->RemoveDevice(addr);
   EXPECT_TRUE(storage_erased);
 }
 

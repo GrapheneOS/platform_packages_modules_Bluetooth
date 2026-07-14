@@ -28,7 +28,6 @@ import android.sysprop.bluetooth.AvrcpController
 import android.sysprop.bluetooth.AvrcpController.GetVolumeStrategy_values as Strategy
 import android.util.Log
 import androidx.annotation.VisibleForTesting
-import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.util.registerReceiver
 import kotlin.math.roundToInt
 
@@ -73,8 +72,7 @@ class AvrcpControllerVolumeHandler(
      * For sending volume changed events back to the object owner. Listens for
      * [AudioManager.ACTION_VOLUME_CHANGED] events and posts [onIntentReceived] to [handler].
      */
-    // TODO when cleaning avrcpControllerAbsVolChangedNotification make it NonNull
-    private val receiver: BroadcastReceiver?
+    private val receiver: BroadcastReceiver
 
     // To serialize the processing of volume events involving cachedStreamVolume
     private val handler = Handler(looper)
@@ -96,16 +94,12 @@ class AvrcpControllerVolumeHandler(
     init {
         debug("Initializing volume handler")
         receiver =
-            if (Flags.avrcpControllerAbsVolChangedNotification()) {
-                context.registerReceiver(
-                    handler,
-                    AudioManager.ACTION_VOLUME_CHANGED,
-                    priority = IntentFilter.SYSTEM_HIGH_PRIORITY,
-                ) { _, intent ->
-                    onIntentReceived(intent)
-                }
-            } else {
-                null
+            context.registerReceiver(
+                handler,
+                AudioManager.ACTION_VOLUME_CHANGED,
+                priority = IntentFilter.SYSTEM_HIGH_PRIORITY,
+            ) { _, intent ->
+                onIntentReceived(intent)
             }
         cachedStreamVolume = getStreamVolume()
     }
@@ -119,10 +113,8 @@ class AvrcpControllerVolumeHandler(
      */
     fun stop() {
         debug("Stopping volume handler")
-        if (Flags.avrcpControllerAbsVolChangedNotification()) {
-            context.unregisterReceiver(receiver)
-            handler.removeCallbacksAndMessages(null)
-        }
+        context.unregisterReceiver(receiver)
+        handler.removeCallbacksAndMessages(null)
         cachedStreamVolume = VOLUME_VALUE_MISSING
     }
 
@@ -136,15 +128,7 @@ class AvrcpControllerVolumeHandler(
         get() {
             when (volumeStrategy) {
                 Strategy.LOUD -> return ABS_VOL_MAX
-                Strategy.ABSOLUTE -> {
-                    val localVolume: Int =
-                        if (Flags.avrcpControllerAbsVolChangedNotification()) {
-                            cachedStreamVolume
-                        } else {
-                            getStreamVolume()
-                        }
-                    return localToAbsoluteVolume(localVolume)
-                }
+                Strategy.ABSOLUTE -> return localToAbsoluteVolume(cachedStreamVolume)
                 Strategy.RELATIVE -> {
                     error("absoluteVolume: Unsupported volume strategy: ${Strategy.RELATIVE}")
                     return ABS_VOL_ERROR
@@ -193,51 +177,36 @@ class AvrcpControllerVolumeHandler(
         }
 
         val reqLocalVolume = absoluteToLocalVolume(absVol)
-        val curLocalVolume: Int =
-            if (Flags.avrcpControllerAbsVolChangedNotification()) {
-                cachedStreamVolume
-            } else {
-                getStreamVolume()
-            }
+        val curLocalVolume = cachedStreamVolume
         debug(
             "setAbsoluteVolumeInternal: absVol=$absVol, " +
                 "reqLocal=$reqLocalVolume, " +
                 "curLocal=$curLocalVolume"
         )
 
-        if (Flags.avrcpControllerAbsVolChangedNotification()) {
-            postSetStreamVolume(reqLocalVolume, curLocalVolume)
-        } else {
-            setStreamVolume(reqLocalVolume, curLocalVolume)
-        }
-    }
-
-    /**
-     * Changes the stream volume. Only used with strategy ABSOLUTE. To be removed with
-     * [Flags.avrcpControllerAbsVolChangedNotification].
-     */
-    private fun setStreamVolume(reqLocalVolume: Int, curLocalVolume: Int) {
-        if (reqLocalVolume == curLocalVolume) {
-            /*
-             * In some cases a change in percentage is not sufficient to warrant a change in index
-             * value, which is in the range of 0-15. For such cases no action is required.
-             */
-            return
-        }
-        debug("Changing local stream volume from $curLocalVolume to $reqLocalVolume")
-        audioManager.setStreamVolume(
-            AudioManager.STREAM_MUSIC,
-            reqLocalVolume,
-            AudioManager.FLAG_SHOW_UI,
-        )
-        cachedStreamVolume = reqLocalVolume
+        postSetStreamVolume(reqLocalVolume, curLocalVolume)
     }
 
     /**
      * Posts a runnable to [handler] to change the stream volume. Only used with strategy ABSOLUTE.
      */
     private fun postSetStreamVolume(reqLocalVolume: Int, curLocalVolume: Int) {
-        handler.post { setStreamVolume(reqLocalVolume, curLocalVolume) }
+        handler.post {
+            if (reqLocalVolume == curLocalVolume) {
+                /*
+                 * In some cases a change in percentage is not sufficient to warrant a change in index
+                 * value, which is in the range of 0-15. For such cases no action is required.
+                 */
+                return@post
+            }
+            debug("Changing local stream volume from $curLocalVolume to $reqLocalVolume")
+            audioManager.setStreamVolume(
+                AudioManager.STREAM_MUSIC,
+                reqLocalVolume,
+                AudioManager.FLAG_SHOW_UI,
+            )
+            cachedStreamVolume = reqLocalVolume
+        }
     }
 
     /** Handle volume changed events by triggering the [callback]. */

@@ -284,12 +284,12 @@ bool SourceImpl::InitAudioSinkThread() {
 }
 
 void SourceImpl::StartAudioTicks() {
-  if (!audio_timer_.IsScheduled()) {
-    wakelock_acquire();
-  }
   if (asrc_ != nullptr) {
     log::warn("ASRC is overwritten!");
     StopAudioTicks();
+  }
+  if (!audio_timer_.IsScheduled()) {
+    wakelock_acquire();
   }
 
   asrc_ = std::make_unique<bluetooth::audio::asrc::SourceAudioHalAsrc>(

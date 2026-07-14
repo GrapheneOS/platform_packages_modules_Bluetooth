@@ -31,6 +31,6 @@ class HciStatus : public BtStatus {
 public:
   HciStatus()
       : BtStatus(static_cast<BtStatusCode>(ErrorCode::SUCCESS), BtStatusOrigin::HCI, toStringHci) {}
-  HciStatus(ErrorCode code)
+  explicit HciStatus(ErrorCode code)
       : BtStatus(static_cast<BtStatusCode>(code), BtStatusOrigin::HCI, toStringHci) {}
 };

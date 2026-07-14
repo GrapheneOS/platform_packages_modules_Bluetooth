@@ -18,11 +18,19 @@ package com.android.server.bluetooth.test
 
 import android.app.ActivityManager
 import android.app.Application
+import android.content.Intent
 import android.os.Looper
 import android.os.UserHandle
+import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import com.android.server.bluetooth.BluetoothAdapterState
+import com.android.server.bluetooth.BluetoothManagerServiceNew.Companion.BLUETOOTH_OFF
 import com.android.server.bluetooth.BluetoothSupervisorNew
+import com.android.server.bluetooth.BluetoothSystemBroadcastReceiver.Companion.ACTION_SETTING_RESTORED
+import com.android.server.bluetooth.BluetoothSystemBroadcastReceiver.Companion.EXTRA_SETTING_NAME
+import com.android.server.bluetooth.BluetoothSystemBroadcastReceiver.Companion.EXTRA_SETTING_NEW_VALUE
+import com.android.server.bluetooth.BluetoothSystemBroadcastReceiver.Companion.EXTRA_SETTING_PREVIOUS_VALUE
+import com.android.server.bluetooth.airplane.test.ModeListenerTest as AirplaneModeListenerTest
 import com.google.common.truth.Truth.assertThat
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -45,6 +53,19 @@ import org.robolectric.Shadows.shadowOf
 class BluetoothSupervisorTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val looper = Looper.getMainLooper()
+    private val resolver = context.contentResolver
+
+    private fun enableAirplaneMode() {
+        AirplaneModeListenerTest.setupAirplaneModeToOn(resolver, looper)
+    }
+
+    private fun disableAirplaneMode() {
+        AirplaneModeListenerTest.setupAirplaneModeToOff(resolver, looper)
+    }
+
+    private fun enableBleScanSetting() {
+        BleScanSettingListenerTest.enableSetting(resolver, looper)
+    }
 
     private lateinit var supervisor: BluetoothSupervisorNew
 
@@ -149,6 +170,98 @@ class BluetoothSupervisorTest {
         supervisor.onUserSwitching(user3)
 
         verifyActiveUser(user3)
+    }
+
+    @Test
+    fun onSettingsRestored_toOn_enablesBluetooth() = runTest {
+        BluetoothRestrictionTest.setup()
+        val user = UserHandle.of(10)
+        supervisor.onUserSwitching(user)
+        verifyActiveUser(user)
+
+        enableBleScanSetting()
+        enableAirplaneMode()
+        assertThat(supervisor.api.isBleScanAvailable()).isFalse()
+
+        val intent =
+            Intent(ACTION_SETTING_RESTORED).apply {
+                putExtra(EXTRA_SETTING_NAME, Settings.Global.BLUETOOTH_ON)
+                putExtra(EXTRA_SETTING_PREVIOUS_VALUE, "0")
+                putExtra(EXTRA_SETTING_NEW_VALUE, "1")
+            }
+        context.sendBroadcast(intent)
+        shadowOf(looper).idle()
+
+        assertThat(supervisor.api.isBleScanAvailable()).isTrue()
+    }
+
+    @Test
+    fun onSettingsRestored_toOff_disablesBluetooth() = runTest {
+        BluetoothRestrictionTest.setup()
+        val user = UserHandle.of(10)
+        supervisor.onUserSwitching(user)
+        verifyActiveUser(user)
+
+        supervisor.api.enable(0, context.packageName)
+        enableBleScanSetting()
+        enableAirplaneMode()
+        assertThat(supervisor.api.isBleScanAvailable()).isTrue()
+
+        val intent =
+            Intent(ACTION_SETTING_RESTORED).apply {
+                putExtra(EXTRA_SETTING_NAME, Settings.Global.BLUETOOTH_ON)
+                putExtra(EXTRA_SETTING_PREVIOUS_VALUE, "1")
+                putExtra(EXTRA_SETTING_NEW_VALUE, "0")
+            }
+        context.sendBroadcast(intent)
+        shadowOf(looper).idle()
+
+        assertThat(supervisor.api.isBleScanAvailable()).isFalse()
+        assertThat(Settings.Global.getInt(resolver, Settings.Global.BLUETOOTH_ON, -1))
+            .isEqualTo(BLUETOOTH_OFF)
+    }
+
+    @Test
+    fun onSettingsRestored_ignoredCases() = runTest {
+        BluetoothRestrictionTest.setup()
+        val user = UserHandle.of(10)
+        supervisor.onUserSwitching(user)
+        verifyActiveUser(user)
+
+        supervisor.api.enable(0, context.packageName)
+        enableBleScanSetting()
+        enableAirplaneMode()
+        assertThat(supervisor.api.isBleScanAvailable()).isTrue()
+
+        val intent1 =
+            Intent(ACTION_SETTING_RESTORED).apply {
+                putExtra(EXTRA_SETTING_NAME, Settings.Global.DEVICE_NAME)
+                putExtra(EXTRA_SETTING_PREVIOUS_VALUE, "1")
+                putExtra(EXTRA_SETTING_NEW_VALUE, "0")
+            }
+        context.sendBroadcast(intent1)
+        shadowOf(looper).idle()
+        assertThat(supervisor.api.isBleScanAvailable()).isTrue()
+
+        val intent2 =
+            Intent(ACTION_SETTING_RESTORED).apply {
+                putExtra(EXTRA_SETTING_NAME, Settings.Global.BLUETOOTH_ON)
+                putExtra(EXTRA_SETTING_PREVIOUS_VALUE, "1")
+                putExtra(EXTRA_SETTING_NEW_VALUE, null as String?)
+            }
+        context.sendBroadcast(intent2)
+        shadowOf(looper).idle()
+        assertThat(supervisor.api.isBleScanAvailable()).isTrue()
+
+        val intent3 =
+            Intent(ACTION_SETTING_RESTORED).apply {
+                putExtra(EXTRA_SETTING_NAME, Settings.Global.BLUETOOTH_ON)
+                putExtra(EXTRA_SETTING_PREVIOUS_VALUE, "1")
+                putExtra(EXTRA_SETTING_NEW_VALUE, "1")
+            }
+        context.sendBroadcast(intent3)
+        shadowOf(looper).idle()
+        assertThat(supervisor.api.isBleScanAvailable()).isTrue()
     }
 
     companion object {

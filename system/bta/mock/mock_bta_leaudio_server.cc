@@ -34,37 +34,38 @@
 #include "test/common/mock_functions.h"
 
 namespace bluetooth::le_audio {
-std::shared_ptr<Pacs> InstantiatePacs() {
-  inc_func_call_count(__func__);
-  return nullptr;
-}
-void ReleasePacs(std::shared_ptr<Pacs>) { inc_func_call_count(__func__); }
-
-std::shared_ptr<Ascs> InstantiateAscs() {
-  inc_func_call_count(__func__);
-  return nullptr;
-}
-void ReleaseAscs(const std::shared_ptr<Ascs>) { inc_func_call_count(__func__); }
-
-void LeAudioServer::Initialize(le_audio::LeAudioServerCallbacks*,
-                               std::unique_ptr<LeAudioServerDependencies>) {
-  inc_func_call_count(__func__);
-}
-
-void LeAudioServer::Cleanup(void) { inc_func_call_count(__func__); }
-
-bool LeAudioServer::IsRunning() {
-  inc_func_call_count(__func__);
-  return true;
-}
-
-LeAudioServer* LeAudioServer::Get(void) {
+std::shared_ptr<Pacs> Pacs::Get() {
   inc_func_call_count(__func__);
   return nullptr;
 }
 
-void LeAudioServer::DebugDump(int) { inc_func_call_count(__func__); }
+std::shared_ptr<Ascs> Ascs::Get() {
+  inc_func_call_count(__func__);
+  return nullptr;
+}
 
+class MockLeAudioServer : public LeAudioServer {
+public:
+  void Dump(int /*fd*/) override { inc_func_call_count(__func__); }
+  void ConfirmStreamStartRequest(const RawAddress&, bool) override {
+    inc_func_call_count(__func__);
+  }
+  void StopStream(const RawAddress&, uint8_t) override { inc_func_call_count(__func__); }
+  void SetAvailableAudioContexts(const RawAddress&, uint16_t) override {
+    inc_func_call_count(__func__);
+  }
+  void RemoveDevice(const RawAddress&) override { inc_func_call_count(__func__); }
+};
+
+std::unique_ptr<LeAudioServer> LeAudioServer::Initialize(
+        le_audio::LeAudioServerCallbacks*, std::unique_ptr<LeAudioServerDependencies>) {
+  inc_func_call_count(__func__);
+  return std::make_unique<MockLeAudioServer>();
+}
+
+void LeAudioServer::DebugDump(int /*fd*/) { inc_func_call_count(__func__); }
+
+bool LeAudioServer::IsRunning() { return false; }
 struct AseManager::AseManager::manager_impl {};
 
 le_audio::types::BidirectionalPair<le_audio::types::AudioContexts>

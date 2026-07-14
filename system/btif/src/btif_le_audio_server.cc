@@ -19,7 +19,10 @@
 #include <bluetooth/types/address.h>
 #include <hardware/bt_le_audio_server.h>
 
+#include <chrono>
+#include <future>
 #include <memory>
+#include <sstream>
 
 #include "bta/le_audio/ascs/ascs.h"
 #include "bta/le_audio/ascs/ase_manager.h"
@@ -29,9 +32,11 @@
 #include "bta_le_audio_server_api.h"
 #include "btif_common.h"
 #include "btif_le_audio_peripheral.h"
+#include "stack/include/btm_iso_api.h"
 #include "stack/include/main_thread.h"
 
 using namespace bluetooth;
+using bluetooth::hci::IsoManager;
 using le_audio::GattConnectionState;
 using le_audio::LeAudioServerCallbacks;
 using le_audio::LeAudioServerInterface;
@@ -106,8 +111,8 @@ public:
     callbacks_ = callbacks;
 
     auto dependencies = std::make_unique<le_audio::LeAudioServerDependencies>();
-    dependencies->pacs_factory = &bluetooth::le_audio::InstantiatePacs;
-    dependencies->ascs_factory = &bluetooth::le_audio::InstantiateAscs;
+    dependencies->pacs_factory = &bluetooth::le_audio::Pacs::Get;
+    dependencies->ascs_factory = &bluetooth::le_audio::Ascs::Get;
     dependencies->config_manager_factory = []() {
       return std::make_shared<bluetooth::le_audio::LeAudioServerConfigManager>();
     };
@@ -129,66 +134,65 @@ public:
     dependencies->peripheral_audio_session_factory = []() { return nullptr; };
     dependencies->peripheral_audio_provider_factory = []() { return nullptr; };
 
-    do_in_main_thread(base::BindOnce(&bluetooth::le_audio::LeAudioServer::Initialize, this,
-                                     std::move(dependencies)));
-  }
-
-  void InternalCleanup(void) {
-    config_provider_.reset();
-    ase_manager_.reset();
+    do_in_main_thread(base::BindOnce(
+            [](LeAudioServerInterfaceImpl* self,
+               std::unique_ptr<le_audio::LeAudioServerDependencies> deps) {
+              if (self->server_instance_) {
+                log::error("LeAudio Server is already initialized");
+                return;
+              }
+              self->server_instance_ = le_audio::LeAudioServer::Initialize(self, std::move(deps));
+            },
+            base::Unretained(this), std::move(dependencies)));
   }
 
   void Cleanup(void) override {
-    do_in_main_thread(base::BindOnce(&bluetooth::le_audio::LeAudioServer::Cleanup));
-    do_in_main_thread(base::BindOnce(&bluetooth::le_audio::ReleasePacs, std::move(pacs_)));
-    do_in_main_thread(base::BindOnce(&bluetooth::le_audio::ReleaseAscs, std::move(ascs_)));
     do_in_main_thread(
-            base::BindOnce(&LeAudioServerInterfaceImpl::InternalCleanup, base::Unretained(this)));
+            base::BindOnce([](LeAudioServerInterfaceImpl* self) { self->server_instance_.reset(); },
+                           base::Unretained(this)));
   }
 
   void ConfirmStreamStartRequest(const RawAddress& peer_address, bool allowed) override {
     do_in_main_thread(base::BindOnce(
-            [](const RawAddress& peer_address, bool allowed) {
-              if (bluetooth::le_audio::LeAudioServer::IsRunning()) {
-                bluetooth::le_audio::LeAudioServer::Get()->ConfirmStreamStartRequest(peer_address,
-                                                                                     allowed);
+            [](LeAudioServerInterfaceImpl* self, const RawAddress& peer_address, bool allowed) {
+              if (self->server_instance_) {
+                self->server_instance_->ConfirmStreamStartRequest(peer_address, allowed);
               }
             },
-            peer_address, allowed));
+            base::Unretained(this), peer_address, allowed));
   }
 
   void StopStream(const RawAddress& peer_address, uint8_t stream_id) override {
     do_in_main_thread(base::BindOnce(
-            [](const RawAddress& peer_address, uint8_t stream_id) {
-              if (bluetooth::le_audio::LeAudioServer::IsRunning()) {
-                bluetooth::le_audio::LeAudioServer::Get()->StopStream(peer_address, stream_id);
+            [](LeAudioServerInterfaceImpl* self, const RawAddress& peer_address,
+               uint8_t stream_id) {
+              if (self->server_instance_) {
+                self->server_instance_->StopStream(peer_address, stream_id);
               }
             },
-            peer_address, stream_id));
+            base::Unretained(this), peer_address, stream_id));
   }
 
   void SetAvailableAudioContexts(const RawAddress& peer_address, uint16_t context_type) override {
     do_in_main_thread(base::BindOnce(
-            [](const RawAddress& peer_address, uint16_t context_type) {
-              if (bluetooth::le_audio::LeAudioServer::IsRunning()) {
-                bluetooth::le_audio::LeAudioServer::Get()->SetAvailableAudioContexts(peer_address,
-                                                                                     context_type);
+            [](LeAudioServerInterfaceImpl* self, const RawAddress& peer_address,
+               uint16_t context_type) {
+              if (self->server_instance_) {
+                self->server_instance_->SetAvailableAudioContexts(peer_address, context_type);
               }
             },
-            peer_address, context_type));
+            base::Unretained(this), peer_address, context_type));
   }
 
   void RemoveDevice(const RawAddress& peer_address) override {
     do_in_main_thread(base::BindOnce(
-            [](const RawAddress& peer_address) {
-              if (bluetooth::le_audio::LeAudioServer::IsRunning()) {
-                bluetooth::le_audio::LeAudioServer::Get()->RemoveDevice(peer_address);
+            [](LeAudioServerInterfaceImpl* self, const RawAddress& peer_address) {
+              if (self->server_instance_) {
+                self->server_instance_->RemoveDevice(peer_address);
               }
             },
-            peer_address));
+            base::Unretained(this), peer_address));
   }
-
-  void DebugDump(int fd) { bluetooth::le_audio::LeAudioServer::DebugDump(fd); }
 
 private:
   void PostOnInitialized() { callbacks_->OnInitialized(); }
@@ -232,10 +236,7 @@ private:
   }
 
   LeAudioServerCallbacks* callbacks_;
-  std::shared_ptr<bluetooth::le_audio::LeAudioServerConfigManager> config_provider_;
-  std::shared_ptr<bluetooth::le_audio::Pacs> pacs_;
-  std::shared_ptr<bluetooth::le_audio::Ascs> ascs_;
-  std::shared_ptr<bluetooth::le_audio::AseManager> ase_manager_;
+  std::unique_ptr<le_audio::LeAudioServer> server_instance_;
 };
 
 } /* namespace */
@@ -248,8 +249,9 @@ LeAudioServerInterface* btif_le_audio_server_get_interface() {
   return leAudioServerInstance.get();
 }
 
+bool btif_le_audio_server_is_running() { return le_audio::LeAudioServer::IsRunning(); }
+
 void btif_debug_le_audio_server_dump(int fd) {
-  if (leAudioServerInstance) {
-    static_cast<LeAudioServerInterfaceImpl*>(leAudioServerInstance.get())->DebugDump(fd);
-  }
+  le_audio::LeAudioServer::DebugDump(fd);
+  IsoManager::GetInstance()->Dump(fd);
 }

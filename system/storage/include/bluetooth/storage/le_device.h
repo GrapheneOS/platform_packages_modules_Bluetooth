@@ -42,7 +42,10 @@ private:
 
 public:
   // Get LE address type of the key address
-  GENERATE_PROPERTY_GETTER(AddressType, hci::AddressType, BTIF_STORAGE_KEY_ADDR_TYPE);
+  std::optional<hci::AddressType> GetAddressType() const {
+    auto value = config_->GetProperty(section_, BTIF_STORAGE_KEY_ADDR_TYPE);
+    return value ? bluetooth::FromLegacyConfigString<hci::AddressType>(*value) : std::nullopt;
+  }
 
   void SetAddressType(const hci::AddressType& value) {
     config_->SetProperty(section_, BTIF_STORAGE_KEY_ADDR_TYPE, std::to_string(int(value)));

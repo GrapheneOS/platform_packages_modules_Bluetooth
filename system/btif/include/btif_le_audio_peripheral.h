@@ -21,6 +21,7 @@
 #include "include/hardware/bt_vcp_renderer.h"
 
 bluetooth::le_audio::LeAudioServerInterface* btif_le_audio_server_get_interface();
+bool btif_le_audio_server_is_running();
 void btif_debug_le_audio_server_dump(int fd);
 
 bluetooth::mcp::McpClientInterface* btif_mcp_client_get_interface();

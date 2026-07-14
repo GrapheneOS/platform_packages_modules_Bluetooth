@@ -26,6 +26,7 @@
 #include "ascs_types.h"
 #include "bta/mock/bta_gatt_api_mock.h"
 #include "btm_api_mock.h"
+#include "le_audio/le_audio_types.h"
 #include "mock_btif_config.h"
 #include "stack/include/btm_client_interface.h"
 #include "stack/mock/mock_stack_btm_interface.h"
@@ -82,27 +83,35 @@ public:
     gatt::SetMockBtaGattServerInterface(&gatt_server_interface_);
     ON_CALL(gatt_server_interface_, HandleValueNotification(_, _, _))
             .WillByDefault(Return(GATT_SUCCESS));
-    ascs_ = InstantiateAscs();
+    ascs_ = Ascs::Get();
   }
 
   virtual void TearDown(void) override {
-    ReleaseAscs(std::move(ascs_));
+    ascs_.reset();
     reset_mock_btm_client_interface();
     gatt::SetMockBtaGattServerInterface(nullptr);
   }
 };
 
-TEST_F(AscsTestsBase, InstantiateRelease) {
-  auto const old_ptr = ascs_.get();
-  ASSERT_NE(old_ptr, nullptr);
+TEST_F(AscsTestsBase, Get) {
+  // ascs_ is initialized in SetUp.
+  auto const old_raw_ptr = ascs_.get();
+  ASSERT_NE(old_raw_ptr, nullptr);
 
-  // Make sure destructing not-registered client has no side effect
-  EXPECT_CALL(gatt_server_interface_, AppDeregister(_)).Times(0);
-  ReleaseAscs(std::move(ascs_));
-  ASSERT_EQ(ascs_.get(), nullptr);
+  // A second Get() should return the same instance.
+  auto second_ascs_ptr = Ascs::Get();
+  ASSERT_EQ(old_raw_ptr, second_ascs_ptr.get());
 
-  // Reinstantiate
-  ascs_ = InstantiateAscs();
+  std::weak_ptr<Ascs> weak_ascs = ascs_;
+
+  // Reset all shared_ptrs to the object.
+  ascs_.reset();
+  second_ascs_ptr.reset();
+
+  ASSERT_TRUE(weak_ascs.expired());
+
+  // The instance is now destroyed. Get a new one.
+  ascs_ = Ascs::Get();
   ASSERT_NE(ascs_.get(), nullptr);
 }
 
@@ -1003,6 +1012,22 @@ TEST_F(AscsTests, ConnectBondedWithChangedAseState) {
   ::test::mock::btif_config::btif_config_get_int.body = [](const std::string&, const std::string&,
                                                            int*) { return false; };
   reset_mock_security_client_interface();
+}
+
+TEST_F(AscsTests, DisconnectCallbacks_NoUseAfterFree) {
+  auto test_dev = GetTestAddress(0x10);
+
+  // Initially connected, Ascs holds our callbacks instance
+  InjectGattConnectedEvent(test_dev);
+
+  // Disconnect callbacks (as if ~LeAudioServerImpl is called)
+  ascs_->DisconnectCallbacks();
+
+  // Subsequent GATT events should NOT invoke our callbacks because they are disconnected
+  EXPECT_CALL(asc_callbacks_, OnGetAseState(_, _)).Times(0);
+
+  // Trigger an ASE Read Request from remote GATT client
+  InjectCharacteristicReadRequest(test_dev, uuid::kSinkAudioStreamEndpointUuid, 0);
 }
 
 }  // namespace bluetooth::le_audio::test

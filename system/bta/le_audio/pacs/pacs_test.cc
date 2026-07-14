@@ -88,28 +88,36 @@ public:
     ON_CALL(gatt_server_interface_, HandleValueNotification(_, _, _))
             .WillByDefault(Return(GATT_SUCCESS));
     gatt::SetMockBtaGattServerInterface(&gatt_server_interface_);
-    pacs_ = InstantiatePacs();
+    pacs_ = Pacs::Get();
   }
 
   virtual void TearDown(void) override {
     reset_mock_security_client_interface();
-    ReleasePacs(std::move(pacs_));
+    pacs_.reset();
     reset_mock_btm_client_interface();
     gatt::SetMockBtaGattServerInterface(nullptr);
   }
 };
 
-TEST_F(PacsTestsBase, InstantiateRelease) {
-  auto const old_ptr = pacs_.get();
-  ASSERT_NE(old_ptr, nullptr);
+TEST_F(PacsTestsBase, Get) {
+  // pacs_ is initialized in SetUp.
+  auto const old_raw_ptr = pacs_.get();
+  ASSERT_NE(old_raw_ptr, nullptr);
 
-  // Make sure destructing not-registered client has no side effect
-  EXPECT_CALL(gatt_server_interface_, AppDeregister(_)).Times(0);
-  ReleasePacs(std::move(pacs_));
-  ASSERT_EQ(pacs_.get(), nullptr);
+  // A second Get() should return the same instance.
+  auto second_pacs_ptr = Pacs::Get();
+  ASSERT_EQ(old_raw_ptr, second_pacs_ptr.get());
 
-  // Reinstantiate
-  pacs_ = InstantiatePacs();
+  std::weak_ptr<Pacs> weak_pacs = pacs_;
+
+  // Reset all shared_ptrs to the object.
+  pacs_.reset();
+  second_pacs_ptr.reset();
+
+  ASSERT_TRUE(weak_pacs.expired());
+
+  // The instance is now destroyed. Get a new one.
+  pacs_ = Pacs::Get();
   ASSERT_NE(pacs_.get(), nullptr);
 }
 
@@ -137,7 +145,7 @@ TEST_F(PacsTestsBase, RegisterCallbacks) {
 
   // Make sure destructing unregisters the server interface
   EXPECT_CALL(gatt_server_interface_, AppDeregister(0xDE));
-  ReleasePacs(std::move(pacs_));
+  pacs_.reset();
 }
 
 TEST_F(PacsTestsBase, RegisterCallbacksAppRegisterFailsDeathTest) {
@@ -1730,6 +1738,21 @@ TEST_F(PacsTests, ConnectBondedWithChangedPacsState) {
   // Reset mock body
   ::test::mock::btif_config::btif_config_get_int.body = [](const std::string&, const std::string&,
                                                            int*) { return false; };
+}
+
+TEST_F(PacsTests, DisconnectCallbacks_NoUseAfterFree) {
+  auto test_dev = GetTestAddress(0x10);
+
+  EXPECT_CALL(pac_callbacks_, OnDeviceConnected(test_dev));
+  InjectGattConnectedEvent(test_dev);
+  Mock::VerifyAndClearExpectations(&pac_callbacks_);
+
+  // Disconnect callbacks (as if ~LeAudioServerImpl is called)
+  pacs_->DisconnectCallbacks();
+
+  // Subsequent GATT events should NOT invoke our callbacks because they are disconnected
+  EXPECT_CALL(pac_callbacks_, OnDeviceDisconnected(_)).Times(0);
+  InjectGattDisconnectedEvent(test_dev);
 }
 
 }  // namespace bluetooth::le_audio::test

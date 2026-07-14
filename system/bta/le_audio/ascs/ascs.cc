@@ -16,14 +16,19 @@
 
 #include "ascs.h"
 
-#include <base/functional/bind.h>
-#include <base/functional/callback.h>
 #include <base/memory/weak_ptr.h>
 #include <base/strings/string_number_conversions.h>
 #include <bluetooth/log.h>
 #include <com_android_bluetooth_flags.h>
 
+#include <cstdint>
+#include <functional>
 #include <map>
+#include <mutex>
+#include <sstream>
+#include <string>
+#include <type_traits>
+#include <vector>
 
 #include "bta/le_audio/common/gatt_client_data_tracker.h"
 #include "bta/le_audio/common/le_audio_event_tracker.h"
@@ -81,22 +86,25 @@ bool ParseAseCtpRequestWithAseIds(
 static const char* EVT_LOG_TAG = "Asc Service";
 
 // Static instance lifetime management
-static std::shared_ptr<Ascs> instance = nullptr;
-std::shared_ptr<Ascs> InstantiateAscs() {
-  if (!instance) {
-    class ConstructableAscs : public Ascs {};
-    instance = std::make_shared<ConstructableAscs>();
-  }
-  return instance;
+static std::weak_ptr<Ascs> instance;
+static std::mutex instance_mutex;
+
+static std::shared_ptr<Ascs> GetInstanceForCallback() {
+  std::scoped_lock<std::mutex> lock(instance_mutex);
+  return instance.lock();
 }
 
-void ReleaseAscs(const std::shared_ptr<Ascs> shared_instance) {
-  if (instance.get() != shared_instance.get()) {
-    log::error("Not a valid LeAudioGattServer instance!");
+std::shared_ptr<Ascs> Ascs::Get() {
+  std::scoped_lock<std::mutex> lock(instance_mutex);
+  auto shared_instance = instance.lock();
+  if (shared_instance) {
+    return shared_instance;
   }
-  // Just let the returned shared_instance to go out of scope to release it,
-  // and release the static instance.
-  instance.reset();
+
+  class ConstructableAscs : public Ascs {};
+  shared_instance = std::make_shared<ConstructableAscs>();
+  instance = shared_instance;
+  return shared_instance;
 }
 
 // Implementation
@@ -260,17 +268,19 @@ struct Ascs::service_impl {
       }
     }
 
-    callbacks_->OnAscsRegistered(sink_ases, source_ases);
+    if (callbacks_) {
+      callbacks_->OnAscsRegistered(sink_ases, source_ases);
+    }
   }
 
   static void OnGattConnStatic(AppId /*app_id*/, const RawAddress& remote_bda, tCONN_ID conn_id,
                                bool connected, tGATT_DISCONN_REASON /*reason*/,
                                tBT_TRANSPORT transport) {
-    if (instance) {
+    if (auto shared_instance = GetInstanceForCallback()) {
       if (connected) {
-        instance->service_impl_->OnGattConnect(remote_bda, conn_id, transport);
+        shared_instance->service_impl_->OnGattConnect(remote_bda, conn_id, transport);
       } else {
-        instance->service_impl_->OnGattDisconnect(remote_bda, conn_id);
+        shared_instance->service_impl_->OnGattDisconnect(remote_bda, conn_id);
       }
     }
   }
@@ -278,9 +288,9 @@ struct Ascs::service_impl {
   static void OnGattReadCharacteristicStatic(tCONN_ID conn_id, uint32_t trans_id,
                                              const RawAddress& remote_bda, uint16_t handle,
                                              uint16_t offset, bool is_long) {
-    if (instance) {
-      instance->service_impl_->OnGattReadCharacteristic(conn_id, trans_id, remote_bda, handle,
-                                                        offset, is_long);
+    if (auto shared_instance = GetInstanceForCallback()) {
+      shared_instance->service_impl_->OnGattReadCharacteristic(conn_id, trans_id, remote_bda,
+                                                               handle, offset, is_long);
     }
   }
 
@@ -288,18 +298,18 @@ struct Ascs::service_impl {
                                               const RawAddress& remote_bda, uint16_t handle,
                                               uint16_t offset, bool need_rsp, bool is_prep,
                                               uint8_t* value, uint16_t len) {
-    if (instance) {
-      instance->service_impl_->OnGattWriteCharacteristic(conn_id, trans_id, remote_bda, handle,
-                                                         offset, need_rsp, is_prep, value, len);
+    if (auto shared_instance = GetInstanceForCallback()) {
+      shared_instance->service_impl_->OnGattWriteCharacteristic(
+              conn_id, trans_id, remote_bda, handle, offset, need_rsp, is_prep, value, len);
     }
   }
 
   static void OnGattReadDescriptorStatic(tCONN_ID conn_id, uint32_t trans_id,
                                          const RawAddress& /*remote_bda*/, uint16_t handle,
                                          uint16_t offset, bool is_long) {
-    if (instance) {
-      instance->service_impl_->device_tracker_.OnGattReadDescriptor(conn_id, trans_id, handle,
-                                                                    offset, is_long);
+    if (auto shared_instance = GetInstanceForCallback()) {
+      shared_instance->service_impl_->device_tracker_.OnGattReadDescriptor(conn_id, trans_id,
+                                                                           handle, offset, is_long);
     }
   }
 
@@ -307,9 +317,9 @@ struct Ascs::service_impl {
                                           const RawAddress& /*remote_bda*/, uint16_t handle,
                                           uint16_t offset, bool need_rsp, bool is_prep,
                                           uint8_t* value, uint16_t len) {
-    if (instance) {
-      instance->service_impl_->OnGattWriteDescriptor(conn_id, trans_id, handle, offset, need_rsp,
-                                                     is_prep, value, len);
+    if (auto shared_instance = GetInstanceForCallback()) {
+      shared_instance->service_impl_->OnGattWriteDescriptor(conn_id, trans_id, handle, offset,
+                                                            need_rsp, is_prep, value, len);
     }
   }
 
@@ -473,7 +483,10 @@ struct Ascs::service_impl {
                                uint16_t offset) {
     log::info("handle: 0x{:04x}", handle);
 
-    log::assert_that(callbacks_ != nullptr, "Callbacks not set");
+    if (!callbacks_) {
+      log::error("Callbacks not set");
+      return;
+    }
     log::assert_that(char_metadata_by_value_handle_.count(handle) != 0,
                      "Invalid handle 0x{:04x} for read request.", handle);
 
@@ -530,7 +543,10 @@ struct Ascs::service_impl {
 
     log::assert_that(ase_ctp_characteristic_handle_ != kGattInvalidHandle,
                      "ASE control point characteristic is not initialized");
-    log::assert_that(callbacks_ != nullptr, "Callbacks not set for LeAudioGattServer!");
+    if (!callbacks_) {
+      log::error("Callbacks not set for LeAudioGattServer!");
+      return;
+    }
 
     auto asc_device = device_tracker_.FindConnectedDevice(conn_id);
     log::assert_that(asc_device != nullptr, "Could not find the requesting device!");
@@ -699,7 +715,10 @@ struct Ascs::service_impl {
 
     // Store the pending request for the peer device and call the request callback
     pending_request_by_address_[asc_device->pseudo_addr] = pending_request;
-    log::assert_that(callbacks_ != nullptr, "Callback is not set!");
+    if (!callbacks_) {
+      log::error("Callback is not set!");
+      return;
+    }
     callbacks_->OnAseControlPointRequest(asc_device->pseudo_addr, pending_request);
   }
 
@@ -716,7 +735,9 @@ struct Ascs::service_impl {
                                 device_tracker_.FindConnectionId(asc_device->pseudo_addr));
 
         if (!com_android_bluetooth_flags_leaudio_peripheral_persistent_storage()) {
-          callbacks_->OnDeviceConnected(asc_device->pseudo_addr);
+          if (callbacks_) {
+            callbacks_->OnDeviceConnected(asc_device->pseudo_addr);
+          }
           return;
         }
 
@@ -730,7 +751,10 @@ struct Ascs::service_impl {
             continue;
           }
 
-          auto current_state = callbacks_->OnGetAseState(asc_device->pseudo_addr, ase_id);
+          Ascs::AseState current_state;
+          if (callbacks_) {
+            current_state = callbacks_->OnGetAseState(asc_device->pseudo_addr, ase_id);
+          }
           auto current_notify_value = BuildAseStateCharValue(ase_id, current_state);
           asc_device->data.last_notified_ase_state_by_ase_id[ase_id] = current_state;
 
@@ -756,7 +780,9 @@ struct Ascs::service_impl {
           }
         }
 
-        callbacks_->OnDeviceConnected(asc_device->pseudo_addr);
+        if (callbacks_) {
+          callbacks_->OnDeviceConnected(asc_device->pseudo_addr);
+        }
       }
     }
   }
@@ -772,7 +798,9 @@ struct Ascs::service_impl {
       if (asc_device->GetDescriptorValueAsU16(char_meta.cccd_handle) != GATT_CLT_CONFIG_NONE) {
         event_tracker_->OnEvent(EVT_LOG_TAG, LeAudioEventTracker::EventType::END,
                                 "GATT device {} disconnected", asc_device->pseudo_addr);
-        callbacks_->OnDeviceDisconnected(asc_device->pseudo_addr);
+        if (callbacks_) {
+          callbacks_->OnDeviceDisconnected(asc_device->pseudo_addr);
+        }
       }
     }
   }
@@ -789,7 +817,7 @@ struct Ascs::service_impl {
       // Notify as connected if the control point notifications are enabled
       if (handle == char_meta.cccd_handle) {
         auto const new_descr_val = asc_device->GetDescriptorValueAsU16(char_meta.cccd_handle);
-        if (new_descr_val != old_descr_val) {
+        if (new_descr_val != old_descr_val && callbacks_) {
           if (new_descr_val == GATT_CLT_CONFIG_NONE) {
             callbacks_->OnDeviceDisconnected(asc_device->pseudo_addr);
           } else if (old_descr_val == GATT_CLT_CONFIG_NONE) {
@@ -964,6 +992,12 @@ void Ascs::Dump(std::stringstream& stream) const { service_impl_->Dump(stream); 
 void Ascs::RegisterGattService(const ServiceDescriptor& service_descriptor, Callbacks* callbacks) {
   log::info("");
   service_impl_->RegisterGattService(service_descriptor, callbacks);
+}
+
+void Ascs::DisconnectCallbacks() {
+  if (service_impl_) {
+    service_impl_->callbacks_ = nullptr;
+  }
 }
 
 void Ascs::UpdateAseState(const RawAddress& pseudo_addr, uint8_t ase_id,

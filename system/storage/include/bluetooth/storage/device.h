@@ -91,7 +91,10 @@ private:
   std::string section_;
 
 public:
-  GENERATE_PROPERTY_GETTER(DeviceType, hci::DeviceType, BTIF_STORAGE_KEY_DEV_TYPE);
+  std::optional<hci::DeviceType> GetDeviceType() const {
+    auto value = config_->GetProperty(section_, BTIF_STORAGE_KEY_DEV_TYPE);
+    return value ? bluetooth::FromLegacyConfigString<hci::DeviceType>(*value) : std::nullopt;
+  }
 
   void SetDeviceType(const hci::DeviceType& value) {
     auto current_value = GetDeviceType().value_or(hci::DeviceType::UNKNOWN);

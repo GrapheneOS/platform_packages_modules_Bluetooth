@@ -19,6 +19,9 @@
 #include <gtest/gtest.h>
 #include <jni.h>
 
+#include <functional>
+#include <type_traits>
+
 #include "hci/hci_status.h"
 
 namespace bttest {
@@ -80,6 +83,24 @@ TEST_F(BtStatusTest, BtStatusJInt) {
   jint actual_jint = (jint)status;
 
   ASSERT_EQ(expected_jint, actual_jint);
+}
+
+// Verify that implicit conversion and direct assignment from raw enums/integers is forbidden
+// at compile time
+TEST_F(BtStatusTest, BtStatusExplicitConstructorCheck) {
+  // Check that HciStatus is not implicitly convertible from ErrorCode
+  static_assert(!std::is_convertible_v<ErrorCode, HciStatus>,
+                "HciStatus must not allow implicit conversion from ErrorCode");
+  // Check that BtStatus cannot be constructed directly from raw enums or integers
+  static_assert(!std::is_constructible_v<BtStatus, ErrorCode>,
+                "BtStatus must not be constructible from raw ErrorCode");
+  static_assert(!std::is_constructible_v<BtStatus, int>,
+                "BtStatus must not be constructible from raw int");
+  // Check that BtStatus cannot be assigned directly from raw enums or integers
+  static_assert(!std::is_assignable_v<BtStatus&, ErrorCode>,
+                "BtStatus must not be assignable from raw ErrorCode");
+  static_assert(!std::is_assignable_v<BtStatus&, int>,
+                "BtStatus must not be assignable from raw int");
 }
 
 }  // namespace bttest

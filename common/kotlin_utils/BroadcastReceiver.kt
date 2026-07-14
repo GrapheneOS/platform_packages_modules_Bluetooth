@@ -26,9 +26,9 @@ import android.os.Looper
 /**
  * Helper for [Context.registerReceiver] to facilitate usage from kotlin code
  *
+ * @param looper The looper the intent should be handled on
  * @param actions The actions to register the intent for. Will be passed to [IntentFilter]
  * @param priority optional: will call [IntentFilter.setPriority]
- * @param looper The looper the intent should be handled on
  * @param onReceive the lambda to run when action are received
  */
 inline fun Context.registerReceiver(
@@ -41,9 +41,9 @@ inline fun Context.registerReceiver(
 /**
  * Helper for [Context.registerReceiver] to facilitate usage from kotlin code
  *
+ * @param handler The Handler the intent should be post on
  * @param actions The actions to register the intent for. Will be passed to [IntentFilter]
  * @param priority optional: will call [IntentFilter.setPriority]
- * @param handler The Handler the intent should be post on
  * @param onReceive the lambda to run when action are received
  */
 inline fun Context.registerReceiver(

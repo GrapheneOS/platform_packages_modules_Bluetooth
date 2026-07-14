@@ -60,8 +60,8 @@ namespace bluetooth::le_audio {
 namespace {
 
 class LeAudioServerImpl;
-LeAudioServerImpl* instance;
-std::mutex instance_mutex;
+static LeAudioServerImpl* g_le_audio_server_instance = nullptr;
+static std::mutex g_instance_mutex;
 
 static const char* EVT_LOG_TAG = "BAP Peripheral";
 static const char* EVT_LOG_AUDIO_TAG = "Audio Session";
@@ -110,10 +110,31 @@ public:
 
     event_tracker_->OnEvent(EVT_LOG_TAG, LeAudioEventTracker::EventType::CALLBACK,
                             "Calling callback OnInitialized");
+
+    {
+      std::scoped_lock<std::mutex> lock(g_instance_mutex);
+      g_le_audio_server_instance = this;
+    }
+
     callbacks_->OnInitialized();
   }
 
   ~LeAudioServerImpl() {
+    {
+      std::scoped_lock<std::mutex> lock(g_instance_mutex);
+      if (g_le_audio_server_instance == this) {
+        g_le_audio_server_instance = nullptr;
+      }
+    }
+
+    // Explicitly unregister callbacks to prevent Use-After-Free from GATT events
+    if (pacs_) {
+      pacs_->DisconnectCallbacks();
+    }
+    if (ascs_) {
+      ascs_->DisconnectCallbacks();
+    }
+
     // Release the owned references
     config_manager_.reset();
     pacs_.reset();
@@ -762,7 +783,7 @@ public:
     }
   }
 
-  void Dump(int fd) {
+  void Dump(int fd) override {
     std::stringstream stream;
     ascs_->Dump(stream);
     stream << "\n";
@@ -778,23 +799,25 @@ public:
     pacs_->Dump(stream);
     stream << "\n";
 
-    event_tracker_->Dump(stream);
-    stream << "\n";
+    if (event_tracker_) {
+      event_tracker_->Dump(stream);
+      stream << "\n";
+    }
 
     dprintf(fd, "%s", stream.str().c_str());
   }
 
   void Cleanup(void) { log::info("LeAudioServerImpl cleanup."); }
 
-  void ConfirmStreamStartRequest(const RawAddress& peer_address, bool allowed) {
+  void ConfirmStreamStartRequest(const RawAddress& peer_address, bool allowed) override {
     ase_manager_->ConfirmAseEnableRequest(peer_address, allowed);
   }
 
-  void StopStream(const RawAddress& peer_address, uint8_t ase_id) {
+  void StopStream(const RawAddress& peer_address, uint8_t ase_id) override {
     ase_manager_->ReleaseAse(peer_address, ase_id);
   }
 
-  void SetAvailableAudioContexts(const RawAddress& peer_address, uint16_t context_type) {
+  void SetAvailableAudioContexts(const RawAddress& peer_address, uint16_t context_type) override {
     auto contexts = le_audio::types::BidirectionalPair<le_audio::types::AudioContexts>{
             .sink = le_audio::types::AudioContexts(context_type),
             .source = le_audio::types::AudioContexts(context_type),
@@ -827,7 +850,7 @@ public:
     }
   }
 
-  void RemoveDevice(const RawAddress& peer_address) {
+  void RemoveDevice(const RawAddress& peer_address) override {
     log::verbose("device: {}", peer_address);
 
     // Erase the currently set available context entry in the config manager
@@ -866,25 +889,13 @@ private:
 
 }  // namespace
 
-bool LeAudioServer::IsRunning() { return instance != nullptr; }
-
-LeAudioServer* LeAudioServer::Get() {
-  log::assert_that(instance != nullptr, "assert failed: instance != nullptr");
-  return instance;
-}
-
-void LeAudioServer::Initialize(le_audio::LeAudioServerCallbacks* callbacks,
-                               std::unique_ptr<LeAudioServerDependencies> dependencies) {
-  std::scoped_lock<std::mutex> lock(instance_mutex);
-  if (instance) {
-    log::error("Already initialized");
-    return;
-  }
-
+std::unique_ptr<LeAudioServer> LeAudioServer::Initialize(
+        le_audio::LeAudioServerCallbacks* callbacks,
+        std::unique_ptr<LeAudioServerDependencies> dependencies) {
   if (!shim::GetController()->SupportsBleConnectedIsochronousStreamCentral() &&
       !shim::GetController()->SupportsBleConnectedIsochronousStreamPeripheral()) {
     log::error("Controller reports no ISO support. LeAudioServer Init aborted.");
-    return;
+    return nullptr;
   }
 
   auto config_provider = dependencies->config_manager_factory();
@@ -894,38 +905,26 @@ void LeAudioServer::Initialize(le_audio::LeAudioServerCallbacks* callbacks,
   auto session_factory = dependencies->peripheral_audio_session_factory();
   auto provider_factory = dependencies->peripheral_audio_provider_factory();
 
-  // TODO: Pass the releasing methods as well: pacs_disposer
-  instance = new LeAudioServerImpl(callbacks, config_provider, pacs, ascs, ase_manager,
-                                   get_main_thread(), session_factory, provider_factory);
+  auto instance = std::make_unique<LeAudioServerImpl>(
+          callbacks, std::move(config_provider), std::move(pacs), std::move(ascs),
+          std::move(ase_manager), get_main_thread(), session_factory, provider_factory);
   instance->Initialize();
+  return instance;
 }
 
 void LeAudioServer::DebugDump(int fd) {
-  std::scoped_lock<std::mutex> lock(instance_mutex);
-
-  dprintf(fd, "LE Audio Server Manager: \n");
-  if (instance) {
-    instance->Dump(fd);
+  std::scoped_lock<std::mutex> lock(g_instance_mutex);
+  if (g_le_audio_server_instance) {
+    dprintf(fd, "  LE Audio Server Manager:\n");
+    g_le_audio_server_instance->Dump(fd);
   } else {
-    dprintf(fd, "  Not initialized \n");
+    dprintf(fd, "  LE Audio Server Manager is not running.\n");
   }
-
-  IsoManager::GetInstance()->Dump(fd);
-  dprintf(fd, "\n");
 }
 
-void LeAudioServer::Cleanup(void) {
-  std::scoped_lock<std::mutex> lock(instance_mutex);
-  if (!instance) {
-    log::error("Not initialized");
-    return;
-  }
-
-  LeAudioServerImpl* ptr = instance;
-  instance = nullptr;
-  ptr->Cleanup();
-  delete ptr;
-  ptr = nullptr;
+bool LeAudioServer::IsRunning() {
+  std::scoped_lock<std::mutex> lock(g_instance_mutex);
+  return g_le_audio_server_instance != nullptr;
 }
 
 }  // namespace bluetooth::le_audio
