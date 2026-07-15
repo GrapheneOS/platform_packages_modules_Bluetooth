@@ -312,3 +312,13 @@ flag {
     description: "Encryption using transient application key(TAK) for introducing new security requirements for LE transport"
     bug: "487926407"
 }
+
+flag {
+    name: "btm_device_consolidation"
+    namespace: "bluetooth"
+    description: "Merge all fields and preserve security callbacks during device record consolidation"
+    bug: "534548787"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
