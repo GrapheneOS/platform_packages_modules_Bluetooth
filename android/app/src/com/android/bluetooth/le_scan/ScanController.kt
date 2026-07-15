@@ -16,8 +16,6 @@
 
 package com.android.bluetooth.le_scan
 
-import android.Manifest.permission.BLUETOOTH_SCAN
-import android.annotation.RequiresPermission
 import android.app.AppOpsManager
 import android.app.PendingIntent
 import android.bluetooth.BluetoothDevice
@@ -37,7 +35,6 @@ import android.bluetooth.le.ScanSettings.CALLBACK_TYPE_MATCH_LOST
 import android.companion.CompanionDeviceManager
 import android.content.AttributionSource
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.BatteryStatsManager
 import android.os.Binder
 import android.os.Build
@@ -59,6 +56,7 @@ import com.android.bluetooth.PermissionUtil.callerHasNetworkSetupWizard
 import com.android.bluetooth.PermissionUtil.callerHasScanWithoutLocation
 import com.android.bluetooth.PermissionUtil.callerTargetSdk
 import com.android.bluetooth.PermissionUtil.hasDisavowedLocationForScan
+import com.android.bluetooth.PermissionUtil.hasScanPermission
 import com.android.bluetooth.R
 import com.android.bluetooth.Util
 import com.android.bluetooth.Util.addressTypeToString
@@ -148,11 +146,8 @@ constructor(
     private var testModeHandler: Handler? = null
     private lateinit var permissionListener: PermissionListener
 
-    @RequiresPermission(BLUETOOTH_SCAN)
     fun onPermissionChanged(uid: Int) = enforceThread {
-        val hasScanPermission =
-            adapterService.checkPermission(BLUETOOTH_SCAN, -1, uid) ==
-                PackageManager.PERMISSION_GRANTED
+        val hasScanPermission = adapterService.hasScanPermission(uid)
         if (!hasScanPermission) {
             for (client in scanManager.regularScanQueue) {
                 if (client.appUid == uid && client.isPendingIntentScan) {
