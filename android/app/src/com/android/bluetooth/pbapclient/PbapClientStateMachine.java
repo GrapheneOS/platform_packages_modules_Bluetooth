@@ -38,6 +38,7 @@ import android.util.Log;
 
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.profile.ProfileService;
 import com.android.bluetooth.util.BluetoothTrace;
 import com.android.internal.annotations.VisibleForTesting;
@@ -448,14 +449,31 @@ class PbapClientStateMachine extends StateMachine {
                     }
 
                     // Use SDP contents to determine whether we connect on L2CAP or RFCOMM
-                    if (mSdpRecord.getL2capPsm() != /* L2CAP_INVALID_PSM */ -1) {
-                        mObexClient.connectL2cap(mSdpRecord.getL2capPsm());
-                    } else if (mSdpRecord.getRfcommChannelNumber()
-                            != /* RFCOMM_INVALID_CHANNEL */ -1) {
-                        mObexClient.connectRfcomm(mSdpRecord.getRfcommChannelNumber());
+                    if (Flags.pbapClientSdpSupportedFeatures()) {
+                        if (mSdpRecord.getL2capPsm() != /* L2CAP_INVALID_PSM */ -1) {
+                            mObexClient.connectL2cap(mSdpRecord.getL2capPsm(), mSdpRecord);
+                        } else if (mSdpRecord.getRfcommChannelNumber()
+                                != /* RFCOMM_INVALID_CHANNEL */ -1) {
+                            mObexClient.connectRfcomm(
+                                    mSdpRecord.getRfcommChannelNumber(), mSdpRecord);
+                        } else {
+                            error(
+                                    "Connecting: Record didn't contain a valid L2CAP PSM/RFCOMM"
+                                            + " channel");
+                            mAdapterService.sdpSearch(mDevice, BluetoothUuid.PBAP_PSE);
+                        }
                     } else {
-                        error("Connecting: Record didn't contain a valid L2CAP PSM/RFCOMM channel");
-                        mAdapterService.sdpSearch(mDevice, BluetoothUuid.PBAP_PSE);
+                        if (mSdpRecord.getL2capPsm() != /* L2CAP_INVALID_PSM */ -1) {
+                            mObexClient.connectL2cap(mSdpRecord.getL2capPsm());
+                        } else if (mSdpRecord.getRfcommChannelNumber()
+                                != /* RFCOMM_INVALID_CHANNEL */ -1) {
+                            mObexClient.connectRfcomm(mSdpRecord.getRfcommChannelNumber());
+                        } else {
+                            error(
+                                    "Connecting: Record didn't contain a valid L2CAP PSM/RFCOMM"
+                                            + " channel");
+                            mAdapterService.sdpSearch(mDevice, BluetoothUuid.PBAP_PSE);
+                        }
                     }
 
                     if (mSdpRecord.isRepositorySupported(PbapSdpRecord.REPOSITORY_FAVORITES)) {

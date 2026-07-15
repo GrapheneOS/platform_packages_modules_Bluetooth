@@ -49,6 +49,7 @@ import androidx.test.filters.MediumTest;
 
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.flags.Flags;
 import com.android.obex.ResponseCodes;
 import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
@@ -110,7 +111,9 @@ public class PbapClientStateMachineTest {
     @Before
     public void setUp() throws Exception {
         doNothing().when(mMockObexClient).connectL2cap(anyInt());
+        doNothing().when(mMockObexClient).connectL2cap(anyInt(), any());
         doNothing().when(mMockObexClient).connectRfcomm(anyInt());
+        doNothing().when(mMockObexClient).connectRfcomm(anyInt(), any());
 
         // Mock Contacts Storage
         doReturn(false).when(mMockStorage).isStorageReady();
@@ -199,7 +202,11 @@ public class PbapClientStateMachineTest {
                         L2CAP_PSM, INVALID_RFCOMM, SUPPORTED_FEATURES, SUPPORTED_REPOSITORIES));
         mTestLooper.dispatchAll();
 
-        verify(mMockObexClient).connectL2cap(eq(L2CAP_PSM));
+        if (Flags.pbapClientSdpSupportedFeatures()) {
+            verify(mMockObexClient).connectL2cap(eq(L2CAP_PSM), any());
+        } else {
+            verify(mMockObexClient).connectL2cap(eq(L2CAP_PSM));
+        }
     }
 
     @Test
@@ -211,7 +218,11 @@ public class PbapClientStateMachineTest {
                         INVALID_L2CAP, RFCOMM_CHANNEL, SUPPORTED_FEATURES, SUPPORTED_REPOSITORIES));
         mTestLooper.dispatchAll();
 
-        verify(mMockObexClient).connectRfcomm(eq(RFCOMM_CHANNEL));
+        if (Flags.pbapClientSdpSupportedFeatures()) {
+            verify(mMockObexClient).connectRfcomm(eq(RFCOMM_CHANNEL), any());
+        } else {
+            verify(mMockObexClient).connectRfcomm(eq(RFCOMM_CHANNEL));
+        }
     }
 
     @Test
@@ -223,7 +234,11 @@ public class PbapClientStateMachineTest {
                         L2CAP_PSM, RFCOMM_CHANNEL, SUPPORTED_FEATURES, SUPPORTED_REPOSITORIES));
         mTestLooper.dispatchAll();
 
-        verify(mMockObexClient).connectL2cap(eq(L2CAP_PSM));
+        if (Flags.pbapClientSdpSupportedFeatures()) {
+            verify(mMockObexClient).connectL2cap(eq(L2CAP_PSM), any());
+        } else {
+            verify(mMockObexClient).connectL2cap(eq(L2CAP_PSM));
+        }
     }
 
     @Test
@@ -241,7 +256,9 @@ public class PbapClientStateMachineTest {
 
         // Verify that no attempt was made to connect the OBEX client.
         verify(mMockObexClient, never()).connectL2cap(anyInt());
+        verify(mMockObexClient, never()).connectL2cap(anyInt(), any());
         verify(mMockObexClient, never()).connectRfcomm(anyInt());
+        verify(mMockObexClient, never()).connectRfcomm(anyInt(), any());
 
         // Verify that no state changes occurred.
         verifyNoMoreInteractions(mMockCallback);
@@ -256,7 +273,8 @@ public class PbapClientStateMachineTest {
                         L2CAP_PSM, RFCOMM_CHANNEL, SUPPORTED_FEATURES, SUPPORTED_REPOSITORIES));
         mTestLooper.dispatchAll();
 
-        verify(mMockObexClient, never()).connectL2cap(eq(L2CAP_PSM));
+        verify(mMockObexClient, never()).connectL2cap(anyInt());
+        verify(mMockObexClient, never()).connectL2cap(anyInt(), any());
         verify(mMockCallback)
                 .onConnectionStateChanged(eq(STATE_CONNECTING), eq(STATE_DISCONNECTING));
         verify(mMockCallback)
@@ -284,7 +302,11 @@ public class PbapClientStateMachineTest {
                         L2CAP_PSM, RFCOMM_CHANNEL, SUPPORTED_FEATURES, SUPPORTED_REPOSITORIES));
         mTestLooper.dispatchAll();
 
-        verify(mMockObexClient).connectL2cap(eq(L2CAP_PSM));
+        if (Flags.pbapClientSdpSupportedFeatures()) {
+            verify(mMockObexClient).connectL2cap(eq(L2CAP_PSM), any());
+        } else {
+            verify(mMockObexClient).connectL2cap(eq(L2CAP_PSM));
+        }
     }
 
     @Test
@@ -296,7 +318,8 @@ public class PbapClientStateMachineTest {
                         L2CAP_PSM, RFCOMM_CHANNEL, SUPPORTED_FEATURES, SUPPORTED_REPOSITORIES));
         mTestLooper.dispatchAll();
 
-        verify(mMockObexClient, never()).connectL2cap(eq(L2CAP_PSM));
+        verify(mMockObexClient, never()).connectL2cap(anyInt());
+        verify(mMockObexClient, never()).connectL2cap(anyInt(), any());
         verify(mMockCallback)
                 .onConnectionStateChanged(eq(STATE_CONNECTING), eq(STATE_DISCONNECTING));
         verify(mMockCallback)

@@ -35,6 +35,7 @@ import android.os.Message;
 import android.os.Process;
 import android.util.Log;
 
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.obex.ObexAppParameters;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.obex.ClientSession;
@@ -249,8 +250,18 @@ class PbapClientObexClient {
      * @param psm The L2CAP PSM to connect on
      */
     public void connectL2cap(int psm) {
-        info("connectL2cap(psm=" + psm + ")");
-        connect(TRANSPORT_L2CAP, psm);
+        connectL2cap(psm, null);
+    }
+
+    /**
+     * Connect to the remove device's PBAP server
+     *
+     * @param psm The L2CAP PSM to connect on
+     * @param record The remote SDP record
+     */
+    public void connectL2cap(int psm, PbapSdpRecord record) {
+        info("connectL2cap(psm=" + psm + ", record=" + record + ")");
+        connect(TRANSPORT_L2CAP, psm, record);
     }
 
     /**
@@ -259,8 +270,18 @@ class PbapClientObexClient {
      * @param channel The RFCOMM channel ID to connect over
      */
     public void connectRfcomm(int channel) {
-        info("connectRfcomm(channel=" + channel + ")");
-        connect(TRANSPORT_RFCOMM, channel);
+        connectRfcomm(channel, null);
+    }
+
+    /**
+     * Connect to the remove device's PBAP server
+     *
+     * @param channel The RFCOMM channel ID to connect over
+     * @param record The remote SDP record
+     */
+    public void connectRfcomm(int channel, PbapSdpRecord record) {
+        info("connectRfcomm(channel=" + channel + ", record=" + record + ")");
+        connect(TRANSPORT_RFCOMM, channel, record);
     }
 
     /**
@@ -268,15 +289,18 @@ class PbapClientObexClient {
      *
      * @param transport The transport id, Transport.L2CAP or Transport.RFCOMM
      * @param psmOrChannel The L2CAP PSM or RFCOMM channel id to be used
+     * @param record The remote SDP record
      */
-    private void connect(int transport, int psmOrChannel) {
+    private void connect(int transport, int psmOrChannel, PbapSdpRecord record) {
         info(
                 "connect(transport="
                         + transportToString(transport)
                         + ", channel/psm="
                         + psmOrChannel
+                        + ", record="
+                        + record
                         + ")");
-        mHandler.obtainMessage(MSG_CONNECT, transport, psmOrChannel).sendToTarget();
+        mHandler.obtainMessage(MSG_CONNECT, transport, psmOrChannel, record).sendToTarget();
     }
 
     /**
@@ -385,6 +409,7 @@ class PbapClientObexClient {
                     // record and called connect() with the appropriate parameters
                     int transport = (int) msg.arg1;
                     int psmOrChannel = msg.arg2;
+                    PbapSdpRecord record = (PbapSdpRecord) msg.obj;
 
                     debug(
                             "Request connect, transport="
@@ -392,7 +417,9 @@ class PbapClientObexClient {
                                     + ", psm/channel="
                                     + psmOrChannel
                                     + ", features="
-                                    + mLocalSupportedFeatures);
+                                    + mLocalSupportedFeatures
+                                    + ", record="
+                                    + record);
 
                     if (transport == TRANSPORT_L2CAP) {
                         mPsm.set(psmOrChannel);
@@ -416,7 +443,7 @@ class PbapClientObexClient {
                         return;
                     }
 
-                    mObexSession = connectObex(mSocket, mLocalSupportedFeatures);
+                    mObexSession = connectObex(mSocket, mLocalSupportedFeatures, record);
                     if (mObexSession == null) {
                         closeSocket(mSocket);
                         mSocket = null;
@@ -506,8 +533,15 @@ class PbapClientObexClient {
      * <p>First establish an OBEX Transport abstraction, then establish a Bluetooth Authenticator
      * and finally issue the connect call
      */
-    private ClientSession connectObex(PbapClientSocket socket, int supportedFeatures) {
-        debug("Connect OBEX session, socket=" + socket + ", features=" + supportedFeatures);
+    private ClientSession connectObex(
+            PbapClientSocket socket, int supportedFeatures, PbapSdpRecord record) {
+        debug(
+                "Connect OBEX session, socket="
+                        + socket
+                        + ", features="
+                        + supportedFeatures
+                        + ", record="
+                        + record);
         try {
             PbapClientObexTransport transport = new PbapClientObexTransport(socket);
             ClientSession obexSession = new ClientSession(transport);
@@ -517,10 +551,25 @@ class PbapClientObexClient {
             HeaderSet headers = new HeaderSet();
             headers.setHeader(HeaderSet.TARGET, BLUETOOTH_UUID_PBAP_CLIENT);
 
-            if (supportedFeatures != PBAP_FEATURES_EXCLUDED) {
-                ObexAppParameters oap = new ObexAppParameters();
-                oap.add(PbapApplicationParameters.OAP_PBAP_SUPPORTED_FEATURES, supportedFeatures);
-                oap.addToHeaderSet(headers);
+            if (Flags.pbapClientSdpSupportedFeatures()) {
+                // PBAP v1.2.3 Section 6.4 Table 1 C3: Mandatory if PSE advertises
+                // PbapSupportedFeatures in SDP, else excluded.
+                if (record != null
+                        && record.getSupportedFeatures() != PbapSdpRecord.FIELD_MISSING) {
+                    ObexAppParameters oap = new ObexAppParameters();
+                    oap.add(
+                            PbapApplicationParameters.OAP_PBAP_SUPPORTED_FEATURES,
+                            supportedFeatures);
+                    oap.addToHeaderSet(headers);
+                }
+            } else {
+                if (supportedFeatures != PBAP_FEATURES_EXCLUDED) {
+                    ObexAppParameters oap = new ObexAppParameters();
+                    oap.add(
+                            PbapApplicationParameters.OAP_PBAP_SUPPORTED_FEATURES,
+                            supportedFeatures);
+                    oap.addToHeaderSet(headers);
+                }
             }
 
             HeaderSet responseHeaders = obexSession.connect(headers);

@@ -34,10 +34,14 @@ import static org.mockito.Mockito.verify;
 
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
+import android.platform.test.annotations.DisableFlags;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
 import android.util.Log;
 
 import com.android.bluetooth.FakeObexServer;
 import com.android.bluetooth.TestLooper;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.obex.ObexAppParameters;
 import com.android.obex.ApplicationParameter;
 import com.android.obex.HeaderSet;
@@ -67,6 +71,7 @@ import java.util.Map;
 /** Test cases for {@link PbapClientObexClient}. */
 @RunWith(BluetoothTestRunner.class)
 public class PbapClientObexClientTest {
+    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
     @Captor ArgumentCaptor<PbapPhonebookMetadata> mMetadataCaptor;
@@ -170,6 +175,26 @@ public class PbapClientObexClientTest {
         assertThat(mObexClient.getTransportType()).isEqualTo(PbapClientObexClient.TRANSPORT_RFCOMM);
         assertThat(mObexClient.getRfcommChannelId()).isEqualTo(TEST_RFCOMM_CHANNEL_ID);
         assertThat(mObexClient.getL2capPsm()).isEqualTo(PbapClientObexClient.L2CAP_INVALID_PSM);
+        assertThat(mObexClient.getConnectionState()).isEqualTo(STATE_CONNECTED);
+        assertThat(mObexClient.isConnected()).isTrue();
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_PBAP_CLIENT_SDP_SUPPORTED_FEATURES)
+    public void testConnect_withSdpSupportedFeaturesFlagEnabled() throws IOException {
+        mObexClient.connectL2cap(TEST_L2CAP_PSM);
+        mTestLooper.dispatchAll();
+
+        assertThat(mObexClient.getConnectionState()).isEqualTo(STATE_CONNECTED);
+        assertThat(mObexClient.isConnected()).isTrue();
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_PBAP_CLIENT_SDP_SUPPORTED_FEATURES)
+    public void testConnect_withSdpSupportedFeaturesFlagDisabled() throws IOException {
+        mObexClient.connectL2cap(TEST_L2CAP_PSM);
+        mTestLooper.dispatchAll();
+
         assertThat(mObexClient.getConnectionState()).isEqualTo(STATE_CONNECTED);
         assertThat(mObexClient.isConnected()).isTrue();
     }
