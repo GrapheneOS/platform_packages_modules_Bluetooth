@@ -353,6 +353,29 @@ TEST(SmpEccValidationTest, test_invalid_points) {
   p.y[0]--;
 
   EXPECT_FALSE(ECC_ValidatePoint(p));
+
+  // Buganizer b/522373484: Invalid point with lower 128 bits of x-coordinate zeroed
+  // which triggers the carry-sign bug in multprecision.
+  Point p2 = {};
+  p2.x[7] = 0x6513270e;
+  p2.x[6] = 0x269e0d37;
+  p2.x[5] = 0xf2a74de4;
+  p2.x[4] = 0x52e6b439;
+  p2.x[3] = 0x00000000;
+  p2.x[2] = 0x00000000;
+  p2.x[1] = 0x00000000;
+  p2.x[0] = 0x00000000;
+
+  p2.y[7] = 0x3a5b0aee;
+  p2.y[6] = 0x6fe2703c;
+  p2.y[5] = 0xbf1357ba;
+  p2.y[4] = 0xd319f001;
+  p2.y[3] = 0x731dd974;
+  p2.y[2] = 0x23b3cd13;
+  p2.y[1] = 0x8d1bea60;
+  p2.y[0] = 0x3dc5d450;
+
+  EXPECT_FALSE(ECC_ValidatePoint(p2));
 }
 
 TEST(SmpStatusText, smp_status_text) {
