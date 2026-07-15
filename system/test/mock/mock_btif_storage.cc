@@ -64,7 +64,7 @@ struct btif_storage_get_appearance btif_storage_get_appearance;
 struct btif_storage_is_restricted_device btif_storage_is_restricted_device;
 struct btif_storage_is_gatt_multi_read_broken btif_storage_is_gatt_multi_read_broken;
 struct btif_storage_load_bonded_devices btif_storage_load_bonded_devices;
-struct btif_storage_load_le_devices btif_storage_load_le_devices;
+
 struct btif_storage_remove_ble_bonding_keys btif_storage_remove_ble_bonding_keys;
 struct btif_storage_remove_bonded_device btif_storage_remove_bonded_device;
 struct btif_storage_remove_gatt_cl_db_hash btif_storage_remove_gatt_cl_db_hash;
@@ -245,10 +245,7 @@ bt_status_t btif_storage_load_bonded_devices(void) {
   inc_func_call_count(__func__);
   return test::mock::btif_storage::btif_storage_load_bonded_devices();
 }
-void btif_storage_load_le_devices(void) {
-  inc_func_call_count(__func__);
-  test::mock::btif_storage::btif_storage_load_le_devices();
-}
+
 bt_status_t btif_storage_remove_ble_bonding_keys(const RawAddress& addr) {
   inc_func_call_count(__func__);
   return test::mock::btif_storage::btif_storage_remove_ble_bonding_keys(addr);
