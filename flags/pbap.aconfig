@@ -38,3 +38,14 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "pbap_client_sdp_supported_features"
+    namespace: "bluetooth"
+    description: "Remove SupportedFeatures from OBEX Connect Request if missing or default in SDP"
+    bug: "535501206"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
