@@ -32,8 +32,11 @@ import android.content.Context
 import android.os.Bundle
 import android.os.ParcelUuid
 import android.os.UserManager
+import android.platform.test.annotations.EnableFlags
+import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.TestUtils.mockGetSystemService
+import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.mockGetSystemService
 import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
@@ -63,6 +66,7 @@ import org.mockito.kotlin.whenever
 @RunWith(BluetoothTestRunner::class)
 class AdapterServiceBinderTest {
     @get:Rule val mockitoRule = MockitoRule()
+    @get:Rule val setFlagsRule = SetFlagsRule()
 
     @Mock private lateinit var source: AttributionSource
     @Mock private lateinit var service: AdapterService
@@ -452,6 +456,56 @@ class AdapterServiceBinderTest {
         val expectedEventCodes = setOf(0x01, 0x02)
         val expectedAclHandles = setOf(0x01, 0x02)
         verify(dispatcher).register(eq(callback), eq(expectedEventCodes), eq(expectedAclHandles))
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    fun startTakSession_invalidKeyLength_throwsIllegalArgumentException() {
+        val key = ByteArray(10)
+        val uuid = ParcelUuid(java.util.UUID.randomUUID())
+        val callback = mock<android.bluetooth.IBluetoothTakCallback>()
+        assertThrows(IllegalArgumentException::class.java) {
+            binder.startTakSession(device, key, uuid, callback, source)
+        }
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    fun startTakSession_validArgs_success() {
+        val key = ByteArray(16)
+        val uuid = ParcelUuid(java.util.UUID.randomUUID())
+        val callback = mock<android.bluetooth.IBluetoothTakCallback>()
+        doReturn(BluetoothStatusCodes.SUCCESS)
+            .whenever(service)
+            .startTakSession(device, key, uuid, callback, source)
+
+        val result = binder.startTakSession(device, key, uuid, callback, source)
+        assertThat(result).isEqualTo(BluetoothStatusCodes.SUCCESS)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    fun getTakStatus_success() {
+        val uuid = ParcelUuid(java.util.UUID.randomUUID())
+        val status =
+            android.bluetooth.TakStatus(
+                uuid,
+                BluetoothDevice.TAK_STATE_NONE,
+                BluetoothStatusCodes.SUCCESS,
+            )
+        doReturn(status).whenever(service).getTakStatus(device)
+
+        val result = binder.getTakStatus(device, source)
+        assertThat(result).isNotNull()
+        assertThat(result).isSameInstanceAs(status.parcel)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    fun getTakStatus_returnsNull() {
+        doReturn(null).whenever(service).getTakStatus(device)
+        val result = binder.getTakStatus(device, source)
+        assertThat(result).isNull()
     }
 
     companion object {
