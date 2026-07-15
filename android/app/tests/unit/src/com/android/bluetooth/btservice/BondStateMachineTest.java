@@ -38,6 +38,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -46,6 +47,7 @@ import static android.platform.test.flag.junit.DeviceFlagsValueProvider.createCh
 
 import android.bluetooth.BluetoothClass;
 import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BondStatus;
 import android.companion.CompanionDeviceManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -1240,5 +1242,153 @@ public class BondStateMachineTest {
         verifyIntentSent(
                 hasAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
                 not(hasExtraWithKey(BluetoothDevice.EXTRA_TRANSPORT)));
+    }
+
+    @Test
+    @EnableFlags({Flags.FLAG_MANAGE_BONDS_BY_TRANSPORT})
+    public void testBondRecordRetention_UnbondOneTransport() {
+        // Setup device as bonded on both LE and BREDR
+        resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
+        mDeviceProperties.mBondState = BOND_NONE;
+
+        // Simulate bonding on both transports
+        mDeviceProperties.setBondStatus(
+                BluetoothDevice.TRANSPORT_LE,
+                BluetoothDevice.PAIRING_ALGORITHM_SC,
+                BluetoothDevice.PAIRING_VARIANT_CONSENT);
+        mDeviceProperties.setBondStatus(
+                BluetoothDevice.TRANSPORT_BREDR,
+                BluetoothDevice.PAIRING_ALGORITHM_BREDR_SSP,
+                BluetoothDevice.PAIRING_VARIANT_PASSKEY_CONFIRMATION);
+
+        // Add device to AdapterProperties bonded list
+        mAdapterProperties.onBondStateChanged(mDevice, BOND_BONDED);
+        assertThat(mAdapterProperties.getBondedDevices()).contains(mDevice);
+
+        // Simulate unbonding LE
+        mStateMachine.handleBondStateChanged(
+                mDevice,
+                BluetoothDevice.TRANSPORT_LE,
+                BOND_NONE,
+                null,
+                null,
+                AbstractionLayer.BT_PAIRING_INITIATOR_APP,
+                AbstractionLayer.BT_STATUS_SUCCESS,
+                0);
+
+        // Verify device is still in AdapterProperties bonded devices list (retained)
+        assertThat(mAdapterProperties.getBondedDevices()).contains(mDevice);
+        // Verify device properties are retained in RemoteDevices
+        assertThat(mRemoteDevices.getDeviceProperties(mDevice)).isNotNull();
+
+        // Simulate unbonding BREDR
+        mStateMachine.handleBondStateChanged(
+                mDevice,
+                BluetoothDevice.TRANSPORT_BREDR,
+                BOND_NONE,
+                null,
+                null,
+                AbstractionLayer.BT_PAIRING_INITIATOR_APP,
+                AbstractionLayer.BT_STATUS_SUCCESS,
+                0);
+
+        // Verify device is removed from AdapterProperties bonded devices list
+        assertThat(mAdapterProperties.getBondedDevices()).doesNotContain(mDevice);
+
+        // Verify device properties are either removed or set to BOND_NONE in RemoteDevices
+        // (RemoteDevices may retain non-bonded devices in cache)
+        RemoteDevices.DeviceProperties finalProp = mRemoteDevices.getDeviceProperties(mDevice);
+        if (finalProp != null) {
+            assertThat(finalProp.getBondState()).isEqualTo(BOND_NONE);
+        }
+    }
+
+    @Test
+    @EnableFlags({Flags.FLAG_MANAGE_BONDS_BY_TRANSPORT})
+    public void testClearPermissionsAndPolicies_LeTransport() {
+        resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
+        mDeviceProperties.mBondState = BOND_NONE;
+
+        doReturn(Optional.of(mA2dpService)).when(mAdapterService).getA2dpService();
+        doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
+
+        // Simulate device is bonded on BREDR
+        doReturn(mock(BondStatus.class))
+                .when(mAdapterService)
+                .getBondStatus(mDevice, BluetoothDevice.TRANSPORT_BREDR);
+
+        mStateMachine.clearPermissionsAndPolicies(mDevice, BluetoothDevice.TRANSPORT_LE);
+
+        // Verify LE profiles are cleared
+        verify(mLeAudioService).setConnectionPolicy(eq(mDevice), eq(CONNECTION_POLICY_UNKNOWN));
+        // Verify BREDR profiles are NOT cleared
+        verify(mA2dpService, never())
+                .setConnectionPolicy(eq(mDevice), eq(CONNECTION_POLICY_UNKNOWN));
+    }
+
+    @Test
+    @EnableFlags({Flags.FLAG_MANAGE_BONDS_BY_TRANSPORT})
+    public void testClearPermissionsAndPolicies_BredrTransport() {
+        resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
+        mDeviceProperties.mBondState = BOND_NONE;
+
+        doReturn(Optional.of(mA2dpService)).when(mAdapterService).getA2dpService();
+        doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
+
+        // Simulate device is bonded on LE
+        doReturn(mock(BondStatus.class))
+                .when(mAdapterService)
+                .getBondStatus(mDevice, BluetoothDevice.TRANSPORT_LE);
+
+        mStateMachine.clearPermissionsAndPolicies(mDevice, BluetoothDevice.TRANSPORT_BREDR);
+
+        // Verify BREDR profiles are cleared
+        verify(mA2dpService).setConnectionPolicy(eq(mDevice), eq(CONNECTION_POLICY_UNKNOWN));
+        // Verify LE profiles are NOT cleared
+        verify(mLeAudioService, never())
+                .setConnectionPolicy(eq(mDevice), eq(CONNECTION_POLICY_UNKNOWN));
+    }
+
+    @Test
+    @EnableFlags({Flags.FLAG_MANAGE_BONDS_BY_TRANSPORT})
+    public void testCreateBond_OnLostTransport_WhileOtherTransportIsBonded() {
+        // Setup device as bonded on both LE and BREDR
+        resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
+        mDeviceProperties.mBondState = BOND_NONE;
+
+        mDeviceProperties.setBondStatus(
+                BluetoothDevice.TRANSPORT_LE,
+                BluetoothDevice.PAIRING_ALGORITHM_SC,
+                BluetoothDevice.PAIRING_VARIANT_CONSENT);
+        mDeviceProperties.setBondStatus(
+                BluetoothDevice.TRANSPORT_BREDR,
+                BluetoothDevice.PAIRING_ALGORITHM_BREDR_SSP,
+                BluetoothDevice.PAIRING_VARIANT_PASSKEY_CONFIRMATION);
+
+        // Add device to AdapterProperties bonded list
+        mAdapterProperties.onBondStateChanged(mDevice, BOND_BONDED);
+        assertThat(mAdapterProperties.getBondedDevices()).contains(mDevice);
+
+        // Simulate local bond loss on LE transport via BondStateMachine callback
+        mStateMachine.handleBondStateChanged(
+                mDevice,
+                BluetoothDevice.TRANSPORT_LE,
+                BOND_NONE,
+                null,
+                null,
+                AbstractionLayer.BT_PAIRING_INITIATOR_APP,
+                AbstractionLayer.BT_STATUS_SUCCESS,
+                0);
+
+        // Verify device is still in AdapterProperties bonded devices list because BREDR is still
+        // bonded
+        assertThat(mAdapterProperties.getBondedDevices()).contains(mDevice);
+
+        // Now simulate a createBond request coming on the transport that lost bond (LE)
+        sendAndDispatchMessage(
+                BondStateMachine.MESSAGE_CREATE_BOND, BluetoothDevice.TRANSPORT_LE, 0, mDevice);
+
+        // Verify that native createBond is called with LE transport
+        verify(mNativeInterface).createBond(eq(mDevice), eq(BluetoothDevice.TRANSPORT_LE));
     }
 }
