@@ -24,16 +24,12 @@ java_library {
         "androidx.test.ext.truth",
         "compatibility-device-util-axt-minus-dexmaker",
         "junit",
-        "libprotobuf-java-lite",
     ],
     srcs: [
         "src/BlockingBluetoothAdapter.kt",
         "src/EnableBluetoothRule.kt",
         "src/Permissions.kt",
         "src/TestUtil.kt",
-        "src/android/bluetooth/lower_tester/LowerTester.java",
-        "src/android/bluetooth/lower_tester/Packet.java",
-        "src/android/bluetooth/lower_tester/PacketInstructions.java",
     ],
     sdk_version: "test_current",
     visibility: [
