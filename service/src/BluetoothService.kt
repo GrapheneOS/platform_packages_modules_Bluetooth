@@ -137,7 +137,7 @@ class BluetoothService(context: Context) : SystemService(context) {
 
     override fun onUserStopping(user: TargetUser) {
         Log.v(TAG, "onUserStopping($user)")
-        launchOnServerThread { supervisor.onUserStopping(user.userHandle) }
+        runBlocking(serviceDispatcher) { supervisor.onUserStopping(user.userHandle) }
     }
 
     override fun onUserStopped(user: TargetUser) {

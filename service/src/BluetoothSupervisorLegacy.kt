@@ -18,6 +18,7 @@ package com.android.server.bluetooth
 
 import android.app.ActivityManager
 import android.bluetooth.IBluetoothManagerCallback
+import android.bluetooth.State
 import android.content.Context
 import android.os.IBinder
 import android.os.Looper
@@ -28,6 +29,7 @@ import com.android.server.bluetooth.airplane.initialize as initializeAirplaneMod
 import com.android.server.bluetooth.satellite.initialize as initializeSatelliteMode
 import java.io.FileDescriptor
 import java.io.PrintWriter
+import kotlin.time.toKotlinDuration
 import kotlinx.coroutines.runBlocking
 
 private const val TAG = "BluetoothSupervisorLegacy"
@@ -99,6 +101,10 @@ class BluetoothSupervisorLegacy(
     }
 
     override suspend fun onUserSwitching(userHandle: UserHandle) {
+        onUserSwitchingInternal(userHandle, false)
+    }
+
+    private suspend fun onUserSwitchingInternal(userHandle: UserHandle, fromUserStopping: Boolean) {
         enforceCorrectThread()
         check(initialized) { "Initialize did not happen" }
         if (userHandle == currentUser) {
@@ -106,7 +112,7 @@ class BluetoothSupervisorLegacy(
             return
         }
         currentUser = userHandle
-        bms.onUserSwitching(userHandle)
+        bms.onUserSwitching(userHandle, fromUserStopping)
     }
 
     @VisibleForTesting // Because of BluetoothManagerServiceTest
@@ -127,9 +133,16 @@ class BluetoothSupervisorLegacy(
         if (foregroundUser == userHandle) {
             throw IllegalStateException("onUserStopping($userHandle): No remaining user")
         }
+        val wasOff = bms.mState.oneOf(State.OFF)
         Log.wtf(TAG, "onUserStopping: Called while being the Bluetooth current user !")
         Log.e(TAG, "onUserStopping: Fallback to onUserSwitching $userHandle => $foregroundUser")
-        onUserSwitching(foregroundUser)
+        onUserSwitchingInternal(foregroundUser, !wasOff)
+        if (!wasOff) {
+            Log.w(TAG, "onUserStopping: Waiting for Bluetooth to turn OFF")
+            val timeout = BluetoothManagerService.STATE_TIMEOUT.toKotlinDuration()
+            val success = bms.mState.waitForState(timeout, State.OFF)
+            Log.w(TAG, "onUserStopping: Waiting for Bluetooth to turn OFF: success=$success")
+        }
     }
 
     private fun enforceCorrectThread() {
