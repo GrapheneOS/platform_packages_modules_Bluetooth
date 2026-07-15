@@ -126,6 +126,7 @@ constructor(
     private val alarmManager = adapterService.getSystemService(AlarmManager::class.java)
     private val activityManager = adapterService.getSystemService(ActivityManager::class.java)
     private val locationManager = adapterService.getSystemService(LocationManager::class.java)
+    private val packageManager = adapterService.packageManager
 
     @VisibleForTesting val handler = Handler(looper)
 
@@ -425,10 +426,6 @@ constructor(
     fun batchScanResultDelivered() = batchScanThrottler.resetBackoff()
 
     fun fetchAppForegroundState(client: ScanClient) {
-        val packageManager = adapterService.packageManager
-        if (activityManager == null || packageManager == null) {
-            return
-        }
         val packages = packageManager.getPackagesForUid(client.appUid)
         if (packages.isNullOrEmpty()) {
             return

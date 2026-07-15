@@ -20,16 +20,16 @@ import android.content.pm.PackageManager
 import com.android.bluetooth.flags.Flags
 
 class PermissionListener(
-    private val packageManager: PackageManager?,
+    private val packageManager: PackageManager,
     private val scanController: ScanController,
 ) : PackageManager.OnPermissionsChangedListener {
 
     init {
-        packageManager?.addOnPermissionsChangeListener(this)
+        packageManager.addOnPermissionsChangeListener(this)
     }
 
     fun close() {
-        packageManager?.removeOnPermissionsChangeListener(this)
+        packageManager.removeOnPermissionsChangeListener(this)
     }
 
     override fun onPermissionsChanged(uid: Int) {
