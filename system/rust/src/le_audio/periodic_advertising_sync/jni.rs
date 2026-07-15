@@ -19,7 +19,6 @@ use jni::errors::{Result, ThrowRuntimeExAndDefault};
 use jni::objects::{GlobalRef, JClass, JObject, JString, JValue};
 use jni::sys::{jboolean, jint};
 use jni::{Env, EnvUnowned, JavaVM, jni_sig, jni_str};
-use log::{error, info};
 use std::collections::HashMap;
 use std::result;
 use std::sync::{Arc, Mutex};
@@ -63,7 +62,7 @@ pub extern "system" fn Java_com_android_bluetooth_le_1scan_PeriodicAdvertisingSy
     j_obj: JObject<'local>,
 ) {
     env.with_env(|env| -> Result<()> {
-        info!("PA Sync JNI: initializeNative");
+        log::info!("PA Sync JNI: initializeNative");
 
         let mut state_guard = STATE.lock().unwrap();
         if state_guard.is_some() {
@@ -211,7 +210,7 @@ pub extern "system" fn Java_com_android_bluetooth_le_1scan_PeriodicAdvertisingSy
         && let Some((_, abort_handle)) = state.active_syncs.remove(&RegId::new(reg_id))
     {
         abort_handle.abort();
-        info!("PA Sync JNI: Stopped sync for reg_id={}", reg_id);
+        log::info!("PA Sync JNI: Stopped sync for reg_id={}", reg_id);
     }
 }
 
@@ -401,7 +400,7 @@ async fn handle_sync_established(
             execute_with_jvm(&jvm_inner, |env| {
                 let j_callback = callback_obj_inner.as_obj();
                 if let Err(error) = dispatch_event(env, j_callback, event) {
-                    error!("PA Sync JNI: Failed to dispatch event: {:?}", error);
+                    log::error!("PA Sync JNI: Failed to dispatch event: {:?}", error);
                 }
             });
             if is_sync_lost {
@@ -419,7 +418,7 @@ async fn handle_sync_established(
                 jni_sig!("(I)V"),
                 &[JValue::Int(u16::from(info.sync_handle) as i32)],
             ) {
-                error!("PA Sync JNI: Failed to call onSyncLost: {:?}", error);
+                log::error!("PA Sync JNI: Failed to call onSyncLost: {:?}", error);
             }
         });
 
@@ -457,11 +456,11 @@ async fn handle_sync_established(
                 JValue::Int(HciStatus::Success as i32),
             ],
         ) {
-            error!("PA Sync JNI: Failed to call onSyncStarted: {:?}", error);
+            log::error!("PA Sync JNI: Failed to call onSyncStarted: {:?}", error);
         }
         Ok::<(), jni::errors::Error>(())
     })
-    .unwrap_or_else(|error| error!("PA Sync JNI: JVM execution failed: {:?}", error));
+    .unwrap_or_else(|error| log::error!("PA Sync JNI: JVM execution failed: {:?}", error));
 }
 
 async fn handle_sync_failed(
@@ -493,11 +492,11 @@ async fn handle_sync_failed(
                 JValue::Int(status),
             ],
         ) {
-            error!("PA Sync JNI: Failed to call onSyncStarted (failure): {:?}", error);
+            log::error!("PA Sync JNI: Failed to call onSyncStarted (failure): {:?}", error);
         }
         Ok::<(), jni::errors::Error>(())
     })
-    .unwrap_or_else(|error| error!("PA Sync JNI: JVM execution failed: {:?}", error));
+    .unwrap_or_else(|error| log::error!("PA Sync JNI: JVM execution failed: {:?}", error));
 }
 
 async fn handle_transfer_completed(
@@ -521,11 +520,11 @@ async fn handle_transfer_completed(
             jni_sig!("(IILjava/lang/String;)V"),
             &[JValue::Int(pa_source), JValue::Int(status), JValue::Object(&j_addr.into())],
         ) {
-            error!("PA Sync JNI: Failed to call onSyncTransferred: {:?}", error);
+            log::error!("PA Sync JNI: Failed to call onSyncTransferred: {:?}", error);
         }
         Ok::<(), jni::errors::Error>(())
     })
-    .unwrap_or_else(|error| error!("PA Sync JNI: JVM execution failed: {:?}", error));
+    .unwrap_or_else(|error| log::error!("PA Sync JNI: JVM execution failed: {:?}", error));
 }
 
 fn dispatch_event(

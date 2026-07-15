@@ -80,7 +80,6 @@
 
 use futures::StreamExt;
 use futures::future::BoxFuture;
-use log::{error, info, warn};
 use std::cmp;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -144,7 +143,7 @@ struct DataPathCallbacks {
 
 impl SinkAudioHalClientCallbacks for DataPathCallbacks {
     fn on_resume(&self) -> BoxFuture<'static, Result<()>> {
-        info!("HAL Callback: Sink on_resume requested");
+        log::info!("HAL Callback: Sink on_resume requested");
         let (sender, receiver) = oneshot::channel();
         let event_sender = self.event_sender.clone();
         Box::pin(async move {
@@ -156,12 +155,12 @@ impl SinkAudioHalClientCallbacks for DataPathCallbacks {
     }
 
     fn on_suspend(&self) {
-        info!("HAL Callback: Sink on_suspend requested");
+        log::info!("HAL Callback: Sink on_suspend requested");
         let _ = self.event_sender.send(DataPathEvent::Control(DataPathControl::SuspendRequest));
     }
 
     fn on_metadata_update(&self) {
-        info!("Sink HAL metadata update received.");
+        log::info!("Sink HAL metadata update received.");
     }
 }
 
@@ -171,7 +170,7 @@ impl SourceAudioHalClientCallbacks for DataPathCallbacks {
     }
 
     fn on_resume(&self) -> BoxFuture<'static, Result<()>> {
-        info!("HAL Callback: Source on_resume requested");
+        log::info!("HAL Callback: Source on_resume requested");
         let (sender, receiver) = oneshot::channel();
         let event_sender = self.event_sender.clone();
         Box::pin(async move {
@@ -183,12 +182,12 @@ impl SourceAudioHalClientCallbacks for DataPathCallbacks {
     }
 
     fn on_suspend(&self) {
-        info!("HAL Callback: Source on_suspend requested");
+        log::info!("HAL Callback: Source on_suspend requested");
         let _ = self.event_sender.send(DataPathEvent::Control(DataPathControl::SuspendRequest));
     }
 
     fn on_metadata_update(&self, _dsa_mode: &lea_types::DsaMode) {
-        info!("Source HAL metadata update received.");
+        log::info!("Source HAL metadata update received.");
     }
 }
 
@@ -369,13 +368,13 @@ where
         match &self.mode {
             StreamMode::Sink { .. } => {
                 if self.transport.receivers.is_empty() {
-                    error!("setup_codecs: receivers is empty for Host Sink mode");
+                    log::error!("setup_codecs: receivers is empty for Host Sink mode");
                     return false;
                 }
             }
             StreamMode::Source { .. } => {
                 if self.transport.senders.is_empty() {
-                    error!("setup_codecs: senders is empty for Host Source mode");
+                    log::error!("setup_codecs: senders is empty for Host Source mode");
                     return false;
                 }
             }
@@ -391,14 +390,15 @@ where
                     let mut decoder = match Decoder::new(codec_id) {
                         Ok(decoder) => decoder,
                         Err(error) => {
-                            error!("setup_codecs: failed to create decoder: {:?}", error);
+                            log::error!("setup_codecs: failed to create decoder: {:?}", error);
                             return false;
                         }
                     };
                     if let Err(error) = decoder.init(codec_config, pcm_config) {
-                        error!(
+                        log::error!(
                             "setup_codecs: failed to initialize decoder for handle {:?}: {:?}",
-                            conn_handle, error
+                            conn_handle,
+                            error
                         );
                         return false;
                     }
@@ -408,7 +408,7 @@ where
                     ) {
                         Some(val) => val,
                         None => {
-                            error!(
+                            log::error!(
                                 "setup_codecs: decoder returned unsupported bit depth: {}",
                                 decoder.get_num_bytes_per_sample()
                             );
@@ -424,14 +424,15 @@ where
                     let mut encoder = match Encoder::new(codec_id) {
                         Ok(encoder) => encoder,
                         Err(error) => {
-                            error!("setup_codecs: failed to create encoder: {:?}", error);
+                            log::error!("setup_codecs: failed to create encoder: {:?}", error);
                             return false;
                         }
                     };
                     if let Err(error) = encoder.init(pcm_config, codec_config) {
-                        error!(
+                        log::error!(
                             "setup_codecs: failed to initialize encoder for handle {:?}: {:?}",
-                            conn_handle, error
+                            conn_handle,
+                            error
                         );
                         return false;
                     }
@@ -441,7 +442,7 @@ where
                     ) {
                         Some(val) => val,
                         None => {
-                            error!(
+                            log::error!(
                                 "setup_codecs: encoder returned unsupported bit depth: {}",
                                 encoder.get_num_bytes_per_sample()
                             );
@@ -463,10 +464,14 @@ where
             octets_per_frame,
         });
 
-        info!(
+        log::info!(
             "StreamHandler: setup_codecs success: handles={:?}, codec_id={:?}, \
              samples_per_frame={}, bits_per_sample={:?}, octets_per_frame={}",
-            handles, codec_id, samples_per_frame, bits_per_sample, octets_per_frame
+            handles,
+            codec_id,
+            samples_per_frame,
+            bits_per_sample,
+            octets_per_frame
         );
 
         true
@@ -486,7 +491,7 @@ where
         let pcm_channels = params.pcm_config.num_channels;
 
         let Some(source_id) = self.iso_conn_handle_to_source_id.get(&conn_handle).cloned() else {
-            error!("process_incoming_from_iso: Unknown connection handle: {:?}", conn_handle);
+            log::error!("process_incoming_from_iso: Unknown connection handle: {:?}", conn_handle);
             return;
         };
         // TODO: b/518575318 - Pre-calculate this count outside the hot path
@@ -557,7 +562,7 @@ where
                     let count = self.overflow_log_counters.entry(source_id).or_default();
                     *count = count.wrapping_add(1);
                     if *count % OVERFLOW_LOG_INTERVAL == 1 {
-                        warn!(
+                        log::warn!(
                             "Jitter buffer overflow for source {:?}! Dropped oldest frame. \
                              Active queue size: {}. Occurrences: {}",
                             source_id,
@@ -711,7 +716,7 @@ where
             let pcm_samples = match <[i16]>::ref_from_bytes(data) {
                 Ok(samples) => samples,
                 Err(_) => {
-                    error!("HAL data is not correctly aligned for i16");
+                    log::error!("HAL data is not correctly aligned for i16");
                     return;
                 }
             };
@@ -753,7 +758,7 @@ where
     }
 
     fn stop_streaming(&mut self) {
-        info!("StreamHandler: stop_streaming: is_hal_started={}", self.is_hal_started);
+        log::info!("StreamHandler: stop_streaming: is_hal_started={}", self.is_hal_started);
         self.is_streaming = false;
         if self.is_hal_started {
             match &mut self.mode {
@@ -788,8 +793,6 @@ impl Drop for SenderTaskGuard {
 }
 
 /// Payload for dynamically adding new streams to the data path task.
-// TODO(b/483518040): Add codec_config, pcm_config, and octets_per_frame to support
-// proper validation and decoder initialization.
 #[derive(Debug)]
 pub struct DynamicStreamPayload<T> {
     /// The map of ISO connection handles to their corresponding data streams.
@@ -800,6 +803,12 @@ pub struct DynamicStreamPayload<T> {
     pub locations: HashMap<IsoConnectionHandle, lea_types::AudioLocation>,
     /// The audio source identifier associated with this stream payload.
     pub source_id: lea_types::AudioSourceId,
+    /// The codec configuration used by these streams.
+    pub codec_config: lea_types::LeAudioCodecConfiguration,
+    /// The pcm configuration used by these streams.
+    pub pcm_config: lea_types::LeAudioCodecConfiguration,
+    /// The number of octets per compressed frame for these streams.
+    pub octets_per_frame: usize,
 }
 
 /// Runs a dedicated async task for the audio data path.
@@ -822,11 +831,11 @@ pub async fn run_data_path_task<T>(
                 if let Some(hal_client) = client.as_mut() {
                     match hal_client.start(params.codec_config.clone(), None, callbacks) {
                         Ok(_) => {
-                            info!("HAL client started successfully");
+                            log::info!("HAL client started successfully");
                             handler.is_hal_started = true;
                         }
                         Err(error) => {
-                            error!("Failed to start HAL client: {:?}", error);
+                            log::error!("Failed to start HAL client: {:?}", error);
                         }
                     }
                 }
@@ -836,11 +845,11 @@ pub async fn run_data_path_task<T>(
             if let Some(params) = &handler.params {
                 match client.start(params.codec_config.clone(), None, callbacks) {
                     Ok(_) => {
-                        info!("HAL client started successfully");
+                        log::info!("HAL client started successfully");
                         handler.is_hal_started = true;
                     }
                     Err(error) => {
-                        error!("Failed to start HAL client: {:?}", error);
+                        log::error!("Failed to start HAL client: {:?}", error);
                     }
                 }
             }
@@ -880,14 +889,14 @@ pub async fn run_data_path_task<T>(
                 sender_task.0 = Some(tokio::spawn(async move {
                     let mut interval = time::interval(data_interval);
                     interval.set_missed_tick_behavior(MissedTickBehavior::Skip);
-                    info!("Sender task started with interval {:?}", data_interval);
+                    log::info!("Sender task started with interval {:?}", data_interval);
 
                     let silence = vec![0i16; frame_size];
                     let mut started_sources = HashSet::with_capacity(8);
                     loop {
                         interval.tick().await;
                         if !is_running_clone.load(Ordering::Relaxed) {
-                            info!("Sender task stopping");
+                            log::info!("Sender task stopping");
                             break;
                         }
                         if !is_streaming_clone.load(Ordering::Relaxed) {
@@ -912,7 +921,7 @@ pub async fn run_data_path_task<T>(
                             if !started_sources.contains(source_id) {
                                 if queue.len() >= min_frames {
                                     started_sources.insert(*source_id);
-                                    info!(
+                                    log::info!(
                                         "Source {:?} buffered {} frames, starting playback",
                                         source_id,
                                         queue.len()
@@ -933,7 +942,7 @@ pub async fn run_data_path_task<T>(
                                 }
                             } else if started_sources.remove(source_id) {
                                 // Source is in started_sources but its queue is empty (underflow)
-                                warn!(
+                                log::warn!(
                                     "Sender task: source {:?} underflowed, stopping playback \
                                      to re-buffer",
                                     source_id
@@ -956,7 +965,7 @@ pub async fn run_data_path_task<T>(
                             hal_client.send_data_to_hal(silence.as_bytes());
                         }
                     }
-                    info!("Sender task finished");
+                    log::info!("Sender task finished");
                 }));
             }
         }
@@ -980,29 +989,52 @@ pub async fn run_data_path_task<T>(
             }
             Some(hal_event) = event_receiver.recv() => hal_event,
             Some(payload) = new_streams_receiver.recv() => {
-                info!(
+                log::info!(
                     "StreamHandler Loop: new streams added: \
                      locations={:?}, streams_count={}, source_id={:?}",
                     payload.locations,
                     payload.streams.len(),
                     payload.source_id
                 );
+                let Some(params) = &handler.params else {
+                    log::error!("New streams added but handler parameters are not configured.");
+                    continue;
+                };
+                if payload.codec_config != params.codec_config
+                    || payload.pcm_config != params.pcm_config
+                    || payload.octets_per_frame != params.octets_per_frame
+                {
+                    log::error!(
+                        "New streams config mismatch: expected \
+                         codec={:?}, pcm={:?}, octets={}; \
+                         got codec={:?}, pcm={:?}, octets={}",
+                        params.codec_config,
+                        params.pcm_config,
+                        params.octets_per_frame,
+                        payload.codec_config,
+                        payload.pcm_config,
+                        payload.octets_per_frame
+                    );
+                    continue;
+                }
                 for (handle, receiver) in payload.streams {
                     let mut decoder_instance = None;
+                    // TODO: b/483518040 - Support dynamic additions for Source mode
+                    // (initializing encoders).
                     if let StreamMode::Sink { .. } = &handler.mode {
-                        if let Some(params) = &handler.params {
+                        if handler.params.is_some() {
                             let mut decoder = match Decoder::new(payload.codec_id) {
                                 Ok(d) => d,
                                 Err(error) => {
-                                    error!("Failed to create decoder: {:?}", error);
+                                    log::error!("Failed to create decoder: {:?}", error);
                                     continue;
                                 }
                             };
                             if let Err(error) = decoder.init(
-                                &params.codec_config,
-                                &params.pcm_config,
+                                &payload.codec_config,
+                                &payload.pcm_config,
                             ) {
-                                error!("Failed to init decoder: {:?}", error);
+                                log::error!("Failed to init decoder: {:?}", error);
                                 continue;
                             }
                             decoder_instance = Some(decoder);
@@ -1039,22 +1071,22 @@ pub async fn run_data_path_task<T>(
             }
             DataPathEvent::Control(command) => match command {
                 DataPathControl::Stop => {
-                    info!("StreamHandler Loop: Stop control command received, exiting loop");
+                    log::info!("StreamHandler Loop: Stop control command received, exiting loop");
                     break;
                 }
                 DataPathControl::ResumeRequest(responder) => {
-                    info!("StreamHandler Loop: ResumeRequest received, starting stream paths");
+                    log::info!("StreamHandler Loop: ResumeRequest received, starting stream paths");
                     handler.is_streaming = true;
                     is_streaming.store(true, Ordering::Relaxed);
                     let _ = responder.send(Ok(()));
                 }
                 DataPathControl::SuspendRequest => {
-                    info!("StreamHandler Loop: SuspendRequest received, pausing stream paths");
+                    log::info!("StreamHandler Loop: SuspendRequest received, pausing stream paths");
                     handler.is_streaming = false;
                     is_streaming.store(false, Ordering::Relaxed);
                 }
                 DataPathControl::RemoveStreams(handles) => {
-                    info!("StreamHandler Loop: RemoveStreams: handles={handles:?}");
+                    log::info!("StreamHandler Loop: RemoveStreams: handles={handles:?}");
                     let mut source_ids_to_clear = HashSet::new();
                     for handle in &handles {
                         if let Some(id) = handler.iso_conn_handle_to_source_id.get(handle) {
@@ -1086,7 +1118,7 @@ pub async fn run_data_path_task<T>(
                     }
 
                     if iso_data_packets.is_empty() {
-                        info!("RemoveStreams: all streams removed, exiting");
+                        log::info!("RemoveStreams: all streams removed, exiting");
                         break;
                     }
                 }
@@ -1101,7 +1133,7 @@ pub async fn run_data_path_task<T>(
     if let Some(task) = sender_task.0.take() {
         let _ = task.await;
     }
-    info!("run_data_path_task: task finished, handler will be dropped now");
+    log::info!("run_data_path_task: task finished, handler will be dropped now");
 }
 
 #[cfg(test)]
@@ -1815,6 +1847,9 @@ mod test {
             codec_id: lea_types::LE_AUDIO_CODEC_ID_LC3,
             locations: HashMap::new(),
             source_id: lea_types::AudioSourceId::default(),
+            codec_config: config.clone(),
+            pcm_config: config.clone(),
+            octets_per_frame: TEST_OCTETS_PER_FRAME,
         };
 
         new_streams_sender.send(payload).await.unwrap();
@@ -1828,7 +1863,92 @@ mod test {
         control_sender.send(DataPathControl::RemoveStreams(vec![handle])).await.unwrap();
 
         let result = time::timeout(Duration::from_secs(1), task_handle).await;
-        expect_that!(result, ok(anything()));
+        expect_that!(result, ok(ok(anything())));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn run_data_path_task_dynamic_stream_addition_config_mismatch() {
+        // Verify that dynamic stream addition fails (is ignored) if the configuration
+        // in the payload does not match the handler parameters.
+        let (tick_sender, mut tick_receiver) = mpsc::channel(TEST_BUFFER_SIZE);
+        let mut mock_hal_client = MockSinkAudioHalClient::new();
+        mock_hal_client.expect_stop().times(1).returning(|| ());
+        mock_hal_client.expect_start().times(1).returning(|_, _, _| Ok(()));
+        mock_hal_client.expect_send_data_to_hal().returning(move |data: &[u8]| {
+            let expected_silence = vec![0u8; data.len()];
+            expect_that!(data, eq(&expected_silence[..]));
+            let _ = tick_sender.try_send(());
+            data.len()
+        });
+
+        let mut handler = StreamHandler::<MockCis>::new_sink(
+            Arc::new(mock_hal_client),
+            BTreeMap::new(),
+            BTreeMap::new(),
+            false,
+            HashMap::new(),
+            lea_types::AudioSourceId::default(),
+        );
+
+        let config = lea_types::LeAudioCodecConfiguration {
+            num_channels: 2,
+            sample_rate: lea_types::SamplingFrequency::Hz16000,
+            bits_per_sample: lea_types::BitsPerSample::Bits16,
+            data_interval: TEST_DATA_INTERVAL,
+        };
+        handler.params = Some(AudioParams {
+            codec_config: config.clone(),
+            pcm_config: config.clone(),
+            samples_per_frame: TEST_SAMPLES_PER_FRAME,
+            bits_per_sample: TEST_BITS_PER_SAMPLE,
+            octets_per_frame: TEST_OCTETS_PER_FRAME,
+        });
+        handler.is_hal_started = true;
+        handler.is_streaming = true;
+
+        let (control_sender, control_receiver) = mpsc::channel(TEST_BUFFER_SIZE);
+        let (new_streams_sender, new_streams_receiver) = mpsc::channel(TEST_BUFFER_SIZE);
+
+        let task_handle = tokio::spawn(async move {
+            run_data_path_task(handler, control_receiver, new_streams_receiver).await;
+        });
+
+        let mut mock_cis = MockCis::new();
+        let handle = TEST_ISO_CONN_HANDLE_10;
+        mock_cis.expect_conn_handle().return_const(handle);
+        // The stream configuration mismatches, so it should be ignored and never read.
+        mock_cis.expect_read().never();
+
+        let mut streams = BTreeMap::new();
+        streams.insert(handle, mock_cis);
+
+        // Mismatched configuration: num_channels is 1 instead of 2.
+        let mismatched_config =
+            lea_types::LeAudioCodecConfiguration { num_channels: 1, ..config.clone() };
+
+        let payload = DynamicStreamPayload {
+            streams,
+            codec_id: lea_types::LE_AUDIO_CODEC_ID_LC3,
+            locations: HashMap::new(),
+            source_id: lea_types::AudioSourceId::default(),
+            codec_config: mismatched_config.clone(),
+            pcm_config: config.clone(),
+            octets_per_frame: TEST_OCTETS_PER_FRAME,
+        };
+
+        new_streams_sender.send(payload).await.unwrap();
+
+        // Wait deterministically for at least 3 ticks of silence to ensure the payload is processed
+        // and the mismatch is handled.
+        for _ in 0..3 {
+            tick_receiver.recv().await.unwrap();
+        }
+
+        control_sender.send(DataPathControl::Stop).await.unwrap();
+
+        let result = time::timeout(Duration::from_secs(1), task_handle).await;
+        expect_that!(result, ok(ok(anything())));
     }
 
     #[googletest::test]
@@ -1904,6 +2024,6 @@ mod test {
         // Cleanup
         control_sender.send(DataPathControl::Stop).await.unwrap();
         let result = time::timeout(test_timeout, task_handle).await;
-        expect_that!(result, ok(anything()));
+        expect_that!(result, ok(ok(anything())));
     }
 }

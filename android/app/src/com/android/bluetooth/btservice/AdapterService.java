@@ -4134,9 +4134,6 @@ public class AdapterService extends Service {
      * @return true, if the LE high data throughput phy feature is supported
      */
     public boolean isLeHighDataThroughputPhySupported() {
-        if (!Flags.leaudioOverHdtPhyApi()) {
-            return false;
-        }
         return mAdapterProperties.isLeHighDataThroughputPhySupported();
     }
 

@@ -248,16 +248,7 @@ static void bta_gattc_conn_db_cache_init(tBTA_GATTC_CLCB* p_clcb) {
   /* discovery not in progress */
 
   if (!p_clcb->p_srcb->gatt_database.IsEmpty()) {
-    if (!p_clcb->p_srcb->srvc_hdl_chg) {
-      /* other clients operate on properly discovered database - join them */
-      return;
-    }
-    /* a pending service handle change indication */
-
-    /* we can end up here if "service changed" notification is received when there is no client, or
-     * when all clients were busy. Immediately after connection, we must start service discovery */
-    p_clcb->p_srcb->srvc_hdl_chg = false;
-    bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
+    /* other clients operate on properly discovered database - join them */
     return;
   }
   /* Database empty, and no service discovery in progress. Try loading cache. */
@@ -272,14 +263,6 @@ static void bta_gattc_conn_db_cache_init(tBTA_GATTC_CLCB* p_clcb) {
     return;
   }
   /* we have some cache */
-
-  if (p_clcb->p_srcb->srvc_hdl_chg) {
-    /* we are 1st client connected to device that have cache, and received "services changed" */
-    log::info("{} conn_id=0x{:x} 'service change' in progress, will not load database.",
-              p_clcb->bda, p_clcb->bta_conn_id);
-    bta_gattc_set_state(p_clcb, BTA_GATTC_DISCOVER_ST);
-    return;
-  }
 
   log::info("{} conn_id=0x{:x} Will load gatt_database", p_clcb->bda, p_clcb->bta_conn_id);
   p_clcb->p_srcb->gatt_database = db;

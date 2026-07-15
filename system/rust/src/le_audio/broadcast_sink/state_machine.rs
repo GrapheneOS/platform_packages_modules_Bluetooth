@@ -17,7 +17,6 @@
 #![allow(dead_code)]
 
 use futures::{StreamExt, future};
-use log::{error, info, warn};
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::pin::Pin;
@@ -312,7 +311,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
                 self.on_cleanup().await;
                 return false;
             }
-            StateMachineMessage::Error(error) => error!("{self}: Error: {error}"),
+            StateMachineMessage::Error(error) => log::error!("{self}: Error: {error}"),
         }
         true
     }
@@ -378,7 +377,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             bis_sync_state,
         };
 
-        info!("{self}: notify_status_changed: {status}");
+        log::info!("{self}: notify_status_changed: {status}");
         self.context.backend.callbacks.lock().await.on_sync_status_changed(&status);
     }
 
@@ -410,7 +409,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         responder: std_mpsc::Sender<BroadcastSinkResult<()>>,
     ) {
         if !matches!(self.pa_sync_state, PaSyncState::Idle) {
-            warn!(
+            log::warn!(
                 "{self}: CreatePaSync ignored, state mismatch (current PA state: {:?})",
                 self.pa_sync_state
             );
@@ -460,7 +459,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         pa_sync_event_stream: &mut Option<PaEventStream<Backend>>,
     ) {
         if !matches!(self.pa_sync_state, PaSyncState::Syncing(_)) {
-            warn!(
+            log::warn!(
                 "{self}: PaSyncEstablished received in unexpected state, stopping sync.
                 (current PA state: {:?})",
                 self.pa_sync_state
@@ -481,7 +480,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
 
     async fn on_pa_sync_failed(&mut self) {
         if !matches!(self.pa_sync_state, PaSyncState::Syncing(_)) {
-            warn!(
+            log::warn!(
                 "{self}: PaSyncFailed ignored, state mismatch (current PA state: {:?})",
                 self.pa_sync_state
             );
@@ -497,7 +496,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
 
     async fn on_pa_sync_lost(&mut self) {
         if !matches!(self.pa_sync_state, PaSyncState::Synced(_)) {
-            warn!(
+            log::warn!(
                 "{self}: PaSyncLost ignored, state mismatch (current PA state: {:?})",
                 self.pa_sync_state
             );
@@ -549,7 +548,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         }
 
         if changed {
-            info!("{state_name}: on_source_metadata_changed: {broadcast_metadata}");
+            log::info!("{state_name}: on_source_metadata_changed: {broadcast_metadata}");
             let broadcast_metadata_clone: lea_types::BroadcastMetadata = broadcast_metadata.clone();
             drop(broadcast_metadata_guard);
             self.context
@@ -612,7 +611,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         bis_index_mask: lea_types::BisIndexMask,
     ) -> Option<(Arc<PaSyncData<Backend>>, BroadcastConfiguration)> {
         let PaSyncState::Synced(pa_sync_data) = &self.pa_sync_state else {
-            warn!("{self}: Operation ignored, PA not synced.");
+            log::warn!("{self}: Operation ignored, PA not synced.");
             return None;
         };
 
@@ -626,7 +625,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             .and_then(|subgroup| self.config_provider.select_config(subgroup))
             .map(|config| (pa_sync_data.clone(), config))
             .or_else(|| {
-                warn!("{self}: No supported configuration found for requested BIS indices.");
+                log::warn!("{self}: No supported configuration found for requested BIS indices.");
                 None
             })
     }
@@ -638,7 +637,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         responder: std_mpsc::Sender<BroadcastSinkResult<()>>,
     ) {
         if !matches!(self.big_sync_state, BigSyncState::Idle) {
-            warn!(
+            log::warn!(
                 "{self}: JoinSource ignored, state mismatch (current BIG state: {:?})",
                 self.big_sync_state
             );
@@ -702,7 +701,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
 
         let big_sync_data = {
             let BigSyncState::Synced(data, _) = &self.big_sync_state else {
-                warn!(
+                log::warn!(
                     "{self}: LeaveSource ignored, state mismatch (current BIG state: {:?})",
                     self.big_sync_state
                 );
@@ -752,7 +751,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
 
         let last_big_sync_data = {
             let BigSyncState::Synced(data, _) = &self.big_sync_state else {
-                warn!(
+                log::warn!(
                     "{self}: UpdateSource ignored, state mismatch (current BIG state: {:?})",
                     self.big_sync_state
                 );
@@ -782,7 +781,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         let is_config_same = last_big_sync_data.config == config;
 
         if is_bis_same && is_code_same && is_config_same {
-            info!("{self}: UpdateSource ignored, target state is identical to current state");
+            log::info!("{self}: UpdateSource ignored, target state is identical to current state");
             let _ = responder.send(Ok(()));
             return;
         }
@@ -847,7 +846,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             self.big_sync_state,
             BigSyncState::Syncing(_, _) | BigSyncState::Updating(_, _)
         ) {
-            warn!(
+            log::warn!(
                 "{self}: JoinSourceComplete received in unexpected state, terminating BIG.
              (current BIG state: {:?})",
                 self.big_sync_state
@@ -907,7 +906,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             self.big_sync_state,
             BigSyncState::Syncing(_, _) | BigSyncState::Updating(_, _)
         ) {
-            warn!(
+            log::warn!(
                 "{self}: JoinSourceFailed ignored, state mismatch (current BIG state: {:?})",
                 self.big_sync_state
             );
@@ -924,7 +923,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
 
     async fn on_leave_source_complete(&mut self) {
         if !matches!(self.big_sync_state, BigSyncState::Leaving(_)) {
-            warn!(
+            log::warn!(
                 "{self}: LeaveSourceComplete ignored, state mismatch (current BIG state: {:?})",
                 self.big_sync_state
             );
@@ -941,14 +940,14 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
 
     async fn on_big_sync_lost(&mut self, reason: HciStatus) {
         if !matches!(self.big_sync_state, BigSyncState::Synced(_, _)) {
-            warn!(
+            log::warn!(
                 "{self}: BigSyncLost ignored, state mismatch (current BIG state: {:?})",
                 self.big_sync_state
             );
             return;
         }
 
-        warn!("{self}: BIG Sync Lost: {reason:?}");
+        log::warn!("{self}: BIG Sync Lost: {reason:?}");
         let bis_handles = if let BigSyncState::Synced(data, _) = &self.big_sync_state {
             data.conn_handle_to_bis_index.keys().cloned().collect()
         } else {
@@ -1011,7 +1010,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
                     .await;
             }
             Err(error) => {
-                error!("{state_name}: Create PA Sync failed: {error:?}");
+                log::error!("{state_name}: Create PA Sync failed: {error:?}");
                 let _ = context.message_sender.send(StateMachineMessage::PaSyncFailed).await;
             }
         }
@@ -1037,7 +1036,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
 
         let big_sync = context.backend.iso_manager.big_create_sync(params).await?;
 
-        info!("{state_name}: BIG Create Sync success.");
+        log::info!("{state_name}: BIG Create Sync success.");
 
         let bis_connections: Vec<_> = big_sync.bis_connections();
 
@@ -1056,7 +1055,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
                 tokio::select! {
                     res = bis_connection.setup_iso_data_path(path_params) => {
                         if let Err(error) = res {
-                            error!(
+                            log::error!(
                                 "{state_name}: Failed to setup data path for handle {handle}: \
                                  {error:?}"
                             );
@@ -1066,7 +1065,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
                         established_conn_handles.insert(handle);
                     },
                     lost = &mut big_lost_future => {
-                        warn!("{state_name}: BIG Lost during setup: {lost:?}");
+                        log::warn!("{state_name}: BIG Lost during setup: {lost:?}");
                         join_error = Some(IsoManagerError::HciError(lost));
                         break;
                     }
@@ -1128,7 +1127,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         let removal_futures = established_conn_handles.iter().filter_map(|&handle| {
             big_sync.get_bis_connection(handle).map(|bis| async move {
                 let _ = bis.remove_iso_data_path(RemoveIsoDataPathDirection::Output).await;
-                info!("{state_name}: Removed path for handle {handle}.");
+                log::info!("{state_name}: Removed path for handle {handle}.");
             })
         });
         future::join_all(removal_futures).await;

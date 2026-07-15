@@ -98,6 +98,20 @@ TEST(GeneratedPacketTest, testChildTwoTwoThree) {
   ASSERT_TRUE(grandchild_view.IsValid());
 }
 
+TEST(GeneratedPacketTest, testConstViewIsValid) {
+  std::shared_ptr<std::vector<uint8_t>> packet_bytes =
+          std::make_shared<std::vector<uint8_t>>(child_two_two_three);
+  PacketView<kLittleEndian> packet_bytes_view(packet_bytes);
+
+  ParentTwoView parent_view = ParentTwoView::Create(packet_bytes_view);
+  const ParentTwoView& const_parent_view = parent_view;
+  ASSERT_TRUE(const_parent_view.IsValid());
+
+  ChildTwoTwoView child_view = ChildTwoTwoView::Create(parent_view);
+  const ChildTwoTwoView& const_child_view = child_view;
+  ASSERT_TRUE(const_child_view.IsValid());
+}
+
 TEST(GeneratedPacketTest, testChild) {
   uint16_t field_name = 0xa2a1;
   uint8_t footer = 0xb1;
