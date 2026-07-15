@@ -28,6 +28,7 @@ import static android.bluetooth.BluetoothUtils.toAnonymizedAddress;
 import static java.util.Objects.requireNonNullElseGet;
 
 import android.annotation.NonNull;
+import android.annotation.Nullable;
 import android.app.Activity;
 import android.app.BroadcastOptions;
 import android.app.admin.SecurityLog;
@@ -37,6 +38,7 @@ import android.bluetooth.BluetoothClass;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothDevice.AddressType;
 import android.bluetooth.BluetoothDevice.BluetoothAddress;
+import android.bluetooth.BluetoothDevice.TakState;
 import android.bluetooth.BluetoothHeadset;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
@@ -45,12 +47,15 @@ import android.bluetooth.BluetoothSinkAudioPolicy;
 import android.bluetooth.BondStatus;
 import android.bluetooth.EncryptionStatus;
 import android.bluetooth.IBluetoothConnectionCallback;
+import android.bluetooth.IBluetoothTakCallback;
 import android.bluetooth.State;
+import android.bluetooth.TakStatus;
 import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Message;
 import android.os.ParcelUuid;
+import android.os.RemoteException;
 import android.os.SystemProperties;
 import android.util.Log;
 
@@ -464,13 +469,33 @@ public class RemoteDevices {
         private BondStatus mBredrBond;
         private BondStatus mLeBond;
 
+        static class TakSession {
+            private final TakStatus mTakStatus;
+            private final IBluetoothTakCallback mCallback;
+
+            TakSession(TakStatus takStatus, IBluetoothTakCallback callback) {
+                mTakStatus = takStatus;
+                mCallback = callback;
+            }
+
+            TakStatus getTakStatus() {
+                return mTakStatus;
+            }
+
+            IBluetoothTakCallback getCallback() {
+                return mCallback;
+            }
+        }
+
         static class LinkState {
             private final int mConnectionHandle;
             private EncryptionStatus mEncryptionStatus;
+            private @Nullable TakSession mTakSession;
 
             public LinkState(int handle) {
                 mConnectionHandle = handle;
                 mEncryptionStatus = null;
+                mTakSession = null;
             }
 
             public int getConnectionHandle() {
@@ -483,6 +508,14 @@ public class RemoteDevices {
 
             public EncryptionStatus getEncryptionStatus() {
                 return mEncryptionStatus;
+            }
+
+            public void setTakSession(TakSession takSession) {
+                mTakSession = takSession;
+            }
+
+            public TakSession getTakSession() {
+                return mTakSession;
             }
         }
 
@@ -704,6 +737,25 @@ public class RemoteDevices {
             synchronized (mObject) {
                 LinkState linkState = getLinkState(transport);
                 return (linkState == null) ? null : linkState.getEncryptionStatus();
+            }
+        }
+
+        void setLeTakSession(TakSession takSession) {
+            synchronized (mObject) {
+                if (mLeLink == null) {
+                    errorLog(
+                            "setLeTakSession(): the LE link is not connected for device "
+                                    + mDevice);
+                    return;
+                }
+                mLeLink.setTakSession(takSession);
+            }
+        }
+
+        @Nullable
+        TakSession getLeTakSession() {
+            synchronized (mObject) {
+                return (mLeLink == null) ? null : mLeLink.getTakSession();
             }
         }
 
@@ -2171,6 +2223,62 @@ public class RemoteDevices {
         mAdapterService.sendBroadcast(intent, BLUETOOTH_CONNECT);
     }
 
+    void takSessionStatusChangeCallback(byte[] address, int state, int reason) {
+        BluetoothDevice device = getDevice(address);
+        if (device == null) {
+            errorLog(
+                    "takSessionStatusChangeCallback: device is NULL, address="
+                            + Util.getRedactedAddressStringFromByte(address));
+            return;
+        }
+
+        DeviceProperties prop = getDeviceProperties(device);
+        if (prop == null) {
+            errorLog(
+                    "takSessionStatusChangeCallback: Device Properties is null for Device:"
+                            + device);
+            return;
+        }
+
+        DeviceProperties.TakSession takSession = prop.getLeTakSession();
+        if (takSession == null) {
+            errorLog("takSessionStatusChangeCallback: TakSession is null for Device:" + device);
+            return;
+        }
+
+        @TakState int takState;
+        switch (state) {
+            case AbstractionLayer.BT_TAK_STATE_NONE -> takState = BluetoothDevice.TAK_STATE_NONE;
+            case AbstractionLayer.BT_TAK_STATE_ENCRYPTING ->
+                    takState = BluetoothDevice.TAK_STATE_ENCRYPTING;
+            case AbstractionLayer.BT_TAK_STATE_WAITING ->
+                    takState = BluetoothDevice.TAK_STATE_WAITING;
+            case AbstractionLayer.BT_TAK_STATE_ENCRYPTED ->
+                    takState = BluetoothDevice.TAK_STATE_ENCRYPTED;
+            default -> {
+                errorLog("takSessionStatusChangeCallback: Invalid tak state: " + state);
+                return;
+            }
+        }
+
+        ParcelUuid parcelUuid = takSession.getTakStatus().getUuid();
+        TakStatus newStatus = new TakStatus(parcelUuid, takState, reason);
+        DeviceProperties.TakSession newSession =
+                new DeviceProperties.TakSession(newStatus, takSession.getCallback());
+        prop.setLeTakSession(newSession);
+
+        try {
+            newSession.getCallback().onTakSessionStatusChanged(device, newStatus);
+        } catch (RemoteException e) {
+            Log.e(TAG, "takSessionStatusChangeCallback: Failed to invoke callback", e);
+            prop.setLeTakSession(null);
+        }
+
+        if (takState == BluetoothDevice.TAK_STATE_NONE) {
+            prop.setLeTakSession(null);
+        }
+    }
+
     void fetchUuids(BluetoothDevice device, int transport) {
         DeviceProperties deviceProperties = getDeviceProperties(device);
 
@@ -2587,6 +2695,7 @@ public class RemoteDevices {
             }
 
             boolean bonded = deviceProperties.getBondState() == BluetoothDevice.BOND_BONDED;
+            DeviceProperties.TakSession takSession = deviceProperties.getLeTakSession();
             StringBuilder sb = bonded ? sbBonded : sbKnown;
             sb.append(deviceProperties);
 
@@ -2594,6 +2703,15 @@ public class RemoteDevices {
                 bondedCount++;
             } else {
                 knownCount++;
+            }
+
+            if (takSession != null) {
+                TakStatus takStatus = takSession.getTakStatus();
+                sb.append(" [TAK: ")
+                        .append(takStatus.getState())
+                        .append("] [TAK UUID: ")
+                        .append(takStatus.getUuid())
+                        .append("]");
             }
         }
 

@@ -217,4 +217,8 @@ class AdapterNativeCallback(
             energyUsed,
             data,
         )
+
+    fun takSessionStatusChangeCallback(address: ByteArray, state: Int, reason: Int) {
+        remoteDevices?.takSessionStatusChangeCallback(address, state, reason)
+    }
 }

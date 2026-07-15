@@ -265,6 +265,10 @@ public class AdapterNativeInterface {
         return setSuspendStateNative(suspend);
     }
 
+    boolean startTakSession(BluetoothDevice device, byte[] key) {
+        return startTakSessionNative(Util.getBytesFromAddress(device.getAddress()), key);
+    }
+
     private native boolean initNative(
             boolean startRestricted,
             boolean isCommonCriteriaMode,
@@ -380,4 +384,6 @@ public class AdapterNativeInterface {
     private native boolean allowWakeByHidNative();
 
     private native boolean setSuspendStateNative(boolean suspend);
+
+    private native boolean startTakSessionNative(byte[] address, byte[] key);
 }

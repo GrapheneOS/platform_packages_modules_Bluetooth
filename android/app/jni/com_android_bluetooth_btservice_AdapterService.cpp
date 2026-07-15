@@ -97,6 +97,7 @@ static jmethodID method_releaseWakeLock;
 static jmethodID method_energyInfo;
 static jmethodID method_bondLossCallback;
 static jmethodID method_encryptionChangeCallback;
+static jmethodID method_takSessionStatusChangeCallback;
 
 static struct {
   jclass clazz;
@@ -644,6 +645,24 @@ static void encryption_change_callback(const bt_encryption_change_evt encryption
                                encryption_change.key_size);
 }
 
+static void tak_session_status_changed_callback(RawAddress bd_addr, TakState state, int reason) {
+  std::shared_lock<std::shared_timed_mutex> lock(jniObjMutex);
+  if (!sJniCallbacksObj) {
+    log::error("JNI obj is null. Failed to call JNI callback");
+    return;
+  }
+
+  CallbackEnv sCallbackEnv(__func__);
+  if (!sCallbackEnv.valid()) {
+    return;
+  }
+
+  ScopedLocalRef<jbyteArray> addr = addressToJByteArray(sCallbackEnv, bd_addr);
+
+  sCallbackEnv->CallVoidMethod(sJniCallbacksObj, method_takSessionStatusChangeCallback, addr.get(),
+                               (jint)state, (jint)reason);
+}
+
 static void callback_thread_event(bt_cb_thread_evt event) {
   if (event == ASSOCIATE_JVM) {
     JavaVMAttachArgs args;
@@ -730,6 +749,7 @@ static bt_callbacks_t sBluetoothCallbacks = {
         le_rand_callback,
         bond_loss_callback,
         encryption_change_callback,
+        tak_session_status_changed_callback,
 };
 
 class JNIThreadAttacher {
@@ -1784,6 +1804,29 @@ static jboolean setSuspendStateNative(JNIEnv* /* env */, jobject /* obj */, jboo
   return (ret == BT_STATUS_SUCCESS) ? JNI_TRUE : JNI_FALSE;
 }
 
+static jboolean startTakSessionNative(JNIEnv* env, jobject /* obj */, jbyteArray address,
+                                      jbyteArray key) {
+  log::verbose("");
+  if (!sBluetoothInterface) {
+    return JNI_FALSE;
+  }
+
+  RawAddress bd_addr = addressFromJByteArray(env, address);
+  if (key == nullptr) {
+    jniThrowIOException(env, EINVAL);
+    return JNI_FALSE;
+  }
+  if (env->GetArrayLength(key) < 16) {
+    jniThrowIOException(env, EINVAL);
+    return JNI_FALSE;
+  }
+  Tak tak;
+  env->GetByteArrayRegion(key, 0, 16, reinterpret_cast<jbyte*>(tak.data()));
+
+  int ret = sBluetoothInterface->start_tak_session(bd_addr, tak);
+  return (ret == BT_STATUS_SUCCESS) ? JNI_TRUE : JNI_FALSE;
+}
+
 static int register_com_android_bluetooth_btservice_AdapterService(JNIEnv* env) {
   const JNINativeMethod methods[] = {
           {"initNative", "(ZZIZLjava/lang/String;)Z", reinterpret_cast<void*>(initNative)},
@@ -1842,6 +1885,7 @@ static int register_com_android_bluetooth_btservice_AdapterService(JNIEnv* env) 
           {"disconnectAclNative", "([BI)Z", reinterpret_cast<void*>(disconnectAclNative)},
           {"allowWakeByHidNative", "()Z", reinterpret_cast<void*>(allowWakeByHidNative)},
           {"setSuspendStateNative", "(Z)Z", reinterpret_cast<void*>(setSuspendStateNative)},
+          {"startTakSessionNative", "([B[B)Z", reinterpret_cast<void*>(startTakSessionNative)},
   };
   const int result = REGISTER_NATIVE_METHODS(
           env, "com/android/bluetooth/btservice/AdapterNativeInterface", methods);
@@ -1874,6 +1918,7 @@ static int register_com_android_bluetooth_btservice_AdapterService(JNIEnv* env) 
           {"energyInfoCallback", "(IIJJJJ[Landroid/bluetooth/UidTraffic;)V", &method_energyInfo},
           {"bondLossCallback", "([BI)V", &method_bondLossCallback},
           {"encryptionChangeCallback", "([BIZIII)V", &method_encryptionChangeCallback},
+          {"takSessionStatusChangeCallback", "([BII)V", &method_takSessionStatusChangeCallback},
   };
   GET_JAVA_METHODS(env, "com/android/bluetooth/btservice/AdapterNativeCallback", javaMethods);
 
