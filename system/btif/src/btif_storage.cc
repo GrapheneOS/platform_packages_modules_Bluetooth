@@ -1058,17 +1058,6 @@ static void btif_storage_process_le_address_mappings(const btif_bonded_devices_t
     }
   }
 
-  /* Send the adapter_properties_cb with bonded consolidated device */
-  std::vector<tBLE_BD_ADDR_SERIALIZED> serialized_bonded_devices;
-  for (const auto& device : consolidated_devices) {
-    serialized_bonded_devices.push_back(std::get<0>(device).ToSerialized());
-  }
-  bt_property_t adapter_prop = {
-          .type = BT_PROPERTY_ADAPTER_BONDED_DEVICES,
-          .len = (serialized_bonded_devices.size() * sizeof(tBLE_BD_ADDR_SERIALIZED)),
-          .val = serialized_bonded_devices.data()};
-  btif_adapter_properties_evt(BT_STATUS_SUCCESS, /* num_props */ 1, &adapter_prop);
-
   for (const auto& device : consolidated_devices) {
     const tBLE_BD_ADDR& pseudo_addr = std::get<0>(device);
     const tBLE_BD_ADDR& identity_addr = std::get<1>(device);
