@@ -87,9 +87,11 @@ import android.bluetooth.IBluetoothOobDataCallback;
 import android.bluetooth.IBluetoothPreferredAudioProfilesCallback;
 import android.bluetooth.IBluetoothProfileCallback;
 import android.bluetooth.IBluetoothQualityReportReadyCallback;
+import android.bluetooth.IBluetoothTakCallback;
 import android.bluetooth.IncomingRfcommSocketInfo;
 import android.bluetooth.OobData;
 import android.bluetooth.State;
+import android.bluetooth.TakStatus;
 import android.bluetooth.UidTraffic;
 import android.companion.CompanionDeviceManager;
 import android.content.AttributionSource;
@@ -138,6 +140,7 @@ import com.android.bluetooth.bass_client.BassClientService;
 import com.android.bluetooth.broadcastsink.BroadcastSinkService;
 import com.android.bluetooth.btservice.InteropUtil.InteropFeature;
 import com.android.bluetooth.btservice.RemoteDevices.DeviceProperties;
+import com.android.bluetooth.btservice.RemoteDevices.DeviceProperties.TakSession;
 import com.android.bluetooth.btservice.bluetoothkeystore.BluetoothKeystoreNativeInterface;
 import com.android.bluetooth.btservice.bluetoothkeystore.BluetoothKeystoreService;
 import com.android.bluetooth.csip.CsipSetCoordinatorService;
@@ -5514,5 +5517,76 @@ public class AdapterService extends Service {
         }
 
         return deviceProp.getBondStatus(transport);
+    }
+
+    /**
+     * Starts a Transient Application Key (TAK) session with the remote device.
+     *
+     * @param device the remote device to start the TAK session with
+     * @param key the 128-bit Transient Application Key
+     * @param uuid an application-specific UUID to identify this TAK session
+     * @param callback the callback to receive session state updates
+     * @param attributionSource the attribution source of the caller
+     * @return {@link BluetoothStatusCodes#SUCCESS} if the process was initiated successfully.
+     *     Returns a {@link BluetoothStatusCodes} error code starting with ERROR_TAK_UNAVAILABLE_ on
+     *     failure to initiate. Subsequent success or failure of the encryption process is delivered
+     *     via the tak callback.
+     */
+    public int startTakSession(
+            BluetoothDevice device,
+            byte[] key,
+            ParcelUuid uuid,
+            IBluetoothTakCallback callback,
+            AttributionSource attributionSource) {
+
+        DeviceProperties prop = mRemoteDevices.getDeviceProperties(device);
+        if (prop == null || prop.getConnectionHandle(TRANSPORT_LE) == BluetoothDevice.ERROR) {
+            return BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_NOT_CONNECTED;
+        }
+
+        int bondState = prop.getBondState();
+
+        if (bondState == BluetoothDevice.BOND_BONDED) {
+            return BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_BONDED;
+        }
+
+        if (bondState == BluetoothDevice.BOND_BONDING) {
+            return BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_PAIRING_IN_PROGRESS;
+        }
+
+        if (prop.getLeTakSession() != null) {
+            if (prop.getLeTakSession().getTakStatus().getState()
+                    == BluetoothDevice.TAK_STATE_ENCRYPTED) {
+                return BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_ALREADY_COMPLETE;
+            }
+            return BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_ALREADY_STARTED;
+        }
+
+        TakStatus initialStatus =
+                new TakStatus(uuid, BluetoothDevice.TAK_STATE_NONE, BluetoothStatusCodes.SUCCESS);
+        prop.setLeTakSession(new TakSession(initialStatus, callback));
+
+        if (!mNativeInterface.startTakSession(device, key)) {
+            prop.setLeTakSession(null);
+            return BluetoothStatusCodes.ERROR_TAK_ENCRYPTION_FAILED;
+        }
+
+        return BluetoothStatusCodes.SUCCESS;
+    }
+
+    /**
+     * Get the status of the Tak session.
+     *
+     * @param device the remote device to get the status for
+     * @return the status including the UUID, tak state, and status code
+     */
+    public TakStatus getTakStatus(BluetoothDevice device) {
+        DeviceProperties prop = mRemoteDevices.getDeviceProperties(device);
+        if (prop == null) {
+            return null;
+        }
+
+        TakSession session = prop.getLeTakSession();
+        return (session != null) ? session.getTakStatus() : null;
     }
 }

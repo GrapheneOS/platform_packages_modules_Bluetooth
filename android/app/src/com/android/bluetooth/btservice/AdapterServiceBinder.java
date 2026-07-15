@@ -48,6 +48,8 @@ import android.bluetooth.BluetoothAdapter.ActiveDeviceUse;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothDevice.BluetoothAddress;
 import android.bluetooth.BluetoothProfile;
+import android.bluetooth.IBluetoothTakCallback;
+import android.bluetooth.TakStatus;
 import android.bluetooth.BluetoothProtoEnums;
 import android.bluetooth.BluetoothSinkAudioPolicy;
 import android.bluetooth.BluetoothStatusCodes;
@@ -2215,5 +2217,46 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             return false;
         }
         return service.setHeadUnitSoftwareVersion(device, value);
+    }
+
+    @Override
+    public int startTakSession(
+            BluetoothDevice device,
+            byte[] key,
+            ParcelUuid uuid,
+            IBluetoothTakCallback callback,
+            AttributionSource source) {
+        requireNonNull(device);
+        requireNonNull(key);
+        requireNonNull(uuid);
+        requireNonNull(callback);
+        if (key.length != 16) {
+            throw new IllegalArgumentException("TAK key must be 16 bytes long");
+        }
+        AdapterService service = getService();
+        if (service == null) {
+            return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED;
+        }
+        if (!callerIsSystemOrActiveOrManagedUser(service, TAG, "startTakSession")) {
+            return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED;
+        }
+        if (!enforceConnectForDataDelivery(service, source, TAG, "startTakSession")) {
+            return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION;
+        }
+
+        service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        return service.startTakSession(device, key, uuid, callback, source);
+    }
+
+    @Override
+    public TakStatus.InnerParcel getTakStatus(BluetoothDevice device, AttributionSource source) {
+        requireNonNull(device);
+        var service = getServiceAndEnforceCallerUserAndConnect(source, "getTakStatus");
+        if (service == null) {
+            return null;
+        }
+        service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        TakStatus status = service.getTakStatus(device);
+        return status != null ? status.getParcel() : null;
     }
 }

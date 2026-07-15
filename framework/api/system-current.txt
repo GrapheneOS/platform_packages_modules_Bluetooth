@@ -263,6 +263,7 @@ package android.bluetooth {
     method @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public int getPhonebookAccessPermission();
     method @Nullable @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public android.bluetooth.BluetoothSinkAudioPolicy getRequestedAudioPolicyAsSink();
     method @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public int getSimAccessPermission();
+    method @FlaggedApi("com.android.bluetooth.flags.encryption_using_transient_application_key") @Nullable @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public android.bluetooth.TakStatus getTakStatus();
     method @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public boolean isBondingInitiatedLocally();
     method @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public boolean isConnected();
     method @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public boolean isEncrypted();
@@ -290,6 +291,7 @@ package android.bluetooth {
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}, conditional=true) public boolean setPin(@NonNull String);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public boolean setSilenceMode(boolean);
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public boolean setSimAccessPermission(int);
+    method @FlaggedApi("com.android.bluetooth.flags.encryption_using_transient_application_key") @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public void startTakSession(@NonNull byte[], @NonNull android.os.ParcelUuid, @NonNull java.util.concurrent.Executor, @NonNull android.bluetooth.BluetoothDevice.TakCallback);
     field public static final int ACCESS_ALLOWED = 1; // 0x1
     field public static final int ACCESS_REJECTED = 2; // 0x2
     field public static final int ACCESS_UNKNOWN = 0; // 0x0
@@ -362,6 +364,10 @@ package android.bluetooth {
     field public static final int REQUEST_TYPE_PHONEBOOK_ACCESS = 2; // 0x2
     field public static final int REQUEST_TYPE_PROFILE_CONNECTION = 1; // 0x1
     field public static final int REQUEST_TYPE_SIM_ACCESS = 4; // 0x4
+    field @FlaggedApi("com.android.bluetooth.flags.encryption_using_transient_application_key") public static final int TAK_STATE_ENCRYPTED = 3; // 0x3
+    field @FlaggedApi("com.android.bluetooth.flags.encryption_using_transient_application_key") public static final int TAK_STATE_ENCRYPTING = 1; // 0x1
+    field @FlaggedApi("com.android.bluetooth.flags.encryption_using_transient_application_key") public static final int TAK_STATE_NONE = 0; // 0x0
+    field @FlaggedApi("com.android.bluetooth.flags.encryption_using_transient_application_key") public static final int TAK_STATE_WAITING = 2; // 0x2
     field public static final int UNBOND_REASON_AUTH_CANCELED = 3; // 0x3
     field public static final int UNBOND_REASON_AUTH_FAILED = 1; // 0x1
     field public static final int UNBOND_REASON_AUTH_REJECTED = 2; // 0x2
@@ -371,6 +377,10 @@ package android.bluetooth {
     field public static final int UNBOND_REASON_REMOTE_DEVICE_DOWN = 4; // 0x4
     field public static final int UNBOND_REASON_REMOVED = 9; // 0x9
     field public static final int UNBOND_REASON_REPEATED_ATTEMPTS = 7; // 0x7
+  }
+
+  @FlaggedApi("com.android.bluetooth.flags.encryption_using_transient_application_key") public static interface BluetoothDevice.TakCallback {
+    method @FlaggedApi("com.android.bluetooth.flags.encryption_using_transient_application_key") public void onTakSessionStatusChanged(@NonNull android.bluetooth.BluetoothDevice, @NonNull android.bluetooth.TakStatus);
   }
 
   public interface BluetoothDevicePicker {
@@ -1375,6 +1385,13 @@ package android.bluetooth {
     field public static final int ERROR_REMOTE_NOT_ENOUGH_RESOURCES = 23; // 0x17
     field public static final int ERROR_REMOTE_OPERATION_NOT_SUPPORTED = 27; // 0x1b
     field public static final int ERROR_REMOTE_OPERATION_REJECTED = 24; // 0x18
+    field @FlaggedApi("com.android.bluetooth.flags.encryption_using_transient_application_key") public static final int ERROR_TAK_ENCRYPTION_FAILED = 4006; // 0xfa6
+    field @FlaggedApi("com.android.bluetooth.flags.encryption_using_transient_application_key") public static final int ERROR_TAK_UNAVAILABLE_ALREADY_COMPLETE = 4003; // 0xfa3
+    field @FlaggedApi("com.android.bluetooth.flags.encryption_using_transient_application_key") public static final int ERROR_TAK_UNAVAILABLE_ALREADY_STARTED = 4002; // 0xfa2
+    field @FlaggedApi("com.android.bluetooth.flags.encryption_using_transient_application_key") public static final int ERROR_TAK_UNAVAILABLE_BONDED = 4001; // 0xfa1
+    field @FlaggedApi("com.android.bluetooth.flags.encryption_using_transient_application_key") public static final int ERROR_TAK_UNAVAILABLE_NOT_CONNECTED = 4000; // 0xfa0
+    field @FlaggedApi("com.android.bluetooth.flags.encryption_using_transient_application_key") public static final int ERROR_TAK_UNAVAILABLE_PAIRING_IN_PROGRESS = 4005; // 0xfa5
+    field @FlaggedApi("com.android.bluetooth.flags.encryption_using_transient_application_key") public static final int ERROR_TAK_UNAVAILABLE_USED_BY_OTHER_APP = 4004; // 0xfa4
     field public static final int ERROR_TIMEOUT = 15; // 0xf
     field public static final int NOT_ALLOWED = 401; // 0x191
     field public static final int REASON_LOCAL_APP_REQUEST = 16; // 0x10
@@ -1554,6 +1571,13 @@ package android.bluetooth {
     method @NonNull public android.bluetooth.OobData.LeBuilder setLeFlags(int);
     method @NonNull public android.bluetooth.OobData.LeBuilder setLeTemporaryKey(@NonNull byte[]);
     method @NonNull public android.bluetooth.OobData.LeBuilder setRandomizerHash(@NonNull byte[]);
+  }
+
+  @FlaggedApi("com.android.bluetooth.flags.encryption_using_transient_application_key") public final class TakStatus {
+    ctor public TakStatus(@NonNull android.os.ParcelUuid, int, int);
+    method public int getState();
+    method public int getStatusCode();
+    method @NonNull public android.os.ParcelUuid getUuid();
   }
 
   public final class UidTraffic implements Cloneable android.os.Parcelable {

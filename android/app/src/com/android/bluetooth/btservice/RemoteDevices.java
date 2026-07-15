@@ -39,6 +39,7 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothDevice.AddressType;
 import android.bluetooth.BluetoothDevice.BluetoothAddress;
 import android.bluetooth.BluetoothDevice.TakState;
+import android.bluetooth.BluetoothStatusCodes;
 import android.bluetooth.BluetoothHeadset;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
@@ -2261,14 +2262,19 @@ public class RemoteDevices {
             }
         }
 
+        int statusCode = BluetoothStatusCodes.SUCCESS;
+        if (takState == BluetoothDevice.TAK_STATE_NONE && reason != 0) {
+            statusCode = BluetoothStatusCodes.ERROR_TAK_ENCRYPTION_FAILED;
+        }
+
         ParcelUuid parcelUuid = takSession.getTakStatus().getUuid();
-        TakStatus newStatus = new TakStatus(parcelUuid, takState, reason);
+        TakStatus newStatus = new TakStatus(parcelUuid, takState, statusCode);
         DeviceProperties.TakSession newSession =
                 new DeviceProperties.TakSession(newStatus, takSession.getCallback());
         prop.setLeTakSession(newSession);
 
         try {
-            newSession.getCallback().onTakSessionStatusChanged(device, newStatus);
+            newSession.getCallback().onTakSessionStatusChanged(device, newStatus.getParcel());
         } catch (RemoteException e) {
             Log.e(TAG, "takSessionStatusChangeCallback: Failed to invoke callback", e);
             prop.setLeTakSession(null);
