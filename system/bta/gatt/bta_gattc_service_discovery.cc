@@ -535,9 +535,26 @@ static void bta_gattc_set_discover_st(tBTA_GATTC_SERV* p_srcb) {
   }
 }
 
-/** Process service change in discovery state, mark up the auto update flag */
-void bta_gattc_restart_discover(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA /* data */) {
-  p_clcb->p_srcb->restart_service_discovery_on_finish = true;
+void bta_gattc_service_discovery_initiate_or_queue_restart(const RawAddress& bda,
+                                                           tBT_TRANSPORT transport) {
+  tCONN_ID central_conn_id = 0;
+  if (!GATT_GetConnIdIfConnected(central_client_app_id, bda, &central_conn_id, transport)) {
+    log::error("service_discovery({}): no connection", bda);
+    return;
+  }
+
+  tBTA_GATTC_SERV* p_srcb = bta_gattc_find_srvr_cache(bda);
+  if (!p_srcb) {
+    log::error("unknown device, can not start discovery");
+    return;
+  }
+
+  if (p_srcb->discovery_in_progress) {
+    p_srcb->restart_service_discovery_on_finish = true;
+    return;
+  }
+
+  bta_gattc_initiate_discover_internal(bda, transport, false);
 }
 
 static void bta_gattc_start_discover_internal(tBTA_GATTC_SERV* p_srcb) {
@@ -552,11 +569,6 @@ static void bta_gattc_start_discover_internal(tBTA_GATTC_SERV* p_srcb) {
     log::error("discovery on server failed");
     bta_gattc_reset_discover_st(p_srcb, status);
   }
-}
-
-void bta_gattc_initiate_discover(tBTA_GATTC_CLCB* p_clcb, bool force_discover) {
-  bta_gattc_initiate_discover_internal(p_clcb->p_srcb->server_bda, p_clcb->transport,
-                                       force_discover);
 }
 
 void bta_gattc_initiate_discover_internal(const RawAddress& bda, tBT_TRANSPORT transport,
@@ -606,11 +618,6 @@ void bta_gattc_initiate_discover_internal(const RawAddress& bda, tBT_TRANSPORT t
   }
 
   bta_gattc_continue_with_version_and_cache_known(p_srcb, cache_support, is_svc_chg);
-}
-
-/** Start a discovery on server */
-void bta_gattc_start_discover(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA /* data */) {
-  bta_gattc_initiate_discover(p_clcb, false);
 }
 
 void bta_gattc_continue_discovery_if_needed(const RawAddress& bda, uint16_t /* acl_handle */) {

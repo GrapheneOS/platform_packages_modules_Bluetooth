@@ -590,7 +590,8 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, tGATTC_OPTYPE op, tGATT_STATUS s
       // TODO: As per BT spec 6.3 Vol 3, Part G 2.5.2.1 we should wait until there is no outstanding
       // request on any bearer, and only then trigger service discovery
       log::info("DATABASE_OUT_OF_SYNC, re-discover service");
-      bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
+      bta_gattc_service_discovery_initiate_or_queue_restart(p_clcb->p_srcb->server_bda,
+                                                            p_clcb->transport);
     }
 
     return;
@@ -696,7 +697,7 @@ static bool bta_gattc_process_srvc_chg_ind(tCONN_ID conn_id, tBTA_GATTC_RCB* p_c
                 p_notify->cid);
     }
 
-    bta_gattc_initiate_discover_internal(p_srcb->server_bda, transport, true);
+    bta_gattc_service_discovery_initiate_or_queue_restart(p_srcb->server_bda, transport);
   }
 
   /* notify application or service change */
@@ -840,7 +841,8 @@ static void bta_gattc_offloaded_service_chg_cback(tCONN_ID conn_id) {
     log::error("conn_id:{} not found", conn_id);
     return;
   }
-  bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
+  bta_gattc_service_discovery_initiate_or_queue_restart(p_clcb->p_srcb->server_bda,
+                                                        p_clcb->transport);
 
   /* notify application for service change */
   if (p_clcb->p_rcb && p_clcb->p_rcb->cback.p_srvc_chg_cb) {
