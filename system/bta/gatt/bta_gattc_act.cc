@@ -582,13 +582,6 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
     return;
   }
 
-  if (p_clcb->p_srcb->auto_update == BTA_GATTC_DISC_WAITING) {
-    p_clcb->p_srcb->auto_update = BTA_GATTC_REQ_WAITING;
-
-    bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
-    return;
-  }
-
   bta_gattc_continue(p_clcb);
 }
 
