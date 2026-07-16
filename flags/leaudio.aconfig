@@ -616,3 +616,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "leaudio_broadcast_announcement_no_fragment"
+    namespace: "bluetooth"
+    description: "Prevent fragmentation of LE Audio broadcast announcements by truncating ProgramInfo and padding initial periodic advertising data."
+    bug: "535717638"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
