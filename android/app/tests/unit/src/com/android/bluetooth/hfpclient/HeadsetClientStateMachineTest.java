@@ -1774,13 +1774,11 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_HFP_CLIENT_DISCONNECTING_STATE)
     public void testConnectedState_ProcessDisconnectMessage_TransitionToDisconnecting() {
         initToDisconnectingState();
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_HFP_CLIENT_DISCONNECTING_STATE)
     public void testProcessStackEvent_ConnectionStateChanged_Disconnected_onConnectedState() {
         initToConnectedState();
         StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
@@ -2662,7 +2660,6 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_HFP_CLIENT_DISCONNECTING_STATE)
     public void testDisconnectingState_TransitionToDisconnected() {
         initToDisconnectingState();
 
@@ -2678,7 +2675,6 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_HFP_CLIENT_DISCONNECTING_STATE)
     public void testDisconnecting_receiveConnect_deferredAndProcessedInDisconnected() {
         initToDisconnectingState();
 
@@ -2702,7 +2698,6 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_HFP_CLIENT_DISCONNECTING_STATE)
     public void testDisconnecting_receiveConnectAudio_deferredAndProcessedInConnected() {
         initToDisconnectingState();
 
@@ -2743,7 +2738,6 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_HFP_CLIENT_DISCONNECTING_STATE)
     public void testDisconnecting_receiveDisconnect_deferredAndProcessedInConnected() {
         initToDisconnectingState();
 
@@ -2786,7 +2780,6 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_HFP_CLIENT_DISCONNECTING_STATE)
     public void testDisconnecting_receiveDisconnectAudio_deferredAndProcessedInConnected() {
         initToDisconnectingState();
 
@@ -2829,7 +2822,6 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_HFP_CLIENT_DISCONNECTING_STATE)
     public void testDisconnectingState_ReceiveUnexpectedMsg_NotHandled() {
         initToDisconnectingState();
 
@@ -2841,7 +2833,6 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_HFP_CLIENT_DISCONNECTING_STATE)
     public void testDisconnectingState_ReceiveUnexpectedStackEvent_NotHandled() {
         initToDisconnectingState();
 
@@ -2853,7 +2844,6 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_HFP_CLIENT_DISCONNECTING_STATE)
     public void testDisconnectingState_DisconnectingTimeout_TransitionToDisconnected() {
         initToDisconnectingState();
         // Trigger timeout
