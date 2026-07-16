@@ -96,6 +96,7 @@ import org.mockito.hamcrest.MockitoHamcrest;
 
 import platform.test.runner.parameterized.Parameters;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -716,20 +717,27 @@ public class BondStateMachineTest {
 
         // Check for bond state Intent status.
         if (shouldBroadcast) {
+            List<Matcher<Intent>> matchers = new ArrayList<>();
+            matchers.add(hasAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED));
+            matchers.add(hasExtra(BluetoothDevice.EXTRA_DEVICE, mDevice));
+            matchers.add(hasExtra(BluetoothDevice.EXTRA_BOND_STATE, broadcastNewState));
+            matchers.add(hasExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, broadcastOldState));
+
             if (broadcastNewState == BluetoothDevice.BOND_NONE) {
-                verifyIntentSent(
-                        hasAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
-                        hasExtra(BluetoothDevice.EXTRA_DEVICE, mDevice),
-                        hasExtra(BluetoothDevice.EXTRA_BOND_STATE, broadcastNewState),
-                        hasExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, broadcastOldState),
-                        hasExtra(BluetoothDevice.EXTRA_UNBOND_REASON, TEST_BOND_REASON));
-            } else {
-                verifyIntentSent(
-                        hasAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
-                        hasExtra(BluetoothDevice.EXTRA_DEVICE, mDevice),
-                        hasExtra(BluetoothDevice.EXTRA_BOND_STATE, broadcastNewState),
-                        hasExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, broadcastOldState));
+                matchers.add(hasExtra(BluetoothDevice.EXTRA_UNBOND_REASON, TEST_BOND_REASON));
             }
+
+            if (Flags.manageBondsByTransport()) {
+                int expectedTransport =
+                        uuidUpdate
+                                ? BluetoothDevice.TRANSPORT_AUTO
+                                : BluetoothDevice.TRANSPORT_BREDR;
+                matchers.add(hasExtra(BluetoothDevice.EXTRA_TRANSPORT, expectedTransport));
+            } else {
+                matchers.add(not(hasExtraWithKey(BluetoothDevice.EXTRA_TRANSPORT)));
+            }
+
+            verifyIntentSent(matchers.toArray(new Matcher[0]));
         } else {
             mInOrder.verify(mAdapterService, never())
                     .sendBroadcastAsUser(any(Intent.class), any(), anyString(), any(Bundle.class));
@@ -996,13 +1004,22 @@ public class BondStateMachineTest {
         verify(mHidHostService).setConnectionPolicy(eq(device), eq(CONNECTION_POLICY_UNKNOWN));
         verify(mA2dpService).setConnectionPolicy(eq(device), eq(CONNECTION_POLICY_UNKNOWN));
 
-        // Verify Intent was broadcast with correct reason
-        verifyIntentSent(
-                hasAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
-                hasExtra(BluetoothDevice.EXTRA_BOND_STATE, BOND_NONE),
+        List<Matcher<Intent>> matchers = new ArrayList<>();
+        matchers.add(hasAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED));
+        matchers.add(hasExtra(BluetoothDevice.EXTRA_BOND_STATE, BOND_NONE));
+        matchers.add(
                 hasExtra(
                         BluetoothDevice.EXTRA_UNBOND_REASON,
                         BluetoothDevice.UNBOND_REASON_REMOVED));
+
+        if (Flags.manageBondsByTransport()) {
+            matchers.add(
+                    hasExtra(BluetoothDevice.EXTRA_TRANSPORT, BluetoothDevice.TRANSPORT_BREDR));
+        } else {
+            matchers.add(not(hasExtraWithKey(BluetoothDevice.EXTRA_TRANSPORT)));
+        }
+
+        verifyIntentSent(matchers.toArray(new Matcher[0]));
     }
 
     @Test
