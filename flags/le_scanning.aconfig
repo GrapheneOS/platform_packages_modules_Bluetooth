@@ -130,3 +130,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "sync_batch_scan_with_address_manager"
+    namespace: "bluetooth"
+    description: "Sync batch scan pause and resume with LeAddressManager during random address rotation and address/filter list updates to prevent Command Disallowed error"
+    bug: "535480764"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
