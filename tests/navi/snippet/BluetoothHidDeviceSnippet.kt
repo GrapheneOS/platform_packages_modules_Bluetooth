@@ -42,6 +42,16 @@ class BluetoothHidDeviceSnippet : Snippet {
     fun registerHidDeviceApp(callbackId: String, sdpSettings: BluetoothHidDeviceAppSdpSettings) {
         val callback =
             object : BluetoothHidDevice.Callback() {
+                override fun onAppStatusChanged(device: BluetoothDevice?, registered: Boolean) {
+                    Utils.postSnippetEvent(
+                        callbackId,
+                        SnippetConstants.HID_DEVICE_APP_STATUS_CHANGED,
+                    ) {
+                        putString(SnippetConstants.FIELD_DEVICE, device?.address)
+                        putBoolean(SnippetConstants.FIELD_STATE, registered)
+                    }
+                }
+
                 override fun onConnectionStateChanged(device: BluetoothDevice, state: Int) {
                     Utils.postSnippetEvent(
                         callbackId,
@@ -49,6 +59,20 @@ class BluetoothHidDeviceSnippet : Snippet {
                     ) {
                         putString(SnippetConstants.FIELD_DEVICE, device.address)
                         putInt(SnippetConstants.FIELD_STATE, state)
+                    }
+                }
+
+                override fun onGetReport(
+                    device: BluetoothDevice,
+                    type: Byte,
+                    id: Byte,
+                    bufferSize: Int,
+                ) {
+                    Utils.postSnippetEvent(callbackId, SnippetConstants.HID_DEVICE_ON_GET_REPORT) {
+                        putString(SnippetConstants.FIELD_DEVICE, device.address)
+                        putByte(SnippetConstants.FIELD_TYPE, type)
+                        putByte(SnippetConstants.FIELD_ID, id)
+                        putInt(SnippetConstants.FIELD_BUFFER_SIZE, bufferSize)
                     }
                 }
             }

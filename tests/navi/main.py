@@ -19,6 +19,7 @@ from mobly import suite_runner
 from navi.tests.functionality import a2dp_sink_test
 from navi.tests.functionality import a2dp_source_test
 from navi.tests.functionality import asha_dual_devices_test
+from navi.tests.functionality import autonomous_repairing_test
 from navi.tests.functionality import coex_test
 from navi.tests.functionality import gatt_server_test as gatt_server_test_venti
 from navi.tests.functionality import hap_test
@@ -34,6 +35,7 @@ from navi.tests.smoke import avrcp_test
 from navi.tests.smoke import bluetooth_service_test
 from navi.tests.smoke import classic_host_test
 from navi.tests.smoke import classic_pairing_test
+from navi.tests.smoke import distance_measurement_test
 from navi.tests.smoke import gatt_client_test
 from navi.tests.smoke import gatt_server_test
 from navi.tests.smoke import hfp_ag_test
@@ -62,6 +64,7 @@ if __name__ == "__main__":
         asha_test.AshaTest,
         classic_host_test.ClassicHostTest,
         classic_pairing_test.ClassicPairingTest,
+        distance_measurement_test.DistanceMeasurementTest,
         gatt_client_test.GattClientTest,
         gatt_server_test.GattServerTest,
         gatt_server_test_venti.GattServerVentiTest,
@@ -89,4 +92,5 @@ if __name__ == "__main__":
         vap_test.VapTest,
         vcp_test.VcpTest,
         asha_dual_devices_test.AshaDualDevicesTest,
+        autonomous_repairing_test.AutonomousRepairingTest,
     ])

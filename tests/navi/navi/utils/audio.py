@@ -80,8 +80,9 @@ try:
       The sine tone PCM buffer.
     """
         t = np.linspace(0, duration, int(sample_rate * duration), endpoint=False)
-        return ((np.sin(2 * np.pi * frequency * t) *
-                 np.iinfo(data_type).max).astype(data_type).tobytes())
+        return ((np.sin(2 * np.pi * frequency * t) * np.iinfo(data_type).max
+                )  # pyrefly: ignore[no-matching-overload]
+                .astype(data_type).tobytes())
 
     SUPPORT_AUDIO_PROCESSING = True
 except ImportError:

@@ -24,6 +24,8 @@ import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothHidDeviceAppSdpSettings
 import android.bluetooth.BluetoothQualityReport
+import android.bluetooth.BluetoothSocket
+import android.bluetooth.BluetoothSocketSettings
 import android.bluetooth.OobData
 import android.bluetooth.le.AdvertiseData
 import android.bluetooth.le.AdvertiseSettings
@@ -32,9 +34,11 @@ import android.bluetooth.le.PeriodicAdvertisingParameters
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
+import android.net.Uri
 import android.os.Build
 import android.os.ParcelUuid
 import android.telecom.Call
+import android.telecom.CallEndpoint
 import android.util.Base64
 import androidx.core.util.forEach
 import androidx.media3.common.AudioAttributes
@@ -202,6 +206,13 @@ class JsonObjectConverter : SnippetObjectConverter {
                 SnippetConstants.OOB_DATA_DEVICE_ADDRESS_WITH_TYPE,
                 JSONArray(deviceAddressWithType.map { it.toInt() and 0xFF }),
             )
+        }
+
+    private fun CallEndpoint.toJson(): JSONObject =
+        JSONObject().apply {
+            put(SnippetConstants.FIELD_TYPE, this@toJson.endpointType)
+            put(SnippetConstants.FIELD_ID, this@toJson.identifier.toString())
+            put(SnippetConstants.FIELD_NAME, this@toJson.endpointName)
         }
 
     private fun JSONObject.toAdvertiseSettings() =
@@ -503,6 +514,9 @@ class JsonObjectConverter : SnippetObjectConverter {
                             getOrNull<String>(SnippetConstants.TITLE)?.let { setTitle(it) }
                             getOrNull<String>(SnippetConstants.ARTIST)?.let { setArtist(it) }
                             getOrNull<String>(SnippetConstants.ALBUM)?.let { setAlbumTitle(it) }
+                            getOrNull<String>(SnippetConstants.FIELD_ARTWORK_URI)?.let {
+                                setArtworkUri(Uri.parse(it))
+                            }
                             getOrNull<Boolean>(SnippetConstants.FIELD_BROWSABLE)?.let {
                                 setIsBrowsable(it)
                             }
@@ -522,6 +536,32 @@ class JsonObjectConverter : SnippetObjectConverter {
                 it.toMediaNode()
             } ?: listOf()
         return Utils.MediaNode(item, children)
+    }
+
+    private fun JSONObject.toBluetoothSocketSettings(): BluetoothSocketSettings {
+        val builder =
+            BluetoothSocketSettings.Builder()
+                .setSocketType(
+                    optInt(SnippetConstants.SOCKET_SETTINGS_SOCKET_TYPE, BluetoothSocket.TYPE_LE)
+                )
+                .setEncryptionRequired(
+                    optBoolean(SnippetConstants.SOCKET_SETTINGS_ENCRYPTION_REQUIRED, false)
+                )
+                .setAuthenticationRequired(
+                    optBoolean(SnippetConstants.SOCKET_SETTINGS_AUTHENTICATION_REQUIRED, false)
+                )
+        getOrNull<Int>(SnippetConstants.SOCKET_SETTINGS_L2CAP_PSM)?.let {
+            if (it > 0) {
+                val unused = builder.setL2capPsm(it)
+            }
+        }
+        getOrNull<String>(SnippetConstants.SOCKET_SETTINGS_RFCOMM_UUID)?.let {
+            val unused = builder.setRfcommUuid(UUID.fromString(it))
+        }
+        getOrNull<String>(SnippetConstants.SOCKET_SETTINGS_RFCOMM_SERVICE_NAME)?.let {
+            val unused = builder.setRfcommServiceName(it)
+        }
+        return builder.build()
     }
 
     private fun JSONObject.toBluetoothCodecType(): BluetoothCodecType =
@@ -599,11 +639,19 @@ class JsonObjectConverter : SnippetObjectConverter {
         if (parameter is BluetoothCodecConfig) {
             return parameter.toJson()
         }
+        if (Build.VERSION.SDK_INT >= 35) {
+            if (parameter is BluetoothCodecType) {
+                return parameter.toJson()
+            }
+        }
         if (Build.VERSION.SDK_INT >= 37 && parameter is android.bluetooth.BondStatus) {
             return JSONObject().apply {
                 put(SnippetConstants.PAIRING_ALGORITHM, parameter.pairingAlgorithm)
                 put(SnippetConstants.PAIRING_VARIANT, parameter.pairingVariant)
             }
+        }
+        if (Build.VERSION.SDK_INT >= 34 && parameter is CallEndpoint) {
+            return parameter.toJson()
         }
         return null
     }
@@ -652,6 +700,12 @@ class JsonObjectConverter : SnippetObjectConverter {
         }
         if (type === BluetoothCodecConfig::class.java) {
             return jsonObject?.toBluetoothCodecConfig()
+        }
+        if (Build.VERSION.SDK_INT >= 35 && type === BluetoothCodecType::class.java) {
+            return jsonObject?.toBluetoothCodecType()
+        }
+        if (type === BluetoothSocketSettings::class.java) {
+            return jsonObject?.toBluetoothSocketSettings()
         }
         return null
     }

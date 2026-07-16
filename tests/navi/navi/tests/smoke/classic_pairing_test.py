@@ -679,6 +679,10 @@ class ClassicPairingTest(navi_test_base.TwoDevicesTestBase):
       4. Verify REF name is not in inquiry response.
       5. Verify REF name is updated.
     """
+        if (self.dut.getprop("bluetooth.restrict_discovered_device.enabled") == "true"):
+            self.skipTest("bluetooth.restrict_discovered_device.enabled will ignore devices"
+                          " without name in inquiry response.")
+
         # Bond, and then remove bond.
         await self.test_remove_bond()
 

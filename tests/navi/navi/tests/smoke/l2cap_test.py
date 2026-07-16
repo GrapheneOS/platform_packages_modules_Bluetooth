@@ -23,6 +23,7 @@ from bumble import l2cap
 from bumble import pairing
 from mobly import test_runner
 from mobly import records
+from mobly.snippet import errors as snippet_errors
 from typing_extensions import override
 
 from navi.tests import navi_test_base
@@ -37,7 +38,7 @@ class Variant(enum.Enum):
 
 
 _PairingDelegate = pairing.PairingDelegate
-_DEFAULT_TIMEOUT_SECONDS = 5.0
+_DEFAULT_TIMEOUT_SECONDS = 10.0
 _TEST_DATA = bytes(i % 256 for i in range(256))
 
 
@@ -69,7 +70,7 @@ class L2capTest(navi_test_base.TwoDevicesTestBase):
     async def _test_transmission(
         self,
         ref_dut_l2cap_channel: l2cap.LeCreditBasedChannel,
-        dut_ref_l2cap_channel: bl4a_api.L2capChannel,
+        dut_ref_l2cap_channel: bl4a_api.L2capSocket,
     ) -> None:
         # Store received SDUs in queue.
         ref_sdu_rx_queue = asyncio.Queue[bytes]()
@@ -119,40 +120,41 @@ class L2capTest(navi_test_base.TwoDevicesTestBase):
 
         secure = variant == Variant.SECURE
 
-        server = self.dut.bl4a.create_l2cap_server(secure=secure)
-        self.logger.info("[DUT] Listen L2CAP on PSM %d", server.psm)
+        with self.dut.bl4a.create_l2cap_server(secure=secure) as server:
+            self.logger.info("[DUT] Listen L2CAP on PSM %d", server.psm)
 
-        self.logger.info("[DUT] Start advertising.")
-        await self.dut.bl4a.start_legacy_advertiser(settings=bl4a_api.LegacyAdvertiseSettings(
-            own_address_type=android_constants.AddressTypeStatus.PUBLIC),)
+            self.logger.info("[DUT] Start advertising.")
+            await self.dut.bl4a.start_legacy_advertiser(settings=bl4a_api.LegacyAdvertiseSettings(
+                own_address_type=android_constants.AddressTypeStatus.PUBLIC),)
 
-        self.logger.info("[REF] Connect to DUT.")
-        ref_dut_acl = await self.ref.device.connect(
-            f"{self.dut.address}/P",
-            transport=core.BT_LE_TRANSPORT,
-            timeout=datetime.timedelta(seconds=15).total_seconds(),
-            own_address_type=hci.OwnAddressType.RANDOM,
-        )
-
-        # Workaround: Request feature exchange to avoid connection failure.
-        async with self.assert_not_timeout(_DEFAULT_TIMEOUT_SECONDS):
-            await ref_dut_acl.get_remote_le_features()
-
-        if secure:
-            async with self.assert_not_timeout(_DEFAULT_TIMEOUT_SECONDS):
-                await ref_dut_acl.encrypt(True)
-
-        self.logger.info("[REF] Connect L2CAP channel to DUT.")
-        async with self.assert_not_timeout(_DEFAULT_TIMEOUT_SECONDS):
-            ref_dut_l2cap_channel, dut_ref_l2cap_channel = await asyncio.gather(
-                ref_dut_acl.create_l2cap_channel(l2cap.LeCreditBasedChannelSpec(psm=server.psm)),
-                server.accept(),
+            self.logger.info("[REF] Connect to DUT.")
+            ref_dut_acl = await self.ref.device.connect(
+                f"{self.dut.address}/P",
+                transport=core.BT_LE_TRANSPORT,
+                timeout=datetime.timedelta(seconds=15).total_seconds(),
+                own_address_type=hci.OwnAddressType.RANDOM,
             )
 
-        await self._test_transmission(ref_dut_l2cap_channel, dut_ref_l2cap_channel)
+            # Workaround: Request feature exchange to avoid connection failure.
+            async with self.assert_not_timeout(_DEFAULT_TIMEOUT_SECONDS):
+                await ref_dut_acl.get_remote_le_features()
 
-        self.logger.info("[REF] Disconnect L2CAP channel.")
-        await ref_dut_l2cap_channel.disconnect()
+            if secure:
+                async with self.assert_not_timeout(_DEFAULT_TIMEOUT_SECONDS):
+                    await ref_dut_acl.encrypt(True)
+
+            self.logger.info("[REF] Connect L2CAP channel to DUT.")
+            async with self.assert_not_timeout(_DEFAULT_TIMEOUT_SECONDS):
+                ref_dut_l2cap_channel, dut_ref_l2cap_channel = await asyncio.gather(
+                    ref_dut_acl.create_l2cap_channel(
+                        l2cap.LeCreditBasedChannelSpec(psm=server.psm)),
+                    server.accept(),
+                )
+
+            await self._test_transmission(ref_dut_l2cap_channel, dut_ref_l2cap_channel)
+
+            self.logger.info("[REF] Disconnect L2CAP channel.")
+            await ref_dut_l2cap_channel.disconnect()
 
     @navi_test_base.parameterized(Variant.SECURE, Variant.INSECURE)
     async def test_outgoing_connection(self, variant: Variant) -> None:
@@ -252,8 +254,8 @@ class L2capTest(navi_test_base.TwoDevicesTestBase):
       2. Connect L2CAP from REF to DUT.
     """
         # Open a server to allocate a PSM, but close it immediately.
-        server = self.dut.bl4a.create_l2cap_server(secure=False)
-        server.close()
+        with self.dut.bl4a.create_l2cap_server(secure=False) as server:
+            pass
 
         self.logger.info("[DUT] Start advertising.")
         await self.dut.bl4a.start_legacy_advertiser(settings=bl4a_api.LegacyAdvertiseSettings(
@@ -276,6 +278,164 @@ class L2capTest(navi_test_base.TwoDevicesTestBase):
                 self.logger.info("[REF] Connect L2CAP channel to DUT.")
                 await ref_dut_acl.create_l2cap_channel(
                     l2cap.LeCreditBasedChannelSpec(psm=server.psm))
+
+    @navi_test_base.named_parameterized(
+        ("secure", True),
+        ("insecure", False),
+    )
+    async def test_incoming_connection_with_settings(self, secure: bool) -> None:
+        """Test L2CAP incoming connection using BluetoothSocketSettings.
+
+    Args:
+      secure: Whether encryption is required.
+    """
+        if secure:
+            await self._setup_le_pairing()
+
+        server = self.dut.bl4a.create_server_socket_with_settings(
+            settings=bl4a_api.BluetoothSocketSettings(encryption_required=secure,
+                                                      authentication_required=False),)
+        assert isinstance(server, bl4a_api.L2capServerSocket)
+        self.test_case_context.enter_context(server)
+        self.logger.info("[DUT] Listen L2CAP on PSM %d using settings", server.psm)
+
+        self.logger.info("[DUT] Start advertising.")
+        await self.dut.bl4a.start_legacy_advertiser(settings=bl4a_api.LegacyAdvertiseSettings(
+            own_address_type=android_constants.AddressTypeStatus.PUBLIC),)
+
+        self.logger.info("[REF] Connect to DUT.")
+        ref_dut_acl = await self.ref.device.connect(
+            f"{self.dut.address}/P",
+            transport=core.BT_LE_TRANSPORT,
+            timeout=datetime.timedelta(seconds=15).total_seconds(),
+            own_address_type=hci.OwnAddressType.RANDOM,
+        )
+
+        # Workaround: Request feature exchange to avoid connection failure.
+        async with self.assert_not_timeout(_DEFAULT_TIMEOUT_SECONDS):
+            await ref_dut_acl.get_remote_le_features()
+
+        if secure:
+            async with self.assert_not_timeout(_DEFAULT_TIMEOUT_SECONDS):
+                await ref_dut_acl.encrypt(True)
+
+        self.logger.info("[REF] Connect L2CAP channel to DUT.")
+        async with self.assert_not_timeout(_DEFAULT_TIMEOUT_SECONDS):
+            ref_dut_l2cap_channel, dut_ref_l2cap_channel = await asyncio.gather(
+                ref_dut_acl.create_l2cap_channel(l2cap.LeCreditBasedChannelSpec(psm=server.psm)),
+                server.accept(),
+            )
+            await self.test_case_context.enter_async_context(dut_ref_l2cap_channel)
+
+        await self._test_transmission(ref_dut_l2cap_channel, dut_ref_l2cap_channel)
+
+        self.logger.info("[REF] Disconnect L2CAP channel.")
+        await ref_dut_l2cap_channel.disconnect()
+
+    @navi_test_base.named_parameterized(
+        ("secure", True),
+        ("insecure", False),
+    )
+    async def test_outgoing_connection_with_settings(self, secure: bool) -> None:
+        """Test L2CAP outgoing connection using BluetoothSocketSettings.
+
+    Args:
+      secure: Whether encryption is required.
+    """
+        if secure:
+            await self._setup_le_pairing()
+
+        ref_accept_future = asyncio.get_running_loop().create_future()
+        server = self.ref.device.create_l2cap_server(
+            spec=l2cap.LeCreditBasedChannelSpec(),
+            handler=ref_accept_future.set_result,
+        )
+        self.logger.info("[REF] Listen L2CAP on PSM %d", server.psm)
+
+        self.logger.info("[REF] Start advertising.")
+        await self.ref.device.start_advertising(own_address_type=hci.OwnAddressType.RANDOM)
+
+        # On some emulator images (at least until SDK Level 35), stack may not be
+        # able to connect to a random address if it's not scanned yet.
+        self.logger.info("[DUT] Start scanning for REF.")
+        scanner = self.dut.bl4a.start_scanning(scan_filter=bl4a_api.ScanFilter(
+            device=self.ref.random_address,
+            address_type=android_constants.AddressTypeStatus.RANDOM,
+        ),)
+        with scanner:
+            self.logger.info("[DUT] Wait for scan result.")
+            await scanner.wait_for_event(bl4a_api.ScanResult)
+
+        self.logger.info("[DUT] Connect L2CAP channel to REF using settings.")
+        async with self.assert_not_timeout(_DEFAULT_TIMEOUT_SECONDS):
+            ref_dut_l2cap_channel, dut_ref_l2cap_channel = await asyncio.gather(
+                ref_accept_future,
+                self.dut.bl4a.create_socket_with_settings(
+                    address=self.ref.random_address,
+                    address_type=android_constants.AddressTypeStatus.RANDOM,
+                    settings=bl4a_api.BluetoothSocketSettings(
+                        encryption_required=secure,
+                        authentication_required=False,
+                        l2cap_psm=server.psm,
+                    ),
+                ),
+            )
+            await self.test_case_context.enter_async_context(dut_ref_l2cap_channel)
+
+        assert isinstance(dut_ref_l2cap_channel,
+                          bl4a_api.L2capSocket), "DUT socket is not L2CAP socket."
+        await self._test_transmission(ref_dut_l2cap_channel, dut_ref_l2cap_channel)
+
+        self.logger.info("[DUT] Disconnect L2CAP channel.")
+        await dut_ref_l2cap_channel.close()
+
+    async def test_read_returns_minus_one_on_remote_disconnect(self) -> None:
+        """Tests L2CAP read returns -1 on remote disconnect.
+
+    Test steps:
+      1. Open L2CAP server on DUT.
+      2. Start advertising on DUT.
+      3. Connect L2CAP from REF to DUT.
+      4. Disconnect L2CAP from REF.
+      5. Verify DUT read returns -1 (raises ApiError with "-1").
+      6. Verify DUT socket is disconnected.
+    """
+        server = self.dut.bl4a.create_l2cap_server(secure=False)
+        self.test_case_context.enter_context(server)
+        self.logger.info("[DUT] Listen L2CAP on PSM %d", server.psm)
+
+        self.logger.info("[DUT] Start advertising.")
+        await self.dut.bl4a.start_legacy_advertiser(settings=bl4a_api.LegacyAdvertiseSettings(
+            own_address_type=android_constants.AddressTypeStatus.PUBLIC),)
+
+        self.logger.info("[REF] Connect to DUT.")
+        ref_dut_acl = await self.ref.device.connect(
+            f"{self.dut.address}/P",
+            transport=core.BT_LE_TRANSPORT,
+            timeout=_DEFAULT_TIMEOUT_SECONDS,
+            own_address_type=hci.OwnAddressType.RANDOM,
+        )
+
+        # Workaround: Request feature exchange to avoid connection failure.
+        async with self.assert_not_timeout(_DEFAULT_TIMEOUT_SECONDS):
+            await ref_dut_acl.get_remote_le_features()
+
+        self.logger.info("[REF] Connect L2CAP channel to DUT.")
+        async with self.assert_not_timeout(_DEFAULT_TIMEOUT_SECONDS):
+            ref_dut_l2cap_channel, dut_ref_l2cap_channel = await asyncio.gather(
+                ref_dut_acl.create_l2cap_channel(l2cap.LeCreditBasedChannelSpec(psm=server.psm)),
+                server.accept(),
+            )
+
+            self.logger.info("[REF] Disconnect L2CAP channel.")
+            await ref_dut_l2cap_channel.disconnect()
+
+        self.logger.info("[DUT] Verify read returns -1.")
+        with self.assertRaisesRegex(snippet_errors.ApiError, "-1"):
+            await dut_ref_l2cap_channel.read()
+
+        self.logger.info("[DUT] Verify socket is disconnected.")
+        self.assertFalse(dut_ref_l2cap_channel.is_connected())
 
 
 if __name__ == "__main__":

@@ -9,7 +9,10 @@
 
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+  <uses-permission android:name="android.permission.RECORD_AUDIO" />
   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+  <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+  <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
   <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
   <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
   <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
@@ -64,6 +67,7 @@
                        com.google.android.bluetooth.snippet.BluetoothA2dpSnippet,
                        com.google.android.bluetooth.snippet.BluetoothAdapterSnippet,
                        com.google.android.bluetooth.snippet.BluetoothAshaSnippet,
+                       com.google.android.bluetooth.snippet.BluetoothCsipSetCoordinatorSnippet,
                        com.google.android.bluetooth.snippet.BluetoothGattClientSnippet,
                        com.google.android.bluetooth.snippet.BluetoothGattServerSnippet,
                        com.google.android.bluetooth.snippet.BluetoothHapClientSnippet,
@@ -71,14 +75,13 @@
                        com.google.android.bluetooth.snippet.BluetoothHfpHfSnippet,
                        com.google.android.bluetooth.snippet.BluetoothHidDeviceSnippet,
                        com.google.android.bluetooth.snippet.BluetoothHidHostSnippet,
-                       com.google.android.bluetooth.snippet.BluetoothL2capSnippet,
                        com.google.android.bluetooth.snippet.BluetoothLeAudioSnippet,
                        com.google.android.bluetooth.snippet.BluetoothLeBroadcastSnippet,
                        com.google.android.bluetooth.snippet.BluetoothLeBroadcastAssistantSnippet,
                        com.google.android.bluetooth.snippet.BluetoothOppSnippet,
                        com.google.android.bluetooth.snippet.BluetoothPanSnippet,
                        com.google.android.bluetooth.snippet.BluetoothProfileSnippet,
-                       com.google.android.bluetooth.snippet.BluetoothRfcommSnippet,
+                       com.google.android.bluetooth.snippet.BluetoothSocketSnippet,
                        com.google.android.bluetooth.snippet.BluetoothVolumeControlSnippet,
                        com.google.android.bluetooth.snippet.DistanceMeasurementSnippet,
                        com.google.android.bluetooth.snippet.InputSnippet,
@@ -100,6 +103,14 @@
       <meta-data
           android:name="android.telecom.INCLUDE_SELF_MANAGED_CALLS"
           android:value="true" />
+    </service>
+    <service
+        android:name=".MockConnectionService"
+        android:permission="android.permission.BIND_CONNECTION_SERVICE"
+        android:exported="true">
+      <intent-filter>
+        <action android:name="android.telecom.ConnectionService" />
+      </intent-filter>
     </service>
     <service
         android:name=".MediaBrowserServiceSnippet$MediaLibraryServiceImpl"

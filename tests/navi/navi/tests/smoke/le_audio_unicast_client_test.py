@@ -819,7 +819,7 @@ class LeAudioUnicastClientTest(navi_test_base.TwoDevicesTestBase):
                 self.fail("Failed to connect MCP")
 
         # Allow repeating to avoid the end of the track.
-        self.dut.bt.audioSetRepeat(android_constants.RepeatMode.ONE)
+        await asyncio.to_thread(self.dut.bt.audioSetRepeat, android_constants.RepeatMode.ONE)
 
         dut_player_cb = self.dut.bl4a.register_callback(bl4a_api.Module.PLAYER)
         self.test_case_context.push(dut_player_cb)
@@ -832,10 +832,10 @@ class LeAudioUnicastClientTest(navi_test_base.TwoDevicesTestBase):
         media_item_2 = bl4a_api.MediaItem(id="2", uri=app_uri)
 
         self.logger.info("[DUT] Set media item to 1.")
-        self.dut.bl4a.play_media_item(media_item_1)
+        await asyncio.to_thread(self.dut.bl4a.play_media_item, media_item_1)
 
         self.logger.info("[DUT] Add media item of 2.")
-        self.dut.bl4a.add_media_item(media_item_2)
+        await asyncio.to_thread(self.dut.bl4a.add_media_item, media_item_2)
 
         self.logger.info("[DUT] Wait for playback started.")
         await dut_player_cb.wait_for_event(bl4a_api.PlayerIsPlayingChanged(is_playing=True))

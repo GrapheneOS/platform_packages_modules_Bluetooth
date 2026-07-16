@@ -72,6 +72,10 @@ class Property(enum.StrEnum):
         "bluetooth.hfp.hf_features.config")
     # AVRCP
     AVRCP_VERSION = "persist.bluetooth.avrcpversion"
+    RFCOMM_SYSPROXY_RX_EXIT_SNIFF = "bluetooth.rfcomm.sysproxy.rx.exit_sniff"
+    # A2DP Source.
+    A2DP_SOURCE_OPUS_ENABLED = "persist.bluetooth.opus.enabled"
+    A2DP_CODEC_EXTENSIBILITY = "persist.vendor.audio.a2dp_codec_extensibility"
 
 
 class Transport(enum.IntEnum):
@@ -218,6 +222,20 @@ class A2dpCodecType(enum.IntEnum):
     LC3 = 5
     OPUS = 6
     INVALID = 1000 * 1000
+
+
+class BluetoothCodecId(enum.IntEnum):
+    """android.bluetooth.BluetoothCodecType.CODEC_ID_*."""
+
+    SBC = 0x0000000000
+    AAC = 0x0000000002
+    APTX = 0x0001004FFF
+    APTX_HD = 0x002400D7FF
+    # Note: There is a deprecated codec "LDAC" replaced with SONY_LDAC. For
+    # simplicity, we use the value of SONY_LDAC with the name LDAC.
+    LDAC = 0x00AA_012D_FF
+    OPUS = 0x000100E0FF
+    LHDC_V5 = 0x4C35_053A_FF
 
 
 class A2dpSampleRate(enum.IntFlag):
@@ -525,6 +543,20 @@ class CallState(enum.IntEnum):
     PULLING_CALL = 11
     AUDIO_PROCESSING = 12
     SIMULATED_RINGING = 13
+
+
+class CallEndpointType(enum.IntEnum):
+    """A type of call endpoint.
+
+  Source: android.telecom.CallEndpoint.TYPE_*.
+  """
+
+    UNKNOWN = -1
+    EARPIECE = 1
+    BLUETOOTH = 2
+    WIRED_HEADSET = 3
+    SPEAKER = 4
+    STREAMING = 5
 
 
 class Phy(enum.IntEnum):
@@ -991,6 +1023,24 @@ class AudioDeviceRole(enum.IntEnum):
     OUTPUT = 2
 
 
+class AudioMode(enum.IntEnum):
+    """android.media.AudioManager.MODE_*.
+
+  Internal: android.media.AudioSystem.MODE_*.
+  """
+
+    INVALID = -2
+    CURRENT = -1
+    NORMAL = 0
+    RINGTONE = 1
+    IN_CALL = 2
+    IN_COMMUNICATION = 3
+    CALL_SCREENING = 4
+    CALL_REDIRECT = 5
+    COMMUNICATION_REDIRECT = 6
+    ASSISTANT_CONVERSATION = 7
+
+
 class MediaPlaybackState(enum.IntEnum):
     """androidx.media3.session.legacy.PlaybackStateCompat.STATE_*."""
 
@@ -1006,3 +1056,22 @@ class MediaPlaybackState(enum.IntEnum):
     SKIPPING_TO_PREVIOUS = 9
     SKIPPING_TO_NEXT = 10
     SKIPPING_TO_QUEUE_ITEM = 11
+
+
+class BluetoothSocketType(enum.IntEnum):
+    """android.bluetooth.BluetoothSocket.TYPE_*."""
+
+    RFCOMM = 1
+    SCO = 2
+    L2CAP = 3
+    LE = 4
+
+
+class HidHostProtocolMode(enum.IntEnum):
+    """android.bluetooth.BluetoothHidHost.PROTOCOL*.
+
+  Note: The values are different from the values in the Bluetooth HID spec.
+  """
+
+    REPORT = 0
+    BOOT = 1

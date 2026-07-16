@@ -206,6 +206,10 @@ class AutonomousRepairingTest(navi_test_base.TwoDevicesTestBase):
         self.ref.device.add_service(gatt.Service(uuid=service_uuid, characteristics=[]))
 
     # TODO: Remove this skip once the bug is fixed.
+    @navi_test_base.TwoDevicesTestBase.require_flag(
+        "com.android.bluetooth.flags.autonomous_repairing_initiation",
+        "android.bluetooth.platform.flags.autonomous_repairing_initiation",
+    )
     @navi_test_base.parameterized(*itertools.product(
         [
             TestVariant.ACCEPT,
@@ -389,6 +393,10 @@ class AutonomousRepairingTest(navi_test_base.TwoDevicesTestBase):
         self._check_bond_on_dut()
 
     # TODO: Remove this skip once the bug is fixed.
+    @navi_test_base.TwoDevicesTestBase.require_flag(
+        "com.android.bluetooth.flags.autonomous_repairing_initiation",
+        "android.bluetooth.platform.flags.autonomous_repairing_initiation",
+    )
     @navi_test_base.parameterized(
         *[(variant, pairing_direction) for variant, pairing_direction in itertools.product(
             [
@@ -602,6 +610,10 @@ class AutonomousRepairingTest(navi_test_base.TwoDevicesTestBase):
                     await pair_task
 
     # TODO: Remove this skip once the bug is fixed.
+    @navi_test_base.TwoDevicesTestBase.require_flag(
+        "com.android.bluetooth.flags.autonomous_repairing_initiation",
+        "android.bluetooth.platform.flags.autonomous_repairing_initiation",
+    )
     @navi_test_base.parameterized(constants.Direction.OUTGOING, constants.Direction.INCOMING)
     async def test_repairing_classic_insecure(self, pairing_direction: constants.Direction) -> None:
         """Tests re-pairing over an insecure BR/EDR socket (RFCOMM).
@@ -650,7 +662,7 @@ class AutonomousRepairingTest(navi_test_base.TwoDevicesTestBase):
 
         auth_task: asyncio.Task[None] | None = None
         ref_dut_acl: device.Connection | None = None
-        server: bl4a_api.RfcommServer | None = None
+        server: bl4a_api.RfcommServerSocket | None = None
 
         if pairing_direction == constants.Direction.OUTGOING:
             ref_accept_future = asyncio.get_running_loop().create_future()
@@ -665,18 +677,19 @@ class AutonomousRepairingTest(navi_test_base.TwoDevicesTestBase):
                     uuid=core.UUID(_RFCOMM_UUID),
                 ))
 
-            self.dut.bl4a.snippet.rfcommConnectWithUuid(
-                self.ref.address,
-                False,
-                _RFCOMM_UUID,
-                False,
+            dut_socket = self.dut.bl4a.create_rfcomm_channel_async(
+                address=self.ref.address,
+                secure=False,
+                uuid=_RFCOMM_UUID,
             )
+            self.test_case_context.push_async_exit(dut_socket)
         else:
             self.logger.info("[DUT] Listen RFCOMM.")
             server = self.dut.bl4a.create_rfcomm_server(
                 _RFCOMM_UUID,
                 secure=False,
             )
+            self.test_case_context.push(server)
 
             self.logger.info("[REF] Connect to DUT.")
             ref_dut_acl = await self.ref.device.connect(
@@ -746,6 +759,10 @@ class AutonomousRepairingTest(navi_test_base.TwoDevicesTestBase):
         await self._check_keys_on_ref(check_ltk=False)
 
     # TODO: Remove this skip once the bug is fixed.
+    @navi_test_base.TwoDevicesTestBase.require_flag(
+        "com.android.bluetooth.flags.autonomous_repairing_initiation",
+        "android.bluetooth.platform.flags.autonomous_repairing_initiation",
+    )
     @navi_test_base.parameterized(constants.Direction.OUTGOING, constants.Direction.INCOMING)
     async def test_repairing_le_insecure(self, pairing_direction: constants.Direction) -> None:
         """Tests re-pairing over an insecure LE socket (L2CAP).
@@ -823,6 +840,7 @@ class AutonomousRepairingTest(navi_test_base.TwoDevicesTestBase):
                 )
         else:
             dut_server = self.dut.bl4a.create_l2cap_server(secure=False)
+            self.test_case_context.push(dut_server)
             self.logger.info("[DUT] Listen L2CAP on PSM %d", dut_server.psm)
 
             self.logger.info("[DUT] Start advertising.")

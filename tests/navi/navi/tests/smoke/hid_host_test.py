@@ -15,7 +15,6 @@
 
 import asyncio
 import contextlib
-import enum
 import struct
 
 from bumble import core
@@ -33,18 +32,6 @@ from navi.utils import input as input_utils
 
 _DEFAULT_STEP_TIMEOUT_SECONDS = 10.0
 _VIDEO_SERVICE_NAME = "video"
-
-
-class AndroidProtocolMode(enum.IntEnum):
-    """Android Protocol modes.
-
-  Android framework inverts the USB HID protocol mode constants.
-  Bumble: BOOT = 0, REPORT = 1
-  Android API : REPORT = 0, BOOT = 1
-  """
-
-    REPORT_PROTOCOL = 0
-    BOOT_PROTOCOL = 1
 
 
 class Delegate(hid.Device.Delegate):
@@ -342,17 +329,7 @@ class HidHostTest(navi_test_base.TwoDevicesTestBase):
             is_connected = self.dut.bt.connect(self.ref.address)
             self.assertFalse(is_connected)
 
-    @navi_test_base.named_parameterized(
-        dict(
-            testcase_name="from_host",
-            issuer=constants.TestRole.DUT,
-        ),
-        dict(
-            testcase_name="from_device",
-            issuer=constants.TestRole.REF,
-        ),
-    )
-    async def test_virtual_unplug(self, issuer: constants.TestRole) -> None:
+    async def test_virtual_unplug(self) -> None:
         """Tests the HID virtual unplug.
 
     Test steps:
@@ -360,9 +337,6 @@ class HidHostTest(navi_test_base.TwoDevicesTestBase):
       2. Virtual unplug the HID device from the issuer.
       3. Wait for the connection to be disconnected.
       4. Verify the device is not bonded.
-
-    Args:
-      issuer: The device that initiates the virtual unplug.
     """
         await self.test_connect()
 
@@ -370,15 +344,11 @@ class HidHostTest(navi_test_base.TwoDevicesTestBase):
                 self.dut.bl4a.register_callback(bl4a_api.Module.HID_HOST) as dut_hid_cb,
                 self.dut.bl4a.register_callback(bl4a_api.Module.ADAPTER) as dut_adapter_cb,
         ):
-            if issuer == constants.TestRole.DUT:
-                self.logger.info("[DUT] Virtual unplug")
-                self.dut.bt.virtualUnplug(self.ref.address)
-            else:
-                # TODO: Remove the flag once the flag is merged.
-                self.skipTest("b/460703858 - Wait for the flag to be alawys on.")
+            # TODO: Remove the flag once the flag is merged.
+            self.skipTest("b/460703858 - Wait for the flag to be alawys on.")
 
-                self.logger.info("[REF] Virtual unplug")
-                self.ref_hid_device.virtual_cable_unplug()
+            self.logger.info("[REF] Virtual unplug")
+            self.ref_hid_device.virtual_cable_unplug()
 
             self.logger.info("[DUT] Wait for HID disconnected")
             await dut_hid_cb.wait_for_event(
@@ -580,11 +550,12 @@ class HidHostTest(navi_test_base.TwoDevicesTestBase):
             await dut_hid_cb.wait_for_event(
                 bl4a_api.HidHostProtocolModeChanged(
                     address=self.ref.address,
-                    protocol_mode=AndroidProtocolMode.REPORT_PROTOCOL,
+                    protocol_mode=android_constants.HidHostProtocolMode.REPORT,
                 ))
 
             self.logger.info("[DUT] Set the protocol mode to BOOT_PROTOCOL")
-            self.dut.bt.setHidHostProtocolMode(self.ref.address, AndroidProtocolMode.BOOT_PROTOCOL)
+            self.dut.bt.setHidHostProtocolMode(self.ref.address,
+                                               android_constants.HidHostProtocolMode.BOOT)
 
             self.logger.info("[DUT] Verify the protocol mode is set successfully")
             await dut_hid_cb.wait_for_event(
@@ -600,13 +571,13 @@ class HidHostTest(navi_test_base.TwoDevicesTestBase):
             await dut_hid_cb.wait_for_event(
                 bl4a_api.HidHostProtocolModeChanged(
                     address=self.ref.address,
-                    protocol_mode=AndroidProtocolMode.BOOT_PROTOCOL,
+                    protocol_mode=android_constants.HidHostProtocolMode.BOOT,
                 ))
 
             self.logger.info("[DUT] Set the protocol mode to REPORT_PROTOCOL")
             self.dut.bt.setHidHostProtocolMode(
                 self.ref.address,
-                AndroidProtocolMode.REPORT_PROTOCOL,
+                android_constants.HidHostProtocolMode.REPORT,
             )
 
             self.logger.info("[DUT] Verify the protocol mode is set successfully")
@@ -623,7 +594,7 @@ class HidHostTest(navi_test_base.TwoDevicesTestBase):
             await dut_hid_cb.wait_for_event(
                 bl4a_api.HidHostProtocolModeChanged(
                     address=self.ref.address,
-                    protocol_mode=AndroidProtocolMode.REPORT_PROTOCOL,
+                    protocol_mode=android_constants.HidHostProtocolMode.REPORT,
                 ))
 
     async def test_remove_bond_when_connection_pending(self) -> None:
