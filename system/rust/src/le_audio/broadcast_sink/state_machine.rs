@@ -621,10 +621,10 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
 
         let broadcast_metadata_guard = pa_sync_data.broadcast_metadata.lock().await;
         Self::validate_and_get_subgroup_index(&broadcast_metadata_guard, bis_index_mask)
-            .and_then(|idx| {
+            .and_then(|subgroup_idx| {
                 broadcast_metadata_guard
                     .as_ref()
-                    .map(|broadcast_metadata| &broadcast_metadata.base.subgroups[idx])
+                    .map(|broadcast_metadata| &broadcast_metadata.base.subgroups[subgroup_idx])
             })
             .and_then(|subgroup| self.config_provider.select_config(subgroup))
             .map(|config| (pa_sync_data.clone(), config))
@@ -1079,7 +1079,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             tokio::pin!(big_lost_future);
 
             for bis_connection in &bis_objects {
-                let handle = bis_connection.conn_handle();
+                let conn_handle = bis_connection.conn_handle();
 
                 let path_params =
                     config.data_path_configuration.to_setup_params(DataPathDirection::Output);
@@ -1088,14 +1088,14 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
                     res = bis_connection.setup_iso_data_path(path_params) => {
                         if let Err(error) = res {
                             log::error!(
-                                "{log_prefix}: Failed to setup data path for handle {handle}: \
-                                 {error:?}"
+                                "{log_prefix}: Failed to setup data path for conn_handle \
+                                {conn_handle}: {error:?}"
                             );
                             join_error = Some(error);
                             break;
                         }
                         // Mark as established in our map.
-                        if let Some(connection) = bis_connections.get_mut(&handle) {
+                        if let Some(connection) = bis_connections.get_mut(&conn_handle) {
                             connection.is_established = true;
                         }
                     },
@@ -1137,7 +1137,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
                 if bis_connection.is_established {
                     big_sync.get_bis_connection(conn_handle).map(|bis| async move {
                         let _ = bis.remove_iso_data_path(RemoveIsoDataPathDirection::Output).await;
-                        log::info!("{log_prefix}: Removed path for handle {conn_handle}.");
+                        log::info!("{log_prefix}: Removed path for conn_handle {conn_handle}.");
                     })
                 } else {
                     None
@@ -1353,8 +1353,8 @@ mod tests {
                 metadata: lea_types::Metadata::default(),
                 bis_configs: bis_indices
                     .iter()
-                    .map(|&idx| lea_types::BroadcastAudioSourceEndpointBis {
-                        bis_index: idx,
+                    .map(|&bis_index| lea_types::BroadcastAudioSourceEndpointBis {
+                        bis_index,
                         codec_specific_config: lea_types::CodecSpecificConfiguration::default(),
                     })
                     .collect(),
