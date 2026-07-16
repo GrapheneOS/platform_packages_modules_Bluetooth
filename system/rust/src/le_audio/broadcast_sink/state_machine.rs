@@ -212,13 +212,7 @@ pub struct StateMachine<Backend: BroadcastSinkBackend> {
 
 impl<Backend: BroadcastSinkBackend + fmt::Debug> fmt::Display for StateMachine<Backend> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "[Broadcast ID: {}, PA: {}, BIG: {}]",
-            u32::from(self.context.broadcast_id),
-            lea_types::PeriodicAdvertisingSyncState::from(&self.pa_sync_state),
-            lea_types::BigSyncState::from(&self.big_sync_state),
-        )
+        write!(f, "[Broadcast ID: {}]", u32::from(self.context.broadcast_id))
     }
 }
 
@@ -386,7 +380,10 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         new_state: PaSyncState<Backend>,
         reason: lea_types::BroadcastSinkStatusChangedReason,
     ) {
+        let old_state = lea_types::PeriodicAdvertisingSyncState::from(&self.pa_sync_state);
         self.pa_sync_state = new_state;
+        let new_state_type = lea_types::PeriodicAdvertisingSyncState::from(&self.pa_sync_state);
+        log::info!("{self}: PA transition: {old_state} -> {new_state_type}");
         self.notify_sync_status_changed(reason, None).await;
     }
 
@@ -396,7 +393,10 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         reason: lea_types::BroadcastSinkStatusChangedReason,
         map: Option<&HashMap<IsoConnectionHandle, u8>>,
     ) {
+        let old_state = lea_types::BigSyncState::from(&self.big_sync_state);
         self.big_sync_state = new_state;
+        let new_state_type = lea_types::BigSyncState::from(&self.big_sync_state);
+        log::info!("{self}: BIG transition: {old_state} -> {new_state_type}");
         self.notify_sync_status_changed(reason, map).await;
     }
 
@@ -418,11 +418,11 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         }
 
         let context = self.context.clone();
-        let state_name = format!("{self}");
+        let log_prefix = self.to_string();
         let mut task = ManagedTask::default();
         task.set(
             tokio::spawn(async move {
-                Self::task_create_pa_sync(context, broadcast_id, params, &state_name).await;
+                Self::task_create_pa_sync(context, broadcast_id, params, &log_prefix).await;
             })
             .abort_handle(),
         );
@@ -655,7 +655,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             }
         };
 
-        let (context, state_name) = (self.context.clone(), format!("{self}"));
+        let (context, log_prefix) = (self.context.clone(), self.to_string());
         let mut task = ManagedTask::default();
         task.set(
             tokio::spawn(async move {
@@ -665,7 +665,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
                     bis_index_mask,
                     broadcast_code,
                     config,
-                    &state_name,
+                    &log_prefix,
                 )
                 .await
                 {
@@ -697,7 +697,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
     }
 
     async fn on_leave_source(&mut self, responder: std_mpsc::Sender<BroadcastSinkResult<()>>) {
-        let state_name = format!("{self}");
+        let log_prefix = self.to_string();
 
         let big_sync_data = {
             let BigSyncState::Synced(data, _) = &self.big_sync_state else {
@@ -725,7 +725,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         let mut task = ManagedTask::default();
         task.set(
             tokio::spawn(async move {
-                let _ = Self::task_leave_source(big_sync_data, &state_name).await;
+                let _ = Self::task_leave_source(big_sync_data, &log_prefix).await;
                 let _ = context.message_sender.send(StateMachineMessage::LeaveSourceComplete).await;
             })
             .abort_handle(),
@@ -747,7 +747,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         broadcast_code: Option<lea_types::BroadcastCode>,
         responder: std_mpsc::Sender<BroadcastSinkResult<()>>,
     ) {
-        let state_name = format!("{self}");
+        let log_prefix = self.to_string();
 
         let last_big_sync_data = {
             let BigSyncState::Synced(data, _) = &self.big_sync_state else {
@@ -810,7 +810,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
                     bis_index_mask,
                     broadcast_code,
                     config,
-                    &state_name,
+                    &log_prefix,
                 )
                 .await
                 {
@@ -970,12 +970,12 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
     }
 
     async fn on_cleanup(&mut self) {
-        let state_name = format!("{self}");
+        let log_prefix = self.to_string();
         if let BigSyncState::Synced(big_sync_data, _) = &self.big_sync_state {
             Self::cleanup_bis_data_paths(
                 &big_sync_data.big_sync,
                 &big_sync_data.established_conn_handles,
-                &state_name,
+                &log_prefix,
             )
             .await;
             let _ = big_sync_data.big_sync.terminate().await;
@@ -997,7 +997,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         context: Arc<StateMachineContext<Backend>>,
         broadcast_id: lea_types::BroadcastId,
         params: PeriodicAdvertisingCreateSyncParameters,
-        state_name: &str,
+        log_prefix: &str,
     ) {
         let reg_id = RegId::new(u32::from(broadcast_id) as i32);
         match context.backend.pa_sync_manager.create_sync(reg_id, params).await {
@@ -1010,7 +1010,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
                     .await;
             }
             Err(error) => {
-                log::error!("{state_name}: Create PA Sync failed: {error:?}");
+                log::error!("{log_prefix}: Create PA Sync failed: {error:?}");
                 let _ = context.message_sender.send(StateMachineMessage::PaSyncFailed).await;
             }
         }
@@ -1023,7 +1023,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         bis_indices: lea_types::BisIndexMask,
         broadcast_code: Option<lea_types::BroadcastCode>,
         config: BroadcastConfiguration,
-        state_name: &str,
+        log_prefix: &str,
     ) -> IsoResult<BigSyncData<Backend>> {
         let params = BigCreateSyncParameters {
             sync_handle: pa_sync_data.pa_sync.handle(),
@@ -1036,7 +1036,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
 
         let big_sync = context.backend.iso_manager.big_create_sync(params).await?;
 
-        log::info!("{state_name}: BIG Create Sync success.");
+        log::info!("{log_prefix}: BIG Create Sync success.");
 
         let bis_connections: Vec<_> = big_sync.bis_connections();
 
@@ -1056,7 +1056,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
                     res = bis_connection.setup_iso_data_path(path_params) => {
                         if let Err(error) = res {
                             log::error!(
-                                "{state_name}: Failed to setup data path for handle {handle}: \
+                                "{log_prefix}: Failed to setup data path for handle {handle}: \
                                  {error:?}"
                             );
                             join_error = Some(error);
@@ -1065,7 +1065,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
                         established_conn_handles.insert(handle);
                     },
                     lost = &mut big_lost_future => {
-                        log::warn!("{state_name}: BIG Lost during setup: {lost:?}");
+                        log::warn!("{log_prefix}: BIG Lost during setup: {lost:?}");
                         join_error = Some(IsoManagerError::HciError(lost));
                         break;
                     }
@@ -1074,7 +1074,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         }
 
         if let Some(error) = join_error {
-            Self::cleanup_bis_data_paths(&big_sync, &established_conn_handles, state_name).await;
+            Self::cleanup_bis_data_paths(&big_sync, &established_conn_handles, log_prefix).await;
             // Consistent cleanup path ensures host-side resources are released.
             // IsoManager prevents redundant HCI commands if already disconnected.
             let _ = big_sync.terminate().await;
@@ -1122,12 +1122,12 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
     async fn cleanup_bis_data_paths(
         big_sync: &<Backend::IsoManager as IsoManager>::BigSync,
         established_conn_handles: &HashSet<IsoConnectionHandle>,
-        state_name: &str,
+        log_prefix: &str,
     ) {
         let removal_futures = established_conn_handles.iter().filter_map(|&handle| {
             big_sync.get_bis_connection(handle).map(|bis| async move {
                 let _ = bis.remove_iso_data_path(RemoveIsoDataPathDirection::Output).await;
-                log::info!("{state_name}: Removed path for handle {handle}.");
+                log::info!("{log_prefix}: Removed path for handle {handle}.");
             })
         });
         future::join_all(removal_futures).await;
@@ -1135,12 +1135,12 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
 
     async fn task_leave_source(
         big_sync_data: BigSyncData<Backend>,
-        state_name: &str,
+        log_prefix: &str,
     ) -> IsoResult<()> {
         Self::cleanup_bis_data_paths(
             &big_sync_data.big_sync,
             &big_sync_data.established_conn_handles,
-            state_name,
+            log_prefix,
         )
         .await;
         big_sync_data.big_sync.terminate().await
@@ -1154,16 +1154,16 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         bis_indices: lea_types::BisIndexMask,
         broadcast_code: Option<lea_types::BroadcastCode>,
         config: BroadcastConfiguration,
-        state_name: &str,
+        log_prefix: &str,
     ) -> IsoResult<BigSyncData<Backend>> {
-        Self::task_leave_source(last_big_sync_data, state_name).await?;
+        Self::task_leave_source(last_big_sync_data, log_prefix).await?;
         Self::task_join_source(
             context,
             pa_sync_data,
             bis_indices,
             broadcast_code,
             config,
-            state_name,
+            log_prefix,
         )
         .await
     }
