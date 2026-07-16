@@ -1464,6 +1464,10 @@ tL2C_CCB* l2cu_allocate_ccb(tL2C_LCB* p_lcb, uint16_t cid, bool is_eatt) {
   p_ccb->is_flushable = false;
   p_ccb->ecoc = false;
 
+  p_ccb->ble_sdu = nullptr;
+  p_ccb->ble_sdu_length = 0;
+  p_ccb->is_first_seg = true;
+
   alarm_free(p_ccb->l2c_ccb_timer);
   p_ccb->l2c_ccb_timer = alarm_new("l2c.l2c_ccb_timer");
 
@@ -1586,6 +1590,9 @@ void l2cu_release_ccb(tL2C_CCB* p_ccb) {
   p_ccb->xmit_hold_q = NULL;
 
   l2c_fcr_cleanup(p_ccb);
+
+  osi_free_and_reset((void**)&p_ccb->ble_sdu);
+  p_ccb->ble_sdu_length = 0;
 
   /* Channel may not be assigned to any LCB if it was just pre-reserved */
   if ((p_lcb) && (p_ccb->local_cid >= L2CAP_BASE_APPL_CID)) {
