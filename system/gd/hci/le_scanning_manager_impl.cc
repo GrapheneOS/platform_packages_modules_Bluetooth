@@ -1784,8 +1784,10 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     log::assert_that(status_view.IsValid(), "assert failed: status_view.IsValid()");
     auto complete_view = LeBatchScanSetScanParametersCompleteView::Create(status_view);
     log::assert_that(complete_view.IsValid(), "assert failed: complete_view.IsValid()");
-    log::assert_that(complete_view.GetStatus() == ErrorCode::SUCCESS,
-                     "assert failed: complete_view.GetStatus() == ErrorCode::SUCCESS");
+    if (complete_view.GetStatus() != ErrorCode::SUCCESS) {
+      log::warn("Batch scan disable complete with non-success status: {}",
+                ErrorCodeText(complete_view.GetStatus()));
+    }
     batch_scan_config_.current_state = BatchScanState::DISABLED_STATE;
   }
 
