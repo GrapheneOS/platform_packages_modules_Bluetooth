@@ -253,9 +253,6 @@ static bluetooth::common::MessageLoopThread btif_a2dp_source_thread(
 static BtifA2dpSource btif_a2dp_source_cb;
 static uint8_t btif_a2dp_source_dynamic_audio_buffer_size = MAX_OUTPUT_A2DP_FRAME_QUEUE_SZ;
 
-static void btif_a2dp_source_init_delayed(
-        bool offload_enabled, bool offload_v2_supported,
-        std::vector<btav_a2dp_codec_config_t> offloading_preference);
 static bool btif_a2dp_source_startup(void);
 static void btif_a2dp_source_start_session_delayed(
         const RawAddress& peer_address, std::promise<A2dpTransitionStatus> peer_ready_promise);
@@ -322,24 +319,6 @@ static void btif_a2dp_source_accumulate_stats(BtifMediaStats* src, BtifMediaStat
   btif_a2dp_source_accumulate_scheduling_stats(&src->tx_queue_dequeue_stats,
                                                &dst->tx_queue_dequeue_stats);
   src->Reset();
-}
-
-bool btif_a2dp_source_init(bool offload_enabled, bool offload_v2_supported,
-                           std::vector<btav_a2dp_codec_config_t> offloading_preference) {
-  log::info("");
-
-  // Start A2DP Source media task
-  btif_a2dp_source_thread.StartUp();
-
-  if (!btif_a2dp_source_thread.EnableRealTimeScheduling()) {
-#if defined(__ANDROID__)
-    log::fatal("unable to enable real time scheduling");
-#endif
-  }
-
-  do_in_main_thread(base::BindOnce(&btif_a2dp_source_init_delayed, offload_enabled,
-                                   offload_v2_supported, std::move(offloading_preference)));
-  return true;
 }
 
 class A2dpStreamCallbacks : public bluetooth::audio::a2dp::StreamCallbacks {
@@ -426,10 +405,19 @@ public:
 
 static const A2dpStreamCallbacks a2dp_stream_callbacks;
 
-static void btif_a2dp_source_init_delayed(
-        bool offload_enabled, bool offload_v2_supported,
-        std::vector<btav_a2dp_codec_config_t> offloading_preference) {
+bool btif_a2dp_source_init(bool offload_enabled, bool offload_v2_supported,
+                           std::vector<btav_a2dp_codec_config_t> offloading_preference) {
   log::info("");
+
+  // Start A2DP Source media task
+  btif_a2dp_source_thread.StartUp();
+
+  if (!btif_a2dp_source_thread.EnableRealTimeScheduling()) {
+#if defined(__ANDROID__)
+    log::fatal("unable to enable real time scheduling");
+#endif
+  }
+
   btif_a2dp_source_cb.offload_enabled = offload_enabled;
   btif_a2dp_source_cb.offload_v2_supported = offload_v2_supported;
   // When codec extensibility is enabled in the audio HAL interface,
@@ -438,6 +426,7 @@ static void btif_a2dp_source_init_delayed(
   // invoked before the stream is started.
   bluetooth::audio::a2dp::init(get_main_thread(), &a2dp_stream_callbacks, offload_enabled,
                                offload_v2_supported, offloading_preference);
+  return true;
 }
 
 static bool btif_a2dp_source_startup() {
