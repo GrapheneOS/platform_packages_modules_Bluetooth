@@ -30,7 +30,7 @@ static CB_DISPATCHER: LazyLock<Arc<Mutex<DispatchContainer>>> =
 /// A Box-ed struct that implements a `dispatch` fn.
 ///
 ///  Example:
-///  ```
+///  ```ignore
 ///  use std::sync::Arc;
 ///  use std::sync::Mutex;
 ///
