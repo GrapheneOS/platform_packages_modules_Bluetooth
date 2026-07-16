@@ -17,6 +17,7 @@
 #![allow(dead_code)]
 
 use futures::{StreamExt, future};
+use log::Level::Debug;
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::pin::Pin;
@@ -548,7 +549,14 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         }
 
         if changed {
-            log::info!("{state_name}: on_source_metadata_changed: {broadcast_metadata}");
+            log::debug!("{state_name}: on_source_metadata_changed:");
+            if log::log_enabled!(Debug) {
+                let pretty_metadata =
+                    format!("{}", lea_types::PrettyBroadcastMetadata::new(broadcast_metadata));
+                for line in pretty_metadata.lines() {
+                    log::debug!("{line}");
+                }
+            }
             let broadcast_metadata_clone: lea_types::BroadcastMetadata = broadcast_metadata.clone();
             drop(broadcast_metadata_guard);
             self.context
