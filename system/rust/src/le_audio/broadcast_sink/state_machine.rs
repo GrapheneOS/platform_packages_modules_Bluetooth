@@ -136,8 +136,8 @@ impl Drop for ManagedTask {
 /// Context for a synced Periodic Advertisement.
 #[derive(Debug)]
 pub struct PaSyncData<Backend: BroadcastSinkBackend> {
-    pub pa_sync: Arc<<Backend::PaSyncManager as PeriodicAdvertisingSyncManager>::Sync>,
-    pub broadcast_metadata: Mutex<Option<lea_types::BroadcastMetadata>>,
+    pa_sync: Arc<<Backend::PaSyncManager as PeriodicAdvertisingSyncManager>::Sync>,
+    broadcast_metadata: Mutex<Option<lea_types::BroadcastMetadata>>,
 }
 
 /// Internal representation of PA synchronization state.
@@ -163,12 +163,12 @@ impl<Backend: BroadcastSinkBackend> From<&PaSyncState<Backend>>
 /// Context for a synced ISO stream (BIG).
 #[derive(Debug, Clone)]
 pub struct BigSyncData<Backend: BroadcastSinkBackend> {
-    pub big_sync: <Backend::IsoManager as IsoManager>::BigSync,
-    pub conn_handle_to_bis_index: HashMap<IsoConnectionHandle, u8>,
-    pub established_conn_handles: HashSet<IsoConnectionHandle>,
-    pub config: BroadcastConfiguration,
-    pub broadcast_code: Option<lea_types::BroadcastCode>,
-    pub iso_conn_handle_to_location: HashMap<IsoConnectionHandle, lea_types::AudioLocation>,
+    big_sync: <Backend::IsoManager as IsoManager>::BigSync,
+    conn_handle_to_bis_index: HashMap<IsoConnectionHandle, u8>,
+    established_conn_handles: HashSet<IsoConnectionHandle>,
+    config: BroadcastConfiguration,
+    broadcast_code: Option<lea_types::BroadcastCode>,
+    iso_conn_handle_to_location: HashMap<IsoConnectionHandle, lea_types::AudioLocation>,
 }
 
 /// Internal representation of BIG synchronization state.
