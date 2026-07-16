@@ -850,7 +850,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
             handler_->BindOnceOn(this, &impl::on_read_remote_transmit_power_level_status, address));
   }
 
-  void handle_event(LeMetaEventView event) {
+  void handle_event(const LeMetaEventView& event) {
     if (!event.IsValid()) {
       log::error("Received invalid LeMetaEventView");
       return;
@@ -1113,7 +1113,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
   }
 
   void on_cs_procedure_enable_command_status_cb(uint16_t connection_handle, Enable enable,
-                                                CommandStatusView status_view) {
+                                                const CommandStatusView& status_view) {
     ErrorCode status = status_view.GetStatus();
     // controller may send error if the procedure instance has finished all scheduled procedures.
     if (enable == Enable::DISABLED && status == ErrorCode::COMMAND_DISALLOWED) {
@@ -1154,7 +1154,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
 
   void on_cs_setup_command_status_cb(uint16_t connection_handle,
                                      ChannelSoundingStopReason potential_stop_reason,
-                                     CommandStatusView status_view) {
+                                     const CommandStatusView& status_view) {
     ErrorCode status = status_view.GetStatus();
     OpCode op_code = status_view.GetCommandOpCode();
     if (status != ErrorCode::SUCCESS) {
@@ -1164,7 +1164,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
     }
   }
 
-  void on_cs_read_local_supported_capabilities(CommandCompleteView view) {
+  void on_cs_read_local_supported_capabilities(const CommandCompleteView& view) {
     auto complete_view = LeCsReadLocalSupportedCapabilitiesCompleteView::Create(view);
     if (!complete_view.IsValid()) {
       log::warn("Get invalid LeCsReadLocalSupportedCapabilitiesComplete");
@@ -1184,7 +1184,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
   }
 
   void on_cs_read_remote_supported_capabilities_complete(
-          LeCsReadRemoteSupportedCapabilitiesCompleteView event_view) {
+          const LeCsReadRemoteSupportedCapabilitiesCompleteView& event_view) {
     if (!event_view.IsValid()) {
       log::warn("Get invalid LeCsReadRemoteSupportedCapabilitiesCompleteView");
       return;
@@ -1263,7 +1263,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
   }
 
   void on_cs_set_default_settings_complete(CsSyncAntennaSelection selection,
-                                           CommandCompleteView view) {
+                                           const CommandCompleteView& view) {
     auto complete_view = LeCsSetDefaultSettingsCompleteView::Create(view);
     if (!complete_view.IsValid()) {
       log::warn("Get invalid LeCsSetDefaultSettingsComplete");
@@ -1287,7 +1287,8 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
     }
   }
 
-  static void on_cs_read_remote_fae_table_complete(LeCsReadRemoteFaeTableCompleteView event_view) {
+  static void on_cs_read_remote_fae_table_complete(
+          const LeCsReadRemoteFaeTableCompleteView& event_view) {
     if (!event_view.IsValid()) {
       log::warn("Get invalid LeCsReadRemoteFaeTableCompleteView");
       return;
@@ -1299,7 +1300,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
     }
   }
 
-  void on_cs_security_enable_complete(LeCsSecurityEnableCompleteView event_view) {
+  void on_cs_security_enable_complete(const LeCsSecurityEnableCompleteView& event_view) {
     if (!event_view.IsValid()) {
       log::warn("Get invalid LeCsSecurityEnableCompleteView");
       return;
@@ -1357,7 +1358,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
     }
   }
 
-  void on_cs_config_complete(LeCsConfigCompleteView event_view) {
+  void on_cs_config_complete(const LeCsConfigCompleteView& event_view) {
     if (!event_view.IsValid()) {
       log::warn("Get invalid LeCsConfigCompleteView");
       return;
@@ -1490,7 +1491,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
     log::warn("The removed config was not used, something was wrong.");
   }
 
-  void on_cs_set_procedure_parameters(CommandCompleteView view) {
+  void on_cs_set_procedure_parameters(const CommandCompleteView& view) {
     auto complete_view = LeCsSetProcedureParametersCompleteView::Create(view);
     if (!complete_view.IsValid()) {
       log::warn("Get Invalid LeCsSetProcedureParametersCompleteView");
@@ -1598,7 +1599,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
     it->second.used_config_id = kInvalidConfigId;
   }
 
-  void on_cs_procedure_enable_complete(LeCsProcedureEnableCompleteView event_view) {
+  void on_cs_procedure_enable_complete(const LeCsProcedureEnableCompleteView& event_view) {
     log::assert_that(event_view.IsValid(), "assert failed: event_view.IsValid()");
     uint16_t connection_handle = event_view.GetConnectionHandle();
     log::debug("Procedure enabled, {}", event_view.ToString());
@@ -1780,7 +1781,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
     valid_requester_states |= static_cast<uint8_t>(CsTrackerState::WAIT_FOR_PROCEDURE_ENABLED);
     uint8_t valid_responder_states = static_cast<uint8_t>(CsTrackerState::STARTED);
     if (event.GetSubeventCode() == SubeventCode::LE_CS_SUBEVENT_RESULT) {
-      auto cs_event_result = LeCsSubeventResultView::Create(event);
+      auto cs_event_result = LeCsSubeventResultView::Create(std::move(event));
       if (!cs_event_result.IsValid()) {
         log::warn("Get invalid LeCsSubeventResultView");
         return;
@@ -1826,7 +1827,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
         procedure_data->procedure_data_v2_.local_subevent_data_.emplace_back(subevent_result);
       }
     } else {
-      auto cs_event_result = LeCsSubeventResultContinueView::Create(event);
+      auto cs_event_result = LeCsSubeventResultContinueView::Create(std::move(event));
       if (!cs_event_result.IsValid()) {
         log::warn("Get invalid LeCsSubeventResultContinueView");
         return;
@@ -1991,7 +1992,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
   }
 
   void handle_remote_data(const Address address, uint16_t connection_handle,
-                          const std::vector<uint8_t> raw_data) {
+                          const std::vector<uint8_t>& raw_data) {
     log::verbose("address:{}, connection_handle 0x{:04x}, size:{}", address.ToString(),
                  connection_handle, raw_data.size());
 
@@ -2110,8 +2111,8 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
     return true;
   }
 
-  void parse_ras_segments(RangingHeader ranging_header, PacketViewForRecombination& segment_data,
-                          uint16_t connection_handle) {
+  void parse_ras_segments(const RangingHeader& ranging_header,
+                          PacketViewForRecombination& segment_data, uint16_t connection_handle) {
     log::debug("Data size {}, Ranging_header {}", segment_data.size(), ranging_header.ToString());
     auto procedure_data =
             get_procedure_data_for_ras(connection_handle, ranging_header.ranging_counter_);
@@ -3025,7 +3026,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
     log::verbose("{}", raw_data_str);
   }
 
-  void on_read_remote_transmit_power_level_status(Address address, CommandStatusView view) {
+  void on_read_remote_transmit_power_level_status(Address address, const CommandStatusView& view) {
     auto it = rssi_trackers.find(address);
     if (it == rssi_trackers.end()) {
       log::warn("Can't find rssi tracker for {}", address);
@@ -3057,7 +3058,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
     }
   }
 
-  void on_transmit_power_reporting(LeMetaEventView event) {
+  void on_transmit_power_reporting(const LeMetaEventView& event) {
     auto event_view = LeTransmitPowerReportingView::Create(event);
     if (!event_view.IsValid()) {
       log::warn("Dropping invalid LeTransmitPowerReporting event");
@@ -3106,7 +3107,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
   }
 
   void on_set_transmit_power_reporting_enable_complete(Address address, uint16_t connection_handle,
-                                                       CommandCompleteView view) {
+                                                       const CommandCompleteView& view) {
     auto complete_view = LeSetTransmitPowerReportingEnableCompleteView::Create(view);
     if (!complete_view.IsValid()) {
       log::warn("Invalid LeSetTransmitPowerReportingEnableComplete event");
@@ -3140,7 +3141,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
     }
   }
 
-  void on_read_rssi_complete(Address address, CommandCompleteView view) {
+  void on_read_rssi_complete(Address address, const CommandCompleteView& view) {
     auto complete_view = ReadRssiCompleteView::Create(view);
     if (!complete_view.IsValid()) {
       log::warn("Dropping invalid read RSSI complete event");

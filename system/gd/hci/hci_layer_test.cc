@@ -57,11 +57,12 @@ constexpr std::chrono::milliseconds kTimeout = HciLayer::kHciTimeoutMs / 2;
 class DependsOnHci {
 public:
   DependsOnHci(os::Handler* handler, HciInterface* hci) : handler_(handler), hci_(hci) {
-    hci_->RegisterEventHandler(EventCode::CONNECTION_COMPLETE,
-                               handler_->BindOn(this, &DependsOnHci::handle_event<EventView>));
+    hci_->RegisterEventHandler(
+            EventCode::CONNECTION_COMPLETE,
+            handler_->BindOn(this, &DependsOnHci::handle_event<const EventView&>));
     hci_->RegisterLeEventHandler(
             SubeventCode::CONNECTION_COMPLETE,
-            handler_->BindOn(this, &DependsOnHci::handle_event<LeMetaEventView>));
+            handler_->BindOn(this, &DependsOnHci::handle_event<const LeMetaEventView&>));
     // We must unregister Dequeue registered by HciDataRouter for this tests
     hci_->GetAclQueueEnd()->UnregisterDequeue();
     hci_->GetAclQueueEnd()->RegisterDequeue(
@@ -79,33 +80,33 @@ public:
   void SendHciCommandExpectingStatus(std::unique_ptr<CommandBuilder> command) {
     hci_->EnqueueCommand(
             std::move(command),
-            handler_->BindOnceOn(this, &DependsOnHci::handle_event<CommandStatusView>));
+            handler_->BindOnceOn(this, &DependsOnHci::handle_event<const CommandStatusView&>));
   }
 
   void SendHciCommandExpectingComplete(std::unique_ptr<CommandBuilder> command) {
     hci_->EnqueueCommand(
             std::move(command),
-            handler_->BindOnceOn(this, &DependsOnHci::handle_event<CommandCompleteView>));
+            handler_->BindOnceOn(this, &DependsOnHci::handle_event<const CommandCompleteView&>));
   }
 
   void SendSecurityCommandExpectingComplete(std::unique_ptr<SecurityCommandBuilder> command) {
     if (security_interface_ == nullptr) {
       security_interface_ = hci_->GetSecurityInterface(
-              handler_->BindOn(this, &DependsOnHci::handle_event<EventView>));
+              handler_->BindOn(this, &DependsOnHci::handle_event<const EventView&>));
     }
     hci_->EnqueueCommand(
             std::move(command),
-            handler_->BindOnceOn(this, &DependsOnHci::handle_event<CommandCompleteView>));
+            handler_->BindOnceOn(this, &DependsOnHci::handle_event<const CommandCompleteView&>));
   }
 
   void SendLeSecurityCommandExpectingComplete(std::unique_ptr<LeSecurityCommandBuilder> command) {
     if (le_security_interface_ == nullptr) {
       le_security_interface_ = hci_->GetLeSecurityInterface(
-              handler_->BindOn(this, &DependsOnHci::handle_event<LeMetaEventView>));
+              handler_->BindOn(this, &DependsOnHci::handle_event<const LeMetaEventView&>));
     }
     hci_->EnqueueCommand(
             std::move(command),
-            handler_->BindOnceOn(this, &DependsOnHci::handle_event<CommandCompleteView>));
+            handler_->BindOnceOn(this, &DependsOnHci::handle_event<const CommandCompleteView&>));
   }
 
   void SendAclData(std::unique_ptr<AclBuilder> acl) {

@@ -238,6 +238,11 @@ object PermissionUtil {
     @JvmStatic
     fun Context.callerHasPrivileged() = callerHas(BLUETOOTH_PRIVILEGED)
 
+    /** Returns `true` if the uid holds [BLUETOOTH_SCAN] */
+    @Suppress("IncorrectRequiresPermissionPropagation") // This method checks the permission
+    fun Context.hasScanPermission(uid: Int) =
+        checkPermission(BLUETOOTH_SCAN, -1, uid) == PackageManager.PERMISSION_GRANTED
+
     /** Returns `true` if the uid holds [BLUETOOTH_PRIVILEGED] */
     @Suppress("IncorrectRequiresPermissionPropagation") // This method checks the permission
     @JvmStatic

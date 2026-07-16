@@ -41,7 +41,7 @@ static std::unique_ptr<BluetoothHciVendorSpecificInterface> hciVendorSpecificInt
 
 static void CommandStatusOrCompleteCallback(BluetoothHciVendorSpecificCallbacks* callbacks,
                                             Cookie cookie,
-                                            CommandStatusOrCompleteView status_or_complete) {
+                                            const CommandStatusOrCompleteView& status_or_complete) {
   if (std::holds_alternative<CommandStatusView>(status_or_complete)) {
     auto view = std::get<CommandStatusView>(status_or_complete);
     auto ocf = static_cast<uint16_t>(view.GetCommandOpCode()) & 0x3ff;
@@ -59,7 +59,7 @@ static void CommandStatusOrCompleteCallback(BluetoothHciVendorSpecificCallbacks*
 }
 
 static void EventCallback(BluetoothHciVendorSpecificCallbacks* callbacks,
-                          VendorSpecificEventView view) {
+                          const VendorSpecificEventView& view) {
   const uint8_t aosp_reserved_codes_range[] = {0x52, 0x60};
   auto code = static_cast<uint8_t>(view.GetSubeventCode());
   if (code >= aosp_reserved_codes_range[0] && code < aosp_reserved_codes_range[1]) {

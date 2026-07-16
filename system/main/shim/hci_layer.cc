@@ -174,7 +174,7 @@ static void development_subevent_callback(
   send_data_upwards.Run(WrapPacketAndCopy(MSG_HC_TO_STACK_HCI_EVT, &development_event_view));
 }
 
-static void event_callback_with_hop(bluetooth::hci::EventView event_packet_view) {
+static void event_callback_with_hop(const bluetooth::hci::EventView& event_packet_view) {
   // Adding a hop to the GD thread before sending the event to the main thread.
   log::verbose("Adding a hop to the GD thread for event_callback, event_code: {}",
                event_packet_view.GetEventCode());
@@ -183,7 +183,7 @@ static void event_callback_with_hop(bluetooth::hci::EventView event_packet_view)
   handler->Call(event_callback, event_packet_view);
 }
 
-static void subevent_callback_with_hop(bluetooth::hci::LeMetaEventView le_meta_event_view) {
+static void subevent_callback_with_hop(const bluetooth::hci::LeMetaEventView& le_meta_event_view) {
   // Adding a hop to the GD thread before sending the subevent to the main thread.
   log::verbose("Adding a hop to the GD thread for subevent_callback, subevent_code: {}",
                le_meta_event_view.GetSubeventCode());
@@ -193,7 +193,7 @@ static void subevent_callback_with_hop(bluetooth::hci::LeMetaEventView le_meta_e
 }
 
 static void development_event_callback_with_hop(
-        bluetooth::hci::DevelopmentEventView development_event_view) {
+        const bluetooth::hci::DevelopmentEventView& development_event_view) {
   // Adding a hop to the GD thread before sending the subevent to the main thread.
   log::verbose("Adding a hop to the GD thread for subevent_callback, subevent_code: {}",
                development_event_view.GetSubeventCode());
@@ -203,14 +203,14 @@ static void development_event_callback_with_hop(
 }
 
 static void OnTransmitPacketCommandComplete(command_complete_cb complete_callback, void* context,
-                                            bluetooth::hci::CommandCompleteView view) {
+                                            const bluetooth::hci::CommandCompleteView& view) {
   log::debug("Received cmd complete for {}", bluetooth::hci::OpCodeText(view.GetCommandOpCode()));
   complete_callback(view, context);
 }
 
 static void OnTransmitPacketStatus(command_status_cb status_callback, void* context,
                                    std::unique_ptr<OsiObject> command,
-                                   bluetooth::hci::CommandStatusView view) {
+                                   const bluetooth::hci::CommandStatusView& view) {
   log::debug("Received cmd status {} for {}", bluetooth::hci::ErrorCodeText(view.GetStatus()),
              bluetooth::hci::OpCodeText(view.GetCommandOpCode()));
   uint8_t status = static_cast<uint8_t>(view.GetStatus());

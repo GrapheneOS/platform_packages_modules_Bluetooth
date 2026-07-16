@@ -45,7 +45,9 @@ public:
   PacketViewForRecombination()
       : PacketView(PacketView<packet::kLittleEndian>(std::make_shared<std::vector<uint8_t>>())) {}
 
-  void AppendPacketView(packet::PacketView<packet::kLittleEndian> to_append) { Append(to_append); }
+  void AppendPacketView(const packet::PacketView<packet::kLittleEndian>& to_append) {
+    Append(to_append);
+  }
 
   bool ReceivedFirstPacket() { return received_first_; }
 
@@ -56,7 +58,7 @@ private:
 // Per spec 5.1 Vol 2 Part B 5.3, ACL link shall carry L2CAP data. Therefore, an ACL packet shall
 // contain L2CAP PDU. This function returns the PDU size of the L2CAP starting packet, or
 // kL2capBasicFrameHeaderSize if it's invalid.
-size_t GetL2capPduSize(packet::PacketView<packet::kLittleEndian> pdu) {
+size_t GetL2capPduSize(const packet::PacketView<packet::kLittleEndian>& pdu) {
   if (pdu.size() < 2) {
     return kL2capBasicFrameHeaderSize;  // We need at least 4 bytes to send it to L2CAP
   }
@@ -92,7 +94,7 @@ struct assembler {
     return std::make_unique<PacketView<packet::kLittleEndian>>(packet);
   }
 
-  void on_incoming_packet(AclView packet) {
+  void on_incoming_packet(const AclView& packet) {
     PacketView<packet::kLittleEndian> payload = packet.GetPayload();
     auto broadcast_flag = packet.GetBroadcastFlag();
     if (broadcast_flag == BroadcastFlag::ACTIVE_PERIPHERAL_BROADCAST) {

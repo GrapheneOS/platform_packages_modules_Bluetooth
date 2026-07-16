@@ -125,7 +125,7 @@ public:
   MockAclScheduler(os::Handler* handler) : AclScheduler(handler) {}
 
   virtual void ReportAclConnectionCompletion(
-          ConnectionCompleteView /*connection_complete*/,
+          const ConnectionCompleteView& /*connection_complete*/,
           common::ContextualOnceCallback<void()> handle_outgoing_connection,
           common::ContextualOnceCallback<void()> handle_incoming_connection,
           common::ContextualOnceCallback<void(std::string)> handle_unknown_connection) override {

@@ -223,3 +223,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "a2dp_ack_start_failure_during_suspend"
+    namespace: "bluetooth"
+    description: "Ack start failure during suspend"
+    bug: "533374550"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}

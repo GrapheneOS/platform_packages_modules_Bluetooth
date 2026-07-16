@@ -244,7 +244,7 @@ void btm_ble_clear_resolving_list_complete(bluetooth::hci::CommandCompleteView v
   uint8_t status = static_cast<uint8_t>(bluetooth::hci::ErrorCode::SUCCESS);
   auto payload = view.GetPayload();
   auto clear_device_from_resolving_list_complete_view =
-          bluetooth::hci::LeClearResolvingListCompleteView::Create(view);
+          bluetooth::hci::LeClearResolvingListCompleteView::Create(std::move(view));
   if (clear_device_from_resolving_list_complete_view.IsValid()) {
     status = static_cast<uint8_t>(clear_device_from_resolving_list_complete_view.GetStatus());
   } else {
@@ -306,7 +306,7 @@ void btm_ble_add_resolving_list_entry_complete(bluetooth::hci::CommandCompleteVi
   uint8_t status = static_cast<uint8_t>(bluetooth::hci::ErrorCode::SUCCESS);
   auto payload = view.GetPayload();
   auto add_device_to_resolving_list_complete_view =
-          bluetooth::hci::LeAddDeviceToResolvingListCompleteView::Create(view);
+          bluetooth::hci::LeAddDeviceToResolvingListCompleteView::Create(std::move(view));
   if (add_device_to_resolving_list_complete_view.IsValid()) {
     status = static_cast<uint8_t>(add_device_to_resolving_list_complete_view.GetStatus());
   } else {
@@ -364,7 +364,7 @@ void btm_ble_remove_resolving_list_entry_complete(bluetooth::hci::CommandComplet
   uint8_t status = static_cast<uint8_t>(bluetooth::hci::ErrorCode::SUCCESS);
   auto payload = view.GetPayload();
   auto remove_device_from_resolving_list_complete_view =
-          bluetooth::hci::LeRemoveDeviceFromResolvingListCompleteView::Create(view);
+          bluetooth::hci::LeRemoveDeviceFromResolvingListCompleteView::Create(std::move(view));
   if (remove_device_from_resolving_list_complete_view.IsValid()) {
     status = static_cast<uint8_t>(remove_device_from_resolving_list_complete_view.GetStatus());
   } else {
@@ -417,7 +417,7 @@ void btm_ble_read_resolving_list_entry_complete(bluetooth::hci::CommandCompleteV
   auto payload = view.GetPayload();
 
   auto read_resolvable_address_complete_view =
-          bluetooth::hci::LeReadPeerResolvableAddressCompleteView::Create(view);
+          bluetooth::hci::LeReadPeerResolvableAddressCompleteView::Create(std::move(view));
   if (read_resolvable_address_complete_view.IsValid()) {
     status = static_cast<uint8_t>(read_resolvable_address_complete_view.GetStatus());
     if (status == HCI_SUCCESS) {

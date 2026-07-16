@@ -695,6 +695,7 @@ public final class BluetoothDevice implements Parcelable, Attributable {
 
     @Hide
     @Retention(RetentionPolicy.SOURCE)
+    @FlaggedApi(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
     @IntDef(
             prefix = {"DEVICE_TYPE_"},
             value = {
@@ -704,6 +705,47 @@ public final class BluetoothDevice implements Parcelable, Attributable {
                 DEVICE_TYPE_UNKNOWN,
             })
     public @interface DeviceType {}
+
+    /**
+     * Indicates that there is no active Transient Application Key (TAK) session or the link is not
+     * encrypted using TAK.
+     */
+    @Hide
+    @SystemApi
+    @FlaggedApi(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public static final int TAK_STATE_NONE = 0;
+
+    /** Indicates that the stack is attempting to encrypt the link with TAK in central role */
+    @Hide
+    @SystemApi
+    @FlaggedApi(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public static final int TAK_STATE_ENCRYPTING = 1;
+
+    /**
+     * Indicates that the stack is waiting for the peer central device to encrypt the link with TAK
+     */
+    @Hide
+    @SystemApi
+    @FlaggedApi(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public static final int TAK_STATE_WAITING = 2;
+
+    /** Indicates link is encrypted with TAK */
+    @Hide
+    @SystemApi
+    @FlaggedApi(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public static final int TAK_STATE_ENCRYPTED = 3;
+
+    @Hide
+    @Retention(RetentionPolicy.SOURCE)
+    @IntDef(
+            prefix = {"TAK_STATE_"},
+            value = {
+                TAK_STATE_NONE,
+                TAK_STATE_ENCRYPTING,
+                TAK_STATE_WAITING,
+                TAK_STATE_ENCRYPTED,
+            })
+    public @interface TakState {}
 
     @Hide
     @RequiresBluetoothConnectPermission
@@ -4077,5 +4119,138 @@ public final class BluetoothDevice implements Parcelable, Attributable {
                         return new BluetoothAddress[size];
                     }
                 };
+    }
+
+    @Hide
+    @Retention(RetentionPolicy.SOURCE)
+    @IntDef(
+            value = {
+                BluetoothStatusCodes.SUCCESS,
+                BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED,
+                BluetoothStatusCodes.ERROR_UNKNOWN,
+                BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_NOT_CONNECTED,
+                BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_BONDED,
+                BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_ALREADY_STARTED,
+                BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_ALREADY_COMPLETE,
+                BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_USED_BY_OTHER_APP,
+                BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_PAIRING_IN_PROGRESS,
+                BluetoothStatusCodes.ERROR_TAK_ENCRYPTION_FAILED,
+                BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED,
+                BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION,
+                BluetoothStatusCodes.ERROR_TIMEOUT,
+            })
+    public @interface TakStatusCode {}
+
+    /**
+     * Starts a Transient Application Key (TAK) session with the remote device. This allows a
+     * privileged application to provide a key to encrypt the connection without undergoing the
+     * standard Bluetooth pairing process.
+     *
+     * @param key The 128-bit Transient Application Key
+     * @param uuid An application-specific UUID to identify this TAK session.
+     * @param executor An Executor on which to invoke the callback.
+     * @param callback The callback to receive session state updates.
+     * @throws IllegalArgumentException if the key is not 16 bytes.
+     */
+    @Hide
+    @SystemApi
+    @RequiresBluetoothConnectPermission
+    @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
+    @FlaggedApi(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public void startTakSession(
+            @NonNull byte[] key,
+            @NonNull ParcelUuid uuid,
+            @NonNull @CallbackExecutor Executor executor,
+            @NonNull TakCallback callback) {
+        if (DBG) log("startTakSession()");
+
+        IBluetooth service = getService();
+        if (service == null) {
+            TakStatus errStatus =
+                    new TakStatus(
+                            uuid, TAK_STATE_NONE, BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED);
+            executor.execute(() -> callback.onTakSessionStatusChanged(this, errStatus));
+            return;
+        }
+
+        try {
+            int ret =
+                    service.startTakSession(
+                            this,
+                            key,
+                            uuid,
+                            new TakCallbackWrapper(callback, executor),
+                            mAttributionSource);
+            if (ret != BluetoothStatusCodes.SUCCESS) {
+                TakStatus errStatus = new TakStatus(uuid, TAK_STATE_NONE, ret);
+                executor.execute(() -> callback.onTakSessionStatusChanged(this, errStatus));
+            }
+        } catch (RemoteException e) {
+            Log.e(TAG, e.toString() + "\n" + Log.getStackTraceString(new Throwable()));
+        }
+    }
+
+    /**
+     * Get the status of the Tak session.
+     *
+     * @return the status of the session which includes the UUID, state, and error reason.
+     */
+    @Hide
+    @SystemApi
+    @RequiresBluetoothConnectPermission
+    @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
+    @FlaggedApi(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public @Nullable TakStatus getTakStatus() {
+        if (DBG) log("getTakStatus()");
+        return callServiceIfEnabled(
+                s -> TakStatus.fromParcel(s.getTakStatus(this, mAttributionSource)), null);
+    }
+
+    /** Callback interface for Tak session events. */
+    @Hide
+    @SystemApi
+    @FlaggedApi(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public interface TakCallback {
+        /**
+         * Called when the Tak session status has changed.
+         *
+         * <p>The following state transitions are possible during the session:
+         *
+         * <ul>
+         *   <li>{@link #TAK_STATE_ENCRYPTING} -> {@link #TAK_STATE_ENCRYPTED} (Success)
+         *   <li>{@link #TAK_STATE_ENCRYPTING} -> {@link #TAK_STATE_NONE} (Failure)
+         *   <li>{@link #TAK_STATE_WAITING} -> {@link #TAK_STATE_ENCRYPTED} (Success)
+         *   <li>{@link #TAK_STATE_WAITING} -> {@link #TAK_STATE_NONE} (Failure)
+         *   <li>{@link #TAK_STATE_NONE} (Immediate Failure)
+         * </ul>
+         *
+         * <p>Note: Only the {@link #TAK_STATE_NONE} state accompanies a non-success status code.
+         *
+         * @param device the remote device
+         * @param takStatus the status of the session
+         */
+        @FlaggedApi(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+        void onTakSessionStatusChanged(
+                @NonNull BluetoothDevice device, @NonNull TakStatus takStatus);
+    }
+
+    private static class TakCallbackWrapper extends IBluetoothTakCallback.Stub {
+        private final TakCallback mCallback;
+        private final Executor mExecutor;
+
+        TakCallbackWrapper(TakCallback callback, Executor executor) {
+            mCallback = callback;
+            mExecutor = executor;
+        }
+
+        @Override
+        public void onTakSessionStatusChanged(
+                BluetoothDevice device, TakStatus.InnerParcel takStatus) {
+            BluetoothUtils.executeFromBinder(
+                    mExecutor,
+                    () ->
+                            mCallback.onTakSessionStatusChanged(
+                                    device, TakStatus.fromParcel(takStatus)));
+        }
     }
 }

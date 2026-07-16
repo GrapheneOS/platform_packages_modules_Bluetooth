@@ -92,8 +92,8 @@ open class AudioProxy(
     }
 
     private fun stopPlayers(state: DeviceAudioState) {
-        state.sinkPlayer?.takeIf { it.isPlaying }?.let { it.stop() }
-        state.sourcePlayer?.takeIf { it.isPlaying }?.let { it.stop() }
+        state.sinkPlayer?.takeIf { it.isPlaying }?.stop()
+        state.sourcePlayer?.takeIf { it.isPlaying }?.stop()
     }
 
     /**

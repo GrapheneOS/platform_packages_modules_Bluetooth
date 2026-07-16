@@ -126,6 +126,7 @@ constructor(
     private val alarmManager = adapterService.getSystemService(AlarmManager::class.java)
     private val activityManager = adapterService.getSystemService(ActivityManager::class.java)
     private val locationManager = adapterService.getSystemService(LocationManager::class.java)
+    private val packageManager = adapterService.packageManager
 
     @VisibleForTesting val handler = Handler(looper)
 
@@ -425,10 +426,6 @@ constructor(
     fun batchScanResultDelivered() = batchScanThrottler.resetBackoff()
 
     fun fetchAppForegroundState(client: ScanClient) {
-        val packageManager = adapterService.packageManager
-        if (activityManager == null || packageManager == null) {
-            return
-        }
         val packages = packageManager.getPackagesForUid(client.appUid)
         if (packages.isNullOrEmpty()) {
             return
@@ -1555,26 +1552,20 @@ constructor(
             }
 
             val filterIndex = filterIndexStack.pop()
-            var existingFilterIndex = filterIndex
             // Some chipsets don't support multiple monitors with the same pattern. Skip
             // creating a new monitor if the pattern has already been registered
-            when (monitor.monitor.condition_type) {
-                MsftAdvMonitor.MSFT_CONDITION_TYPE_ADDRESS -> {
-                    existingFilterIndex =
+            val existingFilterIndex =
+                when (monitor.monitor.condition_type) {
+                    MsftAdvMonitor.MSFT_CONDITION_TYPE_ADDRESS ->
                         msftAdvMonitorMergedFilterList.addAddress(filterIndex, monitor.address)
-                }
-                MsftAdvMonitor.MSFT_CONDITION_TYPE_UUID -> {
-                    existingFilterIndex =
+                    MsftAdvMonitor.MSFT_CONDITION_TYPE_UUID ->
                         msftAdvMonitorMergedFilterList.addUuid(filterIndex, monitor.uuid)
-                }
-                else -> {
-                    existingFilterIndex =
+                    else ->
                         msftAdvMonitorMergedFilterList.addPattern(
                             filterIndex,
                             monitor.getPatterns(),
                         )
                 }
-            }
 
             if (filterIndex == existingFilterIndex) {
                 nativeInterface.msftAdvMonitorAdd(

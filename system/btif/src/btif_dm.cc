@@ -4744,7 +4744,7 @@ static void btif_dm_ble_sc_oob_req_evt(tBTA_DM_SP_RMT_OOB* req_oob_type) {
 }
 
 static void btif_dm_ble_tx_test_cback(bluetooth::hci::CommandCompleteView view) {
-  auto complete_view = bluetooth::hci::LeTransmitterTestCompleteView::Create(view);
+  auto complete_view = bluetooth::hci::LeTransmitterTestCompleteView::Create(std::move(view));
   bt_status_t status = BT_STATUS_FAIL;
   if (complete_view.IsValid() && complete_view.GetStatus() == bluetooth::hci::ErrorCode::SUCCESS) {
     status = BT_STATUS_SUCCESS;
@@ -4753,7 +4753,7 @@ static void btif_dm_ble_tx_test_cback(bluetooth::hci::CommandCompleteView view) 
 }
 
 static void btif_dm_ble_rx_test_cback(bluetooth::hci::CommandCompleteView view) {
-  auto complete_view = bluetooth::hci::LeReceiverTestCompleteView::Create(view);
+  auto complete_view = bluetooth::hci::LeReceiverTestCompleteView::Create(std::move(view));
   bt_status_t status = BT_STATUS_FAIL;
   if (complete_view.IsValid() && complete_view.GetStatus() == bluetooth::hci::ErrorCode::SUCCESS) {
     status = BT_STATUS_SUCCESS;
@@ -4762,7 +4762,7 @@ static void btif_dm_ble_rx_test_cback(bluetooth::hci::CommandCompleteView view) 
 }
 
 static void btif_dm_ble_test_end_cback(bluetooth::hci::CommandCompleteView view) {
-  auto complete_view = bluetooth::hci::LeTestEndCompleteView::Create(view);
+  auto complete_view = bluetooth::hci::LeTestEndCompleteView::Create(std::move(view));
   bt_status_t status = BT_STATUS_FAIL;
   if (complete_view.IsValid() && complete_view.GetStatus() == bluetooth::hci::ErrorCode::SUCCESS) {
     status = BT_STATUS_SUCCESS;

@@ -535,7 +535,7 @@ void BTM_CancelInquiry(void) {
     if ((btm_cb.btm_inq_vars.inqparms.mode & BTM_GENERAL_INQUIRY) != 0) {
       bluetooth::shim::GetHciLayer()->EnqueueCommand(
               InquiryCancelBuilder::Create(),
-              get_main_thread()->BindOnce([](CommandCompleteView complete_view) {
+              get_main_thread()->BindOnce([](const CommandCompleteView& complete_view) {
                 check_complete<InquiryCancelCompleteView>(complete_view);
                 btm_process_cancel_complete(HCI_SUCCESS, BTM_GENERAL_INQUIRY);
               }));
@@ -641,16 +641,16 @@ tBTM_STATUS BTM_StartInquiry(tBTM_INQ_RESULTS_CB* p_results_cb, tBTM_INQUIRY_CMP
   if (btm_cb.btm_inq_vars.registered_for_hci_events == false) {
     bluetooth::shim::GetHciLayer()->RegisterEventHandler(
             EventCode::INQUIRY_COMPLETE,
-            get_main_thread()->Bind([](EventView event) { on_incoming_hci_event(event); }));
+            get_main_thread()->Bind([](const EventView& event) { on_incoming_hci_event(event); }));
     bluetooth::shim::GetHciLayer()->RegisterEventHandler(
             EventCode::INQUIRY_RESULT,
-            get_main_thread()->Bind([](EventView event) { on_incoming_hci_event(event); }));
+            get_main_thread()->Bind([](const EventView& event) { on_incoming_hci_event(event); }));
     bluetooth::shim::GetHciLayer()->RegisterEventHandler(
             EventCode::INQUIRY_RESULT_WITH_RSSI,
-            get_main_thread()->Bind([](EventView event) { on_incoming_hci_event(event); }));
+            get_main_thread()->Bind([](const EventView& event) { on_incoming_hci_event(event); }));
     bluetooth::shim::GetHciLayer()->RegisterEventHandler(
             EventCode::EXTENDED_INQUIRY_RESULT,
-            get_main_thread()->Bind([](EventView event) { on_incoming_hci_event(event); }));
+            get_main_thread()->Bind([](const EventView& event) { on_incoming_hci_event(event); }));
 
     btm_cb.btm_inq_vars.registered_for_hci_events = true;
   }
@@ -708,7 +708,7 @@ tBTM_STATUS BTM_StartInquiry(tBTM_INQ_RESULTS_CB* p_results_cb, tBTM_INQUIRY_CMP
   // TODO: Register for the inquiry interface and use that
   bluetooth::shim::GetHciLayer()->EnqueueCommand(
           InquiryBuilder::Create(lap, btm_cb.btm_inq_vars.inqparms.duration, 0),
-          get_main_thread()->BindOnce([](CommandStatusView status_view) {
+          get_main_thread()->BindOnce([](const CommandStatusView& status_view) {
             log::assert_that(status_view.IsValid(), "assert failed: status_view.IsValid()");
             auto status = status_view.GetStatus();
             if (status == ErrorCode::SUCCESS) {

@@ -1164,6 +1164,10 @@ void btsock_l2cap_signaled(int fd, int flags, uint32_t user_id) {
   if (!sock) {
     return;
   }
+  if (fd != sock->our_fd) {
+    log::warn("fd={} is not our_fd={}", fd, sock->our_fd);
+    return;
+  }
   if (flags & SOCK_THREAD_FD_RD) {
     if (!sock->server) {
       // app sending data on connection socket

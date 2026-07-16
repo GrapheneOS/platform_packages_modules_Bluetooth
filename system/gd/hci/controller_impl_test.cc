@@ -106,7 +106,7 @@ public:
 
   void EnqueueCommand(
           std::unique_ptr<CommandBuilder> command,
-          common::ContextualOnceCallback<void(CommandCompleteView)> on_complete) override {
+          common::ContextualOnceCallback<void(const CommandCompleteView&)> on_complete) override {
     handler_->Post(common::BindOnce(&HciLayerFakeForController::HandleCommand,
                                     common::Unretained(this), std::move(command),
                                     std::move(on_complete)));
@@ -114,13 +114,14 @@ public:
 
   void EnqueueCommand(
           std::unique_ptr<CommandBuilder> /* command */,
-          common::ContextualOnceCallback<void(CommandStatusView)> /* on_status */) override {
+          common::ContextualOnceCallback<void(const CommandStatusView&)> /* on_status */) override {
     FAIL() << "ControllerImpl properties should not generate Command Status";
   }
 
-  void EnqueueCommand(std::unique_ptr<CommandBuilder> /* command */,
-                      common::ContextualOnceCallback<void(
-                              CommandStatusOrCompleteView)> /* on_status_or_complete */) override {
+  void EnqueueCommand(
+          std::unique_ptr<CommandBuilder> /* command */,
+          common::ContextualOnceCallback<
+                  void(const CommandStatusOrCompleteView&)> /* on_status_or_complete */) override {
     FAIL() << "ControllerImpl properties should not generate Command Status";
   }
 
@@ -138,7 +139,7 @@ public:
   }
 
   void HandleCommand(std::unique_ptr<CommandBuilder> command_builder,
-                     common::ContextualOnceCallback<void(CommandCompleteView)> on_complete) {
+                     common::ContextualOnceCallback<void(const CommandCompleteView&)> on_complete) {
     auto bytes = std::make_shared<std::vector<uint8_t>>();
     BitInserter i(*bytes);
     bytes->reserve((command_builder)->size());

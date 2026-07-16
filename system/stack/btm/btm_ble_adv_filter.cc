@@ -115,7 +115,7 @@ static uint8_t btm_ble_ocf_to_condtype(uint8_t ocf) {
 }
 
 static void btm_flt_update_cb(uint8_t expected_ocf, tBTM_BLE_PF_CFG_CBACK cb,
-                              bluetooth::hci::CommandCompleteView view) {
+                              const bluetooth::hci::CommandCompleteView& view) {
   auto le_adv_filter_complete_view = bluetooth::hci::LeAdvFilterCompleteView::Create(view);
   if (!le_adv_filter_complete_view.IsValid()) {
     log::error("Invalid le_adv_filter_complete_view");

@@ -44,11 +44,11 @@
 #include "stack/include/hcidefs.h"
 
 namespace {
-inline base::OnceCallback<void(bluetooth::hci::CommandCompleteView)> make_cmd_complete_cb(
+inline base::OnceCallback<void(const bluetooth::hci::CommandCompleteView&)> make_cmd_complete_cb(
         base::OnceCallback<void(uint8_t*, uint16_t)> cb) {
   return base::BindOnce(
           [](base::OnceCallback<void(uint8_t*, uint16_t)> cb,
-             bluetooth::hci::CommandCompleteView view) {
+             const bluetooth::hci::CommandCompleteView& view) {
             auto payload = view.GetPayload();
             std::vector<uint8_t> data(payload.begin(), payload.end());
             std::move(cb).Run(data.data(), data.size());
@@ -191,7 +191,7 @@ void btsnd_hcic_ble_rand(base::OnceCallback<void(Octet8)> cb) {
           HCI_BLE_RAND, nullptr, 0,
           base::BindOnce(
                   [](base::OnceCallback<void(Octet8)> cb,
-                     bluetooth::hci::CommandCompleteView view) {
+                     const bluetooth::hci::CommandCompleteView& view) {
                     auto complete_view = bluetooth::hci::LeRandCompleteView::Create(view);
                     if (!complete_view.IsValid()) {
                       bluetooth::log::error("Invalid LE Rand complete view");

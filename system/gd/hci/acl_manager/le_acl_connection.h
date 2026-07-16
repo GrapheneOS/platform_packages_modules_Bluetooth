@@ -153,8 +153,8 @@ protected:
   RoleSpecificData role_specific_data_;
 
 private:
-  void OnLeSubrateRequestStatus(CommandStatusView status);
-  void OnLeConnectionUpdateStatus(CommandStatusView status);
+  void OnLeSubrateRequestStatus(const CommandStatusView& status);
+  void OnLeConnectionUpdateStatus(const CommandStatusView& status);
   virtual bool check_connection_parameters(uint16_t conn_interval_min, uint16_t conn_interval_max,
                                            uint16_t expected_conn_latency,
                                            uint16_t expected_supervision_timeout);

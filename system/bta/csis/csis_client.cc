@@ -2171,6 +2171,13 @@ public:
 
       const std::list<gatt::Service>* all_services = BTA_GATTC_GetServices(device->conn_id);
 
+      if (all_services == nullptr) {
+        log::error("No services found");
+        BTA_GATTC_Close(device->conn_id);
+        RemoveCsisDevice(device, bluetooth::groups::kGroupUnknown);
+        return;
+      }
+
       std::vector<uint16_t> all_csis_start_handles;
 
       /* Le's just find all the CSIS primary services and store the start

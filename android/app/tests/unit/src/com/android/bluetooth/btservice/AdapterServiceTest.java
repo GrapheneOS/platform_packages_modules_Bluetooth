@@ -55,8 +55,11 @@ import android.bluetooth.BluetoothStatusCodes;
 import android.bluetooth.BluetoothUuid;
 import android.bluetooth.IBluetoothCallback;
 import android.bluetooth.IBluetoothConnectionCallback;
+import android.bluetooth.IBluetoothTakCallback;
 import android.bluetooth.State;
+import android.bluetooth.TakStatus;
 import android.companion.CompanionDeviceManager;
+import android.content.AttributionSource;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
@@ -95,6 +98,8 @@ import com.android.bluetooth.R;
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.TestUtils;
 import com.android.bluetooth.Util;
+import com.android.bluetooth.btservice.AbstractionLayer;
+import com.android.bluetooth.btservice.RemoteDevices.DeviceProperties;
 import com.android.bluetooth.btservice.bluetoothkeystore.BluetoothKeystoreNativeInterface;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.gatt.AdvertiseManagerNativeInterface;
@@ -1665,5 +1670,206 @@ public class AdapterServiceTest {
                         org.mockito.hamcrest.MockitoHamcrest.argThat(AllOf.allOf(matchers)),
                         any(),
                         any());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public void testStartTakSession_NotConnected() {
+        doEnable(false);
+        byte[] key = new byte[16];
+        ParcelUuid uuid = new ParcelUuid(java.util.UUID.randomUUID());
+        IBluetoothTakCallback callback = mock(IBluetoothTakCallback.class);
+        AttributionSource source = AttributionSource.myAttributionSource();
+
+        assertThat(mAdapter.startTakSession(mDevice1, key, uuid, callback, source))
+                .isEqualTo(BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_NOT_CONNECTED);
+
+        RemoteDevices remoteDevices = mAdapter.getRemoteDevices();
+        remoteDevices.addDeviceProperties(Util.getBytesFromAddress(mDevice1.getAddress()));
+
+        assertThat(mAdapter.startTakSession(mDevice1, key, uuid, callback, source))
+                .isEqualTo(BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_NOT_CONNECTED);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public void testStartTakSession_AlreadyBonded() {
+        doEnable(false);
+        byte[] key = new byte[16];
+        ParcelUuid uuid = new ParcelUuid(java.util.UUID.randomUUID());
+        IBluetoothTakCallback callback = mock(IBluetoothTakCallback.class);
+        AttributionSource source = AttributionSource.myAttributionSource();
+
+        RemoteDevices remoteDevices = mAdapter.getRemoteDevices();
+        DeviceProperties deviceProp =
+                remoteDevices.addDeviceProperties(Util.getBytesFromAddress(mDevice1.getAddress()));
+
+        remoteDevices.aclStateChangeCallback(
+                0,
+                Util.getBytesFromAddress(mDevice1.getAddress()),
+                mDevice1.getAddressType(),
+                BluetoothDevice.TRANSPORT_LE,
+                AbstractionLayer.BT_ACL_STATE_CONNECTED,
+                0,
+                1234);
+
+        deviceProp.setBondState(BluetoothDevice.BOND_BONDED);
+
+        assertThat(mAdapter.startTakSession(mDevice1, key, uuid, callback, source))
+                .isEqualTo(BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_BONDED);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public void testStartTakSession_PairingInProgress() {
+        doEnable(false);
+        byte[] key = new byte[16];
+        ParcelUuid uuid = new ParcelUuid(java.util.UUID.randomUUID());
+        IBluetoothTakCallback callback = mock(IBluetoothTakCallback.class);
+        AttributionSource source = AttributionSource.myAttributionSource();
+
+        RemoteDevices remoteDevices = mAdapter.getRemoteDevices();
+        DeviceProperties deviceProp =
+                remoteDevices.addDeviceProperties(Util.getBytesFromAddress(mDevice1.getAddress()));
+
+        remoteDevices.aclStateChangeCallback(
+                0,
+                Util.getBytesFromAddress(mDevice1.getAddress()),
+                mDevice1.getAddressType(),
+                BluetoothDevice.TRANSPORT_LE,
+                AbstractionLayer.BT_ACL_STATE_CONNECTED,
+                0,
+                1234);
+
+        deviceProp.setBondState(BluetoothDevice.BOND_BONDING);
+
+        assertThat(mAdapter.startTakSession(mDevice1, key, uuid, callback, source))
+                .isEqualTo(BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_PAIRING_IN_PROGRESS);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public void testStartTakSession_SuccessCentral() {
+        doEnable(false);
+        byte[] key = new byte[16];
+        ParcelUuid uuid = new ParcelUuid(java.util.UUID.randomUUID());
+        IBluetoothTakCallback callback = mock(IBluetoothTakCallback.class);
+        AttributionSource source = AttributionSource.myAttributionSource();
+
+        RemoteDevices remoteDevices = mAdapter.getRemoteDevices();
+        remoteDevices.addDeviceProperties(Util.getBytesFromAddress(mDevice1.getAddress()));
+
+        remoteDevices.aclStateChangeCallback(
+                0,
+                Util.getBytesFromAddress(mDevice1.getAddress()),
+                mDevice1.getAddressType(),
+                BluetoothDevice.TRANSPORT_LE,
+                AbstractionLayer.BT_ACL_STATE_CONNECTED,
+                0,
+                1234);
+
+        doReturn(true).when(mNativeInterface).startTakSession(any(), any());
+        assertThat(mAdapter.startTakSession(mDevice1, key, uuid, callback, source))
+                .isEqualTo(BluetoothStatusCodes.SUCCESS);
+        assertThat(mAdapter.getTakStatus(mDevice1)).isNotNull();
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public void testStartTakSession_AlreadyActive() {
+        doEnable(false);
+        byte[] key = new byte[16];
+        ParcelUuid uuid = new ParcelUuid(java.util.UUID.randomUUID());
+        IBluetoothTakCallback callback = mock(IBluetoothTakCallback.class);
+        AttributionSource source = AttributionSource.myAttributionSource();
+
+        RemoteDevices remoteDevices = mAdapter.getRemoteDevices();
+        remoteDevices.addDeviceProperties(Util.getBytesFromAddress(mDevice1.getAddress()));
+
+        remoteDevices.aclStateChangeCallback(
+                0,
+                Util.getBytesFromAddress(mDevice1.getAddress()),
+                mDevice1.getAddressType(),
+                BluetoothDevice.TRANSPORT_LE,
+                AbstractionLayer.BT_ACL_STATE_CONNECTED,
+                0,
+                1234);
+
+        doReturn(true).when(mNativeInterface).startTakSession(any(), any());
+        mAdapter.startTakSession(mDevice1, key, uuid, callback, source);
+
+        assertThat(mAdapter.startTakSession(mDevice1, key, uuid, callback, source))
+                .isEqualTo(BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_ALREADY_STARTED);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public void testStartTakSession_AlreadyComplete() {
+        doEnable(false);
+        byte[] key = new byte[16];
+        ParcelUuid uuid = new ParcelUuid(java.util.UUID.randomUUID());
+        IBluetoothTakCallback callback = mock(IBluetoothTakCallback.class);
+        AttributionSource source = AttributionSource.myAttributionSource();
+
+        RemoteDevices remoteDevices = mAdapter.getRemoteDevices();
+        DeviceProperties deviceProp =
+                remoteDevices.addDeviceProperties(Util.getBytesFromAddress(mDevice1.getAddress()));
+
+        remoteDevices.aclStateChangeCallback(
+                0,
+                Util.getBytesFromAddress(mDevice1.getAddress()),
+                mDevice1.getAddressType(),
+                BluetoothDevice.TRANSPORT_LE,
+                AbstractionLayer.BT_ACL_STATE_CONNECTED,
+                0,
+                1234);
+
+        TakStatus status =
+                new TakStatus(
+                        uuid, BluetoothDevice.TAK_STATE_ENCRYPTED, BluetoothStatusCodes.SUCCESS);
+        RemoteDevices.DeviceProperties.TakSession session =
+                new RemoteDevices.DeviceProperties.TakSession(status, callback);
+        deviceProp.setLeTakSession(session);
+
+        assertThat(mAdapter.startTakSession(mDevice1, key, uuid, callback, source))
+                .isEqualTo(BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_ALREADY_COMPLETE);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public void testStartTakSession_NativeError() {
+        doEnable(false);
+        byte[] key = new byte[16];
+        ParcelUuid uuid = new ParcelUuid(java.util.UUID.randomUUID());
+        IBluetoothTakCallback callback = mock(IBluetoothTakCallback.class);
+        AttributionSource source = AttributionSource.myAttributionSource();
+
+        RemoteDevices remoteDevices = mAdapter.getRemoteDevices();
+        remoteDevices.addDeviceProperties(Util.getBytesFromAddress(mDevice1.getAddress()));
+
+        remoteDevices.aclStateChangeCallback(
+                0,
+                Util.getBytesFromAddress(mDevice1.getAddress()),
+                mDevice1.getAddressType(),
+                BluetoothDevice.TRANSPORT_LE,
+                AbstractionLayer.BT_ACL_STATE_CONNECTED,
+                0,
+                1234);
+
+        doReturn(false).when(mNativeInterface).startTakSession(any(), any());
+
+        assertThat(mAdapter.startTakSession(mDevice1, key, uuid, callback, source))
+                .isEqualTo(BluetoothStatusCodes.ERROR_TAK_ENCRYPTION_FAILED);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public void testGetTakStatus_Null() {
+        doEnable(false);
+        assertThat(mAdapter.getTakStatus(mDevice1)).isNull();
+
+        RemoteDevices remoteDevices = mAdapter.getRemoteDevices();
+        remoteDevices.addDeviceProperties(Util.getBytesFromAddress(mDevice1.getAddress()));
+        assertThat(mAdapter.getTakStatus(mDevice1)).isNull();
     }
 }

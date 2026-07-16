@@ -234,7 +234,7 @@ TEST_F(HciLayerDeathTest, abort_if_reset_complete_returns_error) {
 TEST_F(HciLayerTest, event_handler_is_invoked) {
   FailIfResetNotSent();
   hci_->RegisterEventHandler(EventCode::COMMAND_COMPLETE,
-                             client_handler_->Bind([](EventView /* view */) {
+                             client_handler_->Bind([](const EventView& /* view */) {
                                log::debug("{}", kOurEventHandlerWasInvoked);
                              }));
   hal_->InjectEvent(ResetCompleteBuilder::Create(1, ErrorCode::SUCCESS));
@@ -243,7 +243,7 @@ TEST_F(HciLayerTest, event_handler_is_invoked) {
 TEST_F(HciLayerTest, le_event_handler_is_invoked) {
   FailIfResetNotSent();
   hci_->RegisterLeEventHandler(SubeventCode::ENHANCED_CONNECTION_COMPLETE,
-                               client_handler_->Bind([](LeMetaEventView /* view */) {
+                               client_handler_->Bind([](const LeMetaEventView& /* view */) {
                                  log::debug("{}", kOurLeEventHandlerWasInvoked);
                                }));
   hci::Address remote_address = Address::FromString("D0:05:04:03:02:01").value();
@@ -258,9 +258,9 @@ TEST_F(HciLayerDeathTest, abort_on_second_register_event_handler) {
   ASSERT_DEATH(
           {
             hci_->RegisterEventHandler(EventCode::SIMPLE_PAIRING_COMPLETE,
-                                       client_handler_->Bind([](EventView /* view */) {}));
+                                       client_handler_->Bind([](const EventView& /* view */) {}));
             hci_->RegisterEventHandler(EventCode::SIMPLE_PAIRING_COMPLETE,
-                                       client_handler_->Bind([](EventView /* view */) {}));
+                                       client_handler_->Bind([](const EventView& /* view */) {}));
             sync_handler();
           },
           "");
@@ -270,10 +270,12 @@ TEST_F(HciLayerDeathTest, abort_on_second_register_le_event_handler) {
   ASSERT_DEATH(
           {
             FailIfResetNotSent();
-            hci_->RegisterLeEventHandler(SubeventCode::ENHANCED_CONNECTION_COMPLETE,
-                                         client_handler_->Bind([](LeMetaEventView /* view */) {}));
-            hci_->RegisterLeEventHandler(SubeventCode::ENHANCED_CONNECTION_COMPLETE,
-                                         client_handler_->Bind([](LeMetaEventView /* view */) {}));
+            hci_->RegisterLeEventHandler(
+                    SubeventCode::ENHANCED_CONNECTION_COMPLETE,
+                    client_handler_->Bind([](const LeMetaEventView& /* view */) {}));
+            hci_->RegisterLeEventHandler(
+                    SubeventCode::ENHANCED_CONNECTION_COMPLETE,
+                    client_handler_->Bind([](const LeMetaEventView& /* view */) {}));
             sync_handler();
           },
           "");
@@ -282,8 +284,9 @@ TEST_F(HciLayerDeathTest, abort_on_second_register_le_event_handler) {
 TEST_F(HciLayerTest, our_acl_event_callback_is_invoked) {
   FailIfResetNotSent();
   hci_->GetAclConnectionInterface(
-          client_handler_->Bind(
-                  [](EventView /* view */) { log::debug("{}", kOurAclEventHandlerWasInvoked); }),
+          client_handler_->Bind([](const EventView& /* view */) {
+            log::debug("{}", kOurAclEventHandlerWasInvoked);
+          }),
           client_handler_->Bind([](uint16_t /* handle */, ErrorCode /* reason */) {}),
           client_handler_->Bind([](Address /* bd_addr */, ClassOfDevice /* cod */) {}),
           client_handler_->Bind([](hci::ErrorCode /* hci_status */, uint16_t /* handle */,
@@ -295,7 +298,7 @@ TEST_F(HciLayerTest, our_acl_event_callback_is_invoked) {
 TEST_F(HciLayerTest, our_disconnect_callback_is_invoked) {
   FailIfResetNotSent();
   hci_->GetAclConnectionInterface(
-          client_handler_->Bind([](EventView /* view */) {}),
+          client_handler_->Bind([](const EventView& /* view */) {}),
           client_handler_->Bind([](uint16_t /* handle */, ErrorCode /* reason */) {
             log::debug("{}", kOurDisconnectHandlerWasInvoked);
           }),
@@ -310,7 +313,7 @@ TEST_F(HciLayerTest, our_disconnect_callback_is_invoked) {
 TEST_F(HciLayerTest, our_read_remote_version_callback_is_invoked) {
   FailIfResetNotSent();
   hci_->GetAclConnectionInterface(
-          client_handler_->Bind([](EventView /* view */) {}),
+          client_handler_->Bind([](const EventView& /* view */) {}),
           client_handler_->Bind([](uint16_t /* handle */, ErrorCode /* reason */) {}),
           client_handler_->Bind([](Address /* bd_addr */, ClassOfDevice /* cod */) {}),
           client_handler_->Bind([](hci::ErrorCode /* hci_status */, uint16_t /* handle */,
@@ -325,7 +328,7 @@ TEST_F(HciLayerTest, our_read_remote_version_callback_is_invoked) {
 TEST_F(HciLayerTest, our_le_acl_event_callback_is_invoked) {
   FailIfResetNotSent();
   hci_->GetLeAclConnectionInterface(
-          client_handler_->Bind([](LeMetaEventView /* view */) {
+          client_handler_->Bind([](const LeMetaEventView& /* view */) {
             log::debug("{}", kOurLeAclEventHandlerWasInvoked);
           }),
           client_handler_->Bind([](uint16_t /* handle */, ErrorCode /* reason */) {}),
@@ -338,7 +341,7 @@ TEST_F(HciLayerTest, our_le_acl_event_callback_is_invoked) {
 TEST_F(HciLayerTest, our_le_disconnect_callback_is_invoked) {
   FailIfResetNotSent();
   hci_->GetLeAclConnectionInterface(
-          client_handler_->Bind([](LeMetaEventView /* view */) {}),
+          client_handler_->Bind([](const LeMetaEventView& /* view */) {}),
           client_handler_->Bind([](uint16_t /* handle */, ErrorCode /* reason */) {
             log::debug("{}", kOurLeDisconnectHandlerWasInvoked);
           }),
@@ -352,7 +355,7 @@ TEST_F(HciLayerTest, our_le_disconnect_callback_is_invoked) {
 TEST_F(HciLayerTest, our_le_read_remote_version_callback_is_invoked) {
   FailIfResetNotSent();
   hci_->GetLeAclConnectionInterface(
-          client_handler_->Bind([](LeMetaEventView /* view */) {}),
+          client_handler_->Bind([](const LeMetaEventView& /* view */) {}),
           client_handler_->Bind([](uint16_t /* handle */, ErrorCode /* reason */) {}),
           client_handler_->Bind([](hci::ErrorCode /* hci_status */, uint16_t /* handle */,
                                    uint8_t /* version */, uint16_t /* manufacturer_name */,
@@ -365,15 +368,16 @@ TEST_F(HciLayerTest, our_le_read_remote_version_callback_is_invoked) {
 
 TEST_F(HciLayerTest, our_security_callback_is_invoked) {
   FailIfResetNotSent();
-  hci_->GetSecurityInterface(client_handler_->Bind(
-          [](EventView /* view */) { log::debug("{}", kOurSecurityEventHandlerWasInvoked); }));
+  hci_->GetSecurityInterface(client_handler_->Bind([](const EventView& /* view */) {
+    log::debug("{}", kOurSecurityEventHandlerWasInvoked);
+  }));
   hal_->InjectEvent(EncryptionChangeBuilder::Create(ErrorCode::SUCCESS, 0x0001,
                                                     bluetooth::hci::EncryptionEnabled::ON));
 }
 
 TEST_F(HciLayerTest, our_le_security_callback_is_invoked) {
   FailIfResetNotSent();
-  hci_->GetLeSecurityInterface(client_handler_->Bind([](LeMetaEventView /* view */) {
+  hci_->GetLeSecurityInterface(client_handler_->Bind([](const LeMetaEventView& /* view */) {
     log::debug("{}", kOurLeSecurityEventHandlerWasInvoked);
   }));
   hal_->InjectEvent(LeLongTermKeyRequestBuilder::Create(0x0001, {0, 0, 0, 0, 0, 0, 0, 0}, 0));
@@ -381,7 +385,7 @@ TEST_F(HciLayerTest, our_le_security_callback_is_invoked) {
 
 TEST_F(HciLayerTest, our_le_advertising_callback_is_invoked) {
   FailIfResetNotSent();
-  hci_->GetLeAdvertisingInterface(client_handler_->Bind([](LeMetaEventView /* view */) {
+  hci_->GetLeAdvertisingInterface(client_handler_->Bind([](const LeMetaEventView& /* view */) {
     log::debug("{}", kOurLeAdvertisementEventHandlerWasInvoked);
   }));
   hal_->InjectEvent(
@@ -390,7 +394,7 @@ TEST_F(HciLayerTest, our_le_advertising_callback_is_invoked) {
 
 TEST_F(HciLayerTest, our_le_scanning_callback_is_invoked) {
   FailIfResetNotSent();
-  hci_->GetLeScanningInterface(client_handler_->Bind([](LeMetaEventView /* view */) {
+  hci_->GetLeScanningInterface(client_handler_->Bind([](const LeMetaEventView& /* view */) {
     log::debug("{}", kOurLeScanningEventHandlerWasInvoked);
   }));
   hal_->InjectEvent(LeScanTimeoutBuilder::Create());
@@ -398,8 +402,9 @@ TEST_F(HciLayerTest, our_le_scanning_callback_is_invoked) {
 
 TEST_F(HciLayerTest, our_le_iso_callback_is_invoked) {
   FailIfResetNotSent();
-  hci_->GetLeIsoInterface(client_handler_->Bind(
-          [](LeMetaEventView /* view */) { log::debug("{}", kOurLeIsoEventHandlerWasInvoked); }));
+  hci_->GetLeIsoInterface(client_handler_->Bind([](const LeMetaEventView& /* view */) {
+    log::debug("{}", kOurLeIsoEventHandlerWasInvoked);
+  }));
   hal_->InjectEvent(LeCisRequestBuilder::Create(0x0001, 0x0001, 0x01, 0x01));
 }
 
@@ -407,7 +412,7 @@ TEST_F(HciLayerTest, our_command_complete_callback_is_invoked) {
   FailIfResetNotSent();
   hal_->InjectEvent(ResetCompleteBuilder::Create(1, ErrorCode::SUCCESS));
   hci_->EnqueueCommand(ResetBuilder::Create(),
-                       client_handler_->BindOnce([](CommandCompleteView /* view */) {
+                       client_handler_->BindOnce([](const CommandCompleteView& /* view */) {
                          log::debug("{}", kOurCommandCompleteHandlerWasInvoked);
                        }));
   hal_->InjectEvent(ResetCompleteBuilder::Create(1, ErrorCode::SUCCESS));
@@ -417,7 +422,7 @@ TEST_F(HciLayerTest, our_command_status_callback_is_invoked) {
   FailIfResetNotSent();
   hal_->InjectEvent(ResetCompleteBuilder::Create(1, ErrorCode::SUCCESS));
   hci_->EnqueueCommand(ReadClockOffsetBuilder::Create(0x001),
-                       client_handler_->BindOnce([](CommandStatusView /* view */) {
+                       client_handler_->BindOnce([](const CommandStatusView& /* view */) {
                          log::debug("{}", kOurCommandStatusHandlerWasInvoked);
                        }));
   hal_->InjectEvent(ReadClockOffsetStatusBuilder::Create(ErrorCode::SUCCESS, 1));
@@ -430,7 +435,8 @@ TEST_F(HciLayerTest, vendor_specific_status_instead_of_complete) {
   hal_->InjectEvent(ResetCompleteBuilder::Create(1, ErrorCode::SUCCESS));
   hci_->EnqueueCommand(LeGetVendorCapabilitiesBuilder::Create(),
                        client_handler_->BindOnce(
-                               [](std::promise<OpCode> promise, CommandCompleteView view) {
+                               [](std::promise<OpCode> promise, const CommandCompleteView& v) {
+                                 CommandCompleteView view = v;
                                  ASSERT_TRUE(view.IsValid());
                                  promise.set_value(view.GetCommandOpCode());
                                },
@@ -448,8 +454,9 @@ TEST_F(HciLayerDeathTest,
   ASSERT_DEATH(
           {
             FailIfResetNotSent();
-            hci_->EnqueueCommand(ReadClockOffsetBuilder::Create(0x001),
-                                 client_handler_->BindOnce([](CommandCompleteView /* view */) {}));
+            hci_->EnqueueCommand(
+                    ReadClockOffsetBuilder::Create(0x001),
+                    client_handler_->BindOnce([](const CommandCompleteView& /* view */) {}));
             hal_->InjectEvent(ReadClockOffsetStatusBuilder::Create(ErrorCode::SUCCESS, 1));
             sync_handler();
           },
@@ -461,8 +468,9 @@ TEST_F(HciLayerDeathTest,
   ASSERT_DEATH(
           {
             FailIfResetNotSent();
-            hci_->EnqueueCommand(ReadClockOffsetBuilder::Create(0x001),
-                                 client_handler_->BindOnce([](CommandStatusView /* view */) {}));
+            hci_->EnqueueCommand(
+                    ReadClockOffsetBuilder::Create(0x001),
+                    client_handler_->BindOnce([](const CommandStatusView& /* view */) {}));
             hal_->InjectEvent(ReadClockOffsetStatusBuilder::Create(ErrorCode::SUCCESS, 1));
             sync_handler();
           },
@@ -495,7 +503,7 @@ TEST_F(HciLayerTest, command_status_callback_is_invoked_with_failure_status) {
   FailIfResetNotSent();
   hal_->InjectEvent(ResetCompleteBuilder::Create(1, ErrorCode::SUCCESS));
   hci_->EnqueueCommand(ReadClockOffsetBuilder::Create(0x001),
-                       client_handler_->BindOnce([](CommandStatusView /* view */) {}));
+                       client_handler_->BindOnce([](const CommandStatusView& /* view */) {}));
   hal_->InjectEvent(ReadClockOffsetStatusBuilder::Create(ErrorCode::HARDWARE_FAILURE, 1));
   sync_handler();
 }

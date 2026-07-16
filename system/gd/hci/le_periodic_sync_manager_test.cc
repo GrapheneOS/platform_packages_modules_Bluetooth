@@ -48,7 +48,7 @@ class TestLeScanningInterface : public LeScanningInterface {
 public:
   void EnqueueCommand(
           std::unique_ptr<LeScanningCommandBuilder> command,
-          common::ContextualOnceCallback<void(CommandCompleteView)> on_complete) override {
+          common::ContextualOnceCallback<void(const CommandCompleteView&)> on_complete) override {
     std::lock_guard<std::mutex> lock(mutex_);
     command_queue_.push(std::move(command));
     command_complete_callbacks.push_back(std::move(on_complete));
@@ -59,8 +59,9 @@ public:
     }
   }
 
-  void EnqueueCommand(std::unique_ptr<LeScanningCommandBuilder> command,
-                      common::ContextualOnceCallback<void(CommandStatusView)> on_status) override {
+  void EnqueueCommand(
+          std::unique_ptr<LeScanningCommandBuilder> command,
+          common::ContextualOnceCallback<void(const CommandStatusView&)> on_status) override {
     command_queue_.push(std::move(command));
     command_status_callbacks.push_back(std::move(on_status));
     if (command_promise_ != nullptr) {
@@ -70,9 +71,10 @@ public:
     }
   }
 
-  void EnqueueCommand(std::unique_ptr<LeScanningCommandBuilder> /* command */,
-                      common::ContextualOnceCallback<void(
-                              CommandStatusOrCompleteView)> /* on_status_or_complete */) override {
+  void EnqueueCommand(
+          std::unique_ptr<LeScanningCommandBuilder> /* command */,
+          common::ContextualOnceCallback<
+                  void(const CommandStatusOrCompleteView&)> /* on_status_or_complete */) override {
     FAIL();
   }
 
@@ -131,8 +133,10 @@ public:
   }
 
 private:
-  std::list<common::ContextualOnceCallback<void(CommandCompleteView)>> command_complete_callbacks;
-  std::list<common::ContextualOnceCallback<void(CommandStatusView)>> command_status_callbacks;
+  std::list<common::ContextualOnceCallback<void(const CommandCompleteView&)>>
+          command_complete_callbacks;
+  std::list<common::ContextualOnceCallback<void(const CommandStatusView&)>>
+          command_status_callbacks;
   std::queue<std::unique_ptr<CommandBuilder>> command_queue_;
   std::unique_ptr<std::promise<void>> command_promise_;
   std::unique_ptr<std::future<void>> command_future_;

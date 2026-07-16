@@ -37,15 +37,16 @@ public:
 
   virtual void EnqueueCommand(
           std::unique_ptr<T> command,
-          common::ContextualOnceCallback<void(CommandCompleteView)> on_complete) = 0;
+          common::ContextualOnceCallback<void(const CommandCompleteView&)> on_complete) = 0;
 
   virtual void EnqueueCommand(
           std::unique_ptr<T> command,
-          common::ContextualOnceCallback<void(CommandStatusView)> on_status) = 0;
+          common::ContextualOnceCallback<void(const CommandStatusView&)> on_status) = 0;
 
-  virtual void EnqueueCommand(std::unique_ptr<T> command,
-                              common::ContextualOnceCallback<void(CommandStatusOrCompleteView)>
-                                      on_status_or_complete) = 0;
+  virtual void EnqueueCommand(
+          std::unique_ptr<T> command,
+          common::ContextualOnceCallback<void(const CommandStatusOrCompleteView&)>
+                  on_status_or_complete) = 0;
 };
 }  // namespace hci
 }  // namespace bluetooth

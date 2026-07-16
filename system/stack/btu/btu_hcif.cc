@@ -603,7 +603,7 @@ void btu_hcif_send_cmd(uint8_t /* controller_id */, const BT_HDR* p_buf) {
                                                                btu_hcif_command_status_evt, NULL);
 }
 
-using hci_cmd_cb = base::OnceCallback<void(bluetooth::hci::CommandCompleteView)>;
+using hci_cmd_cb = base::OnceCallback<void(const bluetooth::hci::CommandCompleteView&)>;
 
 struct cmd_with_cb_data {
   hci_cmd_cb cb;
@@ -616,7 +616,7 @@ static void cmd_with_cb_data_init(cmd_with_cb_data* cb_wrapper) {
 static void cmd_with_cb_data_cleanup(cmd_with_cb_data* cb_wrapper) { cb_wrapper->cb.~hci_cmd_cb(); }
 
 template <typename T>
-static void log_classic_pairing_event_status_only(bluetooth::hci::CommandCompleteView view,
+static void log_classic_pairing_event_status_only(const bluetooth::hci::CommandCompleteView& view,
                                                   uint16_t opcode) {
   auto complete_view = T::Create(view);
   if (!complete_view.IsValid()) {
@@ -652,7 +652,7 @@ static void log_classic_pairing_event_status_bd_addr(bluetooth::hci::CommandComp
  * @param p_return_params pointer to returned parameter after parameter length
  *                        field
  */
-static void btu_hcif_log_command_complete_metrics(bluetooth::hci::CommandCompleteView view) {
+static void btu_hcif_log_command_complete_metrics(const bluetooth::hci::CommandCompleteView& view) {
   uint16_t opcode = static_cast<uint16_t>(view.GetCommandOpCode());
 
   switch (opcode) {
@@ -733,8 +733,8 @@ static void btu_hcif_log_command_complete_metrics(bluetooth::hci::CommandComplet
   }
 }
 
-static void btu_hcif_command_complete_evt_with_cb_on_task(bluetooth::hci::CommandCompleteView view,
-                                                          void* context) {
+static void btu_hcif_command_complete_evt_with_cb_on_task(
+        const bluetooth::hci::CommandCompleteView& view, void* context) {
   if (!view.IsValid()) {
     log::error("Invalid command complete view");
     return;
@@ -743,7 +743,7 @@ static void btu_hcif_command_complete_evt_with_cb_on_task(bluetooth::hci::Comman
   btu_hcif_log_command_complete_metrics(view);
 
   cmd_with_cb_data* cb_wrapper = (cmd_with_cb_data*)context;
-  std::move(cb_wrapper->cb).Run(std::move(view));
+  std::move(cb_wrapper->cb).Run(view);
   cmd_with_cb_data_cleanup(cb_wrapper);
   osi_free(cb_wrapper);
 }
@@ -784,7 +784,7 @@ static void btu_hcif_command_status_evt_with_cb_on_task(uint8_t status, BT_HDR* 
   }
 
   cmd_with_cb_data* cb_wrapper = (cmd_with_cb_data*)context;
-  std::move(cb_wrapper->cb).Run(std::move(command_complete_view));
+  std::move(cb_wrapper->cb).Run(command_complete_view);
   cmd_with_cb_data_cleanup(cb_wrapper);
   osi_free(cb_wrapper);
 

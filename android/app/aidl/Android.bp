@@ -61,6 +61,7 @@ filegroup {
         "android/bluetooth/IBluetoothSap.aidl",
         "android/bluetooth/IBluetoothScan.aidl",
         "android/bluetooth/IBluetoothSocketManager.aidl",
+        "android/bluetooth/IBluetoothTakCallback.aidl",
         "android/bluetooth/IBluetoothVolumeControl.aidl",
         "android/bluetooth/IBluetoothVolumeControlCallback.aidl",
         "android/bluetooth/IDistanceMeasurement.aidl",

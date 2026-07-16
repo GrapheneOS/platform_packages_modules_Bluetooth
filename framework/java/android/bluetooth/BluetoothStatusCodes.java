@@ -464,6 +464,51 @@ public final class BluetoothStatusCodes {
      */
     @Hide @SystemApi public static final int ERROR_NOT_DUAL_MODE_AUDIO_DEVICE = 3000;
 
+    /** TAK encryption failed because the LE ACL does not exist */
+    @Hide
+    @SystemApi
+    @FlaggedApi(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public static final int ERROR_TAK_UNAVAILABLE_NOT_CONNECTED = 4000;
+
+    /** The link cannot be encrypted with TAK because the device is already bonded. */
+    @Hide
+    @SystemApi
+    @FlaggedApi(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public static final int ERROR_TAK_UNAVAILABLE_BONDED = 4001;
+
+    /** Another TAK session is in progress for this link. */
+    @Hide
+    @SystemApi
+    @FlaggedApi(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public static final int ERROR_TAK_UNAVAILABLE_ALREADY_STARTED = 4002;
+
+    /** The link is already encrypted with another TAK */
+    @Hide
+    @SystemApi
+    @FlaggedApi(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public static final int ERROR_TAK_UNAVAILABLE_ALREADY_COMPLETE = 4003;
+
+    /**
+     * Another application already has a TAK session for this link or has already encrypted the link
+     * with a TAK
+     */
+    @Hide
+    @SystemApi
+    @FlaggedApi(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public static final int ERROR_TAK_UNAVAILABLE_USED_BY_OTHER_APP = 4004;
+
+    /** The link cannot be encrypted with TAK as the device is currently being paired with. */
+    @Hide
+    @SystemApi
+    @FlaggedApi(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public static final int ERROR_TAK_UNAVAILABLE_PAIRING_IN_PROGRESS = 4005;
+
+    /** Encryption with TAK failed. */
+    @Hide
+    @SystemApi
+    @FlaggedApi(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public static final int ERROR_TAK_ENCRYPTION_FAILED = 4006;
+
     /** Indicates that an unknown error has occurred. */
     public static final int ERROR_UNKNOWN = Integer.MAX_VALUE;
 }

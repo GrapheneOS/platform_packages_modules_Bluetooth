@@ -65,7 +65,7 @@ class TestLeAclConnectionInterface : public hci::LeAclConnectionInterface {
 private:
   void EnqueueCommand(
           std::unique_ptr<hci::AclCommandBuilder> command,
-          common::ContextualOnceCallback<void(hci::CommandStatusView)> on_status) override {
+          common::ContextualOnceCallback<void(const hci::CommandStatusView&)> on_status) override {
     const std::lock_guard<std::mutex> lock(command_queue_mutex_);
     command_queue_.push(std::move(command));
     command_status_callbacks.push_back(std::move(on_status));
@@ -76,9 +76,9 @@ private:
     }
   }
 
-  void EnqueueCommand(
-          std::unique_ptr<hci::AclCommandBuilder> command,
-          common::ContextualOnceCallback<void(hci::CommandCompleteView)> on_complete) override {
+  void EnqueueCommand(std::unique_ptr<hci::AclCommandBuilder> command,
+                      common::ContextualOnceCallback<void(const hci::CommandCompleteView&)>
+                              on_complete) override {
     const std::lock_guard<std::mutex> lock(command_queue_mutex_);
     command_queue_.push(std::move(command));
     command_complete_callbacks.push_back(std::move(on_complete));
@@ -91,8 +91,8 @@ private:
 
   void EnqueueCommand(
           std::unique_ptr<hci::AclCommandBuilder> /* command */,
-          common::ContextualOnceCallback<
-                  void(hci::CommandStatusOrCompleteView)> /* on_status_or_complete */) override {
+          common::ContextualOnceCallback<void(
+                  const hci::CommandStatusOrCompleteView&)> /* on_status_or_complete */) override {
     FAIL();
   }
 
@@ -114,7 +114,7 @@ public:
     return bytes;
   }
 
-  common::ContextualOnceCallback<void(hci::CommandStatusView)> DequeueStatusCallback() {
+  common::ContextualOnceCallback<void(const hci::CommandStatusView&)> DequeueStatusCallback() {
     auto on_status = std::move(command_status_callbacks.front());
     command_status_callbacks.pop_front();
     return on_status;
@@ -131,9 +131,10 @@ public:
   }
 
 private:
-  std::list<common::ContextualOnceCallback<void(hci::CommandCompleteView)>>
+  std::list<common::ContextualOnceCallback<void(const hci::CommandCompleteView&)>>
           command_complete_callbacks;
-  std::list<common::ContextualOnceCallback<void(hci::CommandStatusView)>> command_status_callbacks;
+  std::list<common::ContextualOnceCallback<void(const hci::CommandStatusView&)>>
+          command_status_callbacks;
   std::queue<std::unique_ptr<hci::CommandBuilder>> command_queue_;
   mutable std::mutex command_queue_mutex_;
   std::unique_ptr<std::promise<void>> command_promise_;
@@ -187,7 +188,6 @@ protected:
   }
 
   void verify_connection_update_request_and_respond(ErrorCode status_code) {
-
     uint16_t min_interval = 0x0020;
     uint16_t max_interval = 0x0040;
     uint16_t latency = 0x0000;

@@ -43,7 +43,9 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -52,6 +54,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
+import com.android.bluetooth.TestUtils;
 import android.app.BroadcastOptions;
 import android.bluetooth.BluetoothAssignedNumbers;
 import android.bluetooth.BluetoothDevice;
@@ -59,15 +62,20 @@ import android.bluetooth.BluetoothHeadset;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
 import android.bluetooth.BluetoothSinkAudioPolicy;
+import android.bluetooth.BluetoothStatusCodes;
 import android.bluetooth.BluetoothUuid;
 import android.bluetooth.EncryptionStatus;
 import android.bluetooth.State;
+import android.bluetooth.TakStatus;
+import android.bluetooth.IBluetoothTakCallback;
 import android.companion.CompanionDeviceManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.os.Looper;
 import android.os.Message;
 import android.os.ParcelUuid;
+import android.os.RemoteException;
 import android.os.SystemProperties;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
@@ -102,6 +110,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.BiConsumer;
 
 /** Test cases for {@link RemoteDevices}. */
@@ -1387,6 +1396,260 @@ public class RemoteDevicesTest {
         prop.setLeAppearance(5678);
 
         assertThat(mRemoteDevices.getLeAppearance(mDevice)).isEqualTo(5678);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public void testTakSession_NullDevice_ReturnsEarly() {
+        // Unknown address handles safely
+        mRemoteDevices.takSessionStatusChangeCallback(
+                Util.getBytesFromAddress(TestUtils.getTestDevice(1).getAddress()),
+                AbstractionLayer.BT_TAK_STATE_NONE,
+                BluetoothStatusCodes.SUCCESS);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public void testTakSession_NullProperties_ReturnsEarly() {
+        // Known device without properties handles safely
+        mRemoteDevices.takSessionStatusChangeCallback(
+                Util.getBytesFromAddress(mDevice.getAddress()),
+                AbstractionLayer.BT_TAK_STATE_NONE,
+                BluetoothStatusCodes.SUCCESS);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public void testTakSession_NullSession_ReturnsEarly() {
+        DeviceProperties deviceProp =
+                mRemoteDevices.addDeviceProperties(Util.getBytesFromAddress(mDevice.getAddress()));
+
+        // Connected device without TAK session handles safely
+        mRemoteDevices.takSessionStatusChangeCallback(
+                Util.getBytesFromAddress(mDevice.getAddress()),
+                AbstractionLayer.BT_TAK_STATE_NONE,
+                BluetoothStatusCodes.SUCCESS);
+        assertThat(deviceProp.getLeTakSession()).isNull();
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public void testTakSession_InvalidState_ReturnsEarly() {
+        DeviceProperties deviceProp =
+                mRemoteDevices.addDeviceProperties(Util.getBytesFromAddress(mDevice.getAddress()));
+        mRemoteDevices.aclStateChangeCallback(
+                0,
+                Util.getBytesFromAddress(mDevice.getAddress()),
+                mDevice.getAddressType(),
+                BluetoothDevice.TRANSPORT_LE,
+                AbstractionLayer.BT_ACL_STATE_CONNECTED,
+                0,
+                1234);
+
+        TakStatus status =
+                new TakStatus(
+                        new ParcelUuid(UUID.randomUUID()),
+                        BluetoothDevice.TAK_STATE_NONE,
+                        BluetoothStatusCodes.SUCCESS);
+        RemoteDevices.DeviceProperties.TakSession session =
+                new RemoteDevices.DeviceProperties.TakSession(
+                        status, mock(IBluetoothTakCallback.class));
+        deviceProp.setLeTakSession(session);
+
+        // Invalid native enum handles safely
+        mRemoteDevices.takSessionStatusChangeCallback(
+                Util.getBytesFromAddress(mDevice.getAddress()), /* invalid */
+                999,
+                BluetoothStatusCodes.SUCCESS);
+        // Assert session remained untouched
+        assertThat(deviceProp.getLeTakSession()).isEqualTo(session);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public void testTakSession_CallbackThrowsException_ClearsSession() throws RemoteException {
+        DeviceProperties deviceProp =
+                mRemoteDevices.addDeviceProperties(Util.getBytesFromAddress(mDevice.getAddress()));
+        mRemoteDevices.aclStateChangeCallback(
+                0,
+                Util.getBytesFromAddress(mDevice.getAddress()),
+                mDevice.getAddressType(),
+                BluetoothDevice.TRANSPORT_LE,
+                AbstractionLayer.BT_ACL_STATE_CONNECTED,
+                0,
+                1234);
+
+        IBluetoothTakCallback mockCallback = mock(IBluetoothTakCallback.class);
+        doThrow(new RemoteException("Test Runtime Exception"))
+                .when(mockCallback)
+                .onTakSessionStatusChanged(any(), any());
+
+        TakStatus status =
+                new TakStatus(
+                        new ParcelUuid(UUID.randomUUID()),
+                        BluetoothDevice.TAK_STATE_NONE,
+                        BluetoothStatusCodes.SUCCESS);
+        RemoteDevices.DeviceProperties.TakSession session =
+                new RemoteDevices.DeviceProperties.TakSession(status, mockCallback);
+        deviceProp.setLeTakSession(session);
+
+        mRemoteDevices.takSessionStatusChangeCallback(
+                Util.getBytesFromAddress(mDevice.getAddress()),
+                AbstractionLayer.BT_TAK_STATE_ENCRYPTING,
+                BluetoothStatusCodes.SUCCESS);
+
+        // Session cleared due to callback failure
+        assertThat(deviceProp.getLeTakSession()).isNull();
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public void testTakSession_RequireLeConnectionToSetSession() {
+        DeviceProperties deviceProp =
+                mRemoteDevices.addDeviceProperties(Util.getBytesFromAddress(mDevice.getAddress()));
+
+        // Initially null
+        assertThat(deviceProp.getLeTakSession()).isNull();
+
+        // Attempting to set TAK session when LE link is not connected should do nothing
+        TakStatus status =
+                new TakStatus(
+                        new ParcelUuid(UUID.randomUUID()),
+                        BluetoothDevice.TAK_STATE_NONE,
+                        BluetoothStatusCodes.SUCCESS);
+        RemoteDevices.DeviceProperties.TakSession session =
+                new RemoteDevices.DeviceProperties.TakSession(
+                        status, mock(IBluetoothTakCallback.class));
+        deviceProp.setLeTakSession(session);
+        assertThat(deviceProp.getLeTakSession()).isNull();
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public void testTakSession_CentralStateTransitions_UpdatesSession() throws RemoteException {
+        DeviceProperties deviceProp =
+                mRemoteDevices.addDeviceProperties(Util.getBytesFromAddress(mDevice.getAddress()));
+        mRemoteDevices.aclStateChangeCallback(
+                0,
+                Util.getBytesFromAddress(mDevice.getAddress()),
+                mDevice.getAddressType(),
+                BluetoothDevice.TRANSPORT_LE,
+                AbstractionLayer.BT_ACL_STATE_CONNECTED,
+                0,
+                1234);
+
+        TakStatus status =
+                new TakStatus(
+                        new ParcelUuid(UUID.randomUUID()),
+                        BluetoothDevice.TAK_STATE_NONE,
+                        BluetoothStatusCodes.SUCCESS);
+        IBluetoothTakCallback mockCallback = mock(IBluetoothTakCallback.class);
+        RemoteDevices.DeviceProperties.TakSession session =
+                new RemoteDevices.DeviceProperties.TakSession(status, mockCallback);
+        deviceProp.setLeTakSession(session);
+
+        mRemoteDevices.takSessionStatusChangeCallback(
+                Util.getBytesFromAddress(mDevice.getAddress()),
+                AbstractionLayer.BT_TAK_STATE_ENCRYPTING,
+                BluetoothStatusCodes.SUCCESS);
+        assertThat(deviceProp.getLeTakSession().getTakStatus().getState())
+                .isEqualTo(BluetoothDevice.TAK_STATE_ENCRYPTING);
+        verify(mockCallback)
+                .onTakSessionStatusChanged(
+                        argThat(d -> d.getAddress().equals(mDevice.getAddress())), any());
+
+        clearInvocations(mockCallback);
+        mRemoteDevices.takSessionStatusChangeCallback(
+                Util.getBytesFromAddress(mDevice.getAddress()),
+                AbstractionLayer.BT_TAK_STATE_ENCRYPTED,
+                BluetoothStatusCodes.SUCCESS);
+        assertThat(deviceProp.getLeTakSession().getTakStatus().getState())
+                .isEqualTo(BluetoothDevice.TAK_STATE_ENCRYPTED);
+        verify(mockCallback)
+                .onTakSessionStatusChanged(
+                        argThat(d -> d.getAddress().equals(mDevice.getAddress())), any());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public void testTakSession_PeripheralStateTransitions_UpdatesSession() throws RemoteException {
+        DeviceProperties deviceProp =
+                mRemoteDevices.addDeviceProperties(Util.getBytesFromAddress(mDevice.getAddress()));
+        mRemoteDevices.aclStateChangeCallback(
+                0,
+                Util.getBytesFromAddress(mDevice.getAddress()),
+                mDevice.getAddressType(),
+                BluetoothDevice.TRANSPORT_LE,
+                AbstractionLayer.BT_ACL_STATE_CONNECTED,
+                0,
+                1234);
+
+        TakStatus status =
+                new TakStatus(
+                        new ParcelUuid(UUID.randomUUID()),
+                        BluetoothDevice.TAK_STATE_NONE,
+                        BluetoothStatusCodes.SUCCESS);
+        IBluetoothTakCallback mockCallback = mock(IBluetoothTakCallback.class);
+        RemoteDevices.DeviceProperties.TakSession session =
+                new RemoteDevices.DeviceProperties.TakSession(status, mockCallback);
+        deviceProp.setLeTakSession(session);
+
+        mRemoteDevices.takSessionStatusChangeCallback(
+                Util.getBytesFromAddress(mDevice.getAddress()),
+                AbstractionLayer.BT_TAK_STATE_WAITING,
+                BluetoothStatusCodes.SUCCESS);
+        assertThat(deviceProp.getLeTakSession().getTakStatus().getState())
+                .isEqualTo(BluetoothDevice.TAK_STATE_WAITING);
+
+        verify(mockCallback)
+                .onTakSessionStatusChanged(
+                        argThat(d -> d.getAddress().equals(mDevice.getAddress())), any());
+
+        clearInvocations(mockCallback);
+
+        mRemoteDevices.takSessionStatusChangeCallback(
+                Util.getBytesFromAddress(mDevice.getAddress()),
+                AbstractionLayer.BT_TAK_STATE_ENCRYPTED,
+                BluetoothStatusCodes.SUCCESS);
+        assertThat(deviceProp.getLeTakSession().getTakStatus().getState())
+                .isEqualTo(BluetoothDevice.TAK_STATE_ENCRYPTED);
+        verify(mockCallback)
+                .onTakSessionStatusChanged(
+                        argThat(d -> d.getAddress().equals(mDevice.getAddress())), any());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    public void testTakSession_StateNone_ClearsSession() throws RemoteException {
+        DeviceProperties deviceProp =
+                mRemoteDevices.addDeviceProperties(Util.getBytesFromAddress(mDevice.getAddress()));
+        mRemoteDevices.aclStateChangeCallback(
+                0,
+                Util.getBytesFromAddress(mDevice.getAddress()),
+                mDevice.getAddressType(),
+                BluetoothDevice.TRANSPORT_LE,
+                AbstractionLayer.BT_ACL_STATE_CONNECTED,
+                0,
+                1234);
+
+        TakStatus status =
+                new TakStatus(
+                        new ParcelUuid(UUID.randomUUID()),
+                        BluetoothDevice.TAK_STATE_NONE,
+                        BluetoothStatusCodes.SUCCESS);
+        IBluetoothTakCallback mockCallback = mock(IBluetoothTakCallback.class);
+        RemoteDevices.DeviceProperties.TakSession session =
+                new RemoteDevices.DeviceProperties.TakSession(status, mockCallback);
+        deviceProp.setLeTakSession(session);
+
+        mRemoteDevices.takSessionStatusChangeCallback(
+                Util.getBytesFromAddress(mDevice.getAddress()),
+                AbstractionLayer.BT_TAK_STATE_NONE,
+                BluetoothStatusCodes.SUCCESS);
+        verify(mockCallback)
+                .onTakSessionStatusChanged(
+                        argThat(d -> d.getAddress().equals(mDevice.getAddress())), any());
+        assertThat(deviceProp.getLeTakSession()).isNull();
     }
 
     private List<BluetoothDevice> fillLruCacheWithDevices(

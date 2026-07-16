@@ -32,7 +32,6 @@ namespace bluetooth {
 namespace sniff_offload {
 
 class SniffOffloadVscSenderImpl : public SniffOffloadVscSender {
-
 public:
   void WriteSniffOffloadEnable(uint16_t subrate_max_latency, uint16_t subrate_min_remote_timeout,
                                uint16_t subrate_min_local_timeout, bool suppress_mode_change_event,
@@ -64,7 +63,7 @@ public:
 
 private:
   static void OnWriteSniffOffloadEnableComplete(WriteSniffOffloadEnableCompleteCallback callback,
-                                                hci::CommandCompleteView complete) {
+                                                const hci::CommandCompleteView& complete) {
     check_complete<hci::WriteSniffOffloadEnableCompleteView>(complete);
     auto view = hci::WriteSniffOffloadEnableCompleteView::Create(complete);
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
@@ -73,7 +72,7 @@ private:
 
   static void OnWriteSniffOffloadParametersComplete(
           WriteSniffOffloadParametersCompleteCallback callback, uint16_t acl_handle,
-          hci::CommandCompleteView complete) {
+          const hci::CommandCompleteView& complete) {
     check_complete<hci::WriteSniffOffloadParametersCompleteView>(complete);
     auto view = hci::WriteSniffOffloadParametersCompleteView::Create(complete);
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
@@ -86,5 +85,5 @@ SniffOffloadVscSender& GetSniffOffloadVscSender() {
   return instance;
 }
 
-} // namespace sniff_offload
-} // namespace bluetooth
+}  // namespace sniff_offload
+}  // namespace bluetooth

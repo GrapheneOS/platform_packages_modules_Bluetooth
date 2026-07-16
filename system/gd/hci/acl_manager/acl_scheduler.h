@@ -53,7 +53,7 @@ public:
   // Report that an ACL connection has completed, and dispatch to the appropriate callback based on
   // the internal state. Then, start the next operation.
   virtual void ReportAclConnectionCompletion(
-          ConnectionCompleteView connection_complete,
+          const ConnectionCompleteView& connection_complete,
           common::ContextualOnceCallback<void()> handle_outgoing_connection,
           common::ContextualOnceCallback<void()> handle_incoming_connection,
           common::ContextualOnceCallback<void(std::string)> handle_unknown_connection);

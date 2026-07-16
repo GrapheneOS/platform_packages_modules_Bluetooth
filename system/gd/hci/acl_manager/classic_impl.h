@@ -75,7 +75,7 @@ struct classic_impl {
     connections.reset();
   }
 
-  void on_classic_event(EventView event_packet) {
+  void on_classic_event(const EventView& event_packet) {
     EventCode event_code = event_packet.GetEventCode();
     switch (event_code) {
       case EventCode::CONNECTION_COMPLETE:
@@ -314,7 +314,7 @@ public:
             handler_->BindOnceOn(this, &classic_impl::on_create_connection_status, address));
   }
 
-  void on_create_connection_status(Address address, CommandStatusView status) {
+  void on_create_connection_status(Address address, const CommandStatusView& status) {
     log::assert_that(status.IsValid(), "assert failed: status.IsValid()");
     log::assert_that(status.GetCommandOpCode() == OpCode::CREATE_CONNECTION,
                      "assert failed: status.GetCommandOpCode() == OpCode::CREATE_CONNECTION");
@@ -406,7 +406,7 @@ public:
     remote_name_request_module_.ReportRemoteNameRequestCancellation(address);
   }
 
-  void on_connection_complete(EventView packet) {
+  void on_connection_complete(const EventView& packet) {
     ConnectionCompleteView connection_complete = ConnectionCompleteView::Create(packet);
     log::assert_that(connection_complete.IsValid(), "assert failed: connection_complete.IsValid()");
     auto status = connection_complete.GetStatus();
@@ -467,7 +467,7 @@ public:
     }
   }
 
-  void on_connection_packet_type_changed(EventView packet) {
+  void on_connection_packet_type_changed(const EventView& packet) {
     ConnectionPacketTypeChangedView packet_type_changed =
             ConnectionPacketTypeChangedView::Create(packet);
     if (!packet_type_changed.IsValid()) {
@@ -485,7 +485,7 @@ public:
     });
   }
 
-  void on_central_link_key_complete(EventView packet) {
+  void on_central_link_key_complete(const EventView& packet) {
     CentralLinkKeyCompleteView complete_view = CentralLinkKeyCompleteView::Create(packet);
     if (!complete_view.IsValid()) {
       log::error("Received on_central_link_key_complete with invalid packet");
@@ -503,7 +503,7 @@ public:
     });
   }
 
-  void on_authentication_complete(EventView packet) {
+  void on_authentication_complete(const EventView& packet) {
     AuthenticationCompleteView authentication_complete = AuthenticationCompleteView::Create(packet);
     if (!authentication_complete.IsValid()) {
       log::error("Received on_authentication_complete with invalid packet");
@@ -515,7 +515,7 @@ public:
     });
   }
 
-  void on_change_connection_link_key_complete(EventView packet) {
+  void on_change_connection_link_key_complete(const EventView& packet) {
     ChangeConnectionLinkKeyCompleteView complete_view =
             ChangeConnectionLinkKeyCompleteView::Create(packet);
     if (!complete_view.IsValid()) {
@@ -533,7 +533,7 @@ public:
     });
   }
 
-  void on_read_clock_offset_complete(EventView packet) {
+  void on_read_clock_offset_complete(const EventView& packet) {
     ReadClockOffsetCompleteView complete_view = ReadClockOffsetCompleteView::Create(packet);
     if (!complete_view.IsValid()) {
       log::error("Received on_read_clock_offset_complete with invalid packet");
@@ -551,7 +551,7 @@ public:
     });
   }
 
-  void on_mode_change(EventView packet) {
+  void on_mode_change(const EventView& packet) {
     ModeChangeView mode_change_view = ModeChangeView::Create(packet);
     if (!mode_change_view.IsValid()) {
       log::error("Received on_mode_change with invalid packet");
@@ -564,7 +564,7 @@ public:
     });
   }
 
-  void on_sniff_subrating(EventView packet) {
+  void on_sniff_subrating(const EventView& packet) {
     SniffSubratingEventView sniff_subrating_view = SniffSubratingEventView::Create(packet);
     if (!sniff_subrating_view.IsValid()) {
       log::error("Received on_sniff_subrating with invalid packet");
@@ -580,7 +580,7 @@ public:
     });
   }
 
-  void on_qos_setup_complete(EventView packet) {
+  void on_qos_setup_complete(const EventView& packet) {
     QosSetupCompleteView complete_view = QosSetupCompleteView::Create(packet);
     if (!complete_view.IsValid()) {
       log::error("Received on_qos_setup_complete with invalid packet");
@@ -603,7 +603,7 @@ public:
     });
   }
 
-  void on_flow_specification_complete(EventView packet) {
+  void on_flow_specification_complete(const EventView& packet) {
     FlowSpecificationCompleteView complete_view = FlowSpecificationCompleteView::Create(packet);
     if (!complete_view.IsValid()) {
       log::error("Received on_flow_specification_complete with invalid packet");
@@ -627,7 +627,7 @@ public:
     });
   }
 
-  void on_flush_occurred(EventView packet) {
+  void on_flush_occurred(const EventView& packet) {
     FlushOccurredView flush_occurred_view = FlushOccurredView::Create(packet);
     if (!flush_occurred_view.IsValid()) {
       log::error("Received on_flush_occurred with invalid packet");
@@ -639,7 +639,7 @@ public:
     });
   }
 
-  void on_enhanced_flush_complete(EventView packet) {
+  void on_enhanced_flush_complete(const EventView& packet) {
     auto flush_complete = EnhancedFlushCompleteView::Create(packet);
     if (!flush_complete.IsValid()) {
       log::error("Received an invalid packet");
@@ -659,7 +659,7 @@ public:
     });
   }
 
-  void on_read_remote_supported_features_complete(EventView packet) {
+  void on_read_remote_supported_features_complete(const EventView& packet) {
     auto view = ReadRemoteSupportedFeaturesCompleteView::Create(packet);
     log::assert_that(view.IsValid(), "Read remote supported features packet invalid");
     uint16_t handle = view.GetConnectionHandle();
@@ -675,7 +675,7 @@ public:
     });
   }
 
-  void on_read_remote_extended_features_complete(EventView packet) {
+  void on_read_remote_extended_features_complete(const EventView& packet) {
     auto view = ReadRemoteExtendedFeaturesCompleteView::Create(packet);
     log::assert_that(view.IsValid(), "Read remote extended features packet invalid");
     uint16_t handle = view.GetConnectionHandle();
@@ -693,7 +693,7 @@ public:
     });
   }
 
-  void on_role_change(EventView packet) {
+  void on_role_change(const EventView& packet) {
     RoleChangeView role_change_view = RoleChangeView::Create(packet);
     if (!role_change_view.IsValid()) {
       log::error("Received on_role_change with invalid packet");
@@ -719,13 +719,13 @@ public:
     }
   }
 
-  void on_link_supervision_timeout_changed(EventView packet) {
+  void on_link_supervision_timeout_changed(const EventView& packet) {
     auto view = LinkSupervisionTimeoutChangedView::Create(packet);
     log::assert_that(view.IsValid(), "Link supervision timeout changed packet invalid");
     log::info("UNIMPLEMENTED called");
   }
 
-  void on_accept_connection_status(Address address, CommandStatusView status) {
+  void on_accept_connection_status(Address address, const CommandStatusView& status) {
     auto accept_status = AcceptConnectionRequestStatusView::Create(status);
     log::assert_that(accept_status.IsValid(), "assert failed: accept_status.IsValid()");
     if (status.GetStatus() != ErrorCode::SUCCESS) {

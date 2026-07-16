@@ -110,4 +110,9 @@ object AbstractionLayer {
     const val BT_PAIRING_ALGORITHM_BREDR_LEGACY = 2
     const val BT_PAIRING_ALGORITHM_SSP = 3
     const val BT_PAIRING_ALGORITHM_SC = 4
+
+    const val BT_TAK_STATE_NONE = 0
+    const val BT_TAK_STATE_ENCRYPTING = 1
+    const val BT_TAK_STATE_WAITING = 2
+    const val BT_TAK_STATE_ENCRYPTED = 3
 }

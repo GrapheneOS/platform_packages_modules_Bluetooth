@@ -85,7 +85,7 @@ static std::chrono::milliseconds getHciTimeoutRestartMs() {
   return sRestartHciTimeoutMs;
 }
 
-static void fail_if_reset_complete_not_success(CommandCompleteView complete) {
+static void fail_if_reset_complete_not_success(const CommandCompleteView& complete) {
   auto reset_complete = ResetCompleteView::Create(complete);
   log::assert_that(reset_complete.IsValid(), "assert failed: reset_complete.IsValid()");
   log::assert_that(reset_complete.GetStatus() == ErrorCode::SUCCESS,
@@ -104,20 +104,20 @@ public:
   enum class WaitingFor { STATUS, COMPLETE, STATUS_OR_COMPLETE };
 
   CommandQueueEntry(unique_ptr<CommandBuilder> command_packet,
-                    ContextualOnceCallback<void(CommandCompleteView)> on_complete_function)
+                    ContextualOnceCallback<void(const CommandCompleteView&)> on_complete_function)
       : command(std::move(command_packet)),
         waiting_for_(WaitingFor::COMPLETE),
         on_complete(std::move(on_complete_function)) {}
 
   CommandQueueEntry(unique_ptr<CommandBuilder> command_packet,
-                    ContextualOnceCallback<void(CommandStatusView)> on_status_function)
+                    ContextualOnceCallback<void(const CommandStatusView&)> on_status_function)
       : command(std::move(command_packet)),
         waiting_for_(WaitingFor::STATUS),
         on_status(std::move(on_status_function)) {}
 
-  CommandQueueEntry(
-          unique_ptr<CommandBuilder> command_packet,
-          ContextualOnceCallback<void(CommandStatusOrCompleteView)> on_status_or_complete_function)
+  CommandQueueEntry(unique_ptr<CommandBuilder> command_packet,
+                    ContextualOnceCallback<void(const CommandStatusOrCompleteView&)>
+                            on_status_or_complete_function)
       : command(std::move(command_packet)),
         waiting_for_(WaitingFor::STATUS_OR_COMPLETE),
         on_status_or_complete(std::move(on_status_or_complete_function)) {}
@@ -126,27 +126,27 @@ public:
   unique_ptr<CommandView> command_view;
 
   WaitingFor waiting_for_;
-  ContextualOnceCallback<void(CommandStatusView)> on_status;
-  ContextualOnceCallback<void(CommandCompleteView)> on_complete;
-  ContextualOnceCallback<void(CommandStatusOrCompleteView)> on_status_or_complete;
+  ContextualOnceCallback<void(const CommandStatusView&)> on_status;
+  ContextualOnceCallback<void(const CommandCompleteView&)> on_complete;
+  ContextualOnceCallback<void(const CommandStatusOrCompleteView&)> on_status_or_complete;
 
   template <typename TView>
-  ContextualOnceCallback<void(TView)>* GetCallback() {
+  ContextualOnceCallback<void(const TView&)>* GetCallback() {
     return nullptr;
   }
 
   template <>
-  ContextualOnceCallback<void(CommandStatusView)>* GetCallback<CommandStatusView>() {
+  ContextualOnceCallback<void(const CommandStatusView&)>* GetCallback<CommandStatusView>() {
     return &on_status;
   }
 
   template <>
-  ContextualOnceCallback<void(CommandCompleteView)>* GetCallback<CommandCompleteView>() {
+  ContextualOnceCallback<void(const CommandCompleteView&)>* GetCallback<CommandCompleteView>() {
     return &on_complete;
   }
 
   template <>
-  ContextualOnceCallback<void(CommandStatusOrCompleteView)>*
+  ContextualOnceCallback<void(const CommandStatusOrCompleteView&)>*
   GetCallback<CommandStatusOrCompleteView>() {
     return &on_status_or_complete;
   }
@@ -192,7 +192,7 @@ struct HciLayer::impl {
     router_.SetClassicAclDataConsumer(classic_acl_data_consumer);
   }
 
-  void drop(EventView event) {
+  void drop(const EventView& event) {
     log::info("Dropping event {}", EventCodeText(event.GetEventCode()));
   }
 
@@ -222,12 +222,12 @@ struct HciLayer::impl {
 
   template <typename TResponse>
   void enqueue_command(unique_ptr<CommandBuilder> command,
-                       ContextualOnceCallback<void(TResponse)> on_response) {
+                       ContextualOnceCallback<void(const TResponse&)> on_response) {
     command_queue_.emplace_back(std::move(command), std::move(on_response));
     send_next_command();
   }
 
-  void on_command_status(EventView event) {
+  void on_command_status(const EventView& event) {
     CommandStatusView response_view = CommandStatusView::Create(event);
     log::assert_that(response_view.IsValid(), "assert failed: response_view.IsValid()");
     OpCode op_code = response_view.GetCommandOpCode();
@@ -239,12 +239,12 @@ struct HciLayer::impl {
     handle_command_response<CommandStatusView>(event, "status");
   }
 
-  void on_command_complete(EventView event) {
+  void on_command_complete(const EventView& event) {
     handle_command_response<CommandCompleteView>(event, "complete");
   }
 
   template <typename TResponse>
-  void handle_command_response(EventView event, std::string logging_id) {
+  void handle_command_response(const EventView& event, const std::string& logging_id) {
     TResponse response_view = TResponse::Create(event);
     log::assert_that(response_view.IsValid(), "assert failed: response_view.IsValid()");
     command_credits_ = response_view.GetNumHciCommandPackets();
@@ -364,7 +364,7 @@ struct HciLayer::impl {
     // to be either a Command Complete event or a Unknown HCI command (0x01) status. But some
     // non compliant controllers return command status with Command Disallowed (0x0d).
     enqueue_command(ControllerDebugInfoBuilder::Create(),
-                    handler_->BindOnce([](CommandStatusOrCompleteView) {}));
+                    handler_->BindOnce([](const CommandStatusOrCompleteView&) {}));
     // Don't time out for this one;
     if (hci_timeout_alarm_ != nullptr) {
       hci_timeout_alarm_->Cancel();
@@ -413,7 +413,7 @@ struct HciLayer::impl {
     }
   }
 
-  void register_event(EventCode event, ContextualCallback<void(EventView)> handler) {
+  void register_event(EventCode event, ContextualCallback<void(const EventView&)> handler) {
     log::assert_that(event != EventCode::LE_META_EVENT, "Can not register handler for {}",
                      EventCodeText(EventCode::LE_META_EVENT));
     // Allow GD Cert tests to register for CONNECTION_REQUEST
@@ -423,12 +423,13 @@ struct HciLayer::impl {
     }
     log::assert_that(event_handlers_.count(event) == 0, "Can not register a second handler for {}",
                      EventCodeText(event));
-    event_handlers_[event] = handler;
+    event_handlers_[event] = std::move(handler);
   }
 
   void unregister_event(EventCode event) { event_handlers_.erase(event); }
 
-  void register_le_event(SubeventCode event, ContextualCallback<void(LeMetaEventView)> handler) {
+  void register_le_event(SubeventCode event,
+                         const ContextualCallback<void(const LeMetaEventView&)>& handler) {
     log::assert_that(le_event_handlers_.count(event) == 0,
                      "Can not register a second handler for {}", SubeventCodeText(event));
     le_event_handlers_[event] = handler;
@@ -444,11 +445,11 @@ struct HciLayer::impl {
   }
 
   void register_development_event(DevelopmentSubeventCode event,
-                                  ContextualCallback<void(DevelopmentEventView)> handler) {
+                                  ContextualCallback<void(const DevelopmentEventView&)> handler) {
     log::assert_that(development_event_handlers_.count(event) == 0,
                      "Can not register a second handler for {}",
                      DevelopmentSubeventCodeText(event));
-    development_event_handlers_[event] = handler;
+    development_event_handlers_[event] = std::move(handler);
   }
 
   void unregister_development_event(DevelopmentSubeventCode event) {
@@ -462,10 +463,10 @@ struct HciLayer::impl {
   }
 
   void register_vs_event(VseSubeventCode event,
-                         ContextualCallback<void(VendorSpecificEventView)> handler) {
+                         ContextualCallback<void(const VendorSpecificEventView&)> handler) {
     log::assert_that(vs_event_handlers_.count(event) == 0,
                      "Can not register a second handler for {}", VseSubeventCodeText(event));
-    vs_event_handlers_[event] = handler;
+    vs_event_handlers_[event] = std::move(handler);
   }
 
   void unregister_vs_event(VseSubeventCode event) {
@@ -477,7 +478,7 @@ struct HciLayer::impl {
     vs_event_handlers_.erase(it);
   }
 
-  void register_vs_event_default(ContextualCallback<void(VendorSpecificEventView)> handler) {
+  void register_vs_event_default(ContextualCallback<void(const VendorSpecificEventView&)> handler) {
     vs_event_default_handler_ = std::move(handler);
   }
 
@@ -506,7 +507,7 @@ struct HciLayer::impl {
     }
   }
 
-  void on_hci_event(EventView event) {
+  void on_hci_event(const EventView& event) {
     log::assert_that(event.IsValid(), "assert failed: event.IsValid()");
     if (command_queue_.empty()) {
       auto event_code = event.GetEventCode();
@@ -577,7 +578,7 @@ struct HciLayer::impl {
     }
   }
 
-  void on_hardware_error(EventView event) {
+  void on_hardware_error(const EventView& event) {
     HardwareErrorView event_view = HardwareErrorView::Create(event);
     log::assert_that(event_view.IsValid(), "assert failed: event_view.IsValid()");
 #ifdef TARGET_FLOSS
@@ -592,7 +593,7 @@ struct HciLayer::impl {
 #endif
   }
 
-  void on_le_meta_event(EventView event) {
+  void on_le_meta_event(const EventView& event) {
     LeMetaEventView meta_event_view = LeMetaEventView::Create(event);
     log::assert_that(meta_event_view.IsValid(), "assert failed: meta_event_view.IsValid()");
     SubeventCode subevent_code = meta_event_view.GetSubeventCode();
@@ -603,7 +604,7 @@ struct HciLayer::impl {
     le_event_handlers_[subevent_code](meta_event_view);
   }
 
-  void on_development_event(EventView event) {
+  void on_development_event(const EventView& event) {
     DevelopmentEventView development_event_view = DevelopmentEventView::Create(event);
     log::assert_that(development_event_view.IsValid(),
                      "assert failed: development_event_view.IsValid()");
@@ -616,7 +617,7 @@ struct HciLayer::impl {
     development_event_handlers_[subevent_code](development_event_view);
   }
 
-  void on_vs_event(EventView event) {
+  void on_vs_event(const EventView& event) {
     VendorSpecificEventView vs_event_view = VendorSpecificEventView::Create(event);
     log::assert_that(vs_event_view.IsValid(), "assert failed: vs_event_view.IsValid()");
     VseSubeventCode subevent_code = vs_event_view.GetSubeventCode();
@@ -637,12 +638,13 @@ struct HciLayer::impl {
   // Command Handling
   std::list<CommandQueueEntry> command_queue_;
 
-  std::map<EventCode, ContextualCallback<void(EventView)>> event_handlers_;
-  std::map<SubeventCode, ContextualCallback<void(LeMetaEventView)>> le_event_handlers_;
-  std::map<DevelopmentSubeventCode, ContextualCallback<void(DevelopmentEventView)>>
+  std::map<EventCode, ContextualCallback<void(const EventView&)>> event_handlers_;
+  std::map<SubeventCode, ContextualCallback<void(const LeMetaEventView&)>> le_event_handlers_;
+  std::map<DevelopmentSubeventCode, ContextualCallback<void(const DevelopmentEventView&)>>
           development_event_handlers_;
-  std::map<VseSubeventCode, ContextualCallback<void(VendorSpecificEventView)>> vs_event_handlers_;
-  std::optional<ContextualCallback<void(VendorSpecificEventView)>> vs_event_default_handler_;
+  std::map<VseSubeventCode, ContextualCallback<void(const VendorSpecificEventView&)>>
+          vs_event_handlers_;
+  std::optional<ContextualCallback<void(const VendorSpecificEventView&)>> vs_event_default_handler_;
 
   OpCode waiting_command_{OpCode::NONE};
   uint8_t command_credits_{1};  // Send reset first
@@ -764,34 +766,36 @@ common::BidiQueueEnd<IsoBuilder, IsoView>* HciLayer::GetIsoQueueEnd() {
   return impl_->iso_queue_.GetUpEnd();
 }
 
-void HciLayer::EnqueueCommand(unique_ptr<CommandBuilder> command,
-                              ContextualOnceCallback<void(CommandCompleteView)> on_complete) {
+void HciLayer::EnqueueCommand(
+        unique_ptr<CommandBuilder> command,
+        ContextualOnceCallback<void(const CommandCompleteView&)> on_complete) {
   std::unique_lock<std::recursive_mutex> lock(life_cycle_guard);
   if (life_cycle_stopped) {
     return;
   }
-  impl_->handler_->CallOn(impl_, &impl::enqueue_command<CommandCompleteView>, std::move(command),
-                          std::move(on_complete));
+  impl_->handler_->CallOn(impl_, &impl::enqueue_command<const CommandCompleteView&>,
+                          std::move(command), std::move(on_complete));
 }
 
 void HciLayer::EnqueueCommand(unique_ptr<CommandBuilder> command,
-                              ContextualOnceCallback<void(CommandStatusView)> on_status) {
+                              ContextualOnceCallback<void(const CommandStatusView&)> on_status) {
   std::unique_lock<std::recursive_mutex> lock(life_cycle_guard);
   if (life_cycle_stopped) {
     return;
   }
-  impl_->handler_->CallOn(impl_, &impl::enqueue_command<CommandStatusView>, std::move(command),
-                          std::move(on_status));
+  impl_->handler_->CallOn(impl_, &impl::enqueue_command<const CommandStatusView&>,
+                          std::move(command), std::move(on_status));
 }
 
 void HciLayer::EnqueueCommand(
         unique_ptr<CommandBuilder> command,
-        ContextualOnceCallback<void(CommandStatusOrCompleteView)> on_status_or_complete) {
-  impl_->handler_->CallOn(impl_, &impl::enqueue_command<CommandStatusOrCompleteView>,
+        ContextualOnceCallback<void(const CommandStatusOrCompleteView&)> on_status_or_complete) {
+  impl_->handler_->CallOn(impl_, &impl::enqueue_command<const CommandStatusOrCompleteView&>,
                           std::move(command), std::move(on_status_or_complete));
 }
 
-void HciLayer::RegisterEventHandler(EventCode event, ContextualCallback<void(EventView)> handler) {
+void HciLayer::RegisterEventHandler(EventCode event,
+                                    ContextualCallback<void(const EventView&)> handler) {
   std::unique_lock<std::recursive_mutex> lock(life_cycle_guard);
   if (life_cycle_stopped) {
     return;
@@ -808,7 +812,7 @@ void HciLayer::UnregisterEventHandler(EventCode event) {
 }
 
 void HciLayer::RegisterLeEventHandler(SubeventCode event,
-                                      ContextualCallback<void(LeMetaEventView)> handler) {
+                                      ContextualCallback<void(const LeMetaEventView&)> handler) {
   std::unique_lock<std::recursive_mutex> lock(life_cycle_guard);
   if (life_cycle_stopped) {
     return;
@@ -825,7 +829,8 @@ void HciLayer::UnregisterLeEventHandler(SubeventCode event) {
 }
 
 void HciLayer::RegisterDevelopmentEventHandler(
-        DevelopmentSubeventCode event, ContextualCallback<void(DevelopmentEventView)> handler) {
+        DevelopmentSubeventCode event,
+        ContextualCallback<void(const DevelopmentEventView&)> handler) {
   std::unique_lock<std::recursive_mutex> lock(life_cycle_guard);
   if (life_cycle_stopped) {
     return;
@@ -842,7 +847,7 @@ void HciLayer::UnregisterDevelopmentEventHandler(DevelopmentSubeventCode event) 
 }
 
 void HciLayer::RegisterVendorSpecificEventHandler(
-        VseSubeventCode event, ContextualCallback<void(VendorSpecificEventView)> handler) {
+        VseSubeventCode event, ContextualCallback<void(const VendorSpecificEventView&)> handler) {
   std::unique_lock<std::recursive_mutex> lock(life_cycle_guard);
   if (life_cycle_stopped) {
     return;
@@ -859,7 +864,7 @@ void HciLayer::UnregisterVendorSpecificEventHandler(VseSubeventCode event) {
 }
 
 void HciLayer::RegisterDefaultVendorSpecificEventHandler(
-        ContextualCallback<void(VendorSpecificEventView)> handler) {
+        ContextualCallback<void(const VendorSpecificEventView&)> handler) {
   impl_->handler_->CallOn(impl_, &impl::register_vs_event_default, handler);
 }
 
@@ -880,7 +885,7 @@ void HciLayer::RegisterVendorSpecificAclHandler(
         ContextualCallback<void(uint16_t, std::vector<uint8_t>)> handler) {
   impl_->handler_->Post(common::BindOnce(
           [](impl* p_impl, ContextualCallback<void(uint16_t, std::vector<uint8_t>)> handler) {
-            p_impl->vendor_specific_acl_handler_ = handler;
+            p_impl->vendor_specific_acl_handler_ = std::move(handler);
           },
           impl_, handler));
 }
@@ -890,7 +895,7 @@ void HciLayer::UnregisterVendorSpecificAclHandler() {
           common::BindOnce([](impl* p_impl) { p_impl->vendor_specific_acl_handler_ = {}; }, impl_));
 }
 
-void HciLayer::on_disconnection_complete(EventView event_view) {
+void HciLayer::on_disconnection_complete(const EventView& event_view) {
   auto disconnection_view = DisconnectionCompleteView::Create(event_view);
   if (!disconnection_view.IsValid()) {
     log::info("Dropping invalid disconnection packet");
@@ -902,7 +907,7 @@ void HciLayer::on_disconnection_complete(EventView event_view) {
   Disconnect(handle, reason);
 }
 
-void HciLayer::on_connection_request(EventView event_view) {
+void HciLayer::on_connection_request(const EventView& event_view) {
   auto view = ConnectionRequestView::Create(event_view);
   if (!view.IsValid()) {
     log::info("Dropping invalid connection request packet");
@@ -943,7 +948,7 @@ void HciLayer::RegisterForDisconnects(ContextualCallback<void(uint16_t, ErrorCod
   disconnect_handlers_.push_back(on_disconnect);
 }
 
-void HciLayer::on_read_remote_version_complete(EventView event_view) {
+void HciLayer::on_read_remote_version_complete(const EventView& event_view) {
   auto view = ReadRemoteVersionInformationCompleteView::Create(event_view);
   log::assert_that(view.IsValid(), "Read remote version information packet invalid");
   ReadRemoteVersion(view.GetStatus(), view.GetConnectionHandle(), view.GetVersion(),
@@ -959,7 +964,7 @@ void HciLayer::ReadRemoteVersion(hci::ErrorCode hci_status, uint16_t handle, uin
 }
 
 AclConnectionInterface* HciLayer::GetAclConnectionInterface(
-        ContextualCallback<void(EventView)> event_handler,
+        ContextualCallback<void(const EventView&)> event_handler,
         ContextualCallback<void(uint16_t, ErrorCode)> on_disconnect,
         ContextualCallback<void(Address, ClassOfDevice)> on_connection_request,
         ContextualCallback<void(hci::ErrorCode hci_status, uint16_t, uint8_t version,
@@ -969,7 +974,7 @@ AclConnectionInterface* HciLayer::GetAclConnectionInterface(
     os::AssertingTimedGuard lock(callback_handlers_guard_);
     disconnect_handlers_.push_back(on_disconnect);
     read_remote_version_handlers_.push_back(on_read_remote_version);
-    on_acl_connection_request_ = on_connection_request;
+    on_acl_connection_request_ = std::move(on_connection_request);
   }
   for (const auto event : AclConnectionEvents) {
     RegisterEventHandler(event, event_handler);
@@ -989,7 +994,7 @@ void HciLayer::PutAclConnectionInterface() {
 }
 
 LeAclConnectionInterface* HciLayer::GetLeAclConnectionInterface(
-        ContextualCallback<void(LeMetaEventView)> event_handler,
+        ContextualCallback<void(const LeMetaEventView&)> event_handler,
         ContextualCallback<void(uint16_t, ErrorCode)> on_disconnect,
         ContextualCallback<void(hci::ErrorCode hci_status, uint16_t, uint8_t version,
                                 uint16_t manufacturer_name, uint16_t sub_version)>
@@ -1024,7 +1029,7 @@ void HciLayer::RegisterForScoConnectionRequests(
 }
 
 SecurityInterface* HciLayer::GetSecurityInterface(
-        ContextualCallback<void(EventView)> event_handler) {
+        ContextualCallback<void(const EventView&)> event_handler) {
   for (const auto event : SecurityEvents) {
     RegisterEventHandler(event, event_handler);
   }
@@ -1032,7 +1037,7 @@ SecurityInterface* HciLayer::GetSecurityInterface(
 }
 
 LeSecurityInterface* HciLayer::GetLeSecurityInterface(
-        ContextualCallback<void(LeMetaEventView)> event_handler) {
+        ContextualCallback<void(const LeMetaEventView&)> event_handler) {
   for (const auto subevent : LeSecurityEvents) {
     RegisterLeEventHandler(subevent, event_handler);
   }
@@ -1040,7 +1045,7 @@ LeSecurityInterface* HciLayer::GetLeSecurityInterface(
 }
 
 LeAdvertisingInterface* HciLayer::GetLeAdvertisingInterface(
-        ContextualCallback<void(LeMetaEventView)> event_handler) {
+        ContextualCallback<void(const LeMetaEventView&)> event_handler) {
   for (const auto subevent : LeAdvertisingEvents) {
     RegisterLeEventHandler(subevent, event_handler);
   }
@@ -1054,7 +1059,7 @@ void HciLayer::ReleaseLeAdvertisingInterface() {
 }
 
 LeScanningInterface* HciLayer::GetLeScanningInterface(
-        ContextualCallback<void(LeMetaEventView)> event_handler) {
+        ContextualCallback<void(const LeMetaEventView&)> event_handler) {
   for (const auto subevent : LeScanningEvents) {
     RegisterLeEventHandler(subevent, event_handler);
   }
@@ -1068,7 +1073,7 @@ void HciLayer::ReleaseLeScanningInterface() {
 }
 
 LeIsoInterface* HciLayer::GetLeIsoInterface(
-        ContextualCallback<void(LeMetaEventView)> event_handler) {
+        ContextualCallback<void(const LeMetaEventView&)> event_handler) {
   for (const auto subevent : LeIsoEvents) {
     RegisterLeEventHandler(subevent, event_handler);
   }
@@ -1076,7 +1081,7 @@ LeIsoInterface* HciLayer::GetLeIsoInterface(
 }
 
 DistanceMeasurementInterface* HciLayer::GetDistanceMeasurementInterface(
-        ContextualCallback<void(LeMetaEventView)> event_handler) {
+        ContextualCallback<void(const LeMetaEventView&)> event_handler) {
   for (const auto subevent : DistanceMeasurementEvents) {
     RegisterLeEventHandler(subevent, event_handler);
   }
@@ -1090,7 +1095,7 @@ void HciLayer::ReleaseDistanceMeasurementInterface() {
 }
 
 std::unique_ptr<InquiryInterface> HciLayer::GetInquiryInterface(
-        ContextualCallback<void(EventView)> event_handler) {
+        ContextualCallback<void(const EventView&)> event_handler) {
   for (const auto event : InquiryEvents) {
     RegisterEventHandler(event, event_handler);
   }
