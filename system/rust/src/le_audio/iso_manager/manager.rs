@@ -258,6 +258,8 @@ pub(super) struct CigInner {
     pub cis_connections: Mutex<Vec<CisImpl>>,
     /// Whether the group has been terminated.
     pub terminated: AtomicBool,
+    /// Controller allocated CIS connection handles.
+    pub cis_conn_handles: Mutex<Vec<IsoConnectionHandle>>,
 }
 
 impl Drop for CigInner {
@@ -532,6 +534,10 @@ impl Cig for CigImpl {
         cis_list
     }
 
+    fn cis_handles(&self) -> Vec<IsoConnectionHandle> {
+        self.0.cis_conn_handles.lock().unwrap().clone()
+    }
+
     fn get_cis_connection(&self, cis_conn_handle: IsoConnectionHandle) -> Option<Self::Cis> {
         self.0
             .cis_connections
@@ -548,7 +554,9 @@ impl Cig for CigImpl {
         }
         let manager = self.0.manager.upgrade().ok_or(IsoManagerError::Disconnected)?;
         log::info!("reconfigure: cig_id: {}", self.0.cig_id);
-        let _event = manager.reconfigure_cig_internal(self.0.cig_id, params).await?;
+        let event = manager.reconfigure_cig_internal(self.0.cig_id, params).await?;
+        *self.0.cis_conn_handles.lock().unwrap() = event.cis_conn_handles;
+        self.0.cis_connections.lock().unwrap().clear();
         Ok(())
     }
 
@@ -1384,6 +1392,7 @@ impl IsoManager for Arc<IsoManagerImpl> {
             manager: Arc::downgrade(self),
             cis_connections: Mutex::new(Vec::new()),
             terminated: AtomicBool::new(false),
+            cis_conn_handles: Mutex::new(event.cis_conn_handles),
         });
         self.iso_registry
             .lock()
@@ -1501,8 +1510,8 @@ mod test {
     use tokio::task;
 
     use crate::le_audio::iso_manager::traits::{
-        AclConnectionHandle, AdvertisingHandle, BigCreateSyncParameters, CigParameters, CodecId,
-        CreateBigParameters, CreateCisParameters, DataPathDirection, DataPathId,
+        AclConnectionHandle, AdvertisingHandle, CisConfiguration, CisId, CodecId,
+        DataPathDirection, DataPathId,
     };
     use crate::le_audio::periodic_advertising_sync::traits::SyncHandle;
     use crate::le_audio::types::BroadcastCode;
@@ -1812,6 +1821,7 @@ mod test {
             manager: Arc::downgrade(&manager),
             cis_connections: Mutex::new(vec![cis.clone()]),
             terminated: AtomicBool::new(false),
+            cis_conn_handles: Mutex::new(Vec::new()),
         }));
 
         expect_that!(
@@ -1830,6 +1840,7 @@ mod test {
             manager: Arc::downgrade(&IsoManagerImpl::new()),
             cis_connections: Mutex::new(vec![]),
             terminated: AtomicBool::new(true),
+            cis_conn_handles: Mutex::new(Vec::new()),
         }));
         let params = CigParameters {
             sdu_interval_c_to_p: 0,
@@ -1857,6 +1868,7 @@ mod test {
                 manager: Arc::downgrade(&manager),
                 cis_connections: Mutex::new(vec![]),
                 terminated: AtomicBool::new(false),
+                cis_conn_handles: Mutex::new(Vec::new()),
             }));
         }
 
@@ -1883,6 +1895,7 @@ mod test {
             manager: Arc::downgrade(&manager),
             cis_connections: Mutex::new(vec![]),
             terminated: AtomicBool::new(false),
+            cis_conn_handles: Mutex::new(Vec::new()),
         }));
 
         let manager_clone = manager.clone();
@@ -1927,6 +1940,7 @@ mod test {
                 manager: Arc::downgrade(&manager),
                 cis_connections: Mutex::new(vec![]),
                 terminated: AtomicBool::new(true),
+                cis_conn_handles: Mutex::new(Vec::new()),
             }));
         }
 
@@ -2733,5 +2747,159 @@ mod test {
         // 4. Calling terminate should now return Disconnected immediately.
         let result = big_sync.terminate().await;
         expect_that!(result, err(eq(&IsoManagerError::Disconnected)));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn test_create_cig_success() {
+        // Verify that create_cig successfully allocates CIG and stores CIS handles.
+        let manager = IsoManagerImpl::new();
+        let cig_id = CigId::from_masked(0);
+        let expected_handles =
+            vec![IsoConnectionHandle::from_masked(0x10), IsoConnectionHandle::from_masked(0x11)];
+
+        let manager_clone = manager.clone();
+        let handle = tokio::spawn(async move {
+            manager_clone
+                .create_cig(CigParameters {
+                    sdu_interval_c_to_p: 10000,
+                    sdu_interval_p_to_c: 10000,
+                    worse_cast_sca: 0,
+                    packing: false,
+                    framing: false,
+                    max_transport_latency_c_to_p: 10,
+                    max_transport_latency_p_to_c: 10,
+                    cis_configurations: vec![
+                        CisConfiguration {
+                            cis_id: CisId::from_masked(0),
+                            max_sdu_c_to_p: 100,
+                            max_sdu_p_to_c: 100,
+                            phy_c_to_p: 2,
+                            phy_p_to_c: 2,
+                            rtn_c_to_p: 2,
+                            rtn_p_to_c: 2,
+                        },
+                        CisConfiguration {
+                            cis_id: CisId::from_masked(1),
+                            max_sdu_c_to_p: 100,
+                            max_sdu_p_to_c: 100,
+                            phy_c_to_p: 2,
+                            phy_p_to_c: 2,
+                            rtn_c_to_p: 2,
+                            rtn_p_to_c: 2,
+                        },
+                    ],
+                })
+                .await
+        });
+
+        // Wait for the pending request to be registered.
+        let pending_registered = wait_for_condition(|| {
+            manager.iso_registry.lock().unwrap().pending_requests.create_cig.contains_key(&cig_id)
+        })
+        .await;
+        expect_that!(pending_registered, is_true());
+
+        // Fulfill the pending request.
+        {
+            let mut registry = manager.iso_registry.lock().unwrap();
+            let sender = registry.pending_requests.create_cig.remove(&cig_id);
+            expect_that!(&sender, some(anything()));
+            if let Some(sender) = sender {
+                let _ = sender.send(Ok(CreateCigCmplEvent {
+                    cig_id,
+                    cis_conn_handles: expected_handles.clone(),
+                }));
+            }
+        }
+
+        let result = handle.await;
+        expect_that!(&result, ok(anything()));
+        let Ok(result) = result else {
+            return;
+        };
+        expect_that!(&result, ok(anything()));
+        let Ok(cig) = result else {
+            return;
+        };
+
+        expect_that!(cig.cig_id(), eq(cig_id));
+        expect_that!(cig.cis_handles(), eq(&expected_handles));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn test_reconfigure_cig_success() {
+        // Verify that reconfigure_cig successfully updates handles and clears stale connections.
+        let manager = IsoManagerImpl::new();
+        let cig_id = TEST_CIG_ID;
+        let old_handles = vec![IsoConnectionHandle::from_masked(10)];
+        let new_handles = vec![IsoConnectionHandle::from_masked(20)];
+
+        // Create dummy CisImpl
+        let (disconnected_sender, _) = broadcast::channel(1);
+        let cis_inner = Arc::new(CisInner {
+            conn_handle: old_handles[0],
+            manager: Arc::downgrade(&manager),
+            terminated: AtomicBool::new(false),
+            disconnected_sender,
+            disconnect_reason: Mutex::new(None),
+        });
+        let cis = CisImpl(cis_inner);
+
+        let cig = CigImpl(Arc::new(CigInner {
+            cig_id,
+            manager: Arc::downgrade(&manager),
+            cis_connections: Mutex::new(vec![cis]),
+            terminated: AtomicBool::new(false),
+            cis_conn_handles: Mutex::new(old_handles.clone()),
+        }));
+
+        expect_that!(cig.cis_handles(), eq(&old_handles));
+        expect_that!(cig.cis_connections().len(), eq(1));
+
+        let cig_clone = cig.clone();
+        let handle = tokio::spawn(async move {
+            cig_clone
+                .reconfigure(CigParameters {
+                    sdu_interval_c_to_p: 20000,
+                    sdu_interval_p_to_c: 20000,
+                    worse_cast_sca: 0,
+                    packing: false,
+                    framing: false,
+                    max_transport_latency_c_to_p: 20,
+                    max_transport_latency_p_to_c: 20,
+                    cis_configurations: vec![],
+                })
+                .await
+        });
+
+        // Wait for the pending request to be registered.
+        let pending_registered = wait_for_condition(|| {
+            manager.iso_registry.lock().unwrap().pending_requests.create_cig.contains_key(&cig_id)
+        })
+        .await;
+        expect_that!(pending_registered, is_true());
+
+        // Fulfill the pending request.
+        {
+            let mut registry = manager.iso_registry.lock().unwrap();
+            let sender = registry.pending_requests.create_cig.remove(&cig_id);
+            expect_that!(&sender, some(anything()));
+            if let Some(sender) = sender {
+                let _ = sender
+                    .send(Ok(CreateCigCmplEvent { cig_id, cis_conn_handles: new_handles.clone() }));
+            }
+        }
+
+        let result = handle.await;
+        expect_that!(&result, ok(anything()));
+        let Ok(result) = result else {
+            return;
+        };
+        expect_that!(&result, ok(anything()));
+
+        expect_that!(cig.cis_handles(), eq(&new_handles));
+        expect_that!(cig.cis_connections().is_empty(), is_true());
     }
 }

@@ -388,6 +388,9 @@ pub trait Cig: Clone + fmt::Debug {
     /// Returns the CIS connections in this CIG.
     fn cis_connections(&self) -> Vec<Self::Cis>;
 
+    /// Returns the CIS connection handles allocated for this CIG.
+    fn cis_handles(&self) -> Vec<IsoConnectionHandle>;
+
     /// Returns a specific CIS connection from this group.
     fn get_cis_connection(&self, cis_conn_handle: IsoConnectionHandle) -> Option<Self::Cis>;
 
@@ -521,6 +524,7 @@ mockall::mock! {
 
         fn cig_id(&self) -> CigId;
         fn cis_connections(&self) -> Vec<MockCis>;
+        fn cis_handles(&self) -> Vec<IsoConnectionHandle>;
         fn get_cis_connection(&self, cis_conn_handle: IsoConnectionHandle) -> Option<MockCis>;
         fn reconfigure(
             &self,
