@@ -39,6 +39,7 @@ static bool get_pts_connect_eatt_before_encryption(void) { return false; }
 static bool get_pts_unencrypt_broadcast(void) { return false; }
 static bool get_pts_eatt_peripheral_collision_support(void) { return false; }
 static bool get_pts_use_eatt_for_all_services(void) { return false; }
+static bool get_pts_gatt_use_db_out_of_sync_instead_of_service_changed(void) { return false; }
 static bool get_pts_force_le_audio_multiple_contexts_metadata(void) { return false; }
 static bool get_pts_l2cap_ecoc_upper_tester(void) { return false; }
 static int get_pts_l2cap_ecoc_min_key_size(void) { return -1; }
@@ -66,6 +67,8 @@ stack_config_t mock_stack_config{
         .get_pts_unencrypt_broadcast = get_pts_unencrypt_broadcast,
         .get_pts_eatt_peripheral_collision_support = get_pts_eatt_peripheral_collision_support,
         .get_pts_use_eatt_for_all_services = get_pts_use_eatt_for_all_services,
+        .get_pts_gatt_use_db_out_of_sync_instead_of_service_changed =
+                get_pts_gatt_use_db_out_of_sync_instead_of_service_changed,
         .get_pts_force_le_audio_multiple_contexts_metadata =
                 get_pts_force_le_audio_multiple_contexts_metadata,
         .get_pts_l2cap_ecoc_upper_tester = get_pts_l2cap_ecoc_upper_tester,

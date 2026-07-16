@@ -39,6 +39,7 @@
 #include "gd/os/rand.h"
 #include "hardware/bt_gatt_types.h"
 #include "hci/controller.h"
+#include "internal_include/stack_config.h"
 #include "main/shim/entry.h"
 #include "osi/include/allocator.h"
 #include "stack/include/bt_hdr.h"
@@ -570,12 +571,25 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
     }
   }
 
-  // If receive DATABASE_OUT_OF_SYNC error code, bta_gattc should start service
-  // discovery immediately
   if (op_cmpl.status == GATT_DATABASE_OUT_OF_SYNC) {
-    log::info("DATABASE_OUT_OF_SYNC, re-discover service");
-    p_clcb->p_srcb->auto_update = BTA_GATTC_REQ_WAITING;
-    bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
+    // Mark all clients as in BTA_GATTC_DISCOVER_ST state to not send any new requests. Service
+    // discovery will be scheduled when "service changed" indication is received.
+    for (auto& loop_clcb : bta_gattc_cb.clcb_set) {
+      if (!loop_clcb->in_use || loop_clcb->p_srcb != p_clcb->p_srcb) {
+        continue;
+      }
+
+      loop_clcb->state = BTA_GATTC_DISCOVER_ST;
+    }
+
+    if (stack_config_get_interface()->get_pts_gatt_use_db_out_of_sync_instead_of_service_changed()) {
+      // TODO: As per BT spec 6.3 Vol 3, Part G 2.5.2.1 we should wait until there is no outstanding
+      // request on any bearer, and only then trigger service discovery
+      log::info("DATABASE_OUT_OF_SYNC, re-discover service");
+      p_clcb->p_srcb->auto_update = BTA_GATTC_REQ_WAITING;
+      bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
+    }
+
     return;
   }
 

@@ -33,6 +33,7 @@
 #include "bta/include/bta_dm_ci.h"  // bta_dm_ci_rmt_oob
 #include "btif/include/btif_dm.h"
 #include "internal_include/bt_target.h"
+#include "internal_include/stack_config.h"
 #include "stack/btm/btm_sec.h"
 #include "stack/btm/btm_sec_utils.h"
 #include "stack/include/bt_dev_class.h"
@@ -820,7 +821,9 @@ static tBTM_STATUS bta_dm_ble_smp_cback(tBTM_LE_EVT event, const RawAddress& bda
         }
       } else {
         sec_event.auth_cmpl.success = true;
-        if (!com_android_bluetooth_flags_gatt_service_changed_subscription() &&
+        if (!stack_config_get_interface()
+                     ->get_pts_gatt_use_db_out_of_sync_instead_of_service_changed() &&
+            !com_android_bluetooth_flags_gatt_service_changed_subscription() &&
             !p_data->complt.smp_over_br) {
           GATT_LE_ConfigServiceChangeCCC(bda, true);
         }

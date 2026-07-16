@@ -40,6 +40,7 @@
 #include "device/include/interop.h"
 #include "gd/os/rand.h"
 #include "internal_include/bt_target.h"
+#include "internal_include/stack_config.h"
 #include "osi/include/allocator.h"
 #include "stack/btm/btm_sec.h"
 #include "stack/include/bt_types.h"
@@ -101,7 +102,8 @@ static void bta_gattc_display_explore_record(const DatabaseBuilder& database) {
 /** Start primary service discovery */
 static tGATT_STATUS bta_gattc_discover_pri_service(tBTA_GATTC_SERV* p_srcb,
                                                    tGATT_DISC_TYPE disc_type) {
-  if (com_android_bluetooth_flags_gatt_service_changed_subscription() &&
+  if (!stack_config_get_interface()->get_pts_gatt_use_db_out_of_sync_instead_of_service_changed() &&
+      com_android_bluetooth_flags_gatt_service_changed_subscription() &&
       p_srcb->discovery_transport == BT_TRANSPORT_LE) {
     // Subscribing to service changed indication before discovering services, so that we can
     // restart service discovery if remote database changes during database discovery.
