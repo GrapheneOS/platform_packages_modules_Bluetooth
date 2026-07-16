@@ -485,6 +485,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
 
       if (!p_rcb->api.pL2CA_CreditBasedConnectInd_Cb) {
         log::warn("L2CAP - rcvd conn req for outgoing-only connection PSM: {}", con_info.psm);
+        p_lcb->pending_ecoc_conn_cnt = 0;
         l2cu_reject_credit_based_conn_req(p_lcb, id, num_of_channels,
                                           tL2CAP_LE_RESULT_CODE::NO_PSM);
         return;
@@ -493,6 +494,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       /* validate the parameters */
       if (!validate_l2cap_params(mtu, mps)) {
         log::error("reject conn request");
+        p_lcb->pending_ecoc_conn_cnt = 0;
         l2cu_reject_credit_based_conn_req(p_lcb, id, num_of_channels,
                                           tL2CAP_LE_RESULT_CODE::INVALID_PARAMETERS);
         return;
@@ -544,6 +546,8 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
 
       if (!lead_cid_set) {
         log::error("L2CAP - unable to allocate CCB");
+        p_lcb->pending_ecoc_conn_cnt = 0;
+        std::fill_n(p_lcb->pending_ecoc_connection_cids, L2CAP_CREDIT_BASED_MAX_CIDS, 0);
         l2cu_reject_credit_based_conn_req(p_lcb, id, num_of_channels,
                                           p_lcb->pending_l2cap_le_result);
         return;

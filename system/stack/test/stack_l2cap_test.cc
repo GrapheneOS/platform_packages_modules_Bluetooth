@@ -893,3 +893,51 @@ TEST_F(StackL2capTest, L2CA_GetLocalLECocConfig) {
   // Clean up
   l2cu_release_ccb(p_ccb);
 }
+
+TEST_F(StackL2capTest, l2cble_incoming_credit_based_conn_req_invalid_params_does_not_leak) {
+  // Initialize BLE buffers to avoid infinite loop in stack allocation/checks
+  l2c_link_process_ble_num_bufs(1);
+
+  EXPECT_CALL(mock_stack_acl_, acl_send_data_packet_ble(_, _))
+      .WillRepeatedly([](const RawAddress&, BT_HDR* p_buf) { osi_free(p_buf); });
+
+  RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_LE);
+  ASSERT_NE(p_lcb, nullptr);
+  p_lcb->link_state = LST_CONNECTED;
+  p_lcb->in_use = true;
+
+  uint16_t le_psm = 0x0099;
+  tL2CAP_APPL_INFO cb_info = {
+      .pL2CA_ConnectInd_Cb = [](const RawAddress&, uint16_t, uint16_t, uint8_t) {},
+      .pL2CA_DisconnectInd_Cb = [](uint16_t, bool) {},
+      .pL2CA_DataInd_Cb = [](uint16_t, BT_HDR*) {},
+      .pL2CA_CreditBasedConnectInd_Cb = [](const RawAddress&, std::vector<uint16_t>&, uint16_t,
+                                           uint16_t, uint8_t) {},
+  };
+  ASSERT_EQ(L2CA_RegisterLECoc(le_psm, cb_info, BTM_SEC_NONE, {}), le_psm);
+
+  // Payload: PSM=0x0099, MTU=0, MPS=0 (invalid params!), Credits=10, 2 remote CIDs: 0x0040, 0x0041
+  uint8_t packet[] = {
+      L2CAP_CMD_CREDIT_BASED_CONN_REQ, // cmd_code (1 byte)
+      0x01,                             // id (1 byte)
+      0x0c, 0x00,                      // cmd_len = 12 (2 bytes)
+      0x99, 0x00,                      // con_info.psm = 0x0099 (2 bytes)
+      0x00, 0x00,                      // mtu = 0 (2 - invalid!)
+      0x00, 0x00,                      // mps = 0 (2 - invalid!)
+      0x0a, 0x00,                      // initial_credits = 10 (2 bytes)
+      0x40, 0x00,                      // remote CID 1 = 0x0040 (2 bytes)
+      0x41, 0x00                       // remote CID 2 = 0x0041 (2 bytes)
+  };
+
+  l2cble_process_sig_cmd(p_lcb, packet, sizeof(packet));
+
+  // Verify that pending_ecoc_conn_cnt is set to 0 (no leak)
+  ASSERT_EQ(0, p_lcb->pending_ecoc_conn_cnt);
+
+  // Clean up
+  L2CA_DeregisterLECoc(le_psm);
+  l2cu_release_lcb(p_lcb);
+}
+
+
