@@ -19,13 +19,12 @@
 #include "bta/gatt/bta_gattc_int.h"
 
 tBTA_GATTC_CLCB* bta_gattc_find_clcb_by_conn_id(tCONN_ID /*conn_id*/) { return nullptr; }
-void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* /*p_clcb*/, tBTA_GATTC_DATA /*data*/) {}
+void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* /*p_clcb*/, tGATTC_OPTYPE /*op*/, tGATT_STATUS /*status*/,
+                       tGATT_CL_COMPLETE* /*p_data*/) {}
 void bta_gattc_reset_discover_st(tBTA_GATTC_SERV* /*p_srcb*/, tGATT_STATUS /*status*/) {}
 tBTA_GATTC_SERV* bta_gattc_find_scb_by_cid(tCONN_ID /*conn_id*/) { return nullptr; }
 void bta_gattc_sm_execute(tBTA_GATTC_CLCB* /*p_clcb*/, tBTA_GATTC_DATA /*data*/) {}
 tBTA_GATTC_SERV* bta_gattc_find_srcb(const RawAddress& /*bda*/) { return nullptr; }
-void bta_gattc_cmpl_sendmsg(tCONN_ID /*conn_id*/, tGATTC_OPTYPE /*op*/, tGATT_STATUS /*status*/,
-                            tGATT_CL_COMPLETE* /*p_data*/) {}
 void bta_gattc_server_disconnected(tBTA_GATTC_SERV* /*p_srcb*/) {}
 tBTA_GATTC_CLCB* bta_gattc_find_int_disconn_clcb(tCONN_ID /*conn_id*/,
                                                  const tBTA_GATTC_DATA& /*msg*/) {

@@ -249,12 +249,12 @@ void bta_gattc_cfg_mtu(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   switch (result) {
     case MTU_EXCHANGE_DEVICE_DISCONNECTED:
       log::info("Device {} disconnected", p_clcb->bda);
-      bta_gattc_cmpl_sendmsg(p_clcb->bta_conn_id, GATTC_OPTYPE_CONFIG, GATT_NO_RESOURCES, NULL);
+      bta_gattc_op_cmpl(p_clcb, GATTC_OPTYPE_CONFIG, GATT_NO_RESOURCES, nullptr);
       bta_gattc_continue(p_clcb);
       return;
     case MTU_EXCHANGE_NOT_ALLOWED:
       log::info("Not allowed for BR/EDR devices {}", p_clcb->bda);
-      bta_gattc_cmpl_sendmsg(p_clcb->bta_conn_id, GATTC_OPTYPE_CONFIG, GATT_ERR_UNLIKELY, NULL);
+      bta_gattc_op_cmpl(p_clcb, GATTC_OPTYPE_CONFIG, GATT_ERR_UNLIKELY, nullptr);
       bta_gattc_continue(p_clcb);
       return;
     case MTU_EXCHANGE_ALREADY_DONE:
@@ -290,7 +290,7 @@ void bta_gattc_cfg_mtu(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
     /* Dequeue the data, if it was enqueued */
     p_clcb->p_q_cmd.reset();
 
-    bta_gattc_cmpl_sendmsg(p_clcb->bta_conn_id, GATTC_OPTYPE_CONFIG, status, NULL);
+    bta_gattc_op_cmpl(p_clcb, GATTC_OPTYPE_CONFIG, status, nullptr);
     bta_gattc_continue(p_clcb);
   }
 }
@@ -308,7 +308,7 @@ void bta_gattc_read(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
     /* Dequeue the data, if it was enqueued */
     p_clcb->p_q_cmd.reset();
 
-    bta_gattc_cmpl_sendmsg(p_clcb->bta_conn_id, GATTC_OPTYPE_READ, status, NULL);
+    bta_gattc_op_cmpl(p_clcb, GATTC_OPTYPE_READ, status, nullptr);
     bta_gattc_continue(p_clcb);
   }
 }
@@ -346,7 +346,7 @@ void bta_gattc_write(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
     /* Dequeue the data, if it was enqueued */
     p_clcb->p_q_cmd.reset();
 
-    bta_gattc_cmpl_sendmsg(p_clcb->bta_conn_id, GATTC_OPTYPE_WRITE, status, NULL);
+    bta_gattc_op_cmpl(p_clcb, GATTC_OPTYPE_WRITE, status, nullptr);
     bta_gattc_continue(p_clcb);
   }
 }
@@ -363,7 +363,7 @@ void bta_gattc_execute(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
     /* Dequeue the data, if it was enqueued */
     p_clcb->p_q_cmd.reset();
 
-    bta_gattc_cmpl_sendmsg(p_clcb->bta_conn_id, GATTC_OPTYPE_EXE_WRITE, status, NULL);
+    bta_gattc_op_cmpl(p_clcb, GATTC_OPTYPE_EXE_WRITE, status, nullptr);
     bta_gattc_continue(p_clcb);
   }
 }
@@ -477,12 +477,18 @@ static void bta_gattc_cfg_mtu_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_OP_
 }
 
 /** operation completed */
-void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
-  auto& op_cmpl = std::get<tBTA_GATTC_OP_CMPL>(data.data);
+void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, tGATTC_OPTYPE op, tGATT_STATUS status,
+                       tGATT_CL_COMPLETE* p_data) {
+  log::assert_that(p_clcb != nullptr, "tBTA_GATTC_CLCB must be set");
+
+  tBTA_GATTC_OP_CMPL op_cmpl{
+          .op_code = op,
+          .status = status,
+          .cmpl = p_data ? std::make_optional<tGATT_CL_COMPLETE>(*p_data) : std::nullopt};
 
   if (!p_clcb->p_q_cmd.has_value()) {
-    if (op_cmpl.op_code == GATTC_OPTYPE_CONFIG) {
-      if (op_cmpl.status != GATT_SUCCESS) {
+    if (op == GATTC_OPTYPE_CONFIG) {
+      if (status != GATT_SUCCESS) {
         // MTU config failures, push it to only to the client which requested
         // Most likely this is due to invalid value of MTU as input
         // TODO: check & remove once BluetoothGatt#requestMtu(int) gets deprecated
@@ -511,7 +517,6 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
     return;
   }
 
-  const tGATTC_OPTYPE op = op_cmpl.op_code;
   switch (op) {
     case GATTC_OPTYPE_READ:
     case GATTC_OPTYPE_WRITE:
@@ -544,7 +549,7 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   /* If service changed indication is received before operation completed, discard the response.
    * If remote supports robust caching, and responds with GATT_DATABASE_OUT_OF_SYNC, let this
    * particular status through */
-  if (p_clcb->p_q_cmd->interrupted_by_srvc_chg && op_cmpl.status != GATT_DATABASE_OUT_OF_SYNC) {
+  if (p_clcb->p_q_cmd->interrupted_by_srvc_chg && status != GATT_DATABASE_OUT_OF_SYNC) {
     op_cmpl.status = GATT_ERROR;
   }
 
@@ -571,7 +576,7 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
     }
   }
 
-  if (op_cmpl.status == GATT_DATABASE_OUT_OF_SYNC) {
+  if (status == GATT_DATABASE_OUT_OF_SYNC) {
     // Mark all clients as in BTA_GATTC_DISCOVER_ST state to not send any new requests. Service
     // discovery will be scheduled when "service changed" indication is received.
     for (auto& loop_clcb : bta_gattc_cb.clcb_set) {
@@ -827,20 +832,7 @@ static void bta_gattc_cmpl_cback(tCONN_ID conn_id, tGATTC_OPTYPE op, tGATT_STATU
     return;
   }
 
-  bta_gattc_cmpl_sendmsg(conn_id, op, status, p_data);
-}
-
-/** client operation complete send message */
-void bta_gattc_cmpl_sendmsg(tCONN_ID conn_id, tGATTC_OPTYPE op, tGATT_STATUS status,
-                            tGATT_CL_COMPLETE* p_data) {
-  tBTA_GATTC_DATA data{
-          .event = BTA_GATTC_OP_CMPL_EVT,
-          .data = tBTA_GATTC_OP_CMPL{
-                  .op_code = op,
-                  .status = status,
-                  .cmpl = p_data ? std::make_optional<tGATT_CL_COMPLETE>(*p_data) : std::nullopt}};
-
-  bta_gatt_handle_msg(conn_id, std::move(data));
+  bta_gattc_op_cmpl(p_clcb, op, status, p_data);
 }
 
 static void bta_gattc_offloaded_service_chg_cback(tCONN_ID conn_id) {

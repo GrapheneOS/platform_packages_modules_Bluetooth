@@ -412,11 +412,11 @@ void bta_gattc_continue(tBTA_GATTC_CLCB* p_clcb) {
             GATTC_TryMtuRequest(p_clcb->bda, p_clcb->transport, p_clcb->bta_conn_id, &current_mtu);
     switch (result) {
       case MTU_EXCHANGE_DEVICE_DISCONNECTED:
-        bta_gattc_cmpl_sendmsg(p_clcb->bta_conn_id, GATTC_OPTYPE_CONFIG, GATT_NO_RESOURCES, NULL);
+        bta_gattc_op_cmpl(p_clcb, GATTC_OPTYPE_CONFIG, GATT_NO_RESOURCES, nullptr);
         p_clcb->p_q_cmd_queue.pop_front();
         break;
       case MTU_EXCHANGE_NOT_ALLOWED:
-        bta_gattc_cmpl_sendmsg(p_clcb->bta_conn_id, GATTC_OPTYPE_CONFIG, GATT_ERR_UNLIKELY, NULL);
+        bta_gattc_op_cmpl(p_clcb, GATTC_OPTYPE_CONFIG, GATT_ERR_UNLIKELY, nullptr);
         p_clcb->p_q_cmd_queue.pop_front();
         break;
       case MTU_EXCHANGE_ALREADY_DONE:

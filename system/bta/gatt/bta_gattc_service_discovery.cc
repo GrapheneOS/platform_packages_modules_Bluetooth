@@ -219,28 +219,6 @@ descriptor_discovery_done:
   return;
 }
 
-/** operation completed on some GATT client that is in DISCOVERING state, but not actually
- * performing discovery */
-void bta_gattc_op_cmpl_during_discovery(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
-  // As early MTU exchange related response can arrive when discovery in progress, this enables
-  // pushing the callback to application when MTU response arrives while GATT discovery is in
-  // progress
-  auto& op_cmpl = std::get<tBTA_GATTC_OP_CMPL>(data.data);
-
-  if (!p_clcb->p_q_cmd.has_value()) {
-    if (op_cmpl.op_code == GATTC_OPTYPE_CONFIG) {
-      bta_gattc_op_cmpl(p_clcb, std::move(data));
-    } else {
-      log::warn("No pending gatt client command");
-    }
-    return;
-  }
-
-  // For clients in "discovery" state that are not actually performing discovery, let the commands
-  // pass through
-  bta_gattc_op_cmpl(p_clcb, std::move(data));
-}
-
 /* operation complete on special client just for discovery */
 static void bta_gattc_service_discover_op_cmpl(tCONN_ID conn_id, tGATTC_OPTYPE op,
                                                tGATT_STATUS status, tGATT_CL_COMPLETE* p_data) {
