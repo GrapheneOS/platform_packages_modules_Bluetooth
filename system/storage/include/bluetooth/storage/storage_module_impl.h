@@ -18,6 +18,7 @@
 #include <bluetooth/storage/config_cache.h>
 #include <bluetooth/storage/device.h>
 
+#include <atomic>
 #include <chrono>
 #include <memory>
 #include <mutex>
@@ -156,6 +157,7 @@ private:
   os::Alarm config_save_alarm_;
   mutable ConfigCache cache_;
   bool has_pending_config_save_ = false;
+  std::atomic<bool> is_dirty_ = false;
   static bool is_config_checksum_pass(int check_bit);
 };
 
