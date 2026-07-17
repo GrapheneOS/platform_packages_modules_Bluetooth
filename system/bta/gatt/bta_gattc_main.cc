@@ -47,14 +47,11 @@ enum {
   BTA_GATTC_WRITE,
   BTA_GATTC_OP_CMPL,
   BTA_GATTC_SEARCH,
-  BTA_GATTC_FAIL,
   BTA_GATTC_EXEC,
   BTA_GATTC_OP_CMPL_DURING_DISCOVERY,
   BTA_GATTC_DISC_CLOSE,
   BTA_GATTC_RESTART_DISCOVER,
   BTA_GATTC_CFG_MTU,
-
-  BTA_GATTC_IGNORE
 };
 /* type for action functions */
 typedef void (*tBTA_GATTC_ACTION)(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
@@ -68,7 +65,6 @@ const tBTA_GATTC_ACTION bta_gattc_action[] = {
         bta_gattc_write,                    /* BTA_GATTC_WRITE */
         bta_gattc_op_cmpl,                  /* BTA_GATTC_OP_CMPL */
         bta_gattc_search,                   /* BTA_GATTC_SEARCH */
-        bta_gattc_fail,                     /* BTA_GATTC_FAIL */
         bta_gattc_execute,                  /* BTA_GATTC_EXEC */
         bta_gattc_op_cmpl_during_discovery, /* BTA_GATTC_OP_CMPL_DURING_DISCOVERY */
         bta_gattc_disc_close,               /* BTA_GATTC_DISC_CLOSE */
@@ -146,10 +142,6 @@ void bta_gattc_sm_execute(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   bta_gattc_set_state(p_clcb, (tBTA_GATTC_STATE)(state_table[event][BTA_GATTC_NEXT_STATE]));
 
   uint8_t action = state_table[event][0];
-  if (action == BTA_GATTC_IGNORE) {
-    return;
-  }
-
   (*bta_gattc_action[action])(p_clcb, std::move(data));
 }
 

@@ -618,13 +618,6 @@ void bta_gattc_q_cmd(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   bta_gattc_enqueue(p_clcb, std::move(data));
 }
 
-/** report API call failure back to apps */
-void bta_gattc_fail(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA /* data */) {
-  if (p_clcb->status == GATT_SUCCESS) {
-    log::error("operation not supported at current state {}", p_clcb->state);
-  }
-}
-
 /** process service change indication */
 static bool bta_gattc_process_srvc_chg_ind(tCONN_ID conn_id, tBTA_GATTC_RCB* p_clrcb,
                                            tBTA_GATTC_SERV* p_srcb, tBT_TRANSPORT transport,
