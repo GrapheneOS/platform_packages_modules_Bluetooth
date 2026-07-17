@@ -46,15 +46,6 @@ public:
     return ::ndk::ScopedAStatus::ok();
   }
 
-  ndk::SpAIBinder createBinder() override {
-    auto binder = BnBluetoothHciCallbacks::createBinder();
-    if (com_android_bluetooth_flags_hci_callbacks_set_inherit_rt()) {
-      log::info("HCI Callbacks set inherit RT");
-      AIBinder_setInheritRt(binder.get(), true);
-    }
-    return binder;
-  }
-
   ::ndk::ScopedAStatus hciEventReceived(const std::vector<uint8_t>& packet) override {
     std::unique_ptr<common::Watchdog> wd_ptr;
     if (com_android_bluetooth_flags_add_watchdog_with_timeout()) {
@@ -89,6 +80,16 @@ public:
     }
     callbacks_->isoDataReceived(packet);
     return ::ndk::ScopedAStatus::ok();
+  }
+
+protected:
+  ndk::SpAIBinder createBinder() override {
+    auto binder = BnBluetoothHciCallbacks::createBinder();
+    if (com_android_bluetooth_flags_hci_callbacks_set_inherit_rt()) {
+      log::info("HCI Callbacks set inherit RT");
+      AIBinder_setInheritRt(binder.get(), true);
+    }
+    return binder;
   }
 
 private:
