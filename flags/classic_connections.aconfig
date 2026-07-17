@@ -10,3 +10,14 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+
+flag {
+    name: "fix_classic_acl_conn_discon_race_2"
+    namespace: "bluetooth"
+    description: "Fixes race condition in disconnection and connection of classic ACL links"
+    bug: "526600423"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
