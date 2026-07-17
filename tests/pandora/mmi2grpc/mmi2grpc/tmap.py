@@ -34,12 +34,16 @@ from pandora.le_audio_pb2 import (
 )
 from pandora.security_grpc import Security, SecurityStorage
 from pandora.security_pb2 import LE_LEVEL3, PairingEvent, PairingEventAnswer
+from pandora.telecom_grpc import Telecom
+from pandora.telecom_pb2 import (
+    CALL_STATE_RINGING,
+    DIRECTION_INCOMING,
+)
 from pandora.vcp_grpc import VCP
 from pandora.vcp_pb2 import CONNECTION_POLICY_ALLOWED, CONNECTION_POLICY_FORBIDDEN
 
 from mmi2grpc._audio import AudioSignal
 from mmi2grpc._helpers import assert_description, match_description
-from mmi2grpc._modem import Modem
 from mmi2grpc._proxy import ProfileProxy
 from mmi2grpc._rootcanal import Dongle, RootCanal
 
@@ -50,7 +54,7 @@ AUDIO_SIGNAL_SAMPLING_RATE = 44100
 
 class TMAPProxy(ProfileProxy):
 
-    def __init__(self, channel: grpc.Channel, rootcanal: RootCanal, modem: Modem) -> None:
+    def __init__(self, channel: grpc.Channel, rootcanal: RootCanal) -> None:
         super().__init__(channel)
         self.security_storage: SecurityStorage = SecurityStorage(channel)
         self.rootcanal: RootCanal = rootcanal
@@ -63,7 +67,7 @@ class TMAPProxy(ProfileProxy):
         self.pairing_events: StreamStream[PairingEventAnswer,
                                           PairingEvent] = self.security.OnPairing()
         self.connection: Connection | None = None
-        self.modem: Modem = modem
+        self.telecom: Telecom = Telecom(channel)
         self.capture_stream: Stream[LeAudioCaptureAudioResponse] = None
 
         def convert_frame(data: bytes) -> LeAudioPlaybackAudioRequest:
@@ -188,13 +192,13 @@ class TMAPProxy(ProfileProxy):
         """
 
         def enable_call() -> None:
-            self.modem.call(IXIT_PHONE_NUMBER)
+            self.telecom.CreateConnection(number=str(IXIT_PHONE_NUMBER),
+                                          direction=DIRECTION_INCOMING)
 
         threading.Thread(target=enable_call, daemon=True).start()
-        # Give Android some time to process the incoming call to ensure
-        # the 'Incoming' call state is notified before we answer.
-        time.sleep(5)
-        self.hfp.AnswerCall()
+        self.telecom.WaitCallState(state=CALL_STATE_RINGING)
+        time.sleep(2)
+        self.telecom.AnswerCall()
         return "OK"
 
     @assert_description
@@ -264,7 +268,7 @@ class TMAPProxy(ProfileProxy):
     @match_description
     def _mmi_20110(self, volume_setting: str, **kwargs) -> str:
         r"""
-        Please send write request to handle 0x024A with following value.
+        Please send write request to handle 0x[0-9A-Fa-f]{4} with following value.
         Volume Control Point:
             Op Code: \[4 \(0x04\)]\ Set Absolute Volume
             Change
@@ -293,5 +297,5 @@ class TMAPProxy(ProfileProxy):
         """
         Please order IUT to hang up the call
         """
-        self.hfp.DeclineCall()
+        self.telecom.DeclineCall()
         return "OK"

@@ -19,11 +19,13 @@ Facilitates the implementation of a new profile proxy or a PTS MMI.
 import functools
 import re
 import textwrap
+import threading
 import unittest
 from collections.abc import Callable
 from typing import Any, TypeVar, cast
 
 DOCSTRING_WIDTH = 80 - 8  # 80 cols - 8 indentation spaces
+DEFAULT_BACKGROUND_DELAY_SECONDS = 2.0
 
 F = TypeVar('F', bound=Callable[..., Any])
 
@@ -98,6 +100,53 @@ def match_description(f: F) -> F:
         return f(*args, **kwargs, **match.groupdict())
 
     return cast(F, wrapper)
+
+
+def run_in_background(
+    f_or_delay: F | float = DEFAULT_BACKGROUND_DELAY_SECONDS,
+    *,
+    delay: float | None = None,
+) -> Any:
+    """Decorator that executes the MMI handler in a background timer thread and returns 'OK' immediately.
+
+    Useful for PTS MMIs stating 'Click Ok, then ...' where PTS expects the MMI RPC
+    to return 'OK' before the actual action takes place.
+
+    Supports both:
+        @run_in_background
+        def my_mmi(...): ...
+
+        and:
+        @run_in_background(delay=1.0)
+        def my_mmi(...): ...
+    """
+    actual_delay = DEFAULT_BACKGROUND_DELAY_SECONDS
+    if isinstance(f_or_delay, (int, float)):
+        actual_delay = float(f_or_delay)
+    elif delay is not None:
+        actual_delay = delay
+
+    def decorator(func: F) -> F:
+
+        @functools.wraps(func)
+        def wrapper(*args: Any, **kwargs: Any) -> str:
+
+            def target() -> None:
+                try:
+                    func(*args, **kwargs)
+                except Exception as e:
+                    print(f"Background MMI {func.__name__} failed: {e}")
+
+            timer = threading.Timer(actual_delay, target)
+            timer.daemon = True
+            timer.start()
+            return "OK"
+
+        return cast(F, wrapper)
+
+    if callable(f_or_delay):
+        return decorator(f_or_delay)
+    return decorator
 
 
 def format_function(mmi_name: str, mmi_description: str) -> str:

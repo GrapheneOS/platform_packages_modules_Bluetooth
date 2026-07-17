@@ -26,11 +26,19 @@
             </intent-filter>
         </service>
 
-        <service android:name=".Hfp$PandoraInCallService"
+        <service android:name=".Telecom$PandoraInCallService"
                 android:permission="android.permission.BIND_INCALL_SERVICE"
                 android:exported="true">
             <intent-filter>
                 <action android:name="android.telecom.InCallService" />
+            </intent-filter>
+        </service>
+
+        <service android:name=".MockConnectionService"
+                android:permission="android.permission.BIND_TELECOM_CONNECTION_SERVICE"
+                android:exported="true">
+            <intent-filter>
+                <action android:name="android.telecom.ConnectionService" />
             </intent-filter>
         </service>
 

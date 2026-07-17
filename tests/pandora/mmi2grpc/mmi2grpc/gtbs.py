@@ -25,9 +25,10 @@ from pandora.le_audio_grpc import LeAudio
 from pandora.le_audio_pb2 import RINGER_MODE_NORMAL, RINGER_MODE_SILENT
 from pandora.security_grpc import Security, SecurityStorage
 from pandora.security_pb2 import LE_LEVEL3, PairingEvent, PairingEventAnswer
+from pandora.telecom_grpc import Telecom
+from pandora.telecom_pb2 import DIRECTION_INCOMING
 
 from mmi2grpc._helpers import assert_description, match_description
-from mmi2grpc._modem import Modem
 from mmi2grpc._proxy import ProfileProxy
 from mmi2grpc._rootcanal import Dongle, RootCanal
 
@@ -36,7 +37,7 @@ IXIT_PHONE_NUMBER = "+19991111234"
 
 class GTBSProxy(ProfileProxy):
 
-    def __init__(self, channel: grpc.Channel, rootcanal: RootCanal, modem: Modem) -> None:
+    def __init__(self, channel: grpc.Channel, rootcanal: RootCanal) -> None:
         super().__init__(channel)
         self.security_storage: SecurityStorage = SecurityStorage(channel)
         self.rootcanal: RootCanal = rootcanal
@@ -48,7 +49,7 @@ class GTBSProxy(ProfileProxy):
                                           PairingEvent] = self.security.OnPairing()
         self.connection: Connection | None = None
         self.hfp: HFP = HFP(channel)
-        self.modem: Modem = modem
+        self.telecom: Telecom = Telecom(channel)
 
     def test_started(self, test: str, *args: Any, **kwargs: Any) -> str:
         self.rootcanal.select_pts_dongle(Dongle.LAIRD_BL654)
@@ -98,7 +99,7 @@ class GTBSProxy(ProfileProxy):
         """
         if self.le_audio.LeAudioGetRingerMode().ringerMode != RINGER_MODE_NORMAL:
             self.le_audio.LeAudioSetRingerMode(ringerMode=RINGER_MODE_NORMAL)
-        self.modem.call(IXIT_PHONE_NUMBER)
+        self.telecom.CreateConnection(number=str(IXIT_PHONE_NUMBER), direction=DIRECTION_INCOMING)
 
         return "OK"
 
@@ -123,5 +124,6 @@ class GTBSProxy(ProfileProxy):
             else:
                 self.le_audio.LeAudioSetRingerMode(ringerMode=RINGER_MODE_SILENT)
         elif test in ["GTBS/SR/SPN/BV-01-C", "GTBS/SR/SPN/BV-02-C"]:
-            self.modem.call(IXIT_PHONE_NUMBER)
+            self.telecom.CreateConnection(number=str(IXIT_PHONE_NUMBER),
+                                          direction=DIRECTION_INCOMING)
         return "OK"

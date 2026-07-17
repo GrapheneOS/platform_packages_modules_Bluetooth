@@ -31,11 +31,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioAttributes
+import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.os.Environment
+import android.os.Handler
 import android.util.Log
 import androidx.annotation.RequiresPermission
 import com.google.protobuf.Empty
@@ -55,8 +57,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.withTimeoutOrNull
 import pandora.LeAudioGrpc.LeAudioImplBase
 import pandora.LeAudioProto.*
 
@@ -365,11 +369,13 @@ class LeAudio(val context: Context) : LeAudioImplBase(), Closeable {
             if (bluetoothLeAudio.getConnectionState(device) != BluetoothLeAudio.STATE_CONNECTED) {
                 throw RuntimeException("Device is not connected, cannot start")
             }
-            bluetoothAdapter.setActiveDevice(device, BluetoothAdapter.ACTIVE_DEVICE_ALL)
-            flow
-                .filter { it.action == BluetoothLeAudio.ACTION_LE_AUDIO_ACTIVE_DEVICE_CHANGED }
-                .filter { it.getBluetoothDeviceExtra() == device }
-                .first()
+            if (!bluetoothLeAudio.activeDevices.contains(device)) {
+                bluetoothAdapter.setActiveDevice(device, BluetoothAdapter.ACTIVE_DEVICE_ALL)
+                flow
+                    .filter { it.action == BluetoothLeAudio.ACTION_LE_AUDIO_ACTIVE_DEVICE_CHANGED }
+                    .filter { it.getBluetoothDeviceExtra() == device }
+                    .first()
+            }
             Log.i(TAG, "leAudioPrepareRecorder: Active device changed to $device")
 
             val filePath =
@@ -404,31 +410,71 @@ class LeAudio(val context: Context) : LeAudioImplBase(), Closeable {
         request: LeAudioCaptureAudioRequest,
         responseObserver: StreamObserver<LeAudioCaptureAudioResponse>,
     ) {
-        val devices = audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS)
-        Log.i(TAG, "leAudioCaptureAudio: Number of available input devices: ${devices.size}")
+        grpcServerStream(scope, responseObserver) {
+            flow {
+                val recorder = mediaRecorder ?: throw IllegalStateException("MediaRecorder is null")
+                var bleDevice =
+                    audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS).firstOrNull {
+                        it.type == AudioDeviceInfo.TYPE_BLE_HEADSET
+                    }
 
-        for (device in devices) {
-            Log.i(TAG, "leAudioCaptureAudio: Available device type: ${device.type}")
-            if (device.type == AudioDeviceInfo.TYPE_BLE_HEADSET) {
-                Log.i(
-                    TAG,
-                    "leAudioCaptureAudio: BLE_HEADSET found. Setting preferred device: ${device.address}",
-                )
-                mediaRecorder?.let {
-                    it.preferredDevice = device
-                    it.start()
+                if (bleDevice == null) {
+                    Log.i(TAG, "leAudioCaptureAudio: BLE_HEADSET not found yet, waiting...")
+                    bleDevice =
+                        withTimeoutOrNull(5000) {
+                            callbackFlow {
+                                    val callback =
+                                        object : AudioDeviceCallback() {
+                                            override fun onAudioDevicesAdded(
+                                                addedDevices: Array<out AudioDeviceInfo>?
+                                            ) {
+                                                val dev = addedDevices?.firstOrNull {
+                                                    it.type == AudioDeviceInfo.TYPE_BLE_HEADSET
+                                                }
+                                                if (dev != null) {
+                                                    trySend(dev)
+                                                }
+                                            }
+                                        }
+                                    audioManager.registerAudioDeviceCallback(
+                                        callback,
+                                        Handler(context.mainLooper),
+                                    )
+                                    val immediateDev =
+                                        audioManager
+                                            .getDevices(AudioManager.GET_DEVICES_INPUTS)
+                                            .firstOrNull {
+                                                it.type == AudioDeviceInfo.TYPE_BLE_HEADSET
+                                            }
+                                    if (immediateDev != null) {
+                                        trySend(immediateDev)
+                                    }
+                                    awaitClose {
+                                        audioManager.unregisterAudioDeviceCallback(callback)
+                                    }
+                                }
+                                .first()
+                        }
                 }
-                    ?: Log.i(
+
+                if (bleDevice != null) {
+                    Log.i(
                         TAG,
-                        "leAudioCaptureAudio: Cannot set preferred device, MediaRecorder is null",
+                        "leAudioCaptureAudio: BLE_HEADSET found: ${bleDevice.address}. Setting preferred device and starting recorder.",
                     )
-            } else {
-                Log.i(TAG, "leAudioCaptureAudio: Skipping (not a BLE_HEADSET device).")
+                    recorder.preferredDevice = bleDevice
+                    recorder.start()
+                } else {
+                    Log.e(
+                        TAG,
+                        "leAudioCaptureAudio: Timed out waiting for BLE_HEADSET input device",
+                    )
+                    throw IllegalStateException("BLE_HEADSET input device not found")
+                }
+
+                emit(LeAudioCaptureAudioResponse.getDefaultInstance())
             }
         }
-
-        responseObserver.onNext(LeAudioCaptureAudioResponse.getDefaultInstance())
-        responseObserver.onCompleted()
     }
 
     override fun leAudioPlaybackAudio(

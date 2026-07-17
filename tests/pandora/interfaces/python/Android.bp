@@ -140,6 +140,10 @@ genrule {
         "pandora/security_grpc_aio.py",
         "pandora/security_pb2.py",
         "pandora/security_pb2.pyi",
+        "pandora/telecom_grpc.py",
+        "pandora/telecom_grpc_aio.py",
+        "pandora/telecom_pb2.py",
+        "pandora/telecom_pb2.pyi",
         "pandora/vcp_grpc.py",
         "pandora/vcp_grpc_aio.py",
         "pandora/vcp_pb2.py",
@@ -190,6 +194,7 @@ filegroup {
         ":pandora_interfaces-python-gen-src{pandora/py.typed}",
         ":pandora_interfaces-python-gen-src{pandora/rfcomm_pb2.pyi}",
         ":pandora_interfaces-python-gen-src{pandora/security_pb2.pyi}",
+        ":pandora_interfaces-python-gen-src{pandora/telecom_pb2.pyi}",
         ":pandora_interfaces-python-gen-src{pandora/vcp_pb2.pyi}",
     ],
 }

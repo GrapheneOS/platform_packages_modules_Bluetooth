@@ -54,6 +54,7 @@ class Server(context: Context) {
                 Rfcomm(context),
                 SecurityStorage(context),
                 Os(context),
+                Telecom(context),
             ) +
                 mapOf(
                         BluetoothProfile.A2DP to ::A2dp,
