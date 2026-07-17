@@ -248,6 +248,7 @@ android_app {
     name: "Bluetooth",
     certificate: ":com.android.bluetooth.certificate",
     static_libs: ["BluetoothLib"],
+    additional_manifests: [":Bluetooth-budget-manifest"],
     defaults: [
         "bluetooth_framework_errorprone_rules",
         "bluetooth_lint_rules",
