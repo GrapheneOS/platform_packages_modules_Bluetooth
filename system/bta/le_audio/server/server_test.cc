@@ -420,12 +420,18 @@ protected:
               .WillByDefault(Return(std::vector<audio::le_audio::AudioHalCapability>()));
       return mock_provider;
     });
-    ON_CALL(*mock_audio_factory_, AcquirePlaybackSession).WillByDefault([this](auto&, auto*) {
-      return std::unique_ptr<MockPeripheralAudioOut>(mock_audio_out_);
-    });
-    ON_CALL(*mock_audio_factory_, AcquireRecordingSession).WillByDefault([this](auto&, auto*) {
-      return std::unique_ptr<MockPeripheralAudioIn>(mock_audio_in_);
-    });
+    ON_CALL(*mock_audio_factory_, AcquirePlaybackSession)
+            .WillByDefault(
+                    [this](const audio::le_audio::PeripheralStreamCallbacks& callbacks, auto*) {
+                      playback_callbacks_ = callbacks;
+                      return std::unique_ptr<MockPeripheralAudioOut>(mock_audio_out_);
+                    });
+    ON_CALL(*mock_audio_factory_, AcquireRecordingSession)
+            .WillByDefault(
+                    [this](const audio::le_audio::PeripheralStreamCallbacks& callbacks, auto*) {
+                      recording_callbacks_ = callbacks;
+                      return std::unique_ptr<MockPeripheralAudioIn>(mock_audio_in_);
+                    });
     ON_CALL(*mock_audio_factory_, ReleasePlaybackSession)
             .WillByDefault([this](std::unique_ptr<audio::le_audio::IPeripheralAudioOut> session) {
               session.release();
@@ -504,7 +510,106 @@ protected:
   MockPeripheralAudioProviderFactory* mock_audio_provider_factory_;
   MockPeripheralAudioOut* mock_audio_out_;
   MockPeripheralAudioIn* mock_audio_in_;
+  audio::le_audio::PeripheralStreamCallbacks playback_callbacks_;
+  audio::le_audio::PeripheralStreamCallbacks recording_callbacks_;
 };
+
+TEST_F(LeAudioServerTest, DecodingSessionResumeConfirmsStreaming) {
+  Initialize();
+  RawAddress addr = std::array<uint8_t, 6>{0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
+  uint8_t stream_id = 1;
+
+  std::vector<le_audio::ascs::AseCodecConfigurationReq> reqs = {
+          {.ase_id = stream_id, .codec_configuration = {.codec_id = {.coding_format = 1}}}};
+  ON_CALL(*mock_ase_manager_, IsSinkAse(stream_id)).WillByDefault(Return(true));
+  audio::le_audio::endpoint_config_rsp rsp;
+  rsp[stream_id] = std::make_pair(le_audio::ascs::AseStateCodecConfiguration{},
+                                  le_audio::ascs::DataPathConfiguration{});
+  EXPECT_CALL(*mock_audio_out_, RequestAseConfigurations(_, _)).WillOnce(Return(rsp));
+  ase_manager_callbacks_->OnCodecConfigRequest(addr, reqs);
+
+  // We expect 0 manual calls here because the server now relies on the adapter's
+  // auto-confirmation mechanism when returning SUCCESS.
+  EXPECT_CALL(*mock_audio_out_, ConfirmStreamingRequest()).Times(0);
+
+  ASSERT_TRUE(playback_callbacks_.OnStartRequest);
+  EXPECT_EQ(playback_callbacks_.OnStartRequest(), audio::le_audio::BluetoothAudioStatus::SUCCESS);
+
+  testing::Mock::VerifyAndClearExpectations(mock_audio_out_);
+}
+
+TEST_F(LeAudioServerTest, EncodingSessionResumeConfirmsStreaming) {
+  Initialize();
+  RawAddress addr = std::array<uint8_t, 6>{0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
+  uint8_t stream_id = 1;
+
+  std::vector<le_audio::ascs::AseCodecConfigurationReq> reqs = {
+          {.ase_id = stream_id, .codec_configuration = {.codec_id = {.coding_format = 1}}}};
+  ON_CALL(*mock_ase_manager_, IsSinkAse(stream_id)).WillByDefault(Return(false));
+  audio::le_audio::endpoint_config_rsp rsp;
+  rsp[stream_id] = std::make_pair(le_audio::ascs::AseStateCodecConfiguration{},
+                                  le_audio::ascs::DataPathConfiguration{});
+  EXPECT_CALL(*mock_audio_in_, RequestAseConfigurations(_, _)).WillOnce(Return(rsp));
+  ase_manager_callbacks_->OnCodecConfigRequest(addr, reqs);
+
+  // We expect 0 manual calls here because the server now relies on the adapter's
+  // auto-confirmation mechanism when returning SUCCESS.
+  EXPECT_CALL(*mock_audio_in_, ConfirmStreamingRequest()).Times(0);
+
+  ASSERT_TRUE(recording_callbacks_.OnStartRequest);
+  EXPECT_EQ(recording_callbacks_.OnStartRequest(), audio::le_audio::BluetoothAudioStatus::SUCCESS);
+
+  testing::Mock::VerifyAndClearExpectations(mock_audio_in_);
+}
+
+TEST_F(LeAudioServerTest, DecodingSessionSuspendReturnsSuccess) {
+  Initialize();
+  RawAddress addr = std::array<uint8_t, 6>{0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
+  uint8_t stream_id = 1;
+
+  std::vector<le_audio::ascs::AseCodecConfigurationReq> reqs = {
+          {.ase_id = stream_id, .codec_configuration = {.codec_id = {.coding_format = 1}}}};
+  ON_CALL(*mock_ase_manager_, IsSinkAse(stream_id)).WillByDefault(Return(true));
+  audio::le_audio::endpoint_config_rsp rsp;
+  rsp[stream_id] = std::make_pair(le_audio::ascs::AseStateCodecConfiguration{},
+                                  le_audio::ascs::DataPathConfiguration{});
+  EXPECT_CALL(*mock_audio_out_, RequestAseConfigurations(_, _)).WillOnce(Return(rsp));
+  ase_manager_callbacks_->OnCodecConfigRequest(addr, reqs);
+
+  // We expect 0 manual calls here because the server now relies on the adapter's
+  // auto-confirmation mechanism when returning SUCCESS.
+  EXPECT_CALL(*mock_audio_out_, ConfirmStreamingRequest()).Times(0);
+  ASSERT_TRUE(playback_callbacks_.OnStartRequest);
+  EXPECT_EQ(playback_callbacks_.OnStartRequest(), audio::le_audio::BluetoothAudioStatus::SUCCESS);
+
+  ASSERT_TRUE(playback_callbacks_.OnSuspendRequest);
+  EXPECT_EQ(playback_callbacks_.OnSuspendRequest(), audio::le_audio::BluetoothAudioStatus::SUCCESS);
+}
+
+TEST_F(LeAudioServerTest, EncodingSessionSuspendReturnsSuccess) {
+  Initialize();
+  RawAddress addr = std::array<uint8_t, 6>{0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
+  uint8_t stream_id = 1;
+
+  std::vector<le_audio::ascs::AseCodecConfigurationReq> reqs = {
+          {.ase_id = stream_id, .codec_configuration = {.codec_id = {.coding_format = 1}}}};
+  ON_CALL(*mock_ase_manager_, IsSinkAse(stream_id)).WillByDefault(Return(false));
+  audio::le_audio::endpoint_config_rsp rsp;
+  rsp[stream_id] = std::make_pair(le_audio::ascs::AseStateCodecConfiguration{},
+                                  le_audio::ascs::DataPathConfiguration{});
+  EXPECT_CALL(*mock_audio_in_, RequestAseConfigurations(_, _)).WillOnce(Return(rsp));
+  ase_manager_callbacks_->OnCodecConfigRequest(addr, reqs);
+
+  // We expect 0 manual calls here because the server now relies on the adapter's
+  // auto-confirmation mechanism when returning SUCCESS.
+  EXPECT_CALL(*mock_audio_in_, ConfirmStreamingRequest()).Times(0);
+  ASSERT_TRUE(recording_callbacks_.OnStartRequest);
+  EXPECT_EQ(recording_callbacks_.OnStartRequest(), audio::le_audio::BluetoothAudioStatus::SUCCESS);
+
+  ASSERT_TRUE(recording_callbacks_.OnSuspendRequest);
+  EXPECT_EQ(recording_callbacks_.OnSuspendRequest(),
+            audio::le_audio::BluetoothAudioStatus::SUCCESS);
+}
 
 TEST_F(LeAudioServerTest, Initialize) { Initialize(); }
 

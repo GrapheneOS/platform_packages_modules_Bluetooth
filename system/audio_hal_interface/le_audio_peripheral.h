@@ -31,6 +31,12 @@
 
 namespace bluetooth::audio::le_audio {
 
+enum class BluetoothAudioStatus : uint8_t {
+  SUCCESS = 0,
+  PENDING,
+  FAILURE,
+};
+
 using endpoint_config_req = ::bluetooth::le_audio::ascs::AseCodecConfigurationReq;
 using endpoint_config_rsp =
         std::map<uint8_t,
@@ -45,9 +51,9 @@ using endpoint_config_rsp =
  */
 struct PeripheralStreamCallbacks {
   /// Callback for when the stream is requested to start.
-  std::function<void(void)> OnStartRequest;
+  std::function<BluetoothAudioStatus(void)> OnStartRequest;
   /// Callback for when the stream is requested to suspend.
-  std::function<void(void)> OnSuspendRequest;
+  std::function<BluetoothAudioStatus(void)> OnSuspendRequest;
   /**
    * Callback for playback metadata updates.
    * @param metadata The updated playback metadata.

@@ -16,6 +16,8 @@
 
 #include "audio_hal_interface/le_audio_peripheral.h"
 
+#include <base/functional/bind.h>
+#include <base/memory/weak_ptr.h>
 #include <bluetooth/log.h>
 #include <bluetooth/sysprop.h>
 
@@ -110,16 +112,24 @@ class PeripheralAudioOutLegacyAdapter : public IPeripheralAudioOut {
 public:
   PeripheralAudioOutLegacyAdapter(const PeripheralStreamCallbacks& callbacks,
                                   common::MessageLoopThread* message_loop) {
-    // Translate our new peripheral callbacks to the legacy StreamCallbacks
-    legacy_callbacks_.on_resume_ = [cb_on_resume = callbacks.OnStartRequest](bool) -> bool {
+    auto confirm_task = base::BindRepeating(
+            &PeripheralAudioOutLegacyAdapter::ConfirmStreamingRequest, weak_factory_.GetWeakPtr());
+    legacy_callbacks_.on_resume_ = [cb_on_resume = callbacks.OnStartRequest, confirm_task,
+                                    message_loop](bool) -> bool {
       if (cb_on_resume) {
-        cb_on_resume();
+        auto status = cb_on_resume();
+        if (status == BluetoothAudioStatus::SUCCESS && message_loop) {
+          message_loop->DoInThread(
+                  base::BindOnce([](base::RepeatingClosure c) { c.Run(); }, confirm_task));
+        }
+        return (status == BluetoothAudioStatus::SUCCESS || status == BluetoothAudioStatus::PENDING);
       }
-      return true;
+      return false;
     };
     legacy_callbacks_.on_suspend_ = [cb_on_suspend = callbacks.OnSuspendRequest]() -> bool {
       if (cb_on_suspend) {
-        cb_on_suspend();
+        auto status = cb_on_suspend();
+        return (status == BluetoothAudioStatus::SUCCESS || status == BluetoothAudioStatus::PENDING);
       }
       return true;
     };
@@ -198,6 +208,7 @@ private:
   LeAudioClientInterface* legacy_interface_ = nullptr;
   LeAudioClientInterface::Source* legacy_source_ = nullptr;
   StreamCallbacks legacy_callbacks_;
+  base::WeakPtrFactory<PeripheralAudioOutLegacyAdapter> weak_factory_{this};
 };
 
 /*
@@ -207,15 +218,24 @@ class PeripheralAudioInLegacyAdapter : public IPeripheralAudioIn {
 public:
   PeripheralAudioInLegacyAdapter(const PeripheralStreamCallbacks& callbacks,
                                  common::MessageLoopThread* message_loop) {
-    legacy_callbacks_.on_resume_ = [cb_on_resume = callbacks.OnStartRequest](bool) -> bool {
+    auto confirm_task = base::BindRepeating(
+            &PeripheralAudioInLegacyAdapter::ConfirmStreamingRequest, weak_factory_.GetWeakPtr());
+    legacy_callbacks_.on_resume_ = [cb_on_resume = callbacks.OnStartRequest, confirm_task,
+                                    message_loop](bool) -> bool {
       if (cb_on_resume) {
-        cb_on_resume();
+        auto status = cb_on_resume();
+        if (status == BluetoothAudioStatus::SUCCESS && message_loop) {
+          message_loop->DoInThread(
+                  base::BindOnce([](base::RepeatingClosure c) { c.Run(); }, confirm_task));
+        }
+        return (status == BluetoothAudioStatus::SUCCESS || status == BluetoothAudioStatus::PENDING);
       }
-      return true;
+      return false;
     };
     legacy_callbacks_.on_suspend_ = [cb_on_suspend = callbacks.OnSuspendRequest]() -> bool {
       if (cb_on_suspend) {
-        cb_on_suspend();
+        auto status = cb_on_suspend();
+        return (status == BluetoothAudioStatus::SUCCESS || status == BluetoothAudioStatus::PENDING);
       }
       return true;
     };
@@ -296,6 +316,7 @@ private:
   LeAudioClientInterface* legacy_interface_ = nullptr;
   LeAudioClientInterface::Sink* legacy_sink_ = nullptr;
   StreamCallbacks legacy_callbacks_;
+  base::WeakPtrFactory<PeripheralAudioInLegacyAdapter> weak_factory_{this};
 };
 }  // namespace
 
