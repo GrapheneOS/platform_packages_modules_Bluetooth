@@ -113,6 +113,11 @@ const MAX_JITTER_BUFFER_SIZE: usize = 32;
 /// Interval (in dropped frames) at which to log jitter buffer overflow warnings.
 const OVERFLOW_LOG_INTERVAL: usize = 128;
 
+const CHANNELS_MONO: u8 = 1;
+const CHANNELS_STEREO: u8 = 2;
+const STEREO_INDEX_LEFT: usize = 0;
+const STEREO_INDEX_RIGHT: usize = 1;
+
 /// Control commands for the data path task.
 #[derive(Debug)]
 pub enum DataPathControl {
@@ -591,7 +596,7 @@ where
         }
 
         let mut prepared_streams = Vec::with_capacity(num_handles);
-        if pcm_channels == 2 {
+        if pcm_channels == CHANNELS_STEREO {
             let has_location_info = handle_to_samples_map
                 .keys()
                 .any(|handle| iso_conn_handle_to_location.contains_key(handle));
@@ -628,10 +633,13 @@ where
                     });
                 }
             } else {
-                // Fallback: sequential mapping for up to 2 streams when no location info is available
-                for (channel_index, samples) in handle_to_samples_map.values().take(2).enumerate() {
-                    let is_left = channel_index == 0;
-                    let is_right = channel_index == 1;
+                // Fallback: sequential mapping for up to 2 streams when no location info
+                // is available
+                for (channel_index, samples) in
+                    handle_to_samples_map.values().take(CHANNELS_STEREO as usize).enumerate()
+                {
+                    let is_left = channel_index == STEREO_INDEX_LEFT;
+                    let is_right = channel_index == STEREO_INDEX_RIGHT;
                     prepared_streams.push(PreparedStream {
                         samples: samples.as_slice(),
                         is_left,
@@ -642,7 +650,7 @@ where
         }
 
         for sample_index in 0..samples_per_frame {
-            if pcm_channels == 1 && num_handles > 1 {
+            if pcm_channels == CHANNELS_MONO && num_handles > 1 {
                 // TODO: b/483518040 - Support weighted mixing.
                 // Mono output: Average all channels.
                 let sum: i32 = handle_to_samples_map.values().fold(0, |acc, samples| {
@@ -654,7 +662,7 @@ where
                 if let Some(out_sample) = output.get_mut(sample_index) {
                     *out_sample = (sum / num_handles as i32) as i16;
                 }
-            } else if pcm_channels == 2 {
+            } else if pcm_channels == CHANNELS_STEREO {
                 let mut left_sum = 0i32;
                 let mut left_count = 0;
                 let mut right_sum = 0i32;
@@ -676,10 +684,14 @@ where
                     }
                 }
 
-                if let Some(left_out) = output.get_mut(sample_index * 2) {
+                if let Some(left_out) =
+                    output.get_mut(sample_index * CHANNELS_STEREO as usize + STEREO_INDEX_LEFT)
+                {
                     *left_out = if left_count > 0 { (left_sum / left_count) as i16 } else { 0 };
                 }
-                if let Some(right_out) = output.get_mut(sample_index * 2 + 1) {
+                if let Some(right_out) =
+                    output.get_mut(sample_index * CHANNELS_STEREO as usize + STEREO_INDEX_RIGHT)
+                {
                     *right_out = if right_count > 0 { (right_sum / right_count) as i16 } else { 0 };
                 }
             } else {
@@ -728,7 +740,7 @@ where
                     continue;
                 };
 
-                if pcm_channels == 1 {
+                if pcm_channels == CHANNELS_MONO {
                     // TODO: b/483518040 - Verify if mirroring is always desired for all scenarios.
                     let end = cmp::min(samples_per_frame, pcm_samples.len());
                     frame_pcm[..end].copy_from_slice(&pcm_samples[..end]);
@@ -869,16 +881,19 @@ pub async fn run_data_path_task<T>(
                 let jitter_buffers_clone = jitter_buffers.clone();
                 let min_frames = *min_frames_to_start;
                 let mut mixed_pcm_buffer = Vec::new();
+                const DEFAULT_DATA_INTERVAL: Duration = Duration::from_millis(10);
+                const DEFAULT_CHANNEL_COUNT: u8 = 2;
+
                 let data_interval = handler
                     .params
                     .as_ref()
                     .map(|params| params.codec_config.data_interval)
-                    .unwrap_or(Duration::from_millis(10));
+                    .unwrap_or(DEFAULT_DATA_INTERVAL);
                 let pcm_channels = handler
                     .params
                     .as_ref()
                     .map(|params| params.pcm_config.num_channels)
-                    .unwrap_or(2) as usize;
+                    .unwrap_or(DEFAULT_CHANNEL_COUNT) as usize;
                 let samples_per_frame =
                     handler.params.as_ref().map(|params| params.samples_per_frame).unwrap_or(0);
                 let frame_size = samples_per_frame * pcm_channels;
@@ -892,7 +907,8 @@ pub async fn run_data_path_task<T>(
                     log::info!("Sender task started with interval {:?}", data_interval);
 
                     let silence = vec![0i16; frame_size];
-                    let mut started_sources = HashSet::with_capacity(8);
+                    const INITIAL_SOURCES_CAPACITY: usize = 8;
+                    let mut started_sources = HashSet::with_capacity(INITIAL_SOURCES_CAPACITY);
                     loop {
                         interval.tick().await;
                         if !is_running_clone.load(Ordering::Relaxed) {

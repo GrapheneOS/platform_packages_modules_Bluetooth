@@ -70,7 +70,7 @@ fn ltv_write<W: io::Write>(writer: &mut W, r#type: u8, value: &[u8]) -> io::Resu
         .checked_add(1)
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "LTV value too long"))?;
 
-    if len > 255 {
+    if len > u8::MAX as usize {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             format!("LTV total length {} exceeds 1-byte limit", len),
@@ -503,7 +503,7 @@ impl fmt::Display for SamplingFrequency {
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, FromPrimitive)]
 pub enum FrameDuration {
-    /// ptimized for lower latency, often used in gaming or real-time communications.
+    /// Optimized for lower latency, often used in gaming or real-time communications.
     Us7500 = 0x00,
     /// Standard duration for high-quality audio streaming, offering a balanced latency and
     /// processing efficiency.
