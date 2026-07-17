@@ -170,13 +170,6 @@ void BTM_reset_complete() {
     l2c_link_process_ble_num_bufs(
             bluetooth::shim::GetController()->GetLeBufferSize().total_num_le_packets_);
   }
-
-  if (!com_android_bluetooth_flags_local_pin_key_type()) {
-    get_security_client_interface().BTM_SetPinType(BtmSecurity::Get().cfg_.pin_type,
-                                                   BtmSecurity::Get().cfg_.pin_code,
-                                                   BtmSecurity::Get().cfg_.pin_code_len);
-  }
-
   decode_controller_support();
 }
 

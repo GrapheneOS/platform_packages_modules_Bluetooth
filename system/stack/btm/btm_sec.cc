@@ -285,31 +285,6 @@ bool btm_is_authenticated(const RawAddress& bd_addr, tBT_TRANSPORT transport) {
   return BtmSecurity::Get().IsDeviceAuthenticated(bd_addr, transport);
 }
 
-/*******************************************************************************
- *
- * Function         btm_set_pin_type
- *
- * Description      Set PIN type for the device.
- *
- * Returns          void
- *
- ******************************************************************************/
-// TODO : Remove when the flag local_pin_key_type is shipped
-void btm_set_pin_type(uint8_t pin_type, PinCode pin_code, uint8_t pin_code_len) {
-  log::verbose("btm_set_pin_type: pin type {} [variable-0, fixed-1], code {}, length {}", pin_type,
-               (char*)pin_code.data(), pin_code_len);
-
-  /* If device is not up security mode will be set as a part of startup */
-  if ((BtmSecurity::Get().cfg_.pin_type != pin_type) &&
-      bluetooth::shim::GetController() != nullptr) {
-    btsnd_hcic_write_pin_type(pin_type);
-  }
-
-  BtmSecurity::Get().cfg_.pin_type = pin_type;
-  BtmSecurity::Get().cfg_.pin_code_len = pin_code_len;
-  BtmSecurity::Get().cfg_.pin_code = pin_code;
-}
-
 // TODO (b/460502961): Remove once the flag security_mode_3_pairing is shipped.
 static void PinCodeReply(const RawAddress& bd_addr, tBTM_STATUS res, uint8_t pin_len,
                          PinCode pin_code) {
@@ -582,20 +557,6 @@ tBTM_STATUS btm_sec_bond_by_transport(const RawAddress& bd_addr, tBLE_ADDR_TYPE 
   p_device->sec_rec.sec_flags &=
           ~(BTM_SEC_LINK_KEY_KNOWN | BTM_SEC_AUTHENTICATED | BTM_SEC_ENCRYPTED |
             BTM_SEC_ROLE_SWITCHED | BTM_SEC_LINK_KEY_AUTHED);
-
-  log::verbose("after update sec_flags=0x{:x}", p_device->sec_rec.sec_flags);
-  if (!com_android_bluetooth_flags_local_pin_key_type() &&
-      !bluetooth::shim::GetController()->SupportsSimplePairing()) {
-    /* The special case when we authenticate keyboard.  Set pin type to fixed */
-    /* It would be probably better to do it from the application, but it is */
-    /* complicated */
-    if (((p_device->dev_class[1] & BTM_COD_MAJOR_CLASS_MASK) == BTM_COD_MAJOR_PERIPHERAL) &&
-        (p_device->dev_class[2] & BTM_COD_MINOR_KEYBOARD) &&
-        (BtmSecurity::Get().cfg_.pin_type != HCI_PIN_TYPE_FIXED)) {
-      BtmSecurity::Get().pin_type_changed_ = true;
-      btsnd_hcic_write_pin_type(HCI_PIN_TYPE_FIXED);
-    }
-  }
 
   log::verbose("Remote sm4: 0x{:x}  HCI Handle: 0x{:04x}", p_device->sm4, p_device->hci_handle);
 
@@ -4029,15 +3990,6 @@ void btm_sec_pin_code_request(const RawAddress& bda) {
     BtmSecurity::Get().pairing_flags_ = BTM_PAIR_FLAGS_PEER_STARTED_DD;
   }
 
-  if (!com_android_bluetooth_flags_local_pin_key_type() && !BtmSecurity::Get().pairing_disabled_ &&
-      (BtmSecurity::Get().cfg_.pin_type == HCI_PIN_TYPE_FIXED)) {
-    log::verbose("Fixed pin replying");
-    BtmSecurity::Get().change_pairing_state(BTM_PAIR_STATE_WAIT_AUTH_COMPLETE);
-    btsnd_hcic_pin_code_req_reply(bda, BtmSecurity::Get().cfg_.pin_code_len,
-                                  BtmSecurity::Get().cfg_.pin_code);
-    return;
-  }
-
   /* Use the connecting device's CoD for the connection */
   if ((bda == BtmSecurity::Get().connecting_bda_) &&
       (BtmSecurity::Get().connecting_dc_ != kDevClassEmpty) &&
@@ -4424,11 +4376,6 @@ static void btm_restore_mode(void) {
       BtmSecurity::Get().security_mode_changed_) {
     BtmSecurity::Get().security_mode_changed_ = false;
     btsnd_hcic_write_auth_enable(false);
-  }
-
-  if (!com_android_bluetooth_flags_local_pin_key_type() && BtmSecurity::Get().pin_type_changed_) {
-    BtmSecurity::Get().pin_type_changed_ = false;
-    btsnd_hcic_write_pin_type(BtmSecurity::Get().cfg_.pin_type);
   }
 }
 

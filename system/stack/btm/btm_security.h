@@ -66,10 +66,6 @@ public:
   uint32_t dev_rec_count_{0}; /* Counter used for device record timestamp */
   uint8_t security_mode_{0};
   bool pairing_disabled_{false};
-
-  // TODO : Remove when the flag local_pin_key_type is shipped
-  bool pin_type_changed_{false}; /* pin type changed during bonding */
-
   // TODO(b/460502961): Remove once the flag security_mode_3_pairing is shipped
   bool security_mode_changed_{false}; /* mode changed during bonding */
   uint8_t pin_code_len_{0};           /* for legacy devices */

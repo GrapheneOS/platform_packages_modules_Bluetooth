@@ -26,8 +26,6 @@ public:
   // clang-format off
   MOCK_METHOD(void, BTM_Sec_Init, (), (const, override));
   MOCK_METHOD(void, BTM_Sec_Free, (), (const, override));
-  MOCK_METHOD(void, BTM_SetPinType, (uint8_t pin_type, PinCode pin_code, uint8_t pin_code_len),
-              (const, override));
   MOCK_METHOD(tBTM_LINK_KEY_TYPE, BTM_SecGetDeviceLinkKeyType, (const RawAddress& bd_addr),
               (const, override));
   MOCK_METHOD(void, BTM_ConfirmReqReply, (tBTM_STATUS res, const RawAddress& bd_addr),

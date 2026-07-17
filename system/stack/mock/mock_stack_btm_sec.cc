@@ -62,7 +62,6 @@ struct btm_sec_get_device_link_key_type btm_sec_get_device_link_key_type;
 struct btm_sec_is_le_security_pending btm_sec_is_le_security_pending;
 struct btm_sec_register btm_sec_register;
 struct btm_set_encryption btm_set_encryption;
-struct btm_set_pin_type btm_set_pin_type;
 struct btm_set_security_level btm_set_security_level;
 struct BTM_update_version_info BTM_update_version_info;
 struct btm_create_conn_cancel_complete btm_create_conn_cancel_complete;
@@ -230,10 +229,6 @@ tBTM_STATUS btm_set_encryption(const RawAddress& bd_addr, tBT_TRANSPORT transpor
   inc_func_call_count(__func__);
   return test::mock::stack_btm_sec::btm_set_encryption(bd_addr, transport, p_callback, p_ref_data,
                                                        sec_act);
-}
-void btm_set_pin_type(uint8_t pin_type, PinCode pin_code, uint8_t pin_code_len) {
-  inc_func_call_count(__func__);
-  test::mock::stack_btm_sec::btm_set_pin_type(pin_type, pin_code, pin_code_len);
 }
 bool btm_set_security_level(bool outgoing, const char* p_name, uint8_t service_id,
                             uint16_t sec_level, uint16_t psm, uint32_t mx_proto_id,

@@ -42,10 +42,6 @@ public:
     BtmServiceAccess::Get().Free();
   }
 
-  void BTM_SetPinType(uint8_t pin_type, PinCode pin_code, uint8_t pin_code_len) const override {
-    btm_set_pin_type(pin_type, pin_code, pin_code_len);
-  }
-
   tBTM_LINK_KEY_TYPE BTM_SecGetDeviceLinkKeyType(const RawAddress& bd_addr) const override {
     return btm_sec_get_device_link_key_type(bd_addr);
   }
