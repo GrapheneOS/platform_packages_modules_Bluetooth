@@ -167,7 +167,7 @@ class RfcommSocketTest(navi_test_base.TwoDevicesTestBase):
       2. Verify the DUT can catch the exceptions raised for both RFCOMM
         connections.
     """
-        rfcomm_sockets: list[bl4a_api.RfcommChannel] = []
+        rfcomm_sockets: list[bl4a_api.RfcommSocket] = []
 
         for i in range(2):
             # Create RFCOMM sockets server on REF.

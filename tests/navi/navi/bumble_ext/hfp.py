@@ -13,11 +13,13 @@
 #  limitations under the License.
 """Extended Bumble implementation of HFP protocol."""
 
+from __future__ import annotations
+
 import asyncio
 from collections.abc import Iterable, Sequence
 import dataclasses
 import logging
-from typing import Self
+from typing import Literal, Self, overload
 
 from bumble import core
 from bumble import device as device_lib
@@ -298,7 +300,7 @@ class AudioGatewaySdpRecord:
     async def find(
         cls,
         connection: device_lib.Connection,
-    ) -> list[Self]:
+    ) -> list[AudioGatewaySdpRecord]:
         """Searches all Audio-Gateway SDP record from remote device.
 
     Args:
@@ -307,7 +309,7 @@ class AudioGatewaySdpRecord:
     Returns:
         A list of Audio-Gateway SDP records.
     """
-        records = []
+        records: list[AudioGatewaySdpRecord] = []
         async with sdp.Client(connection) as sdp_client:
             search_result = await sdp_client.search_attributes(
                 uuids=[core.BT_HANDSFREE_AUDIO_GATEWAY_SERVICE],
@@ -488,6 +490,52 @@ class HfProtocol(hfp.HfProtocol):
     async def initiate_slc(self) -> None:
         await super().initiate_slc()
         self.slc_initialized.set()
+
+    @overload
+    @override
+    async def execute_command(  # pyrefly: ignore[invalid-overload]
+        self,
+        cmd: str,
+        timeout: float = 10.0,
+        *,
+        response_type: Literal[hfp.AtResponseType.NONE] = hfp.AtResponseType.NONE,
+    ) -> None:
+        ...
+
+    @overload
+    @override
+    async def execute_command(  # pyrefly: ignore[invalid-overload]
+        self,
+        cmd: str,
+        timeout: float = 10.0,
+        *,
+        response_type: Literal[hfp.AtResponseType.SINGLE],
+    ) -> hfp.AtResponse:
+        ...
+
+    @overload
+    @override
+    async def execute_command(  # pyrefly: ignore[invalid-overload]
+        self,
+        cmd: str,
+        timeout: float = 10.0,
+        *,
+        response_type: Literal[hfp.AtResponseType.MULTIPLE],
+    ) -> list[hfp.AtResponse]:
+        ...
+
+    @override
+    async def execute_command(
+        self,
+        cmd: str,
+        timeout: float = 10.0,
+        response_type: hfp.AtResponseType = hfp.AtResponseType.NONE,
+    ) -> None | hfp.AtResponse | list[hfp.AtResponse]:
+        return await super().execute_command(
+            cmd,
+            timeout=timeout,
+            response_type=response_type  # type: ignore[call-overload]
+        )
 
     @override
     async def setup_codec_connection(self, codec_id: int) -> None:

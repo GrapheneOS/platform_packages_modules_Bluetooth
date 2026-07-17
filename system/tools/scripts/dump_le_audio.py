@@ -83,6 +83,7 @@ OPCODE_RELEASE = 0x08
 
 # opcode for hci command
 OPCODE_HCI_CREATE_CIS = 0x2064
+OPCODE_HCI_CREATE_CIS_V2 = 0xFBE8
 OPCODE_REMOVE_ISO_DATA_PATH = 0x206F
 OPCODE_LE_SET_PERIODIC_ADVERTISING_DATA = 0x203F
 OPCODE_LE_CREATE_BIG = 0x2068
@@ -95,6 +96,7 @@ OPCODE_L2CAP_CREDIT_BASED_CONNECTION_RSP = 0x18
 # HCI event
 EVENT_CODE_LE_META_EVENT = 0x3E
 SUBEVENT_CODE_LE_CREATE_BIG_COMPLETE = 0x1B
+SUBEVENT_CIS_UPDATE_EVENT = 0xF7
 
 TYPE_STREAMING_AUDIO_CONTEXTS = 0x02
 
@@ -136,6 +138,8 @@ AUDIO_LOCATION_CENTER = 0x04
 
 AD_TYPE_SERVICE_DATA_16_BIT = 0x16
 BASIC_AUDIO_ANNOUNCEMENT_SERVICE = 0x1851
+
+CIS_UPDATE_INITIATED = 0x01
 
 packet_number = 0
 debug_enable = False
@@ -484,6 +488,28 @@ def parse_command_packet(packet, timestamp):
 
         if debug_enable:
             connection_map[acl_handle].dump()
+    elif opcode == OPCODE_HCI_CREATE_CIS_V2:
+        debug_print("OPCODE_HCI_CREATE_CIS_V2")
+
+        length, packet = unpack_data(packet, 1, False)
+        if length != len(packet):
+            debug_print("Invalid cmd length")
+            return
+        # ignore config id now
+        packet = unpack_data(packet, 1, True)
+        cis_count, packet = unpack_data(packet, 1, False)
+        for i in range(cis_count):
+            cis_handle, packet = unpack_data(packet, 2, False)
+            cis_handle &= 0x0FFF
+            acl_handle, packet = unpack_data(packet, 2, False)
+            for ase in connection_map[acl_handle].ase.values():
+                if ase.cis_id == i:
+                    ase.cis_handle = cis_handle
+                    break
+            cis_acl_map[cis_handle] = acl_handle
+
+        if debug_enable:
+            connection_map[acl_handle].dump()
     elif opcode == OPCODE_REMOVE_ISO_DATA_PATH:
         debug_print("OPCODE_REMOVE_ISO_DATA_PATH")
 
@@ -579,6 +605,21 @@ def parse_event_packet(packet):
             bis_index = broadcast_map[adv_handle].bis_index_list[count]
             broadcast_map[adv_handle].bis_index_handle_map[bis_index] = bis_handle
             bis_stream_map[bis_handle] = broadcast_map[adv_handle].bis[bis_index]
+    elif subevent_code == SUBEVENT_CIS_UPDATE_EVENT:
+        status, packet = unpack_data(packet, 1, False)
+        if status != 0x00:
+            debug_print("CIS update failed")
+            return
+
+        iso_handle, packet = unpack_data(packet, 2, False)
+        # Ignore config id and tl group id now
+        packet = unpack_data(packet, 2, True)
+        state, packet = unpack_data(packet, 1, False)
+        if state == CIS_UPDATE_INITIATED:
+            debug_print("CIS_UPDATE_INITIATED")
+            if iso_handle in cis_acl_map:
+                acl_handle = cis_acl_map[iso_handle]
+                dump_cis_audio_data_to_file(acl_handle)
 
 
 def convert_time_str(timestamp):

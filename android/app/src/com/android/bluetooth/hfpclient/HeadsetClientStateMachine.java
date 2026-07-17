@@ -278,9 +278,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         addState(mConnecting);
         addState(mConnected);
         addState(mAudioOn, mConnected);
-        if (Flags.hfpClientDisconnectingState()) {
-            addState(mDisconnecting);
-        }
+        addState(mDisconnecting);
 
         setInitialState(mDisconnected);
         start();
@@ -878,9 +876,7 @@ public class HeadsetClientStateMachine extends StateMachine {
             switch (message.what) {
                 case DISCONNECT -> {
                     mNativeInterface.disconnect(mDevice);
-                    if (Flags.hfpClientDisconnectingState()) {
-                        transitionTo(mDisconnecting);
-                    }
+                    transitionTo(mDisconnecting);
                 }
                 case SET_AUDIO_POLICY -> {
                     handleSetAudioPolicy((BluetoothSinkAudioPolicy) message.obj);
@@ -1074,13 +1070,9 @@ public class HeadsetClientStateMachine extends StateMachine {
             }
 
             // AG disconnects
-            if (Flags.hfpClientDisconnectingState()) {
-                transitionTo(mDisconnecting);
-                // message is deferred to be processed in the disconnecting state
-                deferMessage(message);
-            } else {
-                transitionTo(mDisconnected);
-            }
+            transitionTo(mDisconnecting);
+            // message is deferred to be processed in the disconnecting state
+            deferMessage(message);
         }
 
         // in Connected state
@@ -1240,13 +1232,9 @@ public class HeadsetClientStateMachine extends StateMachine {
             // event here.
             processAudioEvent(HeadsetClientHalConstants.AUDIO_STATE_DISCONNECTED);
 
-            if (Flags.hfpClientDisconnectingState()) {
-                transitionTo(mDisconnecting);
-                // message is deferred to be processed in the disconnecting state
-                deferMessage(message);
-            } else {
-                transitionTo(mDisconnected);
-            }
+            transitionTo(mDisconnecting);
+            // message is deferred to be processed in the disconnecting state
+            deferMessage(message);
         }
 
         private void processAudioEvent(int state) {

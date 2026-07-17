@@ -16,13 +16,14 @@
 import abc
 import asyncio
 import collections
-from collections.abc import AsyncGenerator, Callable, Coroutine, Sequence
+from collections.abc import AsyncGenerator, Callable, Coroutine, Iterator, Sequence
 import contextlib
 import dataclasses
 import enum
 import functools
 import importlib
 import inspect
+import json
 import logging
 import pathlib
 import re
@@ -38,6 +39,7 @@ import bumble.core
 import bumble.device
 import bumble.hci
 from mobly import base_test
+from mobly import expects
 from mobly import records
 from mobly import runtime_test_info
 from mobly import signals
@@ -58,6 +60,7 @@ from navi.utils import logcat
 from navi.utils import matcher
 from navi.utils import retry as retry_lib
 from navi.utils import snippet_stub
+from navi.utils import usb_device
 
 _NAVI_PARAMETERIZED = "_NAVI_PARAMETERIZED"
 _NAVI_REQUIRE_FLAG = "_NAVI_REQUIRE_FLAG"
@@ -67,7 +70,14 @@ _DEFAULT_ADVERTISING_INTERVAL = 100
 RECORD_FULL_DATA = "record_full_data"
 DUMP_CROWN_LOG_ON_FAIL = "dump_crown_log_on_fail"
 CUSTOM_TEST_SESSION = "custom_test_session"
+PROPERTY_OVERRIDES = "property_overrides"
+# The delay in seconds for CrownDevice (currently only for PASS_THROUGH and
+# USB) to sleep between reset, mostly for settlement.
+CROWN_RESET_DELAY = "crown_reset_delay"
 _DEFAULT_STEP_TIMEOUT_SECONDS = 10.0
+# The original method name of the test case. This is used to record the test
+# method name in Sponge.
+_ORIGINAL_METHOD_NAME = "_original_method_name"
 
 _FUNC = TypeVar("_FUNC", bound=Callable[..., Any])
 
@@ -75,6 +85,7 @@ _FUNC = TypeVar("_FUNC", bound=Callable[..., Any])
 class CrownDriver(enum.StrEnum):
     ANDROID = "android"
     PASSTHROUGH = "passthrough"
+    USB = "usb"
     CF_ROOTCANAL = "cf_rootcanal"
 
 
@@ -593,6 +604,10 @@ class BaseTestBase(base_test.BaseTestClass, absltest.TestCase):
         ):
             if attr_value := getattr(test_method, attr_name, None):
                 setattr(synced_func, attr_name, attr_value)
+        # Stores the original function name before wrapping in functools.partial
+        # (which lacks __name__).
+        if method_name := getattr(test_method, "__name__", None):
+            setattr(synced_func, _ORIGINAL_METHOD_NAME, method_name)
         return synced_func
 
     @override
@@ -641,7 +656,7 @@ class BaseTestBase(base_test.BaseTestClass, absltest.TestCase):
             # Having the fields means that's patched by `@parameterized`.
             if hasattr(func, _NAVI_PARAMETERIZED):
                 is_named, param_sets = getattr(func, _NAVI_PARAMETERIZED)
-                param_sets = cast(dict[str, Sequence[Any] | dict[str, Any]], param_sets)
+                param_sets = cast(dict[str, tuple[Sequence[Any], dict[str, Any]]], param_sets)
             else:
                 # Not a parameterized test, just make it sync.
                 self._generated_test_table[test_name] = self._make_sync_test(func)
@@ -752,6 +767,18 @@ class BaseTestBase(base_test.BaseTestClass, absltest.TestCase):
     def exec_one_test(self, test_name, test_method, record=None):
         # Save the test method for later use.
         self.current_test_method = cast(Callable[[], Any], test_method)
+        original_method_name = getattr(
+            test_method,
+            _ORIGINAL_METHOD_NAME,
+            getattr(test_method, "__name__", None),
+        )
+        if original_method_name:
+            self.record_data(
+                RecordData(
+                    test_name=test_name,
+                    test_class=self.TAG,
+                    properties={"test_method": original_method_name},
+                ))
         return super().exec_one_test(test_name, test_method, record)
 
     @contextlib.asynccontextmanager
@@ -819,13 +846,31 @@ class BaseTestBase(base_test.BaseTestClass, absltest.TestCase):
             return
         raise self.failureException(self._formatMessage(msg, "Timeout not reached"))
 
+    @override
+    @contextlib.contextmanager
+    def subTest(self, msg: str | None = None, **kwargs: Any) -> Iterator[None]:
+        """Provides a context manager to run subtests.
+
+    This implementation wraps `mobly.expects.expect_no_raises` to provide
+    `unittest.subTest`-like behavior in a Mobly environment.
+
+    Args:
+      msg: A description of the subtest.
+      **kwargs: Additional keyword arguments for the subtest.
+    """
+        del self  # Unused.
+        with expects.expect_no_raises(message=f"SubTest {msg} failed" if msg else None,
+                                      extras=kwargs):
+            yield
+
 
 class AndroidBumbleTestBase(BaseTestBase):
     """Base class for Bluetooth tests containing 1 Android and 0 or more Bumble device."""
 
     dut: AndroidSnippetDeviceWrapper
-    dut_wrapper_factory: Callable[[android_device.AndroidDevice],
-                                  AndroidSnippetDeviceWrapper] = AndroidSnippetDeviceWrapper
+    dut_wrapper_factory: Callable[
+        [android_device.AndroidDevice],
+        AndroidSnippetDeviceWrapper] = AndroidSnippetDeviceWrapper  # pyrefly: ignore[bad-assignment]
     _refs: Sequence[crown.CrownDevice] = ()
     NUM_REF_DEVICES: int
     test_case_log_handler: logging.FileHandler | None = None
@@ -853,6 +898,8 @@ class AndroidBumbleTestBase(BaseTestBase):
                 eatt_enabled=True,
                 # Set a random IRK.
                 irk=secrets.token_bytes(16),
+                # Set a default class of device of UNCATEGORIZED.
+                class_of_device=0x1F00,
                 # Set a random static address.
                 address=bumble.hci.Address.generate_static_address(),
                 # Set a default advertising interval.
@@ -871,18 +918,39 @@ class AndroidBumbleTestBase(BaseTestBase):
                     ) for controller in controllers[1:]
                 ]
             case CrownDriver.PASSTHROUGH:
+                reset_delay = float(self.user_params.get(CROWN_RESET_DELAY, 0.0) or 0.0)
                 controllers = self._get_android_controllers(1)
                 self.dut = self.dut_wrapper_factory(controllers[0])
                 self._refs = [
                     await crown.CrownDevice.create(
                         crown.CrownAdapter(hci_spec),
                         make_config(),
+                        reset_delay=reset_delay,
                     ) for hci_spec in self._get_passthrough_hci_specs()
+                ]
+            case CrownDriver.USB:
+                controllers = self._get_android_controllers(1)
+                self.dut = self.dut_wrapper_factory(controllers[0])
+                reset_delay = float(self.user_params.get(CROWN_RESET_DELAY, 0.0) or 0.0)
+                usb_devices = cast(
+                    list[usb_device.UsbDevice],
+                    self.register_controller(usb_device, min_number=self.NUM_REF_DEVICES),
+                )
+                self._refs = [
+                    await crown.CrownDevice.create(
+                        crown.CrownAdapter(device.hci_spec),
+                        make_config(),
+                        reset_delay=reset_delay,
+                    ) for device in usb_devices
                 ]
             case CrownDriver.CF_ROOTCANAL:
                 controllers = self._get_android_controllers(1)
                 self.dut = self.dut_wrapper_factory(controllers[0])
-                netsim_port = int(self.dut.adb.forward(["tcp:0", "vsock:2:7300"]))
+                serial = self.dut.getprop("ro.serialno")
+                match = re.fullmatch(r"CUTTLEFISHCVD(\d+)", serial) if serial else None
+                instance_num = int(match.group(1)) if match else 1
+                vsock_port = 7300 + instance_num - 1
+                netsim_port = int(self.dut.adb.forward(["tcp:0", f"vsock:2:{vsock_port}"]))
                 self.test_class_context.callback(
                     lambda: self.dut.adb.forward(["--remove", f"tcp:{netsim_port}"]))
                 self._refs = [
@@ -893,6 +961,15 @@ class AndroidBumbleTestBase(BaseTestBase):
                 ]
             case _:
                 raise ValueError("Unsupported Crown driver")
+
+        if property_overrides := self.user_params.get(PROPERTY_OVERRIDES, {}):
+            if isinstance(property_overrides, str):
+                property_overrides = json.loads(property_overrides)
+            else:
+                property_overrides = dict(property_overrides)
+            for key, value in property_overrides.items():
+                if self.dut.getprop(key) != value:
+                    self.setprop_for_class_context(key, value)
 
         # Register logcat forwarding service for DUT.
         logcat.LogcatForwardingService.register(
@@ -1046,7 +1123,10 @@ class AndroidBumbleTestBase(BaseTestBase):
     @override
     async def async_teardown_test(self) -> None:
         # Collect logcat.
-        self.dut.device.services.create_output_excerpts_all(self.current_test_info)
+        await asyncio.to_thread(
+            lambda: self.dut.device.services.create_output_excerpts_all(self.current_test_info))
+        # Collect btsnoop and dumpsys logs.
+        await asyncio.to_thread(self._get_btsnoop_and_dumpsys)
         # Close test case log handler.
         if self.test_case_log_handler is not None:
             self.test_case_log_handler.close()
@@ -1057,13 +1137,11 @@ class AndroidBumbleTestBase(BaseTestBase):
 
     @override
     def on_fail(self, record: records.TestResultRecord) -> None:
-        self._get_btsnoop_and_dumpsys()
         self._get_test_script()
 
     @override
     def on_pass(self, record: records.TestResultRecord) -> None:
         if self.user_params.get(RECORD_FULL_DATA):
-            self._get_btsnoop_and_dumpsys()
             self._get_test_script()
 
     @override
@@ -1073,6 +1151,7 @@ class AndroidBumbleTestBase(BaseTestBase):
             self.dut.device.take_bug_report()
         await super().async_teardown_class()
         for ref in self._refs:
+            await ref.close()
             ref.adapter.stop()
             if self.user_params.get(DUMP_CROWN_LOG_ON_FAIL) and has_error_or_fail:
                 ref.adapter.dump_debug_logs(self.log_path)

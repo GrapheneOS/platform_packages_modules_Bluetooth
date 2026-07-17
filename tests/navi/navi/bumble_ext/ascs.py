@@ -360,7 +360,8 @@ class AudioStreamControlService(gatt.TemplateService):
     UUID = gatt.GATT_AUDIO_STREAM_CONTROL_SERVICE
 
     ase_state_machines: dict[int, AudioStreamEndpointCharacteristic]
-    ase_control_point: gatt_adapters.SerializableCharacteristicAdapter[ascs.ASE_Operation]
+    ase_control_point: gatt_adapters.SerializableCharacteristicAdapter[  # pyrefly: ignore[bad-specialization]
+        ascs.ASE_Operation]
     _active_client: device.Connection | None = None
 
     def __init__(
@@ -385,7 +386,7 @@ class AudioStreamControlService(gatt.TemplateService):
             },
         }  # ASE state machines, by ASE ID
 
-        self.ase_control_point = gatt_adapters.SerializableCharacteristicAdapter[
+        self.ase_control_point = gatt_adapters.SerializableCharacteristicAdapter[  # pyrefly: ignore[bad-specialization]
             ascs.ASE_Operation](
                 gatt.Characteristic(
                     uuid=gatt.GATT_ASE_CONTROL_POINT_CHARACTERISTIC,
@@ -425,7 +426,7 @@ class AudioStreamControlService(gatt.TemplateService):
                         ascs.AseResponseCode.UNSUPPORTED_OPCODE,
                         ascs.AseReasonCode.NONE,
                     )
-            return ase_id, *result
+            return (ase_id, result[0], result[1])
         else:
             return (
                 ase_id,
@@ -517,7 +518,8 @@ class AudioStreamControlServiceProxy(gatt_client.ProfileServiceProxy):
 
     sink_ase: list[gatt_client.CharacteristicProxy[bytes]]
     source_ase: list[gatt_client.CharacteristicProxy[bytes]]
-    ase_control_point: gatt_adapters.SerializableCharacteristicProxyAdapter[ascs.ASE_Operation]
+    ase_control_point: gatt_adapters.SerializableCharacteristicProxyAdapter[  # pyrefly: ignore[bad-specialization]
+        ascs.ASE_Operation]
 
     def __init__(self, service_proxy: gatt_client.ServiceProxy):
         self.service_proxy = service_proxy
@@ -526,8 +528,10 @@ class AudioStreamControlServiceProxy(gatt_client.ProfileServiceProxy):
         self.source_ase = service_proxy.get_characteristics_by_uuid(
             gatt.GATT_SOURCE_ASE_CHARACTERISTIC)
         self.ase_control_point = (
-            gatt_adapters.SerializableCharacteristicProxyAdapter[ascs.ASE_Operation](
-                service_proxy.get_characteristics_by_uuid(
-                    gatt.GATT_ASE_CONTROL_POINT_CHARACTERISTIC)[0],
-                ascs.ASE_Operation,
-            ))
+            gatt_adapters.
+            SerializableCharacteristicProxyAdapter[  # pyrefly: ignore[bad-specialization]
+                ascs.ASE_Operation](
+                    service_proxy.get_characteristics_by_uuid(
+                        gatt.GATT_ASE_CONTROL_POINT_CHARACTERISTIC)[0],
+                    ascs.ASE_Operation,
+                ))

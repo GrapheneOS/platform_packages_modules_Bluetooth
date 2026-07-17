@@ -156,6 +156,14 @@ class BluetoothGattClientSnippet : Snippet {
                 putInt(SnippetConstants.FIELD_STATUS, status)
             }
         }
+
+        override fun onReliableWriteCompleted(gatt: BluetoothGatt, status: Int) {
+            Log.i(TAG, "onReliableWriteCompleted address=${gatt.device.address}, status=$status")
+            postSnippetEvent(callbackId, SnippetConstants.GATT_RELIABLE_WRITE_COMPLETED) {
+                putString(SnippetConstants.FIELD_DEVICE, gatt.device.address)
+                putInt(SnippetConstants.FIELD_STATUS, status)
+            }
+        }
     }
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -202,7 +210,7 @@ class BluetoothGattClientSnippet : Snippet {
      * Reconnects a GATT client instance of [cookie], and returns true if the connection attempt was
      * initiated successfully.
      */
-    @Rpc(description = "Disconnect a GATT connection")
+    @Rpc(description = "Reconnects a GATT connection")
     fun gattReconnect(cookie: String): Boolean {
         return gattClients[cookie]?.connect()
             ?: throw IllegalArgumentException("GATT client $cookie not found")
@@ -238,7 +246,7 @@ class BluetoothGattClientSnippet : Snippet {
      * Reads from characteristic [characteristicHandle] on GATT client of [cookie], and returns true
      * if success, false if fail.
      */
-    @Rpc(description = "Writes a characteristic value")
+    @Rpc(description = "Reads a characteristic value")
     fun gattReadCharacteristic(cookie: String, characteristicHandle: Int): Boolean {
         val client =
             gattClients[cookie] ?: throw IllegalArgumentException("Client $cookie doesn't exist!")
@@ -280,7 +288,7 @@ class BluetoothGattClientSnippet : Snippet {
      * Continuously writes [value] in segmentations to characteristic [characteristicHandle] on GATT
      * client of [cookie] until all bytes are sent.
      */
-    @Rpc(description = "Writes a characteristic value")
+    @Rpc(description = "Writes a characteristic with long value")
     fun gattWriteCharacteristicLong(
         cookie: String,
         characteristicHandle: Int,
@@ -337,7 +345,7 @@ class BluetoothGattClientSnippet : Snippet {
      * Writes [value] to [descriptorUuid] descriptor of characteristic in [characteristicHandle] on
      * GATT client of [cookie], and returns the status code.
      */
-    @Rpc(description = "Reads a characteristic descriptor")
+    @Rpc(description = "Writes a characteristic descriptor")
     fun gattWriteDescriptor(
         cookie: String,
         characteristicHandle: Int,
@@ -369,7 +377,7 @@ class BluetoothGattClientSnippet : Snippet {
      * Request MTU of GATT connection [cookie] to [mtu], and returns true if success, false
      * otherwise.
      */
-    @Rpc(description = "Set Preferred phy of client")
+    @Rpc(description = "Requests MTU of client")
     fun gattRequestMtu(cookie: String, mtu: Int): Boolean {
         val client =
             gattClients[cookie] ?: throw IllegalArgumentException("Client $cookie doesn't exist!")
@@ -393,6 +401,30 @@ class BluetoothGattClientSnippet : Snippet {
         val client =
             gattClients[cookie] ?: throw IllegalArgumentException("Client $cookie doesn't exist!")
         return client.requestSubrateMode(mode)
+    }
+
+    /** Begins a reliable write transaction for [cookie]. */
+    @Rpc(description = "Begins a reliable write transaction")
+    fun gattBeginReliableWrite(cookie: String): Boolean {
+        val client =
+            gattClients[cookie] ?: throw IllegalArgumentException("Client $cookie doesn't exist!")
+        return client.beginReliableWrite()
+    }
+
+    /** Executes the reliable write transaction for [cookie]. */
+    @Rpc(description = "Executes the reliable write transaction")
+    fun gattExecuteReliableWrite(cookie: String): Boolean {
+        val client =
+            gattClients[cookie] ?: throw IllegalArgumentException("Client $cookie doesn't exist!")
+        return client.executeReliableWrite()
+    }
+
+    /** Aborts the reliable write transaction for [cookie]. */
+    @Rpc(description = "Aborts the reliable write transaction")
+    fun gattAbortReliableWrite(cookie: String) {
+        val client =
+            gattClients[cookie] ?: throw IllegalArgumentException("Client $cookie doesn't exist!")
+        client.abortReliableWrite()
     }
 
     companion object {

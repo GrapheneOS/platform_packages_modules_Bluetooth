@@ -2932,9 +2932,7 @@ void BTIF_dm_enable(const std::string local_name) {
 
   btif_add_local_irk_to_resolving_list();
 
-  // Enable address consolidation.
-  btif_storage_load_le_devices();
-
+  // Enable address consolidation and load bonded devices.
   /* This function will also trigger the adapter_properties_cb
   ** and bonded_devices_info_cb
   */

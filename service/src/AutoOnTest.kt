@@ -91,7 +91,7 @@ class AutoOnTest {
             AirplaneModeController(userContext, state, {}, {}, TimeSource.Monotonic)
         autoOn = AutoOn(looper, userContext, user, state, this::callback_on, airplaneController)
         enableSetting()
-        BluetoothComponentTest.setup()
+        BluetoothComponentTest.setupComponent()
     }
 
     @After

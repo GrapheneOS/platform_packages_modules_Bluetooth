@@ -78,7 +78,13 @@ class BluetoothManagerServiceTest {
     }
 
     private fun createBms() =
-        BluetoothManagerServiceNew(userContext, looper, user, BluetoothComponentTest.setup(), false)
+        BluetoothManagerServiceNew(
+            userContext,
+            looper,
+            user,
+            BluetoothComponentTest.setupComponent(),
+            false,
+        )
 
     @Test
     fun initialize_fetchProperName() = runTest {

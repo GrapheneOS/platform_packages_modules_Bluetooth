@@ -933,20 +933,105 @@ static void remove_devices_with_sample_ltk() {
 
 /*******************************************************************************
  *
- * Function         btif_storage_load_le_devices
+ * Function         btif_storage_load_remote_device_properties
  *
- * Description      BTIF storage API - Loads all LE-only and Dual Mode devices
- *                  from NVRAM. This API invokes the adapter_properties_cb.
- *                  It also invokes invoke_address_consolidate_cb
- *                  to consolidate each Dual Mode device and
- *                  invoke_le_address_associate_cb to associate each LE-only
- *                  device between its RPA, identity address, and identity address type.
+ * Description      Loads remote device properties from NVRAM and invokes
+ *                  remote_device_properties_cb.
  *
- ******************************************************************************/
-void btif_storage_load_le_devices(void) {
-  btif_bonded_devices_t bonded_devices;
-  btif_in_fetch_bonded_devices(&bonded_devices, 1);
+ *******************************************************************************/
+static void btif_storage_load_remote_device_properties(const RawAddress& remote_addr) {
+  bt_property_t remote_properties[13] = {};
+  uint32_t num_props = 0;
+  bt_bdname_t name, alias, model_name;
+  Uuid remote_uuids[BT_MAX_NUM_UUIDS];
+  Uuid remote_uuids_le[BT_MAX_NUM_UUIDS];
 
+  btif_storage_get_remote_prop(remote_addr, BT_PROPERTY_BDNAME, &name, sizeof(name),
+                               &remote_properties[num_props]);
+  num_props++;
+
+  btif_storage_get_remote_prop(remote_addr, BT_PROPERTY_REMOTE_FRIENDLY_NAME, &alias,
+                               sizeof(alias), &remote_properties[num_props]);
+  num_props++;
+
+  uint32_t cod = 0;
+  btif_storage_get_remote_prop(remote_addr, BT_PROPERTY_CLASS_OF_DEVICE, &cod, sizeof(cod),
+                               &remote_properties[num_props]);
+  num_props++;
+
+  uint32_t devtype = 0;
+  btif_storage_get_remote_prop(remote_addr, BT_PROPERTY_TYPE_OF_DEVICE, &devtype,
+                               sizeof(devtype), &remote_properties[num_props]);
+  num_props++;
+
+  btif_storage_get_remote_prop(remote_addr, BT_PROPERTY_UUIDS, &remote_uuids,
+                               sizeof(remote_uuids), &remote_properties[num_props]);
+  num_props++;
+
+  btif_storage_get_remote_prop(remote_addr, BT_PROPERTY_UUIDS_LE, &remote_uuids_le,
+                               sizeof(remote_uuids_le), &remote_properties[num_props]);
+  num_props++;
+
+  uint16_t appearance = 0;
+  if (btif_storage_get_remote_prop(remote_addr, BT_PROPERTY_APPEARANCE, &appearance,
+                                   sizeof(appearance),
+                                   &remote_properties[num_props]) == BT_STATUS_SUCCESS) {
+    num_props++;
+  }
+
+#if TARGET_FLOSS
+  // Floss needs VID:PID for metrics purposes
+  bt_vendor_product_info_t vp_info;
+  if (btif_storage_get_remote_prop(remote_addr, BT_PROPERTY_VENDOR_PRODUCT_INFO, &vp_info,
+                                   sizeof(vp_info),
+                                   &remote_properties[num_props]) == BT_STATUS_SUCCESS) {
+    num_props++;
+  }
+#endif
+
+  tBLE_ADDR_TYPE addr_type = BLE_ADDR_PUBLIC;
+  btif_storage_get_remote_prop(remote_addr, BT_PROPERTY_REMOTE_ADDR_TYPE, &addr_type,
+                               sizeof(addr_type), &remote_properties[num_props]);
+  num_props++;
+
+  btif_storage_get_remote_prop(remote_addr, BT_PROPERTY_REMOTE_MODEL_NUM, &model_name,
+                               sizeof(model_name), &remote_properties[num_props]);
+  num_props++;
+
+  uint8_t bredr_pairing_type_value[2];
+  auto bredr_pairing_type = btif_storage_get_bredr_pairing_type(remote_addr);
+  if (bredr_pairing_type.has_value()) {
+    bredr_pairing_type_value[0] = static_cast<uint8_t>(bredr_pairing_type.value().algorithm);
+    bredr_pairing_type_value[1] = static_cast<uint8_t>(bredr_pairing_type.value().variant);
+    remote_properties[num_props].type = BT_PROPERTY_BREDR_PAIRING_TYPE;
+    remote_properties[num_props].len = sizeof(bredr_pairing_type_value);
+    remote_properties[num_props].val = &bredr_pairing_type_value;
+    num_props++;
+  }
+
+  uint8_t le_pairing_type_value[2];
+  auto le_pairing_type = btif_storage_get_ble_pairing_type(remote_addr);
+  if (le_pairing_type.has_value()) {
+    le_pairing_type_value[0] = static_cast<uint8_t>(le_pairing_type.value().algorithm);
+    le_pairing_type_value[1] = static_cast<uint8_t>(le_pairing_type.value().variant);
+    remote_properties[num_props].type = BT_PROPERTY_LE_PAIRING_TYPE;
+    remote_properties[num_props].len = sizeof(le_pairing_type_value);
+    remote_properties[num_props].val = &le_pairing_type_value;
+    num_props++;
+  }
+
+  btif_remote_properties_evt(BT_STATUS_SUCCESS, remote_addr, addr_type, num_props,
+                             remote_properties);
+}
+
+/*******************************************************************************
+ *
+ * Function         btif_storage_process_le_address_mappings
+ *
+ * Description      Processes LE address mappings (consolidation and association).
+ *
+ *******************************************************************************/
+static void btif_storage_process_le_address_mappings(const btif_bonded_devices_t& bonded_devices) {
   std::unordered_set<RawAddress> bonded_addresses;
   for (uint16_t i = 0; i < bonded_devices.num_devices; i++) {
     bonded_addresses.insert(bonded_devices.devices[i].bda);
@@ -972,17 +1057,6 @@ void btif_storage_load_le_devices(void) {
       }
     }
   }
-
-  /* Send the adapter_properties_cb with bonded consolidated device */
-  std::vector<tBLE_BD_ADDR_SERIALIZED> serialized_bonded_devices;
-  for (const auto& device : consolidated_devices) {
-    serialized_bonded_devices.push_back(std::get<0>(device).ToSerialized());
-  }
-  bt_property_t adapter_prop = {
-          .type = BT_PROPERTY_ADAPTER_BONDED_DEVICES,
-          .len = (serialized_bonded_devices.size() * sizeof(tBLE_BD_ADDR_SERIALIZED)),
-          .val = serialized_bonded_devices.data()};
-  btif_adapter_properties_evt(BT_STATUS_SUCCESS, /* num_props */ 1, &adapter_prop);
 
   for (const auto& device : consolidated_devices) {
     const tBLE_BD_ADDR& pseudo_addr = std::get<0>(device);
@@ -1015,26 +1089,22 @@ void btif_storage_load_le_devices(void) {
  ******************************************************************************/
 bt_status_t btif_storage_load_bonded_devices(void) {
   btif_bonded_devices_t bonded_devices;
-  uint32_t i = 0;
-  bt_property_t adapter_props[6];
+  bt_property_t adapter_props[6] = {};
   uint32_t num_props = 0;
-  bt_property_t remote_properties[13];
   RawAddress addr;
-  bt_bdname_t name, alias, model_name;
   uint32_t disc_timeout;
   Uuid local_uuids[BT_MAX_NUM_UUIDS];
-  Uuid remote_uuids[BT_MAX_NUM_UUIDS];
-  Uuid remote_uuids_le[BT_MAX_NUM_UUIDS];
   bt_status_t status;
 
   remove_devices_with_sample_ltk();
 
   btif_in_fetch_bonded_devices(&bonded_devices, 1);
 
+  // LE Consolidation/Association Processing
+  btif_storage_process_le_address_mappings(bonded_devices);
+
   /* Now send the adapter_properties_cb with all adapter_properties */
   {
-    memset(adapter_props, 0, sizeof(adapter_props));
-
     /* address */
     status = btif_storage_get_adapter_prop(BT_PROPERTY_BDADDR, &addr, sizeof(addr),
                                            &adapter_props[num_props]);
@@ -1070,94 +1140,11 @@ bt_status_t btif_storage_load_bonded_devices(void) {
 
   log::verbose("Number of bonded devices found={}", bonded_devices.num_devices);
 
-  {
-    for (i = 0; i < bonded_devices.num_devices; i++) {
-      /*
-       * TODO: improve handling of missing fields in NVRAM.
-       */
-      uint32_t cod = 0;
-      uint32_t devtype = 0;
-
-      num_props = 0;
-      const RawAddress& remote_addr = bonded_devices.devices[i].bda;
-      memset(remote_properties, 0, sizeof(remote_properties));
-
-      btif_storage_get_remote_prop(remote_addr, BT_PROPERTY_BDNAME, &name, sizeof(name),
-                                   &remote_properties[num_props]);
-      num_props++;
-
-      btif_storage_get_remote_prop(remote_addr, BT_PROPERTY_REMOTE_FRIENDLY_NAME, &alias,
-                                   sizeof(alias), &remote_properties[num_props]);
-      num_props++;
-
-      btif_storage_get_remote_prop(remote_addr, BT_PROPERTY_CLASS_OF_DEVICE, &cod, sizeof(cod),
-                                   &remote_properties[num_props]);
-      num_props++;
-
-      btif_storage_get_remote_prop(remote_addr, BT_PROPERTY_TYPE_OF_DEVICE, &devtype,
-                                   sizeof(devtype), &remote_properties[num_props]);
-      num_props++;
-
-      btif_storage_get_remote_prop(remote_addr, BT_PROPERTY_UUIDS, &remote_uuids,
-                                   sizeof(remote_uuids), &remote_properties[num_props]);
-      num_props++;
-
-      btif_storage_get_remote_prop(remote_addr, BT_PROPERTY_UUIDS_LE, &remote_uuids_le,
-                                   sizeof(remote_uuids_le), &remote_properties[num_props]);
-      num_props++;
-
-      uint16_t appearance = 0;
-      if (btif_storage_get_remote_prop(remote_addr, BT_PROPERTY_APPEARANCE, &appearance,
-                                       sizeof(appearance),
-                                       &remote_properties[num_props]) == BT_STATUS_SUCCESS) {
-        num_props++;
-      }
-
-#if TARGET_FLOSS
-      // Floss needs VID:PID for metrics purposes
-      bt_vendor_product_info_t vp_info;
-      if (btif_storage_get_remote_prop(remote_addr, BT_PROPERTY_VENDOR_PRODUCT_INFO, &vp_info,
-                                       sizeof(vp_info),
-                                       &remote_properties[num_props]) == BT_STATUS_SUCCESS) {
-        num_props++;
-      }
-#endif
-
-      tBLE_ADDR_TYPE addr_type = BLE_ADDR_PUBLIC;
-      btif_storage_get_remote_prop(remote_addr, BT_PROPERTY_REMOTE_ADDR_TYPE, &addr_type,
-                                   sizeof(addr_type), &remote_properties[num_props]);
-      num_props++;
-
-      btif_storage_get_remote_prop(remote_addr, BT_PROPERTY_REMOTE_MODEL_NUM, &model_name,
-                                   sizeof(model_name), &remote_properties[num_props]);
-      num_props++;
-
-      uint8_t bredr_pairing_type_value[2];
-      auto bredr_pairing_type = btif_storage_get_bredr_pairing_type(remote_addr);
-      if (bredr_pairing_type.has_value()) {
-        bredr_pairing_type_value[0] = static_cast<uint8_t>(bredr_pairing_type.value().algorithm);
-        bredr_pairing_type_value[1] = static_cast<uint8_t>(bredr_pairing_type.value().variant);
-        remote_properties[num_props].type = BT_PROPERTY_BREDR_PAIRING_TYPE;
-        remote_properties[num_props].len = sizeof(bredr_pairing_type_value);
-        remote_properties[num_props].val = &bredr_pairing_type_value;
-        num_props++;
-      }
-
-      uint8_t le_pairing_type_value[2];
-      auto le_pairing_type = btif_storage_get_ble_pairing_type(remote_addr);
-      if (le_pairing_type.has_value()) {
-        le_pairing_type_value[0] = static_cast<uint8_t>(le_pairing_type.value().algorithm);
-        le_pairing_type_value[1] = static_cast<uint8_t>(le_pairing_type.value().variant);
-        remote_properties[num_props].type = BT_PROPERTY_LE_PAIRING_TYPE;
-        remote_properties[num_props].len = sizeof(le_pairing_type_value);
-        remote_properties[num_props].val = &le_pairing_type_value;
-        num_props++;
-      }
-
-      btif_remote_properties_evt(BT_STATUS_SUCCESS, remote_addr, addr_type, num_props,
-                                 remote_properties);
-    }
+  // Load Remote Device Properties
+  for (uint16_t i = 0; i < bonded_devices.num_devices; i++) {
+    btif_storage_load_remote_device_properties(bonded_devices.devices[i].bda);
   }
+
   return BT_STATUS_SUCCESS;
 }
 

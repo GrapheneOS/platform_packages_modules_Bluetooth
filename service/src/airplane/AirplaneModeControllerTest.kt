@@ -78,7 +78,7 @@ class AirplaneModeControllerTest(flags: FlagsWrapper) {
     @Before
     fun setup() {
         Log.i("AirplaneModeControllerTest", "\t--> setup of ${testName.methodName}")
-        BluetoothComponentTest.setup()
+        BluetoothComponentTest.setupComponent()
         AirplaneModeListener.setupAirplaneModeToOff(context.contentResolver, looper)
 
         mode = ArrayList()

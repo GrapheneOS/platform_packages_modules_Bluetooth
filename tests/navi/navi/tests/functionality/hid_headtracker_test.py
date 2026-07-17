@@ -220,8 +220,10 @@ class HidHeadtrackerTest(navi_test_base.TwoDevicesTestBase):
         self._setup_lea_services()
         dut_hid_cb = self.dut.bl4a.register_callback(bl4a_api.Module.HID_HOST)
         dut_lea_cb = self.dut.bl4a.register_callback(bl4a_api.Module.LE_AUDIO)
+        dut_ht_cb = self.dut.bl4a.register_callback(bl4a_api.Module.HEADTRACKER)
         self.test_case_context.enter_context(dut_hid_cb)
         self.test_case_context.enter_context(dut_lea_cb)
+        self.test_case_context.enter_context(dut_ht_cb)
 
         self.logger.info("[DUT] Pair with REF")
         await self.le_connect_and_pair(hci.OwnAddressType.RANDOM, connect_profiles=True)
@@ -256,6 +258,10 @@ class HidHeadtrackerTest(navi_test_base.TwoDevicesTestBase):
             self.ref.random_address,
             True,
         )
+
+        # Wait for headtracker to be available (dynamic sensor registration)
+        self.logger.info("[DUT] Wait for headtracker to be available")
+        await dut_ht_cb.wait_for_event(bl4a_api.HeadTrackerAvailableChanged(available=True))
 
         is_headtracker_enabled = self.dut.bt.getHeadtrackerEnabled(
             android_constants.AudioDeviceRole.OUTPUT,

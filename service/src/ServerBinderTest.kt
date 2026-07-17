@@ -83,7 +83,7 @@ class ServerBinderTest(private val flags: FlagsWrapper) {
     fun setUp() {
         sdkLevelMock = mockStatic(SdkLevel::class.java)
 
-        BluetoothComponentTest.setup()
+        BluetoothComponentTest.setupComponent()
         BluetoothRestrictionTest.setup()
 
         permissionManager = PermissionCheckerTest.initializePermissionManager()

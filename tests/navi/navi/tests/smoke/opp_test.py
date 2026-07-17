@@ -40,7 +40,7 @@ from navi.utils import retry
 _OPP_SERVICE_RECORD_HANDLE = 1
 _DEFAULT_TIMEOUT_SECONDS = 30.0
 _UI_TIMEOUT = datetime.timedelta(seconds=10.0)
-_TEST_FILE_MIME_TYPE = 'text/plain'
+_TEST_FILE_MIME_TYPE = 'image/jpeg'
 _VIDEO_SERVICE_NAME = 'video'
 _TEST_DATA = bytes(i % 256 for i in range(200000))
 _POSITIVE_BUTTON_RESOURCE_ID = 'android:id/button1'
@@ -197,7 +197,7 @@ class OppTest(navi_test_base.TwoDevicesTestBase):
                 delete=(sys.platform != 'win32'),
         ) as temp_file:
             temp_file.write(_TEST_DATA)
-            self.dut.adb.push([temp_file.name, f'/data/media/{user_id}/opp_test_file.txt'])
+            self.dut.adb.push([temp_file.name, f'/data/media/{user_id}/opp_test_file.jpg'])
 
         # [DUT] Set a random alias to avoid collision with other tests.
         self.dut.bt.setAlias(self.ref.address, str(uuid.uuid4()))
@@ -206,7 +206,7 @@ class OppTest(navi_test_base.TwoDevicesTestBase):
         # The file path is different here:
         #  - /storage/ is accessible for Android apps.
         #  - /data/media/ is accessible for adb.
-        self.dut.bt.oppShareFiles(['/storage/self/primary/opp_test_file.txt'], _TEST_FILE_MIME_TYPE)
+        self.dut.bt.oppShareFiles(['/storage/self/primary/opp_test_file.jpg'], _TEST_FILE_MIME_TYPE)
 
         self.logger.info('[DUT] Select the target device')
         # After receiving the sharing file intent, OPP service will pop a Device
@@ -224,9 +224,84 @@ class OppTest(navi_test_base.TwoDevicesTestBase):
             received_file = await opp_server_connection.completed_sessions.get()
 
         # [REF] Check the received file.
-        self.assertEqual(received_file.name, 'opp_test_file.txt')
+        self.assertEqual(received_file.name, 'opp_test_file.jpg')
         self.assertStartsWith(received_file.file_type, _TEST_FILE_MIME_TYPE)
         self.assertEqual(received_file.body, _TEST_DATA)
+
+    @navi_test_base.named_parameterized(
+        rfcomm=False,
+        l2cap=True,
+    )
+    async def test_outbound_multiple_files(self, use_l2cap: bool) -> None:
+        """Tests sending multiple files from DUT to REF.
+
+    Test steps:
+      1. Generate test files on DUT.
+      2. Set a random alias to avoid collision with other tests.
+      3. Send a sharing files intent from DUT.
+      4. Select the target device on DUT.
+      5. Wait for OPP connection on REF.
+      6. Wait for file transfers to complete on REF.
+      7. Check the received files on REF.
+
+    Args:
+      use_l2cap: Whether to use L2CAP for OPP connection.
+    """
+        self.ref.device.sdp_service_records = {
+            _OPP_SERVICE_RECORD_HANDLE:
+                opp.make_sdp_records(
+                    opp.SdpInfo(
+                        service_record_handle=_OPP_SERVICE_RECORD_HANDLE,
+                        rfcomm_channel=self.ref_opp_server.rfcomm_channel,
+                        profile_version=opp.Version.V_1_2,
+                        goep_l2cap_psm=(self.ref_opp_server.l2cap_server.psm
+                                        if use_l2cap else None),
+                    ))
+        }
+
+        user_id = self.dut.adb.current_user_id
+        file_names = ['opp_test_file_1.jpg', 'opp_test_file_2.jpg']
+        dut_file_paths = []
+
+        # [DUT] Generate test files.
+        for name in file_names:
+            with tempfile.NamedTemporaryFile(
+                    mode='wb',
+                    delete=(sys.platform != 'win32'),
+            ) as temp_file:
+                temp_file.write(_TEST_DATA)
+                self.dut.adb.push([temp_file.name, f'/data/media/{user_id}/{name}'])
+                dut_file_paths.append(f'/storage/self/primary/{name}')
+
+        # [DUT] Set a random alias to avoid collision with other tests.
+        self.dut.bt.setAlias(self.ref.address, str(uuid.uuid4()))
+
+        self.logger.info('[DUT] Send sharing files intent.')
+
+        self.dut.bt.oppShareFiles(dut_file_paths, _TEST_FILE_MIME_TYPE)
+
+        self.logger.info('[DUT] Select the target device')
+        ui_result = await asyncio.to_thread(lambda: self.dut.ui(textContains=self.dut.bt.getAlias(
+            self.ref.address)).wait.click(timeout=_UI_TIMEOUT))
+        self.assertTrue(ui_result, 'Failed to click the target device.')
+
+        self.logger.info('[REF] Wait for OPP connection.')
+        async with self.assert_not_timeout(_DEFAULT_TIMEOUT_SECONDS):
+            opp_server_connection = await self.ref_opp_server.wait_connection()
+
+        self.logger.info('[REF] Wait file transfers to complete.')
+        received_files = []
+        async with self.assert_not_timeout(_DEFAULT_TIMEOUT_SECONDS):
+            for _ in file_names:
+                received_file = await opp_server_connection.completed_sessions.get()
+                received_files.append(received_file)
+
+        # [REF] Check the received files.
+        received_names = [f.name for f in received_files]
+        self.assertCountEqual(received_names, file_names)
+        for received_file in received_files:
+            self.assertStartsWith(received_file.file_type, _TEST_FILE_MIME_TYPE)
+            self.assertEqual(received_file.body, _TEST_DATA)
 
     @navi_test_base.named_parameterized(
         rfcomm=False,
@@ -247,8 +322,8 @@ class OppTest(navi_test_base.TwoDevicesTestBase):
       use_l2cap: Whether to use L2CAP for OPP connection.
     """
         user_id = self.dut.adb.current_user_id
-        file_name = f'opp_test_file_{uuid.uuid4().hex[:8]}.txt'
-        file_name_pattern_android = (f'/data/media/{user_id}/Download/opp_test_file*.txt')
+        file_name = f'opp_test_file_{uuid.uuid4().hex[:8]}.jpg'
+        file_name_pattern_android = (f'/data/media/{user_id}/Download/opp_test_file*.jpg')
         # Make sure there isn't any similar file on DUT.
         with contextlib.suppress(adb.AdbError):
             self.dut.shell(f'test -f {file_name_pattern_android} && '
@@ -313,7 +388,7 @@ class OppTest(navi_test_base.TwoDevicesTestBase):
     Args:
       use_l2cap: Whether to use L2CAP for OPP connection.
     """
-        file_name = f'opp_test_file_{uuid.uuid4().hex[:8]}.txt'
+        file_name = f'opp_test_file_{uuid.uuid4().hex[:8]}.jpg'
 
         opp_client = await self._make_opp_client_from_ref(use_l2cap)
         async with self.assert_not_timeout(_DEFAULT_TIMEOUT_SECONDS):

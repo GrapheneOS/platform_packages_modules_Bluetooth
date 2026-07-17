@@ -71,7 +71,8 @@ class BluetoothSupervisorTest {
 
     @Before
     fun setUp() {
-        supervisor = BluetoothSupervisorNew(context, looper, BluetoothComponentTest.setup())
+        supervisor =
+            BluetoothSupervisorNew(context, looper, BluetoothComponentTest.setupComponent())
     }
 
     private fun verifyActiveUser(user: UserHandle) {

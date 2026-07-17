@@ -184,20 +184,6 @@ bt_status_t btif_storage_remove_bonded_device(const RawAddress& addr);
 
 /*******************************************************************************
  *
- * Function         btif_storage_load_le_devices
- *
- * Description      BTIF storage API - Loads all LE-only and Dual Mode devices
- *                  from NVRAM. This API invokes the adapter_properties_cb.
- *                  It also invokes invoke_address_consolidate_cb
- *                  to consolidate each Dual Mode device and
- *                  invoke_le_address_associate_cb to associate each LE-only
- *                  device between its RPA, identity address, and identity address type.
- *
- ******************************************************************************/
-void btif_storage_load_le_devices(void);
-
-/*******************************************************************************
- *
  * Function         btif_storage_load_bonded_devices
  *
  * Description      BTIF storage API - Loads all the bonded devices from NVRAM

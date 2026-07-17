@@ -1688,6 +1688,7 @@ protected:
     set_com_android_bluetooth_flags_leaudio_fix_resume_while_reconfiguration(true);
     set_com_android_bluetooth_flags_leaudio_gatt_multiread_quirk(true);
     set_com_android_bluetooth_flags_leaudio_vap_direct_jni_synchronization(true);
+    set_com_android_bluetooth_flags_leaudio_dynamic_direction_opening_by_default(true);
 
     init_message_loop_thread();
     init_delayed_message_loop_thread();
@@ -15853,6 +15854,15 @@ TEST_F(UnicastTestHandoverModeCsis, TestSinkSourceMonitorWhileReconfigureFromCal
               OnUnicastMonitorModeStatus(bluetooth::le_audio::types::kLeAudioDirectionSource,
                                          UnicastMonitorModeStatus::STREAMING_REQUESTED))
           .Times(1);
+  /*
+   * With the addition of generic dynamic direction opening, the local sink will not
+   * enter the streaming state immediately (ASE state will be QOS_CONFIGURED), so we expect here
+   * STREAMING_REQUESTED status.
+   */
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnUnicastMonitorModeStatus(bluetooth::le_audio::types::kLeAudioDirectionSink,
+                                         UnicastMonitorModeStatus::STREAMING_REQUESTED))
+          .Times(1);
   EXPECT_CALL(mock_audio_hal_client_callbacks_,
               OnUnicastMonitorModeStatus(bluetooth::le_audio::types::kLeAudioDirectionSource,
                                          UnicastMonitorModeStatus::STREAMING))
@@ -16004,9 +16014,15 @@ TEST_F(UnicastTestHandoverModeCsis,
   Mock::VerifyAndClearExpectations(mock_le_audio_source_hal_client_);
   Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
 
-  /* Expect  STREAMING state when group is moving to streaming on the Local Sink.
-   * Because when AUDIO HAL calls SinkResume, the bidirectional stream is already in place
+  /* Expect STREAMING_REQUESTED state when group is moving to streaming on the Local Sink.
+   * Because when AUDIO HAL calls SinkResume, the Local Sink ASE will transition from
+   * QOS_CONFIGURED to STREAMING state.
    */
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnUnicastMonitorModeStatus(bluetooth::le_audio::types::kLeAudioDirectionSink,
+                                         UnicastMonitorModeStatus::STREAMING_REQUESTED))
+          .Times(1);
+
   EXPECT_CALL(mock_audio_hal_client_callbacks_,
               OnUnicastMonitorModeStatus(bluetooth::le_audio::types::kLeAudioDirectionSink,
                                          UnicastMonitorModeStatus::STREAMING))
@@ -16072,15 +16088,15 @@ TEST_F(UnicastTestHandoverModeCsis, ClearSinkMonitorModeWhileUnicastIsActive) {
 
   Mock::VerifyAndClearExpectations(mock_le_audio_source_hal_client_);
 
-  /* Note: In this test environment and usually what Audio HAL does, the Encoding sessions is open
-   * first for the conversational mode. When it is there and user accepts the phone call, the
-   * DECODING sessions is open. This is why Sink monitor session will go directly to STREAMING state
+  /*
+   * With the addition of generic dynamic direction opening, the local sink will not
+   * enter the streaming state immediately (ASE state will be QOS_CONFIGURED), so we expect here
+   * STREAMING_REQUESTED status.
    */
-
   EXPECT_CALL(mock_audio_hal_client_callbacks_,
               OnUnicastMonitorModeStatus(bluetooth::le_audio::types::kLeAudioDirectionSink,
                                          UnicastMonitorModeStatus::STREAMING_REQUESTED))
-          .Times(0);
+          .Times(1);
 
   EXPECT_CALL(mock_audio_hal_client_callbacks_,
               OnUnicastMonitorModeStatus(bluetooth::le_audio::types::kLeAudioDirectionSink,
@@ -19792,6 +19808,82 @@ TEST_F(UnicastTest, testGameSonificationHandling) {
   SyncOnMainLoop();
 
   Mock::VerifyAndClearExpectations(&mock_state_machine_);
+}
+
+TEST_F(UnicastTest, TestDynamicDirectionOpening) {
+  /* Scenario:
+   * 1. Initiate a VoIP call, which starts with a ringtone (Sink stream).
+   * 2. Verify that the Sink ASE state is STREAMING, while the Source ASE
+   *    (mic) is in QOS_CONFIGURED state.
+   * 3. Accept the call.
+   * 4. Verify the Source ASE state transitions to STREAMING.
+   */
+  const RawAddress test_address0 = GetTestAddress(0);
+  int group_id = bluetooth::groups::kGroupUnknown;
+
+  SetSampleDatabaseEarbudsValid(
+          1 /* conn_id */, test_address0, codec_spec_conf::kLeAudioLocationStereo,
+          codec_spec_conf::kLeAudioLocationFrontLeft, default_channel_cnt, default_channel_cnt,
+          0x0024 /* 32/16kHz */, false /*add_csis*/, true /*add_cas*/, true /*add_pacs*/,
+          default_ase_cnt /*add_ascs_cnt*/, 1 /*set_size*/, 0 /*rank*/);
+
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnConnectionState(ConnectionState::CONNECTED, test_address0))
+          .Times(1);
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnGroupNodeStatus(test_address0, _, GroupNodeStatus::ADDED))
+          .WillOnce(DoAll(SaveArg<1>(&group_id)));
+
+  ConnectLeAudio(test_address0);
+  ASSERT_NE(group_id, bluetooth::groups::kGroupUnknown);
+
+  EXPECT_CALL(*mock_le_audio_source_hal_client_, Start(_, _, _)).Times(1);
+  EXPECT_CALL(*mock_le_audio_sink_hal_client_, Start(_, _, _)).Times(1);
+  LeAudioClient::Get()->GroupSetActive(group_id);
+  SyncOnMainLoop();
+
+  UpdateLocalSourceMetadata(AUDIO_USAGE_NOTIFICATION_TELEPHONY_RINGTONE,
+                            AUDIO_CONTENT_TYPE_SONIFICATION);
+  UpdateLocalSinkMetadata(AUDIO_SOURCE_VOICE_COMMUNICATION);
+
+  types::BidirectionalPair<types::AudioContexts> metadata_contexts = {
+          .sink = types::AudioContexts(types::LeAudioContextType::RINGTONE |
+                                       types::LeAudioContextType::CONVERSATIONAL),
+          .source = types::AudioContexts(types::LeAudioContextType::CONVERSATIONAL)};
+
+  EXPECT_CALL(mock_state_machine_,
+              StartStream(_, types::LeAudioContextType::CONVERSATIONAL, metadata_contexts, _))
+          .Times(1);
+
+  LocalAudioSourceResume();
+  SyncOnMainLoop();
+
+  Mock::VerifyAndClearExpectations(&mock_state_machine_);
+
+  ASSERT_NE(0lu, streaming_groups.count(group_id));
+  auto group = streaming_groups.at(group_id);
+  ASSERT_NE(nullptr, group);
+
+  auto device = group->GetFirstActiveDevice();
+  ASSERT_NE(nullptr, device);
+
+  auto sink_ase = device->GetFirstActiveAseByDirection(types::kLeAudioDirectionSink);
+  ASSERT_NE(nullptr, sink_ase);
+  ASSERT_EQ(types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING, sink_ase->state);
+
+  auto source_ase = device->GetFirstActiveAseByDirection(types::kLeAudioDirectionSource);
+  ASSERT_NE(nullptr, source_ase);
+  ASSERT_EQ(types::AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED, source_ase->state);
+
+  EXPECT_CALL(mock_state_machine_, EnableStreamingDirection(group, types::kLeAudioDirectionSource))
+          .Times(1);
+
+  LocalAudioSinkResume();
+  SyncOnMainLoop();
+
+  Mock::VerifyAndClearExpectations(&mock_state_machine_);
+
+  ASSERT_EQ(types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING, source_ase->state);
 }
 
 TEST_F(UnicastTest, testSetEnableStateFalseDuringStreaming) {

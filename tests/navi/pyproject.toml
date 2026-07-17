@@ -9,7 +9,7 @@ description = "Navi Bluetooth Test Framework"
 requires-python = ">=3.11"
 dependencies = [
     "absl-py",
-    "bumble",
+    "bumble==0.0.233",
     "mobly",
     "grpcio",
     "snippet-uiautomator",

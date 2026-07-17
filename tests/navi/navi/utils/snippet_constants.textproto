@@ -16,6 +16,11 @@ constants {
 }
 
 constants {
+  name: "FIELD_PREVIOUS_STATE"
+  string_value: "previous_state"
+}
+
+constants {
   name: "FIELD_STATUS"
   string_value: "status"
 }
@@ -93,6 +98,16 @@ constants {
 constants {
   name: "FIELD_ID"
   string_value: "id"
+}
+
+constants {
+  name: "FIELD_ARTWORK_URI"
+  string_value: "artwork_uri"
+}
+
+constants {
+  name: "FIELD_BUFFER_SIZE"
+  string_value: "bufferSize"
 }
 
 constants {
@@ -217,6 +232,16 @@ constants {
 constants {
   name: "PROFILE_CONNECTION_STATE_CHANGE"
   string_value: "PROFILE_CONNECTION_STATE_CHANGE"
+}
+
+constants {
+  name: "HID_DEVICE_APP_STATUS_CHANGED"
+  string_value: "HID_DEVICE_APP_STATUS_CHANGED"
+}
+
+constants {
+  name: "HID_DEVICE_ON_GET_REPORT"
+  string_value: "onGetReportRequest"
 }
 
 constants {
@@ -732,6 +757,11 @@ constants {
 }
 
 constants {
+  name: "GATT_FIELD_EXECUTE"
+  string_value: "execute"
+}
+
+constants {
   name: "GATT_SERVER_CONNECTION_STATE_CHANGE"
   string_value: "GATT_SERVER_CONNECTION_STATE_CHANGE"
 }
@@ -759,6 +789,11 @@ constants {
 constants {
   name: "GATT_SERVER_DESCRIPTOR_WRITE_REQUEST"
   string_value: "GATT_SERVER_DESCRIPTOR_WRITE_REQUEST"
+}
+
+constants {
+  name: "GATT_SERVER_EXECUTE_WRITE"
+  string_value: "GATT_SERVER_EXECUTE_WRITE"
 }
 
 # ===================================== #
@@ -930,6 +965,11 @@ constants {
 }
 
 constants {
+  name: "HEAD_TRACKER_AVAILABLE_CHANGED"
+  string_value: "HEAD_TRACKER_AVAILABLE_CHANGED"
+}
+
+constants {
   name: "MODE"
   string_value: "mode"
 }
@@ -994,6 +1034,16 @@ constants: {
 # ===================== #
 
 constants {
+  name: "CALL_ENDPOINT_CHANGED"
+  string_value: "CALL_ENDPOINT_CHANGED"
+}
+
+constants {
+  name: "FIELD_ENDPOINT"
+  string_value: "endpoint"
+}
+
+constants {
   name: "CONTACT_NAME"
   string_value: "name"
 }
@@ -1046,6 +1096,11 @@ constants {
 constants {
   name: "CALL_STATE_CHANGED"
   string_value: "CALL_STATE_CHANGED"
+}
+
+constants {
+  name: "CALL_REMOVED"
+  string_value: "CALL_REMOVED"
 }
 
 # ===================== #
@@ -1203,6 +1258,20 @@ constants {
 constants {
   name: "SET_PRESET_NAME_FAILED"
   string_value: "SET_PRESET_NAME_FAILED"
+}
+
+# =========================================== #
+# BluetoothCsipSetCoordinatorSnippet          #
+# =========================================== #
+
+constants {
+  name: "CSIS_SET_MEMBER_AVAILABLE"
+  string_value: "CSIS_SET_MEMBER_AVAILABLE"
+}
+
+constants {
+  name: "FIELD_GROUP_ID"
+  string_value: "group_id"
 }
 
 # ============================ #
@@ -1417,3 +1486,53 @@ constants {
   name: "PAIRING_VARIANT"
   string_value: "pairing_variant"
 }
+
+# ============================ #
+# BluetoothSocketSettings      #
+# ============================ #
+
+constants {
+  name: "SOCKET_SETTINGS_ENCRYPTION_REQUIRED"
+  string_value: "encryption_required"
+}
+
+constants {
+  name: "SOCKET_SETTINGS_AUTHENTICATION_REQUIRED"
+  string_value: "authentication_required"
+}
+
+constants {
+  name: "SOCKET_SETTINGS_L2CAP_PSM"
+  string_value: "l2cap_psm"
+}
+
+constants {
+  name: "SOCKET_SETTINGS_SOCKET_TYPE"
+  string_value: "socket_type"
+}
+
+constants {
+  name: "SOCKET_SETTINGS_RFCOMM_UUID"
+  string_value: "rfcomm_uuid"
+}
+
+constants {
+  name: "SOCKET_SETTINGS_RFCOMM_SERVICE_NAME"
+  string_value: "rfcomm_service_name"
+}
+
+constants {
+  name: "GATT_RELIABLE_WRITE_COMPLETED"
+  string_value: "GATT_RELIABLE_WRITE_COMPLETED"
+}
+
+constants {
+  name: "DISCOVERY_STARTED"
+  string_value: "DISCOVERY_STARTED"
+}
+
+constants {
+  name: "DISCOVERY_FINISHED"
+  string_value: "DISCOVERY_FINISHED"
+}
+

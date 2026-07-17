@@ -21,6 +21,7 @@ import contextlib
 import io
 import subprocess
 import sys
+import threading
 import time
 from typing import Self
 import uuid
@@ -67,6 +68,8 @@ class CrownDevice:
     random_address: Random identity address of this device.
     snoop_buffer: Buffer for HCI snoop logs. This is cleared when the device is
       opened.
+    reset_delay: Delay in seconds after closing the device before opening it
+      again during a reset.
   """
 
     device: bumble_device.Device
@@ -74,17 +77,20 @@ class CrownDevice:
 
     hci: transport.Transport | None
     adapter: CrownAdapter
+    reset_delay: float
 
     def __init__(
         self,
         adapter: CrownAdapter,
         config: bumble_device.DeviceConfiguration | None = None,
+        reset_delay: float = 0,
     ) -> None:
         self.config = config or bumble_device.DeviceConfiguration(classic_enabled=True)
         self.device = _make_device(self.config)
         self.hci = None
         self.adapter = adapter
         self.snoop_buffer = io.BytesIO()
+        self.reset_delay = reset_delay
 
     async def open(self) -> None:
         """Opens this device and its HCI transport."""
@@ -121,6 +127,7 @@ class CrownDevice:
     async def reset(self) -> None:
         """Resets this device."""
         await self.close()
+        await asyncio.sleep(self.reset_delay)
         await self.open()
 
     @property
@@ -137,6 +144,7 @@ class CrownDevice:
         adapter: CrownAdapter,
         config: bumble_device.DeviceConfiguration | None = None,
         start_timeout: float = 10.0,
+        reset_delay: float = 0,
     ) -> Self:
         """Creates a CrownDevice instance with a given adapter.
 
@@ -144,11 +152,12 @@ class CrownDevice:
       adapter: Adapter between Bumble host and Android controller.
       config: Bumble device configuration.
       start_timeout: Timeout for the device to start.
+      reset_delay: Delay in seconds during reset.
 
     Returns:
       A CrownDevice instance.
     """
-        instance = cls(adapter, config)
+        instance = cls(adapter, config, reset_delay)
 
         @retry.retry_on_exception()
         async def inner() -> None:
@@ -229,8 +238,8 @@ class AndroidCrownAdapter(CrownAdapter):
         self.ad.adb.shell(['cmd', 'bluetooth_manager', 'disable'])
         self.ad.adb.shell(['cmd', 'bluetooth_manager', 'wait-for-state:STATE_OFF'])
         # TODO: Remove this once the bug is fixed.
-        if (self.ad.adb.shell(['getprop', 'persist.bluetooth.leaudio_sw_offload']) != 'false' or
-                self.ad.adb.shell(['getprop', 'persist.bluetooth.sw_offload']) != 'false'):
+        if (self.ad.adb.getprop('persist.bluetooth.leaudio_sw_offload') != 'false' or
+                self.ad.adb.getprop('persist.bluetooth.sw_offload') != 'false'):
             self.ad.adb.shell(['setprop', 'persist.bluetooth.leaudio_sw_offload', 'false'])
             self.ad.adb.shell(['setprop', 'persist.bluetooth.sw_offload', 'false'])
             with contextlib.suppress(adb.Error):
@@ -243,6 +252,13 @@ class AndroidCrownAdapter(CrownAdapter):
         self.ad.adb.push([file_path, _HCI_PROXY_DEVICE_PATH], timeout=60)
         self.ad.adb.shell(f'chmod +x {_HCI_PROXY_DEVICE_PATH}')
 
+        # Kill HCI proxy if it is already running.
+        try:
+            self.ad.adb.shell('killall -w hci_proxy || true', timeout=5.0)
+        except adb.Error:
+            # Unable to kill HCI proxy, so reboot the device.
+            self.ad.reboot()
+
         self._hci_proxy_process = subprocess.Popen(
             [
                 'adb',
@@ -252,11 +268,23 @@ class AndroidCrownAdapter(CrownAdapter):
                 f'{_HCI_PROXY_DEVICE_PATH} @{_DEVICE_ABSTRACT_SOCKET_PATH}',
             ],
             stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
             stdin=subprocess.PIPE,
         )
         # Wait for HCI proxy to start.
-        time.sleep(1.0)
+        if self._hci_proxy_process.stdout is not None:
+            ready_event = threading.Event()
+
+            def read_output() -> None:
+                if self._hci_proxy_process.stdout is not None:
+                    for line in self._hci_proxy_process.stdout:
+                        if b'ready' in line:
+                            ready_event.set()
+
+            thread = threading.Thread(target=read_output, daemon=True)
+            thread.start()
+            if not ready_event.wait(timeout=5.0):
+                raise TimeoutError('Timed out waiting for HCI proxy to start')
 
         if sys.platform == 'linux':
             # Select a random socket name to avoid collision.
@@ -277,16 +305,15 @@ class AndroidCrownAdapter(CrownAdapter):
     @override
     def stop(self) -> None:
         """Stops the HCI Proxy."""
-        # Kill HCI proxy.
-        self.ad.adb.shell(['killall', 'hci_proxy'])
         # Remove forwarding.
         if sys.platform == 'linux':
             self.ad.adb.forward(['--remove', f'localabstract:{self._socket_name}'])
         else:
             self.ad.adb.forward(['--remove', f'tcp:{self._socket_name}'])
-        self._hci_proxy_process.kill()
         # Disable Satellite Mode.
         self.ad.adb.shell(['settings', 'put', 'global', 'satellite_mode_enabled', '0'])
+        self._hci_proxy_process.kill()
+        self._hci_proxy_process.wait(10.0)
 
     @override
     def dump_debug_logs(self, output_dir: str) -> None:

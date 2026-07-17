@@ -35,26 +35,21 @@
 #include "bta/le_audio/common/le_audio_event_tracker.h"
 #include "bta/le_audio/le_audio_types.h"
 #include "bta/le_audio/pacs/pacs.h"
-#include "bta_gatt_api.h"
 #include "bta_le_audio_server_api.h"
 #include "btif/include/btif_profile_storage.h"
 #include "hardware/bt_le_audio_server.h"
 #include "hci/controller.h"
 #include "le_audio_server_config_manager.h"
 #include "main/shim/entry.h"
-#include "main/shim/le_advertising_manager.h"
-#include "stack/include/acl_api.h"
 #include "stack/include/btm_client_interface.h"
-#include "stack/include/btm_iso_api.h"
+#include "stack/include/btm_iso_api_types.h"
 #include "stack/include/main_thread.h"
 
 using base::WeakPtrFactory;
 using bluetooth::bta::le_audio::PeripheralAudioHalDecoder;
 using bluetooth::bta::le_audio::PeripheralAudioHalEncoder;
 using bluetooth::common::MessageLoopThread;
-using bluetooth::hci::IsoManager;
 using bluetooth::le_audio::DsaMode;
-using bluetooth::le_audio::DsaModes;
 
 namespace bluetooth::le_audio {
 namespace {

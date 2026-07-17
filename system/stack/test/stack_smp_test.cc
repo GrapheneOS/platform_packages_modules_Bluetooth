@@ -677,3 +677,36 @@ TEST_F(SmpProcPairingCmplTest, test_regular_pairing_complete) {
 
   smp_proc_pairing_cmpl(&cb_);
 }
+
+TEST(SmpEccMulOverflowTest, test_ecc_naf_overflow) {
+  p_256_init_curve();
+  Point p = curve_p256.G;
+  Point q;
+  uint32_t n[KEY_LENGTH_DWORDS_P256];
+  for (int i = 0; i < KEY_LENGTH_DWORDS_P256; i++) {
+    n[i] = 0xFFFFFFFF;
+  }
+  ECC_PointMult(&q, &p, n);
+
+  EXPECT_TRUE(ECC_ValidatePoint(q));
+
+  // Verify coordinates
+  EXPECT_EQ(q.x[7], 0xf72cbd24U);
+  EXPECT_EQ(q.x[6], 0x0e26c0d2U);
+  EXPECT_EQ(q.x[5], 0x1b102317U);
+  EXPECT_EQ(q.x[4], 0x9586eb53U);
+  EXPECT_EQ(q.x[3], 0x2c6102c4U);
+  EXPECT_EQ(q.x[2], 0x9c3677ccU);
+  EXPECT_EQ(q.x[1], 0x1a3d132bU);
+  EXPECT_EQ(q.x[0], 0x9db9d31aU);
+
+  EXPECT_EQ(q.y[7], 0x43e4ca77U);
+  EXPECT_EQ(q.y[6], 0xe2a36621U);
+  EXPECT_EQ(q.y[5], 0xdc0dbd91U);
+  EXPECT_EQ(q.y[4], 0xbfe7a5d2U);
+  EXPECT_EQ(q.y[3], 0x23250ef0U);
+  EXPECT_EQ(q.y[2], 0xcdca831eU);
+  EXPECT_EQ(q.y[1], 0xe453d93fU);
+  EXPECT_EQ(q.y[0], 0xa83408a7U);
+}
+

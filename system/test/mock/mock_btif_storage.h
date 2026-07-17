@@ -368,14 +368,7 @@ struct btif_storage_load_bonded_devices {
 };
 extern struct btif_storage_load_bonded_devices btif_storage_load_bonded_devices;
 
-// Name: btif_storage_load_le_devices
-// Params: void
-// Return: void
-struct btif_storage_load_le_devices {
-  std::function<void(void)> body{[](void) {}};
-  void operator()(void) { body(); }
-};
-extern struct btif_storage_load_le_devices btif_storage_load_le_devices;
+
 
 // Name: btif_storage_remove_ble_bonding_keys
 // Params: RawAddress remote_bd_addr

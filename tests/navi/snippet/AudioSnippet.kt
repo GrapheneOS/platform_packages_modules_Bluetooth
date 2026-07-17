@@ -29,6 +29,7 @@ import android.media.AudioManager
 import android.media.AudioManager.OnCommunicationDeviceChangedListener
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.Spatializer
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -81,6 +82,8 @@ class AudioSnippet : Snippet {
         Executors.newSingleThreadExecutor().asCoroutineDispatcher()
     private val coroutineScope = CoroutineScope(dispatcher + Job())
     internal val recorders = mutableMapOf<String, Pair<AudioRecord, Deferred<List<Byte>>>>()
+    private val headTrackerListeners =
+        mutableMapOf<String, Spatializer.OnHeadTrackerAvailableListener>()
 
     init {
         instrumentation.uiAutomation.adoptShellPermissionIdentity()
@@ -483,6 +486,7 @@ class AudioSnippet : Snippet {
                 throw IllegalArgumentException("Unable to set preferred device $preferredDevice")
             }
         }
+        recorder.startRecording()
         val deferred = coroutineScope.async {
             val outputBuffer = mutableListOf<Byte>()
             val buffer = ByteArray(bufferSize)
@@ -492,7 +496,6 @@ class AudioSnippet : Snippet {
             Log.d(TAG, "Recording ${outputPath} stopped")
             outputBuffer
         }
-        recorder.startRecording()
         recorders[outputPath] = Pair(recorder, deferred)
     }
 
@@ -602,6 +605,25 @@ class AudioSnippet : Snippet {
     fun getHeadtrackerEnabled(role: Int, type: Int, address: String): Boolean =
         audioManager.spatializer.isHeadTrackerEnabled(AudioDeviceAttributes(role, type, address))
 
+    @AsyncRpc(description = "Registers a HeadTracker availability callback")
+    fun audioRegisterHeadTrackerCallback(callbackId: String) {
+        val listener = Spatializer.OnHeadTrackerAvailableListener { _, available ->
+            Log.d(TAG, "onHeadTrackerAvailableChanged: $available")
+            postSnippetEvent(callbackId, SnippetConstants.HEAD_TRACKER_AVAILABLE_CHANGED) {
+                putBoolean(SnippetConstants.FIELD_STATE, available)
+            }
+        }
+        audioManager.spatializer.addOnHeadTrackerAvailableListener(context.mainExecutor, listener)
+        headTrackerListeners[callbackId] = listener
+    }
+
+    @Rpc(description = "Unregisters a HeadTracker availability callback")
+    fun audioUnregisterHeadTrackerCallback(callbackId: String) {
+        headTrackerListeners.remove(callbackId)?.also { listener ->
+            audioManager.spatializer.removeOnHeadTrackerAvailableListener(listener)
+        }
+    }
+
     @Rpc(description = "Get compatible Spatializer devices")
     fun getCompatibleSpatizlierDevices(): List<String> =
         audioManager.spatializer.compatibleAudioDevices.map { it.address }
@@ -626,9 +648,18 @@ class AudioSnippet : Snippet {
 
     /** Sets the vendor parameters to audio. */
     @Rpc(description = "Set the vendor parameters")
-    fun setParameters(parameters: String) {
+    fun setAudioParameters(parameters: String) {
         audioManager.setParameters(parameters)
     }
+
+    /** Sets the audio mode to audio. */
+    @Rpc(description = "Set the audio mode")
+    fun setAudioMode(mode: Int) {
+        audioManager.mode = mode
+    }
+
+    /** Gets the audio mode. */
+    @Rpc(description = "Get the audio mode") fun getAudioMode(): Int = audioManager.mode
 
     /** Gets the mute state */
     @Rpc(description = "Get the microphone mute state")

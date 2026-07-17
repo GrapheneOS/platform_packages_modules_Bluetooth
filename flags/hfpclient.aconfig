@@ -2,13 +2,6 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "hfp_client_disconnecting_state"
-    namespace: "bluetooth"
-    description: "Add disconnecting state to HeadsetClientStateMachine"
-    bug: "366041766"
-}
-
-flag {
     name: "hfp_client_terminate_specific_call"
     namespace: "bluetooth"
     description: "Enable HFP Client to terminate a specific call by index using AT+CHLD=1x."

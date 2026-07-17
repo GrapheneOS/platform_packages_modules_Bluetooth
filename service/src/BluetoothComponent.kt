@@ -23,8 +23,15 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.content.pm.Signature
+import android.os.Environment
 import android.os.Process
+import android.util.Xml
+import com.android.bluetooth.beta.flags.Flags
 import com.android.modules.utils.build.SdkLevel
+import java.io.File
+import java.io.FileReader
+import org.xmlpull.v1.XmlPullParser
 
 private const val TAG = "BluetoothComponent"
 
@@ -41,8 +48,11 @@ class BluetoothComponent(context: Context) {
     val packageName = componentName.packageName
 
     init {
+        if (Flags.systemServerEnforceSignature()) {
+            validateSignature(context)
+        }
         if (SdkLevel.isAtLeastC()) {
-            validateDeviceConfiguration(context)
+            validateSystemOverlay(context)
         }
         Log.i(TAG, "Successfully found Bluetooth component: $componentName")
     }
@@ -101,6 +111,7 @@ class BluetoothComponent(context: Context) {
         val component = ComponentName(serviceInfo.packageName, serviceInfo.name)
 
         if (isComponentEffectivelyEnabled(pm, serviceInfo, component)) {
+            // Component is found and is correct. Proceed
             return component
         }
 
@@ -172,7 +183,7 @@ class BluetoothComponent(context: Context) {
      * @throws IllegalStateException If the device configuration is invalid
      */
     @Throws(IllegalStateException::class)
-    private fun validateDeviceConfiguration(ctx: Context) {
+    private fun validateSystemOverlay(ctx: Context) {
         val resId = ctx.resources.getIdentifier("config_systemBluetoothStack", "string", "android")
         if (resId == 0) {
             Log.w(TAG, "No Device configuration. Bluetooth is expected not to work properly")
@@ -180,6 +191,7 @@ class BluetoothComponent(context: Context) {
         }
         val configPackageName = ctx.resources.getString(resId)
         if (configPackageName == packageName) {
+            // Config overlay is correct. Proceed
             return
         }
 
@@ -201,5 +213,93 @@ class BluetoothComponent(context: Context) {
             throw IllegalStateException("FATAL: $msg")
         }
         Log.e(TAG, "Bypass FATAL due to SafeMode. Original message: $msg")
+    }
+
+    private fun validateSignature(ctx: Context) {
+        if (verifySignature(ctx)) {
+            // Signature is correct. Proceed
+            return
+        }
+        val msg =
+            """
+        Conflicting signature configuration detected for Bluetooth package.
+            - Package Name: $packageName
+            - The signature does not match any signature mapped to 'bluetooth' seinfo in mac_permissions.xml.
+            - This will cause SELinux denials as the process will not run in the correct domain.
+
+        Resolution:
+            Ensure the Bluetooth APK is signed with the correct certificate that matches the
+            @BLUETOOTH configuration in mac_permissions.xml (typically the bluetooth signature).
+            If this is a development build, ensure you are using the correct test keys.
+
+        Workarounds:
+            Reboot into Safe Mode to temporarily bypass this check (Bluetooth will be disabled).
+            """
+                .trimIndent()
+
+        if (!ctx.packageManager.isSafeMode()) {
+            throw IllegalStateException("FATAL: $msg")
+        }
+        Log.e(TAG, "Bypass FATAL due to SafeMode. Original message: $msg")
+    }
+
+    private fun verifySignature(ctx: Context): Boolean {
+        val file = File(Environment.getRootDirectory(), "etc/selinux/plat_mac_permissions.xml")
+        if (!file.exists()) {
+            Log.e(TAG, "FATAL: Policy file missing: ${file.absolutePath}")
+            return false
+        }
+
+        return hasMatchingSignatureInPolicy(file, getPackageSignatures(ctx))
+    }
+
+    private fun getPackageSignatures(ctx: Context): List<Signature> {
+        // no need to check for NameNotFoundException since the packageName just got validated
+        val packageInfo =
+            ctx.packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+        return packageInfo.signingInfo!!.signingCertificateHistory.toList()
+    }
+
+    private fun hasMatchingSignatureInPolicy(
+        file: File,
+        packageSignatures: List<Signature>,
+    ): Boolean {
+        try {
+            val parser = Xml.newPullParser()
+            FileReader(file).use { reader ->
+                parser.setInput(reader)
+                var eventType = parser.eventType
+                var currentSignature: String? = null
+                while (eventType != XmlPullParser.END_DOCUMENT) {
+                    if (eventType != XmlPullParser.START_TAG) {
+                        eventType = parser.next()
+                        continue
+                    }
+                    when (parser.name) {
+                        "signer" -> currentSignature = parser.getAttributeValue(null, "signature")
+                        "seinfo" -> {
+                            if (
+                                parser.getAttributeValue(null, "value") == "bluetooth" &&
+                                    currentSignature != null
+                            ) {
+                                try {
+                                    val policySig = Signature(currentSignature)
+                                    if (packageSignatures.contains(policySig)) {
+                                        return true // Match found, stop parsing!
+                                    }
+                                } catch (e: IllegalArgumentException) {
+                                    Log.w(TAG, "Invalid signature in policy: $currentSignature", e)
+                                }
+                            }
+                        }
+                    }
+                    eventType = parser.next()
+                }
+            }
+            Log.e(TAG, "No matching signature found")
+        } catch (e: Exception) {
+            Log.e(TAG, "Error parsing ${file.absolutePath}", e)
+        }
+        return false // Finished parsing, no match found
     }
 }

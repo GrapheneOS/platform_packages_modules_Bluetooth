@@ -136,6 +136,15 @@ class BluetoothGattServerSnippet : Snippet {
                 putBoolean(SnippetConstants.GATT_FIELD_RESPONSE_NEEDED, responseNeeded)
             }
         }
+
+        override fun onExecuteWrite(device: BluetoothDevice, requestId: Int, execute: Boolean) {
+            Log.i(TAG, "onExecuteWrite device=${device.address} execute=$execute")
+            postSnippetEvent(callbackId, SnippetConstants.GATT_SERVER_EXECUTE_WRITE) {
+                putString(SnippetConstants.FIELD_DEVICE, device.address)
+                putInt(SnippetConstants.GATT_FIELD_REQUEST_ID, requestId)
+                putBoolean(SnippetConstants.GATT_FIELD_EXECUTE, execute)
+            }
+        }
     }
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
