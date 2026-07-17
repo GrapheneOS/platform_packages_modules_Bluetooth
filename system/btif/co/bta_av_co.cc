@@ -55,6 +55,7 @@
 #include "stack/include/a2dp_constants.h"
 #include "stack/include/a2dp_ext.h"
 #include "stack/include/a2dp_hardware_codec_manager.h"
+#include "stack/include/a2dp_vendor.h"
 #include "stack/include/avdt_api.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_uuid16.h"
@@ -955,13 +956,13 @@ bool BtaAvCo::SetCodecAudioConfig(const btav_a2dp_codec_config_t& codec_audio_co
 int BtaAvCo::GetSourceEncoderEffectiveFrameSize(const RawAddress& peer_address) {
   std::lock_guard<std::recursive_mutex> lock(peer_cache_->codec_lock_);
 
-    BtaAvCoPeer* p_peer = peer_cache_->FindPeer(peer_address);
-    if (p_peer != nullptr) {
-      return A2DP_GetEecoderEffectiveFrameSize(p_peer->getCodecConfig());
-    } else {
-      log::error("Unable to find the peer address {}", peer_address);
-    }
-    return 0;
+  BtaAvCoPeer* p_peer = peer_cache_->FindPeer(peer_address);
+  if (p_peer != nullptr) {
+    return A2DP_GetEecoderEffectiveFrameSize(p_peer->getCodecConfig());
+  } else {
+    log::error("Unable to find the peer address {}", peer_address);
+  }
+  return 0;
 }
 
 int BtaAvCo::GetSourceEncoderPreferredIntervalUs() {
@@ -1118,6 +1119,21 @@ BtaAvCo::GetProviderCodecConfiguration(BtaAvCoPeer* p_peer) {
       return std::nullopt;
     }
     user_preferred_codec_id = a2dp_codec_config->codecId();
+  }
+
+  // Compute the codec bitrate hint in the stack (e.g. LDAC Developer-Options
+  // bit rate) so it can be forwarded to the audio HAL without codec-specific
+  // logic in the HAL. Only when a preferred codec id is selected, mirroring
+  // the previous behaviour where the hint was keyed off the codec id sent to
+  // the HAL.
+  std::optional<A2dpBitrateRange> bitrate_range =
+          user_preferred_codec_id.has_value()
+                  ? A2DP_VendorGetBitRateRange(user_preferred_codec_id.value(),
+                                               a2dp_codec_user_config)
+                  : std::nullopt;
+  if (bitrate_range.has_value()) {
+    a2dp_codec_user_config.min_bitrate = bitrate_range->min_bitrate;
+    a2dp_codec_user_config.max_bitrate = bitrate_range->max_bitrate;
   }
 
   auto result = ::bluetooth::audio::a2dp::provider::get_a2dp_configuration(

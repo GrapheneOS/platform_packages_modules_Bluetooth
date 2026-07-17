@@ -26,6 +26,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <optional>
+#include <ostream>
 #include <vector>
 
 #include "stack/include/a2dp_codec_api.h"
@@ -36,6 +38,25 @@ typedef enum {
   LOAD_ERROR_MISSING_CODEC,
   LOAD_ERROR_VERSION_MISMATCH,
 } tLOADING_CODEC_STATUS;
+
+// Min/max bitrate limits (bits per second) used as a hint for the A2DP hardware
+// offload codec configuration. See CodecParameters.aidl:
+//   - min_bitrate == max_bitrate: constant bitrate
+//   - 0 < min_bitrate <= max_bitrate: ABR, rate varies with link quality
+//   - both 0: undefined / don't care
+struct A2dpBitrateRange {
+  int32_t min_bitrate;
+  int32_t max_bitrate;
+
+  bool operator==(const A2dpBitrateRange& other) const {
+    return min_bitrate == other.min_bitrate && max_bitrate == other.max_bitrate;
+  }
+};
+
+inline std::ostream& operator<<(std::ostream& os, const A2dpBitrateRange& range) {
+  return os << "{min_bitrate: " << range.min_bitrate << ", max_bitrate: " << range.max_bitrate
+            << "}";
+}
 
 /* Offset for A2DP vendor codec */
 #define A2DP_VENDOR_CODEC_START_IDX 3
@@ -73,6 +94,14 @@ bool A2DP_IsVendorPeerSinkCodecValid(const uint8_t* p_codec_info);
 // Returns true if the vendor-specific A2DP Sink codec is supported,
 // otherwise false.
 tA2DP_STATUS A2DP_IsVendorSinkCodecSupported(const uint8_t* p_codec_info);
+
+// Computes the {min, max} offload bitrate hint (bps) for a vendor-specific
+// codec from its codec configuration, without needing the negotiated codec config.
+// |codec_id| identifies the codec; |codec_config| contains the codec's configuration.
+// Returns the bitrate range for codecs that support this hint,
+// or std::nullopt if the codec has no such hint.
+std::optional<A2dpBitrateRange> A2DP_VendorGetBitRateRange(
+        bluetooth::a2dp::CodecId codec_id, const btav_a2dp_codec_config_t& codec_config);
 
 // Gets the Vendor ID for the vendor-specific A2DP codec.
 // |p_codec_info| contains information about the codec capabilities.

@@ -24,6 +24,7 @@
 #include "bta/include/bta_av_api.h"
 #include "stack/include/a2dp_codec_api.h"
 #include "stack/include/a2dp_ext.h"
+#include "stack/include/a2dp_vendor.h"
 #include "stack/include/bt_hdr.h"
 #include "test/common/mock_functions.h"
 
@@ -315,6 +316,12 @@ void A2dpCodecConfigExt::setCodecConfig(
         uint8_t const /*codec_config*/[AVDT_CODEC_SIZE],
         std::vector<uint8_t> const& /*vendor_specific_parameters*/) {
   inc_func_call_count(__func__);
+}
+std::optional<A2dpBitrateRange> A2DP_VendorGetBitRateRange(
+        bluetooth::a2dp::CodecId /* codec_id */,
+        const btav_a2dp_codec_config_t& /* codec_config */) {
+  inc_func_call_count(__func__);
+  return std::nullopt;
 }
 
 namespace bluetooth::a2dp {

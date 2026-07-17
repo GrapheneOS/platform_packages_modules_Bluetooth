@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <iomanip>
 #include <optional>
 #include <sstream>
