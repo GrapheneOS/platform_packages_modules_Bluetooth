@@ -1099,6 +1099,33 @@ public class MediaPlayerList {
         mPlayerSettingsListener = listener;
     }
 
+    /** Returns true if the given playback config is supported for AVRCP. */
+    private static boolean isSupportedPlaybackConfig(AudioPlaybackConfiguration config) {
+        if (!config.isActive()) {
+            return false;
+        }
+        AudioAttributes audioAttributes = config.getAudioAttributes();
+        if (audioAttributes.getUsage() == AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE
+                && audioAttributes.getContentType() == AudioAttributes.CONTENT_TYPE_SPEECH) {
+            return true;
+        }
+        if (audioAttributes.getUsage() == AudioAttributes.USAGE_MEDIA) {
+            return true;
+        }
+        if (audioAttributes.getUsage() == AudioAttributes.USAGE_NOTIFICATION_RINGTONE) {
+            AudioDeviceInfo deviceInfo = config.getAudioDeviceInfo();
+            if (deviceInfo == null) {
+                return false;
+            }
+            int type = deviceInfo.getType();
+            return type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+                    || type == AudioDeviceInfo.TYPE_BLE_HEADSET
+                    || type == AudioDeviceInfo.TYPE_BLE_SPEAKER
+                    || type == AudioDeviceInfo.TYPE_BLE_BROADCAST;
+        }
+        return false;
+    }
+
     /**
      * Listens to playback configurations changes, to set the {@link #mAudioPlaybackIsActive} flag.
      */
@@ -1112,28 +1139,7 @@ public class MediaPlayerList {
                     boolean isActive = false;
                     AudioPlaybackConfiguration activeConfig = null;
                     for (AudioPlaybackConfiguration config : configs) {
-                        if (config.isActive()
-                                && (((config.getAudioAttributes().getUsage()
-                                                        == AudioAttributes
-                                                                .USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
-                                                && (config.getAudioAttributes().getContentType()
-                                                        == AudioAttributes.CONTENT_TYPE_SPEECH))
-                                        || (config.getAudioAttributes().getUsage()
-                                                == AudioAttributes.USAGE_MEDIA)
-                                        || (config.getAudioAttributes().getUsage()
-                                                        == AudioAttributes
-                                                                .USAGE_NOTIFICATION_RINGTONE
-                                                && config.getAudioDeviceInfo() != null
-                                                && (config.getAudioDeviceInfo().getType()
-                                                                == AudioDeviceInfo
-                                                                        .TYPE_BLUETOOTH_A2DP
-                                                        || config.getAudioDeviceInfo().getType()
-                                                                == AudioDeviceInfo.TYPE_BLE_HEADSET
-                                                        || config.getAudioDeviceInfo().getType()
-                                                                == AudioDeviceInfo.TYPE_BLE_SPEAKER
-                                                        || config.getAudioDeviceInfo().getType()
-                                                                == AudioDeviceInfo
-                                                                        .TYPE_BLE_BROADCAST)))) {
+                        if (isSupportedPlaybackConfig(config)) {
                             activeConfig = config;
                             isActive = true;
                         }
