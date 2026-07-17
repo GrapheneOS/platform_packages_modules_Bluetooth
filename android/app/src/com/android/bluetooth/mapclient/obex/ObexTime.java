@@ -100,13 +100,9 @@ public final class ObexTime {
         }
     }
 
-
-
     public ObexTime(Instant instant) {
         mInstant = instant;
     }
-
-
 
     public Instant getInstant() {
         return mInstant;

@@ -789,8 +789,7 @@ public class BassClientService extends ConnectableProfile {
         }
 
         IntentFilter filter = new IntentFilter(BluetoothDevice.ACTION_ENCRYPTION_CHANGE);
-        adapterService.registerReceiver(
-                mEncryptionStateReceiver, filter, BLUETOOTH_CONNECT, null);
+        adapterService.registerReceiver(mEncryptionStateReceiver, filter, BLUETOOTH_CONNECT, null);
 
         IntentFilter nfcFilter = new IntentFilter(AuracastUtils.ACTION_CONNECT_STREAM);
         if (Flags.leaudioAuracastCredentialExtension()) {
@@ -5009,7 +5008,6 @@ public class BassClientService extends ConnectableProfile {
         logPausedBroadcastsAndSinks();
         stopBackgroundSearching();
     }
-
 
     /** Cache suspending sources when broadcast paused */
     public void cacheSuspendingSources(int broadcastId) {

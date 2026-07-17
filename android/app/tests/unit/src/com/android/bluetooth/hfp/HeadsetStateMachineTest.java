@@ -1925,7 +1925,6 @@ public class HeadsetStateMachineTest extends BaseRealStorageManagerTest {
         sendAndDispatchMessage(HeadsetStateMachine.SEND_CLCC_RESPONSE, clcc);
 
         // Step 5: Verify that clccResponse is sent to native interface and NOT dropped!
-        verify(mNativeInterface)
-                .clccResponse(mDevice, 1, 0, 0, 0, false, "1234567890", 129);
+        verify(mNativeInterface).clccResponse(mDevice, 1, 0, 0, 0, false, "1234567890", 129);
     }
 }

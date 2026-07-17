@@ -2374,8 +2374,7 @@ public class LeAudioBroadcastServiceTest extends BaseRealStorageManagerTest {
         setupStreamingBroadcast(broadcastId, testSessionId);
 
         // Start external recording
-        AudioRecordingConfiguration configExternal =
-                mock(AudioRecordingConfiguration.class);
+        AudioRecordingConfiguration configExternal = mock(AudioRecordingConfiguration.class);
         doReturn(100).when(configExternal).getClientAudioSessionId();
 
         mService.handleRecordingModeChange(List.of(configExternal));
@@ -2401,8 +2400,7 @@ public class LeAudioBroadcastServiceTest extends BaseRealStorageManagerTest {
         setupStreamingBroadcast(broadcastId, AudioManager.AUDIO_SESSION_ID_GENERATE);
 
         // Start external recording
-        AudioRecordingConfiguration configExternal =
-                mock(AudioRecordingConfiguration.class);
+        AudioRecordingConfiguration configExternal = mock(AudioRecordingConfiguration.class);
         doReturn(100).when(configExternal).getClientAudioSessionId();
 
         mService.handleRecordingModeChange(List.of(configExternal));

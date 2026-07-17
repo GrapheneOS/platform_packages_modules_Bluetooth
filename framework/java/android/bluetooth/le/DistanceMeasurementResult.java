@@ -80,14 +80,12 @@ public final class DistanceMeasurementResult implements Parcelable {
     @Hide @SystemApi public static final int NADM_UNKNOWN = 0xFF;
 
     /** Value for invalid TX Power */
-    @Hide
-    @SystemApi
+    @Hide @SystemApi
     // sync with system/gd/hci/DistanceMeasurementManager
     public static final int INVALID_TX_POWER_DBM = 127;
 
     /** Value for invalid RSSI */
-    @Hide
-    @SystemApi
+    @Hide @SystemApi
     // sync with system/gd/hci/DistanceMeasurementManager
     public static final int INVALID_RSSI_DBM = 127;
 

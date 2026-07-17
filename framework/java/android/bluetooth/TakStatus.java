@@ -30,7 +30,6 @@ import android.os.Parcelable;
 
 import com.android.bluetooth.flags.Flags;
 
-import com.android.internal.annotations.VisibleForTesting;
 import java.util.Objects;
 
 /**
