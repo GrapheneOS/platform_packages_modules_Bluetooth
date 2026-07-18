@@ -920,11 +920,10 @@ typedef struct {
  * The |is_common_criteria_mode| flag inits the adapter in common criteria mode.
  * The |config_compare_result| flag show the config checksum check result if is in common criteria
  * mode.
- * The |is_atv| flag indicates whether the local device is an Android TV.
  * The |callouts| sets the OS callbacks functions that the stack needs for alarms and wake locks.
  */
 void bluetooth_init(bt_callbacks_t* callbacks, bool guest_mode, bool is_common_criteria_mode,
-                    int config_compare_result, bool is_atv, std::string hci_instance_name,
+                    int config_compare_result, std::string hci_instance_name,
                     bt_os_callouts_t* callouts);
 
 /** Enable Bluetooth. */

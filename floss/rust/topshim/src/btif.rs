@@ -1185,7 +1185,6 @@ pub(crate) mod ffi {
             guest_mode: bool,
             is_common_criteria_mode: bool,
             config_compare_result: i32,
-            is_atv: bool,
             hci_instance_name: String,
         );
         fn bluetooth_enable(self: &BtIntf, local_name: String);
@@ -1306,8 +1305,7 @@ impl BluetoothInterface {
             panic!("Tried to set dispatcher for BaseCallbacks but it already existed");
         }
 
-        let (guest_mode, is_common_criteria_mode, config_compare_result, is_atv) =
-            (false, false, 0, false);
+        let (guest_mode, is_common_criteria_mode, config_compare_result) = (false, false, 0);
 
         let hci_instance_name = String::from("default");
 
@@ -1316,7 +1314,6 @@ impl BluetoothInterface {
             guest_mode,
             is_common_criteria_mode,
             config_compare_result,
-            is_atv,
             hci_instance_name,
         );
 

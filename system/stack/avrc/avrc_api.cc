@@ -711,7 +711,7 @@ static void avrc_msg_browse_cback(uint8_t handle, uint8_t label, uint8_t cr, BT_
   if (cr == AVCT_REJ) {
     log::warn("Browse message rejected by peer (handle={}). Removing connection.", handle);
     osi_free(p_pkt);
-    AVCT_RemoveConn(handle);
+    AVCT_RemoveConnection(handle);
     return;
   } else if (cr == AVCT_RSP) {
     log::verbose("AVRC: stopping timer (handle=0x{:02x})", handle);
@@ -778,7 +778,7 @@ static void avrc_msg_control_cback(uint8_t handle, uint8_t label, uint8_t cr, BT
     /* The peer thinks that this PID is no longer open - remove this handle */
     /*  */
     osi_free(p_pkt);
-    AVCT_RemoveConn(handle);
+    AVCT_RemoveConnection(handle);
     return;
   } else if (cr == AVCT_RSP) {
     /* Received response. Stop command timeout timer */
@@ -1174,7 +1174,7 @@ AvctResult AVRC_Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& 
           .is_passive = p_ccb->is_passive, /* If conflict, allow the other side to succeed */
   };
 
-  AvctResult status = AVCT_CreateConn(p_handle, &cc, peer_addr);
+  AvctResult status = AVCT_CreateConnection(peer_addr, cc, p_handle);
   if (status == AvctResult::kSuccess) {
     avrc_cb.ccb[*p_handle] = *p_ccb;
     memset(&avrc_cb.ccb_int[*p_handle], 0, sizeof(tAVRC_CONN_INT_CB));
@@ -1210,7 +1210,7 @@ AvctResult AVRC_Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& 
 AvctResult AVRC_Close(uint8_t handle) {
   log::verbose("handle:{}", handle);
   avrc_flush_cmd_q(handle);
-  return AVCT_RemoveConn(handle);
+  return AVCT_RemoveConnection(handle);
 }
 
 /******************************************************************************

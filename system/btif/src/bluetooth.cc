@@ -186,7 +186,6 @@ static bool restricted_mode = false;
 static bool common_criteria_mode = false;
 static constexpr int CONFIG_COMPARE_ALL_PASS = 0b11;
 static int common_criteria_config_compare_result = CONFIG_COMPARE_ALL_PASS;
-static bool is_local_device_atv = false;
 
 static int disconnect_acl(RawAddress bd_addr, int transport);
 
@@ -210,7 +209,6 @@ struct ConfigInterfaceImpl : bluetooth::core::ConfigInterface {
     return a2dp_offload_enabled;
   }
 
-  bool isAndroidTVDevice() override { return is_atv_device(); }
 };
 
 // TODO(aryarahul): remove unnecessary indirection through hfp_msbc_*.cc
@@ -440,7 +438,7 @@ int GetAdapterIndex() { return 0; }  // Unsupported outside of FLOSS
 #endif  // TARGET_FLOSS
 
 void bluetooth_init(bt_callbacks_t* callbacks, bool start_restricted, bool is_common_criteria_mode,
-                    int config_compare_result, bool is_atv, std::string hci_instance_name,
+                    int config_compare_result, std::string hci_instance_name,
                     bt_os_callouts_t* callouts) {
   log::assert_that(callbacks != nullptr, "assert failed: callbacks != nullptr");
 
@@ -464,8 +462,6 @@ void bluetooth_init(bt_callbacks_t* callbacks, bool start_restricted, bool is_co
     bluetooth::os::ParameterProvider::SetCommonCriteriaConfigCompareResult(CONFIG_COMPARE_ALL_PASS);
   }
   bluetooth::os::ParameterProvider::SetHciInstanceName(hci_instance_name);
-
-  is_local_device_atv = is_atv;
 
   stack_init(CreateInterfaceToProfiles());
 
@@ -524,8 +520,6 @@ int get_common_criteria_config_compare_result() {
   return is_common_criteria_mode() ? common_criteria_config_compare_result
                                    : CONFIG_COMPARE_ALL_PASS;
 }
-
-bool is_atv_device() { return is_local_device_atv; }
 
 static int get_adapter_property(bt_property_type_t type) {
   /* Allow get_adapter_property only for BDADDR and BDNAME if BT is disabled */

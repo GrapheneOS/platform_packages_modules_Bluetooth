@@ -148,16 +148,16 @@ typedef void(tAVCT_CTRL_CBACK)(uint8_t handle, tAVCT_EVENT event, AvctResult res
 /* p_pkt->layer_specific is AVCT_DATA_CTRL or AVCT_DATA_BROWSE */
 typedef void(tAVCT_MSG_CBACK)(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_pkt);
 
-/* Structure used by AVCT_CreateConn. */
+// Configuration parameters used by AVCT_CreateConnection
 typedef struct {
-  tAVCT_CTRL_CBACK* p_ctrl_cback; /* Control callback */
-  tAVCT_MSG_CBACK* p_msg_control_cback; /* Control message callback */
-  tAVCT_MSG_CBACK* p_msg_browse_cback;  /* Browse message callback */
-  uint16_t pid;                   /* Profile ID */
-  tAVCT_ROLE role;                /* Initiator/acceptor role */
-  bool is_controller;             /* Request Controller role */
-  bool is_target;                 /* Request Target role */
-  bool is_passive;                /* If conflict, allow the other side to succeed */
+  tAVCT_CTRL_CBACK* p_ctrl_cback;        // Control callback
+  tAVCT_MSG_CBACK* p_msg_control_cback;  // Control message callback
+  tAVCT_MSG_CBACK* p_msg_browse_cback;   // Browse message callback
+  uint16_t pid;                          // Profile ID
+  tAVCT_ROLE role;                       // Initiator/acceptor role
+  bool is_controller;                    // Request Controller role
+  bool is_target;                        // Request Target role
+  bool is_passive;                       // If conflict, allow the other side to succeed
 } tAVCT_CC;
 
 /*****************************************************************************
@@ -188,7 +188,7 @@ void AVCT_Register();
  *                  It is called when AVCTP is no longer being used by any
  *                  application in the system.  Before this function can be
  *                  called, all connections must be removed with
- *                  AVCT_RemoveConn().
+ *                  AVCT_RemoveConnection().
  *
  *
  * Returns          void
@@ -196,39 +196,34 @@ void AVCT_Register();
  ******************************************************************************/
 void AVCT_Deregister(void);
 
-/*******************************************************************************
+/**
+ * Create an AVCTP connection.
  *
- * Function         AVCT_CreateConn
+ * There are two types of connections, initiator and acceptor, as determined by
+ * the cc.role parameter. When this function is called to create an initiator
+ * connection, an AVCTP connection to the peer device is initiated if one does
+ * not already exist. If an acceptor connection is created, the connection waits
+ * passively for an incoming AVCTP connection from a peer device.
  *
- * Description      Create an AVCTP connection.  There are two types of
- *                  connections, initiator and acceptor, as determined by
- *                  the p_cc->role parameter.  When this function is called to
- *                  create an initiator connection, an AVCTP connection to
- *                  the peer device is initiated if one does not already exist.
- *                  If an acceptor connection is created, the connection waits
- *                  passively for an incoming AVCTP connection from a peer
- *                  device.
- *
- *
- * Returns          AvctResult::kSuccess if successful, otherwise error.
- *
- ******************************************************************************/
-AvctResult AVCT_CreateConn(uint8_t* p_handle, tAVCT_CC* p_cc, const RawAddress& peer_addr);
+ * @param peer_addr Bluetooth address of the peer device.
+ * @param cc Connection configuration parameters.
+ * @param p_handle Pointer to store the allocated connection handle.
+ * @return AvctResult::kSuccess if successful, otherwise error.
+ */
+AvctResult AVCT_CreateConnection(const RawAddress& peer_addr, const tAVCT_CC& cc,
+                                 uint8_t* p_handle);
 
-/*******************************************************************************
+/**
+ * Remove an AVCTP connection.
  *
- * Function         AVCT_RemoveConn
+ * This function is called when the application is no longer using a connection.
+ * If this is the last connection to a peer, the L2CAP channel for AVCTP will be
+ * closed.
  *
- * Description      Remove an AVCTP connection.  This function is called when
- *                  the application is no longer using a connection.  If this
- *                  is the last connection to a peer the L2CAP channel for AVCTP
- *                  will be closed.
- *
- *
- * Returns          AvctResult::kSuccess if successful, otherwise error.
- *
- ******************************************************************************/
-AvctResult AVCT_RemoveConn(uint8_t handle);
+ * @param handle The connection handle to remove.
+ * @return AvctResult::kSuccess if successful, otherwise error.
+ */
+AvctResult AVCT_RemoveConnection(uint8_t handle);
 
 /*******************************************************************************
  *

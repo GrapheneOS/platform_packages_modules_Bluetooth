@@ -1478,25 +1478,11 @@ void smp_decide_association_model(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
         smp_int_data.status = SMP_PAIR_AUTH_FAIL;
         int_evt = SMP_AUTH_CMPL_EVT;
       } else {
-        if (!GetInterfaceToProfiles()->config->isAndroidTVDevice()) {
-          /* display consent dialog if this device has a display */
-          log::verbose("ENCRYPTION_ONLY showing Consent Dialog");
-          p_cb->cb_evt = SMP_CONSENT_REQ_EVT;
-          smp_set_state(SMP_STATE_WAIT_NONCE);
-          smp_sm_event(p_cb, SMP_SC_DSPL_NC_EVT, NULL);
-        } else {
-          p_cb->sec_level = SMP_SEC_UNAUTHENTICATE;
-          log::verbose("p_cb->sec_level={} (SMP_SEC_UNAUTHENTICATE)", p_cb->sec_level);
-
-          tSMP_KEY key;
-          key.key_type = SMP_KEY_TYPE_TK;
-          key.p_data = p_cb->tk.data();
-          smp_int_data.key = key;
-
-          p_cb->tk = {0};
-          /* TK, ready  */
-          int_evt = SMP_KEY_READY_EVT;
-        }
+        /* display consent dialog if this device has a display */
+        log::verbose("ENCRYPTION_ONLY showing Consent Dialog");
+        p_cb->cb_evt = SMP_CONSENT_REQ_EVT;
+        smp_set_state(SMP_STATE_WAIT_NONCE);
+        smp_sm_event(p_cb, SMP_SC_DSPL_NC_EVT, NULL);
       }
       break;
 
@@ -1869,16 +1855,11 @@ void smp_process_peer_nonce(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
       }
 
       if (p_cb->selected_association_model == SMP_MODEL_SEC_CONN_JUSTWORKS) {
-        if (!GetInterfaceToProfiles()->config->isAndroidTVDevice()) {
-          /* display consent dialog */
-          log::verbose("JUST WORKS showing Consent Dialog");
-          p_cb->cb_evt = SMP_CONSENT_REQ_EVT;
-          smp_set_state(SMP_STATE_WAIT_NONCE);
-          smp_sm_event(p_cb, SMP_SC_DSPL_NC_EVT, NULL);
-        } else {
-          /* go directly to phase 2 */
-          smp_sm_event(p_cb, SMP_SC_PHASE1_CMPLT_EVT, NULL);
-        }
+        /* display consent dialog */
+        log::verbose("JUST WORKS showing Consent Dialog");
+        p_cb->cb_evt = SMP_CONSENT_REQ_EVT;
+        smp_set_state(SMP_STATE_WAIT_NONCE);
+        smp_sm_event(p_cb, SMP_SC_DSPL_NC_EVT, NULL);
       } else /* numeric comparison */
       {
         smp_set_state(SMP_STATE_WAIT_NONCE);

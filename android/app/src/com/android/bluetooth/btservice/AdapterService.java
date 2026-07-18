@@ -1063,11 +1063,6 @@ public class AdapterService extends Service {
         // Start tracking Binder latency for the bluetooth process.
         BluetoothFrameworkInitializer.initializeBinderCallsStats(getApplicationContext());
 
-        // Android TV doesn't show consent dialogs for just works and encryption only le pairing
-        boolean isAtvDevice =
-                getApplicationContext()
-                        .getPackageManager()
-                        .hasSystemFeature(PackageManager.FEATURE_LEANBACK_ONLY);
         if (Util.isInstrumentationTestMode()) {
             Log.w(TAG, "This Bluetooth App is instrumented. ** Skip loading the native **");
         } else {
@@ -1080,7 +1075,6 @@ public class AdapterService extends Service {
                 mUserManager.isGuestUser(),
                 isCommonCriteriaMode,
                 configCompareResult,
-                isAtvDevice,
                 mHciInstanceName);
         mNativeAvailable = true;
         // Load the name and address

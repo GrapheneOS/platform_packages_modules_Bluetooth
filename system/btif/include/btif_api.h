@@ -119,17 +119,6 @@ bool is_common_criteria_mode(void);
  ******************************************************************************/
 int get_common_criteria_config_compare_result(void);
 
-/*******************************************************************************
- *
- * Function         is_atv_device
- *
- * Description      Returns true if the local device is an Android TV
- *                  device, false if it is not.
- *
- * Returns          bool
- *
- ******************************************************************************/
-bool is_atv_device(void);
 
 bt_property_t* property_deep_copy(const bt_property_t* prop);
 

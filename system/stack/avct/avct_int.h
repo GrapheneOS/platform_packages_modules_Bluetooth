@@ -186,7 +186,7 @@ extern const tAVCT_BCB_ACTION avct_bcb_action[];
 extern const uint8_t avct_lcb_pkt_type_len[];
 
 /* CCB function declarations */
-tAVCT_CCB* avct_ccb_alloc(tAVCT_CC* p_cc);
+tAVCT_CCB* avct_ccb_alloc(const tAVCT_CC& cc);
 void avct_ccb_dealloc(tAVCT_CCB* p_ccb);
 uint8_t avct_ccb_to_idx(tAVCT_CCB* p_ccb);
 tAVCT_CCB* avct_ccb_by_idx(uint8_t idx);

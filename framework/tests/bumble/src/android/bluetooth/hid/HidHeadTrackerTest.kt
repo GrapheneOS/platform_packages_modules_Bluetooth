@@ -173,16 +173,6 @@ class HidHeadTrackerTest {
         verifyConnectionState(TRANSPORT_LE, STATE_CONNECTING)
         verifyConnectionState(TRANSPORT_LE, STATE_CONNECTED)
 
-        // Disable a2dp and HFP connection policy
-        if (a2dpService.getConnectionPolicy(bumbleDevice) == CONNECTION_POLICY_ALLOWED) {
-            assertThat(a2dpService.setConnectionPolicy(bumbleDevice, CONNECTION_POLICY_FORBIDDEN))
-                .isTrue()
-        }
-        if (hfpService.getConnectionPolicy(bumbleDevice) == CONNECTION_POLICY_ALLOWED) {
-            assertThat(hfpService.setConnectionPolicy(bumbleDevice, CONNECTION_POLICY_FORBIDDEN))
-                .isTrue()
-        }
-
         // Disconnect and Reconnect
         assertThat(bumbleDevice.disconnect()).isEqualTo(BluetoothStatusCodes.SUCCESS)
         verifyConnectionState(TRANSPORT_LE, STATE_DISCONNECTING)
@@ -245,6 +235,7 @@ class HidHeadTrackerTest {
         pairAndConnect()
 
         assertThat(bumbleDevice.connect()).isEqualTo(BluetoothStatusCodes.SUCCESS)
+        verifyConnectionState(TRANSPORT_BREDR, STATE_CONNECTING)
         verifyConnectionState(TRANSPORT_BREDR, STATE_CONNECTED)
         // Switch to LE Transport
         hidService.setPreferredTransport(bumbleDevice, TRANSPORT_LE)
@@ -385,6 +376,16 @@ class HidHeadTrackerTest {
             hasAction(BluetoothDevice.ACTION_UUID),
             hasExtra(BluetoothDevice.EXTRA_UUID, Matchers.hasItemInArray(HEADTRACKER_UUID)),
         )
+
+        // Disable a2dp and HFP connection policy
+        if (a2dpService.getConnectionPolicy(bumbleDevice) == CONNECTION_POLICY_ALLOWED) {
+            assertThat(a2dpService.setConnectionPolicy(bumbleDevice, CONNECTION_POLICY_FORBIDDEN))
+                .isTrue()
+        }
+        if (hfpService.getConnectionPolicy(bumbleDevice) == CONNECTION_POLICY_ALLOWED) {
+            assertThat(hfpService.setConnectionPolicy(bumbleDevice, CONNECTION_POLICY_FORBIDDEN))
+                .isTrue()
+        }
     }
 
     /**

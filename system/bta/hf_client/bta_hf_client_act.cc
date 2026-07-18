@@ -37,12 +37,15 @@
 #include "bta_hf_client_api.h"
 #include "bta_sys.h"
 #include "osi/include/alarm.h"
+#include "osi/include/allocator.h"
 #include "stack/include/btm_api_types.h"
 #include "stack/include/l2cap_interface.h"
 #include "stack/include/port_api.h"
+#include "stack/include/sdp_api.h"
 #include "stack/include/sdp_status.h"
 
 using namespace bluetooth;
+using bluetooth::legacy::stack::sdp::get_legacy_stack_sdp_api;
 
 /*****************************************************************************
  *  Constants
@@ -217,6 +220,13 @@ void bta_hf_client_rfc_fail(tBTA_HF_CLIENT_DATA* p_data) {
     return;
   }
 
+  if (com_android_bluetooth_flags_hfp_sdp_cleanup_on_disconnect()) {
+    if (client_cb->p_disc_db != NULL) {
+      (void)get_legacy_stack_sdp_api()->SDP_CancelServiceSearch(client_cb->p_disc_db);
+      osi_free_and_reset((void**)&client_cb->p_disc_db);
+    }
+  }
+
   /* reinitialize stuff */
   client_cb->peer_features = 0;
   client_cb->chld_features = 0;
@@ -282,6 +292,13 @@ void bta_hf_client_rfc_close(tBTA_HF_CLIENT_DATA* p_data) {
   }
 
   bta_hf_client_at_reset(client_cb);
+
+  if (com_android_bluetooth_flags_hfp_sdp_cleanup_on_disconnect()) {
+    if (client_cb->p_disc_db != NULL) {
+      (void)get_legacy_stack_sdp_api()->SDP_CancelServiceSearch(client_cb->p_disc_db);
+      osi_free_and_reset((void**)&client_cb->p_disc_db);
+    }
+  }
 
   bta_sys_conn_close(BTA_ID_HS, 1, client_cb->peer_addr);
 
