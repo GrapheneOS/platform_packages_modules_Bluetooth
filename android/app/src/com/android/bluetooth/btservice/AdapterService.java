@@ -5520,19 +5520,13 @@ public class AdapterService extends Service {
      * @param key the 128-bit Transient Application Key
      * @param uuid an application-specific UUID to identify this TAK session
      * @param callback the callback to receive session state updates
-     * @param attributionSource the attribution source of the caller
      * @return {@link BluetoothStatusCodes#SUCCESS} if the process was initiated successfully.
      *     Returns a {@link BluetoothStatusCodes} error code starting with ERROR_TAK_UNAVAILABLE_ on
      *     failure to initiate. Subsequent success or failure of the encryption process is delivered
      *     via the tak callback.
      */
     public int startTakSession(
-            BluetoothDevice device,
-            byte[] key,
-            ParcelUuid uuid,
-            IBluetoothTakCallback callback,
-            AttributionSource attributionSource) {
-
+            BluetoothDevice device, byte[] key, ParcelUuid uuid, IBluetoothTakCallback callback) {
         DeviceProperties prop = mRemoteDevices.getDeviceProperties(device);
         if (prop == null || prop.getConnectionHandle(TRANSPORT_LE) == BluetoothDevice.ERROR) {
             return BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_NOT_CONNECTED;
