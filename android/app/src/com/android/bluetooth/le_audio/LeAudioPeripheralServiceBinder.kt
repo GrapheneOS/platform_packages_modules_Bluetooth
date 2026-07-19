@@ -30,10 +30,10 @@ import com.android.bluetooth.Util
 import com.android.bluetooth.Util.checkProfileAvailable
 import com.android.bluetooth.profile.ProfileService.IProfileServiceBinder
 
-internal class LeAudioPeripheralServiceBinder(svc: LeAudioPeripheralService?) :
-    IBluetoothLeAudioPeripheral.Stub(), IProfileServiceBinder {
+private const val TAG = "LeAudioPeripheralServiceBinder"
 
-    private var service: LeAudioPeripheralService? = svc
+class LeAudioPeripheralServiceBinder(private var service: LeAudioPeripheralService?) :
+    IBluetoothLeAudioPeripheral.Stub(), IProfileServiceBinder {
 
     override fun cleanup() {
         service = null
@@ -43,7 +43,6 @@ internal class LeAudioPeripheralServiceBinder(svc: LeAudioPeripheralService?) :
     private fun getServiceAndEnforcePrivileged(
         source: AttributionSource
     ): LeAudioPeripheralService? {
-        requireNotNull(source)
         val service = this.service
         if (Util.isInstrumentationTestMode) {
             return service
@@ -65,69 +64,42 @@ internal class LeAudioPeripheralServiceBinder(svc: LeAudioPeripheralService?) :
         source: AttributionSource,
         defaultValue: T,
         action: (LeAudioPeripheralService) -> T,
-    ): T {
-        requireNotNull(source)
-        val service = getServiceAndEnforcePrivileged(source)
-        return service?.syncPost(action, defaultValue) ?: defaultValue
-    }
+    ) = getServiceAndEnforcePrivileged(source)?.syncPost(action, defaultValue) ?: defaultValue
 
-    @RequiresPermission(allOf = [BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED])
-    private fun withService(source: AttributionSource, action: (LeAudioPeripheralService) -> Unit) {
-        withService(source, Unit, action)
-    }
+    override fun getConnectedDevices(source: AttributionSource): List<BluetoothDevice> =
+        withService(source, defaultValue = emptyList()) { it.getConnectedDevices() }
 
-    @RequiresPermission(allOf = [BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED])
-    override fun getConnectedDevices(source: AttributionSource): List<BluetoothDevice> {
-        return withService(source, defaultValue = emptyList()) { it.getConnectedDevices() }
-    }
-
-    @RequiresPermission(allOf = [BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED])
     override fun getDevicesMatchingConnectionStates(
         states: IntArray,
         source: AttributionSource,
-    ): List<BluetoothDevice> {
-        return withService(source, defaultValue = emptyList()) {
+    ): List<BluetoothDevice> =
+        withService(source, defaultValue = emptyList()) {
             it.getDevicesMatchingConnectionStates(states)
         }
-    }
 
-    @RequiresPermission(allOf = [BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED])
-    override fun getConnectionState(device: BluetoothDevice, source: AttributionSource): Int {
-        return withService(source, STATE_DISCONNECTED) { it.getConnectionState(device) }
-    }
+    override fun getConnectionState(device: BluetoothDevice, source: AttributionSource): Int =
+        withService(source, defaultValue = STATE_DISCONNECTED) { it.getConnectionState(device) }
 
-    @RequiresPermission(allOf = [BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED])
     override fun registerCallback(
         callback: IBluetoothLeAudioPeripheralCallback,
         source: AttributionSource,
-    ) {
-        withService(source) { it.registerCallback(callback) }
-    }
+    ) = withService(source, defaultValue = Unit) { it.registerCallback(callback) }
 
-    @RequiresPermission(allOf = [BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED])
     override fun unregisterCallback(
         callback: IBluetoothLeAudioPeripheralCallback,
         source: AttributionSource,
-    ) {
-        withService(source) { it.unregisterCallback(callback) }
-    }
+    ) = withService(source, defaultValue = Unit) { it.unregisterCallback(callback) }
 
-    @RequiresPermission(allOf = [BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED])
     override fun setStreamTypesEnabled(
         device: BluetoothDevice,
         streamTypes: Int,
         enabled: Boolean,
         source: AttributionSource,
-    ) {
-        withService(source) { it.setStreamTypesEnabled(device, streamTypes, enabled) }
-    }
+    ) =
+        withService(source, defaultValue = Unit) {
+            it.setStreamTypesEnabled(device, streamTypes, enabled)
+        }
 
-    @RequiresPermission(allOf = [BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED])
-    override fun getEnabledStreamTypes(device: BluetoothDevice, source: AttributionSource): Int {
-        return withService(source, 0) { it.getEnabledStreamTypes(device) }
-    }
-
-    companion object {
-        @JvmStatic private val TAG = LeAudioPeripheralServiceBinder::class.java.simpleName
-    }
+    override fun getEnabledStreamTypes(device: BluetoothDevice, source: AttributionSource): Int =
+        withService(source, defaultValue = 0) { it.getEnabledStreamTypes(device) }
 }
