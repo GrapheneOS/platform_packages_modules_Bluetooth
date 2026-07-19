@@ -107,7 +107,7 @@
         errorLine2="                   ~~~~~~~">
         <location
             file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothAdapter.java"
-            line="1516"
+            line="1523"
             column="20"/>
     </issue>
 
@@ -118,7 +118,7 @@
         errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothAdapter.java"
-            line="2591"
+            line="2597"
             column="33"/>
     </issue>
 
@@ -129,7 +129,7 @@
         errorLine2="                ~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothAdapter.java"
-            line="3143"
+            line="3149"
             column="17"/>
     </issue>
 
@@ -140,7 +140,7 @@
         errorLine2="                            ~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothAdapter.java"
-            line="3268"
+            line="3274"
             column="29"/>
     </issue>
 
@@ -151,7 +151,7 @@
         errorLine2="               ~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothDevice.java"
-            line="2143"
+            line="2245"
             column="16"/>
     </issue>
 
@@ -162,7 +162,7 @@
         errorLine2="                   ~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothDevice.java"
-            line="2461"
+            line="2563"
             column="20"/>
     </issue>
 
@@ -173,7 +173,7 @@
         errorLine2="                    ~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothGatt.java"
-            line="267"
+            line="291"
             column="21"/>
     </issue>
 
@@ -184,7 +184,7 @@
         errorLine2="                    ~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothGatt.java"
-            line="366"
+            line="390"
             column="21"/>
     </issue>
 
@@ -195,7 +195,7 @@
         errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothGatt.java"
-            line="426"
+            line="450"
             column="21"/>
     </issue>
 
@@ -206,7 +206,7 @@
         errorLine2="                    ~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothGatt.java"
-            line="526"
+            line="557"
             column="21"/>
     </issue>
 
@@ -217,7 +217,7 @@
         errorLine2="                    ~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothGatt.java"
-            line="577"
+            line="608"
             column="21"/>
     </issue>
 
@@ -228,7 +228,7 @@
         errorLine2="    ~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothHapClient.java"
-            line="412"
+            line="416"
             column="5"/>
     </issue>
 
@@ -327,7 +327,7 @@
         errorLine2="    ~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/framework/java/android/bluetooth/BluetoothLeAudio.java"
-            line="530"
+            line="534"
             column="5"/>
     </issue>
 
@@ -338,7 +338,7 @@
         errorLine2="                ~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/framework/java/android/bluetooth/le/BluetoothLeScanner.java"
-            line="597"
+            line="579"
             column="17"/>
     </issue>
 

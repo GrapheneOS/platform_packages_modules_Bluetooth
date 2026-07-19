@@ -63,7 +63,7 @@
         errorLine2="                   ^">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/mapclient/MapClientContent.java"
-            line="887"
+            line="888"
             column="20"/>
     </issue>
 
@@ -74,7 +74,7 @@
         errorLine2="        ^">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/a2dp/A2dpStateMachine.java"
-            line="632"
+            line="634"
             column="9"/>
     </issue>
 
@@ -85,7 +85,7 @@
         errorLine2="        ^">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/a2dp/A2dpStateMachine.java"
-            line="632"
+            line="634"
             column="9"/>
     </issue>
 
@@ -96,7 +96,7 @@
         errorLine2="        ^">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/a2dp/A2dpStateMachine.java"
-            line="632"
+            line="634"
             column="9"/>
     </issue>
 
@@ -235,12 +235,12 @@
     <issue
         id="UnspecifiedRegisterReceiverFlag"
         message="`mEncryptionStateReceiver` is missing `RECEIVER_EXPORTED` or `RECEIVER_NOT_EXPORTED` flag for unprotected broadcasts registered for android.bluetooth.device.action.ENCRYPTION_CHANGE"
-        errorLine1="            adapterService.registerReceiver("
-        errorLine2="            ^">
+        errorLine1="        adapterService.registerReceiver("
+        errorLine2="        ^">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/bass_client/BassClientService.java"
-            line="802"
-            column="13"/>
+            line="792"
+            column="9"/>
     </issue>
 
     <issue
@@ -261,7 +261,7 @@
         errorLine2="                   ~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/bass_client/BassClientStateMachine.java"
-            line="1156"
+            line="1151"
             column="20"/>
     </issue>
 
@@ -272,7 +272,7 @@
         errorLine2="                       ~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/bass_client/BassClientStateMachine.java"
-            line="2280"
+            line="2275"
             column="24"/>
     </issue>
 
@@ -283,7 +283,7 @@
         errorLine2="                       ~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/bass_client/BassClientStateMachine.java"
-            line="2285"
+            line="2280"
             column="24"/>
     </issue>
 
@@ -294,7 +294,7 @@
         errorLine2="                       ~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/bass_client/BassClientStateMachine.java"
-            line="2293"
+            line="2288"
             column="24"/>
     </issue>
 
@@ -305,7 +305,7 @@
         errorLine2="                       ~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/bass_client/BassClientStateMachine.java"
-            line="2298"
+            line="2293"
             column="24"/>
     </issue>
 
@@ -316,7 +316,7 @@
         errorLine2="                       ~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/bass_client/BassClientStateMachine.java"
-            line="2303"
+            line="2298"
             column="24"/>
     </issue>
 
@@ -327,7 +327,7 @@
         errorLine2="                       ~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/bass_client/BassClientStateMachine.java"
-            line="2308"
+            line="2303"
             column="24"/>
     </issue>
 
@@ -338,7 +338,7 @@
         errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/bass_client/BassClientStateMachine.java"
-            line="2313"
+            line="2308"
             column="24"/>
     </issue>
 
@@ -349,7 +349,7 @@
         errorLine2="                    ~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/bass_client/BassClientStateMachine.java"
-            line="2319"
+            line="2314"
             column="21"/>
     </issue>
 
@@ -360,7 +360,7 @@
         errorLine2="                    ~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/bass_client/BassClientStateMachine.java"
-            line="2324"
+            line="2319"
             column="21"/>
     </issue>
 
@@ -701,7 +701,7 @@
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/btservice/RemoteDevices.java"
-            line="2625"
+            line="2762"
             column="25"/>
     </issue>
 
@@ -756,7 +756,7 @@
         errorLine2="            ~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/btservice/AdapterService.java"
-            line="4625"
+            line="4657"
             column="13"/>
     </issue>
 
@@ -811,7 +811,7 @@
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/pbap/BluetoothPbapService.java"
-            line="526"
+            line="583"
             column="25"/>
     </issue>
 
@@ -844,7 +844,7 @@
         errorLine2="        ^">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/btservice/AdapterService.java"
-            line="1150"
+            line="1151"
             column="9"/>
     </issue>
 
@@ -910,7 +910,7 @@
         errorLine2="            ^">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/opp/BluetoothOppService.java"
-            line="291"
+            line="297"
             column="13"/>
     </issue>
 
@@ -1823,7 +1823,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-az/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -1834,7 +1834,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-be/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -1845,7 +1845,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-bn/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -1856,7 +1856,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-cs/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -1867,7 +1867,7 @@
         errorLine2="                                                                       ~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-da/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -1878,7 +1878,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-de/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -1889,7 +1889,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-el/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -1900,7 +1900,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-es-rUS/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -1911,7 +1911,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-es/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -1922,7 +1922,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-fr/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -1933,7 +1933,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-gl/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -1944,7 +1944,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-gu/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -1955,7 +1955,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-hi/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -1966,7 +1966,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-hu/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -1977,7 +1977,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-hy/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -1988,7 +1988,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-iw/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -1999,7 +1999,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-ja/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -2010,7 +2010,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-ka/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -2021,7 +2021,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-km/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -2032,7 +2032,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-lo/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -2043,7 +2043,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-lt/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -2054,7 +2054,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-mk/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -2065,7 +2065,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-mn/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -2076,7 +2076,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-mr/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -2087,7 +2087,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-ms/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -2098,7 +2098,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-nb/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -2109,7 +2109,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-ne/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -2120,7 +2120,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-nl/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -2131,7 +2131,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-pa/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -2142,7 +2142,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-pt-rPT/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -2153,7 +2153,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-pt/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -2164,7 +2164,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-ro/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -2175,7 +2175,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-ru/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -2186,7 +2186,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-si/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -2197,7 +2197,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-sk/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -2208,7 +2208,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-sl/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -2219,7 +2219,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-sq/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -2230,7 +2230,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-te/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -2241,7 +2241,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-th/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -2252,7 +2252,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-tr/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -2263,7 +2263,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-vi/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -2274,7 +2274,7 @@
         errorLine2="                                                                       ~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-zh-rCN/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -2285,7 +2285,7 @@
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-zu/strings.xml"
-            line="80"
+            line="82"
             column="72"/>
     </issue>
 
@@ -2296,7 +2296,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-am/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2307,7 +2307,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-ar/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2318,7 +2318,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-az/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2329,7 +2329,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-be/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2340,7 +2340,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-bg/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2351,7 +2351,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-bn/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2362,7 +2362,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-ca/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2373,7 +2373,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-da/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2384,7 +2384,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-de/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2395,7 +2395,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-es-rUS/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2406,7 +2406,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-es/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2417,7 +2417,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-et/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2428,7 +2428,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-fi/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2439,7 +2439,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-hu/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2450,7 +2450,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-hy/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2461,7 +2461,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-in/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2472,7 +2472,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-ja/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2483,7 +2483,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-ko/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2494,7 +2494,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-lo/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2505,7 +2505,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-lv/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2516,7 +2516,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-mk/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2527,7 +2527,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-ms/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2538,7 +2538,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-ne/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2549,7 +2549,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-pt/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2560,7 +2560,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-ro/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2571,7 +2571,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-ru/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2582,7 +2582,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-sk/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2593,7 +2593,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-sw/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2604,7 +2604,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-tr/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2615,7 +2615,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-uk/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2626,7 +2626,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-zh-rCN/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2637,7 +2637,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-zh-rHK/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2648,7 +2648,7 @@
         errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-zu/strings.xml"
-            line="81"
+            line="83"
             column="73"/>
     </issue>
 
@@ -2659,7 +2659,7 @@
         errorLine2="                                                                                                 ~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/res/values-de/strings.xml"
-            line="84"
+            line="86"
             column="98"/>
     </issue>
 
@@ -2703,7 +2703,7 @@
         errorLine2="                                  ~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/broadcastsink/BroadcastSinkService.kt"
-            line="1413"
+            line="1495"
             column="35"/>
     </issue>
 
@@ -2714,7 +2714,7 @@
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/le_scan/ScanManager.kt"
-            line="777"
+            line="774"
             column="13"/>
     </issue>
 
