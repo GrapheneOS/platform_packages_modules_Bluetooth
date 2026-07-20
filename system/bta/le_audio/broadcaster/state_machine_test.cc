@@ -109,6 +109,7 @@ class StateMachineTest : public Test {
 protected:
   void SetUp() override {
     reset_mock_function_count_map();
+    set_com_android_bluetooth_flags_leaudio_broadcast_announcement_no_fragment(true);
     MockBleAdvertisingManager::Initialize();
 
     mock_ble_advertising_manager_ = MockBleAdvertisingManager::Get();
@@ -364,6 +365,56 @@ protected:
     return instance_future.get();
   }
 
+  uint32_t InstantiateStateMachine(
+          bluetooth::le_audio::BasicAudioAnnouncementData announcement,
+          bluetooth::le_audio::types::LeAudioContextType context =
+                  bluetooth::le_audio::types::LeAudioContextType::UNSPECIFIED) {
+    instance_creation_promise_ = std::promise<uint32_t>();
+    std::future<uint32_t> instance_future = instance_creation_promise_.get_future();
+
+    static uint8_t broadcast_id_lsb = 1;
+
+    const std::vector<std::pair<types::LeAudioContextType, uint8_t>>& subgroup_quality = {
+            {context, 1}};
+    auto config = GetBroadcastConfig(subgroup_quality);
+    auto broadcast_id = broadcast_id_lsb++;
+    pending_broadcasts_.push_back(BroadcastStateMachine::CreateInstance({
+            .is_public = true,
+            .broadcast_id = broadcast_id,
+            .broadcast_name = test_broadcast_name,
+            .config = config,
+            .announcement = announcement,
+    }));
+    pending_broadcasts_.back()->Initialize();
+    return instance_future.get();
+  }
+
+  uint32_t InstantiateStateMachine(
+          bluetooth::le_audio::PublicBroadcastAnnouncementData public_announcement,
+          bluetooth::le_audio::BasicAudioAnnouncementData announcement,
+          bluetooth::le_audio::types::LeAudioContextType context =
+                  bluetooth::le_audio::types::LeAudioContextType::UNSPECIFIED) {
+    instance_creation_promise_ = std::promise<uint32_t>();
+    std::future<uint32_t> instance_future = instance_creation_promise_.get_future();
+
+    static uint8_t broadcast_id_lsb = 1;
+
+    const std::vector<std::pair<types::LeAudioContextType, uint8_t>>& subgroup_quality = {
+            {context, 1}};
+    auto config = GetBroadcastConfig(subgroup_quality);
+    auto broadcast_id = broadcast_id_lsb++;
+    pending_broadcasts_.push_back(BroadcastStateMachine::CreateInstance({
+            .is_public = true,
+            .broadcast_id = broadcast_id,
+            .broadcast_name = test_broadcast_name,
+            .config = config,
+            .public_announcement = public_announcement,
+            .announcement = announcement,
+    }));
+    pending_broadcasts_.back()->Initialize();
+    return instance_future.get();
+  }
+
   MockBleAdvertisingManager* mock_ble_advertising_manager_;
   IsoManager* iso_manager_;
   MockIsoManager* mock_iso_manager_;
@@ -534,34 +585,377 @@ TEST_F(StateMachineTest, UpdateAnnouncement) {
 
   auto broadcast_id = InstantiateStateMachine();
   auto adv_sid = broadcasts_[broadcast_id]->GetAdvertisingSid();
-  std::vector<uint8_t> data;
+  std::vector<uint8_t> first_data;
+  std::vector<uint8_t> second_data;
   EXPECT_CALL(*mock_ble_advertising_manager_, SetPeriodicAdvertisingData(adv_sid, _, _))
           .Times(2)
-          .WillRepeatedly(SaveArg<1>(&data));
+          .WillOnce(SaveArg<1>(&first_data))
+          .WillOnce(SaveArg<1>(&second_data));
+  EXPECT_CALL(*mock_ble_advertising_manager_, SetData(adv_sid, _, _, _))
+          .Times(testing::AnyNumber());
 
   std::map<uint8_t, std::vector<uint8_t>> metadata = {};
   auto codec_config = lc3_mono_16_2;
-  auto announcement = prepareAnnouncement(codec_config, metadata);
-  broadcasts_[broadcast_id]->UpdateBroadcastAnnouncement(std::move(announcement));
+  auto broadcast_announcement = prepareAnnouncement(codec_config, metadata);
+  broadcasts_[broadcast_id]->UpdateBroadcastInfo(
+          broadcasts_[broadcast_id]->GetBroadcastName(), broadcast_announcement,
+          broadcasts_[broadcast_id]->GetPublicBroadcastAnnouncement());
 
-  uint8_t first_len = data.size();
-  ASSERT_NE(first_len, 0);  // Non-zero length
-  ASSERT_EQ(data[1], BTM_BLE_AD_TYPE_SERVICE_DATA_TYPE);
-  ASSERT_EQ(data[2], (kBasicAudioAnnouncementServiceUuid & 0x00FF));
-  ASSERT_EQ(data[3], ((kBasicAudioAnnouncementServiceUuid >> 8) & 0x00FF));
-  // The rest of the packet data is already covered by the announcement tests
+  uint8_t first_len = first_data.size();
+  ASSERT_GT(first_len, 0);
+  ASSERT_LT(first_len, kMaxPeriodicAdvertisingDataSize);
+  ASSERT_EQ(first_data[1], BTM_BLE_AD_TYPE_SERVICE_DATA_TYPE);
+  ASSERT_EQ(first_data[2], (kBasicAudioAnnouncementServiceUuid & 0x00FF));
+  ASSERT_EQ(first_data[3], ((kBasicAudioAnnouncementServiceUuid >> 8) & 0x00FF));
 
   // Verify that changes in the announcement makes a difference
   metadata = {{0x01, {0x03}}};
-  announcement = prepareAnnouncement(codec_config, metadata);
-  broadcasts_[broadcast_id]->UpdateBroadcastAnnouncement(std::move(announcement));
-  uint8_t second_len = data.size();
+  broadcast_announcement = prepareAnnouncement(codec_config, metadata);
+  broadcasts_[broadcast_id]->UpdateBroadcastInfo(
+          broadcasts_[broadcast_id]->GetBroadcastName(), broadcast_announcement,
+          broadcasts_[broadcast_id]->GetPublicBroadcastAnnouncement());
+  uint8_t second_len = second_data.size();
 
-  // These should differ by the difference in metadata
+  ASSERT_GT(second_len, 0);
+  ASSERT_LT(second_len, kMaxPeriodicAdvertisingDataSize);
   ASSERT_EQ(first_len + types::LeAudioLtvMap(metadata).RawPacketSize(), second_len);
 }
 
-TEST_F(StateMachineTest, UpdateBroadcastAnnouncementWithCallback) {
+TEST_F(StateMachineTest, TruncateLongProgramInfoTest) {
+  EXPECT_CALL(*(sm_callbacks_.get()), OnStateMachineCreateStatus(_, true)).Times(1);
+
+  std::vector<uint8_t> advertise_data;
+  std::vector<uint8_t> periodic_data;
+  EXPECT_CALL(*mock_ble_advertising_manager_, StartAdvertisingSet)
+          .WillOnce([this, &periodic_data, &advertise_data](
+                            uint8_t /*app_id*/, int /*reg_id*/,
+                            ::BleAdvertiserInterface::AdvertisingSetStartedCallback /*register_cb*/,
+                            ::AdvertiseParameters /*params*/, std::vector<uint8_t> adv_data,
+                            std::vector<uint8_t> /*scan_response_data*/,
+                            ::PeriodicAdvertisingParameters /*periodic_params*/,
+                            std::vector<uint8_t> p_data, uint16_t /*duration*/,
+                            uint8_t /*maxExtAdvEvents*/,
+                            ::BleAdvertiserInterface::AdvertiserStatusCallback /*timeout_cb*/) {
+            uint8_t advertiser_id = 1;
+            uint8_t tx_power = 0;
+            uint8_t status = 0;
+            advertise_data = std::move(adv_data);
+            periodic_data = std::move(p_data);
+            this->adv_callbacks_->OnAdvertisingSetStarted(
+                    BroadcastStateMachine::kLeAudioBroadcastRegId, advertiser_id, tx_power, status);
+          });
+
+  std::string long_title(300, 'a');
+  std::map<uint8_t, std::vector<uint8_t>> metadata = {
+          {types::kLeAudioMetadataTypeStreamingAudioContext, {0x01, 0x00}},
+          {types::kLeAudioMetadataTypeLanguage, {'e', 'n', 'g'}},
+          {types::kLeAudioMetadataTypeProgramInfo,
+           std::vector<uint8_t>(long_title.begin(), long_title.end())}};
+  auto codec_config = lc3_mono_16_2;
+  auto announcement = prepareAnnouncement(codec_config, metadata);
+
+  std::map<uint8_t, std::vector<uint8_t>> pub_metadata = {
+          {types::kLeAudioMetadataTypeProgramInfo,
+           std::vector<uint8_t>(long_title.begin(), long_title.end())}};
+  PublicBroadcastAnnouncementData public_announcement = {.features = test_public_broadcast_features,
+                                                         .metadata = pub_metadata};
+
+  auto broadcast_id = InstantiateStateMachine(public_announcement, announcement);
+  ASSERT_NE(broadcast_id, BroadcastStateMachine::kAdvSidUndefined);
+
+  ASSERT_LE(advertise_data.size(), kMaxExtendedAdvertisingDataSize);
+  ASSERT_EQ(periodic_data.size(), kMaxPeriodicAdvertisingDataSize);
+
+  auto saved_announcement = broadcasts_[broadcast_id]->GetBroadcastAnnouncement();
+  auto const& subgroup = saved_announcement.subgroup_configs[0];
+  auto it = subgroup.metadata.find(types::kLeAudioMetadataTypeProgramInfo);
+  ASSERT_NE(it, subgroup.metadata.end());
+  std::string truncated_title(it->second.begin(), it->second.end());
+
+  auto saved_public = broadcasts_[broadcast_id]->GetPublicBroadcastAnnouncement();
+  auto it_pub = saved_public.metadata.find(types::kLeAudioMetadataTypeProgramInfo);
+  ASSERT_NE(it_pub, saved_public.metadata.end());
+  std::string truncated_pub_title(it_pub->second.begin(), it_pub->second.end());
+
+  ASSERT_EQ(truncated_title, truncated_pub_title);
+  ASSERT_GE(truncated_title.length(), 3U);
+  ASSERT_EQ(truncated_title.substr(truncated_title.length() - 3), "...");
+
+  auto it_context = subgroup.metadata.find(types::kLeAudioMetadataTypeStreamingAudioContext);
+  ASSERT_NE(it_context, subgroup.metadata.end());
+  ASSERT_EQ(it_context->second, std::vector<uint8_t>({0x01, 0x00}));
+
+  auto it_lang = subgroup.metadata.find(types::kLeAudioMetadataTypeLanguage);
+  ASSERT_NE(it_lang, subgroup.metadata.end());
+  ASSERT_EQ(it_lang->second, std::vector<uint8_t>({'e', 'n', 'g'}));
+
+  ASSERT_EQ(saved_announcement.presentation_delay_us, announcement.presentation_delay_us);
+}
+
+TEST_F(StateMachineTest, TruncateLongProgramInfoTest_FlagOff) {
+  set_com_android_bluetooth_flags_leaudio_broadcast_announcement_no_fragment(false);
+  EXPECT_CALL(*(sm_callbacks_.get()), OnStateMachineCreateStatus(_, true)).Times(1);
+
+  std::vector<uint8_t> advertise_data;
+  std::vector<uint8_t> periodic_data;
+  EXPECT_CALL(*mock_ble_advertising_manager_, StartAdvertisingSet)
+          .WillOnce([this, &periodic_data, &advertise_data](
+                            uint8_t /*app_id*/, int /*reg_id*/,
+                            ::BleAdvertiserInterface::AdvertisingSetStartedCallback /*register_cb*/,
+                            ::AdvertiseParameters /*params*/, std::vector<uint8_t> adv_data,
+                            std::vector<uint8_t> /*scan_response_data*/,
+                            ::PeriodicAdvertisingParameters /*periodic_params*/,
+                            std::vector<uint8_t> p_data, uint16_t /*duration*/,
+                            uint8_t /*maxExtAdvEvents*/,
+                            ::BleAdvertiserInterface::AdvertiserStatusCallback /*timeout_cb*/) {
+            uint8_t advertiser_id = 1;
+            uint8_t tx_power = 0;
+            uint8_t status = 0;
+            advertise_data = std::move(adv_data);
+            periodic_data = std::move(p_data);
+            this->adv_callbacks_->OnAdvertisingSetStarted(
+                    BroadcastStateMachine::kLeAudioBroadcastRegId, advertiser_id, tx_power, status);
+          });
+
+  std::string long_title(300, 'a');
+  std::map<uint8_t, std::vector<uint8_t>> metadata = {
+          {types::kLeAudioMetadataTypeStreamingAudioContext, {0x01, 0x00}},
+          {types::kLeAudioMetadataTypeLanguage, {'e', 'n', 'g'}},
+          {types::kLeAudioMetadataTypeProgramInfo,
+           std::vector<uint8_t>(long_title.begin(), long_title.end())}};
+  auto codec_config = lc3_mono_16_2;
+  auto announcement = prepareAnnouncement(codec_config, metadata);
+
+  std::map<uint8_t, std::vector<uint8_t>> pub_metadata = {
+          {types::kLeAudioMetadataTypeProgramInfo,
+           std::vector<uint8_t>(long_title.begin(), long_title.end())}};
+  PublicBroadcastAnnouncementData public_announcement = {.features = test_public_broadcast_features,
+                                                         .metadata = pub_metadata};
+
+  auto broadcast_id = InstantiateStateMachine(public_announcement, announcement);
+  ASSERT_NE(broadcast_id, BroadcastStateMachine::kAdvSidUndefined);
+
+  ASSERT_GT(advertise_data.size(), kMaxExtendedAdvertisingDataSize);
+
+  auto saved_announcement = broadcasts_[broadcast_id]->GetBroadcastAnnouncement();
+  auto const& subgroup = saved_announcement.subgroup_configs[0];
+  auto it = subgroup.metadata.find(types::kLeAudioMetadataTypeProgramInfo);
+  ASSERT_NE(it, subgroup.metadata.end());
+  std::string saved_title(it->second.begin(), it->second.end());
+
+  auto saved_public = broadcasts_[broadcast_id]->GetPublicBroadcastAnnouncement();
+  auto it_pub = saved_public.metadata.find(types::kLeAudioMetadataTypeProgramInfo);
+  ASSERT_NE(it_pub, saved_public.metadata.end());
+  std::string saved_pub_title(it_pub->second.begin(), it_pub->second.end());
+
+  ASSERT_EQ(saved_title, long_title);
+  ASSERT_EQ(saved_pub_title, long_title);
+}
+
+TEST_F(StateMachineTest, TruncateLongProgramInfoUtf8Test) {
+  EXPECT_CALL(*(sm_callbacks_.get()), OnStateMachineCreateStatus(_, true)).Times(1);
+
+  std::vector<uint8_t> advertise_data;
+  std::vector<uint8_t> periodic_data;
+  EXPECT_CALL(*mock_ble_advertising_manager_, StartAdvertisingSet)
+          .WillOnce([this, &periodic_data, &advertise_data](
+                            uint8_t /*app_id*/, int /*reg_id*/,
+                            ::BleAdvertiserInterface::AdvertisingSetStartedCallback /*register_cb*/,
+                            ::AdvertiseParameters /*params*/, std::vector<uint8_t> adv_data,
+                            std::vector<uint8_t> /*scan_response_data*/,
+                            ::PeriodicAdvertisingParameters /*periodic_params*/,
+                            std::vector<uint8_t> p_data, uint16_t /*duration*/,
+                            uint8_t /*maxExtAdvEvents*/,
+                            ::BleAdvertiserInterface::AdvertiserStatusCallback /*timeout_cb*/) {
+            uint8_t advertiser_id = 1;
+            uint8_t tx_power = 0;
+            uint8_t status = 0;
+            advertise_data = std::move(adv_data);
+            periodic_data = std::move(p_data);
+            this->adv_callbacks_->OnAdvertisingSetStarted(
+                    BroadcastStateMachine::kLeAudioBroadcastRegId, advertiser_id, tx_power, status);
+          });
+
+  // Multi-byte UTF-8 character sequence (6 bytes total, 3 bytes per character)
+  std::string long_title_utf8 = "";
+  for (int i = 0; i < 50; ++i) {
+    long_title_utf8 += "\xe6\xb8\xac\xe8\xa9\xa6";
+  }
+  std::map<uint8_t, std::vector<uint8_t>> metadata = {
+          {types::kLeAudioMetadataTypeStreamingAudioContext, {0x01, 0x00}},
+          {types::kLeAudioMetadataTypeLanguage, {'e', 'n', 'g'}},
+          {types::kLeAudioMetadataTypeProgramInfo,
+           std::vector<uint8_t>(long_title_utf8.begin(), long_title_utf8.end())}};
+  auto codec_config = lc3_mono_16_2;
+  auto announcement = prepareAnnouncement(codec_config, metadata);
+
+  std::map<uint8_t, std::vector<uint8_t>> pub_metadata = {
+          {types::kLeAudioMetadataTypeProgramInfo,
+           std::vector<uint8_t>(long_title_utf8.begin(), long_title_utf8.end())}};
+  PublicBroadcastAnnouncementData public_announcement = {.features = test_public_broadcast_features,
+                                                         .metadata = pub_metadata};
+
+  auto broadcast_id = InstantiateStateMachine(public_announcement, announcement);
+  ASSERT_NE(broadcast_id, BroadcastStateMachine::kAdvSidUndefined);
+
+  ASSERT_LE(advertise_data.size(), kMaxExtendedAdvertisingDataSize);
+  ASSERT_EQ(periodic_data.size(), kMaxPeriodicAdvertisingDataSize);
+
+  auto saved_announcement = broadcasts_[broadcast_id]->GetBroadcastAnnouncement();
+  auto const& subgroup = saved_announcement.subgroup_configs[0];
+  auto it = subgroup.metadata.find(types::kLeAudioMetadataTypeProgramInfo);
+  ASSERT_NE(it, subgroup.metadata.end());
+  std::string truncated_title(it->second.begin(), it->second.end());
+
+  auto saved_public = broadcasts_[broadcast_id]->GetPublicBroadcastAnnouncement();
+  auto it_pub = saved_public.metadata.find(types::kLeAudioMetadataTypeProgramInfo);
+  ASSERT_NE(it_pub, saved_public.metadata.end());
+  std::string truncated_pub_title(it_pub->second.begin(), it_pub->second.end());
+
+  ASSERT_EQ(truncated_title, truncated_pub_title);
+  ASSERT_GE(truncated_title.length(), 3U);
+  ASSERT_EQ(truncated_title.substr(truncated_title.length() - 3), "...");
+
+  std::string prefix = truncated_title.substr(0, truncated_title.length() - 3);
+  // Each UTF-8 character in "測試" is 3 bytes, so the prefix length must be a multiple of 3
+  // to ensure no character is split.
+  ASSERT_EQ(prefix.length() % 3, 0U);
+
+  // Verify that the prefix is indeed a prefix of the original string (i.e. no corruption)
+  ASSERT_EQ(prefix, long_title_utf8.substr(0, prefix.length()));
+}
+
+TEST_F(StateMachineTest, RemoveProgramInfoIfTooShortTest) {
+  EXPECT_CALL(*(sm_callbacks_.get()), OnStateMachineCreateStatus(_, true)).Times(1);
+
+  std::vector<uint8_t> advertise_data;
+  std::vector<uint8_t> periodic_data;
+  EXPECT_CALL(*mock_ble_advertising_manager_, StartAdvertisingSet)
+          .WillOnce([this, &periodic_data, &advertise_data](
+                            uint8_t /*app_id*/, int /*reg_id*/,
+                            ::BleAdvertiserInterface::AdvertisingSetStartedCallback /*register_cb*/,
+                            ::AdvertiseParameters /*params*/, std::vector<uint8_t> adv_data,
+                            std::vector<uint8_t> /*scan_response_data*/,
+                            ::PeriodicAdvertisingParameters /*periodic_params*/,
+                            std::vector<uint8_t> p_data, uint16_t /*duration*/,
+                            uint8_t /*maxExtAdvEvents*/,
+                            ::BleAdvertiserInterface::AdvertiserStatusCallback /*timeout_cb*/) {
+            uint8_t advertiser_id = 1;
+            uint8_t tx_power = 0;
+            uint8_t status = 0;
+            advertise_data = std::move(adv_data);
+            periodic_data = std::move(p_data);
+            this->adv_callbacks_->OnAdvertisingSetStarted(
+                    BroadcastStateMachine::kLeAudioBroadcastRegId, advertiser_id, tx_power, status);
+          });
+
+  std::vector<uint8_t> large_vendor_data(204, 0x01);
+
+  std::map<uint8_t, std::vector<uint8_t>> metadata = {
+          {types::kLeAudioMetadataTypeVendorSpecific, large_vendor_data},
+          {types::kLeAudioMetadataTypeProgramInfo, {'h', 'e', 'l', 'l', 'o'}}};
+  auto codec_config = lc3_mono_16_2;
+  auto announcement = prepareAnnouncement(codec_config, metadata);
+
+  std::map<uint8_t, std::vector<uint8_t>> pub_metadata = {
+          {types::kLeAudioMetadataTypeProgramInfo, {'h', 'e', 'l', 'l', 'o'}}};
+  PublicBroadcastAnnouncementData public_announcement = {.features = test_public_broadcast_features,
+                                                         .metadata = pub_metadata};
+
+  auto broadcast_id = InstantiateStateMachine(public_announcement, announcement);
+  ASSERT_NE(broadcast_id, BroadcastStateMachine::kAdvSidUndefined);
+
+  ASSERT_EQ(periodic_data.size(), kMaxPeriodicAdvertisingDataSize);
+  ASSERT_LE(advertise_data.size(), kMaxExtendedAdvertisingDataSize);
+
+  auto saved_announcement = broadcasts_[broadcast_id]->GetBroadcastAnnouncement();
+  auto const& subgroup = saved_announcement.subgroup_configs[0];
+  auto it = subgroup.metadata.find(types::kLeAudioMetadataTypeProgramInfo);
+  ASSERT_EQ(it, subgroup.metadata.end());
+
+  auto saved_public = broadcasts_[broadcast_id]->GetPublicBroadcastAnnouncement();
+  auto it_pub = saved_public.metadata.find(types::kLeAudioMetadataTypeProgramInfo);
+  ASSERT_EQ(it_pub, saved_public.metadata.end());
+
+  auto it_vendor = subgroup.metadata.find(types::kLeAudioMetadataTypeVendorSpecific);
+  ASSERT_NE(it_vendor, subgroup.metadata.end());
+  ASSERT_EQ(it_vendor->second, large_vendor_data);
+}
+
+TEST_F(StateMachineTest, TruncatePublicProgramInfoForcesBasicProgramInfoTruncationTest) {
+  EXPECT_CALL(*(sm_callbacks_.get()), OnStateMachineCreateStatus(_, true)).Times(1);
+
+  std::vector<uint8_t> advertise_data;
+  std::vector<uint8_t> periodic_data;
+  EXPECT_CALL(*mock_ble_advertising_manager_, StartAdvertisingSet)
+          .WillOnce([this, &periodic_data, &advertise_data](
+                            uint8_t /*app_id*/, int /*reg_id*/,
+                            ::BleAdvertiserInterface::AdvertisingSetStartedCallback /*register_cb*/,
+                            ::AdvertiseParameters /*params*/, std::vector<uint8_t> adv_data,
+                            std::vector<uint8_t> /*scan_response_data*/,
+                            ::PeriodicAdvertisingParameters /*periodic_params*/,
+                            std::vector<uint8_t> p_data, uint16_t /*duration*/,
+                            uint8_t /*maxExtAdvEvents*/,
+                            ::BleAdvertiserInterface::AdvertiserStatusCallback /*timeout_cb*/) {
+            uint8_t advertiser_id = 1;
+            uint8_t tx_power = 0;
+            uint8_t status = 0;
+            advertise_data = std::move(adv_data);
+            periodic_data = std::move(p_data);
+            this->adv_callbacks_->OnAdvertisingSetStarted(
+                    BroadcastStateMachine::kLeAudioBroadcastRegId, advertiser_id, tx_power, status);
+          });
+
+  std::string long_broadcast_name(180, 'b');
+
+  std::string title = "This is a test title that is not too long but might be truncated";
+
+  std::map<uint8_t, std::vector<uint8_t>> metadata = {
+          {types::kLeAudioMetadataTypeProgramInfo,
+           std::vector<uint8_t>(title.begin(), title.end())}};
+  auto codec_config = lc3_mono_16_2;
+  auto announcement = prepareAnnouncement(codec_config, metadata);
+
+  std::map<uint8_t, std::vector<uint8_t>> pub_metadata = {
+          {types::kLeAudioMetadataTypeProgramInfo,
+           std::vector<uint8_t>(title.begin(), title.end())}};
+  PublicBroadcastAnnouncementData public_announcement = {.features = test_public_broadcast_features,
+                                                         .metadata = pub_metadata};
+
+  instance_creation_promise_ = std::promise<uint32_t>();
+  std::future<uint32_t> instance_future = instance_creation_promise_.get_future();
+  auto config = GetBroadcastConfig({{types::LeAudioContextType::MEDIA, 1}});
+  uint32_t broadcast_id = 1;
+  pending_broadcasts_.push_back(BroadcastStateMachine::CreateInstance({
+          .is_public = true,
+          .broadcast_id = broadcast_id,
+          .broadcast_name = long_broadcast_name,
+          .config = config,
+          .public_announcement = public_announcement,
+          .announcement = announcement,
+  }));
+  pending_broadcasts_.back()->Initialize();
+  ASSERT_EQ(instance_future.get(), broadcast_id);
+
+  ASSERT_LE(advertise_data.size(), kMaxExtendedAdvertisingDataSize);
+  ASSERT_EQ(periodic_data.size(), kMaxPeriodicAdvertisingDataSize);
+
+  auto saved_public = broadcasts_[broadcast_id]->GetPublicBroadcastAnnouncement();
+  auto it_pub = saved_public.metadata.find(types::kLeAudioMetadataTypeProgramInfo);
+  ASSERT_NE(it_pub, saved_public.metadata.end());
+  std::string truncated_pub_title(it_pub->second.begin(), it_pub->second.end());
+  ASSERT_EQ(truncated_pub_title.substr(truncated_pub_title.length() - 3), "...");
+
+  auto saved_announcement = broadcasts_[broadcast_id]->GetBroadcastAnnouncement();
+  auto const& subgroup = saved_announcement.subgroup_configs[0];
+  auto it = subgroup.metadata.find(types::kLeAudioMetadataTypeProgramInfo);
+  ASSERT_NE(it, subgroup.metadata.end());
+  std::string truncated_title(it->second.begin(), it->second.end());
+
+  ASSERT_EQ(truncated_title, truncated_pub_title);
+}
+
+TEST_F(StateMachineTest, UpdateBroadcastInfoWithCallback) {
   EXPECT_CALL(*(sm_callbacks_.get()), OnStateMachineCreateStatus(_, true)).Times(1);
 
   auto broadcast_id = InstantiateStateMachine();
@@ -570,28 +964,15 @@ TEST_F(StateMachineTest, UpdateBroadcastAnnouncementWithCallback) {
   EXPECT_CALL(*mock_ble_advertising_manager_, SetPeriodicAdvertisingData(adv_sid, _, _))
           .Times(1)
           .WillRepeatedly(testing::DoDefault());
-
-  EXPECT_CALL(*(sm_callbacks_.get()), OnAnnouncementUpdated(broadcast_id)).Times(1);
-
-  std::map<uint8_t, std::vector<uint8_t>> metadata = {};
-  auto codec_config = lc3_mono_16_2;
-  auto announcement = prepareAnnouncement(codec_config, metadata);
-  broadcasts_[broadcast_id]->UpdateBroadcastAnnouncement(announcement);
-
-  ASSERT_EQ(announcement, broadcasts_[broadcast_id]->GetBroadcastAnnouncement());
-}
-
-TEST_F(StateMachineTest, UpdatePublicBroadcastAnnouncementWithCallback) {
-  EXPECT_CALL(*(sm_callbacks_.get()), OnStateMachineCreateStatus(_, true)).Times(1);
-
-  auto broadcast_id = InstantiateStateMachine();
-  auto adv_sid = broadcasts_[broadcast_id]->GetAdvertisingSid();
-
   EXPECT_CALL(*mock_ble_advertising_manager_, SetData(adv_sid, _, _, _))
           .Times(1)
           .WillRepeatedly(testing::DoDefault());
 
-  EXPECT_CALL(*(sm_callbacks_.get()), OnAnnouncementUpdated(broadcast_id)).Times(1);
+  EXPECT_CALL(*(sm_callbacks_.get()), OnAnnouncementUpdated(broadcast_id)).Times(2);
+
+  std::map<uint8_t, std::vector<uint8_t>> metadata = {};
+  auto codec_config = lc3_mono_16_2;
+  auto broadcast_announcement = prepareAnnouncement(codec_config, metadata);
 
   bool is_public_metadata_valid;
   types::LeAudioLtvMap public_ltv = types::LeAudioLtvMap::Parse(
@@ -599,9 +980,10 @@ TEST_F(StateMachineTest, UpdatePublicBroadcastAnnouncementWithCallback) {
   bluetooth::le_audio::PublicBroadcastAnnouncementData pb_announcement = {
           .features = test_public_broadcast_features, .metadata = public_ltv.Values()};
 
-  broadcasts_[broadcast_id]->UpdatePublicBroadcastAnnouncement(broadcast_id, test_broadcast_name,
-                                                               pb_announcement);
+  broadcasts_[broadcast_id]->UpdateBroadcastInfo(test_broadcast_name, broadcast_announcement,
+                                                 pb_announcement);
 
+  ASSERT_EQ(broadcast_announcement, broadcasts_[broadcast_id]->GetBroadcastAnnouncement());
   ASSERT_EQ(pb_announcement, broadcasts_[broadcast_id]->GetPublicBroadcastAnnouncement());
 }
 
@@ -1095,10 +1477,12 @@ TEST_F(StateMachineTest, GetBroadcastAnnouncement) {
   auto broadcast_id = InstantiateStateMachine();
   std::map<uint8_t, std::vector<uint8_t>> metadata = {};
   auto codec_config = lc3_mono_16_2;
-  auto announcement = prepareAnnouncement(codec_config, metadata);
-  broadcasts_[broadcast_id]->UpdateBroadcastAnnouncement(announcement);
+  auto broadcast_announcement = prepareAnnouncement(codec_config, metadata);
+  broadcasts_[broadcast_id]->UpdateBroadcastInfo(
+          broadcasts_[broadcast_id]->GetBroadcastName(), broadcast_announcement,
+          broadcasts_[broadcast_id]->GetPublicBroadcastAnnouncement());
 
-  ASSERT_EQ(announcement, broadcasts_[broadcast_id]->GetBroadcastAnnouncement());
+  ASSERT_EQ(broadcast_announcement, broadcasts_[broadcast_id]->GetBroadcastAnnouncement());
 }
 
 TEST_F(StateMachineTest, GetPublicBroadcastAnnouncement) {
@@ -1111,8 +1495,9 @@ TEST_F(StateMachineTest, GetPublicBroadcastAnnouncement) {
   bluetooth::le_audio::PublicBroadcastAnnouncementData pb_announcement = {
           .features = test_public_broadcast_features, .metadata = public_ltv.Values()};
 
-  broadcasts_[broadcast_id]->UpdatePublicBroadcastAnnouncement(broadcast_id, test_broadcast_name,
-                                                               pb_announcement);
+  broadcasts_[broadcast_id]->UpdateBroadcastInfo(
+          test_broadcast_name, broadcasts_[broadcast_id]->GetBroadcastAnnouncement(),
+          pb_announcement);
 
   ASSERT_EQ(pb_announcement, broadcasts_[broadcast_id]->GetPublicBroadcastAnnouncement());
 }
@@ -1167,12 +1552,69 @@ TEST_F(StateMachineTest, AnnouncementTest) {
   ASSERT_EQ(a_data[10], ((kPublicBroadcastAnnouncementServiceUuid >> 8) & 0x00FF));
 
   // Check periodic data for Basic Announcement UUID
+  ASSERT_EQ(p_data.size(), kMaxPeriodicAdvertisingDataSize);
   ASSERT_NE(p_data[0], 0);     // size
   ASSERT_EQ(p_data[1], 0x16);  // BTM_BLE_AD_TYPE_SERVICE_DATA_TYPE
   ASSERT_EQ(p_data[2], (kBasicAudioAnnouncementServiceUuid & 0x00FF));
   ASSERT_EQ(p_data[3], ((kBasicAudioAnnouncementServiceUuid >> 8) & 0x00FF));
 
   // Check advertising parameters
+  ASSERT_EQ(adv_params.own_address_type, BroadcastStateMachine::kBroadcastAdvertisingType);
+}
+
+TEST_F(StateMachineTest, AnnouncementTest_FlagOff) {
+  set_com_android_bluetooth_flags_leaudio_broadcast_announcement_no_fragment(false);
+  ::AdvertiseParameters adv_params;
+  std::vector<uint8_t> a_data;
+  std::vector<uint8_t> p_data;
+
+  EXPECT_CALL(*mock_ble_advertising_manager_, StartAdvertisingSet)
+          .WillOnce([this, &p_data, &a_data, &adv_params](
+                            uint8_t /*app_id*/, int /*reg_id*/,
+                            ::BleAdvertiserInterface::AdvertisingSetStartedCallback /*register_cb*/,
+                            ::AdvertiseParameters params, std::vector<uint8_t> advertise_data,
+                            std::vector<uint8_t> /*scan_response_data*/,
+                            ::PeriodicAdvertisingParameters /*periodic_params*/,
+                            std::vector<uint8_t> periodic_data, uint16_t /*duration*/,
+                            uint8_t /*maxExtAdvEvents*/,
+                            ::BleAdvertiserInterface::AdvertiserStatusCallback /*timeout_cb*/) {
+            uint8_t advertiser_id = 1;
+            uint8_t tx_power = 0;
+            uint8_t status = 0;
+
+            a_data = std::move(advertise_data);
+            p_data = std::move(periodic_data);
+
+            adv_params = params;
+
+            this->adv_callbacks_->OnAdvertisingSetStarted(
+                    BroadcastStateMachine::kLeAudioBroadcastRegId, advertiser_id, tx_power, status);
+          });
+
+  EXPECT_CALL(*(sm_callbacks_.get()), OnStateMachineCreateStatus(_, true)).Times(1);
+
+  auto broadcast_id = InstantiateStateMachine();
+  ASSERT_NE(broadcast_id, BroadcastStateMachine::kAdvSidUndefined);
+
+  ASSERT_NE(a_data[0], 0);
+  ASSERT_EQ(a_data[1], 0x16);
+  ASSERT_EQ(a_data[2], (kBroadcastAudioAnnouncementServiceUuid & 0x00FF));
+  ASSERT_EQ(a_data[3], ((kBroadcastAudioAnnouncementServiceUuid >> 8) & 0x00FF));
+  ASSERT_EQ(a_data[4], (broadcast_id & 0x0000FF));
+  ASSERT_EQ(a_data[5], ((broadcast_id >> 8) & 0x0000FF));
+  ASSERT_EQ(a_data[6], ((broadcast_id >> 16) & 0x0000FF));
+
+  ASSERT_NE(a_data[7], 0);
+  ASSERT_EQ(a_data[8], 0x16);
+  ASSERT_EQ(a_data[9], (kPublicBroadcastAnnouncementServiceUuid & 0x00FF));
+  ASSERT_EQ(a_data[10], ((kPublicBroadcastAnnouncementServiceUuid >> 8) & 0x00FF));
+
+  ASSERT_EQ(p_data.size(), 8U);
+  ASSERT_NE(p_data[0], 0);
+  ASSERT_EQ(p_data[1], 0x16);
+  ASSERT_EQ(p_data[2], (kBasicAudioAnnouncementServiceUuid & 0x00FF));
+  ASSERT_EQ(p_data[3], ((kBasicAudioAnnouncementServiceUuid >> 8) & 0x00FF));
+
   ASSERT_EQ(adv_params.own_address_type, BroadcastStateMachine::kBroadcastAdvertisingType);
 }
 

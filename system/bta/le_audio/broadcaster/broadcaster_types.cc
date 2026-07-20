@@ -19,6 +19,7 @@
 
 #include <base/strings/string_number_conversions.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -33,6 +34,38 @@
 #include "stack/include/bt_types.h"
 #include "stack/include/btm_ble_api_types.h"
 
+namespace {
+// Detect UTF-8 character boundary and truncate
+std::string_view Utf8SafeTruncate(std::string_view str, size_t max_len) {
+  if (str.length() <= max_len) {
+    return str;
+  }
+  if (max_len == 0) {
+    return "";
+  }
+  size_t len = max_len;
+  while (len > 0 && (static_cast<unsigned char>(str[len]) & 0xC0) == 0x80) {
+    len--;
+  }
+  return str.substr(0, len);
+}
+
+// Truncate and append "..."
+std::string TruncateStringWithEllipsis(std::string_view str, size_t max_len) {
+  if (str.length() <= max_len) {
+    return std::string(str);
+  }
+  if (max_len <= 3) {
+    return "";  // Can only fit "..." or less, return empty
+  }
+  size_t target_len = max_len - 3;
+  std::string_view truncated = Utf8SafeTruncate(str, target_len);
+  if (truncated.empty()) {
+    return "";  // Nothing fits before "...", return empty
+  }
+  return std::string(truncated) + "...";
+}
+}  // namespace
 using bluetooth::le_audio::BasicAudioAnnouncementBisConfig;
 using bluetooth::le_audio::BasicAudioAnnouncementCodecConfig;
 using bluetooth::le_audio::BasicAudioAnnouncementData;
@@ -309,6 +342,97 @@ std::ostream& operator<<(std::ostream& os,
   os << "}" << std::endl;
 
   return os;
+}
+
+void TruncateMetadataIfNeeded(
+        const std::string& broadcast_name, bluetooth::le_audio::BroadcastId broadcast_id,
+        bluetooth::le_audio::PublicBroadcastAnnouncementData& public_announcement,
+        bluetooth::le_audio::BasicAudioAnnouncementData& announcement) {
+  std::string_view title;
+  for (auto const& subgroup : announcement.subgroup_configs) {
+    auto it = subgroup.metadata.find(bluetooth::le_audio::types::kLeAudioMetadataTypeProgramInfo);
+    if (it != subgroup.metadata.end()) {
+      title = std::string_view(reinterpret_cast<const char*>(it->second.data()), it->second.size());
+      break;
+    }
+  }
+
+  if (title.empty()) {
+    auto it = public_announcement.metadata.find(
+            bluetooth::le_audio::types::kLeAudioMetadataTypeProgramInfo);
+    if (it != public_announcement.metadata.end()) {
+      title = std::string_view(reinterpret_cast<const char*>(it->second.data()), it->second.size());
+    }
+  }
+
+  if (title.empty()) {
+    return;  // No title to truncate
+  }
+
+  size_t pa_target_len = title.length();
+  std::vector<uint8_t> periodic_data;
+  PreparePeriodicData(announcement, periodic_data);
+  if (periodic_data.size() > kMaxPeriodicAdvertisingDataSize) {
+    size_t over_limit = periodic_data.size() - kMaxPeriodicAdvertisingDataSize;
+    if (title.length() > over_limit) {
+      pa_target_len = title.length() - over_limit;
+    } else {
+      pa_target_len = 0;
+    }
+  }
+
+  size_t ea_target_len = title.length();
+  auto it_pub = public_announcement.metadata.find(
+          bluetooth::le_audio::types::kLeAudioMetadataTypeProgramInfo);
+  if (it_pub != public_announcement.metadata.end()) {
+    std::vector<uint8_t> adv_data;
+    PrepareAdvertisingData(true, broadcast_name, broadcast_id, public_announcement, adv_data);
+    if (adv_data.size() > kMaxExtendedAdvertisingDataSize) {
+      size_t over_limit = adv_data.size() - kMaxExtendedAdvertisingDataSize;
+      if (title.length() > over_limit) {
+        ea_target_len = title.length() - over_limit;
+      } else {
+        ea_target_len = 0;
+      }
+    }
+  }
+
+  size_t target_len = std::min(pa_target_len, ea_target_len);
+  if (target_len == title.length()) {
+    return;  // No truncation needed
+  }
+
+  log::info("Truncating metadata: PA limit target={}, EA limit target={}, chosen target={}",
+            static_cast<int>(pa_target_len), static_cast<int>(ea_target_len),
+            static_cast<int>(target_len));
+
+  std::string truncated;
+  if (target_len > 0) {
+    truncated = TruncateStringWithEllipsis(title, target_len);
+  }
+
+  for (auto& subgroup : announcement.subgroup_configs) {
+    auto it = subgroup.metadata.find(bluetooth::le_audio::types::kLeAudioMetadataTypeProgramInfo);
+    if (it != subgroup.metadata.end()) {
+      if (truncated.empty()) {
+        subgroup.metadata.erase(it);
+        log::info("Removed ProgramInfo from basic announcement");
+      } else {
+        it->second = std::vector<uint8_t>(truncated.begin(), truncated.end());
+        log::info("Truncated ProgramInfo in basic announcement to: {}", truncated);
+      }
+    }
+  }
+
+  if (it_pub != public_announcement.metadata.end()) {
+    if (truncated.empty()) {
+      public_announcement.metadata.erase(it_pub);
+      log::info("Removed ProgramInfo from public announcement");
+    } else {
+      it_pub->second = std::vector<uint8_t>(truncated.begin(), truncated.end());
+      log::info("Truncated ProgramInfo in public announcement to: {}", truncated);
+    }
+  }
 }
 
 } /* namespace broadcaster */

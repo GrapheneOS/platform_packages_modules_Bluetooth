@@ -201,7 +201,18 @@ public:
                                                   ascs::AseStateQosConfiguration>>
                              params) override {
     log::debug("Address: {}", pseudo_address);
-    return config_manager_->VerifyQosParameters(params);
+    std::map<uint8_t,
+             std::tuple<types::LeAudioCodecId, std::vector<uint8_t>, ascs::AseStateQosConfiguration,
+                        std::optional<ascs::AseStateCodecConfiguration>>>
+            full_params;
+    for (auto& [ase_id, param_tuple] : params) {
+      full_params.emplace(
+              ase_id,
+              std::make_tuple(std::get<0>(param_tuple), std::move(std::get<1>(param_tuple)),
+                              std::get<2>(param_tuple),
+                              ase_manager_->GetCachedCodecConfiguration(pseudo_address, ase_id)));
+    }
+    return config_manager_->VerifyQosParameters(full_params);
   }
 
   std::map<uint8_t, std::variant<std::vector<uint8_t>,
@@ -214,8 +225,8 @@ public:
     std::map<uint8_t, std::variant<std::vector<uint8_t>,
                                    std::pair<ascs::AseCtpResponseCode, ascs::AseCtpResponseReason>>>
             results;
-    for (auto const& [ase_id, param] : params) {
-      results[ase_id] = param;
+    for (auto& [ase_id, param] : params) {
+      results.emplace(ase_id, std::move(param));
     }
     return results;
   }

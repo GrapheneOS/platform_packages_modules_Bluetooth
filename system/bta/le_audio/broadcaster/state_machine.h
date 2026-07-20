@@ -170,15 +170,14 @@ public:
   virtual bluetooth::le_audio::BroadcastId GetBroadcastId() const = 0;
   virtual const bluetooth::le_audio::BasicAudioAnnouncementData& GetBroadcastAnnouncement()
           const = 0;
-  virtual void UpdateBroadcastAnnouncement(
-          bluetooth::le_audio::BasicAudioAnnouncementData announcement) = 0;
   virtual bool IsPublicBroadcast() = 0;
   virtual std::string GetBroadcastName() = 0;
   virtual const bluetooth::le_audio::PublicBroadcastAnnouncementData&
   GetPublicBroadcastAnnouncement() const = 0;
-  virtual void UpdatePublicBroadcastAnnouncement(
-          uint32_t broadcast_id, const std::string& broadcast_name,
-          const bluetooth::le_audio::PublicBroadcastAnnouncementData& announcement) = 0;
+  virtual void UpdateBroadcastInfo(
+          const std::string& broadcast_name,
+          const bluetooth::le_audio::BasicAudioAnnouncementData& broadcast_announcement,
+          const bluetooth::le_audio::PublicBroadcastAnnouncementData& public_announcement) = 0;
   virtual void OnCreateAnnouncement(uint8_t advertising_sid, int8_t tx_power, uint8_t status) = 0;
   virtual void OnEnableAnnouncement(bool enable, uint8_t status) = 0;
   virtual void OnUpdateAnnouncement(uint8_t status) = 0;

@@ -746,22 +746,22 @@ TEST_F(BroadcasterTest, UpdateMetadata) {
   std::vector<uint8_t> expected_public_meta;
   std::string expected_broadcast_name;
 
-  EXPECT_CALL(*MockBroadcastStateMachine::GetLastInstance(), UpdateBroadcastAnnouncement)
-          .WillOnce([&](bluetooth::le_audio::BasicAudioAnnouncementData announcement) {
-            for (auto subgroup : announcement.subgroup_configs) {
-              if (subgroup.metadata.count(types::kLeAudioMetadataTypeCcidList)) {
-                ccid_list = subgroup.metadata.at(types::kLeAudioMetadataTypeCcidList);
-                break;
-              }
-            }
-          });
-
-  EXPECT_CALL(*MockBroadcastStateMachine::GetLastInstance(), UpdatePublicBroadcastAnnouncement)
-          .WillOnce([&](uint32_t /*broadcast_id*/, const std::string& broadcast_name,
-                        const bluetooth::le_audio::PublicBroadcastAnnouncementData& announcement) {
-            expected_broadcast_name = broadcast_name;
-            expected_public_meta = types::LeAudioLtvMap(announcement.metadata).RawPacket();
-          });
+  EXPECT_CALL(*MockBroadcastStateMachine::GetLastInstance(), UpdateBroadcastInfo)
+          .WillOnce(
+                  [&](const std::string& broadcast_name,
+                      const bluetooth::le_audio::BasicAudioAnnouncementData& broadcast_announcement,
+                      const bluetooth::le_audio::PublicBroadcastAnnouncementData&
+                              public_announcement) {
+                    for (auto subgroup : broadcast_announcement.subgroup_configs) {
+                      if (subgroup.metadata.count(types::kLeAudioMetadataTypeCcidList)) {
+                        ccid_list = subgroup.metadata.at(types::kLeAudioMetadataTypeCcidList);
+                        break;
+                      }
+                    }
+                    expected_broadcast_name = broadcast_name;
+                    expected_public_meta =
+                            types::LeAudioLtvMap(public_announcement.metadata).RawPacket();
+                  });
 
   ContentControlIdKeeper::GetInstance()->SetCcid(LeAudioContextType::ALERTS, default_ccid);
 
@@ -846,18 +846,23 @@ TEST_F(BroadcasterTest, UpdateMetadataFromAudioTrackMetadata) {
   auto sm = MockBroadcastStateMachine::GetLastInstance();
   std::vector<uint8_t> ccid_list;
   std::vector<uint8_t> context_types_map;
-  EXPECT_CALL(*sm, UpdateBroadcastAnnouncement)
-          .WillOnce([&](bluetooth::le_audio::BasicAudioAnnouncementData announcement) {
-            for (auto subgroup : announcement.subgroup_configs) {
-              if (subgroup.metadata.count(types::kLeAudioMetadataTypeCcidList)) {
-                ccid_list = subgroup.metadata.at(types::kLeAudioMetadataTypeCcidList);
-              }
-              if (subgroup.metadata.count(types::kLeAudioMetadataTypeStreamingAudioContext)) {
-                context_types_map =
-                        subgroup.metadata.at(types::kLeAudioMetadataTypeStreamingAudioContext);
-              }
-            }
-          });
+  EXPECT_CALL(*sm, UpdateBroadcastInfo(_, _, _))
+          .WillOnce(
+                  [&](const std::string& /*broadcast_name*/,
+                      const bluetooth::le_audio::BasicAudioAnnouncementData& broadcast_announcement,
+                      const bluetooth::le_audio::
+                              PublicBroadcastAnnouncementData& /*public_announcement*/) {
+                    for (auto subgroup : broadcast_announcement.subgroup_configs) {
+                      if (subgroup.metadata.count(types::kLeAudioMetadataTypeCcidList)) {
+                        ccid_list = subgroup.metadata.at(types::kLeAudioMetadataTypeCcidList);
+                      }
+                      if (subgroup.metadata.count(
+                                  types::kLeAudioMetadataTypeStreamingAudioContext)) {
+                        context_types_map = subgroup.metadata.at(
+                                types::kLeAudioMetadataTypeStreamingAudioContext);
+                      }
+                    }
+                  });
 
   std::map<uint8_t, std::vector<uint8_t>> meta = {};
   auto codec_config = broadcaster::lc3_mono_16_2;
@@ -1224,49 +1229,45 @@ TEST_F(BroadcasterTest, AudioActiveState) {
   auto created_public_meta = types::LeAudioLtvMap(pb_announcement.metadata).RawPacket();
   ASSERT_EQ(created_public_meta, public_metadata_audio_false);
 
-  ON_CALL(*sm, UpdateBroadcastAnnouncement(_))
-          .WillByDefault([&](const bluetooth::le_audio::BasicAudioAnnouncementData& announcement) {
-            base_announcement = announcement;
-            updated_base_meta =
-                    types::LeAudioLtvMap(announcement.subgroup_configs[0].metadata).RawPacket();
-          });
-  ON_CALL(*sm, GetBroadcastAnnouncement()).WillByDefault(ReturnRef(base_announcement));
-  ON_CALL(*sm, UpdatePublicBroadcastAnnouncement(broadcast_id, _, _))
+  ON_CALL(*sm, UpdateBroadcastInfo(_, _, _))
           .WillByDefault(
-                  [&](uint32_t /*broadcast_id*/, const std::string& /*broadcast_name*/,
-                      const bluetooth::le_audio::PublicBroadcastAnnouncementData& announcement) {
-                    pb_announcement = announcement;
-                    updated_public_meta = types::LeAudioLtvMap(announcement.metadata).RawPacket();
+                  [&](const std::string& /*broadcast_name*/,
+                      const bluetooth::le_audio::BasicAudioAnnouncementData& broadcast_announcement,
+                      const bluetooth::le_audio::PublicBroadcastAnnouncementData&
+                              public_announcement) {
+                    base_announcement = broadcast_announcement;
+                    updated_base_meta = types::LeAudioLtvMap(
+                                                broadcast_announcement.subgroup_configs[0].metadata)
+                                                .RawPacket();
+                    pb_announcement = public_announcement;
+                    updated_public_meta =
+                            types::LeAudioLtvMap(public_announcement.metadata).RawPacket();
                   });
+  ON_CALL(*sm, GetBroadcastAnnouncement()).WillByDefault(ReturnRef(base_announcement));
   ON_CALL(*sm, GetPublicBroadcastAnnouncement()).WillByDefault(ReturnRef(pb_announcement));
 
   // Update to true Audio Active State while audio resumed
-  EXPECT_CALL(*sm, UpdateBroadcastAnnouncement);
-  EXPECT_CALL(*sm, UpdatePublicBroadcastAnnouncement);
+  EXPECT_CALL(*sm, UpdateBroadcastInfo(_, _, _));
   audio_receiver->OnAudioResume();
   ASSERT_EQ(updated_base_meta, base_metadata_audio_true);
   ASSERT_EQ(updated_public_meta, public_metadata_audio_true);
 
   // No update Audio Active State if the same value
-  EXPECT_CALL(*sm, UpdateBroadcastAnnouncement).Times(0);
-  EXPECT_CALL(*sm, UpdatePublicBroadcastAnnouncement).Times(0);
+  EXPECT_CALL(*sm, UpdateBroadcastInfo(_, _, _)).Times(0);
   audio_receiver->OnAudioResume();
 
   // Updated to false Audio Active State while audio suspended
-  EXPECT_CALL(*sm, UpdateBroadcastAnnouncement);
-  EXPECT_CALL(*sm, UpdatePublicBroadcastAnnouncement);
+  EXPECT_CALL(*sm, UpdateBroadcastInfo(_, _, _));
   audio_receiver->OnAudioSuspend();
   ASSERT_EQ(updated_base_meta, base_metadata_audio_false);
   ASSERT_EQ(updated_public_meta, public_metadata_audio_false);
 
   // No update Audio Active State if the same value
-  EXPECT_CALL(*sm, UpdateBroadcastAnnouncement).Times(0);
-  EXPECT_CALL(*sm, UpdatePublicBroadcastAnnouncement).Times(0);
+  EXPECT_CALL(*sm, UpdateBroadcastInfo(_, _, _)).Times(0);
   audio_receiver->OnAudioSuspend();
 
   // Update to false Audio Active State while metada updated
-  EXPECT_CALL(*sm, UpdateBroadcastAnnouncement);
-  EXPECT_CALL(*sm, UpdatePublicBroadcastAnnouncement);
+  EXPECT_CALL(*sm, UpdateBroadcastInfo(_, _, _));
   LeAudioBroadcaster::Get()->UpdateMetadata(broadcast_id, test_broadcast_name,
                                             default_public_metadata,
                                             {std::vector<uint8_t>({default_metadata})});
@@ -1274,15 +1275,13 @@ TEST_F(BroadcasterTest, AudioActiveState) {
   ASSERT_EQ(updated_public_meta, public_metadata_audio_false);
 
   // Update to true Audio Active State while audio resumed
-  EXPECT_CALL(*sm, UpdateBroadcastAnnouncement);
-  EXPECT_CALL(*sm, UpdatePublicBroadcastAnnouncement);
+  EXPECT_CALL(*sm, UpdateBroadcastInfo(_, _, _));
   audio_receiver->OnAudioResume();
   ASSERT_EQ(updated_base_meta, base_metadata_audio_true);
   ASSERT_EQ(updated_public_meta, public_metadata_audio_true);
 
   // Update to true Audio Active State while metada updated
-  EXPECT_CALL(*sm, UpdateBroadcastAnnouncement);
-  EXPECT_CALL(*sm, UpdatePublicBroadcastAnnouncement);
+  EXPECT_CALL(*sm, UpdateBroadcastInfo(_, _, _));
   LeAudioBroadcaster::Get()->UpdateMetadata(broadcast_id, test_broadcast_name,
                                             default_public_metadata,
                                             {std::vector<uint8_t>({default_metadata})});
@@ -1290,8 +1289,7 @@ TEST_F(BroadcasterTest, AudioActiveState) {
   ASSERT_EQ(updated_public_meta, public_metadata_audio_true);
 
   // Updated to false Audio Active State while broadcast suspended
-  EXPECT_CALL(*sm, UpdateBroadcastAnnouncement);
-  EXPECT_CALL(*sm, UpdatePublicBroadcastAnnouncement);
+  EXPECT_CALL(*sm, UpdateBroadcastInfo(_, _, _));
   LeAudioBroadcaster::Get()->SuspendAudioBroadcast(broadcast_id);
   ASSERT_EQ(updated_base_meta, base_metadata_audio_false);
   ASSERT_EQ(updated_public_meta, public_metadata_audio_false);

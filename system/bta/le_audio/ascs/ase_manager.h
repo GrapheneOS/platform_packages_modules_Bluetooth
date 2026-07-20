@@ -96,6 +96,8 @@ public:
   virtual bool IsActiveSourceStream(const RawAddress& pseudo_address) const;
   virtual bool IsSinkAse(uint8_t ase_id) const;
   virtual bool IsSourceAse(uint8_t ase_id) const;
+  virtual std::optional<ascs::AseStateCodecConfiguration> GetCachedCodecConfiguration(
+          const RawAddress& pseudo_address, uint8_t ase_id) const;
   virtual void OnDecodingSessionReady(const RawAddress& pseudo_address);
   virtual void OnEncodingSessionReady(const RawAddress& pseudo_address);
   virtual bool ConsumeAudioData(const RawAddress& pseudo_address, uint8_t ase_id, uint8_t* data,

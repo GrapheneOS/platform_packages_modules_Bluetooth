@@ -311,11 +311,11 @@ public:
     for (auto const& kv_it : broadcasts_) {
       auto& broadcast = kv_it.second;
       if (broadcast->GetState() == BroadcastStateMachine::State::STREAMING) {
-        auto announcement = broadcast->GetBroadcastAnnouncement();
+        auto broadcast_announcement = broadcast->GetBroadcastAnnouncement();
         bool broadcast_update = false;
 
         // Replace context type and CCID list
-        for (auto& subgroup : announcement.subgroup_configs) {
+        for (auto& subgroup : broadcast_announcement.subgroup_configs) {
           auto subgroup_ltv = LeAudioLtvMap(subgroup.metadata);
           bool subgroup_update = false;
 
@@ -359,7 +359,8 @@ public:
         }
 
         if (broadcast_update) {
-          broadcast->UpdateBroadcastAnnouncement(std::move(announcement));
+          broadcast->UpdateBroadcastInfo(broadcast->GetBroadcastName(), broadcast_announcement,
+                                         broadcast->GetPublicBroadcastAnnouncement());
         }
       }
     }
@@ -394,9 +395,9 @@ public:
         return false;
       };
 
-      auto announcement = broadcast->GetBroadcastAnnouncement();
+      auto broadcast_announcement = broadcast->GetBroadcastAnnouncement();
       bool broadcast_update = false;
-      for (auto& subgroup : announcement.subgroup_configs) {
+      for (auto& subgroup : broadcast_announcement.subgroup_configs) {
         auto subgroup_ltv = LeAudioLtvMap(subgroup.metadata);
 
         if (updateLtv(audio_active_state, subgroup_ltv)) {
@@ -405,17 +406,18 @@ public:
         }
       }
 
-      if (broadcast_update) {
-        broadcast->UpdateBroadcastAnnouncement(std::move(announcement));
-      }
-
       auto public_announcement = broadcast->GetPublicBroadcastAnnouncement();
+      bool public_update = false;
       auto public_ltv = LeAudioLtvMap(public_announcement.metadata);
 
       if (updateLtv(audio_active_state, public_ltv)) {
         public_announcement.metadata = public_ltv.Values();
-        broadcast->UpdatePublicBroadcastAnnouncement(
-                broadcast->GetBroadcastId(), broadcast->GetBroadcastName(), public_announcement);
+        public_update = true;
+      }
+
+      if (broadcast_update || public_update) {
+        broadcast->UpdateBroadcastInfo(broadcast->GetBroadcastName(), broadcast_announcement,
+                                       public_announcement);
       }
     }
   }
@@ -490,6 +492,7 @@ public:
       subgroup_ltvs.push_back(ltv);
     }
 
+    PublicBroadcastAnnouncementData public_announcement = {};
     if (broadcasts_[broadcast_id]->IsPublicBroadcast()) {
       // Only update broadcast name and public metadata if current broadcast is
       // public Otherwise ignore those fields
@@ -505,18 +508,16 @@ public:
       public_ltv.Add(bluetooth::le_audio::types::kLeAudioMetadataTypeAudioActiveState,
                      audio_active_state);
 
-      PublicBroadcastAnnouncementData pb_announcement = preparePublicAnnouncement(
+      public_announcement = preparePublicAnnouncement(
               broadcasts_[broadcast_id]->GetPublicBroadcastAnnouncement().features, public_ltv);
-
-      broadcasts_[broadcast_id]->UpdatePublicBroadcastAnnouncement(broadcast_id, broadcast_name,
-                                                                   pb_announcement);
     }
 
     auto& subgroup_configs = broadcasts_[broadcast_id]->GetCodecConfig();
-    BasicAudioAnnouncementData announcement =
+    BasicAudioAnnouncementData broadcast_announcement =
             prepareBasicAnnouncement(subgroup_configs, subgroup_ltvs);
 
-    broadcasts_[broadcast_id]->UpdateBroadcastAnnouncement(std::move(announcement));
+    broadcasts_[broadcast_id]->UpdateBroadcastInfo(broadcast_name, broadcast_announcement,
+                                                   public_announcement);
   }
 
   /* Choose the dominating audio context when multiple contexts are mixed */

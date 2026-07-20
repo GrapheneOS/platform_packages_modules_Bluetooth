@@ -39,6 +39,18 @@ static const uint16_t kPublicBroadcastAnnouncementServiceUuid = 0x1856;
 
 static const uint8_t kBisIndexInvalid = 0;
 
+// Maximum payload size for a single HCI_LE_Set_Periodic_Advertising_Data command.
+// Bluetooth Core Specification Version 5.3 | Vol 4, Part E, Section 7.8.62:
+// The Advertising_Data_Length parameter has a range of 0 to 252 octets.
+// Fitting the data within this limit avoids HCI fragmentation.
+constexpr size_t kMaxPeriodicAdvertisingDataSize = 252;
+
+// Maximum payload size for a single HCI_LE_Set_Extended_Advertising_Data command.
+// Bluetooth Core Specification Version 5.3 | Vol 4, Part E, Section 7.8.54:
+// The Advertising_Data_Length parameter has a range of 0 to 251 octets.
+// Fitting the data within this limit avoids HCI fragmentation.
+constexpr size_t kMaxExtendedAdvertisingDataSize = 251;
+
 bool ToRawPacket(bluetooth::le_audio::BasicAudioAnnouncementData const&, std::vector<uint8_t>&);
 
 void PrepareAdvertisingData(
@@ -48,6 +60,10 @@ void PrepareAdvertisingData(
         std::vector<uint8_t>& adv_data);
 void PreparePeriodicData(const bluetooth::le_audio::BasicAudioAnnouncementData& announcement,
                          std::vector<uint8_t>& periodic_data);
+void TruncateMetadataIfNeeded(
+        const std::string& broadcast_name, bluetooth::le_audio::BroadcastId broadcast_id,
+        bluetooth::le_audio::PublicBroadcastAnnouncementData& public_announcement,
+        bluetooth::le_audio::BasicAudioAnnouncementData& announcement);
 
 struct BroadcastSubgroupBisCodecConfig {
   BroadcastSubgroupBisCodecConfig(

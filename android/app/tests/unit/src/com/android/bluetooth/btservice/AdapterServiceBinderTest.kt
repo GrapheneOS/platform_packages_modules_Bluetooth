@@ -477,7 +477,7 @@ class AdapterServiceBinderTest {
         val callback = mock<android.bluetooth.IBluetoothTakCallback>()
         doReturn(BluetoothStatusCodes.SUCCESS)
             .whenever(service)
-            .startTakSession(device, key, uuid, callback, source)
+            .startTakSession(device, key, uuid, callback)
 
         val result = binder.startTakSession(device, key, uuid, callback, source)
         assertThat(result).isEqualTo(BluetoothStatusCodes.SUCCESS)

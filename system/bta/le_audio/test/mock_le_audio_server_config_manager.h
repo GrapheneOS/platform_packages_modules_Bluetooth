@@ -33,7 +33,8 @@ public:
   MOCK_METHOD((std::map<uint8_t, std::pair<ascs::AseCtpResponseCode, ascs::AseCtpResponseReason>>),
               VerifyQosParameters,
               ((std::map<uint8_t, std::tuple<types::LeAudioCodecId, std::vector<uint8_t>,
-                                             ascs::AseStateQosConfiguration>>)),
+                                             ascs::AseStateQosConfiguration,
+                                             std::optional<ascs::AseStateCodecConfiguration>>>)),
               (override));
   MOCK_METHOD(le_audio::types::BidirectionalPair<le_audio::types::AudioContexts>,
               GetAvailableAudioContexts, (const RawAddress&), (override));

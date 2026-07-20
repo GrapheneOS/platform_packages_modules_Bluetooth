@@ -2245,7 +2245,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         }
 
         service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
-        return service.startTakSession(device, key, uuid, callback, source);
+        return service.startTakSession(device, key, uuid, callback);
     }
 
     @Override

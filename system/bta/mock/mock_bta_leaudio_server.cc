@@ -106,7 +106,8 @@ LeAudioCodecConfiguration LeAudioServerConfigManager::GetAudioSessionConfig() {
 std::map<uint8_t, std::pair<ascs::AseCtpResponseCode, ascs::AseCtpResponseReason>>
 LeAudioServerConfigManager::VerifyQosParameters(
         std::map<uint8_t, std::tuple<types::LeAudioCodecId, std::vector<uint8_t>,
-                                     ascs::AseStateQosConfiguration>>) {
+                                     ascs::AseStateQosConfiguration,
+                                     std::optional<ascs::AseStateCodecConfiguration>>> /*params*/) {
   inc_func_call_count(__func__);
   return {};
 }
@@ -128,6 +129,11 @@ bool AseManager::IsActiveSinkStream(const RawAddress&) const { return false; }
 bool AseManager::IsActiveSourceStream(const RawAddress&) const { return false; }
 bool AseManager::IsSinkAse(uint8_t) const { return false; }
 bool AseManager::IsSourceAse(uint8_t) const { return false; }
+std::optional<ascs::AseStateCodecConfiguration> AseManager::GetCachedCodecConfiguration(
+        const RawAddress&, uint8_t) const {
+  inc_func_call_count(__func__);
+  return std::nullopt;
+}
 void AseManager::OnDecodingSessionReady(const RawAddress&) { inc_func_call_count(__func__); }
 void AseManager::OnEncodingSessionReady(const RawAddress&) { inc_func_call_count(__func__); }
 bool AseManager::ConsumeAudioData(const RawAddress&, uint8_t, uint8_t*, uint16_t) {

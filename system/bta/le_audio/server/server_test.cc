@@ -131,6 +131,218 @@ namespace {
 // TEST CODE
 using namespace bluetooth;
 
+class LeAudioServerConfigManagerTest : public Test {
+protected:
+  void SetUp() override {
+    com_android_bluetooth_flags_reset_flags();
+    set_com_android_bluetooth_flags_leaudio_peripheral_use_dedicated_hal_client(true);
+    config_manager_ = std::make_unique<le_audio::LeAudioServerConfigManager>();
+  }
+  void TearDown() override { config_manager_.reset(); }
+  std::unique_ptr<le_audio::LeAudioServerConfigManager> config_manager_;
+};
+
+TEST_F(LeAudioServerConfigManagerTest, VerifyQosParameters_Success) {
+  std::map<uint8_t, std::tuple<le_audio::types::LeAudioCodecId, std::vector<uint8_t>,
+                               le_audio::ascs::AseStateQosConfiguration,
+                               std::optional<le_audio::ascs::AseStateCodecConfiguration>>>
+          params;
+
+  le_audio::ascs::AseStateQosConfiguration qos = {
+          .cig_id = 1,
+          .cis_id = 1,
+          .sdu_interval = 10000,
+          .framing = 0x00,
+          .phy = 0x02,
+          .max_sdu = 100,
+          .retrans_nb = 2,
+          .max_transport_latency = 40,
+          .pres_delay = 40000,
+  };
+
+  le_audio::ascs::AseStateCodecConfiguration cached = {
+          .framing = 0x00,
+          .preferred_phy = 0x02,
+          .preferred_retrans_nb = 2,
+          .max_transport_latency = 40,
+          .pres_delay_min = 10000,
+          .pres_delay_max = 50000,
+          .preferred_pres_delay_min = 10000,
+          .preferred_pres_delay_max = 50000,
+          .codec_id = le_audio::types::LeAudioCodecIdLc3,
+          .codec_spec_conf = {},
+  };
+
+  params[1] =
+          std::make_tuple(le_audio::types::LeAudioCodecIdLc3, std::vector<uint8_t>{}, qos, cached);
+
+  auto result = config_manager_->VerifyQosParameters(params);
+  ASSERT_EQ(result.size(), 1u);
+  ASSERT_EQ(result[1].first, le_audio::ascs::AseCtpResponseCode::SUCCESS);
+}
+
+TEST_F(LeAudioServerConfigManagerTest, VerifyQosParameters_FramingMismatch) {
+  std::map<uint8_t, std::tuple<le_audio::types::LeAudioCodecId, std::vector<uint8_t>,
+                               le_audio::ascs::AseStateQosConfiguration,
+                               std::optional<le_audio::ascs::AseStateCodecConfiguration>>>
+          params;
+
+  le_audio::ascs::AseStateQosConfiguration qos = {
+          .cig_id = 1,
+          .cis_id = 1,
+          .sdu_interval = 10000,
+          .framing = 0x00, /* Unframed */
+          .phy = 0x02,
+          .max_sdu = 100,
+          .retrans_nb = 2,
+          .max_transport_latency = 40,
+          .pres_delay = 40000,
+  };
+
+  le_audio::ascs::AseStateCodecConfiguration cached = {
+          .framing = 0x01, /* Unframed not supported */
+          .preferred_phy = 0x02,
+          .preferred_retrans_nb = 2,
+          .max_transport_latency = 40,
+          .pres_delay_min = 10000,
+          .pres_delay_max = 50000,
+          .preferred_pres_delay_min = 10000,
+          .preferred_pres_delay_max = 50000,
+          .codec_id = le_audio::types::LeAudioCodecIdLc3,
+          .codec_spec_conf = {},
+  };
+
+  params[1] =
+          std::make_tuple(le_audio::types::LeAudioCodecIdLc3, std::vector<uint8_t>{}, qos, cached);
+
+  auto result = config_manager_->VerifyQosParameters(params);
+  ASSERT_EQ(result.size(), 1u);
+  ASSERT_EQ(result[1].first,
+            le_audio::ascs::AseCtpResponseCode::INVALID_CONFIGURATION_PARAMETER_VALUE);
+  ASSERT_EQ(result[1].second, le_audio::ascs::AseCtpResponseReason::FRAMING);
+}
+
+TEST_F(LeAudioServerConfigManagerTest, VerifyQosParameters_LatencyMismatch) {
+  std::map<uint8_t, std::tuple<le_audio::types::LeAudioCodecId, std::vector<uint8_t>,
+                               le_audio::ascs::AseStateQosConfiguration,
+                               std::optional<le_audio::ascs::AseStateCodecConfiguration>>>
+          params;
+
+  le_audio::ascs::AseStateQosConfiguration qos = {
+          .cig_id = 1,
+          .cis_id = 1,
+          .sdu_interval = 10000,
+          .framing = 0x00,
+          .phy = 0x02,
+          .max_sdu = 100,
+          .retrans_nb = 2,
+          .max_transport_latency = 80, /* Violates cached 40ms */
+          .pres_delay = 40000,
+  };
+
+  le_audio::ascs::AseStateCodecConfiguration cached = {
+          .framing = 0x00,
+          .preferred_phy = 0x02,
+          .preferred_retrans_nb = 2,
+          .max_transport_latency = 40,
+          .pres_delay_min = 10000,
+          .pres_delay_max = 50000,
+          .preferred_pres_delay_min = 10000,
+          .preferred_pres_delay_max = 50000,
+          .codec_id = le_audio::types::LeAudioCodecIdLc3,
+          .codec_spec_conf = {},
+  };
+
+  params[1] =
+          std::make_tuple(le_audio::types::LeAudioCodecIdLc3, std::vector<uint8_t>{}, qos, cached);
+
+  auto result = config_manager_->VerifyQosParameters(params);
+  ASSERT_EQ(result.size(), 1u);
+  ASSERT_EQ(result[1].first,
+            le_audio::ascs::AseCtpResponseCode::INVALID_CONFIGURATION_PARAMETER_VALUE);
+  ASSERT_EQ(result[1].second, le_audio::ascs::AseCtpResponseReason::MAX_TRANSPORT_LATENCY);
+}
+
+TEST_F(LeAudioServerConfigManagerTest, VerifyQosParameters_PresDelayNoPreference) {
+  std::map<uint8_t, std::tuple<le_audio::types::LeAudioCodecId, std::vector<uint8_t>,
+                               le_audio::ascs::AseStateQosConfiguration,
+                               std::optional<le_audio::ascs::AseStateCodecConfiguration>>>
+          params;
+
+  le_audio::ascs::AseStateQosConfiguration qos = {
+          .cig_id = 1,
+          .cis_id = 1,
+          .sdu_interval = 10000,
+          .framing = 0x00,
+          .phy = 0x02,
+          .max_sdu = 100,
+          .retrans_nb = 2,
+          .max_transport_latency = 40,
+          .pres_delay = 0, /* 0 indicates no preference from Central */
+  };
+
+  le_audio::ascs::AseStateCodecConfiguration cached = {
+          .framing = 0x00,
+          .preferred_phy = 0x02,
+          .preferred_retrans_nb = 2,
+          .max_transport_latency = 40,
+          .pres_delay_min = 10000,
+          .pres_delay_max = 50000,
+          .preferred_pres_delay_min = 10000,
+          .preferred_pres_delay_max = 50000,
+          .codec_id = le_audio::types::LeAudioCodecIdLc3,
+          .codec_spec_conf = {},
+  };
+
+  params[1] =
+          std::make_tuple(le_audio::types::LeAudioCodecIdLc3, std::vector<uint8_t>{}, qos, cached);
+
+  auto result = config_manager_->VerifyQosParameters(params);
+  ASSERT_EQ(result.size(), 1u);
+  ASSERT_EQ(result[1].first, le_audio::ascs::AseCtpResponseCode::SUCCESS);
+}
+
+TEST_F(LeAudioServerConfigManagerTest, VerifyQosParameters_PresDelayMismatch) {
+  std::map<uint8_t, std::tuple<le_audio::types::LeAudioCodecId, std::vector<uint8_t>,
+                               le_audio::ascs::AseStateQosConfiguration,
+                               std::optional<le_audio::ascs::AseStateCodecConfiguration>>>
+          params;
+
+  le_audio::ascs::AseStateQosConfiguration qos = {
+          .cig_id = 1,
+          .cis_id = 1,
+          .sdu_interval = 10000,
+          .framing = 0x00,
+          .phy = 0x02,
+          .max_sdu = 100,
+          .retrans_nb = 2,
+          .max_transport_latency = 40,
+          .pres_delay = 5000, /* 5000us violates cached min of 10000us */
+  };
+
+  le_audio::ascs::AseStateCodecConfiguration cached = {
+          .framing = 0x00,
+          .preferred_phy = 0x02,
+          .preferred_retrans_nb = 2,
+          .max_transport_latency = 40,
+          .pres_delay_min = 10000,
+          .pres_delay_max = 50000,
+          .preferred_pres_delay_min = 10000,
+          .preferred_pres_delay_max = 50000,
+          .codec_id = le_audio::types::LeAudioCodecIdLc3,
+          .codec_spec_conf = {},
+  };
+
+  params[1] =
+          std::make_tuple(le_audio::types::LeAudioCodecIdLc3, std::vector<uint8_t>{}, qos, cached);
+
+  auto result = config_manager_->VerifyQosParameters(params);
+  ASSERT_EQ(result.size(), 1u);
+  ASSERT_EQ(result[1].first,
+            le_audio::ascs::AseCtpResponseCode::INVALID_CONFIGURATION_PARAMETER_VALUE);
+  ASSERT_EQ(result[1].second, le_audio::ascs::AseCtpResponseReason::PRESENTATION_DELAY);
+}
+
 static MockBtmClientInterface* btm_client_interface_mock_ptr = nullptr;
 
 class MockLeAudioServerCallbacks : public le_audio::LeAudioServerCallbacks {
