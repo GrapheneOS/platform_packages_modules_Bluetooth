@@ -295,9 +295,9 @@ public final class DistanceMeasurementResult implements Parcelable {
     }
 
     /**
-     * Get remote TX power. Will return {@link #INVALID_TX_POWER_DBM} if it does not exist.
+     * Get transmit power of the remote device represented in dBm.
      *
-     * @return remote TX power in dBm
+     * @return remote TX power in dBm or {@link #INVALID_TX_POWER_DBM} if it does not exist.
      */
     @Hide
     @SystemApi
@@ -307,9 +307,16 @@ public final class DistanceMeasurementResult implements Parcelable {
     }
 
     /**
-     * Get RSSI represented in dBm. Will return {@link #INVALID_RSSI_DBM} if it does not exist.
+     * Get RSSI represented in dBm.
      *
-     * @return RSSI in dBm
+     * <ul>
+     *   <li>For {@link DistanceMeasurementMethod#DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING},
+     *       this returns the <b>Reflector RSSI</b> measured by the remote device.
+     *   <li>For {@link DistanceMeasurementMethod#DISTANCE_MEASUREMENT_METHOD_RSSI}, this returns
+     *       the <b>locally measured RSSI</b>.
+     * </ul>
+     *
+     * @return RSSI in dBm or {@link #INVALID_RSSI_DBM} if it does not exist.
      */
     @Hide
     @SystemApi
