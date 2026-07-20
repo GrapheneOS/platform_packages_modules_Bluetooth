@@ -131,16 +131,6 @@ flag {
 }
 
 flag {
-    name: "leaudio_software_bt_request_lock_fix"
-    namespace: "bluetooth"
-    description: "Fix minor locking issue"
-    bug: "446619006"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "csis_quirk_for_single_device_with_sirk_all_zeros"
     namespace: "bluetooth"
     description: "Allow LeAudio device with invalid CSIS when set size is 1 and sirk is ALL zeros"
