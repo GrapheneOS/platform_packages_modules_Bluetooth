@@ -6570,7 +6570,7 @@ public class LeAudioService extends ConnectableProfile {
     }
 
     private void registerOnUidImportanceListener() {
-        if (!Flags.leaudioGameDetector() || mIsUidImportanceListenerRegistered) {
+        if (mIsUidImportanceListenerRegistered) {
             return;
         }
 
@@ -6587,7 +6587,7 @@ public class LeAudioService extends ConnectableProfile {
     }
 
     private void unregisterOnUidImportanceListener() {
-        if (!Flags.leaudioGameDetector() || !mIsUidImportanceListenerRegistered) {
+        if (!mIsUidImportanceListenerRegistered) {
             return;
         }
 

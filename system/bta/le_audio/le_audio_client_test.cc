@@ -1680,7 +1680,6 @@ protected:
     set_com_android_bluetooth_flags_leaudio_fix_allocation_in_codec_config(true);
     set_com_android_bluetooth_flags_leaudio_fix_update_available_context_type(true);
     set_com_android_bluetooth_flags_csis_quirk_for_single_device_with_sirk_all_zeros(true);
-    set_com_android_bluetooth_flags_leaudio_game_detector(true);
     set_com_android_bluetooth_flags_leaudio_codec_id_support(true);
     set_com_android_bluetooth_flags_leaudio_improve_configuration_caching(true);
     set_com_android_bluetooth_flags_leaudio_fix_resume_while_reconfiguration(true);
@@ -16975,7 +16974,6 @@ protected:
   void SetUp() override {
     UnicastTest::SetUp();
     com_android_bluetooth_flags_reset_flags();
-    set_com_android_bluetooth_flags_leaudio_game_detector(true);
     set_com_android_bluetooth_flags_leaudio_game_handling_fixes(true);
     GmapClient::UpdateGmapOffloaderSupport(true);
     GmapServer::UpdateGmapOffloaderSupport(true);
@@ -16993,7 +16991,6 @@ protected:
   void SetUp() override {
     UnicastTestCsis::SetUp();
     com_android_bluetooth_flags_reset_flags();
-    set_com_android_bluetooth_flags_leaudio_game_detector(true);
     GmapClient::UpdateGmapOffloaderSupport(true);
     GmapServer::UpdateGmapOffloaderSupport(true);
   }

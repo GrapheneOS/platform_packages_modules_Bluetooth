@@ -148,9 +148,7 @@ public:
 
       local_decoding_context_types_.set(track_context);
     }
-    if (com_android_bluetooth_flags_leaudio_game_detector()) {
-      updateVoipState();
-    }
+    updateVoipState();
     printCurrentState("SetDecodingSession:");
   }
 
