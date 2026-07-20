@@ -66,7 +66,6 @@ object GattDbUtils {
             nativeEl.endHandle = endHandle
             nativeEl.properties = el.properties
             nativeEl.extendedProperties = el.extendedProperties
-            nativeEl.permissions = el.permissions
             nativeElements.add(nativeEl)
 
             // Update expected next handle

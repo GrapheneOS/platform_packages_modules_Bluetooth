@@ -435,7 +435,6 @@ package android.bluetooth {
     method public int getAttributeHandle();
     method public int getEndHandle();
     method public int getExtendedProperties();
-    method public int getPermissions();
     method public int getProperties();
     method public int getStartHandle();
     method public int getType();

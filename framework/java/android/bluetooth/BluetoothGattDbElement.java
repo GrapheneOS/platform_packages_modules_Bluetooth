@@ -60,7 +60,6 @@ public final class BluetoothGattDbElement implements Parcelable {
     private final int mEndHandle;
     private final int mProperties;
     private final int mExtendedProperties;
-    private final int mPermissions;
 
     private BluetoothGattDbElement(
             int type,
@@ -69,8 +68,7 @@ public final class BluetoothGattDbElement implements Parcelable {
             int startHandle,
             int endHandle,
             int properties,
-            int extendedProperties,
-            int permissions) {
+            int extendedProperties) {
         mType = type;
         mUuid = uuid;
         mAttributeHandle = attributeHandle;
@@ -78,7 +76,6 @@ public final class BluetoothGattDbElement implements Parcelable {
         mEndHandle = endHandle;
         mProperties = properties;
         mExtendedProperties = extendedProperties;
-        mPermissions = permissions;
     }
 
     private BluetoothGattDbElement(Parcel in) {
@@ -91,7 +88,6 @@ public final class BluetoothGattDbElement implements Parcelable {
         mEndHandle = in.readInt();
         mProperties = in.readInt();
         mExtendedProperties = in.readInt();
-        mPermissions = in.readInt();
     }
 
     /**
@@ -106,7 +102,7 @@ public final class BluetoothGattDbElement implements Parcelable {
     static BluetoothGattDbElement createPrimaryService(
             @NonNull UUID uuid, int startHandle, int endHandle) {
         return new BluetoothGattDbElement(
-                TYPE_PRIMARY_SERVICE, uuid, startHandle, startHandle, endHandle, 0, 0, 0);
+                TYPE_PRIMARY_SERVICE, uuid, startHandle, startHandle, endHandle, 0, 0);
     }
 
     /**
@@ -121,7 +117,7 @@ public final class BluetoothGattDbElement implements Parcelable {
     static BluetoothGattDbElement createSecondaryService(
             @NonNull UUID uuid, int startHandle, int endHandle) {
         return new BluetoothGattDbElement(
-                TYPE_SECONDARY_SERVICE, uuid, startHandle, startHandle, endHandle, 0, 0, 0);
+                TYPE_SECONDARY_SERVICE, uuid, startHandle, startHandle, endHandle, 0, 0);
     }
 
     /**
@@ -137,7 +133,7 @@ public final class BluetoothGattDbElement implements Parcelable {
     static BluetoothGattDbElement createIncludedService(
             int attributeHandle, int startHandle, int endHandle, @NonNull UUID uuid) {
         return new BluetoothGattDbElement(
-                TYPE_INCLUDED_SERVICE, uuid, attributeHandle, startHandle, endHandle, 0, 0, 0);
+                TYPE_INCLUDED_SERVICE, uuid, attributeHandle, startHandle, endHandle, 0, 0);
     }
 
     /**
@@ -153,7 +149,7 @@ public final class BluetoothGattDbElement implements Parcelable {
     static BluetoothGattDbElement createCharacteristic(
             int declarationHandle, int valueHandle, @NonNull UUID uuid, int properties) {
         return new BluetoothGattDbElement(
-                TYPE_CHARACTERISTIC, uuid, valueHandle, declarationHandle, 0, properties, 0, 0);
+                TYPE_CHARACTERISTIC, uuid, valueHandle, declarationHandle, 0, properties, 0);
     }
 
     /**
@@ -165,7 +161,7 @@ public final class BluetoothGattDbElement implements Parcelable {
      */
     @NonNull
     static BluetoothGattDbElement createDescriptor(int attributeHandle, @NonNull UUID uuid) {
-        return new BluetoothGattDbElement(TYPE_DESCRIPTOR, uuid, attributeHandle, 0, 0, 0, 0, 0);
+        return new BluetoothGattDbElement(TYPE_DESCRIPTOR, uuid, attributeHandle, 0, 0, 0, 0);
     }
 
     /**
@@ -180,7 +176,7 @@ public final class BluetoothGattDbElement implements Parcelable {
     static BluetoothGattDbElement createDescriptor(
             int attributeHandle, @NonNull UUID uuid, int extendedProperties) {
         return new BluetoothGattDbElement(
-                TYPE_DESCRIPTOR, uuid, attributeHandle, 0, 0, 0, extendedProperties, 0);
+                TYPE_DESCRIPTOR, uuid, attributeHandle, 0, 0, 0, extendedProperties);
     }
 
     /**
@@ -268,17 +264,7 @@ public final class BluetoothGattDbElement implements Parcelable {
         return mExtendedProperties;
     }
 
-    /**
-     * Gets the permissions of the GATT element.
-     *
-     * @return The element permissions.
-     */
-    @Hide
-    @SystemApi
-    @RequiresNoPermission
-    public int getPermissions() {
-        return mPermissions;
-    }
+
 
     @Override
     @RequiresNoPermission
@@ -297,7 +283,6 @@ public final class BluetoothGattDbElement implements Parcelable {
         out.writeInt(mEndHandle);
         out.writeInt(mProperties);
         out.writeInt(mExtendedProperties);
-        out.writeInt(mPermissions);
     }
 
     /** CREATOR for Parcelable implementation. */
