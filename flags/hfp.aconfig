@@ -40,16 +40,6 @@ flag {
 }
 
 flag {
-    name: "fix_sco_type_mask_check"
-    namespace: "bluetooth"
-    description: "Masking for excepting sco packets correctly"
-    bug: "467252341"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "ignore_volume_differences_multiple_streams"
     namespace: "bluetooth"
     description: "Set the volume in audio framework regardless of stream"
