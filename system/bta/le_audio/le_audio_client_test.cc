@@ -1679,7 +1679,6 @@ protected:
     set_com_android_bluetooth_flags_leaudio_improve_state_machine_invalid_status(true);
     set_com_android_bluetooth_flags_leaudio_fix_allocation_in_codec_config(true);
     set_com_android_bluetooth_flags_leaudio_fix_update_available_context_type(true);
-    set_com_android_bluetooth_flags_leaudio_fix_stop_stream_race(true);
     set_com_android_bluetooth_flags_csis_quirk_for_single_device_with_sirk_all_zeros(true);
     set_com_android_bluetooth_flags_leaudio_game_detector(true);
     set_com_android_bluetooth_flags_leaudio_fix_clear_cises_in_the_cig(true);

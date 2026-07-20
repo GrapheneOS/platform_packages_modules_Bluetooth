@@ -1354,7 +1354,7 @@ public:
     }
 
     groupStateMachine_->StopStream(group);
-    if (com_android_bluetooth_flags_leaudio_fix_stop_stream_race() && group->IsReleasing()) {
+    if (group->IsReleasing()) {
       if (audio_sender_state_ != AudioState::IDLE) {
         SetAudioSenderState(AudioState::RELEASING);
       }
