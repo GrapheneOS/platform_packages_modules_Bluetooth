@@ -103,16 +103,6 @@ flag {
 }
 
 flag {
-    name: "leaudio_fix_reporting_csis_members"
-    namespace: "bluetooth"
-    description: "Fix reporting available set members to Application"
-    bug: "480026651"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "leaudio_fix_cis_handle_assign_on_cig_reuse"
     namespace: "bluetooth"
     description: "Assign CIS connection handles to ASEs when reusing a CREATED CIG"
