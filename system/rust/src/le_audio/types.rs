@@ -1530,7 +1530,7 @@ impl fmt::Display for Metadata {
             write!(f, "audio_active_state: {}, ", v)?;
         }
         if let Some(v) = &self.broadcast_audio_immediate_rendering_flag {
-            write!(f, "{}, ", v)?;
+            write!(f, "broadcast_audio_immediate_rendering_flag: {}, ", v)?;
         }
         if let Some(v) = &self.assisted_listening_stream {
             write!(f, "assisted_listening_stream: {}, ", v)?;
@@ -1539,10 +1539,10 @@ impl fmt::Display for Metadata {
             write!(f, "broadcast_name: \"{}\", ", v)?;
         }
         if let Some(v) = &self.extended_metadata {
-            write!(f, "{}, ", v)?;
+            write!(f, "extended_metadata: {}, ", v)?;
         }
         if let Some(v) = &self.vendor_specific {
-            write!(f, "{}, ", v)?;
+            write!(f, "vendor_specific: {}, ", v)?;
         }
         write!(f, "}}")
     }
