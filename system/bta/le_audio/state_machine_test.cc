@@ -319,7 +319,6 @@ protected:
     com_android_bluetooth_flags_reset_flags();
     set_com_android_bluetooth_flags_leaudio_always_use_group_size_to_check_audio_config(true);
     set_com_android_bluetooth_flags_leaudio_fix_allocation_in_codec_config(true);
-    set_com_android_bluetooth_flags_leaudio_fix_clear_cises_in_the_cig(true);
     set_com_android_bluetooth_flags_leaudio_fix_qos_reconfiguration(true);
     set_com_android_bluetooth_flags_leaudio_handle_invalid_remote_behavior_on_ase_notifications(
             true);

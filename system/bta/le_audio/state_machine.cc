@@ -339,18 +339,16 @@ public:
           if (group->Activate(context_type, metadata_context_types, ccid_lists)) {
             SetTargetState(group, AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
             bool ok_to_create_cig = true;
-            if (com_android_bluetooth_flags_leaudio_fix_clear_cises_in_the_cig()) {
-              if (group->cig.GetState() == CigState::CREATED) {
-                if (PrepareAndSendQoSToTheGroup(group)) {
-                  return true;
-                }
-                ClearGroup(group, true);
-                return false;
+            if (group->cig.GetState() == CigState::CREATED) {
+              if (PrepareAndSendQoSToTheGroup(group)) {
+                return true;
               }
-              /* We try to recreate the CIG. Generate new CisIds and assign it to ASEs */
-              group->cig.GenerateCisIds(context_type);
-              ok_to_create_cig = AssignCisIdsToTheGroup(group);
+              ClearGroup(group, true);
+              return false;
             }
+            /* We try to recreate the CIG. Generate new CisIds and assign it to ASEs */
+            group->cig.GenerateCisIds(context_type);
+            ok_to_create_cig = AssignCisIdsToTheGroup(group);
             if (ok_to_create_cig && CigCreate(group)) {
               return true;
             }
@@ -379,8 +377,7 @@ public:
 
         /* We are here only when CIG exists in idle state which might be due to controller
          * misbehavior */
-        if (com_android_bluetooth_flags_leaudio_fix_clear_cises_in_the_cig() &&
-            group->cig.GetState() == CigState::CREATED) {
+        if (group->cig.GetState() == CigState::CREATED) {
           log::warn("Cig is created for group_id: {}", group->group_id_);
           group->cig.PrintCigState();
         } else {
@@ -427,9 +424,6 @@ public:
             log::info("Need to reconfigure CIG as something has changed.");
 
             ReleaseCisIds(group);
-            if (!com_android_bluetooth_flags_leaudio_fix_clear_cises_in_the_cig()) {
-              group->cig.GenerateCisIds(context_type);
-            }
 
             wait_for_cig_removal = true;
 
@@ -910,10 +904,8 @@ public:
 
     log::info("Succeed on CIG Recover - back to creating CIG");
     if (!CigCreate(group)) {
-      if (com_android_bluetooth_flags_leaudio_fix_clear_cises_in_the_cig()) {
-        /* If CIG recovery did not succeed let's clear cig.cises. */
-        group->cig.ClearCisIds();
-      }
+      /* If CIG recovery did not succeed let's clear cig.cises. */
+      group->cig.ClearCisIds();
 
       log::error("Could not create CIG. Stop the stream for group {}", group->group_id_);
       state_machine_callbacks_->OnStateMachineInvalidStatusCb(
@@ -941,9 +933,7 @@ public:
                  group->group_id_, status, ToString(group->cig.GetState()));
       return;
     }
-    if (com_android_bluetooth_flags_leaudio_fix_clear_cises_in_the_cig()) {
-      group->cig.ClearCisIds();
-    }
+    group->cig.ClearCisIds();
     group->cig.SetState(CigState::NONE);
   }
 
@@ -957,10 +947,8 @@ public:
       return;
     }
 
-    if (com_android_bluetooth_flags_leaudio_fix_clear_cises_in_the_cig()) {
-      group->cig.ClearCisIds();
-      group->cig.GenerateCisIds(group->GetConfigurationContextType());
-    }
+    group->cig.ClearCisIds();
+    group->cig.GenerateCisIds(group->GetConfigurationContextType());
 
     group->cig.SetState(CigState::NONE);
 
@@ -1141,10 +1129,8 @@ public:
       for (auto& ase : leAudioDevice->ases_) {
         ase.cis_id = bluetooth::le_audio::kInvalidCisId;
         ase.cis_conn_hdl = bluetooth::le_audio::kInvalidCisConnHandle;
-        if (com_android_bluetooth_flags_leaudio_fix_clear_cises_in_the_cig()) {
-          ase.cis_state = CisState::IDLE;
-          ase.data_path_state = DataPathState::IDLE;
-        }
+        ase.cis_state = CisState::IDLE;
+        ase.data_path_state = DataPathState::IDLE;
       }
       leAudioDevice = group->GetNextDevice(leAudioDevice);
     }
@@ -1830,9 +1816,6 @@ public:
         }
 
         log::info("Lost all members from the group {}", group->group_id_);
-        if (!com_android_bluetooth_flags_leaudio_fix_clear_cises_in_the_cig()) {
-          group->cig.ClearCisIds();
-        }
         RemoveCigForGroup(group);
 
         group->SetState(AseState::BTA_LE_AUDIO_ASE_STATE_IDLE);
@@ -2906,11 +2889,9 @@ private:
                * PrepareAndSendQoSToTheGroup already removed the CIG and moved the state machine to
                * Idle.
                */
-              if (com_android_bluetooth_flags_leaudio_fix_clear_cises_in_the_cig()) {
-                log::error("Could not trigger QoS configured state for group_id: {}",
-                           group->group_id_);
-                return;
-              }
+              log::error("Could not trigger QoS configured state for group_id: {}",
+                         group->group_id_);
+              return;
             }
           } else if (!CigCreate(group)) {
             log::error("Could not create CIG. Stop the stream for group {}", group->group_id_);
@@ -3587,9 +3568,6 @@ private:
         group->PrintDebugState();
         state_machine_callbacks_->OnStateMachineInvalidStatusCb(
                 group->group_id_, StateMachineInvalidStatus::INVALID_DEVICE_CONFIGURATION);
-        if (!com_android_bluetooth_flags_leaudio_fix_clear_cises_in_the_cig()) {
-          return true;
-        }
         return false;
       }
       ase->qos_config.framing = group->GetFraming();
@@ -3608,11 +3586,6 @@ private:
       if (conf.sdu_interval == 0) {
         log::error("Invalid SDU interval for group {}", group->group_id_);
         group->PrintDebugState();
-        if (!com_android_bluetooth_flags_leaudio_fix_clear_cises_in_the_cig()) {
-          state_machine_callbacks_->OnStateMachineInvalidStatusCb(
-                  group->group_id_, StateMachineInvalidStatus::INVALID_ASE_STATE_PARAMETERS);
-          return true;
-        }
         log::assert_that(false, "SDU is 0 which shall be already catched when CIG is created.");
         return false;
       }
@@ -3651,12 +3624,6 @@ private:
     if (confs.size() == 0 || !validate_transport_latency || !validate_max_sdu_size) {
       log::error("Invalid configuration or latency or sdu size");
       group->PrintDebugState();
-      if (!com_android_bluetooth_flags_leaudio_fix_clear_cises_in_the_cig()) {
-        state_machine_callbacks_->OnStateMachineInvalidStatusCb(
-                group->group_id_, StateMachineInvalidStatus::INVALID_ASE_STATE_PARAMETERS);
-        return true;
-      }
-
       log::assert_that(false,
                        "Transport latency, max sdu size and configuration existence shall be "
                        "already validated before CIG is created.");

@@ -123,16 +123,6 @@ flag {
 }
 
 flag {
-    name: "leaudio_fix_clear_cises_in_the_cig"
-    namespace: "bluetooth"
-    description: "Improve operations around CIG, especially on the occasion of the controller issue."
-    bug: "465088801"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "leaudio_fix_cis_handle_assign_on_cig_reuse"
     namespace: "bluetooth"
     description: "Assign CIS connection handles to ASEs when reusing a CREATED CIG"

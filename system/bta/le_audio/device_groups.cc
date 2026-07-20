@@ -206,11 +206,7 @@ void LeAudioDeviceGroup::ClearSourcesFromConfiguration(void) {
 void LeAudioDeviceGroup::ClearAllCises(void) {
   log::info("group_id: {}", group_id_);
 
-  if (com_android_bluetooth_flags_leaudio_fix_clear_cises_in_the_cig()) {
-    cig.UnassignAllCises();
-  } else {
-    cig.ClearCisIds();
-  }
+  cig.UnassignAllCises();
   ClearSinksFromConfiguration();
   ClearSourcesFromConfiguration();
 }
@@ -747,8 +743,6 @@ std::optional<types::CigQosConfig> LeAudioDeviceGroup::GetActiveCigQosConfig(voi
   /* The mismatch where one of the sdu size or sdu interval is 0 while the other parameter is 0 is
    * a non-sense configuration. We should catch that and avoid creating such a CIG.
    */
-  bool is_sdu_config_mismatch_fix_enabled =
-          com_android_bluetooth_flags_leaudio_fix_clear_cises_in_the_cig();
   bool is_c_to_p_sdu_config_mismatched =
           ((config.max_sdu_size_c_to_p == 0) != (config.sdu_interval_c_to_p == 0));
   bool is_p_to_c_sdu_config_mismatched =
@@ -756,8 +750,7 @@ std::optional<types::CigQosConfig> LeAudioDeviceGroup::GetActiveCigQosConfig(voi
 
   if (no_direction_enabled_due_to_sdu_interval || no_direction_enabled_due_max_latencies_setting ||
       no_direction_enabled_due_max_sdu_sizes_zero ||
-      (is_sdu_config_mismatch_fix_enabled &&
-       (is_c_to_p_sdu_config_mismatched || is_p_to_c_sdu_config_mismatched))) {
+      (is_c_to_p_sdu_config_mismatched || is_p_to_c_sdu_config_mismatched)) {
     log::error("Trying to create invalid group");
     PrintDebugState();
     return std::nullopt;
@@ -1946,9 +1939,6 @@ void LeAudioDeviceGroup::CigConfiguration::GenerateCisIds(LeAudioContextType con
 
   if (cises.size() > 0) {
     log::info("CIS IDs already generated, cig state: {}", bluetooth::common::ToString(state_));
-    if (!com_android_bluetooth_flags_leaudio_fix_clear_cises_in_the_cig()) {
-      return;
-    }
 
     if (state_ != CigState::NONE) {
       return;
