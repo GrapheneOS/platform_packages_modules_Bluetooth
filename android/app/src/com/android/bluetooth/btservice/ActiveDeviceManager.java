@@ -234,8 +234,10 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                                 || leAudio.get().getConnectionPolicy(device)
                                         == CONNECTION_POLICY_ALLOWED);
         final var hearingAid = mAdapterService.getProfileManager().getHearingAid();
-        synchronized (mLock) {
-            mPendingActiveDevice = device;
+        if (Flags.admSuspendFallbackDuringChange()) {
+            synchronized (mLock) {
+                mPendingActiveDevice = device;
+            }
         }
 
         if (leAudioSupported) {
@@ -1930,8 +1932,10 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
             sb.append("  Audio mode: ").append(mAudioManager.getMode()).append("\n");
             sb.append("  Dual mode audio: ").append(Util.isDualModeAudioEnabled()).append("\n");
             sb.append("  Broadcasting: ").append(isBroadcastingAudio()).append("\n");
-            sb.append("  Pending active device: ");
-            getDevicesInfo(sb, mPendingActiveDevice);
+            if (Flags.admSuspendFallbackDuringChange()) {
+                sb.append("  Pending active device: ");
+                getDevicesInfo(sb, mPendingActiveDevice);
+            }
             sb.append("  Pending classic active device: ");
             getDevicesInfo(sb, mClassicA2dpHpfSyncDevice);
             sb.append("  Classic device to be activated: ");
