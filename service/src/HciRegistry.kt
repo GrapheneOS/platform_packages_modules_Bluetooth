@@ -20,9 +20,9 @@ import android.os.ServiceManager
 
 private const val BLUETOOTH_HCI_INTERFACE = "android.hardware.bluetooth.IBluetoothHci"
 private const val HCI_DEFAULT_INSTANCE_NAME = "default"
-private const val TAG = "BluetoothHciInstance"
+private const val TAG = "HciRegistry"
 
-class BluetoothHciInstance {
+class HciRegistry {
     private val hciInstances: Array<String> =
         ServiceManager.getDeclaredInstances(BLUETOOTH_HCI_INTERFACE)
 
