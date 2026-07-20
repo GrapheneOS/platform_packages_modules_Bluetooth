@@ -2,16 +2,6 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "leaudio_csis_handle_misconfigured_sets"
-    namespace: "bluetooth"
-    description: "Disconnect CSIS from devices which has invalid SIRK"
-    bug: "478807871"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "leaudio_fix_update_available_context_type"
     namespace: "bluetooth"
     description: "Fix update available context type to java"
