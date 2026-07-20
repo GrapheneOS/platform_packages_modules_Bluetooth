@@ -109,7 +109,7 @@ pub struct CisConfiguration {
     pub phy_p_to_c: u8,
     /// Number of retransmissions from Central to Peripheral.
     pub rtn_c_to_p: u8,
-    /// Number of retransmissions from Peripheral to Master.
+    /// Number of retransmissions from Peripheral to Central.
     pub rtn_p_to_c: u8,
 }
 
@@ -121,7 +121,7 @@ pub struct CigParameters {
     /// SDU interval from Peripheral to Central.
     pub sdu_interval_p_to_c: u32,
     /// Worst-case sleep clock accuracy.
-    pub worse_cast_sca: u8,
+    pub worst_case_sca: u8,
     /// Packing method.
     pub packing: bool,
     /// Framing method.

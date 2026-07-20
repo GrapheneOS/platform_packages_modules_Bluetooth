@@ -75,7 +75,7 @@ public:
           rust::Box<::bluetooth::hci::iso_manager::ffi::IsoBigCallbacks> big_callbacks);
 
   void CreateCig(uint8_t cig_id, uint32_t sdu_interval_c_to_p, uint32_t sdu_interval_p_to_c,
-                 uint8_t worse_cast_sca, bool packing, bool framing,
+                 uint8_t worst_case_sca, bool packing, bool framing,
                  uint16_t max_transport_latency_c_to_p, uint16_t max_transport_latency_p_to_c,
                  rust::Vec<uint8_t> cis_ids, rust::Vec<uint16_t> max_sdu_c_to_p,
                  rust::Vec<uint16_t> max_sdu_p_to_c, rust::Vec<uint8_t> phy_c_to_p,
@@ -83,7 +83,7 @@ public:
                  rust::Vec<uint8_t> rtn_p_to_c);
 
   void ReconfigureCig(uint8_t cig_id, uint32_t sdu_interval_c_to_p, uint32_t sdu_interval_p_to_c,
-                      uint8_t worse_cast_sca, bool packing, bool framing,
+                      uint8_t worst_case_sca, bool packing, bool framing,
                       uint16_t max_transport_latency_c_to_p, uint16_t max_transport_latency_p_to_c,
                       rust::Vec<uint8_t> cis_ids, rust::Vec<uint16_t> max_sdu_c_to_p,
                       rust::Vec<uint16_t> max_sdu_p_to_c, rust::Vec<uint8_t> phy_c_to_p,

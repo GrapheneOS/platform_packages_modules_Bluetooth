@@ -57,7 +57,7 @@ void IsoManagerShim::RegisterCallbacksNative(
 }
 
 void IsoManagerShim::CreateCig(uint8_t cig_id, uint32_t sdu_interval_c_to_p,
-                               uint32_t sdu_interval_p_to_c, uint8_t worse_cast_sca, bool packing,
+                               uint32_t sdu_interval_p_to_c, uint8_t worst_case_sca, bool packing,
                                bool framing, uint16_t max_transport_latency_c_to_p,
                                uint16_t max_transport_latency_p_to_c, rust::Vec<uint8_t> cis_ids,
                                rust::Vec<uint16_t> max_sdu_c_to_p,
@@ -81,7 +81,7 @@ void IsoManagerShim::CreateCig(uint8_t cig_id, uint32_t sdu_interval_c_to_p,
   cig_create_params cpp_params{
           .sdu_interval_c_to_p = sdu_interval_c_to_p,
           .sdu_interval_p_to_c = sdu_interval_p_to_c,
-          .sca = worse_cast_sca,
+          .sca = worst_case_sca,
           .packing = static_cast<uint8_t>(packing),
           .framing = static_cast<uint8_t>(framing),
           .max_trans_lat_c_to_p = max_transport_latency_c_to_p,
@@ -92,7 +92,7 @@ void IsoManagerShim::CreateCig(uint8_t cig_id, uint32_t sdu_interval_c_to_p,
 }
 
 void IsoManagerShim::ReconfigureCig(uint8_t cig_id, uint32_t sdu_interval_c_to_p,
-                                    uint32_t sdu_interval_p_to_c, uint8_t worse_cast_sca,
+                                    uint32_t sdu_interval_p_to_c, uint8_t worst_case_sca,
                                     bool packing, bool framing,
                                     uint16_t max_transport_latency_c_to_p,
                                     uint16_t max_transport_latency_p_to_c,
@@ -117,7 +117,7 @@ void IsoManagerShim::ReconfigureCig(uint8_t cig_id, uint32_t sdu_interval_c_to_p
   cig_create_params cpp_params{
           .sdu_interval_c_to_p = sdu_interval_c_to_p,
           .sdu_interval_p_to_c = sdu_interval_p_to_c,
-          .sca = worse_cast_sca,
+          .sca = worst_case_sca,
           .packing = static_cast<uint8_t>(packing),
           .framing = static_cast<uint8_t>(framing),
           .max_trans_lat_c_to_p = max_transport_latency_c_to_p,

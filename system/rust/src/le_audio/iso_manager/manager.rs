@@ -337,7 +337,7 @@ pub(super) struct IsoRegistry {
 }
 
 impl IsoRegistry {
-    pub fn allocate_cid_id(&self) -> Result<u8> {
+    pub fn allocate_group_id(&self) -> Result<u8> {
         // IDs range from 0x00 to 0xEF per Bluetooth specification.
         (0..=0xEF)
             .map(|id| id as u8)
@@ -859,7 +859,7 @@ impl IsoManagerImpl {
             cig_id.into(),
             params.sdu_interval_c_to_p,
             params.sdu_interval_p_to_c,
-            params.worse_cast_sca,
+            params.worst_case_sca,
             params.packing,
             params.framing,
             params.max_transport_latency_c_to_p,
@@ -907,7 +907,7 @@ impl IsoManagerImpl {
             cig_id.into(),
             params.sdu_interval_c_to_p,
             params.sdu_interval_p_to_c,
-            params.worse_cast_sca,
+            params.worst_case_sca,
             params.packing,
             params.framing,
             params.max_transport_latency_c_to_p,
@@ -1384,7 +1384,7 @@ impl IsoManager for Arc<IsoManagerImpl> {
     type BigSync = BigSyncImpl;
 
     async fn create_cig(&self, params: CigParameters) -> Result<Self::Cig> {
-        let cig_id = CigId::from_masked(self.iso_registry.lock().unwrap().allocate_cid_id()?);
+        let cig_id = CigId::from_masked(self.iso_registry.lock().unwrap().allocate_group_id()?);
         log::info!("create_cig: cig_id: {}", cig_id);
         let event = self.create_cig_internal(cig_id, params).await?;
         let cig_inner = Arc::new(CigInner {
@@ -1405,7 +1405,7 @@ impl IsoManager for Arc<IsoManagerImpl> {
 
     async fn create_big(&self, params: CreateBigParameters) -> Result<Self::BigSource> {
         let big_handle =
-            BigHandle::from_masked(self.iso_registry.lock().unwrap().allocate_cid_id()?);
+            BigHandle::from_masked(self.iso_registry.lock().unwrap().allocate_group_id()?);
         log::info!("create_big: big_handle: {}", big_handle);
         let event = self.create_big_internal(big_handle, params).await?;
         let (sender, _) = broadcast::channel(1);
@@ -1452,7 +1452,7 @@ impl IsoManager for Arc<IsoManagerImpl> {
 
     async fn big_create_sync(&self, params: BigCreateSyncParameters) -> Result<Self::BigSync> {
         let big_handle =
-            BigHandle::from_masked(self.iso_registry.lock().unwrap().allocate_cid_id()?);
+            BigHandle::from_masked(self.iso_registry.lock().unwrap().allocate_group_id()?);
         log::info!("big_create_sync: big_handle: {}", big_handle);
         let event = self.big_create_sync_internal(big_handle, params).await?;
         let (sender, _) = broadcast::channel(1);
@@ -1845,7 +1845,7 @@ mod test {
         let params = CigParameters {
             sdu_interval_c_to_p: 0,
             sdu_interval_p_to_c: 0,
-            worse_cast_sca: 0,
+            worst_case_sca: 0,
             packing: false,
             framing: false,
             max_transport_latency_c_to_p: 0,
@@ -2516,7 +2516,7 @@ mod test {
             manager.create_cig(CigParameters {
                 sdu_interval_c_to_p: 0,
                 sdu_interval_p_to_c: 0,
-                worse_cast_sca: 0,
+                worst_case_sca: 0,
                 packing: false,
                 framing: false,
                 max_transport_latency_c_to_p: 0,
@@ -2764,7 +2764,7 @@ mod test {
                 .create_cig(CigParameters {
                     sdu_interval_c_to_p: 10000,
                     sdu_interval_p_to_c: 10000,
-                    worse_cast_sca: 0,
+                    worst_case_sca: 0,
                     packing: false,
                     framing: false,
                     max_transport_latency_c_to_p: 10,
@@ -2864,7 +2864,7 @@ mod test {
                 .reconfigure(CigParameters {
                     sdu_interval_c_to_p: 20000,
                     sdu_interval_p_to_c: 20000,
-                    worse_cast_sca: 0,
+                    worst_case_sca: 0,
                     packing: false,
                     framing: false,
                     max_transport_latency_c_to_p: 20,
