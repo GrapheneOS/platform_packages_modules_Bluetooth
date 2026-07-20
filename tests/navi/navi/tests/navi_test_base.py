@@ -249,12 +249,12 @@ class AndroidSnippetDeviceWrapper:
     def get_int_prop(self, prop_name: str) -> int | None:
         """Gets a property of the device."""
         text = self.getprop(prop_name)
-        if text.isdigit():
+        if not text:  # Empty string or None
+            return None
+        elif text.isdigit():
             return int(text)
         elif text.startswith("0x"):
             return int(text, 16)
-        elif not text:  # Empty string
-            return None
         else:
             raise ValueError(f"Invalid property value: {text}")
 
@@ -946,10 +946,9 @@ class AndroidBumbleTestBase(BaseTestBase):
             case CrownDriver.CF_ROOTCANAL:
                 controllers = self._get_android_controllers(1)
                 self.dut = self.dut_wrapper_factory(controllers[0])
-                serial = self.dut.getprop("ro.serialno")
-                match = re.fullmatch(r"CUTTLEFISHCVD(\d+)", serial) if serial else None
-                instance_num = int(match.group(1)) if match else 1
-                vsock_port = 7300 + instance_num - 1
+                wifi_mac_prefix = self.dut.get_int_prop("ro.boot.wifi_mac_prefix")
+                port_offset = wifi_mac_prefix - 5554 if wifi_mac_prefix else 0
+                vsock_port = 7300 + port_offset
                 netsim_port = int(self.dut.adb.forward(["tcp:0", f"vsock:2:{vsock_port}"]))
                 self.test_class_context.callback(
                     lambda: self.dut.adb.forward(["--remove", f"tcp:{netsim_port}"]))
