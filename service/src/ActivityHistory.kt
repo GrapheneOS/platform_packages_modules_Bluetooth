@@ -104,7 +104,7 @@ class ActivityHistory {
                         when (item) {
                             is ToggleLog -> {
                                 lastToggleTimestamp = item.timestamp
-                                Log.timeToStringWithZone(item.timestamp)
+                                item.formattedTimestamp
                             }
                             is StateLog -> {
                                 val lastToggle = lastToggleTimestamp
@@ -114,7 +114,7 @@ class ActivityHistory {
                                     "      +${"%5d".format(delta)}ms"
                                 } else {
                                     // This never happens: StateLog are following a ToggleLog
-                                    Log.timeToStringWithZone(item.timestamp)
+                                    item.formattedTimestamp
                                 }
                             }
                         }
@@ -283,6 +283,7 @@ class ActivityHistory {
 @VisibleForTesting
 internal sealed class LogEntry {
     val timestamp = Instant.now()
+    val formattedTimestamp = Log.timeToStringWithZone(timestamp)
 }
 
 @VisibleForTesting
@@ -299,7 +300,7 @@ internal class ToggleLog(
         get() = if (packageName != null) "$reason ($packageName)" else "$reason"
 
     override fun toString() =
-        Log.timeToStringWithZone(timestamp) +
+        formattedTimestamp +
             if (packageName != null) {
                 " Package [$packageName] requested to [$action]. Reason is $reason"
             } else {
@@ -310,7 +311,7 @@ internal class ToggleLog(
 @VisibleForTesting
 internal class StateLog(internal val state: Int) : LogEntry() {
     override fun toString() =
-        Log.timeToStringWithZone(timestamp) + " State transition: -> ${State.`$`.toString(state)}"
+        formattedTimestamp + " State transition: -> ${State.`$`.toString(state)}"
 }
 
 @JvmInline
