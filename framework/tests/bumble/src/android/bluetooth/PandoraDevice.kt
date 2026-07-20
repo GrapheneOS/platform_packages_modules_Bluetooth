@@ -36,7 +36,6 @@ import pandora.HostProto
 import pandora.HostProto.AdvertiseRequest
 import pandora.HostProto.OwnAddressType
 import pandora.OOBGrpc
-import pandora.OppGrpc
 import pandora.RFCOMMGrpc
 import pandora.SecurityGrpc
 import pandora.SecurityStorageGrpc
@@ -187,12 +186,6 @@ class PandoraDevice(
 
     /** Get Pandora L2CAP blocking service */
     fun l2capBlocking() = L2CAPGrpc.newBlockingStub(channel)
-
-    /** Get Pandora OPP service */
-    fun opp() = OppGrpc.newStub(channel)
-
-    /** Get Pandora OPP blocking service */
-    fun oppBlocking() = OppGrpc.newBlockingStub(channel)
 
     companion object {
         /**

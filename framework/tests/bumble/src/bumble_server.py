@@ -21,16 +21,13 @@ from typing import Any, Dict
 import pandora_services
 from pandora_services import Config, PandoraDevice, serve
 from bumble.rfcomm import Server as RFCOMMServer
-from pandora_services.asha import AshaService
 from pandora_services.avrcp import AvrcpService
 from pandora_services.bumble_config import BumbleConfigService
 from pandora_services.dck import DckService
 from pandora_services.gatt import GATTService
 from pandora_services.hid import HIDService
 from pandora_services.oob import OOBService
-from pandora_services.opp import OppService
 from pandora_services.rfcomm import RFCOMMService
-from pandora.asha_grpc_aio import add_AshaServicer_to_server
 from pandora.avrcp_grpc_aio import add_AVRCPServicer_to_server
 from pandora.bumble_config_grpc_aio import \
     add_BumbleConfigServicer_to_server
@@ -38,7 +35,6 @@ from pandora.dck_grpc_aio import add_DckServicer_to_server
 from pandora.gatt_grpc_aio import add_GATTServicer_to_server
 from pandora.hid_grpc_aio import add_HIDServicer_to_server
 from pandora.oob_grpc_aio import add_OOBServicer_to_server
-from pandora.opp_grpc_aio import add_OppServicer_to_server
 from pandora.rfcomm_grpc_aio import add_RFCOMMServicer_to_server
 
 BUMBLE_SERVER_GRPC_PORT = 7999
@@ -85,14 +81,11 @@ def args_parser() -> argparse.ArgumentParser:
 def register_rfcomm_dependent_servicers(bumble, _, server) -> None:
     rfcomm_server = RFCOMMServer(bumble.device)
     add_RFCOMMServicer_to_server(RFCOMMService(bumble.device, rfcomm_server), server)
-    add_OppServicer_to_server(OppService(bumble.device, rfcomm_server), server)
 
 
 def register_experimental_services() -> None:
     pandora_services.register_servicer_hook(
         lambda bumble, _, server: add_AVRCPServicer_to_server(AvrcpService(bumble.device), server))
-    pandora_services.register_servicer_hook(
-        lambda bumble, _, server: add_AshaServicer_to_server(AshaService(bumble.device), server))
     pandora_services.register_servicer_hook(
         lambda bumble, _, server: add_DckServicer_to_server(DckService(bumble.device), server))
     pandora_services.register_servicer_hook(
