@@ -37,6 +37,7 @@ import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.Serializer
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import com.android.bluetooth.BluetoothEventLogger
+import com.android.bluetooth.beta.flags.Flags as BetaFlags
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags as BluetoothFlags
 import com.android.bluetooth.storage.ActiveAudioPolicy.Type as ActiveAudioPolicy
@@ -46,18 +47,30 @@ import com.android.bluetooth.util.Column
 import com.android.bluetooth.util.indent
 import com.android.bluetooth.util.toTable
 import com.android.internal.annotations.GuardedBy
+import com.android.internal.annotations.VisibleForTesting
 import com.google.protobuf.ByteString
 import com.google.protobuf.InvalidProtocolBufferException
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 private const val TAG = "BluetoothStorageManager"
 private const val COMPACTION_THRESHOLD = 100_000
@@ -84,12 +97,49 @@ private fun List<String>.anonymize() =
 // The new storage manager for Bluetooth user data.
 // This class is responsible for storing and retrieving user data using Proto DataStore.
 class BluetoothStorageManager
-@JvmOverloads
+@VisibleForTesting
 constructor(
     private val adapterService: AdapterService,
-    dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val ioScope: CoroutineScope,
+    private val delegateDataStoreProvider: () -> DataStore<UserStorage>,
 ) {
-    private val ioScope = CoroutineScope(dispatcher + SupervisorJob())
+    @JvmOverloads
+    constructor(
+        adapterService: AdapterService,
+        dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    ) : this(adapterService, CoroutineScope(dispatcher + SupervisorJob()))
+
+    private constructor(
+        adapterService: AdapterService,
+        ioScope: CoroutineScope,
+    ) : this(
+        adapterService,
+        ioScope,
+        {
+            // The DataStore instance that handles the UserStorage proto.
+            // Data is stored in a file named "user_storage" in the app's device protected storage.
+            DataStoreFactory.createInDeviceProtectedStorage(
+                context = adapterService,
+                fileName = "user_storage",
+                serializer = UserStorageSerializer,
+                corruptionHandler =
+                    ReplaceFileCorruptionHandler {
+                        if (Build.TYPE == "userdebug" || Build.TYPE == "eng") {
+                            throw it
+                        }
+                        Log.wtf(TAG, "Data corrupted. Resetting to default value.", it)
+                        UserStorage.getDefaultInstance()
+                    },
+                migrations =
+                    listOf(
+                        MigrationFromRoomDatabase(adapterService),
+                        MigrationFromAccessPermissions(adapterService),
+                        MigrationFromAvrcpVolume(adapterService),
+                    ),
+                scope = ioScope,
+            )
+        },
+    )
 
     private val eventLog = BluetoothEventLogger(50, "$TAG.EventLog") // Dumpsys logger
 
@@ -117,31 +167,14 @@ constructor(
             }
     }
 
-    // The DataStore instance that handles the UserStorage proto.
-    // Data is stored in a file named "user_storage" in the app's device protected storage.
-    private val dataStore by lazy {
-        DataStoreFactory.createInDeviceProtectedStorage(
-            context = adapterService,
-            fileName = "user_storage",
-            serializer = UserStorageSerializer,
-            corruptionHandler =
-                ReplaceFileCorruptionHandler {
-                    // This handler is only trigger by a backwards incompatible Schema Changes
-                    if (Build.TYPE == "userdebug" || Build.TYPE == "eng") {
-                        // Loud crash on debug builds to facilitate error detection
-                        throw it
-                    }
-                    Log.wtf(TAG, "Data corrupted. Resetting to default value.", it)
-                    UserStorage.getDefaultInstance()
-                },
-            migrations =
-                listOf(
-                    MigrationFromRoomDatabase(adapterService),
-                    MigrationFromAccessPermissions(adapterService),
-                    MigrationFromAvrcpVolume(adapterService),
-                ),
-            scope = ioScope,
-        )
+    private val delegateDataStore by lazy { delegateDataStoreProvider() }
+
+    private val dataStore: DataStore<UserStorage> by lazy {
+        if (BetaFlags.storageBatchDatastoreWrite()) {
+            BatchingDataStore(delegateDataStore, ioScope)
+        } else {
+            delegateDataStore
+        }
     }
 
     // Synchronously reads the current state from both the DataStore and the memory cache.
@@ -321,6 +354,9 @@ constructor(
 
         runBlocking {
             removeUnbondedDevices()
+            if (BetaFlags.storageBatchDatastoreWrite()) { // remove cast when removing flag
+                (dataStore as BatchingDataStore).flush()
+            }
 
             ioScope.cancel()
             Log.v(TAG, "ioScope cancelled.")
@@ -1185,6 +1221,76 @@ constructor(
 
         override suspend fun writeTo(t: UserStorage, output: OutputStream) {
             t.writeTo(output) // Method generated by the protobuf compiler.
+        }
+    }
+}
+
+class BatchingDataStore<T>(
+    private val delegate: DataStore<T>,
+    private val scope: CoroutineScope,
+    private val writeDelay: Duration = 100.milliseconds,
+) : DataStore<T> {
+    private val stateFlow = MutableStateFlow<T?>(null)
+    private var writeJob: Job? = null
+    private val lock = Mutex()
+
+    private suspend fun getOrInitState(): T {
+        stateFlow.value?.let {
+            return it
+        }
+        return lock.withLock { getOrInitStateLocked() }
+    }
+
+    @GuardedBy("lock")
+    private suspend fun getOrInitStateLocked(): T {
+        return stateFlow.value
+            ?: run {
+                val initial = delegate.data.first()
+                stateFlow.value = initial
+                initial
+            }
+    }
+
+    override val data: Flow<T> =
+        kotlinx.coroutines.flow.flow {
+            getOrInitState()
+            stateFlow.filterNotNull().collect { emit(it) }
+        }
+
+    override suspend fun updateData(transform: suspend (t: T) -> T): T = lock.withLock {
+        val current = getOrInitStateLocked()
+        val next = transform(current)
+        stateFlow.value = next
+        scheduleWrite()
+        return next
+    }
+
+    private fun scheduleWrite() {
+        writeJob?.cancel()
+        writeJob = scope.launch {
+            delay(writeDelay)
+            flushInternal()
+        }
+    }
+
+    private suspend fun flushInternal() {
+        val toWrite = stateFlow.value
+        if (toWrite == null) {
+            return
+        }
+        try {
+            delegate.updateData { toWrite }
+        } catch (e: IOException) {
+            Log.e(TAG, "Failed to flush data to disk", e)
+        }
+    }
+
+    suspend fun flush() {
+        lock.withLock {
+            if (writeJob?.isActive == true) {
+                writeJob?.cancelAndJoin()
+                flushInternal()
+            }
         }
     }
 }
