@@ -54,6 +54,9 @@ fun ScanSettings.isBatchScan() =
 object ScanUtil {
     const val TAG_PREFIX = "BtScan."
 
+    const val GMS_PACKAGE_NAME = "com.google.android.gms"
+    const val GMS_MAX_LAST_SCANS_COUNT = 10
+
     const val DEFAULT_SCAN_QUOTA_COUNT = 5
     @JvmField val DEFAULT_SCAN_QUOTA_WINDOW = 30.seconds.toJavaDuration()
     @JvmField val DEFAULT_SCAN_TIMEOUT = 10.minutes.toJavaDuration()

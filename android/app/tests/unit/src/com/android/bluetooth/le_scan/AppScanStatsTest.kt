@@ -232,4 +232,66 @@ class AppScanStatsTest {
 
         appScanStats.dump(indexLabel = "1/1", apps = listOf(app1, app2))
     }
+
+    @Test
+    fun recordScanStop_maxLastScans_cappedAtFiveForRegularApps() {
+        val appScanStats =
+            AppScanStats(
+                1234,
+                5678,
+                "other.app",
+                workSourceUtil,
+                adapterService,
+                metricsReporter,
+                timeProvider,
+            )
+
+        val settings = ScanSettings.Builder().build()
+        for (i in 1..7) {
+            val scannerId = ScannerId(i)
+            appScanStats.recordScanStart(
+                settings,
+                emptyList(),
+                isFilterScan = false,
+                isCallbackScan = true,
+                scannerId = scannerId,
+                attributionTag = null,
+            )
+            appScanStats.recordScanStop(scannerId)
+        }
+
+        val dumpOutput = appScanStats.dump("1/1", emptyList())
+        assertThat(dumpOutput).contains("Last 5 scans:")
+    }
+
+    @Test
+    fun recordScanStop_maxLastScans_cappedAtTenForGms() {
+        val appScanStats =
+            AppScanStats(
+                1234,
+                5678,
+                ScanUtil.GMS_PACKAGE_NAME,
+                workSourceUtil,
+                adapterService,
+                metricsReporter,
+                timeProvider,
+            )
+
+        val settings = ScanSettings.Builder().build()
+        for (i in 1..12) {
+            val scannerId = ScannerId(i)
+            appScanStats.recordScanStart(
+                settings,
+                emptyList(),
+                isFilterScan = false,
+                isCallbackScan = true,
+                scannerId = scannerId,
+                attributionTag = null,
+            )
+            appScanStats.recordScanStop(scannerId)
+        }
+
+        val dumpOutput = appScanStats.dump("1/1", emptyList())
+        assertThat(dumpOutput).contains("Last 10 scans:")
+    }
 }
