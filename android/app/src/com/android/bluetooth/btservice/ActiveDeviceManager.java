@@ -251,17 +251,18 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                         leAudio.get().removeActiveDevice(true /* hasFallbackDevice */);
                     }
                 } else {
-                    /* We want to deactivate other profiles, to avoid potential races in
-                     * the controller. However, HFP cannot be cleared here yet, because
-                     * when HFP device inactivates, and it's saved as active, we will look
-                     * for fallback, potentially activating it again, if it was the newest
-                     * device connected.
-                     */
                     if (Flags.admUseSetActiveDeviceHelpers()) {
                         setA2dpActiveDevice(null, /* stopAudio= */ false);
                         setHearingAidActiveDevice(null, /* stopAudio= */ false);
+                        setHfpActiveDevice(null);
                         setLeAudioActiveDevice(device, /* stopAudio= */ false);
                     } else {
+                        /* We want to deactivate other profiles, to avoid potential races in
+                         * the controller. However, HFP cannot be cleared here yet, because
+                         * when HFP device inactivates, and it's saved as active, we will look
+                         * for fallback, potentially activating it again, if it was the newest
+                         * device connected.
+                         */
                         if (a2dp.isPresent() && a2dp.get().getActiveDevice() != null) {
                             // TODO:  b/312396770
                             a2dp.get().removeActiveDevice(false);
@@ -305,6 +306,10 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
             Log.i(TAG, "setActiveDevice: Setting active Headset " + device);
             if (Flags.admUseSetActiveDeviceHelpers()) {
                 setHfpActiveDevice(device);
+                if (device != null) {
+                    setLeAudioActiveDevice(null, /* stopAudio= */ false);
+                    setHearingAidActiveDevice(null, /* stopAudio= */ false);
+                }
             } else {
                 headset.get().setActiveDevice(device);
             }
@@ -335,6 +340,8 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                 }
                 if (Flags.admUseSetActiveDeviceHelpers()) {
                     setA2dpActiveDevice(device, /* stopAudio= */ false);
+                    setLeAudioActiveDevice(null, /* stopAudio= */ false);
+                    setHearingAidActiveDevice(null, /* stopAudio= */ false);
                 } else {
                     a2dp.get().setActiveDevice(device);
                 }
@@ -347,6 +354,11 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                 Log.i(TAG, "setActiveDevice: Setting active Hearing Aid " + device);
                 if (Flags.admUseSetActiveDeviceHelpers()) {
                     setHearingAidActiveDevice(device, /* stopAudio= */ false);
+                    if (device != null) {
+                        setLeAudioActiveDevice(null, /* stopAudio= */ false);
+                        setA2dpActiveDevice(null, /* stopAudio= */ false);
+                        setHfpActiveDevice(null);
+                    }
                 } else {
                     if (device == null) {
                         hearingAid.get().removeActiveDevice(false);
