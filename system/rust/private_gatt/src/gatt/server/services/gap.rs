@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use anyhow::Result;
 use async_trait::async_trait;
-use rand::Rng;
+use rand::prelude::*;
 
 use crate::core::uuid::Uuid;
 use crate::gatt::callbacks::GattDatastore;
@@ -41,7 +41,7 @@ impl GattDatastore for GapService {
     ) -> Result<Vec<u8>, AttErrorCode> {
         match handle {
             DEVICE_NAME_HANDLE => {
-                let suffix: u16 = rand::thread_rng().gen_range(0..=9999);
+                let suffix: u16 = rand::rng().random_range(0..=9999);
                 let device_name = format!("{}{:04}", DEVICE_NAME_PREFIX, suffix);
                 Ok(device_name.as_bytes().to_vec())
             }

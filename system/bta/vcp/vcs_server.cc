@@ -288,7 +288,7 @@ struct VcsServer::service_impl {
                     .uuid = Uuid::From16Bit(GATT_UUID_CHAR_CLIENT_CONFIG),
                     .type = BTGATT_DB_DESCRIPTOR,
                     .permissions = GATT_PERM_READ_ENCRYPTED | GATT_PERM_WRITE_ENCRYPTED}};
-    }
+  }
 
   void OnGattReadCharacteristic(tCONN_ID conn_id, uint32_t trans_id,
                                 const RawAddress& /*remote_bda*/, uint16_t handle,
@@ -403,12 +403,20 @@ struct VcsServer::service_impl {
       return;
     }
 
+    bool volume_changed = (volume_setting_ != volume);
     volume_setting_ = volume;
     mute_state_ = mute_state;
     change_counter_++;
 
     for (auto const& [conn_id, device] : device_tracker_.GetConnectedDevices()) {
       SendVolumeStateNotificationIfNeeded(conn_id, device);
+    }
+
+    if (volume_changed && volume_flags_.bits.volume_setting_persisted !=
+                                  VolumeSettingPersisted::kUserSetVolumeSetting) {
+      VolumeFlags flags = volume_flags_;
+      flags.bits.volume_setting_persisted = VolumeSettingPersisted::kUserSetVolumeSetting;
+      UpdateVolumeFlags(flags);
     }
   }
 

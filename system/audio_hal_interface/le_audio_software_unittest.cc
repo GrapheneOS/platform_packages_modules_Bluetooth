@@ -559,7 +559,6 @@ protected:
       ASSERT_TRUE(LeAudioClientInterface::Get()->IsUnicastSinkAcquired());
     }
     com_android_bluetooth_flags_reset_flags();
-    set_com_android_bluetooth_flags_leaudio_software_bt_request_lock_fix(true);
   }
 
   virtual void TearDown() override {

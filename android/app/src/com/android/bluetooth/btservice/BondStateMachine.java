@@ -936,7 +936,7 @@ public final class BondStateMachine extends StateMachine {
                     BluetoothDevice.PAIRING_CONTEXT_REPAIRING);
         }
 
-    if (Flags.manageBondsByTransport()) {
+        if (Flags.manageBondsByTransport()) {
             intent.putExtra(BluetoothDevice.EXTRA_TRANSPORT, transport);
         }
 

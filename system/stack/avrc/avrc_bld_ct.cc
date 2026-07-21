@@ -516,8 +516,8 @@ static tAVRC_STS avrc_bld_set_addressed_player_cmd(BT_HDR* p_pkt,
  ******************************************************************************/
 static BT_HDR* avrc_bld_init_cmd_buffer(tAVRC_COMMAND* p_cmd) {
   uint16_t chnl = AVCT_DATA_CTRL;
-  uint8_t opcode = avrc_opcode_from_pdu(p_cmd->pdu);
-  log::verbose("avrc_bld_init_cmd_buffer: pdu={:x}, opcode={:x}", p_cmd->pdu, opcode);
+  tAVRC_OP opcode = avrc_opcode_from_pdu(p_cmd->pdu);
+  log::verbose("avrc_bld_init_cmd_buffer: pdu={:x}, opcode={}", p_cmd->pdu, opcode);
 
   uint16_t offset = 0;
   switch (opcode) {
@@ -532,6 +532,8 @@ static BT_HDR* avrc_bld_init_cmd_buffer(tAVRC_COMMAND* p_cmd) {
 
     case AVRC_OP_VENDOR:
       offset = AVRC_MSG_VENDOR_OFFSET;
+      break;
+    default:
       break;
   }
 
@@ -557,6 +559,8 @@ static BT_HDR* avrc_bld_init_cmd_buffer(tAVRC_COMMAND* p_cmd) {
       /* continue to the next "case to add length */
       /* add fixed length - 0 */
       UINT16_TO_BE_STREAM(p_data, 0);
+      break;
+    default:
       break;
   }
 

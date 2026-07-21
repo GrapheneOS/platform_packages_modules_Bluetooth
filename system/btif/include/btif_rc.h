@@ -126,7 +126,7 @@ typedef union {
 struct rc_transaction_context_t {
   RawAddress bd_addr;
   uint8_t label;
-  uint8_t opcode;
+  tAVRC_OP opcode;
   rc_command_context_t command;
 };
 
@@ -205,7 +205,7 @@ struct btif_rc_interface {
   void (*btif_rc_ctrl_upstreams_rsp_cmd)(uint8_t event, tAVRC_COMMAND* pavrc_cmd, uint8_t label,
                                          btif_rc_device_cb_t* p_dev);
   void (*send_reject_response)(uint8_t rc_handle, uint8_t label, uint8_t pdu, tAVRC_STS status,
-                               uint8_t opcode);
+                               tAVRC_OP opcode);
 
   /*************************************************************************
    * Group 2: Player Metadata & Status Tracking

@@ -232,6 +232,8 @@ public class BluetoothProxy {
                             isBapGeneralAnnouncementMutable.postValue(false);
                             isBapTargetedAnnouncementMutable.postValue(false);
                         }
+                    } else if (BluetoothDevice.ACTION_BOND_STATE_CHANGED.equals(action)) {
+                        queryLeAudioDevices();
                     }
                 }
             };
@@ -766,6 +768,7 @@ public class BluetoothProxy {
         adapterIntentFilter = new IntentFilter();
         adapterIntentFilter.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY);
         adapterIntentFilter.addAction(BluetoothAdapter.ACTION_STATE_CHANGED);
+        adapterIntentFilter.addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
         application.registerReceiver(
                 adapterIntentReceiver, adapterIntentFilter, Context.RECEIVER_EXPORTED);
 
@@ -1225,7 +1228,10 @@ public class BluetoothProxy {
                             && !hasLeAudioUuid
                             && (dev.getBondState() == BluetoothDevice.BOND_BONDED);
 
-            if (hasLeAudioUuid || isKnownToLeAudioPeripheral || isLikelyCentral) {
+            if (hasLeAudioUuid
+                    || isKnownToLeAudioPeripheral
+                    || isLikelyCentral
+                    || Boolean.TRUE.equals(showAllBondedDevicesMutable.getValue())) {
                 if (hasLeAudioUuid) {
                     if (state_wrapper.leAudioData == null)
                         state_wrapper.leAudioData = new LeAudioDeviceStateWrapper.LeAudioData();

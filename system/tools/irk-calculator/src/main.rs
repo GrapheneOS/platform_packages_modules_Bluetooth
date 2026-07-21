@@ -2,7 +2,7 @@ use aes::Aes128;
 use aes::cipher::generic_array::GenericArray;
 use aes::cipher::{BlockEncrypt, KeyInit};
 use clap::Parser;
-use rand::Rng;
+use rand::prelude::*;
 
 #[derive(Parser, Debug)]
 #[clap(author, version, about, long_about = None)]
@@ -152,7 +152,7 @@ fn generate_irk_address(irk: String) -> String {
     println!("IRK Byte Array: {:02X?}", irk_byte_array);
 
     // prand
-    let prand = rand::thread_rng().r#gen::<[u8; 3]>();
+    let prand = rand::rng().random::<[u8; 3]>();
     println!("prand: {:02X?}", prand);
 
     let mut irk_slice = [0u8; 16];

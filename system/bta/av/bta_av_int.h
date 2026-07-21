@@ -359,7 +359,7 @@ typedef struct {
   tAVRC_MSG msg;
   uint8_t handle;
   uint8_t label;
-  uint8_t opcode;
+  tAVRC_OP opcode;
 } tBTA_AV_RC_MSG;
 
 /* data type for BTA_AV_AVRC_OPEN_EVT, BTA_AV_AVRC_CLOSE_EVT */

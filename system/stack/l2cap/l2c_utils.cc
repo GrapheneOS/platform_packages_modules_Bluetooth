@@ -1565,6 +1565,8 @@ void l2cu_release_ccb(tL2C_CCB* p_ccb) {
     return;
   }
 
+  l2c_release_media_channel_ccb(p_ccb);
+
   if (p_rcb && p_lcb && p_ccb->chnl_state >= CST_OPEN) {
     bluetooth::shim::GetSnoopLogger()->SetL2capChannelClose(p_ccb->p_lcb->Handle(),
                                                             p_ccb->local_cid, p_ccb->remote_cid);

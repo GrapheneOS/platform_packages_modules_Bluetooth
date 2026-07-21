@@ -351,13 +351,28 @@ public:
       log::warn("No client callbacks registered for connection");
       return;
     }
+    uint16_t handle = connection_complete.GetConnectionHandle();
     if (status != ErrorCode::SUCCESS) {
+      if (com_android_bluetooth_flags_fix_classic_acl_conn_discon_race_2()) {
+        disconnecting_handles_.erase(handle);
+      }
       client_handler_->Post(common::BindOnce(&ConnectionCallbacks::OnConnectFail,
                                              common::Unretained(client_callbacks_), address, status,
                                              initiator == Initiator::LOCALLY_INITIATED));
       return;
     }
-    uint16_t handle = connection_complete.GetConnectionHandle();
+    if (com_android_bluetooth_flags_fix_classic_acl_conn_discon_race_2()) {
+      auto it = disconnecting_handles_.find(handle);
+      if (it != disconnecting_handles_.end()) {
+        log::warn(
+                "Disconnection sent from controller for handle 0x{:04x} with reason {}, "
+                "ignoring connection complete",
+                handle, ErrorCodeText(it->second));
+        disconnecting_handles_.erase(it);
+        return;
+      }
+    }
+
     if (com_android_bluetooth_flags_fix_classic_acl_conn_discon_race()) {
       if (round_robin_scheduler_.IsRegistered(handle)) {
         log::warn("Connection for handle 0x{:04x} is already registered", handle);
@@ -366,8 +381,8 @@ public:
           log::warn("Event already pending for handle: {}.", handle);
         }
         pending_connection_complete_events_.insert_or_assign(
-                handle, PendingConnectionComplete{std::move(connection_complete), current_role,
-                                                  initiator});
+                handle,
+                PendingConnectionComplete{std::move(connection_complete), current_role, initiator});
         return;
       }
     }
@@ -443,6 +458,12 @@ public:
 
   static constexpr bool kRemoveConnectionAfterwards = true;
   void on_classic_disconnect(uint16_t handle, ErrorCode reason) {
+    if (com_android_bluetooth_flags_fix_classic_acl_conn_discon_race_2() &&
+        !round_robin_scheduler_.IsRegistered(handle)) {
+      log::error("handle 0x{:04x} is not registered", handle);
+      disconnecting_handles_[handle] = reason;
+      return;
+    }
     bool event_also_routes_to_other_receivers = connections.crash_on_unknown_handle_;
     bluetooth::metrics::LogMetricBluetoothDisconnectionReasonReported(
             static_cast<uint32_t>(reason), connections.get_address(handle), handle);
@@ -815,7 +836,19 @@ public:
   os::Handler* client_handler_ = nullptr;
 
   std::unique_ptr<RoleChangeView> delayed_role_change_ = nullptr;
+
+  // Due to unequal number of hops in connection and disconnection, we need the following two
+  // containers to address the race condition scenarios.
+
+  // To process connection complete events that have arrived for which the handle is already
+  // registered in the round-robin scheduler. This can happen if the disconnection for the old
+  // connection is delayed.
   std::map<uint16_t, PendingConnectionComplete> pending_connection_complete_events_;
+
+  // To process disconnections that have arrived for which the handles are not registered in the
+  // round-robin scheduler. This can happen if the disconnection is processed before the connection
+  // complete event.
+  std::map<uint16_t, ErrorCode> disconnecting_handles_;
 };
 
 }  // namespace acl_manager

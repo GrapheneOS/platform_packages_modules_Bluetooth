@@ -485,11 +485,11 @@ void ConnectionHandler::AcceptorControlCb(uint8_t handle, tAVRC_EVENT event, Avc
   }
 }
 
-void ConnectionHandler::MessageControlCb(uint8_t handle, uint8_t label, uint8_t opcode,
+void ConnectionHandler::MessageControlCb(uint8_t handle, uint8_t label, tAVRC_OP opcode,
                                          tAVRC_MSG* p_msg) {
   if (device_map_.find(handle) == device_map_.end()) {
-    log::error("Control message received for unconnected device: handle=0x{:x} opcode:0x{:x}",
-               handle, opcode);
+    log::error("Control message received for unconnected device: handle=0x{:x} opcode:{}", handle,
+               opcode);
     return;
   }
 
@@ -499,7 +499,7 @@ void ConnectionHandler::MessageControlCb(uint8_t handle, uint8_t label, uint8_t 
   device_map_[handle]->MessageReceived(label, Packet::Parse(pkt));
 }
 
-void ConnectionHandler::MessageBrowseCb(uint8_t handle, uint8_t label, uint8_t opcode,
+void ConnectionHandler::MessageBrowseCb(uint8_t handle, uint8_t label, tAVRC_OP opcode,
                                         tAVRC_MSG* p_msg) {
   if (device_map_.find(handle) == device_map_.end()) {
     log::error("Browse message received for unconnected device: handle=0x{:x}", handle);

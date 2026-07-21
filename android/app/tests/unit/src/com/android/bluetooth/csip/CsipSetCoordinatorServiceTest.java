@@ -431,7 +431,6 @@ public class CsipSetCoordinatorServiceTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_FIX_REPORTING_CSIS_MEMBERS)
     public void testTrackingAvailableSetMembersForDevicesUsingMultipleRpaAdvertisingInstances() {
         int group_id = 0x01;
         int group_size = 0x02;
@@ -501,7 +500,6 @@ public class CsipSetCoordinatorServiceTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_FIX_REPORTING_CSIS_MEMBERS)
     public void testTrackingAvailableSetMembersForDevicesUsingMultipleCsisGoups() {
         // Common size
         int group_size = 0x02;
@@ -631,7 +629,6 @@ public class CsipSetCoordinatorServiceTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_FIX_REPORTING_CSIS_MEMBERS)
     public void testTrackingAvailableSetMembersAfterBondRemoval() {
         int group_id = 0x01;
         int group_size = 0x02;

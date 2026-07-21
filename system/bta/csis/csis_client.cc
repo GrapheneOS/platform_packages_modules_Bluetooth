@@ -282,10 +282,6 @@ public:
   }
 
   bool isCsisServerSafe(std::shared_ptr<CsisDevice>& csis_device) {
-    if (!com_android_bluetooth_flags_leaudio_csis_handle_misconfigured_sets()) {
-      return true;
-    }
-
     log::verbose("{}", csis_device->addr);
     for (const auto& csis_group : csis_groups_) {
       if (!csis_group->IsDeviceInTheGroup(csis_device)) {
@@ -388,10 +384,6 @@ public:
 
     if (device->sirk_all_zeros_size_one) {
       return false;
-    }
-
-    if (!com_android_bluetooth_flags_leaudio_csis_handle_misconfigured_sets()) {
-      return true;
     }
 
     return isCsisServerSafe(device);
@@ -804,7 +796,7 @@ public:
       }
     }
 
-    if (com_android_bluetooth_flags_leaudio_csis_handle_misconfigured_sets() && is_unsafe) {
+    if (is_unsafe) {
       log::info("CSIS Server not safe on device: {}, skip connecting", addr);
       return;
     }
@@ -1688,9 +1680,6 @@ private:
   }
 
   void DisconnectGroupDevices(int group_id) {
-    if (!com_android_bluetooth_flags_leaudio_csis_handle_misconfigured_sets()) {
-      return;
-    }
     const auto addr_device_list = GetDeviceList(group_id);
     for (const auto& addr : addr_device_list) {
       log::verbose("{}", addr);
@@ -1714,10 +1703,6 @@ private:
   }
 
   void SetUnsafeGroupsWithSirk(Octet16& sirk) {
-    if (!com_android_bluetooth_flags_leaudio_csis_handle_misconfigured_sets()) {
-      return;
-    }
-
     log::verbose("");
     for (auto& g : csis_groups_) {
       if (g->IsSirkBelongsToGroup(sirk)) {

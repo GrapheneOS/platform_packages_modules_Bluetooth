@@ -243,6 +243,28 @@ TEST_F(ClassicImplTest, on_classic_event_CONNECTION_COMPLETE__SUCCESS) {
   ASSERT_TRUE(view.IsValid());
   classic_impl_->on_classic_event(view);
 }
+class ClassicImplRaceConditionTest : public ClassicImplTest,
+                                     public ::testing::WithParamInterface<ErrorCode> {};
+
+TEST_P(ClassicImplRaceConditionTest, disconnection_without_existing_connection) {
+  set_com_android_bluetooth_flags_fix_classic_acl_conn_discon_race_2(true);
+  handle_incoming_connection_ = true;
+  classic_impl_->on_classic_disconnect(kHciHandle, ErrorCode::CONNECTION_TIMEOUT);
+  auto command = ConnectionCompleteBuilder::Create(GetParam(), kHciHandle, kRemoteAddress,
+                                                   LinkType::ACL, bluetooth::hci::Enable::ENABLED);
+
+  auto bytes = Serialize<ConnectionCompleteBuilder>(std::move(command));
+  auto view = CreateEventView<hci::ConnectionCompleteView>(bytes);
+  ASSERT_TRUE(view.IsValid());
+  classic_impl_->on_classic_event(view);
+  sync_handler();
+  EXPECT_CALL(mock_connection_callback_, OnConnectSuccess).Times(0);
+  EXPECT_EQ(round_robin_scheduler_->IsRegistered(kHciHandle), false);
+}
+
+INSTANTIATE_TEST_SUITE_P(ClassicImplRaceConditionTestSuite, ClassicImplRaceConditionTest,
+                         ::testing::Values(ErrorCode::SUCCESS,
+                                           ErrorCode::CONNECTION_ACCEPT_TIMEOUT));
 
 }  // namespace acl_manager
 }  // namespace hci

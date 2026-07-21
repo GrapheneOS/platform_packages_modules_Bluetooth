@@ -590,15 +590,9 @@ static tBTM_STATUS btm_send_connect_request(uint16_t acl_handle, enh_esco_params
       // TODO: b/515618870: Allow AMSCO codec fallback.
       if (local_supports_sc && remote_supports_sc &&
           !android::sysprop::bluetooth::Core::IsPtsModeEnabled()) {
-        if (com_android_bluetooth_flags_fix_sco_type_mask_check()) {
-          temp_packet_types &= ~(BTM_ESCO_PKT_SCO_TYPE_MASK);
-        } else {
-          temp_packet_types &= ~(BTM_SCO_PKT_TYPE_MASK);
-        }
+        temp_packet_types &= ~(BTM_ESCO_PKT_SCO_TYPE_MASK);
 
-        if ((com_android_bluetooth_flags_fix_sco_type_mask_check() &&
-             temp_packet_types == BTM_SCO_EXCEPTION_PKTS_MASK) ||
-            (!com_android_bluetooth_flags_fix_sco_type_mask_check() && temp_packet_types == 0)) {
+        if (temp_packet_types == BTM_SCO_EXCEPTION_PKTS_MASK) {
           log::error("SCO connection cannot support any packet types for acl_handle:0x{:04x}",
                      acl_handle);
           return tBTM_STATUS::BTM_WRONG_MODE;

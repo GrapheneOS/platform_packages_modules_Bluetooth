@@ -799,15 +799,13 @@ public class CsipSetCoordinatorService extends ConnectableProfile {
             removeStateMachine(device);
         }
 
-        if (Flags.leaudioFixReportingCsisMembers()) {
-            /* Make sure when removing bonding, there is no outstanding device in the mFoundSetMemberToGroupId map */
-            groupsRelatedToDevice.forEach(
-                    (groupId, rank) -> {
-                        if (getGroupDevicesOrdered(groupId).size() == 0) {
-                            mFoundSetMemberToGroupId.values().remove(groupId);
-                        }
-                    });
-        }
+        /* Make sure when removing bonding, there is no outstanding device in the mFoundSetMemberToGroupId map */
+        groupsRelatedToDevice.forEach(
+                (groupId, rank) -> {
+                    if (getGroupDevicesOrdered(groupId).size() == 0) {
+                        mFoundSetMemberToGroupId.values().remove(groupId);
+                    }
+                });
     }
 
     private void removeStateMachine(BluetoothDevice device) {
@@ -893,29 +891,13 @@ public class CsipSetCoordinatorService extends ConnectableProfile {
                 removeStateMachine(device);
             }
         } else if (toState == STATE_CONNECTED) {
-            if (Flags.leaudioFixReportingCsisMembers()) {
-                Map<Integer, Integer> groupsRelatedToDevice =
-                        mDeviceGroupIdRankMap.getOrDefault(device, new HashMap<>());
-                if (groupsRelatedToDevice.isEmpty()) {
-                    Log.e(TAG, "There is no group id for the device: " + device);
-                } else {
-                    groupsRelatedToDevice.forEach(
-                            (groupId, rank) -> updateLocalCacheForConnectedDevice(device, groupId));
-                }
+            Map<Integer, Integer> groupsRelatedToDevice =
+                    mDeviceGroupIdRankMap.getOrDefault(device, new HashMap<>());
+            if (groupsRelatedToDevice.isEmpty()) {
+                Log.e(TAG, "There is no group id for the device: " + device);
             } else {
-                int groupId = getGroupId(device, BluetoothUuid.CAP);
-                if (!mGroupIdToConnectedDevices.containsKey(groupId)) {
-                    mGroupIdToConnectedDevices.put(groupId, new HashSet<>());
-                }
-                for (Map.Entry<BluetoothDevice, Integer> entry :
-                        mFoundSetMemberToGroupId.entrySet()) {
-                    if (entry.getValue() == groupId) {
-                        notifySetMemberAvailable(entry.getKey(), groupId);
-                    }
-                }
-
-                mGroupIdToConnectedDevices.get(groupId).add(device);
-                disableCsipIfNeeded(groupId);
+                groupsRelatedToDevice.forEach(
+                        (groupId, rank) -> updateLocalCacheForConnectedDevice(device, groupId));
             }
         }
 

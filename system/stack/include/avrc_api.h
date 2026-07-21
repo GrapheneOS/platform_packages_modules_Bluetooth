@@ -176,7 +176,7 @@ using tAVRC_CTRL_CBACK = base::Callback<void(uint8_t handle, tAVRC_EVENT event, 
  * callback function must copy the tAVRC_MSG structure passed to it as it
  * is not guaranteed to remain after the callback function exits. */
 using tAVRC_MSG_CBACK =
-        base::Callback<void(uint8_t handle, uint8_t label, uint8_t opcode, tAVRC_MSG* p_msg)>;
+        base::Callback<void(uint8_t handle, uint8_t label, tAVRC_OP opcode, tAVRC_MSG* p_msg)>;
 
 typedef struct {
   tAVRC_CTRL_CBACK ctrl_cback; /* application control callback */

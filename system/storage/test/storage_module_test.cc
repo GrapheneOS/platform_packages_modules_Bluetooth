@@ -67,11 +67,12 @@ protected:
   }
 
   void TearDown() override {
+    storage_.reset();
     DeleteConfigFiles();
+
     handler_->ClearAndWaitUntilStopped();
     delete handler_;
     delete thread_;
-    storage_.reset();
     handler_ = nullptr;
     thread_ = nullptr;
   }

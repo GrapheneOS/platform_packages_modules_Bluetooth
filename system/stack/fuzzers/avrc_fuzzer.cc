@@ -110,7 +110,7 @@ public:
 static void ctrl_cb(uint8_t handle, tAVRC_EVENT event, AvctResult result,
                     const RawAddress* peer_addr) {}
 
-static void msg_cb(uint8_t handle, uint8_t label, uint8_t opcode, tAVRC_MSG* p_msg) {
+static void msg_cb(uint8_t handle, uint8_t label, tAVRC_OP opcode, tAVRC_MSG* p_msg) {
   uint8_t scratch_buf[512];
   tAVRC_STS status;
 

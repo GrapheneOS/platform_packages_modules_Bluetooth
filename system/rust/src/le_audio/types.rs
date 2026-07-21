@@ -70,7 +70,7 @@ fn ltv_write<W: io::Write>(writer: &mut W, r#type: u8, value: &[u8]) -> io::Resu
         .checked_add(1)
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "LTV value too long"))?;
 
-    if len > 255 {
+    if len > u8::MAX as usize {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             format!("LTV total length {} exceeds 1-byte limit", len),
@@ -503,7 +503,7 @@ impl fmt::Display for SamplingFrequency {
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, FromPrimitive)]
 pub enum FrameDuration {
-    /// ptimized for lower latency, often used in gaming or real-time communications.
+    /// Optimized for lower latency, often used in gaming or real-time communications.
     Us7500 = 0x00,
     /// Standard duration for high-quality audio streaming, offering a balanced latency and
     /// processing efficiency.
@@ -1530,7 +1530,7 @@ impl fmt::Display for Metadata {
             write!(f, "audio_active_state: {}, ", v)?;
         }
         if let Some(v) = &self.broadcast_audio_immediate_rendering_flag {
-            write!(f, "{}, ", v)?;
+            write!(f, "broadcast_audio_immediate_rendering_flag: {}, ", v)?;
         }
         if let Some(v) = &self.assisted_listening_stream {
             write!(f, "assisted_listening_stream: {}, ", v)?;
@@ -1539,10 +1539,10 @@ impl fmt::Display for Metadata {
             write!(f, "broadcast_name: \"{}\", ", v)?;
         }
         if let Some(v) = &self.extended_metadata {
-            write!(f, "{}, ", v)?;
+            write!(f, "extended_metadata: {}, ", v)?;
         }
         if let Some(v) = &self.vendor_specific {
-            write!(f, "{}, ", v)?;
+            write!(f, "vendor_specific: {}, ", v)?;
         }
         write!(f, "}}")
     }
@@ -2171,6 +2171,266 @@ unsafe impl cxx::ExternType for DsaMode {
 
 /// The standard HCI timeout unit in milliseconds.
 pub(crate) const HCI_TIMEOUT_UNIT_MS: u64 = 10;
+
+/// Wrapper for `BroadcastMetadata` for pretty logging.
+pub struct PrettyBroadcastMetadata<'a> {
+    metadata: &'a BroadcastMetadata,
+    indent: usize,
+}
+
+impl<'a> PrettyBroadcastMetadata<'a> {
+    /// Creates a new `PrettyBroadcastMetadata` with default indentation.
+    pub fn new(metadata: &'a BroadcastMetadata) -> Self {
+        Self { metadata, indent: 0 }
+    }
+
+    /// Sets the indentation level.
+    pub fn with_indent(mut self, indent: usize) -> Self {
+        self.indent = indent;
+        self
+    }
+}
+
+impl<'a> fmt::Display for PrettyBroadcastMetadata<'a> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let metadata = self.metadata;
+        let indent = self.indent;
+        let pad = " ".repeat(indent);
+        let field_pad = " ".repeat(indent + 2);
+
+        writeln!(formatter, "{}BroadcastMetadata {{", pad)?;
+        writeln!(
+            formatter,
+            "{}periodic_advertising_interval: {:?},",
+            field_pad, metadata.periodic_advertising_interval
+        )?;
+        writeln!(
+            formatter,
+            "{}source_addr: {} ({:?}),",
+            field_pad, metadata.source_addr, metadata.source_addr_type
+        )?;
+        writeln!(
+            formatter,
+            "{}advertising_sid: {},",
+            field_pad,
+            u8::from(metadata.advertising_sid)
+        )?;
+        writeln!(formatter, "{}broadcast_id: {},", field_pad, u32::from(metadata.broadcast_id))?;
+        writeln!(formatter, "{}broadcast_name: \"{}\",", field_pad, metadata.broadcast_name)?;
+
+        write!(formatter, "{}broadcast_code: ", field_pad)?;
+        if let Some(code) = metadata.broadcast_code {
+            writeln!(formatter, "{},", code)?;
+        } else {
+            writeln!(formatter, "None,")?;
+        }
+
+        write!(formatter, "{}public_announcement: ", field_pad)?;
+        if let Some(announcement) = &metadata.public_announcement {
+            writeln!(formatter, "{},", announcement)?;
+        } else {
+            writeln!(formatter, "None,")?;
+        }
+
+        write!(formatter, "{}base: ", field_pad)?;
+        write!(
+            formatter,
+            "{}",
+            PrettyBroadcastAudioSourceEndpoint::new(&metadata.base).with_indent(indent + 2)
+        )?;
+        write!(formatter, "\n{}}}", pad)
+    }
+}
+
+/// Wrapper for `CodecSpecificConfiguration` for pretty logging.
+pub struct PrettyCodecSpecificConfiguration<'a> {
+    config: &'a CodecSpecificConfiguration,
+    indent: usize,
+}
+
+impl<'a> PrettyCodecSpecificConfiguration<'a> {
+    /// Creates a new `PrettyCodecSpecificConfiguration` with default indentation.
+    pub fn new(config: &'a CodecSpecificConfiguration) -> Self {
+        Self { config, indent: 0 }
+    }
+
+    /// Sets the indentation level.
+    pub fn with_indent(mut self, indent: usize) -> Self {
+        self.indent = indent;
+        self
+    }
+}
+
+impl<'a> fmt::Display for PrettyCodecSpecificConfiguration<'a> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let config = self.config;
+        let indent = self.indent;
+        let pad = " ".repeat(indent);
+        let field_pad = " ".repeat(indent + 2);
+
+        writeln!(formatter, "CodecSpecificConfiguration {{")?;
+        if let Some(v) = &config.sampling_frequency {
+            writeln!(formatter, "{}sampling_frequency: {},", field_pad, v)?;
+        }
+        if let Some(v) = &config.frame_duration {
+            writeln!(formatter, "{}frame_duration: {},", field_pad, v)?;
+        }
+        if let Some(v) = &config.audio_channel_allocation {
+            writeln!(formatter, "{}audio_channel_allocation: {},", field_pad, v)?;
+        }
+        if let Some(v) = &config.octets_per_codec_frame {
+            writeln!(formatter, "{}octets_per_codec_frame: {},", field_pad, v)?;
+        }
+        if let Some(v) = &config.codec_frame_blocks_per_sdu {
+            writeln!(formatter, "{}codec_frame_blocks_per_sdu: {},", field_pad, v)?;
+        }
+        write!(formatter, "{}}}", pad)
+    }
+}
+
+/// Wrapper for `Metadata` for pretty logging.
+pub struct PrettyMetadata<'a> {
+    metadata: &'a Metadata,
+    indent: usize,
+}
+
+impl<'a> PrettyMetadata<'a> {
+    /// Creates a new `PrettyMetadata` with default indentation.
+    pub fn new(metadata: &'a Metadata) -> Self {
+        Self { metadata, indent: 0 }
+    }
+
+    /// Sets the indentation level.
+    pub fn with_indent(mut self, indent: usize) -> Self {
+        self.indent = indent;
+        self
+    }
+}
+
+impl<'a> fmt::Display for PrettyMetadata<'a> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let metadata = self.metadata;
+        let indent = self.indent;
+        let pad = " ".repeat(indent);
+        let field_pad = " ".repeat(indent + 2);
+
+        writeln!(formatter, "Metadata {{")?;
+        if let Some(v) = &metadata.preferred_audio_contexts {
+            writeln!(formatter, "{}preferred_audio_contexts: {},", field_pad, v)?;
+        }
+        if let Some(v) = &metadata.streaming_audio_contexts {
+            writeln!(formatter, "{}streaming_audio_contexts: {},", field_pad, v)?;
+        }
+        if let Some(v) = &metadata.program_info {
+            writeln!(formatter, "{}program_info: \"{}\",", field_pad, v)?;
+        }
+        if let Some(v) = &metadata.language {
+            writeln!(formatter, "{}language: \"{}\",", field_pad, v)?;
+        }
+        if let Some(v) = &metadata.ccid_list {
+            writeln!(formatter, "{}ccid_list: {},", field_pad, v)?;
+        }
+        if let Some(v) = &metadata.parental_rating {
+            writeln!(formatter, "{}parental_rating: {},", field_pad, v)?;
+        }
+        if let Some(v) = &metadata.program_info_uri {
+            writeln!(formatter, "{}program_info_uri: \"{}\",", field_pad, v)?;
+        }
+        if let Some(v) = &metadata.extended_metadata {
+            writeln!(formatter, "{}extended_metadata: {},", field_pad, v)?;
+        }
+        if let Some(v) = &metadata.vendor_specific {
+            writeln!(formatter, "{}vendor_specific: {},", field_pad, v)?;
+        }
+        if let Some(v) = &metadata.audio_active_state {
+            writeln!(formatter, "{}audio_active_state: {},", field_pad, v)?;
+        }
+        if let Some(v) = &metadata.broadcast_audio_immediate_rendering_flag {
+            writeln!(formatter, "{}broadcast_audio_immediate_rendering_flag: {},", field_pad, v)?;
+        }
+        if let Some(v) = &metadata.assisted_listening_stream {
+            writeln!(formatter, "{}assisted_listening_stream: {},", field_pad, v)?;
+        }
+        if let Some(v) = &metadata.broadcast_name {
+            writeln!(formatter, "{}broadcast_name: \"{}\",", field_pad, v)?;
+        }
+        write!(formatter, "{}}}", pad)
+    }
+}
+
+/// Wrapper for `BroadcastAudioSourceEndpoint` for pretty logging.
+pub struct PrettyBroadcastAudioSourceEndpoint<'a> {
+    endpoint: &'a BroadcastAudioSourceEndpoint,
+    indent: usize,
+}
+
+impl<'a> PrettyBroadcastAudioSourceEndpoint<'a> {
+    /// Creates a new `PrettyBroadcastAudioSourceEndpoint` with default indentation.
+    pub fn new(endpoint: &'a BroadcastAudioSourceEndpoint) -> Self {
+        Self { endpoint, indent: 0 }
+    }
+
+    /// Sets the indentation level.
+    pub fn with_indent(mut self, indent: usize) -> Self {
+        self.indent = indent;
+        self
+    }
+}
+
+impl<'a> fmt::Display for PrettyBroadcastAudioSourceEndpoint<'a> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let endpoint = self.endpoint;
+        let indent = self.indent;
+        let pad = " ".repeat(indent);
+        let field_pad = " ".repeat(indent + 2);
+        let sub_pad = " ".repeat(indent + 4);
+        let sub_field_pad = " ".repeat(indent + 6);
+
+        writeln!(formatter, "BroadcastAudioSourceEndpoint {{")?;
+        writeln!(formatter, "{}presentation_delay: {:?},", field_pad, endpoint.presentation_delay)?;
+        writeln!(formatter, "{}subgroups: [", field_pad)?;
+        for subgroup in &endpoint.subgroups {
+            writeln!(formatter, "{}Subgroup {{", sub_pad)?;
+            writeln!(formatter, "{}codec_id: {:?},", sub_field_pad, subgroup.codec_id)?;
+
+            write!(formatter, "{}codec_specific_config: ", sub_field_pad)?;
+            write!(
+                formatter,
+                "{}",
+                PrettyCodecSpecificConfiguration::new(&subgroup.codec_specific_config)
+                    .with_indent(indent + 6)
+            )?;
+            writeln!(formatter, ",")?;
+
+            write!(formatter, "{}metadata: ", sub_field_pad)?;
+            write!(
+                formatter,
+                "{}",
+                PrettyMetadata::new(&subgroup.metadata).with_indent(indent + 6)
+            )?;
+            writeln!(formatter, ",")?;
+
+            writeln!(formatter, "{}bis_configs: [", sub_field_pad)?;
+            for bis in &subgroup.bis_configs {
+                writeln!(formatter, "{}BisConfig {{", " ".repeat(indent + 8))?;
+                writeln!(formatter, "{}index: {},", " ".repeat(indent + 10), bis.bis_index)?;
+                write!(formatter, "{}codec_specific_config: ", " ".repeat(indent + 10))?;
+                write!(
+                    formatter,
+                    "{}",
+                    PrettyCodecSpecificConfiguration::new(&bis.codec_specific_config)
+                        .with_indent(indent + 10)
+                )?;
+                writeln!(formatter, ",")?;
+                writeln!(formatter, "{}}},", " ".repeat(indent + 8))?;
+            }
+            writeln!(formatter, "{}]", sub_field_pad)?;
+            writeln!(formatter, "{}}},", sub_pad)?;
+        }
+        writeln!(formatter, "{}],", field_pad)?;
+        write!(formatter, "{}}}", pad)
+    }
+}
 
 #[cfg(test)]
 mod test {

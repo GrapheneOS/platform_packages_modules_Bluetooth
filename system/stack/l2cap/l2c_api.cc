@@ -1828,6 +1828,15 @@ bool L2CA_isMediaChannel(uint16_t handle, uint16_t channel_id, bool is_local_cid
   return ret;
 }
 
+void l2c_release_media_channel_ccb(tL2C_CCB* p_ccb) {
+  for (int i = 0; i < MAX_ACTIVE_AVDT_CONN; i++) {
+    if (av_media_channels[i].is_active && av_media_channels[i].p_ccb == p_ccb) {
+      av_media_channels[i].p_ccb = nullptr;
+      av_media_channels[i].is_active = false;
+    }
+  }
+}
+
 /*******************************************************************************
  *
  *  Function        L2CA_GetAclHandle

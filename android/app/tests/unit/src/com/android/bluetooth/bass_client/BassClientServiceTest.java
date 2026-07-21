@@ -8092,7 +8092,6 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
         checkTimeout(TEST_BROADCAST_ID, BassClientService.MESSAGE_UPDATE_METADATA_TIMEOUT);
         verifyBackgroundSearchStarted();
 
-
         // Check if syncRegistered, sync to it
         verifyRegisterSyncCalled(mSourceDevice);
         onSyncEstablished(mSourceDevice, TEST_SYNC_HANDLE);

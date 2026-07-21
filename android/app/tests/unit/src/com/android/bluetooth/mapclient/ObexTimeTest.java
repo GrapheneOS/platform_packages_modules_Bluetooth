@@ -18,8 +18,6 @@ package com.android.bluetooth.mapclient;
 
 import static com.google.common.truth.Truth.assertThat;
 
-import android.annotation.SuppressLint;
-
 import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import org.junit.Test;
@@ -55,7 +53,6 @@ public class ObexTimeTest {
     private static final long VALID_TS_OFFSET_POS = VALID_TS - TS_OFFSET;
     private static final long VALID_TS_OFFSET_NEG = VALID_TS + TS_OFFSET;
 
-
     private static final Instant VALID_INSTANT = Instant.ofEpochMilli(VALID_TS);
     private static final Instant VALID_INSTANT_LOCAL_TZ = Instant.ofEpochMilli(VALID_TS_LOCAL_TZ);
     private static final Instant VALID_INSTANT_WITH_OFFSET_POS =
@@ -80,7 +77,6 @@ public class ObexTimeTest {
         ObexTime timestamp = new ObexTime(VALID_TIME_STRING_WITH_OFFSET_NEG);
         assertThat(timestamp.getInstant()).isEqualTo(VALID_INSTANT_WITH_OFFSET_NEG);
     }
-
 
     @Test
     public void createWithValidInstant_TimestampCorrect() {

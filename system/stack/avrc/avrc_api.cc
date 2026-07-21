@@ -70,12 +70,6 @@ enum class tAVRC_DROP_CODE : uint8_t {
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 #endif
 
-/* use this unused opcode to indication no need to call the callback function */
-#define AVRC_OP_DROP 0xFE
-/* use this unused opcode to indication no need to call the callback function &
- * free buffer */
-#define AVRC_OP_DROP_N_FREE 0xFD
-
 #define AVRC_OP_UNIT_INFO_RSP_LEN 8
 #define AVRC_OP_SUB_UNIT_INFO_RSP_LEN 8
 #define AVRC_OP_REJ_MSG_LEN 11
@@ -487,7 +481,7 @@ static BT_HDR* avrc_proc_vendor_command(uint8_t handle, uint8_t label, BT_HDR* p
             p_pkt->len = (p_data - p_begin);
           }
           AVCT_MsgReq(handle, label, AVCT_RSP, p_pkt);
-          p_msg->hdr.opcode = AVRC_OP_DROP; /* used the p_pkt to send response */
+          p_msg->hdr.opcode = AVRC_OP_DROP;
           break;
 
         case AVRC_PDU_REQUEST_CONTINUATION_RSP:
@@ -755,7 +749,7 @@ static void avrc_msg_browse_cback(uint8_t handle, uint8_t label, uint8_t cr, BT_
  *
  *****************************************************************************/
 static void avrc_msg_control_cback(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_pkt) {
-  uint8_t opcode;
+  tAVRC_OP opcode;
   tAVRC_MSG msg;
   uint8_t* p_data;
   uint8_t* p_begin;
@@ -775,8 +769,7 @@ static void avrc_msg_control_cback(uint8_t handle, uint8_t label, uint8_t cr, BT
   }
 
   if (cr == AVCT_REJ) {
-    /* The peer thinks that this PID is no longer open - remove this handle */
-    /*  */
+    // The peer thinks that this profile ID is no longer open so remove this handle
     osi_free(p_pkt);
     AVCT_RemoveConnection(handle);
     return;
@@ -799,7 +792,7 @@ static void avrc_msg_control_cback(uint8_t handle, uint8_t label, uint8_t cr, BT
                p_pkt->len);
   msg.hdr.subunit_type = (p_data[1] & AVRC_SUBTYPE_MASK) >> AVRC_SUBTYPE_SHIFT;
   msg.hdr.subunit_id = p_data[1] & AVRC_SUBID_MASK;
-  opcode = p_data[2];
+  opcode = static_cast<tAVRC_OP>(p_data[2]);
 
   if ((avrc_cb.ccb[handle].is_target && (cr == AVCT_CMD)) ||
       (avrc_cb.ccb[handle].is_controller && (cr == AVCT_RSP))) {
@@ -1008,7 +1001,7 @@ static void avrc_msg_control_cback(uint8_t handle, uint8_t label, uint8_t cr, BT
     msg.hdr.opcode = opcode;
     avrc_cb.ccb[handle].msg_control_cback.Run(handle, label, opcode, &msg);
   } else {
-    log::warn("{} msg handle:{}, target:{}, controller:{}, cr:{}, opcode:x{:x}", p_drop_msg, handle,
+    log::warn("{} msg handle:{}, target:{}, controller:{}, cr:{}, opcode:{}", p_drop_msg, handle,
               avrc_cb.ccb[handle].is_target, avrc_cb.ccb[handle].is_controller, cr, opcode);
   }
 
@@ -1164,11 +1157,11 @@ uint16_t AVRC_GetProfileVersion() {
  *****************************************************************************/
 AvctResult AVRC_Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& peer_addr) {
   tAVCT_CC cc = {
-          .p_ctrl_cback = avrc_ctrl_cback,               /* Control callback */
-          .p_msg_control_cback = avrc_msg_control_cback, /* Control message callback */
-          .p_msg_browse_cback = avrc_msg_browse_cback,   /* Browse message callback */
-          .pid = UUID_SERVCLASS_AV_REMOTE_CONTROL,       /* Profile ID */
-          .role = p_ccb->conn,                           /* Initiator/acceptor role */
+          .p_ctrl_cback = avrc_ctrl_cback,                /* Control callback */
+          .p_msg_control_cback = avrc_msg_control_cback,  /* Control message callback */
+          .p_msg_browse_cback = avrc_msg_browse_cback,    /* Browse message callback */
+          .profile_id = UUID_SERVCLASS_AV_REMOTE_CONTROL, /* Profile ID */
+          .role = p_ccb->conn,                            /* Initiator/acceptor role */
           .is_controller = p_ccb->is_controller,
           .is_target = p_ccb->is_target,
           .is_passive = p_ccb->is_passive, /* If conflict, allow the other side to succeed */

@@ -162,10 +162,10 @@ AvctResult AVCT_CreateConnection(const RawAddress& peer_addr, const tAVCT_CC& cc
       avct_ccb_dealloc(p_ccb);
       return AvctResult::kNoResources;
     }
-  } else if (avct_lcb_has_pid(p_lcb, cc.pid)) {
-    // Check if the Protocol ID (PID) is already in use on this link
+  } else if (avct_lcb_has_profile_id(p_lcb, cc.profile_id)) {
+    // Check if the Profile ID is already in use on this link
     avct_ccb_dealloc(p_ccb);
-    return AvctResult::kPidInUse;
+    return AvctResult::kProfileIdInUse;
   }
 
   // Bind the link to the connection context
@@ -438,8 +438,9 @@ void AVCT_Dumpsys(int fd) {
     if (!ccb.allocated) {
       continue;
     }
-    LOG_DUMPSYS(fd, " Id:%2u profile_uuid:0x%04x role:%s target:%d controller:%d", i, ccb.cc.pid,
-                avct_role_text(ccb.cc.role).c_str(), ccb.cc.is_target, ccb.cc.is_controller);
+    LOG_DUMPSYS(fd, " Id:%2u profile_id:0x%04x role:%s target:%d controller:%d", i,
+                ccb.cc.profile_id, avct_role_text(ccb.cc.role).c_str(), ccb.cc.is_target,
+                ccb.cc.is_controller);
     if (ccb.p_lcb) {  // tAVCT_LCB
       LOG_DUMPSYS(fd,
                   "  Link  : peer:%s lcid:0x%04x sm_state:%-24s ch_state:%s conflict_lcid:0x%04x",

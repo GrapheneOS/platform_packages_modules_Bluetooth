@@ -2516,7 +2516,19 @@ public class BluetoothMapContentObserverTest {
 
         mObserver.handleContactListChanges(uri);
 
-        verify(mProviderClient, never()).query(any(), any(), any(), any(), any(), any());
+        verify(mProviderClient, never()).query(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    public void handleContactListChanges_withMapEventReportVersion10() throws Exception {
+        Uri uri = mock(Uri.class);
+        mObserver.mAuthority = TEST_AUTHORITY;
+        doReturn(TEST_AUTHORITY).when(uri).getAuthority();
+        mObserver.mMapEventReportVersion = BluetoothMapUtils.MAP_EVENT_REPORT_V10;
+
+        mObserver.handleContactListChanges(uri);
+
+        verify(mProviderClient, never()).query(any(), any(), any(), any(), any());
     }
 
     private static BluetoothMapContentObserver.Msg createSimpleMsg() {

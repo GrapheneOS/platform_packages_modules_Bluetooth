@@ -369,18 +369,18 @@ tAVCT_LCB* avct_lcb_by_lcid(uint16_t lcid) {
 
 /*******************************************************************************
  *
- * Function         avct_lcb_has_pid
+ * Function         avct_lcb_has_profile_id
  *
- * Description      See if any ccbs on this lcb have a particular pid.
+ * Description      See if lcb has a ccb for this profile ID.
  *
  *
- * Returns          Pointer to CCB if PID found, nullptr otherwise.
+ * Returns          Pointer to CCB if profile ID found, nullptr otherwise.
  *
  ******************************************************************************/
-tAVCT_CCB* avct_lcb_has_pid(tAVCT_LCB* p_lcb, uint16_t pid) {
+tAVCT_CCB* avct_lcb_has_profile_id(tAVCT_LCB* p_lcb, uint16_t profile_id) {
   tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
   for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
-    if (p_ccb->allocated && (p_ccb->p_lcb == p_lcb) && (p_ccb->cc.pid == pid)) {
+    if (p_ccb->allocated && (p_ccb->p_lcb == p_lcb) && (p_ccb->cc.profile_id == profile_id)) {
       return p_ccb;
     }
   }

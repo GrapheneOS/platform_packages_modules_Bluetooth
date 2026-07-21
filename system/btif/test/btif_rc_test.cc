@@ -438,7 +438,7 @@ TEST_F(BtifRcTest, handle_track_change_notification_response) {
   tAVRC_REG_NOTIF_RSP track_change = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = 0,
+          .opcode = AVRC_OP_VENDOR,
           .event_id = AVRC_EVT_TRACK_CHANGE,
           .param = param,
   };
@@ -459,7 +459,7 @@ TEST_F(BtifRcTest, handle_app_attr_response) {
   tAVRC_LIST_APP_ATTR_RSP app_attr_rsp = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = 0,
+          .opcode = AVRC_OP_VENDOR,
           .num_attr = 2,
           .attrs = {AVRC_PLAYER_SETTING_LOW_MENU_EXT, AVRC_PLAYER_SETTING_HIGH_MENU_EXT}};
   bluetooth::testing::avrc::btif_rc_ctrl_get_interface()->handle_app_attr_response(&meta_msg,
@@ -481,7 +481,7 @@ TEST_F(BtifRcWithCallbacksTest, handle_notifications_rsp_play_status_changed) {
   tAVRC_REG_NOTIF_RSP track_change = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = 0,
+          .opcode = AVRC_OP_VENDOR,
           .event_id = AVRC_EVT_PLAY_STATUS_CHANGE,
           .param = param,
   };
@@ -503,7 +503,7 @@ TEST_F(BtifRcWithCallbacksTest, handle_notifications_evt_track_change) {
   tAVRC_REG_NOTIF_RSP track_change = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = 0,
+          .opcode = AVRC_OP_VENDOR,
           .event_id = AVRC_EVT_TRACK_CHANGE,
           .param = param,
   };
@@ -525,7 +525,7 @@ TEST_F(BtifRcWithCallbacksTest, handle_notifications_evt_app_setting_changed) {
   tAVRC_REG_NOTIF_RSP track_change = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = 0,
+          .opcode = AVRC_OP_VENDOR,
           .event_id = AVRC_EVT_APP_SETTING_CHANGE,
           .param = param,
   };
@@ -548,7 +548,7 @@ TEST_F(BtifRcWithCallbacksTest, handle_notifications_evt_now_playing) {
   tAVRC_REG_NOTIF_RSP track_change = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = 0,
+          .opcode = AVRC_OP_VENDOR,
           .event_id = AVRC_EVT_NOW_PLAYING_CHANGE,
           .param = param,
   };
@@ -571,7 +571,7 @@ TEST_F(BtifRcWithCallbacksTest, handle_notifications_rsp_evt_aval_players_change
   tAVRC_REG_NOTIF_RSP track_change = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = 0,
+          .opcode = AVRC_OP_VENDOR,
           .event_id = AVRC_EVT_AVAL_PLAYERS_CHANGE,
           .param = param,
   };
@@ -595,7 +595,7 @@ TEST_F(BtifRcWithCallbacksTest, handle_notifications_rsp_evt_addrs_player_change
   tAVRC_REG_NOTIF_RSP track_change = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = 0,
+          .opcode = AVRC_OP_VENDOR,
           .event_id = AVRC_EVT_ADDR_PLAYER_CHANGE,
           .param = param,
   };
@@ -619,7 +619,7 @@ TEST_F(BtifRcWithCallbacksTest, handle_notifications_rsp_evt_play_pos_change) {
   tAVRC_REG_NOTIF_RSP track_change = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = 0,
+          .opcode = AVRC_OP_VENDOR,
           .event_id = AVRC_EVT_PLAY_POS_CHANGED,
           .param = param,
   };
@@ -641,7 +641,7 @@ TEST_F(BtifRcWithCallbacksTest, handle_notifications_evt_uids_change) {
   tAVRC_REG_NOTIF_RSP track_change = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = 0,
+          .opcode = AVRC_OP_VENDOR,
           .event_id = AVRC_EVT_UIDS_CHANGE,
           .param = param,
   };
@@ -667,7 +667,7 @@ TEST_F(BtifRcWithCallbacksTest, handle_notifications_default) {
   tAVRC_REG_NOTIF_RSP track_change = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = 0,
+          .opcode = AVRC_OP_VENDOR,
           .event_id = AVRC_EVT_INVALID,
           .param = param,
   };
@@ -694,7 +694,7 @@ TEST_F(BtifRcWithCallbacksTest, handle_notifications_rsp_changed_play_status_cha
   tAVRC_REG_NOTIF_RSP track_change = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = 0,
+          .opcode = AVRC_OP_VENDOR,
           .event_id = AVRC_EVT_PLAY_STATUS_CHANGE,
           .param = param,
   };
@@ -719,7 +719,7 @@ TEST_F(BtifRcWithCallbacksTest, handle_notifications_rsp_changed_evt_app_setting
   tAVRC_REG_NOTIF_RSP track_change = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = 0,
+          .opcode = AVRC_OP_VENDOR,
           .event_id = AVRC_EVT_APP_SETTING_CHANGE,
           .param = param,
   };
@@ -748,7 +748,7 @@ TEST_F(BtifRcWithCallbacksTest, handle_notifications_rsp_changed_default) {
   tAVRC_REG_NOTIF_RSP track_change = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = 0,
+          .opcode = AVRC_OP_VENDOR,
           .event_id = AVRC_EVT_INVALID,
           .param = param,
   };
@@ -1142,7 +1142,7 @@ TEST_F(BtifTrackChangeCBTest, handle_get_metadata_attr_response) {
   tAVRC_GET_ATTRS_RSP rsp = {
           .pdu = 0,
           .status = AVRC_STS_NO_ERROR,
-          .opcode = 0,
+          .opcode = AVRC_OP_VENDOR,
           .num_attrs = 0,
           .p_attrs = nullptr,
   };
@@ -1844,7 +1844,7 @@ TEST_F(BtifRcHandlerTest, transaction_timeout_handler_unknown_opcode) {
   rc_transaction_context_t context = {
           .bd_addr = kDeviceAddress,
           .label = 3,
-          .opcode = 0xFF,  // Unknown opcode
+          .opcode = AVRC_OP_BROWSE,  // Unknown opcode
   };
 
   // Add a transaction. It should NOT be released.

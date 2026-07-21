@@ -60,7 +60,7 @@ using namespace bluetooth;
 
 static void initialize_device(btif_rc_device_cb_t* p_dev);
 static void send_reject_response(uint8_t rc_handle, uint8_t label, uint8_t pdu, tAVRC_STS status,
-                                 uint8_t opcode);
+                                 tAVRC_OP opcode);
 static void init_all_transactions(btif_rc_device_cb_t* p_dev);
 static BtStatus get_transaction(btif_rc_device_cb_t* p_dev, rc_transaction_context_t& context,
                                 rc_transaction_t** ptransaction);
@@ -740,6 +740,8 @@ void btif_rc_handler(tBTA_AV_EVT event, tBTA_AV* p_data) {
               handle_avk_rc_metamsg_rsp(&(p_data->meta_msg));
             }
             break;
+          default:
+            break;
         }
       } else {
         log::error("Neither CTRL, nor TG is up, drop meta commands");
@@ -781,7 +783,7 @@ uint8_t btif_rc_get_connected_peer_handle(const RawAddress& peer_addr) {
 
 /* Generic reject response */
 static void send_reject_response(uint8_t rc_handle, uint8_t label, uint8_t pdu, tAVRC_STS status,
-                                 uint8_t opcode) {
+                                 tAVRC_OP opcode) {
   uint8_t ctype = AVRC_RSP_REJ;
   tAVRC_RESPONSE avrc_rsp;
   BT_HDR* p_msg = nullptr;

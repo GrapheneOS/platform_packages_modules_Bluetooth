@@ -1275,7 +1275,7 @@ static std::vector<btgatt_db_element_t> convertToDbElementsVector(JNIEnv* env,
   jclass gattDbElementClazz = env->GetObjectClass(objectForClass);
 
   for (int i = 0; i < count; i++) {
-    btgatt_db_element_t curr;
+    btgatt_db_element_t curr{};
 
     jint index = i;
     ScopedLocalRef<jobject> element(env, env->CallObjectMethod(gatt_db_elements, arrayGet, index));

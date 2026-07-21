@@ -28,6 +28,7 @@ import static android.bluetooth.BluetoothLeBroadcastReceiveState.PA_SYNC_STATE_S
 import static android.bluetooth.BluetoothLeBroadcastReceiveState.PA_SYNC_STATE_SYNCINFO_REQUEST;
 
 import android.animation.ObjectAnimator;
+import android.annotation.SuppressLint;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothHapClient;
 import android.bluetooth.BluetoothLeAudio;
@@ -114,6 +115,7 @@ public class LeAudioRecycleViewAdapter
     // As we scroll this methods rebinds devices below to our ViewHolders which are reused when
     // they go off the screen. This is also called when notifyItemChanged(position) is called
     // without the payloads.
+    @SuppressLint("NewApi")
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         LeAudioDeviceStateWrapper leAudioDeviceStateWrapper = devices.get(position);
@@ -126,6 +128,15 @@ public class LeAudioRecycleViewAdapter
                             + " ["
                             + leAudioDeviceStateWrapper.device
                             + "]");
+
+            if (holder.btnConnect != null) {
+                holder.btnConnect.setOnClickListener(
+                        v -> leAudioDeviceStateWrapper.device.connect());
+            }
+            if (holder.btnDisconnect != null) {
+                holder.btnDisconnect.setOnClickListener(
+                        v -> leAudioDeviceStateWrapper.device.disconnect());
+            }
 
             if (leAudioDeviceStateWrapper.device.getUuids() != null) {
                 holder.itemView
@@ -1379,6 +1390,8 @@ public class LeAudioRecycleViewAdapter
 
     public class ViewHolder extends RecyclerView.ViewHolder {
         private final TextView deviceName;
+        private final Button btnConnect;
+        private final Button btnDisconnect;
 
         // Le Audio View stuff
         private Switch leAudioConnectionSwitch;
@@ -1477,6 +1490,8 @@ public class LeAudioRecycleViewAdapter
         public ViewHolder(@NonNull View itemView) {
             super(itemView);
             deviceName = itemView.findViewById(R.id.device_name);
+            btnConnect = itemView.findViewById(R.id.btn_connect);
+            btnDisconnect = itemView.findViewById(R.id.btn_disconnect);
 
             SetupLeAudioView(itemView);
             setupLeAudioPeripheralView(itemView);

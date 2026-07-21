@@ -39,12 +39,12 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothDevice.AddressType;
 import android.bluetooth.BluetoothDevice.BluetoothAddress;
 import android.bluetooth.BluetoothDevice.TakState;
-import android.bluetooth.BluetoothStatusCodes;
 import android.bluetooth.BluetoothHeadset;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
 import android.bluetooth.BluetoothProtoEnums;
 import android.bluetooth.BluetoothSinkAudioPolicy;
+import android.bluetooth.BluetoothStatusCodes;
 import android.bluetooth.BondStatus;
 import android.bluetooth.EncryptionStatus;
 import android.bluetooth.IBluetoothConnectionCallback;
@@ -1450,8 +1450,9 @@ public class RemoteDevices {
                                             .putExtra(
                                                     BluetoothDevice.EXTRA_LE_APPEARANCE,
                                                     newAppearance)
-                                            .addFlags(Intent.
-                                                        FLAG_RECEIVER_REGISTERED_ONLY_BEFORE_BOOT);
+                                            .addFlags(
+                                                    Intent
+                                                            .FLAG_RECEIVER_REGISTERED_ONLY_BEFORE_BOOT);
                             mAdapterService.sendBroadcast(
                                     intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
                         }

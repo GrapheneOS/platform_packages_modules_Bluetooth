@@ -125,11 +125,7 @@ BluetoothAudioCtrlAck LeAudioTransport::StartRequest() {
   }
 
   log::error("Start request failed.");
-  if (com_android_bluetooth_flags_leaudio_software_bt_request_lock_fix()) {
-    SetBluetoothRequestState(BluetoothRequest::RESUME, BluetoothRequestState::IDLE);
-  } else {
-    SetBluetoothRequestStateUnsafe(BluetoothRequest::RESUME, BluetoothRequestState::IDLE);
-  }
+  SetBluetoothRequestState(BluetoothRequest::RESUME, BluetoothRequestState::IDLE);
   return BluetoothAudioCtrlAck::FAILURE;
 }
 
@@ -254,9 +250,6 @@ bool LeAudioTransport::IsRequestCompletedAfterUpdate(
 }
 
 BluetoothRequestState LeAudioTransport::GetBluetoothRequestState(BluetoothRequest request) {
-  if (!com_android_bluetooth_flags_leaudio_software_bt_request_lock_fix()) {
-    return GetBluetoothRequestStateUnsafe(request);
-  }
   switch (request) {
     case BluetoothRequest::RESUME: {
       std::lock_guard<std::mutex> guard(start_request_state_mutex_);
@@ -274,10 +267,6 @@ BluetoothRequestState LeAudioTransport::GetBluetoothRequestStateUnsafe(Bluetooth
 }
 
 void LeAudioTransport::ClearBluetoothRequestState(BluetoothRequest request) {
-  if (!com_android_bluetooth_flags_leaudio_software_bt_request_lock_fix()) {
-    ClearBluetoothRequestStateUnsafe(request);
-    return;
-  }
   switch (request) {
     case BluetoothRequest::RESUME: {
       std::lock_guard<std::mutex> guard(start_request_state_mutex_);
@@ -296,11 +285,6 @@ void LeAudioTransport::ClearBluetoothRequestStateUnsafe(BluetoothRequest request
 
 void LeAudioTransport::SetBluetoothRequestState(BluetoothRequest request,
                                                 BluetoothRequestState state) {
-  if (!com_android_bluetooth_flags_leaudio_software_bt_request_lock_fix()) {
-    SetBluetoothRequestStateUnsafe(request, state);
-    return;
-  }
-
   switch (request) {
     case BluetoothRequest::RESUME: {
       std::lock_guard<std::mutex> guard(start_request_state_mutex_);

@@ -823,7 +823,7 @@ tAVRC_STS AVRC_Ctrl_ParsResponse(tAVRC_MSG* p_msg, tAVRC_RESPONSE* p_result, uin
         break;
 
       default:
-        log::error("unknown opcode:0x{:x}", p_msg->hdr.opcode);
+        log::error("unknown opcode:{}", p_msg->hdr.opcode);
         break;
     }
     p_result->rsp.opcode = p_msg->hdr.opcode;

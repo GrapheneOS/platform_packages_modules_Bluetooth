@@ -2,16 +2,6 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "leaudio_csis_handle_misconfigured_sets"
-    namespace: "bluetooth"
-    description: "Disconnect CSIS from devices which has invalid SIRK"
-    bug: "478807871"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "leaudio_fix_update_available_context_type"
     namespace: "bluetooth"
     description: "Fix update available context type to java"
@@ -113,40 +103,10 @@ flag {
 }
 
 flag {
-    name: "leaudio_fix_reporting_csis_members"
-    namespace: "bluetooth"
-    description: "Fix reporting available set members to Application"
-    bug: "480026651"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "leaudio_fix_clear_cises_in_the_cig"
-    namespace: "bluetooth"
-    description: "Improve operations around CIG, especially on the occasion of the controller issue."
-    bug: "465088801"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "leaudio_fix_cis_handle_assign_on_cig_reuse"
     namespace: "bluetooth"
     description: "Assign CIS connection handles to ASEs when reusing a CREATED CIG"
     bug: "532836228"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
-    name: "leaudio_fix_stop_stream_race"
-    namespace: "bluetooth"
-    description: "Fix race when resume is called just after stream release"
-    bug: "455775663"
     metadata {
         purpose: PURPOSE_BUGFIX
     }
@@ -158,16 +118,6 @@ flag {
     namespace: "bluetooth"
     description: "Allow application to get any codec id along with vendor specific codecs information"
     bug: "463280176"
-}
-
-flag {
-    name: "leaudio_software_bt_request_lock_fix"
-    namespace: "bluetooth"
-    description: "Fix minor locking issue"
-    bug: "446619006"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
 }
 
 flag {
@@ -185,16 +135,6 @@ flag {
     namespace: "bluetooth"
     description: "Change how LE Audio profiles are configured and enabled"
     bug: "379178585"
-}
-
-flag {
-    name: "leaudio_game_detector"
-    namespace: "bluetooth"
-    description: "LeAudio starts detects game applications."
-    bug: "454841160"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
 }
 
 flag {
@@ -605,8 +545,6 @@ flag {
     }
 }
 
-
-
 flag {
     name: "leaudio_dynamic_direction_opening_by_default"
     namespace: "bluetooth"
@@ -625,4 +563,11 @@ flag {
     metadata {
         purpose: PURPOSE_BUGFIX
     }
+}
+
+flag {
+    name: "leaudio_audio_context_arbiter"
+    namespace: "bluetooth"
+    description: "Set Audio Attribute usage according to highest priority streaming context"
+    bug: "515323774"
 }

@@ -36,6 +36,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Resources;
+import android.media.AudioDeviceInfo;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Message;
@@ -153,6 +154,20 @@ public class TestUtils {
         doReturn(address).when(mockDevice).getAddress();
         doReturn(address).when(mockDevice).toString();
         return mockDevice;
+    }
+
+    /**
+     * Create a mock AudioDeviceInfo.
+     *
+     * @param id the test device ID. It must be an integer in the interval [0, 0xFF].
+     * @return {@link AudioDeviceInfo} test audio device info for the device address.
+     */
+    public static AudioDeviceInfo getTestDeviceInfo(@IntRange(from = 0x00, to = 0xFF) int id) {
+        assertThat(id).isAtMost(0xFF);
+        AudioDeviceInfo mockInfo = mock(AudioDeviceInfo.class);
+        final String address = String.format("00:01:02:03:04:%02X", id);
+        doReturn(address).when(mockInfo).getAddress();
+        return mockInfo;
     }
 
     /**

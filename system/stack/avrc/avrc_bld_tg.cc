@@ -1271,6 +1271,26 @@ static tAVRC_STS avrc_bld_add_to_now_playing_rsp(tAVRC_RSP* p_rsp, BT_HDR* p_pkt
   return avrc_bld_ctrl_status_rsp(p_rsp, p_pkt);
 }
 
+/**
+ * Checks if the given AVRCP opcode is valid for response building.
+ *
+ * @param opcode The opcode to validate.
+ * @return true if the opcode is valid (VENDOR, PASS_THRU, or BROWSE), false otherwise.
+ */
+static bool avrc_is_valid_opcode(tAVRC_OP opcode) {
+  bool is_valid = false;
+  switch (opcode) {
+    case AVRC_OP_BROWSE:
+    case AVRC_OP_PASS_THRU:
+    case AVRC_OP_VENDOR:
+      is_valid = true;
+      break;
+    default:
+      break;
+  }
+  return is_valid;
+}
+
 /*******************************************************************************
  *
  * Function         avrc_bld_init_rsp_buffer
@@ -1284,13 +1304,13 @@ static tAVRC_STS avrc_bld_add_to_now_playing_rsp(tAVRC_RSP* p_rsp, BT_HDR* p_pkt
 static BT_HDR* avrc_bld_init_rsp_buffer(tAVRC_RESPONSE* p_rsp) {
   uint16_t offset = 0;
   uint16_t chnl = AVCT_DATA_CTRL;
-  uint8_t opcode = avrc_opcode_from_pdu(p_rsp->pdu);
+  tAVRC_OP opcode = avrc_opcode_from_pdu(p_rsp->pdu);
 
-  log::verbose("pdu={:x}, opcode={:x}/{:x}", p_rsp->pdu, opcode, p_rsp->rsp.opcode);
+  log::verbose("pdu={:x}, opcode={}/{}", p_rsp->pdu, opcode, p_rsp->rsp.opcode);
   if (opcode != p_rsp->rsp.opcode && p_rsp->rsp.status != AVRC_STS_NO_ERROR &&
       avrc_is_valid_opcode(p_rsp->rsp.opcode)) {
     opcode = p_rsp->rsp.opcode;
-    log::verbose("opcode={:x}", opcode);
+    log::verbose("opcode={}", opcode);
   }
 
   switch (opcode) {
@@ -1305,6 +1325,8 @@ static BT_HDR* avrc_bld_init_rsp_buffer(tAVRC_RESPONSE* p_rsp) {
 
     case AVRC_OP_VENDOR:
       offset = AVRC_MSG_VENDOR_OFFSET;
+      break;
+    default:
       break;
   }
 
@@ -1331,6 +1353,8 @@ static BT_HDR* avrc_bld_init_rsp_buffer(tAVRC_RESPONSE* p_rsp) {
     case AVRC_OP_BROWSE:
       /* add fixed length - 0 */
       UINT16_TO_BE_STREAM(p_data, 0);
+      break;
+    default:
       break;
   }
 

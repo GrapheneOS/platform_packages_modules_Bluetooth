@@ -109,7 +109,7 @@ pub struct CisConfiguration {
     pub phy_p_to_c: u8,
     /// Number of retransmissions from Central to Peripheral.
     pub rtn_c_to_p: u8,
-    /// Number of retransmissions from Peripheral to Master.
+    /// Number of retransmissions from Peripheral to Central.
     pub rtn_p_to_c: u8,
 }
 
@@ -121,7 +121,7 @@ pub struct CigParameters {
     /// SDU interval from Peripheral to Central.
     pub sdu_interval_p_to_c: u32,
     /// Worst-case sleep clock accuracy.
-    pub worse_cast_sca: u8,
+    pub worst_case_sca: u8,
     /// Packing method.
     pub packing: bool,
     /// Framing method.
@@ -388,6 +388,9 @@ pub trait Cig: Clone + fmt::Debug {
     /// Returns the CIS connections in this CIG.
     fn cis_connections(&self) -> Vec<Self::Cis>;
 
+    /// Returns the CIS connection handles allocated for this CIG.
+    fn cis_handles(&self) -> Vec<IsoConnectionHandle>;
+
     /// Returns a specific CIS connection from this group.
     fn get_cis_connection(&self, cis_conn_handle: IsoConnectionHandle) -> Option<Self::Cis>;
 
@@ -521,6 +524,7 @@ mockall::mock! {
 
         fn cig_id(&self) -> CigId;
         fn cis_connections(&self) -> Vec<MockCis>;
+        fn cis_handles(&self) -> Vec<IsoConnectionHandle>;
         fn get_cis_connection(&self, cis_conn_handle: IsoConnectionHandle) -> Option<MockCis>;
         fn reconfigure(
             &self,

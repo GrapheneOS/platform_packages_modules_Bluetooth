@@ -136,9 +136,16 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
     private BluetoothDevice mLeAudioActiveDevice = null;
 
     @GuardedBy("mLock")
-    private BluetoothDevice mPendingClassicActiveDevice = null;
+    // HFP and A2DP are activated together - this variable is used to sync this operation.
+    // If the device supports both profiles, ActiveDeviceManager waits for both to be connected.
+    // If one profile is already connected, connection of the second one will result in the device
+    // being set as active. Otherwise, ActiveDeviceManager waits 5s for the other profile to
+    // connect. If timeout expires before both profiles connect, device is set active only
+    // for the connected profile.
+    private BluetoothDevice mClassicA2dpHpfSyncDevice = null;
 
     @GuardedBy("mLock")
+    // Device pending to become active - regardless of the profile
     private BluetoothDevice mPendingActiveDevice = null;
 
     private BluetoothDevice mClassicDeviceToBeActivated = null;
@@ -462,8 +469,8 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                         TAG,
                         "LE Audio Broadcast is streaming, skip setting A2dp device as active: "
                                 + device);
-                if (mPendingClassicActiveDevice != null) {
-                    mHandler.removeCallbacksAndMessages(mPendingClassicActiveDevice);
+                if (mClassicA2dpHpfSyncDevice != null) {
+                    mHandler.removeCallbacksAndMessages(mClassicA2dpHpfSyncDevice);
                 }
                 return;
             }
@@ -489,17 +496,17 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                     }
                 } else {
                     Log.i(TAG, "A2DP activation is suspended until HFP connected: " + device);
-                    if (mPendingClassicActiveDevice != null) {
-                        mHandler.removeCallbacksAndMessages(mPendingClassicActiveDevice);
+                    if (mClassicA2dpHpfSyncDevice != null) {
+                        mHandler.removeCallbacksAndMessages(mClassicA2dpHpfSyncDevice);
                     }
-                    mPendingClassicActiveDevice = device;
+                    mClassicA2dpHpfSyncDevice = device;
                     // Activate A2DP if HFP is failed to connect.
                     mHandler.postDelayed(
                             () -> {
                                 Log.w(TAG, "HFP connection timeout. Activate A2DP for " + device);
                                 setA2dpActiveDevice(device, /* stopAudio= */ true);
                             },
-                            mPendingClassicActiveDevice,
+                            mClassicA2dpHpfSyncDevice,
                             A2DP_HFP_SYNC_CONNECTION_TIMEOUT_MS);
                 }
             }
@@ -529,8 +536,8 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                         TAG,
                         "LE Audio Broadcast is streaming, skip setting Hfp device as active: "
                                 + device);
-                if (mPendingClassicActiveDevice != null) {
-                    mHandler.removeCallbacksAndMessages(mPendingClassicActiveDevice);
+                if (mClassicA2dpHpfSyncDevice != null) {
+                    mHandler.removeCallbacksAndMessages(mClassicA2dpHpfSyncDevice);
                 }
                 return;
             }
@@ -566,17 +573,17 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                     }
                 } else {
                     Log.i(TAG, "HFP activation is suspended until A2DP connected: " + device);
-                    if (mPendingClassicActiveDevice != null) {
-                        mHandler.removeCallbacksAndMessages(mPendingClassicActiveDevice);
+                    if (mClassicA2dpHpfSyncDevice != null) {
+                        mHandler.removeCallbacksAndMessages(mClassicA2dpHpfSyncDevice);
                     }
-                    mPendingClassicActiveDevice = device;
+                    mClassicA2dpHpfSyncDevice = device;
                     // Activate HFP if A2DP is failed to connect.
                     mHandler.postDelayed(
                             () -> {
                                 Log.w(TAG, "A2DP connection timeout. Activate HFP for " + device);
                                 setHfpActiveDevice(device);
                             },
-                            mPendingClassicActiveDevice,
+                            mClassicA2dpHpfSyncDevice,
                             A2DP_HFP_SYNC_CONNECTION_TIMEOUT_MS);
                 }
             }
@@ -1293,9 +1300,9 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                         + ")"
                         + (device == null ? " stopAudio=" + stopAudio : ""));
         synchronized (mLock) {
-            if (mPendingClassicActiveDevice != null) {
-                mHandler.removeCallbacksAndMessages(mPendingClassicActiveDevice);
-                mPendingClassicActiveDevice = null;
+            if (mClassicA2dpHpfSyncDevice != null) {
+                mHandler.removeCallbacksAndMessages(mClassicA2dpHpfSyncDevice);
+                mClassicA2dpHpfSyncDevice = null;
             }
         }
 
@@ -1326,9 +1333,9 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
     private boolean setHfpActiveDevice(BluetoothDevice device) {
         synchronized (mLock) {
             Log.i(TAG, "setHfpActiveDevice(" + device + ")");
-            if (mPendingClassicActiveDevice != null) {
-                mHandler.removeCallbacksAndMessages(mPendingClassicActiveDevice);
-                mPendingClassicActiveDevice = null;
+            if (mClassicA2dpHpfSyncDevice != null) {
+                mHandler.removeCallbacksAndMessages(mClassicA2dpHpfSyncDevice);
+                mClassicA2dpHpfSyncDevice = null;
             }
             final var headset = mAdapterService.getHeadsetService();
             if (headset.isEmpty()) {
@@ -1839,7 +1846,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
             sb.append("  Pending active device: ");
             getDevicesInfo(sb, mPendingActiveDevice);
             sb.append("  Pending classic active device: ");
-            getDevicesInfo(sb, mPendingClassicActiveDevice);
+            getDevicesInfo(sb, mClassicA2dpHpfSyncDevice);
             sb.append("  Classic device to be activated: ");
             getDevicesInfo(sb, mClassicDeviceToBeActivated);
             sb.append("  Classic device not to be activated: ");

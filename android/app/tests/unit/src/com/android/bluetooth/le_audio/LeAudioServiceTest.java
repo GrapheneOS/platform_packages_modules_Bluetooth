@@ -3684,7 +3684,6 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_GAME_DETECTOR)
     public void testGameModeActivation_singleGame() throws Exception {
         int testUid = 1001;
         String gamePackageName = "com.example.game";
@@ -3759,7 +3758,6 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_GAME_DETECTOR)
     public void testGameModeActivation_multipleGames() throws Exception {
         int testUid1 = 1001;
         String gamePackageName1 = "com.example.game1";
@@ -3993,7 +3991,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags({Flags.FLAG_LEAUDIO_GAME_DETECTOR, Flags.FLAG_LEAUDIO_GAME_HANDLING_FIXES})
+    @EnableFlags(Flags.FLAG_LEAUDIO_GAME_HANDLING_FIXES)
     public void testGameDetectorRegistration_BasedOnGroupState() throws Exception {
         Mockito.clearInvocations(mActivityManager);
         Mockito.clearInvocations(mNativeInterface);
