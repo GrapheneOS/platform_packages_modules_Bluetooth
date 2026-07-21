@@ -244,6 +244,10 @@ public:
   void set_le_device_encrypted() { sec_flags |= BTM_SEC_LE_ENCRYPTED; }
   void reset_le_device_encrypted() { sec_flags &= ~BTM_SEC_LE_ENCRYPTED; }
 
+  bool is_le_tak_encrypted() const {
+    return tak_info && tak_info->state == TAK_STATE_ENCRYPTED;
+  }
+
   bool is_le_link_key_known() const { return sec_flags & BTM_SEC_LE_LINK_KEY_KNOWN; }
   void set_le_link_key_known() { sec_flags |= BTM_SEC_LE_LINK_KEY_KNOWN; }
   void reset_le_link_key_known() { sec_flags &= ~BTM_SEC_LE_LINK_KEY_KNOWN; }

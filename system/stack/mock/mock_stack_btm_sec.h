@@ -97,6 +97,17 @@ struct btm_is_encrypted {
 };
 extern struct btm_is_encrypted btm_is_encrypted;
 
+// Name: btm_is_tak_encrypted
+// Params: const RawAddress& bd_addr
+// Return: bool
+struct btm_is_tak_encrypted {
+  static bool return_value;
+  std::function<bool(const RawAddress& bd_addr)> body{
+          [](const RawAddress& /* bd_addr */) { return return_value; }};
+  bool operator()(const RawAddress& bd_addr) { return body(bd_addr); }
+};
+extern struct btm_is_tak_encrypted btm_is_tak_encrypted;
+
 // Name: btm_is_link_key_authed
 // Params: const RawAddress& bd_addr, tBT_TRANSPORT transport
 // Return: bool

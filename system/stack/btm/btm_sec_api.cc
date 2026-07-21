@@ -105,6 +105,9 @@ public:
   bool BTM_IsEncrypted(const RawAddress& bd_addr, tBT_TRANSPORT transport) const override {
     return btm_is_encrypted(bd_addr, transport);
   }
+  bool BTM_IsTakEncrypted(const RawAddress& bd_addr) const override {
+    return btm_is_tak_encrypted(bd_addr);
+  }
   bool BTM_SecIsLeSecurityPending(const RawAddress& bd_addr) const override {
     return btm_sec_is_le_security_pending(bd_addr);
   }

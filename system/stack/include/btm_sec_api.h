@@ -140,6 +140,12 @@ public:
   virtual bool BTM_IsEncrypted(const RawAddress& bd_addr, tBT_TRANSPORT transport) const = 0;
 
   /**
+   * Check if the TAK state is encrypted.
+   * Returns true if TAK state is encrypted, false otherwise.
+   */
+  virtual bool BTM_IsTakEncrypted(const RawAddress& bd_addr) const = 0;
+
+  /**
    * Check if LE security is pending.
    * Returns true if pending, false otherwise.
    */

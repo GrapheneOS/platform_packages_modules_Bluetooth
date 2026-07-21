@@ -59,6 +59,7 @@ public:
               (const, override));
   MOCK_METHOD(bool, BTM_IsEncrypted, (const RawAddress& bd_addr, tBT_TRANSPORT transport),
               (const, override));
+  MOCK_METHOD(bool, BTM_IsTakEncrypted, (const RawAddress& bd_addr), (const, override));
   MOCK_METHOD(bool, BTM_SecIsLeSecurityPending, (const RawAddress& bd_addr), (const, override));
   MOCK_METHOD(bool, BTM_IsBonded, (const RawAddress& bd_addr, tBT_TRANSPORT transport),
               (const, override));
