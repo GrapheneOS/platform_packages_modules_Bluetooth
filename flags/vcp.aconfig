@@ -20,3 +20,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "vcp_async_audio_system_update"
+    namespace: "bluetooth"
+    description: "Update audio system asynchronously to avoid ANR"
+    bug: "537223754"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
