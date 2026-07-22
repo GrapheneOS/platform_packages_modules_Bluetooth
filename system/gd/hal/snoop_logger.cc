@@ -1142,6 +1142,7 @@ void SnoopLogger::CaptureImpl(HciPacket packet, Direction direction, PacketType 
                   .count();
 #ifdef __ANDROID__
   LogTracePoint(packet, direction, type);
+  SnoopLoggerTracing::TracePacket(packet, direction, type);
 #endif  // __ANDROID__
 
   std::bitset<32> flags = 0;
@@ -1323,6 +1324,10 @@ bool SnoopLogger::IsQualcommDebugLogEnabled() {
 
 #ifdef __ANDROID__
 void SnoopLogger::LogTracePoint(const HciPacket& packet, Direction direction, PacketType type) {
+  if (!atrace_is_tag_enabled(ATRACE_TAG)) {
+    return;
+  }
+  std::string message;
   switch (type) {
     case PacketType::EVT: {
       uint8_t evt_code = packet[0];
@@ -1330,46 +1335,34 @@ void SnoopLogger::LogTracePoint(const HciPacket& packet, Direction direction, Pa
       if (evt_code == static_cast<uint8_t>(hci::EventCode::LE_META_EVENT) ||
           evt_code == static_cast<uint8_t>(hci::EventCode::VENDOR_SPECIFIC)) {
         uint8_t subevt_code = packet[2];
-        std::string message =
+        message =
                 std::format("BTSL:{}/{}/{}/{:02x}/{:02x}", static_cast<uint8_t>(type),
                             static_cast<uint8_t>(direction), packet.size(), evt_code, subevt_code);
-
-        ATRACE_INSTANT_FOR_TRACK(LOG_TAG, message.c_str());
       } else {
-        std::string message = std::format("BTSL:{}/{}/{}/{:02x}", static_cast<uint8_t>(type),
-                                          static_cast<uint8_t>(direction), packet.size(), evt_code);
-
-        ATRACE_INSTANT_FOR_TRACK(LOG_TAG, message.c_str());
+        message = std::format("BTSL:{}/{}/{}/{:02x}", static_cast<uint8_t>(type),
+                              static_cast<uint8_t>(direction), packet.size(), evt_code);
       }
     } break;
     case PacketType::CMD: {
       uint16_t op_code = packet[0] | (packet[1] << 8);
-
-      std::string message = std::format("BTSL:{}/{}/{}/{:04x}", static_cast<uint8_t>(type),
-                                        static_cast<uint8_t>(direction), packet.size(), op_code);
-
-      ATRACE_INSTANT_FOR_TRACK(LOG_TAG, message.c_str());
+      message = std::format("BTSL:{}/{}/{}/{:04x}", static_cast<uint8_t>(type),
+                            static_cast<uint8_t>(direction), packet.size(), op_code);
     } break;
     case PacketType::ACL: {
       uint16_t handle = (packet[0] | (packet[1] << 8)) & 0x0fff;
       uint8_t pb_flag = (packet[1] & 0x30) >> 4;
-
-      std::string message =
-              std::format("BTSL:{}/{}/{}/{:03x}/{}", static_cast<uint8_t>(type),
-                          static_cast<uint8_t>(direction), packet.size(), handle, pb_flag);
-
-      ATRACE_INSTANT_FOR_TRACK(LOG_TAG, message.c_str());
+      message = std::format("BTSL:{}/{}/{}/{:03x}/{}", static_cast<uint8_t>(type),
+                            static_cast<uint8_t>(direction), packet.size(), handle, pb_flag);
     } break;
     case PacketType::ISO:
     case PacketType::SCO: {
-      std::string message = std::format("BTSL:{}/{}/{}", static_cast<uint8_t>(type),
-                                        static_cast<uint8_t>(direction), packet.size());
-
-      ATRACE_INSTANT_FOR_TRACK(LOG_TAG, message.c_str());
+      message = std::format("BTSL:{}/{}/{}", static_cast<uint8_t>(type),
+                            static_cast<uint8_t>(direction), packet.size());
     } break;
   }
-
-  SnoopLoggerTracing::TracePacket(packet, direction, type);
+  if (!message.empty()) {
+    ATRACE_INSTANT_FOR_TRACK(LOG_TAG, message.c_str());
+  }
 }
 #endif  // __ANDROID__
 
