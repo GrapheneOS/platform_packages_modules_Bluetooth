@@ -186,6 +186,16 @@ flag {
 }
 
 flag {
+    name: "hfp_phone_state_lock_scope_fix"
+    namespace: "bluetooth"
+    description: "Release mDeviceEventMap lock before calling startListenForPhoneState and stopListenForPhoneState to prevent deadlocks and ANRs."
+    bug: "537595567"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "donot_drop_sco_on_suspend_req_on_active_vr"
     namespace: "bluetooth"
     description: "Do not drop SCO when a suspend request is received while Voice Recognition (VR) is active."
