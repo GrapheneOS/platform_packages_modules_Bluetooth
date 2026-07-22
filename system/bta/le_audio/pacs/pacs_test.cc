@@ -597,8 +597,8 @@ TEST_F(PacsTests, RemoteReadSupportedContexts) {
             log::info("Verify the response against the service descriptor values");
             auto value = std::make_shared<std::vector<uint8_t>>(
                     p_msg->attr_value.value, p_msg->attr_value.value + p_msg->attr_value.len);
-            auto char_view =
-                    pacs::AudioContextsCharValueView::Create(packet::PacketView<true>(value));
+            auto char_view = bluetooth::pacs::AudioContextsCharValueView::Create(
+                    packet::PacketView<true>(value));
             ASSERT_TRUE(char_view.IsValid());
             ASSERT_EQ(char_view.GetSinkContexts(), svc_desc_.supported_audio_contexts.sink.value());
             ASSERT_EQ(char_view.GetSourceContexts(),
@@ -630,8 +630,8 @@ TEST_F(PacsTests, RemoteReadSinkAudioLocations) {
             log::info("Verify the response against the service descriptor values");
             auto value = std::make_shared<std::vector<uint8_t>>(
                     p_msg->attr_value.value, p_msg->attr_value.value + p_msg->attr_value.len);
-            auto char_view =
-                    pacs::AudioLocationsCharValueView::Create(packet::PacketView<true>(value));
+            auto char_view = bluetooth::pacs::AudioLocationsCharValueView::Create(
+                    packet::PacketView<true>(value));
             ASSERT_TRUE(char_view.IsValid());
             ASSERT_EQ(char_view.GetAudioLocations(), svc_desc_.audio_locations.sink.to_ulong());
           });
@@ -661,8 +661,8 @@ TEST_F(PacsTests, RemoteReadSourceAudioLocations) {
             log::info("Verify the response against the service descriptor values");
             auto value = std::make_shared<std::vector<uint8_t>>(
                     p_msg->attr_value.value, p_msg->attr_value.value + p_msg->attr_value.len);
-            auto char_view =
-                    pacs::AudioLocationsCharValueView::Create(packet::PacketView<true>(value));
+            auto char_view = bluetooth::pacs::AudioLocationsCharValueView::Create(
+                    packet::PacketView<true>(value));
             ASSERT_TRUE(char_view.IsValid());
             ASSERT_EQ(char_view.GetAudioLocations(), svc_desc_.audio_locations.source.to_ulong());
           });
@@ -697,8 +697,9 @@ TEST_F(PacsTests, RemoteWriteAudioLocationsNotPermitted) {
 
   // Test Sink Audio Location write - should be rejected
   types::AudioLocations sink_locations(codec_spec_conf::kLeAudioLocationFrontLeft);
-  auto sink_value = pacs::AudioLocationsCharValueBuilder::Create(sink_locations.to_ullong())
-                            ->SerializeToBytes();
+  auto sink_value =
+          bluetooth::pacs::AudioLocationsCharValueBuilder::Create(sink_locations.to_ullong())
+                  ->SerializeToBytes();
 
   EXPECT_CALL(pac_callbacks_, OnAudioLocationsWritten(_, _, _)).Times(0);
   EXPECT_CALL(gatt_server_interface_, SendRsp(_, _, GATT_WRITE_NOT_PERMIT, _));
@@ -719,8 +720,9 @@ TEST_F(PacsWritableAudioLocationsTest, RemoteWriteAudioLocationsConfirmed) {
 
   // Test Sink Audio Location write - should succeed
   types::AudioLocations sink_locations(codec_spec_conf::kLeAudioLocationFrontLeft);
-  auto sink_value = pacs::AudioLocationsCharValueBuilder::Create(sink_locations.to_ullong())
-                            ->SerializeToBytes();
+  auto sink_value =
+          bluetooth::pacs::AudioLocationsCharValueBuilder::Create(sink_locations.to_ullong())
+                  ->SerializeToBytes();
   EXPECT_CALL(pac_callbacks_,
               OnAudioLocationsWritten(test_dev1, types::kLeAudioDirectionSink, sink_locations));
   EXPECT_CALL(gatt_server_interface_,
@@ -732,8 +734,9 @@ TEST_F(PacsWritableAudioLocationsTest, RemoteWriteAudioLocationsConfirmed) {
 
   // Test Source Audio Location write with response - should succeed
   types::AudioLocations source_locations(codec_spec_conf::kLeAudioLocationFrontRight);
-  auto source_value = pacs::AudioLocationsCharValueBuilder::Create(source_locations.to_ullong())
-                              ->SerializeToBytes();
+  auto source_value =
+          bluetooth::pacs::AudioLocationsCharValueBuilder::Create(source_locations.to_ullong())
+                  ->SerializeToBytes();
   EXPECT_CALL(pac_callbacks_,
               OnAudioLocationsWritten(test_dev1, types::kLeAudioDirectionSource, source_locations));
   EXPECT_CALL(gatt_server_interface_, SendRsp(_, _, GATT_SUCCESS, _));
@@ -754,8 +757,9 @@ TEST_F(PacsWritableAudioLocationsTest, RemoteWriteAudioLocationsRejected) {
 
   // Test Sink Audio Location write - should succeed
   types::AudioLocations sink_locations(codec_spec_conf::kLeAudioLocationFrontLeft);
-  auto sink_value = pacs::AudioLocationsCharValueBuilder::Create(sink_locations.to_ullong())
-                            ->SerializeToBytes();
+  auto sink_value =
+          bluetooth::pacs::AudioLocationsCharValueBuilder::Create(sink_locations.to_ullong())
+                  ->SerializeToBytes();
   EXPECT_CALL(pac_callbacks_,
               OnAudioLocationsWritten(test_dev1, types::kLeAudioDirectionSink, sink_locations));
   EXPECT_CALL(gatt_server_interface_,
@@ -767,8 +771,9 @@ TEST_F(PacsWritableAudioLocationsTest, RemoteWriteAudioLocationsRejected) {
 
   // Test Source Audio Location write with response - should succeed
   types::AudioLocations source_locations(codec_spec_conf::kLeAudioLocationFrontRight);
-  auto source_value = pacs::AudioLocationsCharValueBuilder::Create(source_locations.to_ullong())
-                              ->SerializeToBytes();
+  auto source_value =
+          bluetooth::pacs::AudioLocationsCharValueBuilder::Create(source_locations.to_ullong())
+                  ->SerializeToBytes();
   EXPECT_CALL(pac_callbacks_,
               OnAudioLocationsWritten(test_dev1, types::kLeAudioDirectionSource, source_locations));
   EXPECT_CALL(gatt_server_interface_, SendRsp(_, _, GATT_WRITE_REQ_REJECTED, _));
@@ -788,7 +793,8 @@ TEST_F(PacsTests, RemoteReadSinkPacs) {
             log::info("Verify the response against the service descriptor values");
             auto value = std::make_shared<std::vector<uint8_t>>(
                     p_msg->attr_value.value, p_msg->attr_value.value + p_msg->attr_value.len);
-            auto char_view = pacs::PacCharValueView::Create(packet::PacketView<true>(value));
+            auto char_view =
+                    bluetooth::pacs::PacCharValueView::Create(packet::PacketView<true>(value));
             ASSERT_TRUE(char_view.IsValid());
 
             // Make sure we check the right PAC characteristic at pac_char_idx
@@ -865,7 +871,8 @@ TEST_F(PacsTests, RemoteReadSourcePacs) {
             log::info("Verify the response against the service descriptor values");
             auto value = std::make_shared<std::vector<uint8_t>>(
                     p_msg->attr_value.value, p_msg->attr_value.value + p_msg->attr_value.len);
-            auto char_view = pacs::PacCharValueView::Create(packet::PacketView<true>(value));
+            auto char_view =
+                    bluetooth::pacs::PacCharValueView::Create(packet::PacketView<true>(value));
             ASSERT_TRUE(char_view.IsValid());
 
             // Make sure we check the right PAC characteristic at pac_char_idx
@@ -959,8 +966,8 @@ TEST_F(PacsTests, RemoteReadAvailableContexts) {
 
             auto value = std::make_shared<std::vector<uint8_t>>(
                     p_msg->attr_value.value, p_msg->attr_value.value + p_msg->attr_value.len);
-            auto char_view =
-                    pacs::AudioContextsCharValueView::Create(packet::PacketView<true>(value));
+            auto char_view = bluetooth::pacs::AudioContextsCharValueView::Create(
+                    packet::PacketView<true>(value));
             ASSERT_TRUE(char_view.IsValid());
 
             // Make sure the right value for each device is provided
@@ -1106,8 +1113,8 @@ TEST_F(PacsTests, UpdateContextAvailability) {
 
             auto value = std::make_shared<std::vector<uint8_t>>(
                     p_msg->attr_value.value, p_msg->attr_value.value + p_msg->attr_value.len);
-            auto char_view =
-                    pacs::AudioContextsCharValueView::Create(packet::PacketView<true>(value));
+            auto char_view = bluetooth::pacs::AudioContextsCharValueView::Create(
+                    packet::PacketView<true>(value));
             ASSERT_TRUE(char_view.IsValid());
 
             // Make sure the right value for each device is provided
@@ -1292,8 +1299,8 @@ TEST_F(PacsTests, UpdateAudioChannelLocations) {
 
             auto value = std::make_shared<std::vector<uint8_t>>(
                     p_msg->attr_value.value, p_msg->attr_value.value + p_msg->attr_value.len);
-            auto char_view =
-                    pacs::AudioLocationsCharValueView::Create(packet::PacketView<true>(value));
+            auto char_view = bluetooth::pacs::AudioLocationsCharValueView::Create(
+                    packet::PacketView<true>(value));
             ASSERT_TRUE(char_view.IsValid());
 
             // Make sure the right value for each device is provided
@@ -1414,14 +1421,16 @@ TEST_F(PacsTests, UpdatePacSet) {
   Mock::VerifyAndClearExpectations(&gatt_server_interface_);
 
   // Verify the content of the notification
-  std::vector<pacs::PacRecord> pac_gatt_value;
+  std::vector<bluetooth::pacs::PacRecord> pac_gatt_value;
   for (auto const& record : new_records) {
-    pac_gatt_value.push_back(pacs::PacRecord(
-            pacs::CodecId(record.codec_id.coding_format, record.codec_id.vendor_company_id,
-                          record.codec_id.vendor_codec_id),
-            record.codec_spec_caps, record.metadata));
+    pac_gatt_value.push_back(
+            bluetooth::pacs::PacRecord(bluetooth::pacs::CodecId(record.codec_id.coding_format,
+                                                                record.codec_id.vendor_company_id,
+                                                                record.codec_id.vendor_codec_id),
+                                       record.codec_spec_caps, record.metadata));
   }
-  auto expected_pac_value = pacs::PacCharValueBuilder::Create(pac_gatt_value)->SerializeToBytes();
+  auto expected_pac_value =
+          bluetooth::pacs::PacCharValueBuilder::Create(pac_gatt_value)->SerializeToBytes();
   ASSERT_EQ(sent_value, expected_pac_value);
 
   // Now test with source PAC set

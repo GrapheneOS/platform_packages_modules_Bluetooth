@@ -647,8 +647,8 @@ int ParseSinglePac(std::vector<struct acs_ac_record>& pac_recs, uint16_t len,
   struct acs_ac_record rec;
   uint8_t codec_spec_cap_len, metadata_len;
 
-  if (len < kAcsPacRecordMinLen) {
-    log::error("Wrong len of PAC record ({}!={})", len, kAcsPacRecordMinLen);
+  if (len < le_audio::pacs::kPacRecordMinLen) {
+    log::error("Wrong len of PAC record ({}!={})", len, le_audio::pacs::kPacRecordMinLen);
     pac_recs.clear();
     return -1;
   }
@@ -657,11 +657,11 @@ int ParseSinglePac(std::vector<struct acs_ac_record>& pac_recs, uint16_t len,
   STREAM_TO_UINT16(rec.codec_id.vendor_company_id, value);
   STREAM_TO_UINT16(rec.codec_id.vendor_codec_id, value);
   STREAM_TO_UINT8(codec_spec_cap_len, value);
-  len -= kAcsPacRecordMinLen - kAcsPacMetadataLenLen;
+  len -= le_audio::pacs::kPacRecordMinLen - le_audio::pacs::kPacMetadataLenLen;
 
-  if (len < codec_spec_cap_len + kAcsPacMetadataLenLen) {
+  if (len < codec_spec_cap_len + le_audio::pacs::kPacMetadataLenLen) {
     log::error("Wrong len of PAC record (codec specific capabilities) ({}!={})", len,
-               codec_spec_cap_len + kAcsPacMetadataLenLen);
+               codec_spec_cap_len + le_audio::pacs::kPacMetadataLenLen);
     pac_recs.clear();
     return -1;
   }
@@ -680,7 +680,7 @@ int ParseSinglePac(std::vector<struct acs_ac_record>& pac_recs, uint16_t len,
   len -= codec_spec_cap_len;
 
   STREAM_TO_UINT8(metadata_len, value);
-  len -= kAcsPacMetadataLenLen;
+  len -= le_audio::pacs::kPacMetadataLenLen;
 
   if (len < metadata_len) {
     log::error("Wrong len of PAC record (metadata) ({}!={})", len, metadata_len);
@@ -702,14 +702,15 @@ int ParseSinglePac(std::vector<struct acs_ac_record>& pac_recs, uint16_t len,
 }
 
 bool ParsePacs(std::vector<struct acs_ac_record>& pac_recs, uint16_t len, const uint8_t* value) {
-  if (len < kAcsPacDiscoverRspMinLen) {
-    log::error("Wrong len of PAC characteristic ({}!={})", len, kAcsPacDiscoverRspMinLen);
+  if (len < le_audio::pacs::kPacDiscoverRspMinLen) {
+    log::error("Wrong len of PAC characteristic ({}!={})", len,
+               le_audio::pacs::kPacDiscoverRspMinLen);
     return false;
   }
 
   uint8_t pac_rec_nb;
   STREAM_TO_UINT8(pac_rec_nb, value);
-  len -= kAcsPacDiscoverRspMinLen;
+  len -= le_audio::pacs::kPacDiscoverRspMinLen;
 
   pac_recs.reserve(pac_rec_nb);
   for (int i = 0; i < pac_rec_nb; i++) {

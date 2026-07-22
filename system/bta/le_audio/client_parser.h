@@ -242,10 +242,6 @@ bool PrepareAseCtpRelease(const std::vector<uint8_t>& ids, std::vector<uint8_t>&
 
 namespace pacs {
 
-constexpr uint16_t kAcsPacRecordMinLen = 7;
-constexpr uint8_t kAcsPacMetadataLenLen = 1;
-constexpr uint16_t kAcsPacDiscoverRspMinLen = 1;
-
 constexpr uint16_t kAudioLocationsRspMinLen = 4;
 
 constexpr uint16_t kAseAudioAvailRspMinLen = 4;

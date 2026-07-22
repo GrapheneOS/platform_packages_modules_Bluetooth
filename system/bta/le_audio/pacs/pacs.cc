@@ -461,18 +461,19 @@ struct Pacs::service_impl {
 
   static GattStatus FillPacCharacteristicReadReqRsp(tGATT_VALUE& dest, uint16_t att_handle,
                                                     uint16_t offset, const PacSet& pac_set) {
-    std::vector<pacs::PacRecord> pac_gatt_value;
+    std::vector<bluetooth::pacs::PacRecord> pac_gatt_value;
     // Repack the correct PACS set records to PDL data struct for the requested PAC characteristic
     for (auto const& record : pac_set.records) {
-      pac_gatt_value.push_back(pacs::PacRecord(
-              pacs::CodecId(record.codec_id.coding_format, record.codec_id.vendor_company_id,
-                            record.codec_id.vendor_codec_id),
-              record.codec_spec_caps, record.metadata));
+      pac_gatt_value.push_back(
+              bluetooth::pacs::PacRecord(bluetooth::pacs::CodecId(record.codec_id.coding_format,
+                                                                  record.codec_id.vendor_company_id,
+                                                                  record.codec_id.vendor_codec_id),
+                                         record.codec_spec_caps, record.metadata));
     }
 
     return FillGattReadReqRspValue(
             dest, att_handle, offset,
-            pacs::PacCharValueBuilder::Create(pac_gatt_value)->SerializeToBytes());
+            bluetooth::pacs::PacCharValueBuilder::Create(pac_gatt_value)->SerializeToBytes());
   }
 
   static void OnReadPacCharacteristic(tCONN_ID conn_id, uint32_t trans_id, uint16_t handle,
@@ -496,7 +497,7 @@ struct Pacs::service_impl {
     std::unique_ptr<tGATTS_RSP> p_msg = std::make_unique<tGATTS_RSP>();
     auto status = FillGattReadReqRspValue(
             p_msg->attr_value, handle, offset,
-            pacs::AudioLocationsCharValueBuilder::Create(locations.to_ullong())
+            bluetooth::pacs::AudioLocationsCharValueBuilder::Create(locations.to_ullong())
                     ->SerializeToBytes());
 
     log::info("handle: 0x{:04x}, status: {}", handle, status);
@@ -510,7 +511,7 @@ struct Pacs::service_impl {
 
     std::unique_ptr<tGATTS_RSP> p_msg = std::make_unique<tGATTS_RSP>();
     auto status = FillGattReadReqRspValue(p_msg->attr_value, handle, offset,
-                                          pacs::AudioContextsCharValueBuilder::Create(
+                                          bluetooth::pacs::AudioContextsCharValueBuilder::Create(
                                                   contexts.sink.value(), contexts.source.value())
                                                   ->SerializeToBytes());
     BTA_GATTS_SendRsp(conn_id, trans_id, status, std::move(p_msg));
@@ -587,7 +588,8 @@ struct Pacs::service_impl {
     auto char_uuid = char_metadata_by_value_handle_.at(handle).uuid;
 
     auto value_vec = std::make_shared<std::vector<uint8_t>>(value, value + len);
-    auto char_view = pacs::AudioLocationsCharValueView::Create(packet::PacketView<true>(value_vec));
+    auto char_view = bluetooth::pacs::AudioLocationsCharValueView::Create(
+            packet::PacketView<true>(value_vec));
     if (!char_view.IsValid()) {
       log::warn("Invalid value for Audio Location write.");
       if (need_rsp) {
@@ -706,9 +708,9 @@ struct Pacs::service_impl {
               if (current_locations !=
                   pac_device->data.last_notified_audio_locations.get(direction)) {
                 log::info("Audio locations changed while disconnected, notifying");
-                auto locations_value =
-                        pacs::AudioLocationsCharValueBuilder::Create(current_locations.to_ullong())
-                                ->SerializeToBytes();
+                auto locations_value = bluetooth::pacs::AudioLocationsCharValueBuilder::Create(
+                                               current_locations.to_ullong())
+                                               ->SerializeToBytes();
                 if (loc_ccc_value == GATT_CLT_CONFIG_INDICATION) {
                   BTA_GATTS_HandleValueIndication(conn_id, locations_att_handle, locations_value);
                 } else {
@@ -796,7 +798,7 @@ struct Pacs::service_impl {
       device_tracker_.PersistAttribute(pseudo_addr, kLastNotifiedAvailableContexts, val);
     }
 
-    auto contextsValue = pacs::AudioContextsCharValueBuilder::Create(
+    auto contextsValue = bluetooth::pacs::AudioContextsCharValueBuilder::Create(
                                  available_contexts.sink.value(), available_contexts.source.value())
                                  ->SerializeToBytes();
     if (ccc_value == GATT_CLT_CONFIG_INDICATION) {
@@ -859,8 +861,9 @@ struct Pacs::service_impl {
           device_tracker_.PersistAttribute(pac_device->pseudo_addr, key, val);
         }
 
-        auto locations_value = pacs::AudioLocationsCharValueBuilder::Create(locations.to_ullong())
-                                       ->SerializeToBytes();
+        auto locations_value =
+                bluetooth::pacs::AudioLocationsCharValueBuilder::Create(locations.to_ullong())
+                        ->SerializeToBytes();
         if (ccc_value == GATT_CLT_CONFIG_INDICATION) {
           BTA_GATTS_HandleValueIndication(conn_id, audio_channel_allocation_handle_.get(direction),
                                           locations_value);
@@ -886,14 +889,16 @@ struct Pacs::service_impl {
       }
 
       log::debug("Sending indication for PAC set id: {}", pac_set.id);
-      std::vector<pacs::PacRecord> pac_gatt_value;
+      std::vector<bluetooth::pacs::PacRecord> pac_gatt_value;
       for (auto const& record : pac_set.records) {
-        pac_gatt_value.push_back(pacs::PacRecord(
-                pacs::CodecId(record.codec_id.coding_format, record.codec_id.vendor_company_id,
-                              record.codec_id.vendor_codec_id),
+        pac_gatt_value.push_back(bluetooth::pacs::PacRecord(
+                bluetooth::pacs::CodecId(record.codec_id.coding_format,
+                                         record.codec_id.vendor_company_id,
+                                         record.codec_id.vendor_codec_id),
                 record.codec_spec_caps, record.metadata));
       }
-      auto pac_value = pacs::PacCharValueBuilder::Create(pac_gatt_value)->SerializeToBytes();
+      auto pac_value =
+              bluetooth::pacs::PacCharValueBuilder::Create(pac_gatt_value)->SerializeToBytes();
       if (ccc_value == GATT_CLT_CONFIG_INDICATION) {
         BTA_GATTS_HandleValueIndication(conn_id, char_handle, pac_value);
       } else {

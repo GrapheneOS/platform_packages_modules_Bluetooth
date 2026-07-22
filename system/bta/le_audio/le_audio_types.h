@@ -102,6 +102,13 @@ static constexpr Uuid kUnicastGameGatewayCharacteristicUuid = Uuid::From16Bit(0x
 static constexpr Uuid kUnicastGameTerminalCharacteristicUuid = Uuid::From16Bit(0x2C02);
 }  // namespace uuid
 
+namespace pacs {
+/* PACS GATT Attribute Constants */
+constexpr uint16_t kPacRecordMinLen = 7;
+constexpr uint8_t kPacMetadataLenLen = 1;
+constexpr uint16_t kPacDiscoverRspMinLen = 1;
+}  // namespace pacs
+
 namespace codec_spec_conf {
 constexpr uint8_t SingleCapaToConfigHelper(uint16_t single_capability, uint8_t offset = 0) {
   if (!single_capability || std::popcount(single_capability) > 1) {
