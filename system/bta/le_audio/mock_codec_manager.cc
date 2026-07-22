@@ -112,13 +112,13 @@ std::unique_ptr<types::AudioSetConfiguration> CodecManager::GetCodecConfig(
 }
 
 std::unique_ptr<::bluetooth::le_audio::broadcaster::BroadcastConfiguration>
-CodecManager::GetBroadcastConfig(
+CodecManager::GetBroadcastSourceConfig(
         const bluetooth::le_audio::CodecManager::BroadcastConfigurationRequirements& requirements)
         const {
   if (!pimpl_) {
     return std::unique_ptr<bluetooth::le_audio::broadcaster::BroadcastConfiguration>(nullptr);
   }
-  return pimpl_->GetBroadcastConfig(requirements);
+  return pimpl_->GetBroadcastSourceConfig(requirements);
 }
 
 bool CodecManager::CheckCodecConfigIsBiDirSwb(

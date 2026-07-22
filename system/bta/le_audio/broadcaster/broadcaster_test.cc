@@ -304,7 +304,7 @@ protected:
             .WillByDefault(Return(true));
     ON_CALL(*mock_codec_manager_, UpdateActiveBroadcastAudioHalClient(_, _))
             .WillByDefault(Return(true));
-    ON_CALL(*mock_codec_manager_, GetBroadcastConfig)
+    ON_CALL(*mock_codec_manager_, GetBroadcastSourceConfig)
             .WillByDefault(Invoke(
                     [](const bluetooth::le_audio::CodecManager::BroadcastConfigurationRequirements&
                                requirements) {
@@ -1108,7 +1108,7 @@ TEST_F(BroadcasterTest, SanityTest) {
 }
 
 TEST_F(BroadcasterTest, VendorCodecConfig) {
-  ON_CALL(*mock_codec_manager_, GetBroadcastConfig)
+  ON_CALL(*mock_codec_manager_, GetBroadcastSourceConfig)
           .WillByDefault(Invoke(
                   [](const bluetooth::le_audio::CodecManager::BroadcastConfigurationRequirements&) {
                     return std::make_unique<broadcaster::BroadcastConfiguration>(
