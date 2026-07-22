@@ -27,6 +27,7 @@ import com.android.bluetooth.le_scan.ScanUtil.getScanAllowance
 import com.android.bluetooth.le_scan.ScanUtil.isDowngradedScanClient
 import com.android.bluetooth.le_scan.ScanUtil.isForceDowngradedScanClient
 import com.android.bluetooth.le_scan.ScanUtil.minScanMode
+import com.android.bluetooth.le_scan.ScanUtil.priorityForScanMode
 import com.android.bluetooth.util.TimeProvider
 import com.android.internal.annotations.VisibleForTesting
 import kotlin.time.Duration
@@ -218,7 +219,8 @@ class ScanThrottler(
         }
         val remainingAllowance = getScanAllowance() - ledger.spentScanAllowance
         if (
-            targetScanMode != ScanSettings.SCAN_MODE_SCREEN_OFF &&
+            priorityForScanMode(targetScanMode) >
+                priorityForScanMode(ScanSettings.SCAN_MODE_LOW_POWER) &&
                 remainingAllowance > Duration.ZERO
         ) {
             Log.d(
@@ -227,9 +229,10 @@ class ScanThrottler(
             )
             return applyModeAndScheduleNextJob(client, targetScanMode, ledger, remainingAllowance)
         }
-        Log.d(TAG, "Apply scan mode to SCAN_MODE_SCREEN_OFF [allowance: $remainingAllowance]")
+        val throttledMode = minScanMode(ScanSettings.SCAN_MODE_LOW_POWER, targetScanMode)
+        Log.d(TAG, "Apply scan mode to $throttledMode [allowance: $remainingAllowance]")
         removeRecordUsageRunnable(client)
-        return client.updateScanMode(ScanSettings.SCAN_MODE_SCREEN_OFF)
+        return client.updateScanMode(throttledMode)
     }
 
     private fun scheduleAllowanceRefill(
