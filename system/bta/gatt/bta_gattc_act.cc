@@ -590,7 +590,6 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, tGATTC_OPTYPE op, tGATT_STATUS s
       // TODO: As per BT spec 6.3 Vol 3, Part G 2.5.2.1 we should wait until there is no outstanding
       // request on any bearer, and only then trigger service discovery
       log::info("DATABASE_OUT_OF_SYNC, re-discover service");
-      p_clcb->p_srcb->auto_update = BTA_GATTC_REQ_WAITING;
       bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
     }
 

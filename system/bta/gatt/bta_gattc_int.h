@@ -174,7 +174,7 @@ typedef struct {
   tCONN_ID discovery_conn_id;        /* conn_id used for service discovery */
   tBT_TRANSPORT discovery_transport; /* transport used for service discovery */
   uint8_t request_during_discovery;  /* request during discover state */
-  uint8_t auto_update;               /* auto update is waiting */
+  bool restart_service_discovery_on_finish;
 } tBTA_GATTC_SERV;
 
 #ifndef BTA_GATTC_NOTIF_REG_MAX
@@ -211,11 +211,6 @@ typedef struct {
   tBTA_GATTC_SERV* p_srcb;        /* server cache CB */
   std::optional<tBTA_GATTC_DATA> p_q_cmd; /* command in queue waiting for execution */
   std::deque<tBTA_GATTC_DATA> p_q_cmd_queue;
-
-#define BTA_GATTC_NO_SCHEDULE 0
-#define BTA_GATTC_DISC_WAITING 0x01
-#define BTA_GATTC_REQ_WAITING 0x10
-
   bool in_use;
   tBTA_GATTC_STATE state;
   tGATT_STATUS status;
