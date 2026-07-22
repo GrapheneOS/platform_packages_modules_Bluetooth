@@ -673,7 +673,7 @@ public:
       }
 
       log::debug("broadcast_config sampling_rate: {}, {}", broadcast_config.sampling_rate,
-                broadcast_config.stream_map.size() == 1 ? "MONO" : "STEREO");
+                 broadcast_config.stream_map.size() == 1 ? "MONO" : "STEREO");
     }
   }
 
