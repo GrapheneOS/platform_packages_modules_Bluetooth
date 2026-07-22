@@ -175,7 +175,7 @@ class A2dp(val context: Context) : A2DPImplBase(), Closeable {
 
             // Configure the selected device as active device if it is not
             // already.
-            bluetoothA2dp.setActiveDevice(device)
+            bluetoothAdapter.setActiveDevice(device, BluetoothAdapter.ACTIVE_DEVICE_AUDIO)
 
             // wait until a2dp device is added as an audio device
             val audioDeviceAddedFlow = callbackFlow {
