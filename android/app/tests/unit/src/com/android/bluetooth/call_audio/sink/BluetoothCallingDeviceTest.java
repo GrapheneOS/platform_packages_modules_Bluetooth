@@ -610,7 +610,8 @@ public class BluetoothCallingDeviceTest {
                                             ParcelUuid uuid =
                                                     a.getParcelable(
                                                             TelecomManager
-                                                                    .EXTRA_INCOMING_CALL_EXTRAS);
+                                                                    .EXTRA_INCOMING_CALL_EXTRAS,
+                                                            ParcelUuid.class);
                                             if (uuid == null) {
                                                 return false;
                                             }
@@ -629,7 +630,8 @@ public class BluetoothCallingDeviceTest {
                                             ParcelUuid uuid =
                                                     a.getParcelable(
                                                             TelecomManager
-                                                                    .EXTRA_OUTGOING_CALL_EXTRAS);
+                                                                    .EXTRA_OUTGOING_CALL_EXTRAS,
+                                                            ParcelUuid.class);
                                             if (uuid == null) {
                                                 return false;
                                             }

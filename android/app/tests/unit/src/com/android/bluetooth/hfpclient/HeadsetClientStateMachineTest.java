@@ -412,7 +412,8 @@ public class HeadsetClientStateMachineTest {
                                     }
                                     BluetoothHeadsetClientCall call =
                                             intent.getParcelableExtra(
-                                                    BluetoothHeadsetClient.EXTRA_CALL);
+                                                    BluetoothHeadsetClient.EXTRA_CALL,
+                                                    BluetoothHeadsetClientCall.class);
                                     if (call == null) {
                                         return false;
                                     }
@@ -434,7 +435,8 @@ public class HeadsetClientStateMachineTest {
                                     }
                                     BluetoothHeadsetClientCall call =
                                             intent.getParcelableExtra(
-                                                    BluetoothHeadsetClient.EXTRA_CALL);
+                                                    BluetoothHeadsetClient.EXTRA_CALL,
+                                                    BluetoothHeadsetClientCall.class);
                                     if (call == null) {
                                         return false;
                                     }
