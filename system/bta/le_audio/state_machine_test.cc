@@ -319,6 +319,7 @@ protected:
     com_android_bluetooth_flags_reset_flags();
     set_com_android_bluetooth_flags_leaudio_always_use_group_size_to_check_audio_config(true);
     set_com_android_bluetooth_flags_leaudio_fix_allocation_in_codec_config(true);
+    set_com_android_bluetooth_flags_leaudio_fix_cis_handle_assign_on_cig_reuse(true);
     set_com_android_bluetooth_flags_leaudio_fix_qos_reconfiguration(true);
     set_com_android_bluetooth_flags_leaudio_handle_invalid_remote_behavior_on_ase_notifications(
             true);
@@ -2980,6 +2981,95 @@ TEST_F(StateMachineTest, testDeviceDisconnectedWhileCigCreated) {
   SyncOnMainLoop();
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
   Mock::VerifyAndClearExpectations(mock_iso_manager_);
+}
+
+TEST_F(StateMachineTest, testDeviceReconnectWhileCigCreated_cisesReusedCorrectly) {
+  const auto context_type = kContextTypeMedia;
+  const auto leaudio_group_id = 3;
+  const auto num_devices = 2;
+
+  // Prepare fake connected device in a group
+  auto* group = PrepareSingleTestDeviceGroup(leaudio_group_id, context_type, num_devices);
+  ASSERT_EQ(group->Size(), num_devices);
+
+  PrepareConfigureCodecHandler(group);
+  PrepareConfigureQosHandler(group);
+  PrepareEnableHandler(group);
+  PrepareDisableHandler(group);
+  PrepareReleaseHandler(group);
+
+  auto* firstDevice = group->GetFirstDevice();
+  auto* secondDevice = group->GetNextDevice(firstDevice);
+
+  EXPECT_CALL(*mock_iso_manager_, CreateCig(_, _, _)).Times(1);
+  EXPECT_CALL(*mock_iso_manager_, EstablishCis(_)).Times(AtLeast(1));
+  EXPECT_CALL(*mock_iso_manager_, SetupIsoDataPath(_, _)).Times(AtLeast(1));
+
+  InjectInitialIdleNotification(group);
+
+  // We want to stop at CODEC_CONFIGURED with CIG CREATED.
+  // To do this, we don't inject any state notifications beyond CODEC_CONFIGURED.
+  // The CIG will be created.
+  StartStream_onMainloop(group, context_type,
+                         {.sink = types::AudioContexts(context_type),
+                          .source = types::AudioContexts(context_type)});
+  SyncOnMainLoop();
+
+  // At this point, the mock framework automatically pushes the state to STREAMING.
+  ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
+  ASSERT_EQ(group->cig.GetState(), bluetooth::le_audio::types::CigState::CREATED);
+
+  auto firstDeviceAse = firstDevice->GetFirstActiveAse();
+  auto firstDeviceCisId = firstDeviceAse->cis_id;
+
+  // Disconnect CIS for Device 1. We manually unassign it from the CIG to simulate the dropped CIS.
+  uint16_t real_conn_handle = group->cig.GetCises()[firstDeviceCisId].conn_handle;
+  group->cig.UnassignCis(firstDevice, real_conn_handle);
+  group->RemoveCisFromStreamIfNeeded(firstDevice, real_conn_handle);
+  ASSERT_TRUE(group->cig.GetCises()[firstDeviceCisId].addr.IsEmpty());
+
+  // Force the group and ASE state to CODEC_CONFIGURED to test the StartStream fix which reuses the
+  // CIG.
+  group->SetState(types::AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED);
+  group->SetTargetState(types::AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED);
+
+  // Simulate proper disconnection for firstDevice
+  for (auto& ase : firstDevice->ases_) {
+    ase.state = types::AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED;
+    ase.active = false;
+    ase.cis_state = types::CisState::IDLE;
+    ase.data_path_state = types::DataPathState::IDLE;
+    ase.cis_conn_hdl = bluetooth::le_audio::kInvalidCisConnHandle;
+  }
+  // secondDevice is still streaming, but test wants it to be CODEC_CONFIGURED to re-run StartStream
+  for (auto& ase : secondDevice->ases_) {
+    ase.state = types::AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED;
+  }
+
+  // Now, call StartStream again while group is in CODEC_CONFIGURED state and CIG is CREATED.
+  // Before the fix, AssignCisConnHandlesToAses() was omitted in this StartStream path, leaving
+  // ase->cis_conn_hdl as 0xFFFF. With the fix, AssignCisConnHandlesToAses() is called,
+  // populating valid connection handles on the ASEs before EstablishCis is called.
+  EXPECT_CALL(*mock_iso_manager_,
+              EstablishCis(testing::Field(
+                      &bluetooth::hci::iso_manager::cis_establish_params::conn_pairs,
+                      testing::Each(testing::Field(
+                              &EXT_CIS_CREATE_CFG::cis_conn_handle,
+                              testing::Ne(bluetooth::le_audio::kInvalidCisConnHandle))))))
+          .Times(testing::AtLeast(1));
+
+  // Re-enable automatic QOS_CONFIGURED injection to allow state machine progression
+  PrepareConfigureQosHandler(group);
+  PrepareEnableHandler(group);
+
+  StartStream_onMainloop(group, context_type,
+                         {.sink = types::AudioContexts(context_type),
+                          .source = types::AudioContexts(context_type)});
+  SyncOnMainLoop();
+
+  // Verify that the CIS address for Device 1 was properly re-assigned.
+  // Before the fix, this was left empty.
+  ASSERT_EQ(group->cig.GetCises()[firstDeviceCisId].addr, firstDevice->address_);
 }
 
 TEST_F(StateMachineTest, testRemoveDataPathByCisHandleInvalidHandle) {

@@ -19,6 +19,7 @@
 #undef NDEBUG
 #include <algorithm>
 #include <cassert>
+#include <cstdlib>
 
 namespace bluetooth {
 namespace packet {

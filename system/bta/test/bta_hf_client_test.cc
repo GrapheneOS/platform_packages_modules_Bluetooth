@@ -157,7 +157,7 @@ TEST_F(BtaHfClientTest, test_start_open_collision) {
 // Test that SDP resources are properly cleaned up after RFCOMM disconnection,
 // preventing stale SDP callbacks from affecting subsequent connections.
 TEST_F(BtaHfClientTest, test_sdp_cleanup_on_disconnect) {
-  set_com_android_bluetooth_flags_hfp_sdp_cleanup_on_disconnect(true);
+  set_com_android_bluetooth_flags_hfp_sdp_cleanup_on_rfcomm_disconnect(true);
   auto sdp_api = const_cast<bluetooth::legacy::stack::sdp::tSdpApi*>(
           bluetooth::legacy::stack::sdp::get_legacy_stack_sdp_api());
 
@@ -245,7 +245,7 @@ TEST_F(BtaHfClientTest, test_sdp_cleanup_on_disconnect) {
 // Test that SDP resources are properly cleaned up after RFCOMM connection failure,
 // preventing stale SDP callbacks from affecting subsequent connections.
 TEST_F(BtaHfClientTest, test_sdp_cleanup_on_rfc_fail) {
-  set_com_android_bluetooth_flags_hfp_sdp_cleanup_on_disconnect(true);
+  set_com_android_bluetooth_flags_hfp_sdp_cleanup_on_rfcomm_disconnect(true);
   auto sdp_api = const_cast<bluetooth::legacy::stack::sdp::tSdpApi*>(
           bluetooth::legacy::stack::sdp::get_legacy_stack_sdp_api());
 

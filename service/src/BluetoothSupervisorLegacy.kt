@@ -40,7 +40,7 @@ class BluetoothSupervisorLegacy(
         BluetoothManagerService(
             context,
             looper,
-            BluetoothHciInstance().getInstance(),
+            HciRegistry().getInstance(),
             bluetoothComponent,
             TimeProvider.systemClock,
         ),

@@ -241,6 +241,7 @@ cc_test {
     srcs: [
         ":LegacyStackSdp",
         ":OsiCompatSources",
+        ":TestCommonStackConfig",
         ":TestCommonSyncMainHandler",
         ":TestMockAudioHalInterface",
         ":TestMockBtif",
@@ -396,6 +397,7 @@ cc_test {
     host_supported: true,
     srcs: [
         ":TestCommonMockFunctions",
+        ":TestCommonStackConfig",
         ":TestMockBtif",
         ":TestMockDevice",
         ":TestMockMainShim",
@@ -1657,6 +1659,7 @@ cc_test {
     srcs: [
         ":BtaDmSources",
         ":TestCommonMockFunctions",
+        ":TestCommonStackConfig",
         ":TestCommonSyncMainHandler",
         ":TestMockBtif",
         ":TestMockDevice",
@@ -1736,6 +1739,7 @@ cc_test {
     srcs: [
         ":BtaDmSources",
         ":TestCommonMockFunctions",
+        ":TestCommonStackConfig",
         ":TestCommonSyncMainHandler",
         ":TestMockBtif",
         ":TestMockDevice",
@@ -1816,6 +1820,7 @@ cc_test {
     ],
     srcs: [
         ":BtaDmSources",
+        ":TestCommonStackConfig",
         ":TestCommonSyncMainHandler",
         ":TestMockBtif",
         ":TestMockDevice",

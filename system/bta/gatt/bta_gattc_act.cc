@@ -39,6 +39,7 @@
 #include "gd/os/rand.h"
 #include "hardware/bt_gatt_types.h"
 #include "hci/controller.h"
+#include "internal_include/stack_config.h"
 #include "main/shim/entry.h"
 #include "osi/include/allocator.h"
 #include "stack/include/bt_hdr.h"
@@ -540,16 +541,13 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
     return;
   }
 
-  /* Except for MTU configuration, discard responses if service change
-   * indication is received before operation completed
-   */
-  if (p_clcb->p_srcb->auto_update == BTA_GATTC_DISC_WAITING && p_clcb->p_srcb->srvc_hdl_chg &&
-      op != GATTC_OPTYPE_CONFIG) {
-    log::verbose("Discard all responses when service change indication is received.");
+  /* If service changed indication is received before operation completed, discard the response.
+   * If remote supports robust caching, and responds with GATT_DATABASE_OUT_OF_SYNC, let this
+   * particular status through */
+  if (p_clcb->p_q_cmd->interrupted_by_srvc_chg && op_cmpl.status != GATT_DATABASE_OUT_OF_SYNC) {
     op_cmpl.status = GATT_ERROR;
   }
 
-  /* service handle change void the response, discard it */
   if (op == GATTC_OPTYPE_READ) {
     bta_gattc_read_cmpl(p_clcb, &op_cmpl);
   } else if (op == GATTC_OPTYPE_WRITE) {
@@ -573,19 +571,25 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
     }
   }
 
-  // If receive DATABASE_OUT_OF_SYNC error code, bta_gattc should start service
-  // discovery immediately
   if (op_cmpl.status == GATT_DATABASE_OUT_OF_SYNC) {
-    log::info("DATABASE_OUT_OF_SYNC, re-discover service");
-    p_clcb->p_srcb->auto_update = BTA_GATTC_REQ_WAITING;
-    bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
-    return;
-  }
+    // Mark all clients as in BTA_GATTC_DISCOVER_ST state to not send any new requests. Service
+    // discovery will be scheduled when "service changed" indication is received.
+    for (auto& loop_clcb : bta_gattc_cb.clcb_set) {
+      if (!loop_clcb->in_use || loop_clcb->p_srcb != p_clcb->p_srcb) {
+        continue;
+      }
 
-  if (p_clcb->p_srcb->auto_update == BTA_GATTC_DISC_WAITING) {
-    p_clcb->p_srcb->auto_update = BTA_GATTC_REQ_WAITING;
+      loop_clcb->state = BTA_GATTC_DISCOVER_ST;
+    }
 
-    bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
+    if (stack_config_get_interface()->get_pts_gatt_use_db_out_of_sync_instead_of_service_changed()) {
+      // TODO: As per BT spec 6.3 Vol 3, Part G 2.5.2.1 we should wait until there is no outstanding
+      // request on any bearer, and only then trigger service discovery
+      log::info("DATABASE_OUT_OF_SYNC, re-discover service");
+      p_clcb->p_srcb->auto_update = BTA_GATTC_REQ_WAITING;
+      bta_gattc_sm_execute(p_clcb, tBTA_GATTC_DATA{.event = BTA_GATTC_INT_DISCOVER_EVT});
+    }
+
     return;
   }
 
@@ -601,7 +605,7 @@ void bta_gattc_search(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   }
 
   if (p_clcb->p_srcb && p_clcb->p_srcb->gatt_database.IsEmpty() &&
-      (p_clcb->p_srcb->srvc_hdl_chg == true || p_clcb->p_srcb->discovery_in_progress)) {
+      p_clcb->p_srcb->discovery_in_progress) {
     /* Service discovery to device is scheduled. Do not return failure. Client will be notified when
      * the service discovery finishes, and should retry service search then */
     log::info(
@@ -623,13 +627,6 @@ void bta_gattc_search(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
  * busy */
 void bta_gattc_q_cmd(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   bta_gattc_enqueue(p_clcb, std::move(data));
-}
-
-/** report API call failure back to apps */
-void bta_gattc_fail(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA /* data */) {
-  if (p_clcb->status == GATT_SUCCESS) {
-    log::error("operation not supported at current state {}", p_clcb->state);
-  }
 }
 
 /** process service change indication */
@@ -686,6 +683,8 @@ static bool bta_gattc_process_srvc_chg_ind(tCONN_ID conn_id, tBTA_GATTC_RCB* p_c
   p_srcb->srvc_hdl_chg = true;
   /* clear up all notification/indication registration */
   bta_gattc_clear_notif_registration(p_srcb, conn_id, s_handle, e_handle);
+  bta_gattc_invalidate_requests_in_range(p_srcb, s_handle, e_handle);
+
   /* service change indication all received, do discovery update */
   if (++p_srcb->update_count == bta_gattc_num_reg_app()) {
     /* send confirmation here if this is an indication, it should always be */

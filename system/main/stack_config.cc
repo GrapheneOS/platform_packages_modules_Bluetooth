@@ -42,6 +42,8 @@ const char* PTS_FORCE_LE_AUDIO_MULTIPLE_CONTEXTS_METADATA =
         "PTS_ForceLeAudioMultipleContextsMetadata";
 const char* PTS_EATT_PERIPHERAL_COLLISION_SUPPORT = "PTS_EattPeripheralCollionSupport";
 const char* PTS_EATT_USE_FOR_ALL_SERVICES = "PTS_UseEattForAllServices";
+const char* PTS_GATT_USE_DB_OUT_OF_SYNC_INSTEAD_OF_SERVICE_CHANGED =
+        "PTS_GattUseDbOutOfSyncInsteadOfServiceChanged";
 const char* PTS_L2CAP_ECOC_UPPER_TESTER = "PTS_L2capEcocUpperTester";
 const char* PTS_L2CAP_ECOC_MIN_KEY_SIZE = "PTS_L2capEcocMinKeySize";
 const char* PTS_L2CAP_ECOC_INITIAL_CHAN_CNT = "PTS_L2capEcocInitialChanCnt";
@@ -141,6 +143,11 @@ static bool get_pts_use_eatt_for_all_services(void) {
   return config_get_bool(*config, CONFIG_DEFAULT_SECTION, PTS_EATT_USE_FOR_ALL_SERVICES, false);
 }
 
+static bool get_pts_gatt_use_db_out_of_sync_instead_of_service_changed(void) {
+  return config_get_bool(*config, CONFIG_DEFAULT_SECTION,
+                         PTS_GATT_USE_DB_OUT_OF_SYNC_INSTEAD_OF_SERVICE_CHANGED, false);
+}
+
 static bool get_pts_force_le_audio_multiple_contexts_metadata(void) {
   return config_get_bool(*config, CONFIG_DEFAULT_SECTION,
                          PTS_FORCE_LE_AUDIO_MULTIPLE_CONTEXTS_METADATA, false);
@@ -199,6 +206,7 @@ const stack_config_t interface = {get_pts_avrcp_test,
                                   get_pts_unencrypt_broadcast,
                                   get_pts_eatt_peripheral_collision_support,
                                   get_pts_use_eatt_for_all_services,
+                                  get_pts_gatt_use_db_out_of_sync_instead_of_service_changed,
                                   get_pts_force_le_audio_multiple_contexts_metadata,
                                   get_pts_l2cap_ecoc_upper_tester,
                                   get_pts_l2cap_ecoc_min_key_size,

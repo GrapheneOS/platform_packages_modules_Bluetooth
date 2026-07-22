@@ -220,7 +220,7 @@ void bta_hf_client_rfc_fail(tBTA_HF_CLIENT_DATA* p_data) {
     return;
   }
 
-  if (com_android_bluetooth_flags_hfp_sdp_cleanup_on_disconnect()) {
+  if (com_android_bluetooth_flags_hfp_sdp_cleanup_on_rfcomm_disconnect()) {
     if (client_cb->p_disc_db != NULL) {
       (void)get_legacy_stack_sdp_api()->SDP_CancelServiceSearch(client_cb->p_disc_db);
       osi_free_and_reset((void**)&client_cb->p_disc_db);
@@ -293,7 +293,7 @@ void bta_hf_client_rfc_close(tBTA_HF_CLIENT_DATA* p_data) {
 
   bta_hf_client_at_reset(client_cb);
 
-  if (com_android_bluetooth_flags_hfp_sdp_cleanup_on_disconnect()) {
+  if (com_android_bluetooth_flags_hfp_sdp_cleanup_on_rfcomm_disconnect()) {
     if (client_cb->p_disc_db != NULL) {
       (void)get_legacy_stack_sdp_api()->SDP_CancelServiceSearch(client_cb->p_disc_db);
       osi_free_and_reset((void**)&client_cb->p_disc_db);

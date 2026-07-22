@@ -236,10 +236,10 @@ flag {
 }
 
 flag {
-    name: "hfp_sdp_cleanup_on_disconnect"
+    name: "hfp_sdp_cleanup_on_rfcomm_disconnect"
     namespace: "bluetooth"
     description: "Properly clean up SDP resources on RFCOMM disconnect for AG and HF."
-    bug: "522372489"
+    bug: "536884587"
     metadata {
         purpose: PURPOSE_BUGFIX
     }

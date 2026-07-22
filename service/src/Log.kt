@@ -25,8 +25,7 @@ private const val TAG = "BluetoothSystemServer"
 
 object Log {
 
-    private val DATE_TIME_FORMATTER =
-        DateTimeFormatter.ofPattern("MM-dd HH:mm:ss.SSS").withZone(ZoneId.systemDefault())
+    private val DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("MM-dd HH:mm:ss.SSS")
 
     // Kotlin could shorten below method by having a Throwable? that is default to null but the
     // current implementation of util.Log is behaving differently depending if it is called with
@@ -66,9 +65,11 @@ object Log {
 
     @JvmStatic
     fun timeToStringWithZone(timestamp: Long) =
-        DATE_TIME_FORMATTER.format(Instant.ofEpochMilli(timestamp))
+        DATE_TIME_FORMATTER.format(Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault()))
 
-    @JvmStatic fun timeToStringWithZone(time: Instant) = DATE_TIME_FORMATTER.format(time)
+    @JvmStatic
+    fun timeToStringWithZone(time: Instant) =
+        DATE_TIME_FORMATTER.format(time.atZone(ZoneId.systemDefault()))
 
     @JvmStatic
     fun address(address: String?): String {
