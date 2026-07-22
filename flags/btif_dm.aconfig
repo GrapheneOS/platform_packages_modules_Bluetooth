@@ -27,3 +27,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "abandon_pending_profiles_on_acl_failure"
+    namespace: "bluetooth"
+    description: "Remove address from pending profile queue if ACL connection fails"
+    bug: "537624326"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
