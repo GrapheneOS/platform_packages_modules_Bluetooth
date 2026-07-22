@@ -38,16 +38,8 @@ typedef uint16_t BtStatusCode;
 class BtStatus {
 public:
   BtStatus() = delete;
-  BtStatus(const BtStatus& other)
-      : code_(other.code_), origin_(other.origin_), toString_(other.toString_) {}
-  BtStatus& operator=(const BtStatus& other) {
-    if (this != &other) {
-      code_ = other.code_;
-      origin_ = other.origin_;
-      toString_ = other.toString_;
-    }
-    return *this;
-  }
+  BtStatus(const BtStatus& other) = default;
+  BtStatus& operator=(const BtStatus& other) = default;
 
   friend std::ostream& operator<<(std::ostream& os, const BtStatus& status);
 
@@ -128,6 +120,11 @@ protected:
   BtStatus(BtStatusCode c, BtStatusOrigin o, const std::string (*s)(BtStatusCode))
       : code_(c), origin_(o), toString_(s) {}
 };
+
+// We want BtStatus to be trivially copyable: the preference should be to pass the status by value
+// rather than const reference. This is important for the clang-tidy check
+// performance-unnecessary-value-param
+static_assert(std::is_trivially_copyable_v<BtStatus>, "BtStatus must be trivially copyable!");
 
 // Define the overloaded operator<<
 inline std::ostream& operator<<(std::ostream& os, const BtStatus& status) {
