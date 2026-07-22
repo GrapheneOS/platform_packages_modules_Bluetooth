@@ -30,13 +30,6 @@ object GattUtil {
     const val TAG_PREFIX = "BtGatt."
 
     @JvmField
-    val GATT_CLIENTS_NOTIFY_TO_ADAPTER_PACKAGES =
-        mapOf(
-            "com.google.android.gms" to "com.google.android.gms.findmydevice",
-            "com.google.android.apps.adm" to "",
-        )
-
-    @JvmField
     val GATT_CLIENTS_PREFER_RELAX_MODE =
         setOf(
             "activeunlock_primary",
