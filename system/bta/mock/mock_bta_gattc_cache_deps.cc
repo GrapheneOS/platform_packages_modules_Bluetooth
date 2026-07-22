@@ -26,8 +26,9 @@ tBTA_GATTC_SERV* bta_gattc_find_scb_by_cid(tCONN_ID /*conn_id*/) { return nullpt
 void bta_gattc_sm_execute(tBTA_GATTC_CLCB* /*p_clcb*/, tBTA_GATTC_DATA /*data*/) {}
 tBTA_GATTC_SERV* bta_gattc_find_srcb(const RawAddress& /*bda*/) { return nullptr; }
 void bta_gattc_server_disconnected(tBTA_GATTC_SERV* /*p_srcb*/) {}
-tBTA_GATTC_CLCB* bta_gattc_find_int_disconn_clcb(tCONN_ID /*conn_id*/,
-                                                 const tBTA_GATTC_DATA& /*msg*/) {
+tBTA_GATTC_CLCB* bta_gattc_find_int_disconn_clcb(tCONN_ID /*conn_id*/, AppId /*app_id*/,
+                                                 const RawAddress& /*remote_bda*/,
+                                                 tBT_TRANSPORT /*transport*/) {
   return nullptr;
 }
 tBTA_GATTC_RCB* bta_gattc_cl_get_regcb(uint8_t /*client_if*/) { return nullptr; }

@@ -219,8 +219,7 @@ void bta_gattc_deregister(tBTA_GATTC_RCB* p_clreg) {
       if (!p_clcb->in_use || p_clcb->p_rcb != p_clreg) {
         continue;
       }
-      tBTA_GATTC_DATA gattc_data{.event = BTA_GATTC_API_CLOSE_EVT};
-      bta_gattc_close(p_clcb.get(), gattc_data);
+      bta_gattc_close(p_clcb.get(), BtaGattcCloseType::FROM_STACK, GATT_CONN_TERMINATE_LOCAL_HOST);
     }
     // deallocated clcbs will not be accessed. Let them be cleaned up.
     bta_gattc_cleanup_clcb();
