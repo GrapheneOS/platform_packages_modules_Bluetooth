@@ -318,7 +318,7 @@ class LeAudio(val context: Context) : LeAudioImplBase(), Closeable {
 
             // Configure the selected device as active device if it is not
             // already.
-            bluetoothLeAudio.setActiveDevice(device)
+            bluetoothAdapter.setActiveDevice(device, BluetoothAdapter.ACTIVE_DEVICE_ALL)
 
             // Play an audio track.
             audioTrack!!.play()
@@ -365,7 +365,7 @@ class LeAudio(val context: Context) : LeAudioImplBase(), Closeable {
             if (bluetoothLeAudio.getConnectionState(device) != BluetoothLeAudio.STATE_CONNECTED) {
                 throw RuntimeException("Device is not connected, cannot start")
             }
-            bluetoothLeAudio.setActiveDevice(device)
+            bluetoothAdapter.setActiveDevice(device, BluetoothAdapter.ACTIVE_DEVICE_ALL)
             flow
                 .filter { it.action == BluetoothLeAudio.ACTION_LE_AUDIO_ACTIVE_DEVICE_CHANGED }
                 .filter { it.getBluetoothDeviceExtra() == device }
