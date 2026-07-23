@@ -1663,15 +1663,21 @@ public final class BluetoothAdapter {
      *
      * <p>This name is visible to remote Bluetooth devices.
      *
-     * <p>Valid Bluetooth names are a maximum of 248 bytes using UTF-8 encoding, although many
-     * remote devices can only display the first 40 characters, and some may be limited to just 20.
+     * <p>Valid Bluetooth names are a maximum of 248 bytes using UTF-8 encoding(see [Vol 2] Part C,
+     * Section 4.3.5), although many remote devices can only display the first 40 characters, and
+     * some may be limited to just 20.
      *
-     * <p>If Bluetooth state is not {@link #STATE_ON}, this API will return false. After turning on
-     * Bluetooth, wait for {@link #ACTION_STATE_CHANGED} with {@link #STATE_ON} to get the updated
-     * value.
+     * <p>Note: The factory name is the result of
      *
-     * @param name a valid Bluetooth name
-     * @return true if the name was set, false otherwise
+     * <ol>
+     *   <li>System property 'bluetooth.device.default_name'
+     *   <li>Settings.Global.DEVICE_NAME
+     *   <li>System property 'ro.product.model'
+     *   <li>Hardcoded value 'Android'
+     * </ol>
+     *
+     * @param name a valid Bluetooth name or null to reset to factory default
+     * @return true
      */
     @RequiresLegacyBluetoothAdminPermission
     @RequiresBluetoothConnectPermission

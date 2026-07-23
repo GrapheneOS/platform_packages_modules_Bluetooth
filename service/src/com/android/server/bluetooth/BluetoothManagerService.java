@@ -302,6 +302,13 @@ public class BluetoothManagerService {
         } catch (RuntimeException e) {
             Log.e(TAG, "factoryReset: Failed to reset snoop log mode", e);
         }
+        String defaultName = validateLocalName(null);
+        if (!Objects.equals(defaultName, mName)) {
+            storeName(defaultName);
+        }
+        if (mAddress != null) {
+            storeAddress(null);
+        }
         BluetoothDebug.setupBluetoothDebugOptions();
 
         if (count == 10 || mState.oneOf(State.OFF)) {
