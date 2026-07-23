@@ -1681,6 +1681,7 @@ protected:
     set_com_android_bluetooth_flags_leaudio_fix_update_available_context_type(true);
     set_com_android_bluetooth_flags_csis_quirk_for_single_device_with_sirk_all_zeros(true);
     set_com_android_bluetooth_flags_leaudio_codec_id_support(true);
+    set_com_android_bluetooth_flags_leaudio_change_autoconnect_policy(true);
     set_com_android_bluetooth_flags_leaudio_improve_configuration_caching(true);
     set_com_android_bluetooth_flags_leaudio_fix_resume_while_reconfiguration(true);
     set_com_android_bluetooth_flags_leaudio_gatt_multiread_quirk(true);
@@ -5051,7 +5052,7 @@ TEST_F(UnicastTestNoInit, ConnectFailedDueToInvalidParameters) {
 
   /* Prepare  mock to not inject connect event so the device can stay in
    * CONNECTING state*/
-  ON_CALL(mock_gatt_interface_, Open(_, _, BTM_BLE_DIRECT_CONNECTION))
+  ON_CALL(mock_gatt_interface_, Open(_, _, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .WillByDefault(DoAll(Return()));
 
   const RawAddress test_address0 = GetTestAddress(0);
@@ -5106,12 +5107,14 @@ TEST_F(UnicastTestNoInit, ConnectFailedDueToInvalidParameters) {
                                  std::move(ases), std::move(gmap_data)));
   });
 
-  // Expect stored device0 to connect automatically (first directed connection )
-  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address0, BTM_BLE_DIRECT_CONNECTION))
+  // Expect stored device0 to start target announcements
+  EXPECT_CALL(mock_gatt_interface_,
+              Open(app_id, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
-  // Expect stored device1 to connect automatically (first direct connection)
-  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address1, BTM_BLE_DIRECT_CONNECTION))
+  // Expect stored device1 to start target announcements
+  EXPECT_CALL(mock_gatt_interface_,
+              Open(app_id, test_address1, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
   ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address1, _)).WillByDefault(DoAll(Return(true)));
@@ -5170,7 +5173,7 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsBroakenStorage) {
 
   /* Prepare  mock to not inject connect event so the device can stay in
    * CONNECTING state*/
-  ON_CALL(mock_gatt_interface_, Open(_, _, BTM_BLE_DIRECT_CONNECTION))
+  ON_CALL(mock_gatt_interface_, Open(_, _, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .WillByDefault(DoAll(Return()));
 
   const RawAddress test_address0 = GetTestAddress(0);
@@ -5212,12 +5215,14 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsBroakenStorage) {
     SyncOnMainLoop();
   });
 
-  // Expect stored device0 to connect automatically (first directed connection )
-  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address0, BTM_BLE_DIRECT_CONNECTION))
+  // Expect stored device0 to start target announcements
+  EXPECT_CALL(mock_gatt_interface_,
+              Open(app_id, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
-  // Expect stored device1 to connect automatically (first direct connection)
-  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address1, BTM_BLE_DIRECT_CONNECTION))
+  // Expect stored device1 to start target announcements
+  EXPECT_CALL(mock_gatt_interface_,
+              Open(app_id, test_address1, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
   ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address1, _)).WillByDefault(DoAll(Return(true)));
@@ -5291,7 +5296,7 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsCsisGrouped) {
 
   /* Prepare  mock to not inject connect event so the device can stay in
    * CONNECTING state*/
-  ON_CALL(mock_gatt_interface_, Open(_, _, BTM_BLE_DIRECT_CONNECTION))
+  ON_CALL(mock_gatt_interface_, Open(_, _, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .WillByDefault(DoAll(Return()));
 
   const RawAddress test_address0 = GetTestAddress(0);
@@ -5347,12 +5352,14 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsCsisGrouped) {
     SyncOnMainLoop();
   });
 
-  // Expect stored device0 to connect automatically (first directed connection )
-  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address0, BTM_BLE_DIRECT_CONNECTION))
+  // Expect stored device0 to start target announcements
+  EXPECT_CALL(mock_gatt_interface_,
+              Open(app_id, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
-  // Expect stored device1 to connect automatically (first direct connection)
-  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address1, BTM_BLE_DIRECT_CONNECTION))
+  // Expect stored device1 to start target announcements
+  EXPECT_CALL(mock_gatt_interface_,
+              Open(app_id, test_address1, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
   ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address1, _)).WillByDefault(DoAll(Return(true)));
@@ -5474,7 +5481,7 @@ TEST_F(UnicastTest, LoadStoredBandedHeadphones) {
 
   /* Prepare  mock to not inject connect event so the device can stay in
    * CONNECTING state*/
-  ON_CALL(mock_gatt_interface_, Open(_, _, BTM_BLE_DIRECT_CONNECTION))
+  ON_CALL(mock_gatt_interface_, Open(_, _, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .WillByDefault(DoAll(Return()));
 
   // Re-Initialize & load from storage
@@ -5530,7 +5537,7 @@ TEST_F(UnicastTestNoInit, ServiceChangedBeforeServiceIsConnected) {
 
   /* Prepare  mock to not inject connect event so the device can stay in
    * CONNECTING state*/
-  ON_CALL(mock_gatt_interface_, Open(_, _, BTM_BLE_DIRECT_CONNECTION))
+  ON_CALL(mock_gatt_interface_, Open(_, _, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .WillByDefault(DoAll(Return()));
 
   const RawAddress test_address0 = GetTestAddress(0);
@@ -5586,12 +5593,14 @@ TEST_F(UnicastTestNoInit, ServiceChangedBeforeServiceIsConnected) {
     SyncOnMainLoop();
   });
 
-  // Expect stored device0 to connect automatically (first directed connection )
-  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address0, BTM_BLE_DIRECT_CONNECTION))
+  // Expect stored device0 to start target announcements
+  EXPECT_CALL(mock_gatt_interface_,
+              Open(app_id, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
-  // Expect stored device1 to connect automatically (first direct connection)
-  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address1, BTM_BLE_DIRECT_CONNECTION))
+  // Expect stored device1 to start target announcements
+  EXPECT_CALL(mock_gatt_interface_,
+              Open(app_id, test_address1, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
   ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address1, _)).WillByDefault(DoAll(Return(true)));
@@ -5712,13 +5721,18 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsCsisGroupedDifferently) {
           .Times(1);
   ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address0, _)).WillByDefault(DoAll(Return(true)));
 
-  // First device will got connected
-  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address0, BTM_BLE_DIRECT_CONNECTION))
-          .Times(1);
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, _)).Times(1);
+  /* Simulate connection happens for TA */
+  ON_CALL(mock_gatt_interface_, Open(app_id, _, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+          .WillByDefault(
+                  Invoke([&](AppId /*app_id*/, const RawAddress& remote_bda, bool /*is_direct*/) {
+                    InjectConnectedEvent(remote_bda, global_conn_id++);
+                  }));
+
+  // First device will get connected
   EXPECT_CALL(mock_gatt_interface_,
               Open(app_id, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
-          .Times(1);
+          .Times(2);
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, _)).Times(1);
 
   // Expect stored device1 to NOT connect automatically
   EXPECT_CALL(mock_audio_hal_client_callbacks_,
@@ -5726,7 +5740,8 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsCsisGroupedDifferently) {
           .Times(0);
   ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address1, _)).WillByDefault(DoAll(Return(true)));
 
-  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address1, BTM_BLE_DIRECT_CONNECTION))
+  EXPECT_CALL(mock_gatt_interface_,
+              Open(app_id, test_address1, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(0);
 
   // Initialize
@@ -5745,7 +5760,9 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsCsisGroupedDifferently) {
   Mock::VerifyAndClearExpectations(&mock_gatt_interface_);
   Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
 
-  // Simulate device is not there and phone fallbacks to targeted announcements
+  ON_CALL(mock_gatt_interface_, Open(app_id, _, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+          .WillByDefault(DoAll(Return()));
+  // Simulate GATT reports device is not there and phone fallbacks to targeted announcements
   EXPECT_CALL(mock_gatt_interface_,
               Open(app_id, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);

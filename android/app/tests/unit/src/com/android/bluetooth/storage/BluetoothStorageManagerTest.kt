@@ -491,6 +491,21 @@ class BluetoothStorageManagerTest(flags: FlagsWrapper) : BaseRealStorageManagerT
         }
 
     @Test
+    fun getMostRecentlyActiveLeAudioDevices() =
+        runTest(testDispatcher) {
+            doReturn(setOf(device1, device2)).whenever(adapterService).bondedDevices
+            assertThat(storage.getMostRecentlyActiveLeAudioDevices()).isEmpty()
+
+            storage.onDeviceConnected(device1, BluetoothProfile.LE_AUDIO)
+            assertThat(storage.getMostRecentlyActiveLeAudioDevices()).containsExactly(device1)
+
+            storage.onDeviceConnected(device2, BluetoothProfile.LE_AUDIO)
+            assertThat(storage.getMostRecentlyActiveLeAudioDevices())
+                .containsExactly(device2, device1)
+                .inOrder()
+        }
+
+    @Test
     fun memoryOnlyCache_evictsEldestUnbonded() =
         runTest(testDispatcher) {
             // Add 21 unbonded devices (MAX_UNBONDED_CACHE_SIZE is 20)
@@ -573,10 +588,13 @@ class BluetoothStorageManagerTest(flags: FlagsWrapper) : BaseRealStorageManagerT
             storage.onDeviceConnected(device2, BluetoothProfile.A2DP)
             storage.onDeviceConnected(device1, BluetoothProfile.HEADSET)
             storage.onDeviceConnected(device2, BluetoothProfile.HEADSET)
+            storage.onDeviceConnected(device1, BluetoothProfile.LE_AUDIO)
+            storage.onDeviceConnected(device2, BluetoothProfile.LE_AUDIO)
 
             // Verify both are in active lists
             assertThat(storage.getMostRecentlyActiveA2dpDevice()).isEqualTo(device2)
             assertThat(storage.getMostRecentlyActiveHfpDevices()).contains(device2)
+            assertThat(storage.getMostRecentlyActiveLeAudioDevices()).contains(device2)
 
             // Simulate device2 being unbonded
             doReturn(setOf(device1)).whenever(adapterService).bondedDevices
@@ -589,6 +607,8 @@ class BluetoothStorageManagerTest(flags: FlagsWrapper) : BaseRealStorageManagerT
             assertThat(storage.getMostRecentlyActiveA2dpDevice()).isEqualTo(device1)
             assertThat(storage.getMostRecentlyActiveHfpDevices()).doesNotContain(device2)
             assertThat(storage.getMostRecentlyActiveHfpDevices()).contains(device1)
+            assertThat(storage.getMostRecentlyActiveLeAudioDevices()).doesNotContain(device2)
+            assertThat(storage.getMostRecentlyActiveLeAudioDevices()).contains(device1)
         }
 
     fun dump_withConnectedDevices_addressIsAnonymized() =
