@@ -31,8 +31,7 @@
 #include "hci/address.h"
 #include "os/utils.h"
 
-namespace bluetooth {
-namespace storage {
+namespace bluetooth::storage {
 
 // A memory operated section-key-value structured config
 //
@@ -54,40 +53,30 @@ class ConfigCache {
 public:
   ConfigCache(size_t temp_device_capacity,
               std::unordered_set<std::string_view> persistent_property_names);
-
+  ConfigCache(ConfigCache&& other);
   ConfigCache(const ConfigCache&) = delete;
+
+  ~ConfigCache() = default;
+
+  ConfigCache& operator=(ConfigCache&& other);
   ConfigCache& operator=(const ConfigCache&) = delete;
 
-  virtual ~ConfigCache() = default;
-
-  // no copy
-
-  // can move
-  ConfigCache(ConfigCache&& other) noexcept;
-  ConfigCache& operator=(ConfigCache&& other) noexcept;
-
-  // comparison operators, callback doesn't count
-  bool operator==(const ConfigCache& rhs) const;
-  bool operator!=(const ConfigCache& rhs) const;
-
   // observers
-  virtual bool HasSection(const std::string& section) const;
-  virtual bool HasProperty(const std::string& section, const std::string& property) const;
+  bool HasSection(const std::string& section) const;
+  bool HasProperty(const std::string& section, const std::string& property) const;
   // Get property, return std::nullopt if section or property does not exist
-  virtual std::optional<std::string> GetProperty(const std::string& section,
-                                                 const std::string& property) const;
+  std::optional<std::string> GetProperty(const std::string& section,
+                                         const std::string& property) const;
   // Returns a copy of persistent device MAC addresses
-  virtual std::vector<std::string> GetPersistentSections() const;
-  // Return true if a section is persistent
-  virtual bool IsPersistentSection(const std::string& section) const;
+  std::vector<std::string> GetPersistentSections() const;
   // Return true if a section has one of the properties in |property_names|
-  virtual bool HasAtLeastOneMatchingPropertiesInSection(
+  bool HasAtLeastOneMatchingPropertiesInSection(
           const std::string& section,
           const std::unordered_set<std::string_view>& property_names) const;
   // Return true if a property is part of persistent_property_names_
-  virtual bool IsPersistentProperty(const std::string& property) const;
+  bool IsPersistentProperty(const std::string& property) const;
   // Serialize to legacy config format
-  virtual std::string SerializeToLegacyFormat() const;
+  std::string SerializeToLegacyFormat() const;
   // Return a copy of pair<section_name, property_value> with property
   struct SectionAndPropertyValue {
     std::string section;
@@ -97,30 +86,29 @@ public:
     }
     bool operator!=(const SectionAndPropertyValue& rhs) const { return !(*this == rhs); }
   };
-  virtual std::vector<SectionAndPropertyValue> GetSectionNamesWithProperty(
+  std::vector<SectionAndPropertyValue> GetSectionNamesWithProperty(
           const std::string& property) const;
   // Returns all property names in the specific section.
-  virtual std::vector<std::string> GetPropertyNames(const std::string& section) const;
+  std::vector<std::string> GetPropertyNames(const std::string& section) const;
 
   // modifiers
   // Commit all mutation entries in sequence while holding the config mutex
-  virtual void SetProperty(std::string section, std::string property, std::string value,
-                           bool notify_change = true);
-  virtual bool RemoveSection(const std::string& section);
-  virtual bool RemoveProperty(const std::string& section, const std::string& property);
-  virtual void ConvertEncryptOrDecryptKeyIfNeeded();
+  void SetProperty(std::string section, std::string property, std::string value,
+                   bool notify_change = true);
+  bool RemoveSection(const std::string& section);
+  bool RemoveProperty(const std::string& section, const std::string& property);
+  void ConvertEncryptOrDecryptKeyIfNeeded();
   // TODO: have a systematic way of doing this instead of specialized methods
   // Remove sections with |property| set
-  virtual void RemoveSectionWithProperty(const std::string& property);
+  void RemoveSectionWithProperty(const std::string& property);
   // Set a callback to notify interested party that a persistent config change has just happened
-  virtual void SetPersistentConfigChangedCallback(
-          std::function<void()> persistent_config_changed_callback);
+  void SetPersistentConfigChangedCallback(std::function<void()> persistent_config_changed_callback);
 
   // Device config specific methods
   // TODO: methods here should be moved to a device specific config cache if this config cache is
   // supposed to be generic Legacy stack has device type inconsistencies, this method is trying to
   // fix it
-  virtual bool FixDeviceTypeInconsistencies();
+  bool FixDeviceTypeInconsistencies();
 
   // static methods
   // Check if section is formatted as a MAC address
@@ -153,5 +141,4 @@ private:
   }
 };
 
-}  // namespace storage
-}  // namespace bluetooth
+}  // namespace bluetooth::storage

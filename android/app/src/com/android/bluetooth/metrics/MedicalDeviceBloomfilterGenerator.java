@@ -47,10 +47,10 @@ public class MedicalDeviceBloomfilterGenerator {
                     + "4AEF540DBAA4F61C22AC26201538A164B0C"
                     + "914D3016620347058B8B7E9808202900A16"
                     + "D86D99389C1895528981155A20B6C87EA38"
-                    + "04B809585EA920DF03E69623E8090390A01"
+                    + "04B80D585EA920DF03E69623E8090390A01"
                     + "E829E4C2FE188B256010B15A21048DB8909"
                     + "608B351043ED45C08E73516B4B5019981C7"
-                    + "D62A869A44BA5CE023100C3AE4200338821"
+                    + "D62A86DA44BA5CE023100C3AE4200338821"
                     + "5821803143F00101241B4203508";
 
     /** Provide byte[] version of a given string */

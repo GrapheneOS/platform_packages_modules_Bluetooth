@@ -269,6 +269,10 @@ bool btm_is_encrypted(const RawAddress& bd_addr, tBT_TRANSPORT transport) {
   return BtmSecurity::Get().IsDeviceEncrypted(bd_addr, transport);
 }
 
+bool btm_is_tak_encrypted(const RawAddress& bd_addr) {
+  return BtmSecurity::Get().IsTakEncrypted(bd_addr);
+}
+
 bool btm_is_link_key_authed(const RawAddress& bd_addr, tBT_TRANSPORT transport) {
   return BtmSecurity::Get().IsLinkKeyAuthenticated(bd_addr, transport);
 }

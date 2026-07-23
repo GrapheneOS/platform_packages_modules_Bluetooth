@@ -83,6 +83,10 @@ import com.android.server.bluetooth.satellite.SatelliteModeListener;
 import com.android.tests.bluetooth.FlagsWrapper;
 import com.android.tests.bluetooth.StaticMockitoRule;
 
+import kotlin.coroutines.Continuation;
+import kotlin.coroutines.CoroutineContext;
+import kotlin.coroutines.EmptyCoroutineContext;
+
 import org.hamcrest.Matcher;
 import org.hamcrest.core.AllOf;
 import org.junit.After;
@@ -101,6 +105,7 @@ import platform.test.runner.parameterized.Parameters;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @RunWith(ParameterizedAndroidJunit4.class)
 public class BluetoothManagerServiceTest {
@@ -1421,7 +1426,7 @@ public class BluetoothManagerServiceTest {
         mCurrentUser = OTHER_USER;
         supervisor.onUserStoppingFromJava(DEFAULT_USER);
 
-        mManagerService.enable(0, "supervisor__userStop_priorToUserSwitch_emulateSwitch");
+        mManagerService.enable(0, "supervisor__userStop_whenCurrent_emulateSwitch");
         transition_offToOn(); // Enforce mCurrentUser is used (see acceptBluetoothBinding)
 
         endTest();
@@ -1446,7 +1451,7 @@ public class BluetoothManagerServiceTest {
         supervisor.onUserStartingFromJava(DEFAULT_USER);
         supervisor.onUserStoppingFromJava(OTHER_USER);
 
-        mManagerService.enable(0, "supervisor__userStop_priorToUserSwitch_emulateSwitch");
+        mManagerService.enable(0, "supervisor__userStop_whenNotCurrent_nothingHappen");
         transition_offToOn(); // Enforce mCurrentUser is used (see acceptBluetoothBinding)
 
         endTest();
@@ -1473,6 +1478,82 @@ public class BluetoothManagerServiceTest {
         supervisor.onUserStartingFromJava(OTHER_USER);
         assertThrows(
                 IllegalStateException.class, () -> supervisor.onUserStoppingFromJava(mCurrentUser));
+
+        endTest();
+    }
+
+    @Test
+    public void supervisor__userStop_whenCurrent_waitsForOff_async() throws Exception {
+        mLooper = new TestLooper(() -> 0L);
+        mManagerService =
+                new BluetoothManagerService(
+                        mContext,
+                        mLooper.getLooper(),
+                        "default",
+                        mBluetoothComponent,
+                        mTimeProvider);
+        BluetoothRestriction.initialize(
+                mContext, mLooper.getLooper(), mManagerService::onRestrictionChange);
+        mManagerService.registerAdapter(mManagerCallback);
+
+        var supervisor =
+                new BluetoothSupervisorLegacy(
+                        mContext, mLooper.getLooper(), mBluetoothComponent, mManagerService);
+        supervisor.onUserStartingFromJava(DEFAULT_USER);
+
+        mManagerService.enable(0, "supervisor__userStop_whenCurrent_waitsForOff_async");
+        IBluetoothCallback btCallback = transition_offToOn();
+        assertThat(mManagerService.getState()).isEqualTo(State.ON);
+
+        // Emulate the user has switch, but don't request a user switch, instead, stop the previous
+        mCurrentUser = OTHER_USER;
+
+        AtomicBoolean completed = new AtomicBoolean(false);
+        Object result =
+                supervisor.onUserStopping(
+                        DEFAULT_USER,
+                        new Continuation<kotlin.Unit>() {
+                            @Override
+                            public CoroutineContext getContext() {
+                                return EmptyCoroutineContext.INSTANCE;
+                            }
+
+                            @Override
+                            public void resumeWith(Object o) {
+                                completed.set(true);
+                            }
+                        });
+
+        // It should have suspended because BT is ON
+        assertThat(result)
+                .isEqualTo(kotlin.coroutines.intrinsics.CoroutineSingletons.COROUTINE_SUSPENDED);
+        assertThat(completed.get()).isFalse();
+
+        // User stop is forward as a user switch that stop Bluetooth
+        transition_onToTurningOff();
+
+        btCallback.onBluetoothStateChange(State.TURNING_OFF, State.BLE_TURNING_OFF);
+        transition_turningOffToBleTurningOff();
+        assertThat(mManagerService.getState()).isEqualTo(State.BLE_TURNING_OFF);
+
+        // Still not completed
+        assertThat(completed.get()).isFalse();
+
+        // Final step to OFF
+        btCallback.onBluetoothStateChange(State.BLE_TURNING_OFF, State.OFF);
+        transition_bleTurningOffToOff();
+
+        // The coroutine should have completed now (resumed synchronously during dispatch)
+        assertThat(completed.get()).isTrue();
+
+        // But executeUserSwitch should NOT have run yet because it was posted.
+        verify(mContext, never()).createContextAsUser(eq(OTHER_USER), anyInt());
+
+        // Now dispatch the posted executeUserSwitch and complete transition to ON for the new user
+        syncHandler(0);
+        verify(mContext).createContextAsUser(eq(OTHER_USER), anyInt());
+        transition_offToOn();
+        assertThat(mManagerService.getState()).isEqualTo(State.ON);
 
         endTest();
     }

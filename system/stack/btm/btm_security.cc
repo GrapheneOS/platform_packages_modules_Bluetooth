@@ -69,7 +69,7 @@ void BtmSecurity::Free() {
   pairing_timer_ = nullptr;
 }
 
-const BtmSecurityRecord* BtmSecurity::findSecRec(const RawAddress bd_addr) {
+const BtmSecurityRecord* BtmSecurity::findSecRec(const RawAddress bd_addr) const {
   const BtmDevice* p_device = btm_find_dev(bd_addr);
   if (p_device != nullptr) {
     return &p_device->sec_rec;
@@ -91,6 +91,15 @@ bool BtmSecurity::IsDeviceEncrypted(const RawAddress bd_addr, tBT_TRANSPORT tran
 
   log::error("unknown device:{}", bd_addr);
   return false;
+}
+
+bool BtmSecurity::IsTakEncrypted(const RawAddress bd_addr) const {
+  const BtmSecurityRecord* sec_rec = findSecRec(bd_addr);
+  if (sec_rec == nullptr) {
+    log::error("unknown device:{}", bd_addr);
+    return false;
+  }
+  return sec_rec->is_le_tak_encrypted();
 }
 
 bool BtmSecurity::IsLinkKeyAuthenticated(const RawAddress bd_addr, tBT_TRANSPORT transport) {

@@ -68,6 +68,7 @@ constexpr uint8_t BTM_TAK_MAX_RETRIES = 3;
 bool btm_sec_register(const BtmAppReg& app_reg);
 
 bool btm_is_encrypted(const RawAddress& bd_addr, tBT_TRANSPORT transport);
+bool btm_is_tak_encrypted(const RawAddress& bd_addr);
 bool btm_is_link_key_authed(const RawAddress& bd_addr, tBT_TRANSPORT transport);
 bool btm_is_authenticated(const RawAddress& bd_addr, tBT_TRANSPORT transport);
 

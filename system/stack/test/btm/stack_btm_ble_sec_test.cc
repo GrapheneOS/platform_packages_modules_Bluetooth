@@ -25,6 +25,7 @@
 #include "hci/controller_mock.h"
 #include "stack/btm/btm_ble_sec.h"
 #include "stack/btm/btm_dev.h"
+#include "stack/btm/btm_sec.h"
 #include "stack/btm/btm_security.h"
 #include "stack/include/ble_hci_link_interface.h"
 #include "stack/include/btm_ble_sec_api_types.h"
@@ -1033,4 +1034,32 @@ TEST_F(StackBtmBleSecTest, btm_ble_start_tak_already_encrypted) {
           .Times(1);
 
   btm_ble_start_tak(bd_addr, key);
+}
+
+TEST_F(StackBtmBleSecTest, btm_is_tak_encrypted) {
+  set_com_android_bluetooth_flags_encryption_using_transient_application_key(true);
+  const RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+
+  // Unknown device returns false
+  EXPECT_FALSE(btm_is_tak_encrypted(bd_addr));
+  EXPECT_FALSE(get_security_client_interface().BTM_IsTakEncrypted(bd_addr));
+
+  BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
+  ASSERT_NE(nullptr, p_device);
+
+  // Device with no tak_info returns false
+  EXPECT_FALSE(btm_is_tak_encrypted(bd_addr));
+  EXPECT_FALSE(get_security_client_interface().BTM_IsTakEncrypted(bd_addr));
+
+  Tak key = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+  p_device->sec_rec.tak_info = std::make_unique<BtmSecTakInfo>(key, p_device->role_central);
+
+  // TAK state ENCRYPTING returns false
+  EXPECT_FALSE(btm_is_tak_encrypted(bd_addr));
+  EXPECT_FALSE(get_security_client_interface().BTM_IsTakEncrypted(bd_addr));
+
+  // TAK state TAK_STATE_ENCRYPTED returns true
+  p_device->sec_rec.tak_info->state = TAK_STATE_ENCRYPTED;
+  EXPECT_TRUE(btm_is_tak_encrypted(bd_addr));
+  EXPECT_TRUE(get_security_client_interface().BTM_IsTakEncrypted(bd_addr));
 }

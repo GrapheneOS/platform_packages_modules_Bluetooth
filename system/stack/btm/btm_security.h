@@ -97,13 +97,14 @@ public:
 
   bool IsDeviceBonded(const RawAddress bd_addr, tBT_TRANSPORT transport = BT_TRANSPORT_AUTO);
   bool IsDeviceEncrypted(const RawAddress bd_addr, tBT_TRANSPORT transport);
+  bool IsTakEncrypted(const RawAddress bd_addr) const;
   bool IsDeviceAuthenticated(const RawAddress bd_addr, tBT_TRANSPORT transport);
   bool IsLinkKeyAuthenticated(const RawAddress bd_addr, tBT_TRANSPORT transport);
   bool IsSecCBInitialized() {
     return sec_collision_timer_ != nullptr; /* re-using the timer as init indicator */
   }
 
-  const BtmSecurityRecord* findSecRec(const RawAddress bd_addr);
+  const BtmSecurityRecord* findSecRec(const RawAddress bd_addr) const;
 
   void change_pairing_state(tBTM_PAIRING_STATE new_state);
   BtmDevice* for_each_dev_rec(sec_dev_rec_iter_cb cb, void* context);

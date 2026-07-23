@@ -12,16 +12,6 @@ flag {
 }
 
 flag {
-    name: "asha_connect_coc_after_audio_start"
-    namespace: "bluetooth"
-    description: "Report device as active before CoC is connected and connect CoC when audio starts"
-    bug: "502804745"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "set_active_device_in_hearing_aid_native"
     namespace: "bluetooth"
     description: "Add method to set active device for hearing aid native layer"

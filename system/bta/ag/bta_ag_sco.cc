@@ -79,6 +79,9 @@ using namespace bluetooth::shim;
 static void updateCodecParametersFromProviderInfo(tBTA_AG_UUID_CODEC esco_codec,
                                                   enh_esco_params_t& params);
 
+static void bta_ag_cback_sco(tBTA_AG_SCB* p_scb, tBTA_AG_EVT event,
+                             SCO_CONNECTION_FAILURES reason = NO_FAILURE);
+
 static bool sco_allowed = true;
 static bool is_sco_managed_by_audio = false;
 static bool hfp_software_datapath_enabled = false;
@@ -282,6 +285,15 @@ static void bta_ag_sco_disc_cback(uint16_t sco_idx, SCO_CONNECTION_FAILURES reas
         } else {
           hfp_offload_interface->CancelStreamingRequest();
         }
+        if (com_android_bluetooth_flags_hfp_amsco_sco_open_timeout_acl_disconnected_fix()) {
+          // In AMSCO mode, if the ACL/RFCOMM link dropped, proactively notify AHAL
+          // because downstream state machine callbacks will be bypassed.
+          if (!bta_ag_cb.sco.p_curr_scb->svc_conn) {
+            log::info("SCO open failed while ACL/RFCOMM disconnected, notifying AHAL, reason: {}",
+                      static_cast<int>(reason));
+            bta_ag_cback_sco(bta_ag_cb.sco.p_curr_scb, BTA_AG_AUDIO_CLOSE_EVT, reason);
+          }
+        }
       }
     }
 
@@ -421,7 +433,7 @@ static void bta_ag_esco_connreq_cback(tBTM_ESCO_EVT event, tBTM_ESCO_EVT_DATA* p
  *
  ******************************************************************************/
 static void bta_ag_cback_sco(tBTA_AG_SCB* p_scb, tBTA_AG_EVT event,
-                             SCO_CONNECTION_FAILURES reason = NO_FAILURE) {
+                             SCO_CONNECTION_FAILURES reason) {
   tBTA_AG_HDR sco = {};
   sco.handle = bta_ag_scb_to_idx(p_scb);
   sco.app_id = p_scb->app_id;

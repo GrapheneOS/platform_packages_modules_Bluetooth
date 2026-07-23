@@ -186,9 +186,6 @@ android_robolectric_test {
         "src/satellite/ModeListener.kt",
         "src/satellite/ModeListenerTest.kt",
     ],
-    java_resource_dirs: [
-        "test_resources",
-    ],
 
     static_libs: [
         "android.bluetooth.platform.flags-aconfig-java-export",

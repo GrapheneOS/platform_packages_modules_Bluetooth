@@ -34,7 +34,6 @@ using bluetooth::hci::DistanceMeasurementSightType;
 using namespace bluetooth;
 
 extern BtmDevice* btm_find_dev(const RawAddress& bd_addr);
-extern bool BTM_IsEncrypted(const RawAddress& bd_addr, tBT_TRANSPORT transport);
 
 class DistanceMeasurementInterfaceImpl : public DistanceMeasurementInterface,
                                          public bluetooth::hci::DistanceMeasurementCallbacks,
@@ -90,8 +89,10 @@ public:
     auto distance_measurement_location_type =
             static_cast<DistanceMeasurementLocationType>(location_type);
     hci::Role local_hci_role = hci::Role::CENTRAL;
-    if (!get_security_client_interface().BTM_IsEncrypted(identity_addr, BT_TRANSPORT_LE) &&
-        distance_measurement_method == DistanceMeasurementMethod::METHOD_CS) {
+    bool encrypted =
+            get_security_client_interface().BTM_IsEncrypted(identity_addr, BT_TRANSPORT_LE) ||
+            get_security_client_interface().BTM_IsTakEncrypted(identity_addr);
+    if (!encrypted && distance_measurement_method == DistanceMeasurementMethod::METHOD_CS) {
       if (retries < kMaxRetryCount) {
         log::info("Connection is not encrypted, retrying in {} ms", kRetryIntervalMs);
         do_in_main_thread_delayed(

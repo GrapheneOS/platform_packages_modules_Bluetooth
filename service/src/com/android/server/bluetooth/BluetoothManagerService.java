@@ -115,7 +115,7 @@ public class BluetoothManagerService {
                     "bluetooth.hardware.degraded_performance_mode.enabled", false);
 
     @VisibleForTesting static final Duration TIMEOUT_BIND;
-    private static final Duration STATE_TIMEOUT;
+    static final Duration STATE_TIMEOUT;
     @VisibleForTesting static final Duration SERVICE_RESTART_DELAY = Duration.ofMillis(400);
     private static final Duration ADD_PROXY_DELAY = Duration.ofMillis(100);
 
@@ -155,7 +155,7 @@ public class BluetoothManagerService {
     private final BluetoothComponent mBluetoothComponent;
     private final TimeProvider mTimeProvider;
 
-    private final BluetoothAdapterState mState = new BluetoothAdapterState();
+    final BluetoothAdapterState mState = new BluetoothAdapterState();
     private final List<Instant> mCrashTimestamps = new ArrayList<>();
     private final RemoteCallbackList<IBluetoothManagerCallback> mCallbacks =
             new RemoteCallbackList<>();
@@ -175,6 +175,7 @@ public class BluetoothManagerService {
     private Context mUserContext;
     private UserHandle mUser;
     private UserHandle mPendingUser; // Non null only when user switch is pending
+    private boolean mPostExecuteUserSwitch = false;
 
     private Optional<Boolean> mQuietEnable = Optional.empty();
     private boolean mEnable = false;
@@ -404,8 +405,17 @@ public class BluetoothManagerService {
     }
 
     void onUserSwitching(UserHandle userHandle) {
-        Log.d(TAG, "onUserSwitching(" + userHandle + ") -- Direct switch");
-        handleSwitchUser(userHandle);
+        onUserSwitching(userHandle, false);
+    }
+
+    void onUserSwitching(UserHandle userHandle, boolean fromUserStopping) {
+        Log.d(
+                TAG,
+                "onUserSwitching("
+                        + userHandle
+                        + ") -- Direct switch, fromUserStopping="
+                        + fromUserStopping);
+        handleSwitchUser(userHandle, fromUserStopping);
     }
 
     private void forceToOffFromModeChange(int currentState, int reason) {
@@ -1051,7 +1061,11 @@ public class BluetoothManagerService {
     /** Called when switching to a different foreground user. */
     @VisibleForTesting
     void handleSwitchUser(UserHandle nextUser) {
-        Log.d(TAG, "handleSwitchUser(" + nextUser + ")");
+        handleSwitchUser(nextUser, false);
+    }
+
+    void handleSwitchUser(UserHandle nextUser, boolean fromUserStopping) {
+        Log.d(TAG, "handleSwitchUser(" + nextUser + "), fromUserStopping=" + fromUserStopping);
         if (mUser.equals(nextUser) && mState.oneOf(State.TURNING_ON)) {
             // When shutting down, we must complete the switch in order to restart, else we skip
             Log.d(TAG, "handleSwitchUser: nothing to do - fast switch on " + mUser);
@@ -1071,9 +1085,14 @@ public class BluetoothManagerService {
         }
 
         if (mState.oneOf(State.OFF)) {
-            executeUserSwitch(nextUser);
+            if (fromUserStopping) {
+                mPendingUser = nextUser;
+                post(() -> executeUserSwitch(nextUser));
+            } else {
+                executeUserSwitch(nextUser);
+            }
         } else {
-            prepareUserSwitch(nextUser);
+            prepareUserSwitch(nextUser, fromUserStopping);
         }
     }
 
@@ -1366,8 +1385,10 @@ public class BluetoothManagerService {
         bindToAdapterService();
     }
 
-    private void prepareUserSwitch(UserHandle nextUser) {
-        Log.d(TAG, "prepareUserSwitch(" + nextUser + "): during state:" + mState);
+    private void prepareUserSwitch(UserHandle nextUser, boolean fromUserStopping) {
+        Log.d(TAG, "prepareUserSwitch(" + nextUser + "), fromUserStopping=" + fromUserStopping);
+
+        mPostExecuteUserSwitch = fromUserStopping;
 
         mBleAppManager.clearBleApps(); // Clear registered LE apps to force shut-off
 
@@ -1381,7 +1402,13 @@ public class BluetoothManagerService {
             case State.BLE_ON -> bleOnToOff();
             case State.BLE_TURNING_ON -> {
                 bleTurningOnToOff();
-                executeUserSwitch(nextUser);
+                if (fromUserStopping) {
+                    mPostExecuteUserSwitch = false;
+                    mPendingUser = nextUser;
+                    mHandler.post(() -> executeUserSwitch(nextUser));
+                } else {
+                    executeUserSwitch(nextUser);
+                }
                 return;
             }
             default -> {} // Already turning OFF, or handled with mNextUser when reaching ON
@@ -1391,6 +1418,7 @@ public class BluetoothManagerService {
 
     private void executeUserSwitch(UserHandle nextUser) {
         mUser = nextUser;
+        mPendingUser = null;
         Log.i(TAG, "executeUserSwitch: Active user is " + mUser);
         mQuietEnable = Optional.empty();
 
@@ -1660,8 +1688,12 @@ public class BluetoothManagerService {
         if (mPendingUser != null) {
             Log.d(TAG, header + "Resume user switch to " + mPendingUser);
             UserHandle nextUser = mPendingUser;
-            mPendingUser = null;
-            executeUserSwitch(nextUser);
+            if (mPostExecuteUserSwitch) {
+                mPostExecuteUserSwitch = false;
+                post(() -> executeUserSwitch(nextUser));
+            } else {
+                executeUserSwitch(nextUser);
+            }
             mHandler.removeMessages(MESSAGE_RESTART_BLUETOOTH_SERVICE);
             return;
         }

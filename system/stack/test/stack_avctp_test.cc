@@ -350,37 +350,58 @@ TEST_F(StackAvctpTest, AVCT_RemoteInitiatesBrowse) {
   AVCT_Dumpsys(fd_);
 }
 
-TEST_F(StackAvctpTest, AVCT_MsgReq_NullMsg) {
+TEST_F(StackAvctpTest, AVCT_ControlMsgReq_NullMsg) {
   // Verifies that passing a null message returns kAvctNoResources
   uint8_t handle = 0;
-  ASSERT_EQ(AvctResult::kNoResources, AVCT_MsgReq(handle, 0, 0, nullptr));
+  ASSERT_EQ(AvctResult::kNoResources, AVCT_ControlMsgReq(handle, 0, 0, nullptr));
 }
 
-TEST_F(StackAvctpTest, AVCT_MsgReq_BadHandle) {
+TEST_F(StackAvctpTest, AVCT_BrowseMsgReq_NullMsg) {
+  // Verifies that passing a null message returns kAvctNoResources
+  uint8_t handle = 0;
+  ASSERT_EQ(AvctResult::kNoResources, AVCT_BrowseMsgReq(handle, 0, 0, nullptr));
+}
+
+TEST_F(StackAvctpTest, AVCT_ControlMsgReq_BadHandle) {
   // Verifies that passing an invalid handle returns kAvctBadHandle and frees the message
   uint8_t handle = 99;  // Invalid handle
   BT_HDR* p_msg = (BT_HDR*)osi_malloc(sizeof(BT_HDR));
 
-  ASSERT_EQ(AvctResult::kBadHandle, AVCT_MsgReq(handle, 0, 0, p_msg));
+  ASSERT_EQ(AvctResult::kBadHandle, AVCT_ControlMsgReq(handle, 0, 0, p_msg));
 }
 
-TEST_F(StackAvctpAcceptorTest, AVCT_MsgReq_NotOpen) {
+TEST_F(StackAvctpTest, AVCT_BrowseMsgReq_BadHandle) {
+  // Verifies that passing an invalid handle returns kAvctBadHandle and frees the message
+  uint8_t handle = 99;  // Invalid handle
+  BT_HDR* p_msg = (BT_HDR*)osi_malloc(sizeof(BT_HDR));
+
+  ASSERT_EQ(AvctResult::kBadHandle, AVCT_BrowseMsgReq(handle, 0, 0, p_msg));
+}
+
+TEST_F(StackAvctpAcceptorTest, AVCT_ControlMsgReq_NotOpen) {
   // Verifies that sending a message on an unbound channel returns kAvctNotOpen and frees the
   // message
   BT_HDR* p_msg = (BT_HDR*)osi_malloc(sizeof(BT_HDR));
 
-  ASSERT_EQ(AvctResult::kNotOpen, AVCT_MsgReq(handle_, 0, 0, p_msg));
+  ASSERT_EQ(AvctResult::kNotOpen, AVCT_ControlMsgReq(handle_, 0, 0, p_msg));
 }
 
-TEST_F(StackAvctpInitiatorTest, AVCT_MsgReq_Browse_BadHandle) {
+TEST_F(StackAvctpAcceptorTest, AVCT_BrowseMsgReq_NotOpen) {
+  // Verifies that sending a message on an unbound channel returns kAvctNotOpen and frees the
+  // message
+  BT_HDR* p_msg = (BT_HDR*)osi_malloc(sizeof(BT_HDR));
+
+  ASSERT_EQ(AvctResult::kNotOpen, AVCT_BrowseMsgReq(handle_, 0, 0, p_msg));
+}
+
+TEST_F(StackAvctpInitiatorTest, AVCT_BrowseMsgReq_Browse_BadHandle) {
   // Verifies that sending a browse message without an open browse channel returns kAvctBadHandle
   BT_HDR* p_msg = (BT_HDR*)osi_malloc(sizeof(BT_HDR));
-  p_msg->layer_specific = AVCT_DATA_BROWSE;
 
-  ASSERT_EQ(AvctResult::kBadHandle, AVCT_MsgReq(handle_, 0, 0, p_msg));
+  ASSERT_EQ(AvctResult::kBadHandle, AVCT_BrowseMsgReq(handle_, 0, 0, p_msg));
 }
 
-TEST_F(StackAvctpInitiatorBrowseTest, AVCT_MsgReq_Browse_Success) {
+TEST_F(StackAvctpInitiatorBrowseTest, AVCT_BrowseMsgReq_Browse_Success) {
   // Verifies that sending a browse message on an open browse channel succeeds
   EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_DataWrite(kBrowseCid, _))
           .WillOnce(::testing::Return(tL2CAP_DW_RESULT::SUCCESS));
@@ -388,12 +409,11 @@ TEST_F(StackAvctpInitiatorBrowseTest, AVCT_MsgReq_Browse_Success) {
   BT_HDR* p_msg = (BT_HDR*)osi_malloc(sizeof(BT_HDR) + AVCT_BROWSE_OFFSET + 10);
   p_msg->len = 10;
   p_msg->offset = AVCT_BROWSE_OFFSET;
-  p_msg->layer_specific = AVCT_DATA_BROWSE;
 
-  ASSERT_EQ(AvctResult::kSuccess, AVCT_MsgReq(handle_, 0, 0, p_msg));
+  ASSERT_EQ(AvctResult::kSuccess, AVCT_BrowseMsgReq(handle_, 0, 0, p_msg));
 }
 
-TEST_F(StackAvctpInitiatorTest, AVCT_MsgReq_Control_Success) {
+TEST_F(StackAvctpInitiatorTest, AVCT_ControlMsgReq_Control_Success) {
   // Verifies that sending a control message on an open control channel succeeds
   EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_DataWrite(kControlCid, _))
           .WillOnce(::testing::Return(tL2CAP_DW_RESULT::SUCCESS));
@@ -401,9 +421,8 @@ TEST_F(StackAvctpInitiatorTest, AVCT_MsgReq_Control_Success) {
   BT_HDR* p_msg = (BT_HDR*)osi_malloc(sizeof(BT_HDR) + AVCT_MSG_OFFSET + 10);
   p_msg->len = 10;
   p_msg->offset = AVCT_MSG_OFFSET;
-  p_msg->layer_specific = AVCT_DATA_CTRL;
 
-  ASSERT_EQ(AvctResult::kSuccess, AVCT_MsgReq(handle_, 0, 0, p_msg));
+  ASSERT_EQ(AvctResult::kSuccess, AVCT_ControlMsgReq(handle_, 0, 0, p_msg));
 }
 
 TEST_F(StackAvctpWithMocksTest, AVCT_Lifecycle) {

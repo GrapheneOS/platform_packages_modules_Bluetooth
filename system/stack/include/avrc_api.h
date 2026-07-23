@@ -505,110 +505,70 @@ AvctResult AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_p
  *****************************************************************************/
 void AVRC_SaveControllerVersion(const RawAddress& bdaddr, uint16_t new_version);
 
-/******************************************************************************
+/**
+ * Send a PASS THROUGH command to the peer device.
  *
- * Function         AVRC_PassCmd
+ * This function can only be called for controller role connections.
+ * Any response message from the peer is passed back through the
+ * msg_control_cback callback function.
  *
- * Description      Send a PASS THROUGH command to the peer device.  This
- *                  function can only be called for controller role connections.
- *                  Any response message from the peer is passed back through
- *                  the tAVRC_MSG_CBACK callback function.
- *
- *                  Input Parameters:
- *                      handle: Handle of this connection.
- *
- *                      label: Transaction label.
- *
- *                      p_msg: Pointer to PASS THROUGH message structure.
- *
- *                  Output Parameters:
- *                      None.
- *
- * Returns          AvctResult::kSuccess if successful.
- *                  AvctResult::kBadHandle if handle is invalid.
- *
- *****************************************************************************/
+ * @param handle Handle of this connection.
+ * @param label Transaction label.
+ * @param p_msg Pointer to PASS THROUGH message structure.
+ * @return AvctResult::kSuccess if successful.
+ *         AvctResult::kBadParam if p_msg is null.
+ *         AvctResult::kBadHandle if handle is invalid.
+ */
 AvctResult AVRC_PassCmd(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg);
 
-/******************************************************************************
+/**
+ * Send a PASS THROUGH response to the peer device.
  *
- * Function         AVRC_PassRsp
+ * This function can only be called for target role connections.
+ * This function must be called when a PASS THROUGH command message is received
+ * from the peer through the msg_control_cback callback function.
  *
- * Description      Send a PASS THROUGH response to the peer device.  This
- *                  function can only be called for target role connections.
- *                  This function must be called when a PASS THROUGH command
- *                  message is received from the peer through the
- *                  tAVRC_MSG_CBACK callback function.
- *
- *                  Input Parameters:
- *                      handle: Handle of this connection.
- *
- *                      label: Transaction label.  Must be the same value as
- *                      passed with the command message in the callback
- *                      function.
- *
- *                      p_msg: Pointer to PASS THROUGH message structure.
- *
- *                  Output Parameters:
- *                      None.
- *
- * Returns          AvctResult::kSuccess if successful.
- *                  AvctResult::kBadHandle if handle is invalid.
- *
- *****************************************************************************/
+ * @param handle Handle of this connection.
+ * @param label Transaction label. Must be the same value as passed with the
+ *              command message in the callback function.
+ * @param p_msg Pointer to PASS THROUGH message structure.
+ * @return AvctResult::kSuccess if successful.
+ *         AvctResult::kBadParam if p_msg is null.
+ *         AvctResult::kBadHandle if handle is invalid.
+ */
 AvctResult AVRC_PassRsp(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg);
 
-/******************************************************************************
+/**
+ * Send a VENDOR DEPENDENT command to the peer device.
  *
- * Function         AVRC_VendorCmd
+ * This function can only be called for controller role connections.
+ * Any response message from the peer is passed back through the
+ * msg_control_cback callback function.
  *
- * Description      Send a VENDOR DEPENDENT command to the peer device.  This
- *                  function can only be called for controller role connections.
- *                  Any response message from the peer is passed back through
- *                  the tAVRC_MSG_CBACK callback function.
- *
- *                  Input Parameters:
- *                      handle: Handle of this connection.
- *
- *                      label: Transaction label.
- *
- *                      p_msg: Pointer to VENDOR DEPENDENT message structure.
- *
- *                  Output Parameters:
- *                      None.
- *
- * Returns          AvctResult::kSuccess if successful.
- *                  AvctResult::kBadHandle if handle is invalid.
- *
- *****************************************************************************/
+ * @param handle Handle of this connection.
+ * @param label Transaction label.
+ * @param p_msg Pointer to VENDOR DEPENDENT message structure.
+ * @return AvctResult::kSuccess if successful.
+ *         AvctResult::kNoResources if p_msg is null or buffer allocation fails.
+ *         AvctResult::kBadHandle if handle is invalid.
+ */
 AvctResult AVRC_VendorCmd(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg);
 
-/******************************************************************************
+/**
+ * Send a VENDOR DEPENDENT response to the peer device.
  *
- * Function         AVRC_VendorRsp
+ * This function can only be called for target role connections.
+ * This function must be called when a VENDOR DEPENDENT command message is received
+ * from the peer through the msg_control_cback callback function.
  *
- * Description      Send a VENDOR DEPENDENT response to the peer device.  This
- *                  function can only be called for target role connections.
- *                  This function must be called when a VENDOR DEPENDENT
- *                  command message is received from the peer through the
- *                  tAVRC_MSG_CBACK callback function.
- *
- *                  Input Parameters:
- *                      handle: Handle of this connection.
- *
- *                      label: Transaction label.  Must be the same value as
- *                      passed with the command message in the callback
- *                      function.
- *
- *                      p_msg: Pointer to VENDOR DEPENDENT message structure.
- *
- *                  Output Parameters:
- *                      None.
- *
- * Returns          AvctResult::kSuccess if successful.
- *                  AvctResult::kBadHandle if handle is invalid.
- *
- *****************************************************************************/
+ * @param handle Handle of this connection.
+ * @param label Transaction label. Must be the same value as passed with the
+ *              command message in the callback function.
+ * @param p_msg Pointer to VENDOR DEPENDENT message structure.
+ * @return AvctResult::kSuccess if successful.
+ *         AvctResult::kNoResources if p_msg is null or buffer allocation fails.
+ *         AvctResult::kBadHandle if handle is invalid.
+ */
 AvctResult AVRC_VendorRsp(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg);
 
 /*******************************************************************************

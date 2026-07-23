@@ -46,6 +46,7 @@ struct BTM_CanReadDiscoverableCharacteristics BTM_CanReadDiscoverableCharacteris
 struct btm_confirm_req_reply btm_confirm_req_reply;
 struct btm_is_authenticated btm_is_authenticated;
 struct btm_is_encrypted btm_is_encrypted;
+struct btm_is_tak_encrypted btm_is_tak_encrypted;
 struct btm_is_link_key_authed btm_is_link_key_authed;
 struct btm_is_bonded btm_is_bonded;
 struct btm_pin_code_reply btm_pin_code_reply;
@@ -116,6 +117,7 @@ namespace stack_btm_sec {
 bool BTM_CanReadDiscoverableCharacteristics::return_value = false;
 bool btm_is_authenticated::return_value = false;
 bool btm_is_encrypted::return_value = false;
+bool btm_is_tak_encrypted::return_value = false;
 bool btm_is_link_key_authed::return_value = false;
 bool btm_is_bonded::return_value = false;
 bool btm_peer_supports_secure_connections::return_value = false;
@@ -158,6 +160,10 @@ bool btm_is_authenticated(const RawAddress& bd_addr, tBT_TRANSPORT transport) {
 bool btm_is_encrypted(const RawAddress& bd_addr, tBT_TRANSPORT transport) {
   inc_func_call_count(__func__);
   return test::mock::stack_btm_sec::btm_is_encrypted(bd_addr, transport);
+}
+bool btm_is_tak_encrypted(const RawAddress& bd_addr) {
+  inc_func_call_count(__func__);
+  return test::mock::stack_btm_sec::btm_is_tak_encrypted(bd_addr);
 }
 bool btm_is_link_key_authed(const RawAddress& bd_addr, tBT_TRANSPORT transport) {
   inc_func_call_count(__func__);

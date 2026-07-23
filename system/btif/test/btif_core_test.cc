@@ -322,7 +322,7 @@ TEST_F(BtifCoreTest, get_remote_device_properties_test) {
   set_com_android_bluetooth_flags_report_le_appearance_to_apps(true);
 
   // Note: btif_storage_get_remote_device_property will currently fail because
-  // the mock BtifConfigInterface::GetInt returns false by default, preventing
+  // the mock btif_config_get_int returns false by default, preventing
   // property parsing via cfg2prop. We intentionally don't assert anything here.
   btif_get_remote_device_properties(kRawAddress);
 }

@@ -105,6 +105,14 @@ class AppScanStats(
     private val lastScans = mutableListOf<LastScan>()
     private val ongoingScans = mutableMapOf<ScannerId, LastScan>()
 
+    private val maxLastScans: Int
+        get() =
+            if (name == ScanUtil.GMS_PACKAGE_NAME) {
+                maxOf(ScanUtil.GMS_MAX_LAST_SCANS_COUNT, adapterService.scanQuotaCount)
+            } else {
+                adapterService.scanQuotaCount
+            }
+
     private val consumptionStats = AppCurrentConsumptionStats(timeProvider)
 
     private val isScanning: Boolean
@@ -268,7 +276,7 @@ class AppScanStats(
             totalSuspendTime += suspendDuration
         }
         ongoingScans.remove(scannerId)
-        if (lastScans.size >= adapterService.scanQuotaCount) {
+        if (lastScans.size >= maxLastScans) {
             lastScans.removeFirst()
         }
         lastScans.add(scan)
@@ -348,7 +356,8 @@ class AppScanStats(
         if (lastScans.size < adapterService.scanQuotaCount) {
             return false
         }
-        val oldestLastScanStartTimestamp = lastScans.first().startTimestamp
+        val oldestLastScanStartTimestamp =
+            lastScans[lastScans.size - adapterService.scanQuotaCount].startTimestamp
         return Duration.ofMillis(timeProvider.elapsedRealtime() - oldestLastScanStartTimestamp) <
             adapterService.scanQuotaWindow
     }

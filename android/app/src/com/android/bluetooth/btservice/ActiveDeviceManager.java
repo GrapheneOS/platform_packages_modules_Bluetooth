@@ -861,8 +861,10 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                 updateLeAudioActiveDeviceIfDualMode(mA2dpActiveDevice, device);
             } else {
                 if (Util.isDualModeAudioEnabled()
-                        && !mAdapterService.isProfileSupported(device, BluetoothProfile.LE_AUDIO)) {
-                    Log.i(TAG, "Set LE Audio in-active as new classic device become active ");
+                        && (device == null
+                                || !mAdapterService.isProfileSupported(
+                                        device, BluetoothProfile.LE_AUDIO))) {
+                    Log.i(TAG, "Set LE Audio in-active as new classic device becomes active");
                     setLeAudioActiveDevice(null, /* stopAudio= */ false);
                 }
             }
@@ -957,8 +959,10 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                 }
             } else {
                 if (Util.isDualModeAudioEnabled()
-                        && !mAdapterService.isProfileSupported(device, BluetoothProfile.LE_AUDIO)) {
-                    Log.i(TAG, "Set LE Audio in-active as new classic device become active ");
+                        && (device == null
+                                || !mAdapterService.isProfileSupported(
+                                        device, BluetoothProfile.LE_AUDIO))) {
+                    Log.i(TAG, "Set LE Audio in-active as new classic device becomes active");
                     setLeAudioActiveDevice(null, /* stopAudio= */ false);
                 }
             }
