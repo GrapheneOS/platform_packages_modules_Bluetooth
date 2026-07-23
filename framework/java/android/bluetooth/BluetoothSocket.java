@@ -518,7 +518,6 @@ public final class BluetoothSocket implements Closeable {
         return as;
     }
 
-    @Hide
     @Override
     @SuppressWarnings("Finalize") // TODO(b/314811467)
     protected void finalize() throws Throwable {

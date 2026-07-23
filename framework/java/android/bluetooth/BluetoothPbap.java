@@ -139,7 +139,6 @@ public class BluetoothPbap implements BluetoothProfile {
     }
 
     /** {@inheritDoc} */
-    @Hide
     @Override
     @RequiresBluetoothConnectPermission
     @RequiresPermission(BLUETOOTH_CONNECT)
@@ -182,7 +181,6 @@ public class BluetoothPbap implements BluetoothProfile {
     }
 
     /** {@inheritDoc} */
-    @Hide
     @Override
     @RequiresBluetoothConnectPermission
     @RequiresPermission(BLUETOOTH_CONNECT)

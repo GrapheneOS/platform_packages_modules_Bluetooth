@@ -559,7 +559,6 @@ public final class BluetoothLeAudio implements BluetoothProfile, AutoCloseable {
         mCloseGuard.open("close");
     }
 
-    @Hide
     @Override
     public void close() {
         mAdapter.closeProfileProxy(this);

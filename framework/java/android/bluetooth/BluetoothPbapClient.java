@@ -104,7 +104,6 @@ public final class BluetoothPbapClient implements BluetoothProfile, AutoCloseabl
         mCloseGuard.open("close");
     }
 
-    @Hide
     @SuppressWarnings("Finalize") // TODO(b/314811467)
     protected void finalize() {
         if (mCloseGuard != null) {
@@ -118,7 +117,6 @@ public final class BluetoothPbapClient implements BluetoothProfile, AutoCloseabl
      * will return default error results once close() has been called. Multiple invocations of
      * close() are ok.
      */
-    @Hide
     @Override
     public synchronized void close() {
         mAdapter.closeProfileProxy(this);

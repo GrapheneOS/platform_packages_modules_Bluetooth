@@ -261,7 +261,6 @@ public final class BluetoothPan implements BluetoothProfile {
         return mAdapter;
     }
 
-    @Hide
     @SuppressWarnings("Finalize") // TODO(b/314811467)
     protected void finalize() {
         close();
@@ -393,7 +392,6 @@ public final class BluetoothPan implements BluetoothProfile {
     }
 
     /** {@inheritDoc} */
-    @Hide
     @Override
     @RequiresLegacyBluetoothPermission
     @RequiresBluetoothConnectPermission

@@ -508,7 +508,6 @@ public final class BluetoothHeadsetClient implements BluetoothProfile, AutoClose
      * will return default error results once close() has been called. Multiple invocations of
      * close() are ok.
      */
-    @Hide
     @Override
     public void close() {
         if (VDBG) log("close()");
@@ -543,7 +542,6 @@ public final class BluetoothHeadsetClient implements BluetoothProfile, AutoClose
         return mAdapter;
     }
 
-    @Hide
     @SuppressWarnings("Finalize") // TODO(b/314811467)
     protected void finalize() {
         if (mCloseGuard != null) {

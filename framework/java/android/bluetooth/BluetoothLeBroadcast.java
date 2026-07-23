@@ -271,7 +271,6 @@ public final class BluetoothLeBroadcast implements AutoCloseable, BluetoothProfi
         mCloseGuard.open("close");
     }
 
-    @Hide
     @SuppressWarnings("Finalize") // TODO(b/314811467)
     protected void finalize() {
         if (mCloseGuard != null) {
@@ -281,7 +280,6 @@ public final class BluetoothLeBroadcast implements AutoCloseable, BluetoothProfi
     }
 
     /** Not supported since LE Audio Broadcasts do not establish a connection. */
-    @Hide
     @Override
     @RequiresNoPermission
     public int getConnectionState(@NonNull BluetoothDevice device) {
@@ -289,7 +287,6 @@ public final class BluetoothLeBroadcast implements AutoCloseable, BluetoothProfi
     }
 
     /** Not supported since LE Audio Broadcasts do not establish a connection. */
-    @Hide
     @Override
     @RequiresNoPermission
     @NonNull
@@ -298,7 +295,6 @@ public final class BluetoothLeBroadcast implements AutoCloseable, BluetoothProfi
     }
 
     /** Not supported since LE Audio Broadcasts do not establish a connection. */
-    @Hide
     @Override
     @RequiresNoPermission
     public @NonNull List<BluetoothDevice> getConnectedDevices() {
@@ -685,7 +681,6 @@ public final class BluetoothLeBroadcast implements AutoCloseable, BluetoothProfi
     }
 
     /** {@inheritDoc} */
-    @Hide
     @Override
     public void close() {
         if (VDBG) Log.d(TAG, "close()");

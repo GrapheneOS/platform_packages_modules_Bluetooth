@@ -446,7 +446,6 @@ public final class BluetoothHeadset implements BluetoothProfile {
         return mAdapter;
     }
 
-    @Hide
     @Override
     @SuppressWarnings("Finalize") // empty finalize for api signature
     protected void finalize() throws Throwable {
