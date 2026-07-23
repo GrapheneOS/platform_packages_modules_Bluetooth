@@ -10,13 +10,3 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
-
-flag {
-    name: "set_active_device_in_hearing_aid_native"
-    namespace: "bluetooth"
-    description: "Add method to set active device for hearing aid native layer"
-    bug: "519468316"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
