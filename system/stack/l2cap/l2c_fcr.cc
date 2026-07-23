@@ -725,6 +725,9 @@ void l2c_lcc_proc_pdu(tL2C_CCB* p_ccb, BT_HDR* p_buf) {
       log::error("Invalid sdu_length: {}", sdu_length);
       /* Discard the buffer */
       osi_free(p_buf);
+      if (com_android_bluetooth_flags_l2cap_disconnect_on_invalid_sdu_len()) {
+        l2cu_disconnect_chnl(p_ccb);
+      }
       return;
     }
 
