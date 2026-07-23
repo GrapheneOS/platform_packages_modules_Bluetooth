@@ -26,6 +26,7 @@
 #include <sys/types.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <mutex>
@@ -938,7 +939,7 @@ static BtStatus btsock_l2cap_listen_or_connect(const char* name, const RawAddres
   if (is_le_coc) {
     if (listen) {
       if (flags & BTSOCK_FLAG_NO_SDP) {
-        //do nothing
+        // do nothing
       } else if (channel <= 0) {
         log::error("type BTSOCK_L2CAP_LE: invalid channel={}", channel);
         return BtifStatus(SOCKET_ERROR);
@@ -978,8 +979,11 @@ static BtStatus btsock_l2cap_listen_or_connect(const char* name, const RawAddres
     if (!btsock_l2cap_get_offload_mtu(&sock->rx_mtu, static_cast<uint16_t>(max_rx_packet_size))) {
       return BtifStatus(UNSUPPORTED);
     }
+  } else if (is_le_coc) {
+    sock->rx_mtu = std::clamp<int>(android::sysprop::bluetooth::Ble::coc_rx_mtu(),
+                                   L2CAP_SDU_LENGTH_LE_MIN, L2CAP_SDU_LENGTH_LE_MAX);
   } else {
-    sock->rx_mtu = is_le_coc ? L2CAP_SDU_LENGTH_LE_MAX : L2CAP_SDU_LENGTH_MAX;
+    sock->rx_mtu = L2CAP_SDU_LENGTH_MAX;
   }
   sock->data_path = data_path;
   if (socket_name) {
