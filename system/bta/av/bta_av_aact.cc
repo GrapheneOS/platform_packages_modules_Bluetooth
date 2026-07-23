@@ -27,6 +27,7 @@
 #define LOG_TAG "bluetooth-a2dp"
 
 #include <bluetooth/log.h>
+#include <bluetooth/metrics/bluetooth_event.h>
 #include <bluetooth/storage/btif_config.h>
 #include <bluetooth/storage/config_keys.h>
 #include <bluetooth/sysprop.h>
@@ -2303,6 +2304,7 @@ void bta_av_start_ok(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
     p_scb->wait &= ~BTA_AV_WAIT_ROLE_SW_FAILED;
     p_data = reinterpret_cast<tBTA_AV_DATA*>(&hdr);
     hdr.offset = BTA_AV_RS_FAIL;
+    bluetooth::metrics::LogA2dpRoleSwitchFailed(p_scb->PeerAddress());
   }
   log::debug("peer {} wait:0x{:x} use_rtp_header_marker_bit:{}", p_scb->PeerAddress(), p_scb->wait,
              p_scb->use_rtp_header_marker_bit);
@@ -2569,8 +2571,8 @@ void bta_av_suspend_cfm(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
      *either side
      ** Second SUSPEND req could be rejected. Do not treat this as a failure
      */
-    log::warn("already suspended, ignore, err_code={}({})",
-              avdt_err_code_to_string(err_code), err_code);
+    log::warn("already suspended, ignore, err_code={}({})", avdt_err_code_to_string(err_code),
+              err_code);
     return;
   }
 
@@ -2642,8 +2644,7 @@ void bta_av_rcfg_str_ok(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
   }
 
   /* Set the media channel as high priority */
-  if (!stack::l2cap::get_interface().L2CA_SetTxPriority(p_scb->l2c_cid,
-                                                        L2CAP_CHNL_PRIORITY_HIGH)) {
+  if (!stack::l2cap::get_interface().L2CA_SetTxPriority(p_scb->l2c_cid, L2CAP_CHNL_PRIORITY_HIGH)) {
     log::warn("Unable to set L2CAP Tx priority peer:{} cid:{}", p_scb->PeerAddress(),
               p_scb->l2c_cid);
   }
