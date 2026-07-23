@@ -779,7 +779,7 @@ void smp_process_pairing_public_key(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
 
   if (!ECC_ValidatePoint(pt)) {
     tSMP_INT_DATA smp;
-    smp.status = SMP_PAIR_AUTH_FAIL;
+    smp.status = SMP_DHKEY_CHK_FAIL;
     smp_sm_event(p_cb, SMP_AUTH_CMPL_EVT, &smp);
     return;
   }
@@ -866,7 +866,6 @@ void smp_process_keypress_notification(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
  *              BR/EDR transport.
  ******************************************************************************/
 void smp_br_process_pairing_command(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
-
   if (smp_command_has_invalid_length(p_cb)) {
     tSMP_INT_DATA smp_int_data{};
     smp_int_data.status = SMP_INVALID_PARAMETERS;
