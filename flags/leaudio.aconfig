@@ -12,6 +12,16 @@ flag {
 }
 
 flag {
+    name: "leaudio_change_autoconnect_policy"
+    namespace: "bluetooth"
+    description: "Adjust LeAudio autoconnect behavior to A2DP and HFP"
+    bug: "538157212"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "leaudio_fix_low_prio_contexts_handling"
     namespace: "bluetooth"
     description: "Fix handling of low priority contexts"
