@@ -22,10 +22,18 @@
 #include "include/hardware/ble_advertiser.h"
 
 namespace bluetooth {
+namespace hci {
+class LeAdvertisingManager;
+}
+namespace os {
+class Handler;
+}
+
 namespace shim {
 
 ::BleAdvertiserInterface* get_ble_advertiser_instance();
-void init_advertising_manager();
+void init_advertising_manager(hci::LeAdvertisingManager* le_advertising_manager,
+                              os::Handler* handler);
 
 }  // namespace shim
 }  // namespace bluetooth

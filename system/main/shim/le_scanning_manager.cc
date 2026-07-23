@@ -42,6 +42,7 @@
 #include "main/shim/ble_scanner_interface_impl.h"
 #include "main/shim/entry.h"
 #include "main/shim/helpers.h"
+#include "main/shim/stack.h"
 #include "stack/acl/acl.h"
 #include "stack/btm/btm_int_types.h"
 #include "stack/btm/internal/btm_api.h"
@@ -126,31 +127,34 @@ extern ::ScanningCallbacks* bluetooth::shim::default_scanning_callback;
 
 using bluetooth::shim::BleScannerInterfaceImpl;
 
-void BleScannerInterfaceImpl::Init() {
+void BleScannerInterfaceImpl::Init(hci::LeScanningManager* scan_manager,
+                                   hci::MsftExtensionManager* msft_manager) {
+  scan_manager_ = scan_manager;
+  msft_manager_ = msft_manager;
   log::verbose("init BleScannerInterfaceImpl");
-  bluetooth::shim::GetScanning()->RegisterScanningCallback(this);
+  scan_manager_->RegisterScanningCallback(this);
 
-  if (bluetooth::shim::GetMsftExtensionManager()) {
-    bluetooth::shim::GetMsftExtensionManager()->SetScanningCallback(this);
+  if (msft_manager_) {
+    msft_manager_->SetScanningCallback(this);
   }
 }
 
 /** Registers a scanner with the stack */
 void BleScannerInterfaceImpl::RegisterScanner(const bluetooth::Uuid& app_uuid) {
   log::verbose("in shim layer, UUID={}", app_uuid);
-  bluetooth::shim::GetScanning()->RegisterScanner(app_uuid);
+  scan_manager_->RegisterScanner(app_uuid);
 }
 
 /** Unregister a scanner from the stack */
 void BleScannerInterfaceImpl::Unregister(int scanner_id) {
   log::verbose("in shim layer, scannerId={}", scanner_id);
-  bluetooth::shim::GetScanning()->Unregister(scanner_id);
+  scan_manager_->Unregister(scanner_id);
 }
 
 /** Start or stop LE device scanning */
 void BleScannerInterfaceImpl::Scan(bool start) {
   log::verbose("in shim layer {}", (start) ? "started" : "stopped");
-  bluetooth::shim::GetScanning()->Scan(start);
+  scan_manager_->Scan(start);
   if (!com_android_bluetooth_flags_migrate_btm_scan_to_gd()) {
     // TODO(b/459944050): Remove BTM scan related code when Scan Multiplexing feature is complete.
     if (start && !btm_cb.ble_ctr_cb.is_ble_observe_active()) {
@@ -188,7 +192,7 @@ void BleScannerInterfaceImpl::ScanFilterParamSetup(
 
   if (filt_param != nullptr) {
     if (filt_param && filt_param->dely_mode == 1 && apcf_action == hci::ApcfAction::ADD) {
-      bluetooth::shim::GetScanning()->TrackAdvertiser(filter_index, app_id);
+      scan_manager_->TrackAdvertiser(filter_index, app_id);
     }
     advertising_filter_parameter.feature_selection = filt_param->feat_seln;
     advertising_filter_parameter.list_logic_type = filt_param->list_logic_type;
@@ -205,8 +209,7 @@ void BleScannerInterfaceImpl::ScanFilterParamSetup(
     }
   }
 
-  bluetooth::shim::GetScanning()->ScanFilterParameterSetup(apcf_action, filter_index,
-                                                           advertising_filter_parameter);
+  scan_manager_->ScanFilterParameterSetup(apcf_action, filter_index, advertising_filter_parameter);
   // TODO refactor callback mechanism
   do_in_jni_thread(base::BindOnce(std::move(cb), 0, 0, btm_status_value(tBTM_STATUS::BTM_SUCCESS)));
 }
@@ -223,7 +226,7 @@ void BleScannerInterfaceImpl::ScanFilterAdd(int filter_index, std::vector<ApcfCo
     }
     new_filters.push_back(command);
   }
-  bluetooth::shim::GetScanning()->ScanFilterAdd(filter_index, new_filters);
+  scan_manager_->ScanFilterAdd(filter_index, new_filters);
   do_in_jni_thread(
           base::BindOnce(std::move(cb), 0, 0, 0, btm_status_value(tBTM_STATUS::BTM_SUCCESS)));
 }
@@ -236,7 +239,7 @@ void BleScannerInterfaceImpl::ScanFilterClear(int /* filter_index */,
 
 /** Enable / disable scan filter feature*/
 void BleScannerInterfaceImpl::ScanFilterEnable(bool enable, EnableCallback cb) {
-  bluetooth::shim::GetScanning()->ScanFilterEnable(enable);
+  scan_manager_->ScanFilterEnable(enable);
 
   uint8_t action = enable ? 1 : 0;
   do_in_jni_thread(
@@ -244,29 +247,27 @@ void BleScannerInterfaceImpl::ScanFilterEnable(bool enable, EnableCallback cb) {
 }
 
 /** Is MSFT Extension supported? */
-bool BleScannerInterfaceImpl::IsMsftSupported() {
-  return bluetooth::shim::GetMsftExtensionManager()->SupportsMsftExtensions();
-}
+bool BleScannerInterfaceImpl::IsMsftSupported() { return msft_manager_->SupportsMsftExtensions(); }
 
 /** Adds MSFT filter */
 void BleScannerInterfaceImpl::MsftAdvMonitorAdd(MsftAdvMonitor monitor,
                                                 MsftAdvMonitorAddCallback cb) {
-  bluetooth::shim::GetMsftExtensionManager()->MsftAdvMonitorAdd(
-          monitor, base::BindOnce(&BleScannerInterfaceImpl::OnMsftAdvMonitorAdd,
-                                  base::Unretained(this), std::move(cb)));
+  msft_manager_->MsftAdvMonitorAdd(monitor,
+                                   base::BindOnce(&BleScannerInterfaceImpl::OnMsftAdvMonitorAdd,
+                                                  base::Unretained(this), std::move(cb)));
 }
 
 /** Removes MSFT filter */
 void BleScannerInterfaceImpl::MsftAdvMonitorRemove(uint8_t monitor_handle,
                                                    MsftAdvMonitorRemoveCallback cb) {
-  bluetooth::shim::GetMsftExtensionManager()->MsftAdvMonitorRemove(
+  msft_manager_->MsftAdvMonitorRemove(
           monitor_handle, base::BindOnce(&BleScannerInterfaceImpl::OnMsftAdvMonitorRemove,
                                          base::Unretained(this), std::move(cb)));
 }
 
 /** Enable / disable MSFT scan filter */
 void BleScannerInterfaceImpl::MsftAdvMonitorEnable(bool enable, MsftAdvMonitorEnableCallback cb) {
-  bluetooth::shim::GetMsftExtensionManager()->MsftAdvMonitorEnable(
+  msft_manager_->MsftAdvMonitorEnable(
           enable, base::BindOnce(&BleScannerInterfaceImpl::OnMsftAdvMonitorEnable,
                                  base::Unretained(this), std::move(cb), enable));
 }
@@ -288,7 +289,7 @@ void BleScannerInterfaceImpl::OnMsftAdvMonitorRemove(MsftAdvMonitorRemoveCallbac
 void BleScannerInterfaceImpl::OnMsftAdvMonitorEnable(MsftAdvMonitorEnableCallback cb, bool enable,
                                                      bluetooth::hci::ErrorCode status) {
   if (status == bluetooth::hci::ErrorCode::SUCCESS) {
-    bluetooth::shim::GetScanning()->SetScanFilterPolicy(
+    scan_manager_->SetScanFilterPolicy(
             enable ? bluetooth::hci::LeScanningFilterPolicy::FILTER_ACCEPT_LIST_ONLY
                    : bluetooth::hci::LeScanningFilterPolicy::ACCEPT_ALL);
     msft_adv_monitor_enabled_ = enable;
@@ -328,7 +329,7 @@ void BleScannerInterfaceImpl::SetScanParameters(uint8_t scan_type, int scanner_i
     btm_cb.ble_ctr_cb.inq_var.scan_phy = scan_phy;
   }
 
-  bluetooth::shim::GetScanning()->SetScanParameters(
+  scan_manager_->SetScanParameters(
           static_cast<bluetooth::hci::LeScanType>(scan_type), scanner_id_1m, scan_interval_1m,
           scan_window_1m, scanner_id_coded, scan_interval_coded, scan_window_coded, scan_phy);
 }
@@ -337,8 +338,8 @@ void BleScannerInterfaceImpl::SetScanParameters(uint8_t scan_type, int scanner_i
 void BleScannerInterfaceImpl::BatchScanConfigStorage(int app_id, int batch_scan_full_max,
                                                      int batch_scan_trunc_max,
                                                      int batch_scan_notify_threshold, Callback cb) {
-  bluetooth::shim::GetScanning()->BatchScanConfigStorage(batch_scan_full_max, batch_scan_trunc_max,
-                                                         batch_scan_notify_threshold, app_id);
+  scan_manager_->BatchScanConfigStorage(batch_scan_full_max, batch_scan_trunc_max,
+                                        batch_scan_notify_threshold, app_id);
   do_in_jni_thread(base::BindOnce(std::move(cb), btm_status_value(tBTM_STATUS::BTM_SUCCESS)));
 }
 /* Enable batchscan */
@@ -346,14 +347,14 @@ void BleScannerInterfaceImpl::BatchScanEnable(int scan_mode, int scan_interval, 
                                               int /* addr_type */, int discard_rule, Callback cb) {
   auto batch_scan_mode = static_cast<bluetooth::hci::BatchScanMode>(scan_mode);
   auto batch_scan_discard_rule = static_cast<bluetooth::hci::BatchScanDiscardRule>(discard_rule);
-  bluetooth::shim::GetScanning()->BatchScanEnable(batch_scan_mode, scan_window, scan_interval,
-                                                  batch_scan_discard_rule);
+  scan_manager_->BatchScanEnable(batch_scan_mode, scan_window, scan_interval,
+                                 batch_scan_discard_rule);
   do_in_jni_thread(base::BindOnce(std::move(cb), btm_status_value(tBTM_STATUS::BTM_SUCCESS)));
 }
 
 /* Disable batchscan */
 void BleScannerInterfaceImpl::BatchScanDisable(Callback cb) {
-  bluetooth::shim::GetScanning()->BatchScanDisable();
+  scan_manager_->BatchScanDisable();
   do_in_jni_thread(base::BindOnce(std::move(cb), btm_status_value(tBTM_STATUS::BTM_SUCCESS)));
 }
 
@@ -361,7 +362,7 @@ void BleScannerInterfaceImpl::BatchScanDisable(Callback cb) {
 void BleScannerInterfaceImpl::BatchScanReadReports(int app_id, int scan_mode) {
   auto batch_scan_mode = static_cast<bluetooth::hci::BatchScanMode>(scan_mode);
   auto scanner_id = static_cast<bluetooth::hci::ScannerId>(app_id);
-  bluetooth::shim::GetScanning()->BatchScanReadReport(scanner_id, batch_scan_mode);
+  scan_manager_->BatchScanReadReport(scanner_id, batch_scan_mode);
 }
 
 void BleScannerInterfaceImpl::StartSync(uint8_t sid, RawAddress address,
@@ -378,19 +379,18 @@ void BleScannerInterfaceImpl::StartSync(uint8_t sid, RawAddress address,
   btm_random_pseudo_to_identity_addr(&address, &address_type);
   address_type &= ~BLE_ADDR_TYPE_ID_BIT;
   periodic_sync_reg_id_to_client_map_[reg_id] = app_id;
-  bluetooth::shim::GetScanning()->StartSync(sid, ToAddressWithType(address, address_type), skip,
-                                            timeout, reg_id);
+  scan_manager_->StartSync(sid, ToAddressWithType(address, address_type), skip, timeout, reg_id);
 }
 
 void BleScannerInterfaceImpl::StopSync(uint16_t handle) {
   if (com_android_bluetooth_flags_leaudio_broadcast_sink_feature()) {
     periodic_sync_handle_to_client_map_.erase(handle);
   }
-  bluetooth::shim::GetScanning()->StopSync(handle);
+  scan_manager_->StopSync(handle);
 }
 
 void BleScannerInterfaceImpl::CancelCreateSync(uint8_t sid, RawAddress address) {
-  bluetooth::shim::GetScanning()->CancelCreateSync(sid, address);
+  scan_manager_->CancelCreateSync(sid, address);
 }
 
 void BleScannerInterfaceImpl::TransferSync(RawAddress address, uint16_t service_data,
@@ -408,8 +408,7 @@ void BleScannerInterfaceImpl::TransferSync(RawAddress address, uint16_t service_
     return;
   }
 
-  bluetooth::shim::GetScanning()->TransferSync(address, p_acl->Handle(), service_data, sync_handle,
-                                               pa_source);
+  scan_manager_->TransferSync(address, p_acl->Handle(), service_data, sync_handle, pa_source);
 }
 
 void BleScannerInterfaceImpl::TransferSetInfo(RawAddress address, uint16_t service_data,
@@ -427,13 +426,12 @@ void BleScannerInterfaceImpl::TransferSetInfo(RawAddress address, uint16_t servi
     return;
   }
 
-  bluetooth::shim::GetScanning()->TransferSetInfo(address, p_acl->Handle(), service_data,
-                                                  adv_handle, pa_source);
+  scan_manager_->TransferSetInfo(address, p_acl->Handle(), service_data, adv_handle, pa_source);
 }
 
 void BleScannerInterfaceImpl::SyncTxParameters(RawAddress addr, uint8_t mode, uint16_t skip,
                                                uint16_t timeout, int reg_id) {
-  bluetooth::shim::GetScanning()->SyncTxParameters(addr, mode, skip, timeout, reg_id);
+  scan_manager_->SyncTxParameters(addr, mode, skip, timeout, reg_id);
 }
 
 void BleScannerInterfaceImpl::RegisterCallbacks(ScanningCallbacks* callbacks) {
@@ -842,8 +840,10 @@ BleScannerInterface* bluetooth::shim::get_ble_scanner_instance() {
   return bt_le_scanner_instance;
 }
 
-void bluetooth::shim::init_scanning_manager() {
-  static_cast<BleScannerInterfaceImpl*>(bluetooth::shim::get_ble_scanner_instance())->Init();
+void bluetooth::shim::init_scanning_manager(hci::LeScanningManager* scan_manager,
+                                            hci::MsftExtensionManager* msft_manager) {
+  static_cast<BleScannerInterfaceImpl*>(bluetooth::shim::get_ble_scanner_instance())
+          ->Init(scan_manager, msft_manager);
 }
 
 bool bluetooth::shim::is_ad_type_filter_supported() {

@@ -22,6 +22,7 @@
 #include "hci/hci_packets.h"
 #include "main/shim/entry.h"
 #include "main/shim/helpers.h"
+#include "main/shim/stack.h"
 #include "stack/include/acl_api.h"
 #include "stack/include/btm_client_interface.h"
 #include "stack/include/main_thread.h"
@@ -42,9 +43,10 @@ class DistanceMeasurementInterfaceImpl : public DistanceMeasurementInterface,
 public:
   ~DistanceMeasurementInterfaceImpl() override {}
 
-  void Init() {
+  void Init(hci::DistanceMeasurementManager* distance_measurement_manager) {
+    distance_measurement_manager_ = distance_measurement_manager;
     // Register callback
-    bluetooth::shim::GetDistanceMeasurementManager()->RegisterDistanceMeasurementCallbacks(this);
+    distance_measurement_manager_->RegisterDistanceMeasurementCallbacks(this);
     do_in_main_thread(base::BindOnce(&bluetooth::ras::RasServer::RegisterCallbacks,
                                      base::Unretained(bluetooth::ras::GetRasServer()), this));
     do_in_main_thread(base::BindOnce(&bluetooth::ras::RasClient::RegisterCallbacks,
@@ -111,7 +113,7 @@ public:
     }
     uint16_t connection_handle = GetConnectionHandleAndRole(identity_addr, &local_hci_role);
     auto requested_cs_role = cs_role == 1 ? hci::CsRole::REFLECTOR : hci::CsRole::INITIATOR;
-    bluetooth::shim::GetDistanceMeasurementManager()->StartDistanceMeasurement(
+    distance_measurement_manager_->StartDistanceMeasurement(
             app_uid, identity_addr, connection_handle, local_hci_role, interval,
             distance_measurement_method, distance_measurement_sight_type,
             distance_measurement_location_type, requested_cs_role, send_data_to_responder);
@@ -126,7 +128,7 @@ public:
   }
 
   void DoStopDistanceMeasurement(RawAddress identity_addr, uint8_t method) {
-    bluetooth::shim::GetDistanceMeasurementManager()->StopDistanceMeasurement(
+    distance_measurement_manager_->StopDistanceMeasurement(
             identity_addr, GetConnectionHandleAndRole(identity_addr),
             static_cast<DistanceMeasurementMethod>(method));
   }
@@ -138,7 +140,7 @@ public:
   }
 
   void DoSetBluetoothAudioStreaming(bool streaming) {
-    bluetooth::shim::GetDistanceMeasurementManager()->SetBluetoothAudioStreaming(streaming);
+    distance_measurement_manager_->SetBluetoothAudioStreaming(streaming);
   }
 
   // Callbacks of bluetooth::hci::DistanceMeasurementCallbacks
@@ -237,7 +239,7 @@ public:
       vendor_specific_characteristic.value_ = characteristic.reply_value_;
       hal_vendor_specific_characteristics.emplace_back(vendor_specific_characteristic);
     }
-    bluetooth::shim::GetDistanceMeasurementManager()->HandleVendorSpecificReply(
+    distance_measurement_manager_->HandleVendorSpecificReply(
             address, GetConnectionHandleAndRole(address), hal_vendor_specific_characteristics);
   }
 
@@ -246,8 +248,8 @@ public:
   void OnRasServerConnected(const RawAddress& identity_address) override {
     hci::Role local_hci_role = hci::Role::CENTRAL;
     uint16_t connection_handle = GetConnectionHandleAndRole(identity_address, &local_hci_role);
-    bluetooth::shim::GetDistanceMeasurementManager()->HandleRasServerConnected(
-            identity_address, connection_handle, local_hci_role);
+    distance_measurement_manager_->HandleRasServerConnected(identity_address, connection_handle,
+                                                            local_hci_role);
   }
 
   // Must be called from main_thread
@@ -262,13 +264,13 @@ public:
 
   void handle_mtu_changed(const RawAddress& address, uint16_t mtu) {
     uint16_t connection_handle = GetConnectionHandleAndRole(address);
-    bluetooth::shim::GetDistanceMeasurementManager()->HandleMtuChanged(connection_handle, mtu);
+    distance_measurement_manager_->HandleMtuChanged(connection_handle, mtu);
   }
 
   // Must be called from main_thread
   // Callbacks of bluetooth::ras::RasSeverCallbacks
   void OnRasServerDisconnected(const RawAddress& identity_address) override {
-    bluetooth::shim::GetDistanceMeasurementManager()->HandleRasServerDisconnected(
+    distance_measurement_manager_->HandleRasServerDisconnected(
             identity_address, GetConnectionHandleAndRole(identity_address));
   }
 
@@ -287,51 +289,52 @@ public:
       hal_vendor_specific_characteristics.emplace_back(vendor_specific_characteristic);
     }
 
-    bluetooth::shim::GetDistanceMeasurementManager()->HandleRasClientConnectedEvent(
+    distance_measurement_manager_->HandleRasClientConnectedEvent(
             address, GetConnectionHandleAndRole(address), att_handle,
             hal_vendor_specific_characteristics, conn_interval);
   }
 
   void OnConnIntervalUpdated(const RawAddress& address, uint16_t conn_interval) {
-    bluetooth::shim::GetDistanceMeasurementManager()->HandleConnIntervalUpdated(
+    distance_measurement_manager_->HandleConnIntervalUpdated(
             address, GetConnectionHandleAndRole(address), conn_interval);
   }
 
   void OnDisconnected(const RawAddress& address,
                       const ras::RasDisconnectReason& ras_disconnect_reason) {
-    bluetooth::shim::GetDistanceMeasurementManager()->HandleRasClientDisconnectedEvent(
-            address, ras_disconnect_reason);
+    distance_measurement_manager_->HandleRasClientDisconnectedEvent(address, ras_disconnect_reason);
   }
 
   // Must be called from main_thread
   void OnWriteVendorSpecificReplyComplete(const RawAddress& address, bool success) {
-    bluetooth::shim::GetDistanceMeasurementManager()->HandleVendorSpecificReplyComplete(
+    distance_measurement_manager_->HandleVendorSpecificReplyComplete(
             address, GetConnectionHandleAndRole(address), success);
   }
 
   // Must be called from main_thread
   void OnRemoteData(const RawAddress& address, const std::vector<uint8_t>& data) {
-    bluetooth::shim::GetDistanceMeasurementManager()->HandleRemoteData(
-            address, GetConnectionHandleAndRole(address), data);
+    distance_measurement_manager_->HandleRemoteData(address, GetConnectionHandleAndRole(address),
+                                                    data);
   }
 
   // Must be called from main_thread
   void OnRemoteDataTimeout(const RawAddress& address) {
-    bluetooth::shim::GetDistanceMeasurementManager()->HandleRemoteDataTimeout(
-            address, GetConnectionHandleAndRole(address));
+    distance_measurement_manager_->HandleRemoteDataTimeout(address,
+                                                           GetConnectionHandleAndRole(address));
   }
 
 private:
   ::DistanceMeasurementCallbacks* distance_measurement_callbacks_;
+  hci::DistanceMeasurementManager* distance_measurement_manager_ = nullptr;
   static constexpr uint16_t kIllegalConnectionHandle = 0xffff;
   static constexpr uint16_t kRetryIntervalMs = 200;
   static constexpr uint16_t kMaxRetryCount = 10;
 };
 
-void bluetooth::shim::init_distance_measurement_manager() {
+void bluetooth::shim::init_distance_measurement_manager(
+        hci::DistanceMeasurementManager* distance_measurement_manager) {
   static_cast<DistanceMeasurementInterfaceImpl*>(
           bluetooth::shim::get_distance_measurement_instance())
-          ->Init();
+          ->Init(distance_measurement_manager);
 }
 
 DistanceMeasurementInterface* bluetooth::shim::get_distance_measurement_instance() {

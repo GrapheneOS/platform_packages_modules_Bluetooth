@@ -30,6 +30,7 @@
 #include "hci/hci_packets.h"
 #include "hci/include/packet_fragmenter.h"
 #include "main/shim/entry.h"
+#include "main/shim/stack.h"
 #include "osi/include/allocator.h"
 #include "packet/raw_builder.h"
 #include "stack/include/bt_hdr.h"
@@ -174,31 +175,30 @@ static void development_subevent_callback(
   send_data_upwards.Run(WrapPacketAndCopy(MSG_HC_TO_STACK_HCI_EVT, &development_event_view));
 }
 
-static void event_callback_with_hop(const bluetooth::hci::EventView& event_packet_view) {
+static void event_callback_with_hop(os::Handler* handler,
+                                    const bluetooth::hci::EventView& event_packet_view) {
   // Adding a hop to the GD thread before sending the event to the main thread.
   log::verbose("Adding a hop to the GD thread for event_callback, event_code: {}",
                event_packet_view.GetEventCode());
 
-  auto handler = bluetooth::shim::GetGdShimHandler();
   handler->Call(event_callback, event_packet_view);
 }
 
-static void subevent_callback_with_hop(const bluetooth::hci::LeMetaEventView& le_meta_event_view) {
+static void subevent_callback_with_hop(os::Handler* handler,
+                                       const bluetooth::hci::LeMetaEventView& le_meta_event_view) {
   // Adding a hop to the GD thread before sending the subevent to the main thread.
   log::verbose("Adding a hop to the GD thread for subevent_callback, subevent_code: {}",
                le_meta_event_view.GetSubeventCode());
 
-  auto handler = bluetooth::shim::GetGdShimHandler();
   handler->Call(subevent_callback, le_meta_event_view);
 }
 
 static void development_event_callback_with_hop(
-        const bluetooth::hci::DevelopmentEventView& development_event_view) {
+        os::Handler* handler, const bluetooth::hci::DevelopmentEventView& development_event_view) {
   // Adding a hop to the GD thread before sending the subevent to the main thread.
   log::verbose("Adding a hop to the GD thread for subevent_callback, subevent_code: {}",
                development_event_view.GetSubeventCode());
 
-  auto handler = bluetooth::shim::GetGdShimHandler();
   handler->Call(development_subevent_callback, development_event_view);
 }
 
@@ -273,28 +273,27 @@ static void transmit_iso_fragment(const uint8_t* stream, size_t length) {
   pending_iso_data->Enqueue(std::move(iso_packet), bluetooth::shim::GetGdShimHandler());
 }
 
-static void register_event(bluetooth::hci::EventCode event_code) {
-  auto handler = bluetooth::shim::GetGdShimHandler();
+static void register_event(hci::HciInterface* hci_layer, os::Handler* handler,
+                           bluetooth::hci::EventCode event_code) {
   // Register the event handler, but do not send it directly to main, instead do another hop on
   // the GD thread.
-  bluetooth::shim::GetHciLayer()->RegisterEventHandler(event_code,
-                                                       handler->Bind(event_callback_with_hop));
+  hci_layer->RegisterEventHandler(event_code, handler->Bind(event_callback_with_hop, handler));
 }
 
-static void register_le_event(bluetooth::hci::SubeventCode subevent_code) {
-  auto handler = bluetooth::shim::GetGdShimHandler();
+static void register_le_event(hci::HciInterface* hci_layer, os::Handler* handler,
+                              bluetooth::hci::SubeventCode subevent_code) {
   // Register the event handler, but do not send it directly to main, instead do another hop on the
   // GD thread.
-  bluetooth::shim::GetHciLayer()->RegisterLeEventHandler(subevent_code,
-                                                         handler->Bind(subevent_callback_with_hop));
+  hci_layer->RegisterLeEventHandler(subevent_code,
+                                    handler->Bind(subevent_callback_with_hop, handler));
 }
 
-static void register_development_event(bluetooth::hci::DevelopmentSubeventCode subevent_code) {
-  auto handler = bluetooth::shim::GetGdShimHandler();
+static void register_development_event(hci::HciInterface* hci_layer, os::Handler* handler,
+                                       bluetooth::hci::DevelopmentSubeventCode subevent_code) {
   // Register the event handler, but do not send it directly to main, instead do another hop on the
   // GD thread.
-  bluetooth::shim::GetHciLayer()->RegisterDevelopmentEventHandler(
-          subevent_code, handler->Bind(development_event_callback_with_hop));
+  hci_layer->RegisterDevelopmentEventHandler(
+          subevent_code, handler->Bind(development_event_callback_with_hop, handler));
 }
 
 static void iso_data_callback() {
@@ -314,14 +313,13 @@ static void iso_data_callback() {
   packet_fragmenter->reassemble_and_dispatch(data);
 }
 
-static void register_for_iso() {
-  hci_iso_queue_end = bluetooth::shim::GetHciLayer()->GetIsoQueueEnd();
-  hci_iso_queue_end->RegisterDequeue(bluetooth::shim::GetGdShimHandler(),
-                                     base::Bind(iso_data_callback));
+static void register_for_iso(hci::HciInterface* hci_layer, os::Handler* handler) {
+  hci_iso_queue_end = hci_layer->GetIsoQueueEnd();
+  hci_iso_queue_end->RegisterDequeue(handler, base::Bind(iso_data_callback));
   pending_iso_data =
           new bluetooth::os::EnqueueBuffer<bluetooth::hci::IsoBuilder>(hci_iso_queue_end);
   // Register ISO for disconnect notifications
-  bluetooth::shim::GetHciLayer()->RegisterForDisconnects(
+  hci_layer->RegisterForDisconnects(
           get_main_thread()->Bind([](uint16_t handle, bluetooth::hci::ErrorCode error_code) {
             auto iso = bluetooth::hci::IsoManager::GetInstance();
             if (iso) {
@@ -411,19 +409,22 @@ static void register_event_range(RegCheck check, RegAction action) {
 }
 }  // namespace
 
-void bluetooth::shim::hci_on_reset_complete() {
+void bluetooth::shim::hci_on_reset_complete(hci::HciInterface* hci_layer, os::Handler* handler) {
   log::assert_that(!send_data_upwards.is_null(), "assert failed: !send_data_upwards.is_null()");
 
-  register_event_range<bluetooth::hci::EventCode>(register_event_code,
-                                                  [](auto c) { cpp::register_event(c); });
+  register_event_range<bluetooth::hci::EventCode>(
+          register_event_code,
+          [hci_layer, handler](auto c) { cpp::register_event(hci_layer, handler, c); });
 
-  register_event_range<bluetooth::hci::SubeventCode>(register_subevent_code,
-                                                     [](auto c) { cpp::register_le_event(c); });
+  register_event_range<bluetooth::hci::SubeventCode>(
+          register_subevent_code,
+          [hci_layer, handler](auto c) { cpp::register_le_event(hci_layer, handler, c); });
 
   register_event_range<bluetooth::hci::DevelopmentSubeventCode>(
-          register_development_subevent_code, [](auto c) { cpp::register_development_event(c); });
+          register_development_subevent_code,
+          [hci_layer, handler](auto c) { cpp::register_development_event(hci_layer, handler, c); });
 
-  cpp::register_for_iso();
+  cpp::register_for_iso(hci_layer, handler);
 }
 
 void bluetooth::shim::hci_on_shutting_down() { cpp::on_shutting_down(); }

@@ -1184,21 +1184,23 @@ void shim::Acl::Dump(int fd) const {
   DumpsysAcl(fd);
 }
 
-shim::Acl::Acl(os::Handler* handler, const acl_interface_t& acl_interface)
-    : handler_(handler), acl_interface_(acl_interface) {
+shim::Acl::Acl(os::Handler* handler, const acl_interface_t& acl_interface,
+               hci::acl_manager::AclManagerClassic* acl_manager_classic,
+               hci::AclManagerLe* acl_manager_le, hci::Controller* controller)
+    : handler_(handler), acl_interface_(acl_interface), controller_(controller) {
   log::assert_that(handler_ != nullptr, "assert failed: handler_ != nullptr");
   ValidateAclInterface(acl_interface_);
   pimpl_ = std::make_unique<Acl::impl>();
-  GetAclManagerClassic()->RegisterCallbacks(this, handler_);
-  GetAclManagerLe()->RegisterLeCallbacks(this, handler_);
-  GetController()->RegisterCompletedMonitorAclPacketsCallback(
+  acl_manager_classic->RegisterCallbacks(this, handler_);
+  acl_manager_le->RegisterLeCallbacks(this, handler_);
+  controller_->RegisterCompletedMonitorAclPacketsCallback(
           handler->BindOn(this, &Acl::on_incoming_acl_credits));
   shim::RegisterDumpsysFunction(static_cast<void*>(this), [this](int fd) { Dump(fd); });
 }
 
 shim::Acl::~Acl() {
   shim::UnregisterDumpsysFunction(static_cast<void*>(this));
-  GetController()->UnregisterCompletedMonitorAclPacketsCallback();
+  controller_->UnregisterCompletedMonitorAclPacketsCallback();
 
   if (CheckForOrphanedAclConnections()) {
     pimpl_->DumpConnectionHistory();

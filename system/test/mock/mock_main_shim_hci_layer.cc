@@ -59,9 +59,9 @@ namespace main_shim_hci_layer {}  // namespace main_shim_hci_layer
 }  // namespace mock
 }  // namespace test
 
-void bluetooth::shim::hci_on_reset_complete() {
+void bluetooth::shim::hci_on_reset_complete(hci::HciInterface* hci_layer, os::Handler* handler) {
   inc_func_call_count(__func__);
-  test::mock::main_shim_hci_layer::hci_on_reset_complete();
+  test::mock::main_shim_hci_layer::hci_on_reset_complete(hci_layer, handler);
 }
 void bluetooth::shim::hci_on_shutting_down() {
   inc_func_call_count(__func__);

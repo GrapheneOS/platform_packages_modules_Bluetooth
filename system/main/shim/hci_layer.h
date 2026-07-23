@@ -22,11 +22,18 @@
 #include "hci/include/hci_layer.h"
 
 namespace bluetooth {
+namespace hci {
+class HciInterface;
+}
+namespace os {
+class Handler;
+}
+
 namespace shim {
 
 const hci_t* hci_layer_get_interface();
 
-void hci_on_reset_complete();
+void hci_on_reset_complete(hci::HciInterface* hci_layer, os::Handler* handler);
 
 void hci_on_shutting_down();
 
