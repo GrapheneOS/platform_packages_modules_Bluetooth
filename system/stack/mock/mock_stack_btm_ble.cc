@@ -72,7 +72,6 @@ struct BTM_BleReadSecKeySize BTM_BleReadSecKeySize;
 struct btm_ble_reset_id btm_ble_reset_id;
 struct btm_ble_set_encryption btm_ble_set_encryption;
 struct btm_ble_start_encrypt btm_ble_start_encrypt;
-struct btm_ble_start_sec_check btm_ble_start_sec_check;
 struct btm_ble_test_command_complete btm_ble_test_command_complete;
 struct btm_ble_update_sec_key_size btm_ble_update_sec_key_size;
 struct btm_get_local_div btm_get_local_div;
@@ -104,7 +103,6 @@ tBTM_BLE_SEC_REQ_ACT btm_ble_link_sec_check::return_value =
 uint8_t BTM_BleReadSecKeySize::return_value = 0;
 tBTM_STATUS btm_ble_set_encryption::return_value = tBTM_STATUS::BTM_SUCCESS;
 tBTM_STATUS btm_ble_start_encrypt::return_value = tBTM_STATUS::BTM_SUCCESS;
-tBTM_STATUS btm_ble_start_sec_check::return_value = tBTM_STATUS::BTM_SUCCESS;
 bool btm_get_local_div::return_value = false;
 tBTM_STATUS btm_proc_smp_cback::return_value = tBTM_STATUS::BTM_SUCCESS;
 
@@ -240,12 +238,6 @@ tBTM_STATUS btm_ble_set_encryption(const RawAddress& bd_addr, tBTM_BLE_SEC_ACT s
 tBTM_STATUS btm_ble_start_encrypt(const RawAddress& bda, bool use_stk, Octet16* p_stk) {
   inc_func_call_count(__func__);
   return test::mock::stack_btm_ble::btm_ble_start_encrypt(bda, use_stk, p_stk);
-}
-tBTM_STATUS btm_ble_start_sec_check(const RawAddress& bd_addr, uint16_t psm, bool outgoing,
-                                    tBTM_SEC_CALLBACK* p_callback, void* p_ref_data) {
-  inc_func_call_count(__func__);
-  return test::mock::stack_btm_ble::btm_ble_start_sec_check(bd_addr, psm, outgoing, p_callback,
-                                                            p_ref_data);
 }
 void btm_ble_test_command_complete(bluetooth::hci::CommandCompleteView view) {
   inc_func_call_count(__func__);

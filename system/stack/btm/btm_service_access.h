@@ -20,7 +20,9 @@
 #include <bluetooth/types/address.h>
 
 #include <cstdint>
+#include <functional>
 #include <list>
+#include <utility>
 
 #include "internal_include/bt_target.h"
 
@@ -77,11 +79,11 @@ public:
   void AbortAccessReq(const RawAddress& bd_addr);
 
   tBTM_STATUS L2capAccessReq(const RawAddress& bd_addr, uint16_t psm, bool outgoing,
-                             tBTM_SEC_CALLBACK* p_callback, void* p_ref_data);
+                             tBT_TRANSPORT transport, tBTM_SEC_CALLBACK* p_callback,
+                             void* p_ref_data);
 
-  tBTM_STATUS RequestServiceAccess(const RawAddress& bd_addr, bool outgoing,
-                                   uint16_t security_required, tBTM_SEC_CALLBACK* p_callback,
-                                   void* p_ref_data);
+  tBTM_STATUS RequestServiceAccess(const RawAddress& bd_addr, bool outgoing, uint16_t requirements,
+                                   tBTM_SEC_CALLBACK* p_callback, void* p_ref_data);
 
 private:
   bool l2c_service_access_pending_{false}; /* If an L2CAP service access request is pending */
@@ -89,12 +91,18 @@ private:
   std::list<ServiceAccessRequest> service_access_q_ = {};
   SecurityServiceRecord sec_serv_rec_[BTM_SEC_MAX_SERVICE_RECORDS];
 
-  uint16_t GetLevel4Flags(uint16_t cur_security, bool outgoing);
+  struct ServiceRecordAllocResult {
+    SecurityServiceRecord* record;
+    uint16_t index;
+  };
+  ServiceRecordAllocResult FindOrAllocateServiceRecord(uint16_t psm, uint32_t mx_proto_id,
+                                                       uint8_t service_id, const char* p_name);
+  uint8_t RemoveService(std::function<bool(const SecurityServiceRecord&)> matcher);
 
-  tBTM_STATUS L2capAccessReqByRequirement(const RawAddress& bd_addr, uint16_t security_required,
+  tBTM_STATUS L2capAccessReqByRequirement(const RawAddress& bd_addr, uint16_t requirements,
                                           bool outgoing, tBTM_SEC_CALLBACK* p_callback,
                                           void* p_ref_data);
 
   bool QueueServiceAccess(const RawAddress& bd_addr, uint16_t psm, bool is_orig,
-                          uint16_t security_required, tBTM_SEC_CALLBACK* callback, void* ref);
+                          uint16_t requirements, tBTM_SEC_CALLBACK* callback, void* ref);
 };

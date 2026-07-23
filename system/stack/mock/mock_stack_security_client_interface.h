@@ -124,7 +124,7 @@ public:
               (const RawAddress& bda, bool use_stk, const Octet16& stk), (const, override));
   MOCK_METHOD(tBTM_STATUS, BTM_BleStartEncrypt,
               (const RawAddress& bda, bool use_stk, Octet16* p_stk), (const, override));
-  MOCK_METHOD(tBTM_STATUS, BTM_BleStartSecCheck,
+  MOCK_METHOD(tBTM_STATUS, BTM_LeL2capAccessReq,
               (const RawAddress& bd_addr, uint16_t psm, bool outgoing,
                tBTM_SEC_CALLBACK* p_callback, void* p_ref_data),
               (const, override));
