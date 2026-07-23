@@ -386,6 +386,16 @@ flag {
 }
 
 flag {
+    name: "leaudio_auracast_signal_resilience_phase_2"
+    namespace: "bluetooth"
+    description: "Phase 2 optimizations for Auracast signal resilience including context filtering and TTT debouncing"
+    bug: "538278903"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "leaudio_auracast_entrypoints_feature"
     namespace: "bluetooth"
     description: "LE audio Auracast entrypoints feature"
