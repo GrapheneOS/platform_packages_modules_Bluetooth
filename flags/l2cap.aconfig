@@ -31,3 +31,13 @@ flag {
     }
 }
 
+flag {
+    name: "l2cap_disconnect_on_invalid_sdu_len"
+    namespace: "bluetooth"
+    description: "Disconnect L2CAP channel when received K-frame payload exceeds SDU length."
+    bug: "537988014"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
