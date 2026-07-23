@@ -92,5 +92,4 @@ AvctResult AVRC_PassRsp(uint8_t /* handle */, uint8_t /* label */, tAVRC_MSG_PAS
   inc_func_call_count(__func__);
   return AvctResult::kSuccess;
 }
-void avrc_flush_cmd_q(uint8_t /* handle */) { inc_func_call_count(__func__); }
 void avrc_send_next_vendor_cmd(uint8_t /* handle */) { inc_func_call_count(__func__); }

@@ -79,6 +79,7 @@ enum class tAVRC_DROP_CODE : uint8_t {
 #define AVRC_MSG_MASK_IS_CONTINUATION_RSP 0x02
 
 static void avrc_start_cmd_timer(uint8_t handle, uint8_t label, uint8_t msg_mask);
+static void avrc_flush_vendor_cmd_q(uint8_t handle);
 
 /******************************************************************************
  *
@@ -179,28 +180,24 @@ static void avrc_ctrl_cback(uint8_t handle, tAVCT_EVENT event, AvctResult result
   }
 
   if ((event == tAVCT_EVENT::DISCONNECT_CFM) || (event == tAVCT_EVENT::DISCONNECT_IND)) {
-    avrc_flush_cmd_q(handle);
+    avrc_flush_vendor_cmd_q(handle);
     alarm_free(avrc_cb.ccb_int[handle].tle);
     avrc_cb.ccb_int[handle].tle = nullptr;
   }
 }
 
-/******************************************************************************
+/**
+ * Flush vendor command queue for the specified AVRC handle.
  *
- * Function         avrc_flush_cmd_q
- *
- * Description      Flush command queue for the specified avrc handle
- *
- * Returns          Nothing.
- *
- *****************************************************************************/
-void avrc_flush_cmd_q(uint8_t handle) {
+ * @param handle AVRC handle.
+ */
+static void avrc_flush_vendor_cmd_q(uint8_t handle) {
   log::verbose("AVRC: Flushing command queue for handle=0x{:02x}", handle);
   avrc_cb.ccb_int[handle].flags &= ~AVRC_CB_FLAGS_RSP_PENDING;
 
   alarm_cancel(avrc_cb.ccb_int[handle].tle);
-  fixed_queue_free(avrc_cb.ccb_int[handle].cmd_q, osi_free);
-  avrc_cb.ccb_int[handle].cmd_q = nullptr;
+  fixed_queue_free(avrc_cb.ccb_int[handle].vendor_cmd_q, osi_free);
+  avrc_cb.ccb_int[handle].vendor_cmd_q = nullptr;
 }
 
 /******************************************************************************
@@ -244,7 +241,7 @@ void avrc_send_next_vendor_cmd(uint8_t handle) {
   BT_HDR* p_next_cmd;
   uint8_t next_label;
 
-  while ((p_next_cmd = (BT_HDR*)fixed_queue_try_dequeue(avrc_cb.ccb_int[handle].cmd_q)) !=
+  while ((p_next_cmd = (BT_HDR*)fixed_queue_try_dequeue(avrc_cb.ccb_int[handle].vendor_cmd_q)) !=
          nullptr) {
     p_next_cmd->event &= 0xFF;                      /* opcode */
     next_label = (p_next_cmd->layer_specific) >> 8; /* extract label */
@@ -1174,7 +1171,7 @@ AvctResult AVRC_Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& 
     memset(&avrc_cb.fcb[*p_handle], 0, sizeof(tAVRC_FRAG_CB));
     memset(&avrc_cb.rcb[*p_handle], 0, sizeof(tAVRC_RASM_CB));
     avrc_cb.ccb_int[*p_handle].tle = alarm_new("avrcp.commandTimer");
-    avrc_cb.ccb_int[*p_handle].cmd_q = fixed_queue_new(SIZE_MAX);
+    avrc_cb.ccb_int[*p_handle].vendor_cmd_q = fixed_queue_new(SIZE_MAX);
   }
   log::verbose("role: {}, target:{}, controller:{} status:{}, handle:{}", avct_role_text(cc.role),
                cc.is_target, cc.is_controller, status, *p_handle);
@@ -1202,7 +1199,7 @@ AvctResult AVRC_Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& 
  *****************************************************************************/
 AvctResult AVRC_Close(uint8_t handle) {
   log::verbose("handle:{}", handle);
-  avrc_flush_cmd_q(handle);
+  avrc_flush_vendor_cmd_q(handle);
   return AVCT_RemoveConnection(handle);
 }
 
@@ -1380,7 +1377,7 @@ AvctResult AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_p
     p_pkt->layer_specific = (label << 8) | (p_pkt->layer_specific & 0xFF);
 
     /* Enqueue the command */
-    fixed_queue_enqueue(avrc_cb.ccb_int[handle].cmd_q, p_pkt);
+    fixed_queue_enqueue(avrc_cb.ccb_int[handle].vendor_cmd_q, p_pkt);
     return AvctResult::kSuccess;
   }
 
