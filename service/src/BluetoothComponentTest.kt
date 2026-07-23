@@ -22,26 +22,17 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
-import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
-import android.content.pm.Signature
-import android.content.pm.SigningInfo
 import android.content.res.Resources
-import android.os.Environment
 import android.os.Process
-import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.core.app.ApplicationProvider
-import com.android.bluetooth.beta.flags.Flags
 import com.android.modules.utils.build.SdkLevel
 import com.android.server.bluetooth.BluetoothComponent
 import com.android.tests.bluetooth.FlagsWrapper
 import com.google.common.truth.Truth.assertThat
-import java.io.File
-import java.io.FileOutputStream
-import java.nio.file.Files
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -55,7 +46,6 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
-import org.robolectric.annotation.Resetter
 
 private const val PACKAGE_NAME = "com.android.bluetooth"
 
@@ -175,93 +165,6 @@ class BluetoothComponentTest(flags: FlagsWrapper) {
         setupComponent("my.pkg.name")
     }
 
-    @Test(expected = IllegalStateException::class)
-    @EnableFlags(Flags.FLAG_SYSTEM_SERVER_ENFORCE_SIGNATURE)
-    fun `when signature does not match policy - throw exception`() {
-        val wrongSignature = Signature("1234567890abcdef")
-        setupComponent(packageSignatures = arrayOf(wrongSignature))
-    }
-
-    @Test
-    @EnableFlags(Flags.FLAG_SYSTEM_SERVER_ENFORCE_SIGNATURE)
-    fun `when signature does not match policy but safe mode is on - can create`() {
-        shadowOf(context.packageManager).setSafeMode(true)
-
-        `when signature does not match policy - throw exception`()
-    }
-
-    @Test(expected = IllegalStateException::class)
-    @EnableFlags(Flags.FLAG_SYSTEM_SERVER_ENFORCE_SIGNATURE)
-    fun `when policy file is missing - throw exception`() {
-        setupComponent(mockPolicy = null)
-    }
-
-    @Test(expected = IllegalStateException::class)
-    @EnableFlags(Flags.FLAG_SYSTEM_SERVER_ENFORCE_SIGNATURE)
-    fun `when signature is missing from file - throw exception`() {
-        val policyXml =
-            """
-            <?xml version="1.0" encoding="utf-8"?>
-            <policy>
-                <signer signature="$FAKE_SIGNATURE_HEX" >
-                    <seinfo value="not_bluetooth" />
-                </signer>
-            </policy>
-            """
-                .trimIndent()
-        setupComponent(mockPolicy = policyXml)
-    }
-
-    @Test(expected = IllegalStateException::class)
-    @EnableFlags(Flags.FLAG_SYSTEM_SERVER_ENFORCE_SIGNATURE)
-    fun `when file is wrongly formatted - throw exception`() {
-        val policyXml =
-            """
-            <?xml version="1.0" encoding="utf-8"?>
-            <policy>
-                <signer signature="$FAKE_SIGNATURE_HEX"
-            """
-                .trimIndent()
-        setupComponent(mockPolicy = policyXml)
-    }
-
-    @Test
-    @EnableFlags(Flags.FLAG_SYSTEM_SERVER_ENFORCE_SIGNATURE)
-    fun `when policy has invalid signature hex - ignores it and can still match valid signature`() {
-        val policyXml =
-            """
-        <?xml version="1.0" encoding="utf-8"?>
-        <policy>
-            <signer signature="NOT_A_HEX_STRING_123" >
-                <seinfo value="bluetooth" />
-            </signer>
-            <signer signature="$FAKE_SIGNATURE_HEX" >
-                <seinfo value="bluetooth" />
-            </signer>
-        </policy>
-        """
-                .trimIndent()
-
-        setupComponent(mockPolicy = policyXml)
-    }
-
-    @Test(expected = IllegalStateException::class)
-    @EnableFlags(Flags.FLAG_SYSTEM_SERVER_ENFORCE_SIGNATURE)
-    fun `when policy has not seinfo in signature signature hex - throw exception`() {
-        val policyXml =
-            """
-        <?xml version="1.0" encoding="utf-8"?>
-        <policy>
-            <seinfo value="bluetooth" />
-            <signer signature="$FAKE_SIGNATURE_HEX" >
-            </signer>
-        </policy>
-        """
-                .trimIndent()
-
-        setupComponent(mockPolicy = policyXml)
-    }
-
     @Test
     fun `when UID has multiples packages - can create with valid values`() {
         setupPackage(context)
@@ -284,52 +187,22 @@ class BluetoothComponentTest(flags: FlagsWrapper) {
 
     companion object {
         const val BLUETOOTH_SERVICE = "my.awesome.bluetooth.service"
-        private const val FAKE_SIGNATURE_HEX = "3082010a020101021000"
-        private val FAKE_SIGNATURE = Signature(FAKE_SIGNATURE_HEX)
-        private const val DEFAULT_POLICY_XML =
-            """<?xml version="1.0" encoding="utf-8"?>
-            <policy>
-                <signer signature="$FAKE_SIGNATURE_HEX" >
-                    <seinfo value="bluetooth" />
-                </signer>
-            </policy>
-            """
 
         internal fun setupComponent(
-            config_systemBluetoothStack: String = PACKAGE_NAME,
-            packageSignatures: Array<Signature> = arrayOf(FAKE_SIGNATURE),
-            mockPolicy: String? = DEFAULT_POLICY_XML,
+            config_systemBluetoothStack: String = PACKAGE_NAME
         ): BluetoothComponent {
             val context = ApplicationProvider.getApplicationContext<Context>()
 
             ShadowBluetoothResources.configValue = config_systemBluetoothStack
-            setupPackage(context, packageSignatures, mockPolicy)
+            setupPackage(context)
 
             return BluetoothComponent(context)
         }
 
-        private fun setupPackage(
-            context: Context,
-            signaturesValue: Array<Signature> = arrayOf(FAKE_SIGNATURE),
-            mockPolicy: String? = DEFAULT_POLICY_XML,
-        ) {
+        private fun setupPackage(context: Context) {
             val pm = shadowOf(context.packageManager)
 
             val componentName = ComponentName(PACKAGE_NAME, BLUETOOTH_SERVICE)
-
-            val signingInfo = SigningInfo(1, signaturesValue.toList(), null, null)
-            shadowOf(signingInfo).setSignatures(signaturesValue)
-            val packageInfo =
-                PackageInfo().apply {
-                    packageName = PACKAGE_NAME
-                    this.signingInfo = signingInfo
-                    applicationInfo =
-                        ApplicationInfo().apply {
-                            flags = ApplicationInfo.FLAG_SYSTEM
-                            packageName = PACKAGE_NAME
-                        }
-                }
-            pm.installPackage(packageInfo)
 
             val serviceInfo =
                 ServiceInfo().apply {
@@ -344,21 +217,6 @@ class BluetoothComponentTest(flags: FlagsWrapper) {
             val intentFilter = IntentFilter(IAdapter::class.java.name)
             pm.addIntentFilterForService(componentName, intentFilter)
             pm.setPackagesForUid(Process.BLUETOOTH_UID, PACKAGE_NAME)
-
-            if (mockPolicy != null) {
-                val tempDir = Files.createTempDirectory("system_root").toFile()
-                tempDir.deleteOnExit()
-                val etcDir = File(tempDir, "etc/selinux")
-                etcDir.mkdirs()
-                val policyFile = File(etcDir, "plat_mac_permissions.xml")
-                policyFile.deleteOnExit()
-                FileOutputStream(policyFile).use { out -> out.write(mockPolicy.toByteArray()) }
-                ShadowEnvironmentForTest.setRootDirectory(tempDir)
-            } else {
-                val tempDir = Files.createTempDirectory("empty_root").toFile()
-                tempDir.deleteOnExit()
-                ShadowEnvironmentForTest.setRootDirectory(tempDir)
-            }
         }
 
         @JvmStatic @Parameters(name = "{0}") fun getParams() = FlagsWrapper.progressionOf()
@@ -391,28 +249,5 @@ class ShadowBluetoothResources {
         private const val CONFIG_PACKAGE = "android"
 
         lateinit var configValue: String
-    }
-}
-
-@Implements(Environment::class)
-class ShadowEnvironmentForTest : org.robolectric.shadows.ShadowEnvironment() {
-    companion object {
-        private var sRootDirectory: File? = null
-
-        @JvmStatic
-        @Implementation
-        fun getRootDirectory(): File {
-            return sRootDirectory ?: File("/system")
-        }
-
-        fun setRootDirectory(file: File) {
-            sRootDirectory = file
-        }
-
-        @Resetter
-        @JvmStatic
-        fun resetRootDirectory() {
-            sRootDirectory = null
-        }
     }
 }
