@@ -37,6 +37,7 @@
 namespace bluetooth::le_audio {
 
 namespace lea_ffi = ::bluetooth::le_audio::ffi;
+using ::bluetooth::le_audio::types::LeAudioCodecId;
 
 // --- Sink Callbacks ---
 
@@ -145,8 +146,7 @@ void SinkAudioHalClientShim::UpdateRemoteDelay(uint16_t delay_ms) {
   client_->UpdateRemoteDelay(delay_ms);
 }
 
-void SinkAudioHalClientShim::SetCodecPriority(
-        const ::bluetooth::le_audio::types::LeAudioCodecId& codec_id, int32_t priority) {
+void SinkAudioHalClientShim::SetCodecPriority(const LeAudioCodecId& codec_id, int32_t priority) {
   if (!client_) {
     log::warn("sink_client is null.");
     return;
@@ -243,8 +243,7 @@ void SourceAudioHalClientShim::UpdateRemoteDelay(uint16_t delay_ms) {
   client_->UpdateRemoteDelay(delay_ms);
 }
 
-void SourceAudioHalClientShim::SetCodecPriority(
-        const ::bluetooth::le_audio::types::LeAudioCodecId& codec_id, int32_t priority) {
+void SourceAudioHalClientShim::SetCodecPriority(const LeAudioCodecId& codec_id, int32_t priority) {
   if (!client_) {
     log::warn("source_client is null.");
     return;
