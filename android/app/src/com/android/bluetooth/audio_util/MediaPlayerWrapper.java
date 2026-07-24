@@ -54,6 +54,7 @@ public class MediaPlayerWrapper {
     private final BluetoothEventLogger mPlaybackStateChangeEventLogger;
 
     private MediaData mCurrentData;
+    private volatile PlaybackState mPlaybackState;
 
     @GuardedBy("mCallbackLock")
     private MediaControllerListener mControllerCallbacks = null;
@@ -95,15 +96,18 @@ public class MediaPlayerWrapper {
                         PLAYBACK_STATE_CHANGE_EVENT_LOGGER_SIZE,
                         PLAYBACK_STATE_CHANGE_LOGGER_EVENT_TITLE);
 
-        mCurrentData = new MediaData(null, null, null);
-        mCurrentData.queue = Util.toMetadataList(mContext, getQueue());
-        mCurrentData.metadata = Util.toMetadata(mContext, getMetadata());
-        mCurrentData.state = getPlaybackState();
+        mPlaybackState = controller.getPlaybackState();
+        mCurrentData =
+                new MediaData(
+                        Util.toMetadata(mContext, getMetadata()),
+                        mPlaybackState,
+                        Util.toMetadataList(mContext, getQueue()));
     }
 
     void cleanup() {
         unregisterCallback();
 
+        mPlaybackState = null;
         mMediaController = null;
         mLooper = null;
     }
@@ -129,11 +133,11 @@ public class MediaPlayerWrapper {
     }
 
     public PlaybackState getPlaybackState() {
-        return mMediaController.getPlaybackState();
+        return mPlaybackState;
     }
 
     long getActiveQueueID() {
-        PlaybackState state = mMediaController.getPlaybackState();
+        PlaybackState state = mPlaybackState;
         if (state == null) return -1;
         return state.getActiveQueueItemId();
     }
@@ -318,10 +322,11 @@ public class MediaPlayerWrapper {
 
         // Update the current data since it could have changed while we weren't registered for
         // updates
+        mPlaybackState = mMediaController.getPlaybackState();
         mCurrentData =
                 new MediaData(
                         Util.toMetadata(mContext, getMetadata()),
-                        getPlaybackState(),
+                        mPlaybackState,
                         Util.toMetadataList(mContext, getQueue()));
 
         synchronized (mCallbackLock) {
@@ -344,6 +349,7 @@ public class MediaPlayerWrapper {
         if (Objects.equals(newController, mMediaController)) return;
 
         mMediaController = newController;
+        mPlaybackState = newController.getPlaybackState();
 
         synchronized (mCallbackLock) {
             if (mRegisteredCallback == null || mControllerCallbacks == null) {
@@ -358,7 +364,7 @@ public class MediaPlayerWrapper {
             mCurrentData =
                     new MediaData(
                             Util.toMetadata(mContext, getMetadata()),
-                            getPlaybackState(),
+                            mPlaybackState,
                             Util.toMetadataList(mContext, getQueue()));
 
             mControllerCallbacks = new MediaControllerListener(mMediaController, mLooper);
@@ -508,8 +514,11 @@ public class MediaPlayerWrapper {
 
         @Override
         public void onPlaybackStateChanged(@Nullable PlaybackState state) {
-            final PlaybackState playbackState = getPlaybackState();
-            if (playbackState == null) {
+            if (state == null) {
+                state = mMediaController.getPlaybackState();
+            }
+            mPlaybackState = state;
+            if (mPlaybackState == null) {
                 Log.v(
                         TAG,
                         "onPlaybackStateChanged(): "
@@ -521,10 +530,6 @@ public class MediaPlayerWrapper {
             mPlaybackStateChangeEventLogger.logv(
                     TAG, "onPlaybackStateChanged(): " + mPackageName + " : " + state);
 
-            if (!playstateEquals(state, playbackState)) {
-                Log.e(TAG, "The callback playback state doesn't match the current state");
-            }
-
             if (playstateEquals(state, mCurrentData.state)) {
                 Log.w(
                         TAG,
@@ -534,13 +539,13 @@ public class MediaPlayerWrapper {
                 return;
             }
 
-            // If state isn't null and there is no playstate, ignore the update.
-            if (state != null && state.getState() == PlaybackState.STATE_NONE) {
+            // If there is no playstate, ignore the update.
+            if (state.getState() == PlaybackState.STATE_NONE) {
                 Log.v(TAG, "Waiting to send update as controller has no playback state");
                 return;
             }
 
-            trySendMediaUpdate(getQueue(), getMetadata(), playbackState);
+            trySendMediaUpdate(getQueue(), getMetadata(), state);
         }
 
         @Override
