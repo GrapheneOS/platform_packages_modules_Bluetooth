@@ -757,6 +757,25 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     scan(false, ScanCallerType::CSIS);
   }
 
+  void check_and_unregister_address_manager() {
+    if (!com_android_bluetooth_flags_sync_batch_scan_with_address_manager()) {
+      if (address_manager_registered_) {
+        le_address_manager_->Unregister(this);
+        address_manager_registered_ = false;
+        paused_ = false;
+      }
+      return;
+    }
+    if (paused_ || batch_scan_on_resume_ || scan_on_resume_) {
+      return;
+    }
+    if (!is_scanning_ && !is_batch_scanning_ && address_manager_registered_) {
+      le_address_manager_->Unregister(this);
+      address_manager_registered_ = false;
+      paused_ = false;
+    }
+  }
+
   void scan(bool start, ScanCallerType callerType) {
     // On-resume flag should always be reset if there is an explicit start/stop call.
     scan_on_resume_ = false;
@@ -781,10 +800,8 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
                                  ? update_stop_scan(callerType)
                                  : true;
       if (should_stop) {
-        if (address_manager_registered_) {
-          le_address_manager_->Unregister(this);
-          address_manager_registered_ = false;
-          paused_ = false;
+        if (!com_android_bluetooth_flags_sync_batch_scan_with_address_manager()) {
+          check_and_unregister_address_manager();
         }
         if (com_android_bluetooth_flags_migrate_btm_scan_to_gd()) {
           log_btm_scan(callerType, start);
@@ -794,6 +811,9 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
           msft_adv_monitor_enable(/*enable=*/false, /*restart_scan=*/false);
         } else {
           stop_scan(__func__);
+        }
+        if (com_android_bluetooth_flags_sync_batch_scan_with_address_manager()) {
+          check_and_unregister_address_manager();
         }
       }
     }
@@ -1399,6 +1419,22 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
       return;
     }
 
+    if (com_android_bluetooth_flags_sync_batch_scan_with_address_manager()) {
+      is_batch_scanning_ = true;
+      if (!address_manager_registered_) {
+        le_address_manager_->Register(this);
+        address_manager_registered_ = true;
+      }
+      if (paused_) {
+        batch_scan_config_.scan_mode = scan_mode;
+        batch_scan_config_.scan_interval = duty_cycle_scan_interval_slots;
+        batch_scan_config_.scan_window = duty_cycle_scan_window_slots;
+        batch_scan_config_.discard_rule = batch_scan_discard_rule;
+        batch_scan_on_resume_ = true;
+        return;
+      }
+    }
+
     if (batch_scan_config_.current_state == BatchScanState::ERROR_STATE ||
         batch_scan_config_.current_state == BatchScanState::DISABLED_STATE ||
         batch_scan_config_.current_state == BatchScanState::DISABLE_CALLED) {
@@ -1417,10 +1453,20 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
                                   duty_cycle_scan_interval_slots, batch_scan_discard_rule);
   }
 
+  void batch_scan_disable_from_api() {
+    if (com_android_bluetooth_flags_sync_batch_scan_with_address_manager()) {
+      batch_scan_on_resume_ = false;
+    }
+    batch_scan_disable();
+  }
+
   void batch_scan_disable() {
     if (!is_batch_scan_supported_) {
       log::warn("Batch scan is not supported");
       return;
+    }
+    if (com_android_bluetooth_flags_sync_batch_scan_with_address_manager()) {
+      is_batch_scanning_ = false;
     }
     if (batch_scan_config_.current_state == BatchScanState::DISABLED_STATE) {
       log::verbose("Batch scan is already disabled");
@@ -1773,6 +1819,10 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
       log::verbose("Got batch scan enable complete, status {}",
                    ErrorCodeText(status_view.GetStatus()));
       batch_scan_config_.current_state = BatchScanState::ERROR_STATE;
+      if (com_android_bluetooth_flags_sync_batch_scan_with_address_manager()) {
+        is_batch_scanning_ = false;
+        check_and_unregister_address_manager();
+      }
     } else {
       batch_scan_config_.current_state = BatchScanState::ENABLED_STATE;
     }
@@ -1788,7 +1838,14 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
       log::warn("Batch scan disable complete with non-success status: {}",
                 ErrorCodeText(complete_view.GetStatus()));
     }
-    batch_scan_config_.current_state = BatchScanState::DISABLED_STATE;
+    if (com_android_bluetooth_flags_sync_batch_scan_with_address_manager()) {
+      if (batch_scan_config_.current_state == BatchScanState::DISABLE_CALLED) {
+        batch_scan_config_.current_state = BatchScanState::DISABLED_STATE;
+      }
+      check_and_unregister_address_manager();
+    } else {
+      batch_scan_config_.current_state = BatchScanState::DISABLED_STATE;
+    }
   }
 
   void on_batch_scan_read_result_complete(ScannerId scanner_id, uint16_t total_num_of_records,
@@ -1874,6 +1931,12 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     }
     paused_ = true;
     scan_on_resume_ = is_scanning_;
+    if (com_android_bluetooth_flags_sync_batch_scan_with_address_manager()) {
+      batch_scan_on_resume_ = is_batch_scanning_;
+      if (is_batch_scanning_) {
+        batch_scan_disable();
+      }
+    }
     stop_scan(__func__);
     ack_pause();
   }
@@ -1895,7 +1958,17 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
                      interval_ms_coded_, filter_policy_, phy_);
       start_scan();
     }
+    if (com_android_bluetooth_flags_sync_batch_scan_with_address_manager()) {
+      if (batch_scan_on_resume_) {
+        batch_scan_on_resume_ = false;
+        batch_scan_enable(batch_scan_config_.scan_mode, batch_scan_config_.scan_window,
+                          batch_scan_config_.scan_interval, batch_scan_config_.discard_rule);
+      }
+    }
     le_address_manager_->AckResume(this);
+    if (com_android_bluetooth_flags_sync_batch_scan_with_address_manager()) {
+      check_and_unregister_address_manager();
+    }
   }
 
   void set_scan_activity(ScanCallerType callerType) {
@@ -2059,7 +2132,9 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
   std::vector<Scanner> scanners_;
   BleScannerInterface* scanner_;
   bool is_scanning_ = false;
+  bool is_batch_scanning_ = false;
   bool scan_on_resume_ = false;
+  bool batch_scan_on_resume_ = false;
   bool paused_ = false;
   LeScanningReassembler scanning_reassembler_;
   bool is_filter_supported_ = false;
@@ -2161,7 +2236,7 @@ void LeScanningManagerImpl::BatchScanEnable(BatchScanMode scan_mode,
 }
 
 void LeScanningManagerImpl::BatchScanDisable() {
-  pimpl_->handler_->CallOn(pimpl_.get(), &impl::batch_scan_disable);
+  pimpl_->handler_->CallOn(pimpl_.get(), &impl::batch_scan_disable_from_api);
 }
 
 void LeScanningManagerImpl::BatchScanReadReport(ScannerId scanner_id, BatchScanMode scan_mode) {

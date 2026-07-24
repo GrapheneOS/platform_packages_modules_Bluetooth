@@ -26,14 +26,10 @@
 #include "audio_aidl_interfaces.h"
 #include "client_interface_aidl.h"
 #include "codec_status_aidl.h"
-#include "stack/include/a2dp_hardware_codec_manager.h"
-
 namespace bluetooth {
 namespace audio {
 namespace aidl {
 namespace a2dp {
-
-using ::bluetooth::a2dp::HardwareCodecManager;
 using ::bluetooth::audio::a2dp::ahal_codec_configuration;
 
 using ::bluetooth::audio::a2dp::Status;
@@ -70,6 +66,19 @@ bool is_low_latency_mode_allowed = false;
 bool capabilities_updated = false;
 
 bool offload_v2_support = false;
+std::optional<btav_a2dp_hal_provider_info_t> cached_provider_info = std::nullopt;
+
+bool is_codec_offloaded(::bluetooth::a2dp::CodecId codec_id) {
+  if (!offload_v2_support || !cached_provider_info.has_value()) {
+    return false;
+  }
+  for (const auto& offloaded_codec : cached_provider_info->source_codecs) {
+    if (offloaded_codec.codec_id == codec_id) {
+      return true;
+    }
+  }
+  return false;
+}
 
 }  // namespace
 
@@ -92,6 +101,11 @@ bool init(bluetooth::common::MessageLoopThread* /*message_loop*/,
   log::info("");
 
   offload_v2_support = offload_v2_supported;
+
+  // Assure provider info is cached if offloading is enabled and HAL v2 is supported
+  if (offload_enabled && offload_v2_support) {
+    get_provider_info();
+  }
 
   if (offload_enabled && !capabilities_updated) {
     // Update legacy offloading capabilities only if ProviderInfo is not present.
@@ -177,6 +191,7 @@ void cleanup() {
   end_session();
 
   capabilities_updated = false;
+  cached_provider_info = std::nullopt;
 
   auto transport = active_hal_interface->GetTransportInstance();
   transport->ResetPendingCmd();
@@ -205,7 +220,7 @@ bool setup_codec(const ahal_codec_configuration& config) {
     return false;
   }
 
-  if (HardwareCodecManager::GetInstance()->SupportsCodec(config.codec_config.codec_type)) {
+  if (is_codec_offloaded(config.codec_id)) {
     // The codec is supported in the provider info (AIDL v4).
     // In this case, the codec is offloaded, and the configuration passed
     // as A2dpStreamConfiguration to the UpdateAudioConfig() interface
@@ -573,19 +588,14 @@ provider::get_a2dp_configuration(
 
   log::info("provider selected {}", result->toString());
   auto a2dp_configuration = convertA2dpConfiguration(result.value());
-  auto stack_codec_id_opt = convertCodecId(result->id);
-  log::assert_that(stack_codec_id_opt.has_value(), "convertCodecId failed for result->id");
-  a2dp_configuration.codec_parameters.codec_type =
-          is_source ? HardwareCodecManager::GetInstance()
-                              ->SourceCodecIndex(stack_codec_id_opt.value())
-                              .value()
-                    : HardwareCodecManager::GetInstance()
-                              ->SinkCodecIndex(stack_codec_id_opt.value())
-                              .value();
-  if (hint.codecId.has_value() && hint.codecId.value() == result->id) {
-    a2dp_configuration.codec_parameters.codec_specific_1 = user_preferences.codec_specific_1;
+  if (!a2dp_configuration.has_value()) {
+    return std::nullopt;
   }
-  return std::make_optional(a2dp_configuration);
+
+  if (hint.codecId.has_value() && hint.codecId.value() == result->id) {
+    a2dp_configuration->codec_parameters.codec_specific_1 = user_preferences.codec_specific_1;
+  }
+  return a2dp_configuration;
 }
 
 /***
@@ -630,6 +640,10 @@ tA2DP_STATUS provider::parse_a2dp_configuration(::bluetooth::a2dp::CodecId codec
  * May return std::nullopt if the HAL Provider Info is empty.
  ***/
 std::optional<btav_a2dp_hal_provider_info_t> get_provider_info() {
+  if (cached_provider_info.has_value()) {
+    return cached_provider_info;
+  }
+
   auto source_provider_info = BluetoothAudioClientInterface::GetProviderInfo(
           SessionType::A2DP_HARDWARE_OFFLOAD_ENCODING_DATAPATH, nullptr);
 
@@ -660,7 +674,8 @@ std::optional<btav_a2dp_hal_provider_info_t> get_provider_info() {
   }
 
   log::info("successfully loaded provider info");
-  return std::make_optional<btav_a2dp_hal_provider_info_t>(codecs_info);
+  cached_provider_info = std::make_optional<btav_a2dp_hal_provider_info_t>(codecs_info);
+  return cached_provider_info;
 }
 
 btav_a2dp_codec_sample_rate_t get_supported_pcm_sample_rates() {

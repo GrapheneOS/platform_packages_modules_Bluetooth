@@ -118,7 +118,7 @@ typedef struct {
 
 typedef struct {
   std::vector<btav_a2dp_codec_config_t> codec_preferences;
-  std::promise<void> reconf_ready_promise;
+  std::promise<A2dpTransitionStatus> reconf_ready_promise;
 } btif_av_reconfig_req_t;
 
 class BtifAvEvent {
@@ -387,7 +387,7 @@ public:
   BtStatus SetReconfigureStreamData(btif_av_reconfig_req_t&& req) {
     if (reconfig_req_ != std::nullopt) {
       log::error("Reconfiguration already in progress");
-      req.reconf_ready_promise.set_value();
+      req.reconf_ready_promise.set_value(A2dpTransitionStatus::kFailure);
       return BtifStatus(BUSY);
     }
     reconfig_req_ = std::make_optional<btif_av_reconfig_req_t>(std::move(req));
@@ -520,13 +520,14 @@ public:
    * reset the active peer
    * @return true on success, otherwise false
    */
-  bool SetActivePeer(const RawAddress& peer_address, std::promise<void> peer_ready_promise) {
+  bool SetActivePeer(const RawAddress& peer_address,
+                     std::promise<A2dpTransitionStatus> peer_ready_promise) {
     log::info("peer={} active_peer={}", peer_address, active_peer_);
 
     BtifAvPeer* peer = FindPeer(peer_address);
     BtifAvPeer* active_peer = FindPeer(active_peer_);
     if (active_peer_ == peer_address) {
-      peer_ready_promise.set_value();
+      peer_ready_promise.set_value(A2dpTransitionStatus::kSuccess);
       return true;  // Nothing has changed
     }
 
@@ -535,7 +536,7 @@ public:
         active_peer->CheckFlags(BtifAvPeer::kFlagStarting)) {
       log::error("cannot change active peer from {} to {} because a start request is ongoing",
                  active_peer_, peer_address);
-      peer_ready_promise.set_value();
+      peer_ready_promise.set_value(A2dpTransitionStatus::kFailure);
       return false;
     }
 
@@ -554,13 +555,13 @@ public:
         log::error("Timed out waiting for A2DP source shutdown to complete.");
       }
       active_peer_ = peer_address;
-      peer_ready_promise.set_value();
+      peer_ready_promise.set_value(A2dpTransitionStatus::kSuccess);
       return true;
     }
 
     if (peer == nullptr || !peer->IsConnected()) {
       log::error("Error setting {} as active Source peer", peer_address);
-      peer_ready_promise.set_value();
+      peer_ready_promise.set_value(A2dpTransitionStatus::kFailure);
       return false;
     }
 
@@ -581,7 +582,7 @@ public:
    */
   void UpdateCodecConfig(const RawAddress& peer_address,
                          const std::vector<btav_a2dp_codec_config_t>& codec_preferences,
-                         std::promise<void> peer_ready_promise) {
+                         std::promise<A2dpTransitionStatus> peer_ready_promise) {
     if (!com_android_bluetooth_flags_a2dp_fix_session_corruption_on_reconfig_bypass()) {
       // Restart the session if the codec for the active peer is updated
       if (!peer_address.IsEmpty() && active_peer_ == peer_address) {
@@ -618,13 +619,13 @@ public:
   BtStatus SetPeerReconfigureStreamData(
           const RawAddress& peer_address,
           const std::vector<btav_a2dp_codec_config_t>& codec_preferences,
-          std::promise<void> reconf_ready_promise) {
+          std::promise<A2dpTransitionStatus> reconf_ready_promise) {
     std::lock_guard<std::recursive_mutex> lock(btifavsource_peers_lock_);
 
     BtifAvPeer* peer = FindPeer(peer_address);
     if (peer == nullptr) {
       log::error("Can not find peer: {}", peer_address.ToString());
-      reconf_ready_promise.set_value();
+      reconf_ready_promise.set_value(A2dpTransitionStatus::kFailure);
       return BtifStatus(NOT_READY);
     }
 
@@ -717,11 +718,12 @@ public:
    * reset the active peer
    * @return true on success, otherwise false
    */
-  bool SetActivePeer(const RawAddress& peer_address, std::promise<void> peer_ready_promise) {
+  bool SetActivePeer(const RawAddress& peer_address,
+                     std::promise<A2dpTransitionStatus> peer_ready_promise) {
     log::info("peer={} active_peer={}", peer_address, active_peer_);
 
     if (active_peer_ == peer_address) {
-      peer_ready_promise.set_value();
+      peer_ready_promise.set_value(A2dpTransitionStatus::kSuccess);
       return true;  // Nothing has changed
     }
     if (peer_address.IsEmpty()) {
@@ -731,14 +733,14 @@ public:
       }
 
       active_peer_ = peer_address;
-      peer_ready_promise.set_value();
+      peer_ready_promise.set_value(A2dpTransitionStatus::kSuccess);
       return true;
     }
 
     BtifAvPeer* peer = FindPeer(peer_address);
     if (peer == nullptr || !peer->IsConnected()) {
       log::error("Error setting {} as active Sink peer", peer_address);
-      peer_ready_promise.set_value();
+      peer_ready_promise.set_value(A2dpTransitionStatus::kFailure);
       return false;
     }
 
@@ -914,7 +916,7 @@ static void btif_av_source_set_low_latency_codec_handler_delayed(bool is_low_lat
   };
 
   const std::vector<btav_a2dp_codec_config_t> codec_preferences = {codec_config};
-  std::promise<void> peer_ready_promise;
+  std::promise<A2dpTransitionStatus> peer_ready_promise;
 
   BtStatus status = btif_av_source.SetPeerReconfigureStreamData(
           peer->PeerAddress(), codec_preferences, std::move(peer_ready_promise));
@@ -928,26 +930,27 @@ static void btif_av_source_set_low_latency_codec_handler_delayed(bool is_low_lat
 }
 
 static void btif_av_source_set_optional_codecs_enabled_delayed(
-        const RawAddress& peer_address, bool enabled, std::promise<void> peer_ready_promise) {
+        const RawAddress& peer_address, bool enabled,
+        std::promise<A2dpTransitionStatus> peer_ready_promise) {
   bta_av_co_set_optional_codecs_enabled(peer_address, enabled);
 
   A2dpCodecConfig* active_codec_config = bta_av_get_a2dp_peer_current_codec(peer_address);
   if (active_codec_config == nullptr) {
     log::warn("No active codec config found for peer: {}", peer_address);
-    peer_ready_promise.set_value();
+    peer_ready_promise.set_value(A2dpTransitionStatus::kFailure);
     return;
   }
 
   if (!enabled && (active_codec_config->codecIndex() == BTAV_A2DP_CODEC_INDEX_SOURCE_SBC &&
                    active_codec_config->codecPriority() == BTAV_A2DP_CODEC_PRIORITY_HIGHEST)) {
     log::debug("Optional codecs already disabled for peer: {}", peer_address);
-    peer_ready_promise.set_value();
+    peer_ready_promise.set_value(A2dpTransitionStatus::kSuccess);
     return;
   }
 
   if (enabled && (active_codec_config->codecIndex() != BTAV_A2DP_CODEC_INDEX_SOURCE_SBC)) {
     log::debug("Optional codecs already enabled for peer: {}", peer_address);
-    peer_ready_promise.set_value();
+    peer_ready_promise.set_value(A2dpTransitionStatus::kSuccess);
     return;
   }
 
@@ -1249,7 +1252,7 @@ void BtifAvSource::Cleanup() {
 
   btif_queue_cleanup(UUID_SERVCLASS_AUDIO_SOURCE);
 
-  std::promise<void> peer_ready_promise;
+  std::promise<A2dpTransitionStatus> peer_ready_promise;
   btif_av_source.SetActivePeer(RawAddress::kEmpty, std::move(peer_ready_promise));
   btif_a2dp_source_cleanup();
 
@@ -1527,7 +1530,7 @@ void BtifAvSink::Cleanup() {
 
   btif_queue_cleanup(UUID_SERVCLASS_AUDIO_SINK);
 
-  std::promise<void> peer_ready_promise;
+  std::promise<A2dpTransitionStatus> peer_ready_promise;
   btif_av_sink.SetActivePeer(RawAddress::kEmpty, std::move(peer_ready_promise));
   btif_a2dp_sink_cleanup();
 
@@ -1764,7 +1767,7 @@ void BtifAvStateMachine::StateIdle::OnEnter() {
   // Reset the active peer if this was the active peer and
   // the Idle state was reentered
   if (peer_.IsActivePeer() && peer_.CanBeDeleted()) {
-    std::promise<void> peer_ready_promise;
+    std::promise<A2dpTransitionStatus> peer_ready_promise;
     if (peer_.IsSink()) {
       btif_av_source.SetActivePeer(RawAddress::kEmpty, std::move(peer_ready_promise));
     } else if (peer_.IsSource()) {
@@ -1993,7 +1996,7 @@ bool BtifAvStateMachine::StateIdle::ProcessEvent(tBTA_AV_EVT event, void* p_data
       // Unlock JNI thread only
       auto req_data = peer_.GetReconfigureStreamData();
       if (req_data) {
-        req_data.value().reconf_ready_promise.set_value();
+        req_data.value().reconf_ready_promise.set_value(A2dpTransitionStatus::kSuccess);
       }
       break;
     }
@@ -2262,7 +2265,7 @@ bool BtifAvStateMachine::StateOpening::ProcessEvent(tBTA_AV_EVT event, void* p_d
       // Unlock JNI thread only
       auto req_data = peer_.GetReconfigureStreamData();
       if (req_data) {
-        req_data.value().reconf_ready_promise.set_value();
+        req_data.value().reconf_ready_promise.set_value(A2dpTransitionStatus::kSuccess);
       }
       break;
     }
@@ -2289,7 +2292,7 @@ void BtifAvStateMachine::StateOpened::OnEnter() {
   // For A2DP Source, the setting of the Active device is done by the
   // ActiveDeviceManager in Java.
   if (peer_.IsSource() && btif_av_sink.ActivePeer().IsEmpty()) {
-    std::promise<void> peer_ready_promise;
+    std::promise<A2dpTransitionStatus> peer_ready_promise;
     if (!btif_av_sink.SetActivePeer(peer_.PeerAddress(), std::move(peer_ready_promise))) {
       log::error("Error setting {} as active Source peer", peer_.PeerAddress());
     }
@@ -2513,8 +2516,8 @@ bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_da
       if (peer_.IsActivePeer()) {
         log::info("Peer {} : Reconfig done - calling startSession() to audio HAL",
                   peer_.PeerAddress());
-        std::promise<void> peer_ready_promise;
-        std::future<void> peer_ready_future = peer_ready_promise.get_future();
+        std::promise<A2dpTransitionStatus> peer_ready_promise;
+        std::future<A2dpTransitionStatus> peer_ready_future = peer_ready_promise.get_future();
 
         if (!com_android_bluetooth_flags_a2dp_defer_start_during_reconfig()) {
           // The stream may not be restarted without an explicit request from the
@@ -2597,7 +2600,7 @@ bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_da
       };
 
       const std::vector<btav_a2dp_codec_config_t> codec_preferences = {codec_config};
-      std::promise<void> peer_ready_promise;
+      std::promise<A2dpTransitionStatus> peer_ready_promise;
       peer_.SetFlags(BtifAvPeer::kFlagReconfiguring);
       btif_av_source.UpdateCodecConfig(peer_.PeerAddress(), codec_preferences,
                                        std::move(peer_ready_promise));
@@ -2893,7 +2896,7 @@ bool BtifAvStateMachine::StateStarted::ProcessEvent(tBTA_AV_EVT event, void* p_d
         };
 
         const std::vector<btav_a2dp_codec_config_t> codec_preferences = {codec_config};
-        std::promise<void> peer_ready_promise;
+        std::promise<A2dpTransitionStatus> peer_ready_promise;
         peer_.SetFlags(BtifAvPeer::kFlagReconfiguring);
         btif_av_source.UpdateCodecConfig(peer_.PeerAddress(), codec_preferences,
                                          std::move(peer_ready_promise));
@@ -2987,7 +2990,7 @@ bool BtifAvStateMachine::StateClosing::ProcessEvent(tBTA_AV_EVT event, void* p_d
       // Unlock JNI thread only
       auto req_data = peer_.GetReconfigureStreamData();
       if (req_data) {
-        req_data.value().reconf_ready_promise.set_value();
+        req_data.value().reconf_ready_promise.set_value(A2dpTransitionStatus::kSuccess);
       }
       break;
     }
@@ -3716,7 +3719,7 @@ static void set_source_silence_peer_int(const RawAddress& peer_address, bool sil
 
 // Set the active peer
 static void set_active_peer_int(tAVDT_TSEP peer_sep, const RawAddress& peer_address,
-                                std::promise<void> peer_ready_promise) {
+                                std::promise<A2dpTransitionStatus> peer_ready_promise) {
   log::info("peer_sep={} peer={}", peer_sep, peer_address);
 
   BtifAvPeer* peer = nullptr;
@@ -3727,6 +3730,9 @@ static void set_active_peer_int(tAVDT_TSEP peer_sep, const RawAddress& peer_addr
       if (!btif_av_source.SetActivePeer(peer_address, std::move(peer_ready_promise))) {
         log::error("Error setting {} as active Sink peer", peer_address);
       }
+    } else {
+      log::error("Sink peer not set");
+      peer_ready_promise.set_value(A2dpTransitionStatus::kFailure);
     }
     return;
   }
@@ -3737,6 +3743,9 @@ static void set_active_peer_int(tAVDT_TSEP peer_sep, const RawAddress& peer_addr
       if (!btif_av_sink.SetActivePeer(peer_address, std::move(peer_ready_promise))) {
         log::error("Error setting {} as active Source peer", peer_address);
       }
+    } else {
+      log::error("Source peer not set");
+      peer_ready_promise.set_value(A2dpTransitionStatus::kFailure);
     }
     return;
   }
@@ -3744,7 +3753,7 @@ static void set_active_peer_int(tAVDT_TSEP peer_sep, const RawAddress& peer_addr
   log::error("Cannot set active {} peer to {}: peer not {}",
              (peer_sep == AVDT_TSEP_SRC) ? "Source" : "Sink", peer_address,
              (peer == nullptr) ? "found" : "connected");
-  peer_ready_promise.set_value();
+  peer_ready_promise.set_value(A2dpTransitionStatus::kFailure);
 }
 
 BtStatus btif_av_source_connect(const RawAddress& peer_address) {
@@ -3801,17 +3810,24 @@ BtStatus btif_av_sink_set_active_device(const RawAddress& peer_address) {
   log::info("peer={}", peer_address);
 
   if (!btif_av_sink.Enabled()) {
-    log::warn("BTIF AV Source is not enabled");
+    log::warn("BTIF AV Sink is not enabled");
     return BtifStatus(NOT_READY);
   }
 
-  std::promise<void> peer_ready_promise;
-  std::future<void> peer_ready_future = peer_ready_promise.get_future();
+  std::promise<A2dpTransitionStatus> peer_ready_promise;
+  std::future<A2dpTransitionStatus> peer_ready_future = peer_ready_promise.get_future();
   BtStatus status =
           do_in_main_thread(base::BindOnce(&set_active_peer_int, AVDT_TSEP_SRC,  // peer_sep
                                            peer_address, std::move(peer_ready_promise)));
   if (status) {
-    peer_ready_future.wait();
+    if (com_android_bluetooth_flags_a2dp_active_device_rollback_on_switch_failure()) {
+      if (peer_ready_future.get() == A2dpTransitionStatus::kFailure) {
+        log::error("BTIF AV Sink fails to change peer with peer_ready_future false");
+        status = BtifStatus(FAIL);
+      }
+    } else {
+      peer_ready_future.wait();
+    }
   } else {
     log::warn("BTIF AV Sink fails to change peer");
   }
@@ -3842,13 +3858,20 @@ BtStatus btif_av_source_set_active_device(const RawAddress& peer_address) {
     return BtifStatus(NOT_READY);
   }
 
-  std::promise<void> peer_ready_promise;
-  std::future<void> peer_ready_future = peer_ready_promise.get_future();
+  std::promise<A2dpTransitionStatus> peer_ready_promise;
+  std::future<A2dpTransitionStatus> peer_ready_future = peer_ready_promise.get_future();
   BtStatus status =
           do_in_main_thread(base::BindOnce(&set_active_peer_int, AVDT_TSEP_SNK,  // peer_sep
                                            peer_address, std::move(peer_ready_promise)));
   if (status) {
-    peer_ready_future.wait();
+    if (com_android_bluetooth_flags_a2dp_active_device_rollback_on_switch_failure()) {
+      if (peer_ready_future.get() == A2dpTransitionStatus::kFailure) {
+        log::error("BTIF AV Source fails to change peer with peer_ready_future false");
+        status = BtifStatus(FAIL);
+      }
+    } else {
+      peer_ready_future.wait();
+    }
   } else {
     log::warn("BTIF AV Source fails to change peer");
   }
@@ -3869,8 +3892,8 @@ BtStatus btif_av_source_set_codec_config_preference(
     return BtifStatus(PARM_INVALID);
   }
 
-  std::promise<void> peer_ready_promise;
-  std::future<void> peer_ready_future = peer_ready_promise.get_future();
+  std::promise<A2dpTransitionStatus> peer_ready_promise;
+  std::future<A2dpTransitionStatus> peer_ready_future = peer_ready_promise.get_future();
   BtStatus status = BtifStatus(FAIL);
 
   status = btif_av_source.SetPeerReconfigureStreamData(peer_address, codec_preferences,
@@ -3885,6 +3908,13 @@ BtStatus btif_av_source_set_codec_config_preference(
   if (peer_ready_future.wait_for(std::chrono::seconds(10)) != std::future_status::ready) {
     log::error("BTIF AV Source fails to config codec");
     return BtifStatus(FAIL);
+  }
+
+  if (com_android_bluetooth_flags_a2dp_active_device_rollback_on_switch_failure()) {
+    if (peer_ready_future.get() == A2dpTransitionStatus::kFailure) {
+      log::error("BTIF AV Source fails to config codec with peer_ready_future false");
+      return BtifStatus(FAIL);
+    }
   }
 
   return status;
@@ -3903,8 +3933,8 @@ BtStatus btif_av_source_set_optional_codecs_enabled(const RawAddress& peer_addre
     return BtifStatus(PARM_INVALID);
   }
 
-  std::promise<void> peer_ready_promise;
-  std::future<void> peer_ready_future = peer_ready_promise.get_future();
+  std::promise<A2dpTransitionStatus> peer_ready_promise;
+  std::future<A2dpTransitionStatus> peer_ready_future = peer_ready_promise.get_future();
   BtStatus status =
           do_in_main_thread(base::BindOnce(&btif_av_source_set_optional_codecs_enabled_delayed,
                                            peer_address, enabled, std::move(peer_ready_promise)));
@@ -3917,6 +3947,13 @@ BtStatus btif_av_source_set_optional_codecs_enabled(const RawAddress& peer_addre
   if (peer_ready_future.wait_for(std::chrono::seconds(10)) != std::future_status::ready) {
     log::error("BTIF AV Source fails to set optional codecs");
     return BtifStatus(FAIL);
+  }
+
+  if (com_android_bluetooth_flags_a2dp_active_device_rollback_on_switch_failure()) {
+    if (peer_ready_future.get() == A2dpTransitionStatus::kFailure) {
+      log::error("BTIF AV Source fails to set optional codecs with peer_ready_future false");
+      return BtifStatus(FAIL);
+    }
   }
 
   return BtifStatus(SUCCESS);
@@ -4019,6 +4056,15 @@ bool btif_av_stream_ready(const A2dpType local_a2dp_type) {
   }
 
   return state == BtifAvStateMachine::kStateOpened;
+}
+
+bool btif_av_stream_is_starting(const A2dpType local_a2dp_type) {
+  BtifAvPeer* peer = btif_av_find_active_peer(local_a2dp_type);
+  if (peer == nullptr) {
+    log::warn("No active peer found");
+    return false;
+  }
+  return peer->CheckFlags(BtifAvPeer::kFlagStarting | BtifAvPeer::kFlagPendingStart);
 }
 
 bool btif_av_stream_started_ready(const A2dpType local_a2dp_type) {

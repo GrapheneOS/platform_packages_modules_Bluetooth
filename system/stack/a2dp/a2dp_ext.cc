@@ -29,6 +29,7 @@
 #include "hardware/bt_av.h"
 #include "stack/include/a2dp_codec_api.h"
 #include "stack/include/a2dp_constants.h"
+#include "stack/include/a2dp_hardware_codec_manager.h"
 
 using namespace bluetooth;
 
@@ -64,6 +65,14 @@ tA2DP_STATUS A2dpCodecConfigExt::setCodecConfig(const uint8_t* p_peer_codec_info
     log::error("Failed to set a configuration for {}", name_);
     return AVDTP_UNSUPPORTED_CONFIGURATION;
   }
+
+  auto index_opt =
+          is_source_ ? ::bluetooth::a2dp::HardwareCodecManager::GetInstance()->SourceCodecIndex(
+                               result->codec_id)
+                     : ::bluetooth::a2dp::HardwareCodecManager::GetInstance()->SinkCodecIndex(
+                               result->codec_id);
+  log::assert_that(index_opt.has_value(), "Codec index not found for provider configuration");
+  result->codec_parameters.codec_type = index_opt.value();
 
   // Use the local capabilities for the selectable capabilities:
   // the provider AIDL HAL does not provide an interface to parse the

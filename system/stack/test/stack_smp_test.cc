@@ -459,7 +459,7 @@ protected:
   }
 
   void CallProcessPairingCommand() {
-    tSMP_INT_DATA data;
+    tSMP_INT_DATA data = {};
     uint8_t pkt[6] = {0};
     pkt[0] = static_cast<uint8_t>(cb_.peer_io_caps);
     pkt[1] = cb_.peer_oob_flag;

@@ -12,6 +12,16 @@ flag {
 }
 
 flag {
+    name: "leaudio_change_autoconnect_policy"
+    namespace: "bluetooth"
+    description: "Adjust LeAudio autoconnect behavior to A2DP and HFP"
+    bug: "538157212"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "leaudio_fix_low_prio_contexts_handling"
     namespace: "bluetooth"
     description: "Fix handling of low priority contexts"
@@ -380,6 +390,16 @@ flag {
     namespace: "bluetooth"
     description: "Pause and resume Auracast when signal is lost and recovered"
     bug: "504659952"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "leaudio_auracast_signal_resilience_phase_2"
+    namespace: "bluetooth"
+    description: "Phase 2 optimizations for Auracast signal resilience including context filtering and TTT debouncing"
+    bug: "538278903"
     metadata {
         purpose: PURPOSE_BUGFIX
     }

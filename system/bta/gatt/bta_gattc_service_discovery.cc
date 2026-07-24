@@ -219,28 +219,6 @@ descriptor_discovery_done:
   return;
 }
 
-/** operation completed on some GATT client that is in DISCOVERING state, but not actually
- * performing discovery */
-void bta_gattc_op_cmpl_during_discovery(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
-  // As early MTU exchange related response can arrive when discovery in progress, this enables
-  // pushing the callback to application when MTU response arrives while GATT discovery is in
-  // progress
-  auto& op_cmpl = std::get<tBTA_GATTC_OP_CMPL>(data.data);
-
-  if (!p_clcb->p_q_cmd.has_value()) {
-    if (op_cmpl.op_code == GATTC_OPTYPE_CONFIG) {
-      bta_gattc_op_cmpl(p_clcb, std::move(data));
-    } else {
-      log::warn("No pending gatt client command");
-    }
-    return;
-  }
-
-  // For clients in "discovery" state that are not actually performing discovery, let the commands
-  // pass through
-  bta_gattc_op_cmpl(p_clcb, std::move(data));
-}
-
 /* operation complete on special client just for discovery */
 static void bta_gattc_service_discover_op_cmpl(tCONN_ID conn_id, tGATTC_OPTYPE op,
                                                tGATT_STATUS status, tGATT_CL_COMPLETE* p_data) {
@@ -534,18 +512,6 @@ static void bta_gattc_read_ext_prop_desc_cmpl(tBTA_GATTC_SERV* p_srvc_cb,
 
   // Continue service discovery
   bta_gattc_explore_next_service(p_srvc_cb);
-}
-
-/** close a GATTC connection while in discovery state */
-void bta_gattc_disc_close(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
-  log::verbose("Closing client during discovery conn_id=0x{:x}", p_clcb->bta_conn_id);
-
-  bta_gattc_set_state(p_clcb, BTA_GATTC_CONN_ST);
-  // This function only gets called as the result of a BTA_GATTC_API_CLOSE_EVT while in the
-  // BTA_GATTC_DISCOVER_ST state. Once the state changes, the connection itself still needs to be
-  // closed to resolve the original event.
-
-  bta_gattc_close(p_clcb, std::move(data));
 }
 
 /** when a SRCB start discovery, tell all related clcb and set the state */

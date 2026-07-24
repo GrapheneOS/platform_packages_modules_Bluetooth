@@ -779,14 +779,14 @@ static BT_HDR* smp_build_pairing_keypress_notification_cmd(uint8_t /* cmd_code *
  * into SMP TK. */
 void smp_convert_string_to_tk(Octet16* tk, uint32_t passkey) {
   uint8_t* p = tk->data();
-  tSMP_KEY key;
+  tSMP_KEY key = {};
   log::verbose("smp_convert_string_to_tk");
   UINT32_TO_STREAM(p, passkey);
 
   key.key_type = SMP_KEY_TYPE_TK;
   key.p_data = tk->data();
 
-  tSMP_INT_DATA smp_int_data;
+  tSMP_INT_DATA smp_int_data = {};
   smp_int_data.key = key;
   smp_sm_event(&smp_cb, SMP_KEY_READY_EVT, &smp_int_data);
 }

@@ -157,17 +157,8 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_read) {
                                   .read_cb_data = static_cast<void*>(this),
                           }};
 
-  tBTA_GATTC_DATA data = {
-          .event = BTA_GATTC_OP_CMPL_EVT,
-          .data =
-                  tBTA_GATTC_OP_CMPL{
-                          .op_code = GATTC_OPTYPE_READ,
-                          .status = GATT_OUT_OF_RANGE,
-                          .cmpl = gatt_cl_complete,
-                  },
-  };
-
-  bta_gattc_op_cmpl(&client_channel_control_block, data);
+  bta_gattc_op_cmpl(&client_channel_control_block, GATTC_OPTYPE_READ, GATT_OUT_OF_RANGE,
+                    &gatt_cl_complete);
   ASSERT_EQ(456, param::bta_gatt_read_complete_callback.conn_id);
   ASSERT_EQ(GATT_OUT_OF_RANGE, param::bta_gatt_read_complete_callback.status);
   ASSERT_EQ(123, param::bta_gatt_read_complete_callback.handle);
@@ -185,17 +176,8 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_write) {
                                   .write_cb_data = static_cast<void*>(this),
                           }};
 
-  tBTA_GATTC_DATA data = {
-          .event = BTA_GATTC_OP_CMPL_EVT,
-          .data =
-                  tBTA_GATTC_OP_CMPL{
-                          .op_code = GATTC_OPTYPE_WRITE,
-                          .status = GATT_OUT_OF_RANGE,
-                          .cmpl = gatt_cl_complete,
-                  },
-  };
-
-  bta_gattc_op_cmpl(&client_channel_control_block, data);
+  bta_gattc_op_cmpl(&client_channel_control_block, GATTC_OPTYPE_WRITE, GATT_OUT_OF_RANGE,
+                    &gatt_cl_complete);
   ASSERT_EQ(456, param::bta_gatt_write_complete_callback.conn_id);
   ASSERT_EQ(2, param::bta_gatt_write_complete_callback.handle);
   ASSERT_EQ(GATT_OUT_OF_RANGE, param::bta_gatt_write_complete_callback.status);
@@ -210,16 +192,8 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_config) {
                                   .mtu_cb_data = static_cast<void*>(this),
                           }};
 
-  tBTA_GATTC_DATA data = {
-          .event = BTA_GATTC_OP_CMPL_EVT,
-          .data =
-                  tBTA_GATTC_OP_CMPL{
-                          .op_code = GATTC_OPTYPE_CONFIG,
-                          .status = GATT_PRC_IN_PROGRESS,
-                  },
-  };
-
-  bta_gattc_op_cmpl(&client_channel_control_block, data);
+  bta_gattc_op_cmpl(&client_channel_control_block, GATTC_OPTYPE_CONFIG, GATT_PRC_IN_PROGRESS,
+                    nullptr);
   ASSERT_EQ(456, param::bta_gatt_configure_mtu_complete_callback.conn_id);
 
   ASSERT_EQ(GATT_PRC_IN_PROGRESS, param::bta_gatt_configure_mtu_complete_callback.status);
@@ -230,15 +204,7 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_execute) {
   client_channel_control_block.p_q_cmd =
           tBTA_GATTC_DATA{.event = BTA_GATTC_API_EXEC_EVT, .data = tBTA_GATTC_API_EXEC{}};
 
-  tBTA_GATTC_DATA data = {
-          .event = BTA_GATTC_OP_CMPL_EVT,
-          .data =
-                  tBTA_GATTC_OP_CMPL{
-                          .op_code = GATTC_OPTYPE_EXE_WRITE,
-                  },
-  };
-
-  bta_gattc_op_cmpl(&client_channel_control_block, data);
+  bta_gattc_op_cmpl(&client_channel_control_block, GATTC_OPTYPE_EXE_WRITE, GATT_SUCCESS, nullptr);
   ASSERT_EQ(true, param::bta_gattc_event_complete_callback.event_is_p_exec_cb);
 }
 
@@ -267,17 +233,7 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_read_interrupted) {
   // Create interrupt condition
   bta_gattc_invalidate_requests_in_range(&srcb1, 0x0001, 0x0FFF);
 
-  tBTA_GATTC_DATA data = {
-          .event = BTA_GATTC_OP_CMPL_EVT,
-          .data =
-                  tBTA_GATTC_OP_CMPL{
-                          .op_code = GATTC_OPTYPE_READ,
-                          .status = GATT_OUT_OF_RANGE,
-                          .cmpl = gatt_cl_complete,
-                  },
-  };
-
-  bta_gattc_op_cmpl(trigger_clcb, data);
+  bta_gattc_op_cmpl(trigger_clcb, GATTC_OPTYPE_READ, GATT_OUT_OF_RANGE, &gatt_cl_complete);
   ASSERT_EQ(GATT_ERROR, param::bta_gatt_read_complete_callback.status);
 
   bta_gattc_cb.clcb_set.clear();
@@ -329,21 +285,11 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_config_multi_device) {
   tGATT_CL_COMPLETE p_cmpl = {
           .mtu = GATT_MAX_MTU_SIZE,  // New configured MTU
   };
-  tBTA_GATTC_DATA data = {
-          .event = BTA_GATTC_OP_CMPL_EVT,
-          .data =
-                  tBTA_GATTC_OP_CMPL{
-                          .op_code = GATTC_OPTYPE_CONFIG,
-                          .status = GATT_SUCCESS,
-                          .cmpl = p_cmpl,
-                  },
-  };
-
   // Clear callback parameter recording
   param::bta_gatt_configure_mtu_complete_callback = {};
 
   // 5. Call the function under test
-  bta_gattc_op_cmpl(&trigger_clcb, data);
+  bta_gattc_op_cmpl(&trigger_clcb, GATTC_OPTYPE_CONFIG, GATT_SUCCESS, &p_cmpl);
 
   // 6. Verification
 
@@ -402,21 +348,11 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_config_other_command_queued) {
 
   // 4. Prepare the completion data
   tGATT_CL_COMPLETE p_cmpl = {.mtu = GATT_MAX_MTU_SIZE};
-  tBTA_GATTC_DATA data = {
-          .event = BTA_GATTC_OP_CMPL_EVT,
-          .data =
-                  tBTA_GATTC_OP_CMPL{
-                          .op_code = GATTC_OPTYPE_CONFIG,
-                          .status = GATT_SUCCESS,
-                          .cmpl = p_cmpl,
-                  },
-  };
-
   // Clear callback parameter recording
   param::bta_gatt_configure_mtu_complete_callback = {};
 
   // 5. Call the function under test with the triggering CLCB
-  bta_gattc_op_cmpl(&trigger_clcb, data);
+  bta_gattc_op_cmpl(&trigger_clcb, GATTC_OPTYPE_CONFIG, GATT_SUCCESS, &p_cmpl);
 
   // 6. Verification
 
@@ -451,17 +387,8 @@ TEST_F_WITH_FLAGS(BtaGattTest, bta_gattc_op_cmpl_during_discovery_write,
                                   .write_cb_data = static_cast<void*>(this),
                           }};
 
-  tBTA_GATTC_DATA data = {
-          .event = BTA_GATTC_OP_CMPL_EVT,
-          .data =
-                  tBTA_GATTC_OP_CMPL{
-                          .op_code = GATTC_OPTYPE_WRITE,
-                          .status = GATT_SUCCESS,
-                          .cmpl = gatt_cl_complete,
-                  },
-  };
-
-  bta_gattc_op_cmpl_during_discovery(&client_channel_control_block, data);
+  bta_gattc_op_cmpl(&client_channel_control_block, GATTC_OPTYPE_WRITE, GATT_SUCCESS,
+                    &gatt_cl_complete);
   ASSERT_EQ(456, param::bta_gatt_write_complete_callback.conn_id);
   ASSERT_EQ(2, param::bta_gatt_write_complete_callback.handle);
   ASSERT_EQ(GATT_SUCCESS, param::bta_gatt_write_complete_callback.status);

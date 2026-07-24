@@ -257,8 +257,8 @@ static void btif_a2dp_source_init_delayed(
         bool offload_enabled, bool offload_v2_supported,
         std::vector<btav_a2dp_codec_config_t> offloading_preference);
 static bool btif_a2dp_source_startup(void);
-static void btif_a2dp_source_start_session_delayed(const RawAddress& peer_address,
-                                                   std::promise<void> start_session_promise);
+static void btif_a2dp_source_start_session_delayed(
+        const RawAddress& peer_address, std::promise<A2dpTransitionStatus> peer_ready_promise);
 static void btif_a2dp_source_audio_tx_start_event(void);
 static void btif_a2dp_source_audio_tx_stop_event(void);
 static void btif_a2dp_source_audio_tx_flush_event(void);
@@ -266,7 +266,7 @@ static void btif_a2dp_source_cleanup_codec_delayed();
 static void btif_a2dp_source_encoder_user_config_update_event(
         const RawAddress& peer_address,
         const std::vector<btav_a2dp_codec_config_t>& codec_user_preferences,
-        std::promise<void> peer_ready_promise);
+        std::promise<A2dpTransitionStatus> peer_ready_promise);
 static void btif_a2dp_source_audio_feeding_update_event(
         const btav_a2dp_codec_config_t& codec_audio_config);
 static bool btif_a2dp_source_audio_tx_flush_req(void);
@@ -378,6 +378,14 @@ public:
   }
 
   Status SuspendStream() const override {
+    // Check if the stream is starting.
+    if (com_android_bluetooth_flags_a2dp_allow_latency_sync_on_started() &&
+        btif_av_stream_is_starting(A2dpType::kSource)) {
+      btif_av_clear_remote_suspend_flag(A2dpType::kSource);
+      log::warn("stream is starting, suspend should be handled by stream started");
+      return Status::FAILURE;
+    }
+
     // Check if the stream is already suspended.
     if (!btif_av_stream_started_ready(A2dpType::kSource)) {
       btif_av_clear_remote_suspend_flag(A2dpType::kSource);
@@ -457,7 +465,7 @@ static bool btif_a2dp_source_startup() {
 }
 
 bool btif_a2dp_source_start_session(const RawAddress& peer_address,
-                                    std::promise<void> peer_ready_promise) {
+                                    std::promise<A2dpTransitionStatus> peer_ready_promise) {
   log::info("peer_address={} state={}", peer_address, btif_a2dp_source_cb.StateStr());
 
   btif_a2dp_source_audio_tx_flush_req();
@@ -516,26 +524,29 @@ static bool get_rate_control_enabled(A2dpCodecConfig* a2dp_codec_config) {
           codec_config.codec_specific_1 % 10 == A2DP_LDAC_QUALITY_ABR);
 }
 
-static void btif_a2dp_source_start_session_delayed(const RawAddress& peer_address,
-                                                   std::promise<void> peer_ready_promise) {
+static void btif_a2dp_source_start_session_delayed(
+        const RawAddress& peer_address, std::promise<A2dpTransitionStatus> peer_ready_promise) {
   log::info("peer_address={} state={}", peer_address, btif_a2dp_source_cb.StateStr());
 
   tA2DP_ENCODER_INIT_PEER_PARAMS peer_params;
   bta_av_co_get_peer_params(peer_address, &peer_params);
   if (!bta_av_co_set_active_source_peer(peer_address)) {
     log::error("Cannot stream audio: cannot set active peer to {}", peer_address);
+    peer_ready_promise.set_value(A2dpTransitionStatus::kSuccess);
     return;
   }
 
   const tA2DP_ENCODER_INTERFACE* encoder_interface = bta_av_co_get_encoder_interface(peer_address);
   if (encoder_interface == nullptr) {
     log::error("Cannot stream audio: no source encoder interface");
+    peer_ready_promise.set_value(A2dpTransitionStatus::kSuccess);
     return;
   }
 
   A2dpCodecConfig* a2dp_codec_config = bta_av_get_a2dp_current_codec();
   if (a2dp_codec_config == nullptr) {
     log::error("Cannot stream audio: current codec is not set");
+    peer_ready_promise.set_value(A2dpTransitionStatus::kSuccess);
     return;
   }
 
@@ -569,7 +580,7 @@ static void btif_a2dp_source_start_session_delayed(const RawAddress& peer_addres
 
   if (btif_a2dp_source_cb.State() != BtifA2dpSource::kStateRunning) {
     log::error("A2DP Source media task is not running");
-    peer_ready_promise.set_value();
+    peer_ready_promise.set_value(A2dpTransitionStatus::kSuccess);
     return;
   }
 
@@ -579,12 +590,12 @@ static void btif_a2dp_source_start_session_delayed(const RawAddress& peer_addres
   }
 
   bta_av_co_report_codec_config_changed(peer_address);
-  peer_ready_promise.set_value();
+  peer_ready_promise.set_value(A2dpTransitionStatus::kSuccess);
 }
 
 bool btif_a2dp_source_restart_session(const RawAddress& old_peer_address,
                                       const RawAddress& new_peer_address,
-                                      std::promise<void> peer_ready_promise) {
+                                      std::promise<A2dpTransitionStatus> peer_ready_promise) {
   log::info("old_peer_address={} new_peer_address={} state={}", old_peer_address, new_peer_address,
             btif_a2dp_source_cb.StateStr());
 
@@ -701,7 +712,7 @@ void btif_a2dp_source_stop_audio_req(void) {
 void btif_a2dp_source_encoder_user_config_update_req(
         const RawAddress& peer_address,
         const std::vector<btav_a2dp_codec_config_t>& codec_user_preferences,
-        std::promise<void> peer_ready_promise) {
+        std::promise<A2dpTransitionStatus> peer_ready_promise) {
   log::info("peer_address={} state={} {} codec_preference(s)", peer_address,
             btif_a2dp_source_cb.StateStr(), codec_user_preferences.size());
 
@@ -717,7 +728,7 @@ void btif_a2dp_source_encoder_user_config_update_req(
 static void btif_a2dp_source_encoder_user_config_update_event(
         const RawAddress& peer_address,
         const std::vector<btav_a2dp_codec_config_t>& codec_user_preferences,
-        std::promise<void> peer_ready_promise) {
+        std::promise<A2dpTransitionStatus> peer_ready_promise) {
   bool restart_output = false;
   bool success = false;
   for (auto codec_user_config : codec_user_preferences) {
@@ -738,7 +749,7 @@ static void btif_a2dp_source_encoder_user_config_update_event(
     // Codec reconfiguration is in progress, and it is safe to unlock since
     // remaining tasks like starting audio session and reporting new codec
     // will be handled by tBTA_AV_EVT::RECONFIG later.
-    peer_ready_promise.set_value();
+    peer_ready_promise.set_value(A2dpTransitionStatus::kSuccess);
     return;
   }
   if (!success) {
@@ -746,7 +757,7 @@ static void btif_a2dp_source_encoder_user_config_update_event(
   }
 
   if (com_android_bluetooth_flags_a2dp_fix_session_corruption_on_reconfig_bypass()) {
-    peer_ready_promise.set_value();
+    peer_ready_promise.set_value(A2dpTransitionStatus::kSuccess);
   } else {
     if (!peer_address.IsEmpty() && peer_address == btif_av_source_active_peer()) {
       // No more actions needed with remote, and if succeed, user had changed the
@@ -754,7 +765,7 @@ static void btif_a2dp_source_encoder_user_config_update_event(
       btif_a2dp_source_start_session(peer_address, std::move(peer_ready_promise));
     } else {
       // Unlock for non-active peer
-      peer_ready_promise.set_value();
+      peer_ready_promise.set_value(A2dpTransitionStatus::kSuccess);
     }
   }
 

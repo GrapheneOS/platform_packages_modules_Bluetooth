@@ -113,14 +113,14 @@ static void smp_proc_passkey(tSMP_CB* p_cb, uint64_t rand) {
   }
 
   if (p_cb->selected_association_model == SMP_MODEL_SEC_CONN_PASSKEY_DISP) {
-    tSMP_INT_DATA smp_int_data;
+    tSMP_INT_DATA smp_int_data = {};
     smp_int_data.passkey = passkey;
     smp_sm_event(&smp_cb, SMP_KEY_READY_EVT, &smp_int_data);
   } else {
-    tSMP_KEY key;
+    tSMP_KEY key = {};
     key.key_type = SMP_KEY_TYPE_TK;
     key.p_data = p_cb->tk.data();
-    tSMP_INT_DATA smp_int_data;
+    tSMP_INT_DATA smp_int_data = {};
     smp_int_data.key = key;
     smp_sm_event(p_cb, SMP_KEY_READY_EVT, &smp_int_data);
   }
@@ -362,17 +362,17 @@ static void smp_generate_confirm(tSMP_CB* p_cb) {
   Octet16 output;
   tSMP_STATUS status = smp_calculate_confirm(p_cb, p_cb->rand, &output);
   if (status != SMP_SUCCESS) {
-    tSMP_INT_DATA smp_int_data;
+    tSMP_INT_DATA smp_int_data = {};
     smp_int_data.status = status;
     smp_sm_event(p_cb, SMP_AUTH_CMPL_EVT, &smp_int_data);
     return;
   }
-  tSMP_KEY key;
+  tSMP_KEY key = {};
   p_cb->confirm = output;
   smp_debug_print_nbyte_little_endian(p_cb->confirm, "Local Confirm generated", 16);
   key.key_type = SMP_KEY_TYPE_CFM;
   key.p_data = output.data();
-  tSMP_INT_DATA smp_int_data;
+  tSMP_INT_DATA smp_int_data = {};
   smp_int_data.key = key;
   smp_sm_event(p_cb, SMP_KEY_READY_EVT, &smp_int_data);
 }
@@ -424,16 +424,16 @@ void smp_generate_compare(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
   Octet16 output;
   tSMP_STATUS status = smp_calculate_confirm(p_cb, p_cb->rrand, &output);
   if (status != SMP_SUCCESS) {
-    tSMP_INT_DATA smp_int_data;
+    tSMP_INT_DATA smp_int_data = {};
     smp_int_data.status = status;
     smp_sm_event(p_cb, SMP_AUTH_CMPL_EVT, &smp_int_data);
     return;
   }
-  tSMP_KEY key;
+  tSMP_KEY key = {};
   smp_debug_print_nbyte_little_endian(output.data(), "Remote Confirm generated", 16);
   key.key_type = SMP_KEY_TYPE_CMP;
   key.p_data = output.data();
-  tSMP_INT_DATA smp_int_data;
+  tSMP_INT_DATA smp_int_data = {};
   smp_int_data.key = key;
   smp_sm_event(p_cb, SMP_KEY_READY_EVT, &smp_int_data);
 }
@@ -461,7 +461,7 @@ static void smp_process_stk(tSMP_CB* p_cb, Octet16* p) {
 
 /** This function calculates EDIV = Y xor DIV */
 static void smp_process_ediv(tSMP_CB* p_cb, Octet16& p) {
-  tSMP_KEY key;
+  tSMP_KEY key = {};
   uint8_t* pp = p.data();
   uint16_t y;
 
@@ -474,7 +474,7 @@ static void smp_process_ediv(tSMP_CB* p_cb, Octet16& p) {
   key.key_type = SMP_KEY_TYPE_LTK;
   key.p_data = p.data();
 
-  tSMP_INT_DATA smp_int_data;
+  tSMP_INT_DATA smp_int_data = {};
   smp_int_data.key = key;
   smp_sm_event(p_cb, SMP_KEY_READY_EVT, &smp_int_data);
 }
@@ -908,7 +908,7 @@ void smp_calculate_local_dhkey_check(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */)
  ******************************************************************************/
 void smp_calculate_peer_dhkey_check(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
   uint8_t iocap[3], a[7], b[7];
-  tSMP_KEY key;
+  tSMP_KEY key = {};
 
   log::verbose("addr:{}", p_cb->pairing_bda);
 
@@ -920,7 +920,7 @@ void smp_calculate_peer_dhkey_check(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) 
                                          iocap, b, a);
   key.key_type = SMP_KEY_TYPE_PEER_DHK_CHCK;
   key.p_data = param_buf.data();
-  tSMP_INT_DATA smp_int_data;
+  tSMP_INT_DATA smp_int_data = {};
   smp_int_data.key = key;
   smp_sm_event(p_cb, SMP_SC_KEY_READY_EVT, &smp_int_data);
 }

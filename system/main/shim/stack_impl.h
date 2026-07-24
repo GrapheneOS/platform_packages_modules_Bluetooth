@@ -60,12 +60,8 @@ public:
   StackImpl(const Stack&) = delete;
   StackImpl& operator=(const Stack&) = delete;
 
-  virtual ~StackImpl() = default;
+  ~StackImpl();
 
-  // Running mode, everything is up
-  void StartEverything() override;
-
-  void Stop() override;
   bool IsRunning() override;
 
   virtual Acl* GetAcl() const override;
@@ -118,5 +114,7 @@ private:
   os::Thread* stack_thread_ = nullptr;
   os::Handler* stack_handler_ = nullptr;
 };
+
+void set_stack_instance_for_testing(Stack* instance);
 
 }  // namespace bluetooth::shim

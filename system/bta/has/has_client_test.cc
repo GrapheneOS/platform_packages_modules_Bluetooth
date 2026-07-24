@@ -1272,7 +1272,6 @@ TEST_F(HasClientTest, test_disconnect_connected) {
 }
 
 TEST_F(HasClientTest, test_disconnect_connected_keep_bonded_dev_in_ram) {
-  set_com_android_bluetooth_flags_hap_keep_bonded_dev_in_ram(true);
   const RawAddress test_address = GetTestAddress(1);
   /* Minimal possible HA device (only feature flags) */
   SetSampleDatabaseHasNoPresetChange(test_address,
@@ -1290,7 +1289,6 @@ TEST_F(HasClientTest, test_disconnect_connected_keep_bonded_dev_in_ram) {
 }
 
 TEST_F(HasClientTest, test_remove_connected) {
-  set_com_android_bluetooth_flags_hap_keep_bonded_dev_in_ram(true);
   const RawAddress test_address = GetTestAddress(1);
   /* Minimal possible HA device (only feature flags) */
   SetSampleDatabaseHasNoPresetChange(test_address,

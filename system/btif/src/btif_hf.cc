@@ -526,8 +526,8 @@ static void btif_hf_upstreams_evt(uint16_t event, char* p_param) {
         log::error("failed to setup SLC for {}", connected_bda);
         bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::HFP_SLC_SETUP_FAILED);
         btif_queue_advance();
-        bluetooth::metrics::LogMetricHfpSlcFail(p_data->open.bd_addr);
-        DEVICE_IOT_CONFIG_ADDR_INT_ADD_ONE(btif_hf_cb[idx].connected_bda,
+        bluetooth::metrics::LogMetricHfpSlcFail(connected_bda);
+        DEVICE_IOT_CONFIG_ADDR_INT_ADD_ONE(connected_bda,
                                            IOT_CONF_KEY_HFP_SLC_CONN_FAIL_COUNT);
       }
       break;
@@ -789,8 +789,9 @@ static void bte_hf_evt(tBTA_AG_EVT event, tBTA_AG* p_data) {
     param_len = sizeof(tBTA_AG_OPEN);
   } else if (BTA_AG_CONN_EVT == event) {
     param_len = sizeof(tBTA_AG_CONN);
-  } else if ((BTA_AG_CLOSE_EVT == event) || (BTA_AG_AUDIO_OPEN_EVT == event) ||
-             (BTA_AG_AUDIO_CLOSE_EVT == event)) {
+  } else if (BTA_AG_CLOSE_EVT == event) {
+    param_len = sizeof(tBTA_AG_CLOSE);
+  } else if ((BTA_AG_AUDIO_OPEN_EVT == event) || (BTA_AG_AUDIO_CLOSE_EVT == event)) {
     param_len = sizeof(tBTA_AG_HDR);
   } else if (p_data) {
     param_len = sizeof(tBTA_AG_VAL);

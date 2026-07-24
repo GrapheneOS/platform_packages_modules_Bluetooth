@@ -36,6 +36,7 @@
 #include "btif/include/btif_hh.h"
 #include "com_android_bluetooth_flags.h"
 #include "hal/hci_hal.h"
+#include "hal/snoop_logger.h"
 #include "hci/acl_manager/acl_manager_classic_mock.h"
 #include "hci/acl_manager/acl_manager_le_mock.h"
 #include "hci/acl_manager/classic_acl_connection.h"
@@ -57,6 +58,7 @@
 #include "main/shim/helpers.h"
 #include "main/shim/le_advertising_manager.h"
 #include "main/shim/le_scanning_manager.h"
+#include "main/shim/stack.h"
 #include "main/shim/utils.h"
 #include "os/handler.h"
 #include "os/queue.h"
@@ -340,6 +342,34 @@ extern os::Handler* mock_handler_;
 
 }  // namespace bluetooth
 
+namespace bluetooth::shim {
+void set_stack_instance_for_testing(Stack* instance);
+}
+
+class MockStack : public bluetooth::shim::Stack {
+public:
+  MOCK_METHOD(bool, IsRunning, (), (override));
+  MOCK_METHOD(bluetooth::shim::Acl*, GetAcl, (), (const, override));
+  MOCK_METHOD(bluetooth::hal::SnoopLogger*, GetSnoopLogger, (), (const, override));
+  MOCK_METHOD(bluetooth::lpp::LppOffloadInterface*, GetLppOffloadInterface, (), (const, override));
+  MOCK_METHOD(bluetooth::hci::HciInterface*, GetHciLayer, (), (const, override));
+  MOCK_METHOD(bluetooth::hci::Controller*, GetController, (), (const, override));
+  MOCK_METHOD(bluetooth::hci::RemoteNameRequestModule*, GetRemoteNameRequest, (),
+              (const, override));
+  MOCK_METHOD(bluetooth::hci::acl_manager::AclManagerClassic*, GetAclManagerClassic, (),
+              (const, override));
+  MOCK_METHOD(bluetooth::hci::AclManagerLe*, GetAclManagerLe, (), (const, override));
+  MOCK_METHOD(bluetooth::hci::MsftExtensionManager*, GetMsftExtensionManager, (),
+              (const, override));
+  MOCK_METHOD(bluetooth::hci::LeScanningManager*, GetLeScanningManager, (), (const, override));
+  MOCK_METHOD(bluetooth::hci::LeAdvertisingManager*, GetLeAdvertisingManager, (),
+              (const, override));
+  MOCK_METHOD(bluetooth::hci::DistanceMeasurementManager*, GetDistanceMeasurementManager, (),
+              (const, override));
+  MOCK_METHOD(bluetooth::os::Handler*, GetHandler, (), (override));
+  MOCK_METHOD(void, Dump, (int fd, std::promise<void> promise), (const, override));
+};
+
 class MainShimTest : public testing::Test {
 protected:
   void SetUp() override {
@@ -363,6 +393,10 @@ protected:
             new bluetooth::hci::testing::MockDistanceMeasurementManager();
 
     ::storage_module = new bluetooth::storage::StorageModuleImpl(handler_);
+
+    mock_stack_ = new ::testing::NiceMock<MockStack>();
+    ON_CALL(*mock_stack_, IsRunning()).WillByDefault(::testing::Return(false));
+    bluetooth::shim::set_stack_instance_for_testing(mock_stack_);
   }
 
   void TearDown() override {
@@ -384,11 +418,17 @@ protected:
 
     post_on_bt_main([]() { log::info("Main thread stopped"); });
     main_thread_shut_down();
+
+    bluetooth::shim::set_stack_instance_for_testing(nullptr);
+    delete mock_stack_;
+    mock_stack_ = nullptr;
+
     reset_mock_function_count_map();
   }
 
   os::Thread* thread_{nullptr};
   os::Handler* handler_{nullptr};
+  MockStack* mock_stack_{nullptr};
 
   // Convenience method to create ACL objects
   std::unique_ptr<shim::Acl> MakeAcl() {

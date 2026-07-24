@@ -58,6 +58,13 @@ using namespace bluetooth;
 BtaJvCb bta_jv_cb;
 std::unordered_set<uint16_t> used_l2cap_classic_dynamic_psm;
 
+static uint16_t get_jv_idle_timeout_ms() {
+  static uint16_t jv_idle_timeout_ms = uint16_t(
+          bluetooth::os::GetSystemPropertyUint32("bluetooth.bta_jv_pm_idle_timeout_ms.config",
+                                                 (uint32_t)BTA_JV_PM_IDLE_TIMEOUT_MS));
+  return jv_idle_timeout_ms;
+}
+
 static BtaJvPcb* bta_jv_add_rfc_port(BtaJvRfcommCb* p_cb, BtaJvPcb* p_pcb_open);
 static tBTA_JV_STATUS bta_jv_free_set_pm_profile_cb(uint32_t jv_handle);
 static void bta_jv_pm_conn_busy(BtaJvPmCb* p_cb);
@@ -450,8 +457,10 @@ static void bta_jv_clear_pm_cb(BtaJvPmCb* p_pm_cb, bool close_conn) {
   p_pm_cb->app_id = BTA_JV_PM_ALL;
   p_pm_cb->handle = BTA_JV_PM_HANDLE_CLEAR;
   p_pm_cb->peer_bd_addr = RawAddress::kEmpty;
-  alarm_free(p_pm_cb->idle_timer);
-  p_pm_cb->idle_timer = nullptr;
+  if (get_jv_idle_timeout_ms() != 0 && p_pm_cb->idle_timer != nullptr) {
+    alarm_free(p_pm_cb->idle_timer);
+    p_pm_cb->idle_timer = nullptr;
+  }
 }
 
 /*******************************************************************************
@@ -584,7 +593,9 @@ static BtaJvPmCb* bta_jv_alloc_set_pm_profile_cb(uint32_t jv_handle, tBTA_JV_PM_
     bta_jv_cb.pm_cb[i].app_id = app_id;
     bta_jv_cb.pm_cb[i].peer_bd_addr = peer_bd_addr;
     bta_jv_cb.pm_cb[i].state = BTA_JV_PM_IDLE_ST;
-    bta_jv_cb.pm_cb[i].idle_timer = alarm_new("bta.jv_idle_timer");
+    if (get_jv_idle_timeout_ms() != 0) {
+      bta_jv_cb.pm_cb[i].idle_timer = alarm_new("bta.jv_idle_timer");
+    }
     return &bta_jv_cb.pm_cb[i];
   }
   log::warn("jv_handle=0x{:x}, app_id={}, return nullptr", jv_handle, app_id);
@@ -2161,14 +2172,20 @@ static void bta_jv_pm_conn_busy(BtaJvPmCb* p_cb) {
   if (p_cb == nullptr) {
     return;
   }
-  if (BTA_JV_PM_BUSY_ST == p_cb->state) {
-    return;
+  if (get_jv_idle_timeout_ms() != 0) {
+    if (BTA_JV_PM_BUSY_ST == p_cb->state) {
+      return;
+    }
+    if (BTA_JV_PM_BUSY_TO_IDLE_ST == p_cb->state) {
+      p_cb->state = BTA_JV_PM_BUSY_ST;
+      return;
+    }
+    bta_jv_pm_state_change(p_cb, BTA_JV_CONN_BUSY);
+  } else {
+    if (BTA_JV_PM_IDLE_ST == p_cb->state) {
+      bta_jv_pm_state_change(p_cb, BTA_JV_CONN_BUSY);
+    }
   }
-  if (BTA_JV_PM_BUSY_TO_IDLE_ST == p_cb->state) {
-    p_cb->state = BTA_JV_PM_BUSY_ST;
-    return;
-  }
-  bta_jv_pm_state_change(p_cb, BTA_JV_CONN_BUSY);
 }
 
 /*******************************************************************************
@@ -2187,14 +2204,21 @@ static void bta_jv_pm_conn_idle(BtaJvPmCb* p_cb) {
     return;
   }
 
-    if (p_cb->state != BTA_JV_PM_IDLE_ST && p_cb->state != BTA_JV_PM_BUSY_TO_IDLE_ST) {
-      p_cb->state = BTA_JV_PM_BUSY_TO_IDLE_ST;
-      // When busy -> idle -> busy -> idle, the alarm can be already scheduled.
-      if (!alarm_is_scheduled(p_cb->idle_timer)) {
-        alarm_set_on_mloop(p_cb->idle_timer, BTA_JV_PM_IDLE_TIMEOUT_MS, bta_jv_idle_timeout_handler,
-                           p_cb);
-      }
+  if (get_jv_idle_timeout_ms() == 0) {
+    if (p_cb->state != BTA_JV_PM_IDLE_ST) {
+      bta_jv_pm_state_change(p_cb, BTA_JV_CONN_IDLE);
     }
+    return;
+  }
+
+  if (p_cb->state != BTA_JV_PM_IDLE_ST && p_cb->state != BTA_JV_PM_BUSY_TO_IDLE_ST) {
+    p_cb->state = BTA_JV_PM_BUSY_TO_IDLE_ST;
+    // When busy -> idle -> busy -> idle, the alarm can be already scheduled.
+    if (!alarm_is_scheduled(p_cb->idle_timer)) {
+      alarm_set_on_mloop(p_cb->idle_timer, get_jv_idle_timeout_ms(), bta_jv_idle_timeout_handler,
+                         p_cb);
+    }
+  }
 }
 
 /*******************************************************************************

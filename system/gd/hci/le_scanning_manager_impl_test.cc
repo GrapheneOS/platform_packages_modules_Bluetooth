@@ -2284,6 +2284,415 @@ TEST_F(LeScanningManagerTest, CompensationValueOutOfRangeHigh) {
   sync_client_handler();
 }
 
+// Test for lifecycle synchronization when only batch scan is enabled.
+// Verifies that enabling batch scan registers with LeAddressManager, and when
+// OnPause/OnResume are invoked during address/list rotation, batch scan is
+// disabled and re-enabled automatically.
+TEST_F(LeScanningManagerTest, batch_scan_on_pause_on_resume_test) {
+  set_com_android_bluetooth_flags_sync_batch_scan_with_address_manager(true);
+  test_controller_->AddSupported(OpCode::LE_BATCH_SCAN);
+  start_le_scanning_manager();
+
+  // 1. Configure batch scan storage and enable batch scan without enabling standard scan.
+  le_scanning_manager->BatchScanConfigStorage(100, 0, 95, 0x01);
+  sync_client_handler();
+  ASSERT_EQ(OpCode::LE_BATCH_SCAN, test_hci_layer_->GetCommand().GetOpCode());
+  test_hci_layer_->IncomingEvent(
+          LeBatchScanEnableCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+  ASSERT_EQ(OpCode::LE_BATCH_SCAN, test_hci_layer_->GetCommand().GetOpCode());
+  test_hci_layer_->IncomingEvent(
+          LeBatchScanSetStorageParametersCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+
+  le_scanning_manager->BatchScanEnable(BatchScanMode::FULL, 2400, 2400,
+                                       BatchScanDiscardRule::OLDEST);
+  sync_client_handler();
+  auto batch_enable_cmd = test_hci_layer_->GetCommand();
+  ASSERT_EQ(OpCode::LE_BATCH_SCAN, batch_enable_cmd.GetOpCode());
+  auto batch_enable_view = LeBatchScanSetScanParametersView::Create(
+          LeBatchScanView::Create(LeScanningCommandView::Create(batch_enable_cmd)));
+  ASSERT_TRUE(batch_enable_view.IsValid());
+  ASSERT_EQ(batch_enable_view.GetFullModeEnabled(), 0x01);
+  test_hci_layer_->IncomingEvent(
+          LeBatchScanSetScanParametersCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+
+  // 2. Verify that enabling batch scan registers the scanning callback with LeAddressManager.
+  ASSERT_NE(test_le_address_manager_->client_, nullptr);
+  ASSERT_EQ(test_le_address_manager_->test_client_state_,
+            TestLeAddressManager::TestClientState::RESUMED);
+
+  // 3. Trigger OnPause from LeAddressManager (e.g., random address rotation or list update).
+  // Verify that an LE_BATCH_SCAN command with SET_SCAN_PARAMETERS opcode is enqueued to disable it.
+  test_le_address_manager_->client_->OnPause();
+  sync_client_handler();
+  auto disable_command = test_hci_layer_->GetCommand();
+  ASSERT_EQ(OpCode::LE_BATCH_SCAN, disable_command.GetOpCode());
+  auto disable_view = LeBatchScanSetScanParametersView::Create(
+          LeBatchScanView::Create(LeScanningCommandView::Create(disable_command)));
+  ASSERT_TRUE(disable_view.IsValid());
+  ASSERT_EQ(disable_view.GetTruncatedModeEnabled(), 0x00);
+  ASSERT_EQ(disable_view.GetFullModeEnabled(), 0x00);
+  test_hci_layer_->IncomingEvent(
+          LeBatchScanSetScanParametersCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+  sync_client_handler();
+
+  // 4. Trigger OnResume from LeAddressManager after rotation completes.
+  // Verify that batch scan is re-enabled using the stored configuration parameters.
+  test_le_address_manager_->client_->OnResume();
+  sync_client_handler();
+  ASSERT_EQ(OpCode::LE_BATCH_SCAN, test_hci_layer_->GetCommand().GetOpCode());
+  test_hci_layer_->IncomingEvent(
+          LeBatchScanEnableCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+
+  auto enable_command = test_hci_layer_->GetCommand();
+  ASSERT_EQ(OpCode::LE_BATCH_SCAN, enable_command.GetOpCode());
+  auto enable_view = LeBatchScanSetScanParametersView::Create(
+          LeBatchScanView::Create(LeScanningCommandView::Create(enable_command)));
+  ASSERT_TRUE(enable_view.IsValid());
+  ASSERT_EQ(enable_view.GetFullModeEnabled(), 0x01);
+  test_hci_layer_->IncomingEvent(
+          LeBatchScanSetScanParametersCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+  sync_client_handler();
+
+  // 5. Explicitly disable batch scan. Since neither standard nor batch scan is active,
+  // verify that check_and_unregister_address_manager unregisters the client.
+  le_scanning_manager->BatchScanDisable();
+  sync_client_handler();
+  auto disable_command_2 = test_hci_layer_->GetCommand();
+  ASSERT_EQ(OpCode::LE_BATCH_SCAN, disable_command_2.GetOpCode());
+  auto disable_view_2 = LeBatchScanSetScanParametersView::Create(
+          LeBatchScanView::Create(LeScanningCommandView::Create(disable_command_2)));
+  ASSERT_TRUE(disable_view_2.IsValid());
+  ASSERT_EQ(disable_view_2.GetTruncatedModeEnabled(), 0x00);
+  ASSERT_EQ(disable_view_2.GetFullModeEnabled(), 0x00);
+
+  test_hci_layer_->IncomingEvent(
+          LeBatchScanSetScanParametersCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+  sync_client_handler();
+  ASSERT_EQ(test_le_address_manager_->test_client_state_,
+            TestLeAddressManager::TestClientState::UNREGISTERED);
+}
+
+// Test for combined execution of standard LE scanning and batch scan.
+// Verifies that when both standard and batch scans are active simultaneously:
+// - OnPause disables both batch scan and standard scan in correct order.
+// - OnResume re-enables both standard scan and batch scan.
+// - Stopping only standard scan does NOT unregister from LeAddressManager because batch scan is
+// still active.
+// - Disabling batch scan afterward unregisters from LeAddressManager only when both are inactive.
+TEST_F(LeScanningManagerTest, standard_and_batch_scan_combined_pause_resume_test) {
+  set_com_android_bluetooth_flags_sync_batch_scan_with_address_manager(true);
+  test_controller_->AddSupported(OpCode::LE_SET_EXTENDED_SCAN_PARAMETERS);
+  test_controller_->AddSupported(OpCode::LE_ADV_FILTER);
+  test_controller_->AddSupported(OpCode::LE_SET_EXTENDED_SCAN_ENABLE);
+  test_controller_->AddSupported(OpCode::LE_BATCH_SCAN);
+  test_controller_->SetBleExtendedAdvertisingSupport(true);
+
+  start_le_scanning_manager();
+
+  ASSERT_EQ(OpCode::LE_ADV_FILTER, test_hci_layer_->GetCommand().GetOpCode());
+  test_hci_layer_->IncomingEvent(LeAdvFilterReadExtendedFeaturesCompleteBuilder::Create(
+          1, ErrorCode::SUCCESS, 0x01, 0x01));
+
+  // 1. Enable batch scan and verify registration with LeAddressManager.
+  le_scanning_manager->BatchScanConfigStorage(100, 0, 95, 0x01);
+  sync_client_handler();
+  ASSERT_EQ(OpCode::LE_BATCH_SCAN, test_hci_layer_->GetCommand().GetOpCode());
+  test_hci_layer_->IncomingEvent(
+          LeBatchScanEnableCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+  ASSERT_EQ(OpCode::LE_BATCH_SCAN, test_hci_layer_->GetCommand().GetOpCode());
+  test_hci_layer_->IncomingEvent(
+          LeBatchScanSetStorageParametersCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+
+  le_scanning_manager->BatchScanEnable(BatchScanMode::FULL, 2400, 2400,
+                                       BatchScanDiscardRule::OLDEST);
+  sync_client_handler();
+  auto batch_enable_cmd = test_hci_layer_->GetCommand();
+  ASSERT_EQ(OpCode::LE_BATCH_SCAN, batch_enable_cmd.GetOpCode());
+  auto batch_enable_view = LeBatchScanSetScanParametersView::Create(
+          LeBatchScanView::Create(LeScanningCommandView::Create(batch_enable_cmd)));
+  ASSERT_TRUE(batch_enable_view.IsValid());
+  ASSERT_EQ(batch_enable_view.GetFullModeEnabled(), 0x01);
+  test_hci_layer_->IncomingEvent(
+          LeBatchScanSetScanParametersCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+  ASSERT_EQ(test_le_address_manager_->test_client_state_,
+            TestLeAddressManager::TestClientState::RESUMED);
+
+  // 2. Enable standard LE scanning so that both standard and batch scans are running.
+  le_scanning_manager->Scan(true);
+  ASSERT_EQ(OpCode::LE_SET_EXTENDED_SCAN_PARAMETERS, test_hci_layer_->GetCommand().GetOpCode());
+  test_hci_layer_->IncomingEvent(
+          LeSetExtendedScanParametersCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+
+  auto std_scan_enable_cmd = test_hci_layer_->GetCommand();
+  ASSERT_EQ(OpCode::LE_SET_EXTENDED_SCAN_ENABLE, std_scan_enable_cmd.GetOpCode());
+  auto std_scan_enable_view =
+          LeSetExtendedScanEnableView::Create(LeScanningCommandView::Create(std_scan_enable_cmd));
+  ASSERT_TRUE(std_scan_enable_view.IsValid());
+  ASSERT_EQ(std_scan_enable_view.GetEnable(), Enable::ENABLED);
+
+  test_hci_layer_->IncomingEvent(
+          LeSetExtendedScanEnableCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+  sync_client_handler();
+
+  // 3. Trigger OnPause during address rotation or list update.
+  // Verify that batch scan is disabled first, followed by standard LE scan.
+  test_le_address_manager_->client_->OnPause();
+  sync_client_handler();
+  auto disable_command = test_hci_layer_->GetCommand();
+  ASSERT_EQ(OpCode::LE_BATCH_SCAN, disable_command.GetOpCode());
+  auto disable_view = LeBatchScanSetScanParametersView::Create(
+          LeBatchScanView::Create(LeScanningCommandView::Create(disable_command)));
+  ASSERT_TRUE(disable_view.IsValid());
+  ASSERT_EQ(disable_view.GetTruncatedModeEnabled(), 0x00);
+  ASSERT_EQ(disable_view.GetFullModeEnabled(), 0x00);
+
+  test_hci_layer_->IncomingEvent(
+          LeBatchScanSetScanParametersCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+  sync_client_handler();
+
+  auto scan_disable_cmd = test_hci_layer_->GetCommand();
+  ASSERT_EQ(OpCode::LE_SET_EXTENDED_SCAN_ENABLE, scan_disable_cmd.GetOpCode());
+  auto scan_disable_view =
+          LeSetExtendedScanEnableView::Create(LeScanningCommandView::Create(scan_disable_cmd));
+  ASSERT_TRUE(scan_disable_view.IsValid());
+  ASSERT_EQ(scan_disable_view.GetEnable(), Enable::DISABLED);
+
+  test_hci_layer_->IncomingEvent(
+          LeSetExtendedScanEnableCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+
+  // 4. Trigger OnResume upon completion of address/list change.
+  // Verify that standard LE scan is enabled first, followed by batch scan.
+  test_le_address_manager_->client_->OnResume();
+  ASSERT_EQ(OpCode::LE_SET_EXTENDED_SCAN_PARAMETERS, test_hci_layer_->GetCommand().GetOpCode());
+  test_hci_layer_->IncomingEvent(
+          LeSetExtendedScanParametersCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+
+  auto scan_enable_cmd = test_hci_layer_->GetCommand();
+  ASSERT_EQ(OpCode::LE_SET_EXTENDED_SCAN_ENABLE, scan_enable_cmd.GetOpCode());
+  auto scan_enable_view =
+          LeSetExtendedScanEnableView::Create(LeScanningCommandView::Create(scan_enable_cmd));
+  ASSERT_TRUE(scan_enable_view.IsValid());
+  ASSERT_EQ(scan_enable_view.GetEnable(), Enable::ENABLED);
+
+  test_hci_layer_->IncomingEvent(
+          LeSetExtendedScanEnableCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+  sync_client_handler();
+
+  ASSERT_EQ(OpCode::LE_BATCH_SCAN, test_hci_layer_->GetCommand().GetOpCode());
+  test_hci_layer_->IncomingEvent(
+          LeBatchScanEnableCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+
+  auto enable_command = test_hci_layer_->GetCommand();
+  ASSERT_EQ(OpCode::LE_BATCH_SCAN, enable_command.GetOpCode());
+  auto enable_view = LeBatchScanSetScanParametersView::Create(
+          LeBatchScanView::Create(LeScanningCommandView::Create(enable_command)));
+  ASSERT_TRUE(enable_view.IsValid());
+  ASSERT_EQ(enable_view.GetFullModeEnabled(), 0x01);
+
+  test_hci_layer_->IncomingEvent(
+          LeBatchScanSetScanParametersCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+  sync_client_handler();
+
+  // 5. Stop only standard LE scanning. Since batch scan remains active,
+  // check_and_unregister_address_manager must NOT unregister from LeAddressManager.
+  le_scanning_manager->Scan(false);
+  auto scan_disable_cmd_2 = test_hci_layer_->GetCommand();
+  ASSERT_EQ(OpCode::LE_SET_EXTENDED_SCAN_ENABLE, scan_disable_cmd_2.GetOpCode());
+  auto scan_disable_view_2 =
+          LeSetExtendedScanEnableView::Create(LeScanningCommandView::Create(scan_disable_cmd_2));
+  ASSERT_TRUE(scan_disable_view_2.IsValid());
+  ASSERT_EQ(scan_disable_view_2.GetEnable(), Enable::DISABLED);
+
+  test_hci_layer_->IncomingEvent(
+          LeSetExtendedScanEnableCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+  sync_client_handler();
+  ASSERT_EQ(test_le_address_manager_->test_client_state_,
+            TestLeAddressManager::TestClientState::RESUMED);
+
+  // 6. Finally disable batch scan. Now that both standard and batch scans are inactive,
+  // check_and_unregister_address_manager must unregister from LeAddressManager.
+  le_scanning_manager->BatchScanDisable();
+  sync_client_handler();
+  auto disable_command_2 = test_hci_layer_->GetCommand();
+  ASSERT_EQ(OpCode::LE_BATCH_SCAN, disable_command_2.GetOpCode());
+  auto disable_view_2 = LeBatchScanSetScanParametersView::Create(
+          LeBatchScanView::Create(LeScanningCommandView::Create(disable_command_2)));
+  ASSERT_TRUE(disable_view_2.IsValid());
+  ASSERT_EQ(disable_view_2.GetTruncatedModeEnabled(), 0x00);
+  ASSERT_EQ(disable_view_2.GetFullModeEnabled(), 0x00);
+
+  test_hci_layer_->IncomingEvent(
+          LeBatchScanSetScanParametersCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+  sync_client_handler();
+  ASSERT_EQ(test_le_address_manager_->test_client_state_,
+            TestLeAddressManager::TestClientState::UNREGISTERED);
+}
+
+// Test for registration leak prevention when batch scan is explicitly disabled during pause.
+// Verifies that if batch scan is disabled while LeAddressManager is in OnPause state,
+// OnResume() unregisters the client from LeAddressManager to prevent registration leak.
+TEST_F(LeScanningManagerTest, batch_scan_disable_during_pause_test) {
+  set_com_android_bluetooth_flags_sync_batch_scan_with_address_manager(true);
+  test_controller_->AddSupported(OpCode::LE_BATCH_SCAN);
+  start_le_scanning_manager();
+
+  // 1. Enable batch scan and verify registration with LeAddressManager.
+  le_scanning_manager->BatchScanConfigStorage(100, 0, 95, 0x01);
+  sync_client_handler();
+  ASSERT_EQ(OpCode::LE_BATCH_SCAN, test_hci_layer_->GetCommand().GetOpCode());
+  test_hci_layer_->IncomingEvent(
+          LeBatchScanEnableCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+  ASSERT_EQ(OpCode::LE_BATCH_SCAN, test_hci_layer_->GetCommand().GetOpCode());
+  test_hci_layer_->IncomingEvent(
+          LeBatchScanSetStorageParametersCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+
+  le_scanning_manager->BatchScanEnable(BatchScanMode::FULL, 2400, 2400,
+                                       BatchScanDiscardRule::OLDEST);
+  sync_client_handler();
+  auto batch_enable_cmd = test_hci_layer_->GetCommand();
+  ASSERT_EQ(OpCode::LE_BATCH_SCAN, batch_enable_cmd.GetOpCode());
+  auto batch_enable_view = LeBatchScanSetScanParametersView::Create(
+          LeBatchScanView::Create(LeScanningCommandView::Create(batch_enable_cmd)));
+  ASSERT_TRUE(batch_enable_view.IsValid());
+  ASSERT_EQ(batch_enable_view.GetFullModeEnabled(), 0x01);
+
+  test_hci_layer_->IncomingEvent(
+          LeBatchScanSetScanParametersCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+  ASSERT_EQ(test_le_address_manager_->test_client_state_,
+            TestLeAddressManager::TestClientState::RESUMED);
+
+  // 2. Trigger OnPause from LeAddressManager.
+  test_le_address_manager_->client_->OnPause();
+  sync_client_handler();
+  auto disable_command = test_hci_layer_->GetCommand();
+  ASSERT_EQ(OpCode::LE_BATCH_SCAN, disable_command.GetOpCode());
+  auto disable_view = LeBatchScanSetScanParametersView::Create(
+          LeBatchScanView::Create(LeScanningCommandView::Create(disable_command)));
+  ASSERT_TRUE(disable_view.IsValid());
+  ASSERT_EQ(disable_view.GetTruncatedModeEnabled(), 0x00);
+  ASSERT_EQ(disable_view.GetFullModeEnabled(), 0x00);
+
+  test_hci_layer_->IncomingEvent(
+          LeBatchScanSetScanParametersCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+  sync_client_handler();
+
+  // 3. Explicitly disable batch scan during the pause state.
+  le_scanning_manager->BatchScanDisable();
+  sync_client_handler();
+
+  // 4. Trigger OnResume. Since batch scan was explicitly disabled during pause,
+  // verify that OnResume() unregisters the client from LeAddressManager at the end.
+  test_le_address_manager_->client_->OnResume();
+  sync_client_handler();
+  ASSERT_EQ(test_le_address_manager_->test_client_state_,
+            TestLeAddressManager::TestClientState::UNREGISTERED);
+}
+
+// Test that stopping standard LE scan unregisters from LeAddressManager when flag is enabled.
+TEST_F(LeScanningManagerTest, standard_scan_stop_unregisters_address_manager_test) {
+  set_com_android_bluetooth_flags_sync_batch_scan_with_address_manager(true);
+  test_controller_->AddSupported(OpCode::LE_SET_EXTENDED_SCAN_PARAMETERS);
+  test_controller_->AddSupported(OpCode::LE_ADV_FILTER);
+  test_controller_->AddSupported(OpCode::LE_SET_EXTENDED_SCAN_ENABLE);
+  test_controller_->SetBleExtendedAdvertisingSupport(true);
+
+  start_le_scanning_manager();
+
+  ASSERT_EQ(OpCode::LE_ADV_FILTER, test_hci_layer_->GetCommand().GetOpCode());
+  test_hci_layer_->IncomingEvent(LeAdvFilterReadExtendedFeaturesCompleteBuilder::Create(
+          1, ErrorCode::SUCCESS, 0x01, 0x01));
+
+  // 1. Start standard LE scanning.
+  le_scanning_manager->Scan(true);
+  ASSERT_EQ(OpCode::LE_SET_EXTENDED_SCAN_PARAMETERS, test_hci_layer_->GetCommand().GetOpCode());
+  test_hci_layer_->IncomingEvent(
+          LeSetExtendedScanParametersCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+
+  auto scan_enable_cmd = test_hci_layer_->GetCommand();
+  ASSERT_EQ(OpCode::LE_SET_EXTENDED_SCAN_ENABLE, scan_enable_cmd.GetOpCode());
+  auto scan_enable_view =
+          LeSetExtendedScanEnableView::Create(LeScanningCommandView::Create(scan_enable_cmd));
+  ASSERT_TRUE(scan_enable_view.IsValid());
+  ASSERT_EQ(scan_enable_view.GetEnable(), Enable::ENABLED);
+
+  test_hci_layer_->IncomingEvent(
+          LeSetExtendedScanEnableCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+  sync_client_handler();
+  ASSERT_EQ(test_le_address_manager_->test_client_state_,
+            TestLeAddressManager::TestClientState::RESUMED);
+
+  // 2. Stop standard LE scanning.
+  // Verify that stop_scan() disables scan and check_and_unregister_address_manager()
+  // properly unregisters the client from LeAddressManager when is_scanning_ is false.
+  le_scanning_manager->Scan(false);
+  auto scan_disable_cmd = test_hci_layer_->GetCommand();
+  ASSERT_EQ(OpCode::LE_SET_EXTENDED_SCAN_ENABLE, scan_disable_cmd.GetOpCode());
+  auto scan_disable_view =
+          LeSetExtendedScanEnableView::Create(LeScanningCommandView::Create(scan_disable_cmd));
+  ASSERT_TRUE(scan_disable_view.IsValid());
+  ASSERT_EQ(scan_disable_view.GetEnable(), Enable::DISABLED);
+
+  test_hci_layer_->IncomingEvent(
+          LeSetExtendedScanEnableCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+  sync_client_handler();
+  ASSERT_EQ(test_le_address_manager_->test_client_state_,
+            TestLeAddressManager::TestClientState::UNREGISTERED);
+}
+
+// Test race condition: BatchScanEnable() invoked immediately after BatchScanDisable()
+// while the asynchronous disable command complete event is still in-flight.
+TEST_F(LeScanningManagerTest, batch_scan_enable_immediately_after_disable_race_test) {
+  set_com_android_bluetooth_flags_sync_batch_scan_with_address_manager(true);
+  test_controller_->AddSupported(OpCode::LE_BATCH_SCAN);
+  start_le_scanning_manager();
+
+  // 1. Enable batch scan initially.
+  le_scanning_manager->BatchScanConfigStorage(100, 0, 95, 0x01);
+  sync_client_handler();
+  ASSERT_EQ(OpCode::LE_BATCH_SCAN, test_hci_layer_->GetCommand().GetOpCode());
+  test_hci_layer_->IncomingEvent(
+          LeBatchScanEnableCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+  ASSERT_EQ(OpCode::LE_BATCH_SCAN, test_hci_layer_->GetCommand().GetOpCode());
+  test_hci_layer_->IncomingEvent(
+          LeBatchScanSetStorageParametersCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+
+  le_scanning_manager->BatchScanEnable(BatchScanMode::FULL, 2400, 2400,
+                                       BatchScanDiscardRule::OLDEST);
+  sync_client_handler();
+  auto batch_enable_cmd = test_hci_layer_->GetCommand();
+  ASSERT_EQ(OpCode::LE_BATCH_SCAN, batch_enable_cmd.GetOpCode());
+  auto batch_enable_view = LeBatchScanSetScanParametersView::Create(
+          LeBatchScanView::Create(LeScanningCommandView::Create(batch_enable_cmd)));
+  ASSERT_TRUE(batch_enable_view.IsValid());
+  ASSERT_EQ(batch_enable_view.GetFullModeEnabled(), 0x01);
+
+  test_hci_layer_->IncomingEvent(
+          LeBatchScanSetScanParametersCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+  sync_client_handler();
+  ASSERT_EQ(test_le_address_manager_->test_client_state_,
+            TestLeAddressManager::TestClientState::RESUMED);
+
+  // 2. Invoke BatchScanDisable(). Command is enqueued in HCI layer.
+  le_scanning_manager->BatchScanDisable();
+  sync_client_handler();
+  auto disable_cmd = test_hci_layer_->GetCommand();
+  ASSERT_EQ(OpCode::LE_BATCH_SCAN, disable_cmd.GetOpCode());
+
+  // 3. BEFORE injecting the disable complete event, invoke BatchScanEnable().
+  le_scanning_manager->BatchScanEnable(BatchScanMode::FULL, 2400, 2400,
+                                       BatchScanDiscardRule::OLDEST);
+  sync_client_handler();
+
+  // 4. Now inject the in-flight disable complete event.
+  // Verify that it does NOT overwrite state to DISABLED_STATE and does NOT unregister from
+  // LeAddressManager.
+  test_hci_layer_->IncomingEvent(
+          LeBatchScanSetScanParametersCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+  sync_client_handler();
+  ASSERT_EQ(test_le_address_manager_->test_client_state_,
+            TestLeAddressManager::TestClientState::RESUMED);
+}
+
 }  // namespace
 }  // namespace hci
 }  // namespace bluetooth

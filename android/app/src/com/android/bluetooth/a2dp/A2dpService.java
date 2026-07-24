@@ -550,8 +550,31 @@ public class A2dpService extends ConnectableProfile {
                                     + device
                                     + "): Cannot set as active in native "
                                     + "layer");
-                    // Remove active device and stop playing audio.
-                    removeActiveDevice(true);
+                    if (Flags.a2dpActiveDeviceRollbackOnSwitchFailure()) {
+                        // Revert mActiveDevice to the previous active device if the native layer
+                        // fails to set the active device.
+                        mActiveDevice = previousActiveDevice;
+                        A2dpStateMachine prevSm =
+                                previousActiveDevice != null
+                                        ? mStateMachines.get(previousActiveDevice)
+                                        : null;
+                        if (prevSm != null && prevSm.getConnectionState() == STATE_CONNECTED) {
+                            updateLowLatencyAudioSupport(previousActiveDevice);
+                        } else if (previousActiveDevice != null) {
+                            // If previous device has already disconnected, cleanly clear active
+                            // status.
+                            Log.e(
+                                    TAG,
+                                    "setActiveDevice("
+                                            + device
+                                            + "): failed to revert to previous active device, "
+                                            + "previous device disconnected");
+                            removeActiveDevice(true);
+                        }
+                    } else {
+                        // Remove active device and stop playing audio.
+                        removeActiveDevice(true);
+                    }
                     return false;
                 }
                 // Send an intent with the active device codec config

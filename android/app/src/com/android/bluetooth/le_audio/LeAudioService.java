@@ -388,40 +388,15 @@ public class LeAudioService extends ConnectableProfile {
                 BluetoothProperties.isLeAudioInbandRingtoneSupported().orElse(true);
 
         if (!Flags.admCentralizeActiveDeviceHandling()) {
-            if (Flags.leaudioMakeAudioManagerAsynchronousCalls()) {
-                mHandler.post(
-                        () -> {
-                            mAudioManager.registerAudioDeviceCallback(
-                                    mAudioManagerAudioDeviceCallback, mHandler);
-                        });
-            } else {
-                mAudioManager.registerAudioDeviceCallback(
-                        mAudioManagerAudioDeviceCallback, mHandler);
-            }
+            mAudioManager.registerAudioDeviceCallback(mAudioManagerAudioDeviceCallback, mHandler);
         }
 
         // Setup codec config
         mLeAudioCodecConfig = new LeAudioCodecConfig(this);
         mNativeInterface.init(mLeAudioCodecConfig.getCodecConfigOffloading());
 
-        if (Flags.leaudioMakeAudioManagerAsynchronousCalls()) {
-            mHandler.post(
-                    () -> {
-                        mAudioManager.addOnModeChangedListener(
-                                getMainExecutor(), mAudioModeChangeListener);
-                    });
-        } else {
-            mAudioManager.addOnModeChangedListener(getMainExecutor(), mAudioModeChangeListener);
-        }
-
-        if (Flags.leaudioMakeAudioManagerAsynchronousCalls()) {
-            mHandler.post(
-                    () -> {
-                        mAudioManager.registerAudioRecordingCallback(mAudioRecordingCallback, null);
-                    });
-        } else {
-            mAudioManager.registerAudioRecordingCallback(mAudioRecordingCallback, null);
-        }
+        mAudioManager.addOnModeChangedListener(getMainExecutor(), mAudioModeChangeListener);
+        mAudioManager.registerAudioRecordingCallback(mAudioRecordingCallback, null);
 
         if (activityManager != null) {
             mActivityManager = activityManager;
@@ -975,8 +950,6 @@ public class LeAudioService extends ConnectableProfile {
         Log.i(TAG, "cleanup()");
 
         mQueuedInCallValue = Optional.empty();
-        mAudioManager.removeOnModeChangedListener(mAudioModeChangeListener);
-        mAudioManager.unregisterAudioRecordingCallback(mAudioRecordingCallback);
 
         mBroadcastReceivers.clear();
         mCreateBroadcastQueue.clear();
@@ -1085,18 +1058,12 @@ public class LeAudioService extends ConnectableProfile {
             }
         }
 
-        mHandler.removeCallbacksAndMessages(null);
+        mAudioManager.removeOnModeChangedListener(mAudioModeChangeListener);
+        mAudioManager.unregisterAudioRecordingCallback(mAudioRecordingCallback);
         if (!Flags.admCentralizeActiveDeviceHandling()) {
-            if (Flags.leaudioMakeAudioManagerAsynchronousCalls()) {
-                mHandler.post(
-                        () -> {
-                            mAudioManager.unregisterAudioDeviceCallback(
-                                    mAudioManagerAudioDeviceCallback);
-                        });
-            } else {
-                mAudioManager.unregisterAudioDeviceCallback(mAudioManagerAudioDeviceCallback);
-            }
+            mAudioManager.unregisterAudioDeviceCallback(mAudioManagerAudioDeviceCallback);
         }
+        mHandler.removeCallbacksAndMessages(null);
     }
 
     @VisibleForTesting

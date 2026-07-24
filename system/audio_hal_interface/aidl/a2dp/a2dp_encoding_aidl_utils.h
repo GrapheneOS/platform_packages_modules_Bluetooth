@@ -42,7 +42,7 @@ btav_a2dp_codec_bits_per_sample_t convertBitsPerSample(const std::vector<int32_t
 bool convertCodecCapabilities(const ::aidl::android::hardware::bluetooth::audio::CodecId& codec_id,
                               const std::vector<uint8_t>& capabilities, uint8_t* codec_info);
 
-::bluetooth::audio::a2dp::provider::a2dp_configuration convertA2dpConfiguration(
+std::optional<::bluetooth::audio::a2dp::provider::a2dp_configuration> convertA2dpConfiguration(
         const ::aidl::android::hardware::bluetooth::audio::A2dpConfiguration& config);
 
 void convertCodecParameters(

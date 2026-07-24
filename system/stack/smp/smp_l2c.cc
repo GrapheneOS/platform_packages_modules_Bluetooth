@@ -93,7 +93,7 @@ void smp_l2cap_if_init(void) {
 static void smp_connect_callback(uint16_t /* channel */, const RawAddress& bd_addr, bool connected,
                                  uint16_t /* reason */, tBT_TRANSPORT transport) {
   tSMP_CB* p_cb = &smp_cb;
-  tSMP_INT_DATA int_data;
+  tSMP_INT_DATA int_data = {};
 
   log::debug("bd_addr:{} transport:{}, connected:{}", bd_addr, bt_transport_text(transport),
              connected);
@@ -198,7 +198,7 @@ static void smp_data_received(uint16_t channel, const RawAddress& bd_addr, BT_HD
 
     p_cb->rcvd_cmd_code = cmd;
     p_cb->rcvd_cmd_len = (uint8_t)p_buf->len;
-    tSMP_INT_DATA smp_int_data;
+    tSMP_INT_DATA smp_int_data = {};
     smp_int_data.p_data = p;
     smp_sm_event(p_cb, static_cast<tSMP_EVENT>(cmd), &smp_int_data);
   } else {
@@ -227,7 +227,7 @@ static void smp_tx_complete_callback(uint16_t cid, uint16_t num_pkt) {
   }
 
   if (p_cb->total_tx_unacked == 0 && p_cb->wait_for_authorization_complete) {
-    tSMP_INT_DATA smp_int_data;
+    tSMP_INT_DATA smp_int_data = {};
     smp_int_data.status = SMP_SUCCESS;
     if (cid == L2CAP_SMP_CID) {
       smp_sm_event(p_cb, SMP_AUTH_CMPL_EVT, &smp_int_data);
@@ -250,7 +250,7 @@ static void smp_br_connect_callback(uint16_t /* channel */, const RawAddress& bd
                                     bool connected, uint16_t /* reason */,
                                     tBT_TRANSPORT transport) {
   tSMP_CB* p_cb = &smp_cb;
-  tSMP_INT_DATA int_data;
+  tSMP_INT_DATA int_data = {};
 
   if (transport != BT_TRANSPORT_BR_EDR) {
     log::warn("unexpected transport {}", bt_transport_text(transport));
@@ -344,7 +344,7 @@ static void smp_br_data_received(uint16_t /* channel */, const RawAddress& bd_ad
 
     p_cb->rcvd_cmd_code = cmd;
     p_cb->rcvd_cmd_len = (uint8_t)p_buf->len;
-    tSMP_INT_DATA smp_int_data;
+    tSMP_INT_DATA smp_int_data = {};
     smp_int_data.p_data = p;
     smp_br_state_machine_event(p_cb, static_cast<tSMP_EVENT>(cmd), &smp_int_data);
   }

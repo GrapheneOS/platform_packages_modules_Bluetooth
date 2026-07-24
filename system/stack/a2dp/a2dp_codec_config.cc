@@ -321,7 +321,7 @@ bool A2dpCodecConfig::copyOutOtaCodecConfig(uint8_t* p_codec_info) {
 
   // TODO: We should use a mechanism to verify codec config,
   // not codec capability.
-  if (!A2DP_IsSourceCodecValid(ota_codec_config_.data())) {
+  if (!isHardwareProviderCodec() && !A2DP_IsSourceCodecValid(ota_codec_config_.data())) {
     return false;
   }
   memcpy(p_codec_info, ota_codec_config_.data(), AVDT_CODEC_SIZE);

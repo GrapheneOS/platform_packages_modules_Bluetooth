@@ -412,11 +412,11 @@ void bta_gattc_continue(tBTA_GATTC_CLCB* p_clcb) {
             GATTC_TryMtuRequest(p_clcb->bda, p_clcb->transport, p_clcb->bta_conn_id, &current_mtu);
     switch (result) {
       case MTU_EXCHANGE_DEVICE_DISCONNECTED:
-        bta_gattc_cmpl_sendmsg(p_clcb->bta_conn_id, GATTC_OPTYPE_CONFIG, GATT_NO_RESOURCES, NULL);
+        bta_gattc_op_cmpl(p_clcb, GATTC_OPTYPE_CONFIG, GATT_NO_RESOURCES, nullptr);
         p_clcb->p_q_cmd_queue.pop_front();
         break;
       case MTU_EXCHANGE_NOT_ALLOWED:
-        bta_gattc_cmpl_sendmsg(p_clcb->bta_conn_id, GATTC_OPTYPE_CONFIG, GATT_ERR_UNLIKELY, NULL);
+        bta_gattc_op_cmpl(p_clcb, GATTC_OPTYPE_CONFIG, GATT_ERR_UNLIKELY, nullptr);
         p_clcb->p_q_cmd_queue.pop_front();
         break;
       case MTU_EXCHANGE_ALREADY_DONE:
@@ -711,14 +711,14 @@ bool bta_gattc_conn_dealloc(const RawAddress& remote_bda) {
  *
  *
  ******************************************************************************/
-tBTA_GATTC_CLCB* bta_gattc_find_int_disconn_clcb(tCONN_ID conn_id, const tBTA_GATTC_DATA& msg) {
-  auto& int_conn = std::get<tBTA_GATTC_INT_CONN>(msg.data);
-
-  bta_gattc_conn_dealloc(int_conn.remote_bda);
+tBTA_GATTC_CLCB* bta_gattc_find_int_disconn_clcb(tCONN_ID conn_id, AppId app_id,
+                                                 const RawAddress& remote_bda,
+                                                 tBT_TRANSPORT transport) {
+  bta_gattc_conn_dealloc(remote_bda);
   tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_conn_id(conn_id);
   if (p_clcb == NULL) {
     /* connection attempt failed, send connection callback event */
-    p_clcb = bta_gattc_find_clcb_by_cif(int_conn.app_id, int_conn.remote_bda, int_conn.transport);
+    p_clcb = bta_gattc_find_clcb_by_cif(app_id, remote_bda, transport);
   }
   if (p_clcb == NULL) {
     log::verbose("disconnection ID:{} not used by BTA", conn_id);

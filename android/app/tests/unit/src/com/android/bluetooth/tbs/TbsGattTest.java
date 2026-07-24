@@ -26,6 +26,7 @@ import static org.mockito.AdditionalMatchers.aryEq;
 import static org.mockito.AdditionalMatchers.eq;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.doReturn;
@@ -35,15 +36,18 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import android.bluetooth.*;
-import android.bluetooth.BluetoothGattDescriptor;
-import android.bluetooth.BluetoothGattService;
 import android.os.Looper;
+import android.os.ParcelUuid;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
 import android.util.Pair;
 
 import androidx.test.filters.MediumTest;
 import androidx.test.rule.ServiceTestRule;
 
+import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.flags.Flags;
 import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
@@ -71,6 +75,7 @@ import java.util.UUID;
 public class TbsGattTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
     @Rule public final ServiceTestRule mServiceRule = new ServiceTestRule();
+    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     @Mock private AdapterService mAdapterService;
     @Mock private BluetoothGattServerProxy mGattServer;
@@ -575,6 +580,7 @@ public class TbsGattTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_TBS_IMPROVE_CCC_HANDLING)
     public void testSetTerminationReason() {
         prepareDefaultService();
         BluetoothGattCharacteristic characteristic =
@@ -596,6 +602,7 @@ public class TbsGattTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_TBS_IMPROVE_CCC_HANDLING)
     public void testSetIncomingCall() {
         prepareDefaultService();
         BluetoothGattCharacteristic characteristic = getCharacteristic(TbsGatt.UUID_INCOMING_CALL);
@@ -631,6 +638,7 @@ public class TbsGattTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_TBS_IMPROVE_CCC_HANDLING)
     public void testSetFriendlyName() {
         prepareDefaultService();
         BluetoothGattCharacteristic characteristic =
@@ -667,6 +675,7 @@ public class TbsGattTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_TBS_IMPROVE_CCC_HANDLING)
     public void testHandleControlPointRequest() {
         prepareDefaultService();
         BluetoothGattCharacteristic characteristic =
@@ -691,6 +700,7 @@ public class TbsGattTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_TBS_IMPROVE_CCC_HANDLING)
     public void testHandleControlPointInvalidLengthRequest() {
         prepareDefaultService();
         BluetoothGattCharacteristic characteristic =
@@ -711,6 +721,7 @@ public class TbsGattTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_TBS_IMPROVE_CCC_HANDLING)
     public void testSetInbandRingtoneTwice() {
         prepareDefaultService();
 
@@ -742,6 +753,7 @@ public class TbsGattTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_TBS_IMPROVE_CCC_HANDLING)
     public void testClearInbandRingtoneTwice() {
         prepareDefaultService();
         BluetoothGattCharacteristic characteristic = getCharacteristic(TbsGatt.UUID_STATUS_FLAGS);
@@ -788,6 +800,7 @@ public class TbsGattTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_TBS_IMPROVE_CCC_HANDLING)
     public void testSilentModeAndInbandRingtoneFlagsChanges() {
         prepareDefaultService();
         BluetoothGattCharacteristic characteristic = getCharacteristic(TbsGatt.UUID_STATUS_FLAGS);
@@ -842,6 +855,7 @@ public class TbsGattTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_TBS_IMPROVE_CCC_HANDLING)
     public void testSetSilentModeFlag() {
         prepareDefaultService();
         BluetoothGattCharacteristic characteristic = getCharacteristic(TbsGatt.UUID_STATUS_FLAGS);
@@ -860,6 +874,7 @@ public class TbsGattTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_TBS_IMPROVE_CCC_HANDLING)
     public void testClearSilentModeFlag() {
         prepareDefaultService();
         BluetoothGattCharacteristic characteristic = getCharacteristic(TbsGatt.UUID_STATUS_FLAGS);
@@ -878,6 +893,7 @@ public class TbsGattTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_TBS_IMPROVE_CCC_HANDLING)
     public void testSetInbandRingtoneFlag() {
         prepareDefaultService();
         BluetoothGattCharacteristic characteristic = getCharacteristic(TbsGatt.UUID_STATUS_FLAGS);
@@ -896,6 +912,7 @@ public class TbsGattTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_TBS_IMPROVE_CCC_HANDLING)
     public void testClearInbandRingtoneFlag() {
         prepareDefaultService();
         BluetoothGattCharacteristic characteristic = getCharacteristic(TbsGatt.UUID_STATUS_FLAGS);
@@ -914,6 +931,7 @@ public class TbsGattTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_TBS_IMPROVE_CCC_HANDLING)
     public void testHandleIsInbandRingtoneEnabled() {
         prepareDefaultService();
         BluetoothGattCharacteristic characteristic = getCharacteristic(TbsGatt.UUID_STATUS_FLAGS);
@@ -925,6 +943,7 @@ public class TbsGattTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_TBS_IMPROVE_CCC_HANDLING)
     public void testCharacteristic_longReadAuthorized() {
         prepareDefaultService();
 
@@ -965,6 +984,7 @@ public class TbsGattTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_TBS_IMPROVE_CCC_HANDLING)
     public void testCharacteristic_longReadOutsideLenAuthorized() {
         prepareDefaultService();
 
@@ -993,6 +1013,7 @@ public class TbsGattTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_TBS_IMPROVE_CCC_HANDLING)
     public void testClientCharacteristicConfiguration() {
         prepareDefaultService();
 
@@ -1037,6 +1058,7 @@ public class TbsGattTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_TBS_IMPROVE_CCC_HANDLING)
     public void testMultipleClientCharacteristicConfiguration() {
         prepareDefaultService();
 
@@ -1138,6 +1160,7 @@ public class TbsGattTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_TBS_IMPROVE_CCC_HANDLING)
     public void testCharacteristicReadAccessRejectedUnauthorized() {
         prepareDefaultService();
 
@@ -1161,6 +1184,7 @@ public class TbsGattTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_TBS_IMPROVE_CCC_HANDLING)
     public void testCharacteristicNotifyOnAuthorization() {
         prepareDefaultService();
         assertThat(mGattServiceCaptor.getValue()).isNotNull();
@@ -1206,6 +1230,7 @@ public class TbsGattTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_TBS_IMPROVE_CCC_HANDLING)
     public void testCharacteristicReadAccessUnknownUnauthorized() {
         prepareDefaultService();
 
@@ -1223,6 +1248,7 @@ public class TbsGattTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_TBS_IMPROVE_CCC_HANDLING)
     public void testCharacteristicWriteAccessRejectedUnauthorized() {
         prepareDefaultService();
 
@@ -1251,6 +1277,7 @@ public class TbsGattTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_TBS_IMPROVE_CCC_HANDLING)
     public void testCharacteristicWriteAccessUnknownUnauthorized() {
         prepareDefaultService();
 
@@ -1273,6 +1300,7 @@ public class TbsGattTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_TBS_IMPROVE_CCC_HANDLING)
     public void testDescriptorReadAccessRejectedUnauthorized() {
         prepareDefaultService();
 
@@ -1297,6 +1325,7 @@ public class TbsGattTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_TBS_IMPROVE_CCC_HANDLING)
     public void testDescriptorReadAccessUnknownUnauthorized() {
         prepareDefaultService();
 
@@ -1315,6 +1344,7 @@ public class TbsGattTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_TBS_IMPROVE_CCC_HANDLING)
     public void testDescriptorWriteAccessRejectedUnauthorized() {
         prepareDefaultService();
 
@@ -1345,6 +1375,7 @@ public class TbsGattTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_TBS_IMPROVE_CCC_HANDLING)
     public void testDescriptorWriteAccessUnknownUnauthorized() {
         prepareDefaultService();
 
@@ -1369,6 +1400,83 @@ public class TbsGattTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_TBS_IMPROVE_CCC_HANDLING)
+    public void testCccStorageMetadataUpdate() {
+        prepareDefaultService();
+        doReturn(true).when(mAdapterService).setMetadata(any(), anyInt(), any());
+
+        BluetoothGattCharacteristic characteristic =
+                getCharacteristic(TbsGatt.UUID_BEARER_TECHNOLOGY);
+
+        // Enable notifications
+        configureNotifications(mFirstDevice, characteristic, true);
+
+        byte[] expectedMetadata =
+                Util.uuidsToByteArray(new ParcelUuid[] {new ParcelUuid(characteristic.getUuid())});
+
+        verify(mAdapterService)
+                .setMetadata(
+                        eq(mFirstDevice),
+                        eq(BluetoothDevice.METADATA_GTBS_CCCD),
+                        eq(expectedMetadata));
+
+        reset(mAdapterService);
+        doReturn(true).when(mAdapterService).setMetadata(any(), anyInt(), any());
+
+        // Disable notifications
+        configureNotifications(mFirstDevice, characteristic, false);
+
+        byte[] expectedEmptyMetadata = Util.uuidsToByteArray(new ParcelUuid[0]);
+
+        verify(mAdapterService)
+                .setMetadata(
+                        eq(mFirstDevice),
+                        eq(BluetoothDevice.METADATA_GTBS_CCCD),
+                        eq(expectedEmptyMetadata));
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_TBS_IMPROVE_CCC_HANDLING)
+    public void testRestoreCccValuesForStoredDevices_validMetadata() {
+        prepareDefaultService();
+
+        BluetoothGattCharacteristic characteristic =
+                getCharacteristic(TbsGatt.UUID_BEARER_TECHNOLOGY);
+        byte[] metadata =
+                Util.uuidsToByteArray(new ParcelUuid[] {new ParcelUuid(characteristic.getUuid())});
+
+        // Mock bonded devices and existing metadata
+        doReturn(java.util.Collections.singleton(mFirstDevice))
+                .when(mAdapterService)
+                .getBondedDevices();
+        doReturn(metadata)
+                .when(mAdapterService)
+                .getMetadata(mFirstDevice, BluetoothDevice.METADATA_GTBS_CCCD);
+
+        // Keep existing service mock
+        reset(mGattServer);
+        doReturn(mGattServiceCaptor.getValue()).when(mGattServer).getService(any(UUID.class));
+
+        // Trigger restoration
+        mTbsGatt.mGattServerCallback.onServiceAdded(
+                BluetoothGatt.GATT_SUCCESS, mGattServiceCaptor.getValue());
+
+        BluetoothGattDescriptor descriptor =
+                characteristic.getDescriptor(TbsGatt.UUID_CLIENT_CHARACTERISTIC_CONFIGURATION);
+
+        // Verify that the restored device now correctly responds with notifications enabled
+        mTbsGatt.mGattServerCallback.onDescriptorReadRequest(mFirstDevice, 1, 0, descriptor);
+        verify(mGattServer)
+                .sendResponse(
+                        eq(mFirstDevice),
+                        eq(1),
+                        eq(BluetoothGatt.GATT_SUCCESS),
+                        eq(0),
+                        eq(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE));
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_TBS_IMPROVE_CCC_HANDLING)
     public void testRestoreCccValuesForStoredDevices_handleNullService() {
         prepareDefaultService();
         reset(mGattServer); // Reset mock counts for the main part of the test

@@ -764,6 +764,8 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         }
 
         BluetoothDevice mostRecentlyActiveA2dpDevice = mStorage.getMostRecentlyActiveA2dpDevice();
+        final List<BluetoothDevice> mostRecentlyConnectedHfpDevices =
+                mStorage.getMostRecentlyActiveHfpDevices();
         if (mostRecentlyActiveA2dpDevice != null) {
             // IOP Fix: b/489452506. This is primarily for some specific devices that do not allow
             // the phone side to proactively initiate a connection. Therefore, the auto-reconnection
@@ -786,32 +788,29 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
             autoConnectHeadset(mostRecentlyActiveA2dpDevice);
             autoConnectA2dp(mostRecentlyActiveA2dpDevice);
             autoConnectHidHost(mostRecentlyActiveA2dpDevice);
-            return;
-        }
-
-        final List<BluetoothDevice> mostRecentlyConnectedHfpDevices =
-                mStorage.getMostRecentlyActiveHfpDevices();
-        for (BluetoothDevice hfpDevice : mostRecentlyConnectedHfpDevices) {
-            // IOP Fix: b/489452506. This is primarily for some specific devices that do not allow
-            // the phone side to proactively initiate a connection. Therefore, the auto-reconnection
-            // behavior is disabled for this type of devices. (e.g. Tesla Vehicles)
-            if (Flags.skipAutoConnectForIopDevices()) {
-                if (mAdapterService.interopMatchDevice(
-                        InteropUtil.InteropFeature.INTEROP_DISABLE_AUTO_CONNECT, hfpDevice)) {
-                    Log.i(
-                            TAG,
-                            log
-                                    + "Device matched INTEROP_DISABLE_AUTO_CONNECT. "
-                                    + "Skipping HFP auto-connect: "
-                                    + hfpDevice);
-                    continue; // Skip auto-reconnection for the current device
+        } else if (!mostRecentlyConnectedHfpDevices.isEmpty()) {
+            for (BluetoothDevice hfpDevice : mostRecentlyConnectedHfpDevices) {
+                // IOP Fix: b/489452506. This is primarily for some specific devices that do not
+                // allow the phone side to proactively initiate a connection. Therefore, the
+                // auto-reconnection behavior is disabled for this type of devices. (e.g. Tesla
+                // Vehicles)
+                if (Flags.skipAutoConnectForIopDevices()) {
+                    if (mAdapterService.interopMatchDevice(
+                            InteropUtil.InteropFeature.INTEROP_DISABLE_AUTO_CONNECT, hfpDevice)) {
+                        Log.i(
+                                TAG,
+                                log
+                                        + "Device matched INTEROP_DISABLE_AUTO_CONNECT. "
+                                        + "Skipping HFP auto-connect: "
+                                        + hfpDevice);
+                        continue; // Skip auto-reconnection for the current device
+                    }
                 }
-            }
 
-            Log.d(TAG, log + "Most recent HFP device " + hfpDevice);
-            autoConnectHeadset(hfpDevice);
-        }
-        if (mostRecentlyConnectedHfpDevices.isEmpty()) {
+                Log.d(TAG, log + "Most recent HFP device " + hfpDevice);
+                autoConnectHeadset(hfpDevice);
+            }
+        } else {
             Log.d(TAG, log + "There was no A2DP/HFP device to auto connect to");
         }
     }

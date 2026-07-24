@@ -77,6 +77,10 @@ void BTA_GATTC_Open(AppId app_id, const RawAddress& remote_bda, tBLE_ADDR_TYPE a
                     tBTM_BLE_CONN_TYPE connection_type, tBT_TRANSPORT transport,
                     bool prefer_relax_mode, bool auto_mtu_enabled, int8_t path_loss_threshold,
                     int8_t rssi_threshold) {
+  log::info("app_id={} addr_type={} connection_type={} transport={} prefer_relax_mode={} auto_mtu_enabled={} path_loss_threshold={} rssi_threshold={} remote_bda={}",
+            app_id, static_cast<int>(addr_type), static_cast<int>(connection_type),
+            static_cast<int>(transport), prefer_relax_mode, auto_mtu_enabled,
+            path_loss_threshold, rssi_threshold, remote_bda);
   do_in_main_thread(base::Bind(&bta_gattc_process_api_open, app_id, remote_bda, addr_type,
                                connection_type, transport, prefer_relax_mode, auto_mtu_enabled,
                                path_loss_threshold, rssi_threshold));
@@ -158,6 +162,7 @@ void bta_gattc_process_api_open(AppId app_id, const RawAddress& remote_bda,
 }
 
 void BTA_GATTC_CancelOpen(AppId app_id, const RawAddress& remote_bda, bool is_direct) {
+  log::info("app_id={} is_direct={} remote_bda={}", app_id, is_direct, remote_bda);
   do_in_main_thread(base::Bind(&bta_gattc_process_api_open_cancel, app_id, remote_bda, is_direct));
 }
 
@@ -320,17 +325,30 @@ void bta_gattc_conn(tBTA_GATTC_CLCB* p_clcb) {
 }
 
 void BTA_GATTC_Close(tCONN_ID conn_id) {
-  tBTA_GATTC_DATA data{.event = BTA_GATTC_API_CLOSE_EVT};
-
-  bta_gatt_handle_msg(conn_id, std::move(data));
+  do_in_main_thread(base::Bind(
+          [](tCONN_ID conn_id) {
+            log::info("conn_id={}", conn_id);
+            tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_conn_id(conn_id);
+            if (p_clcb != nullptr) {
+              bta_gattc_close(p_clcb, BtaGattcCloseType::FROM_STACK,
+                              GATT_CONN_TERMINATE_LOCAL_HOST);
+            }
+          },
+          conn_id));
 }
 
 /** close a GATTC connection */
-void bta_gattc_close(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
+void bta_gattc_close(tBTA_GATTC_CLCB* p_clcb, BtaGattcCloseType close_type,
+                     tGATT_DISCONN_REASON disconnect_reason) {
   tBTA_GATTC_RCB* p_clreg = p_clcb->p_rcb;
   tCONN_ID conn_id = p_clcb->bta_conn_id;
   tGATT_STATUS status = GATT_SUCCESS;
   tGATT_DISCONN_REASON reason = GATT_CONN_OK;
+
+  if (p_clcb->state == BTA_GATTC_DISCOVER_ST) {
+    log::verbose("Closing client during discovery conn_id=0x{:x}", p_clcb->bta_conn_id);
+    bta_gattc_set_state(p_clcb, BTA_GATTC_CONN_ST);
+  }
 
   if (gatt_is_client_in_subrate_config(p_clcb->bda, p_clcb->p_rcb->app_id)) {
     log::debug("app_id:{} has request subrate in bda:{}", p_clcb->p_rcb->app_id, p_clcb->bda);
@@ -345,7 +363,7 @@ void bta_gattc_close(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
     }
   }
 
-  if (data.event == BTA_GATTC_INT_DISCONN_EVT) {
+  if (close_type == BtaGattcCloseType::FROM_CONTROLLER) {
     /* Since link has been disconnected by and it is possible that here are
      * already some new p_clcb created for the background connect, the number of
      * p_srcb->num_clcb is NOT 0. This will prevent p_srcb to be cleared inside
@@ -361,17 +379,19 @@ void bta_gattc_close(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   auto transport = p_clcb->transport;
   bta_gattc_clcb_dealloc(p_clcb);
 
-  if (data.event == BTA_GATTC_API_CLOSE_EVT) {
-    status = GATT_Disconnect(conn_id);
-    reason = GATT_CONN_TERMINATE_LOCAL_HOST;
-    log::debug("Local close event app_id:{} conn_id:{} reason:{}", p_clreg->app_id, conn_id,
-               gatt_disconnection_reason_text(reason));
-  } else if (data.event == BTA_GATTC_INT_DISCONN_EVT) {
-    const auto& int_conn = std::get<tBTA_GATTC_INT_CONN>(data.data);
-    status = static_cast<tGATT_STATUS>(int_conn.reason);
-    reason = static_cast<tGATT_DISCONN_REASON>(int_conn.reason);
-    log::debug("Peer close disconnect event app_id:{} conn_id:{} reason:{}", p_clreg->app_id,
-               conn_id, gatt_disconnection_reason_text(reason));
+  switch (close_type) {
+    case BtaGattcCloseType::FROM_STACK:
+      status = GATT_Disconnect(conn_id);
+      reason = GATT_CONN_TERMINATE_LOCAL_HOST;
+      log::debug("Local close event app_id:{} conn_id:{} reason:{}", p_clreg->app_id, conn_id,
+                 gatt_disconnection_reason_text(reason));
+      break;
+    case BtaGattcCloseType::FROM_CONTROLLER:
+      status = static_cast<tGATT_STATUS>(disconnect_reason);
+      reason = disconnect_reason;
+      log::debug("Peer close disconnect event app_id:{} conn_id:{} reason:{}", p_clreg->app_id,
+                 conn_id, gatt_disconnection_reason_text(reason));
+      break;
   }
 
   if (p_clreg->cback.p_close_cb) {
@@ -427,19 +447,10 @@ void bta_gattc_conn_cback(AppId app_id, const RawAddress& remote_bda, tCONN_ID c
     return;
   }
 
-  tBTA_GATTC_DATA data{
-          .event = BTA_GATTC_INT_DISCONN_EVT,
-          .data = tBTA_GATTC_INT_CONN{
-                  .remote_bda = remote_bda,
-                  .app_id = app_id,
-                  .role = bluetooth::stack::l2cap::get_interface().L2CA_GetBleConnRole(remote_bda),
-                  .transport = transport,
-                  .reason = reason}};
-
-  auto p_clcb = bta_gattc_find_int_disconn_clcb(conn_id, data);
+  auto p_clcb = bta_gattc_find_int_disconn_clcb(conn_id, app_id, remote_bda, transport);
   bool have_conn_id = (p_clcb && p_clcb->bta_conn_id != 0);
   if (have_conn_id) {
-    bta_gattc_close(p_clcb, std::move(data));
+    bta_gattc_close(p_clcb, BtaGattcCloseType::FROM_CONTROLLER, reason);
     return;
   }
 

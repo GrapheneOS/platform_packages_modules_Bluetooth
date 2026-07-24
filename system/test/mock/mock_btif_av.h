@@ -350,6 +350,17 @@ struct btif_av_src_sink_coexist_enabled {
 };
 extern struct btif_av_src_sink_coexist_enabled btif_av_src_sink_coexist_enabled;
 
+// Name: btif_av_stream_is_starting
+// Params: const A2dpType local_a2dp_type
+// Return: bool
+struct btif_av_stream_is_starting {
+  static bool return_value;
+  std::function<bool(const A2dpType local_a2dp_type)> body{
+          [](const A2dpType /* local_a2dp_type */) { return return_value; }};
+  bool operator()(const A2dpType local_a2dp_type) { return body(local_a2dp_type); }
+};
+extern struct btif_av_stream_is_starting btif_av_stream_is_starting;
+
 // Name: btif_av_stream_ready
 // Params: const A2dpType local_a2dp_type
 // Return: bool

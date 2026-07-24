@@ -401,9 +401,11 @@ TEST_F(A2dpEncodingAidlUtilsTest, ConvertA2dpConfiguration) {
   config.parameters.bitdepth = 24;
 
   auto result = convertA2dpConfiguration(config);
+  ASSERT_TRUE(result.has_value());
 
-  ASSERT_EQ(result.remote_seid, 42);
-  ASSERT_EQ(result.vendor_specific_parameters, std::vector<uint8_t>({0x0A, 0x0B}));
+  ASSERT_EQ(result->remote_seid, 42);
+  ASSERT_EQ(result->codec_id, ::bluetooth::a2dp::CodecId::SBC);
+  ASSERT_EQ(result->vendor_specific_parameters, std::vector<uint8_t>({0x0A, 0x0B}));
 
   uint8_t expected_codec_config[AVDT_CODEC_SIZE] = {0};
   expected_codec_config[0] = 6;
@@ -414,10 +416,25 @@ TEST_F(A2dpEncodingAidlUtilsTest, ConvertA2dpConfiguration) {
   expected_codec_config[5] = 0x02;
   expected_codec_config[6] = 0x35;
 
-  ASSERT_EQ(memcmp(result.codec_config, expected_codec_config, AVDT_CODEC_SIZE), 0);
-  ASSERT_EQ(result.codec_parameters.channel_mode, BTAV_A2DP_CODEC_CHANNEL_MODE_STEREO);
-  ASSERT_EQ(result.codec_parameters.sample_rate, BTAV_A2DP_CODEC_SAMPLE_RATE_48000);
-  ASSERT_EQ(result.codec_parameters.bits_per_sample, BTAV_A2DP_CODEC_BITS_PER_SAMPLE_24);
+  ASSERT_EQ(memcmp(result->codec_config, expected_codec_config, AVDT_CODEC_SIZE), 0);
+  ASSERT_EQ(result->codec_parameters.channel_mode, BTAV_A2DP_CODEC_CHANNEL_MODE_STEREO);
+  ASSERT_EQ(result->codec_parameters.sample_rate, BTAV_A2DP_CODEC_SAMPLE_RATE_48000);
+  ASSERT_EQ(result->codec_parameters.bits_per_sample, BTAV_A2DP_CODEC_BITS_PER_SAMPLE_24);
+}
+
+TEST_F(A2dpEncodingAidlUtilsTest, ConvertA2dpConfiguration_InvalidSize) {
+  A2dpConfiguration config;
+  config.id =
+          CodecId::make<CodecId::a2dp>(static_cast<CodecId::A2dp>(::bluetooth::a2dp::CodecId::SBC));
+  config.configuration.resize(AVDT_CODEC_SPECIFIC_CAPABILITIES_SIZE + 1, 0);
+  ASSERT_FALSE(convertA2dpConfiguration(config).has_value());
+}
+
+TEST_F(A2dpEncodingAidlUtilsTest, ConvertA2dpConfiguration_InvalidCodecId) {
+  A2dpConfiguration config;
+  config.id = CodecId::make<CodecId::core>(CodecId::Core());
+  config.configuration = {0x21, 0x15, 0x02, 0x35};
+  ASSERT_FALSE(convertA2dpConfiguration(config).has_value());
 }
 
 TEST_F(A2dpEncodingAidlUtilsTest, ConvertCodecParameters) {

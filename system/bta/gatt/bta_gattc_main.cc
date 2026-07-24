@@ -42,14 +42,10 @@ using namespace bluetooth;
 enum {
   BTA_GATTC_START_DISCOVER,
   BTA_GATTC_Q_CMD,
-  BTA_GATTC_CLOSE,
   BTA_GATTC_READ,
   BTA_GATTC_WRITE,
-  BTA_GATTC_OP_CMPL,
   BTA_GATTC_SEARCH,
   BTA_GATTC_EXEC,
-  BTA_GATTC_OP_CMPL_DURING_DISCOVERY,
-  BTA_GATTC_DISC_CLOSE,
   BTA_GATTC_RESTART_DISCOVER,
   BTA_GATTC_CFG_MTU,
 };
@@ -58,18 +54,14 @@ typedef void (*tBTA_GATTC_ACTION)(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data)
 
 /* action function list */
 const tBTA_GATTC_ACTION bta_gattc_action[] = {
-        bta_gattc_start_discover,           /* BTA_GATTC_START_DISCOVER */
-        bta_gattc_q_cmd,                    /* BTA_GATTC_Q_CMD */
-        bta_gattc_close,                    /* BTA_GATTC_CLOSE */
-        bta_gattc_read,                     /* BTA_GATTC_READ */
-        bta_gattc_write,                    /* BTA_GATTC_WRITE */
-        bta_gattc_op_cmpl,                  /* BTA_GATTC_OP_CMPL */
-        bta_gattc_search,                   /* BTA_GATTC_SEARCH */
-        bta_gattc_execute,                  /* BTA_GATTC_EXEC */
-        bta_gattc_op_cmpl_during_discovery, /* BTA_GATTC_OP_CMPL_DURING_DISCOVERY */
-        bta_gattc_disc_close,               /* BTA_GATTC_DISC_CLOSE */
-        bta_gattc_restart_discover,         /* BTA_GATTC_RESTART_DISCOVER */
-        bta_gattc_cfg_mtu                   /* BTA_GATTC_CFG_MTU */
+        bta_gattc_start_discover,   /* BTA_GATTC_START_DISCOVER */
+        bta_gattc_q_cmd,            /* BTA_GATTC_Q_CMD */
+        bta_gattc_read,             /* BTA_GATTC_READ */
+        bta_gattc_write,            /* BTA_GATTC_WRITE */
+        bta_gattc_search,           /* BTA_GATTC_SEARCH */
+        bta_gattc_execute,          /* BTA_GATTC_EXEC */
+        bta_gattc_restart_discover, /* BTA_GATTC_RESTART_DISCOVER */
+        bta_gattc_cfg_mtu           /* BTA_GATTC_CFG_MTU */
 };
 
 /* state table information */
@@ -83,14 +75,9 @@ static const uint8_t bta_gattc_st_connected[][BTA_GATTC_NUM_COLS] = {
         /* BTA_GATTC_API_WRITE_EVT          */ {BTA_GATTC_WRITE, BTA_GATTC_CONN_ST},
         /* BTA_GATTC_API_EXEC_EVT           */ {BTA_GATTC_EXEC, BTA_GATTC_CONN_ST},
         /* BTA_GATTC_API_CFG_MTU_EVT        */ {BTA_GATTC_CFG_MTU, BTA_GATTC_CONN_ST},
-
-        /* CLCB will be deleted, next state is not important*/
-        /* BTA_GATTC_API_CLOSE_EVT          */ {BTA_GATTC_CLOSE, BTA_GATTC_CONN_ST},
-
         /* BTA_GATTC_API_SEARCH_EVT         */ {BTA_GATTC_SEARCH, BTA_GATTC_CONN_ST},
 
         /* BTA_GATTC_INT_DISCOVER_EVT       */ {BTA_GATTC_START_DISCOVER, BTA_GATTC_DISCOVER_ST},
-        /* BTA_GATTC_OP_CMPL_EVT            */ {BTA_GATTC_OP_CMPL, BTA_GATTC_CONN_ST},
 };
 
 /* state table for discover state */
@@ -100,14 +87,9 @@ static const uint8_t bta_gattc_st_discover[][BTA_GATTC_NUM_COLS] = {
         /* BTA_GATTC_API_WRITE_EVT          */ {BTA_GATTC_Q_CMD, BTA_GATTC_DISCOVER_ST},
         /* BTA_GATTC_API_EXEC_EVT           */ {BTA_GATTC_Q_CMD, BTA_GATTC_DISCOVER_ST},
         /* BTA_GATTC_API_CFG_MTU_EVT        */ {BTA_GATTC_Q_CMD, BTA_GATTC_DISCOVER_ST},
-
-        /* BTA_GATTC_API_CLOSE_EVT          */ {BTA_GATTC_DISC_CLOSE, BTA_GATTC_DISCOVER_ST},
-
         /* BTA_GATTC_API_SEARCH_EVT         */ {BTA_GATTC_Q_CMD, BTA_GATTC_DISCOVER_ST},
 
         /* BTA_GATTC_INT_DISCOVER_EVT       */ {BTA_GATTC_RESTART_DISCOVER, BTA_GATTC_DISCOVER_ST},
-        /* BTA_GATTC_OP_CMPL_EVT            */
-        {BTA_GATTC_OP_CMPL_DURING_DISCOVERY, BTA_GATTC_DISCOVER_ST},
 };
 
 /* type for state table */
