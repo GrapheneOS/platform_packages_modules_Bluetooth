@@ -395,6 +395,7 @@ mod test {
     use std::time::Duration;
     use tokio::time;
 
+    use crate::Address;
     use crate::le_audio::broadcast_sink::traits::{
         MockBroadcastSinkBackend, MockLeAudioBroadcastSinkCallbacks,
     };
@@ -404,6 +405,7 @@ mod test {
     use crate::le_audio::periodic_advertising_sync::traits::{
         MockPeriodicAdvertisingSyncManager, PeriodicAdvertiser,
     };
+    use crate::pdl::hci::AddressType;
 
     const TEST_TIMEOUT: Duration = Duration::from_millis(100);
     const CHANNEL_CAPACITY: usize = 1;
@@ -413,8 +415,8 @@ mod test {
         PeriodicAdvertisingCreateSyncParameters {
             advertiser: PeriodicAdvertiser {
                 advertising_sid: Default::default(),
-                advertiser_addr_type: crate::pdl::hci::AddressType::PublicDeviceAddress,
-                advertiser_addr: crate::Address::default(),
+                advertiser_addr_type: AddressType::PublicDeviceAddress,
+                advertiser_addr: Address::default(),
             },
             skip: 0,
             sync_timeout: Duration::from_secs(1),

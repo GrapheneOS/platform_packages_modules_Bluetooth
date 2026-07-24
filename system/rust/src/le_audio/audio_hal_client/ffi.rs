@@ -268,7 +268,7 @@ mod tests {
     use std::time::Duration;
 
     use crate::le_audio::audio_hal_client::traits::{
-        MockSinkAudioHalClientCallbacks, MockSourceAudioHalClientCallbacks,
+        AudioHalError, MockSinkAudioHalClientCallbacks, MockSourceAudioHalClientCallbacks,
     };
 
     const TEST_TIME_OUT: Duration = Duration::from_millis(200);
@@ -316,7 +316,7 @@ mod tests {
             let sender = resume_sender.clone();
             async move {
                 let _ = sender.send(());
-                Err(crate::le_audio::audio_hal_client::traits::AudioHalError::Internal)
+                Err(AudioHalError::Internal)
             }
             .boxed()
         });
