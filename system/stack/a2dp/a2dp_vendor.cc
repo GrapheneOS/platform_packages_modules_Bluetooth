@@ -81,13 +81,16 @@ bool A2DP_IsVendorSourceCodecValid(const uint8_t* p_codec_info) {
 
 std::optional<A2dpBitrateRange> A2DP_VendorGetBitRateRange(
         bluetooth::a2dp::CodecId codec_id, const btav_a2dp_codec_config_t& codec_config) {
-  // Check for LDAC
-  if (codec_id == bluetooth::a2dp::CodecId::LDAC) {
-    return A2DP_VendorGetBitRateRangeLdac(codec_config.codec_specific_1,
-                                          codec_config.SampleRateHz());
+  switch (codec_id) {
+    case bluetooth::a2dp::CodecId::LDAC:
+      return A2DP_VendorGetBitRateRangeLdac(codec_config.codec_specific_1,
+                                            codec_config.SampleRateHz());
+    case bluetooth::a2dp::CodecId::LHDCV5:
+      return A2DP_VendorGetBitRateRangeLhdcV5(codec_config.codec_specific_1,
+                                              codec_config.SampleRateHz());
+    default:
+      return std::nullopt;
   }
-
-  return std::nullopt;
 }
 
 bool A2DP_IsVendorPeerSourceCodecValid(const uint8_t* p_codec_info) {

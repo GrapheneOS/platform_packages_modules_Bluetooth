@@ -1298,6 +1298,7 @@ cc_test {
         "test/a2dp/a2dp_sbc_regression_tests.cc",
         "test/a2dp/a2dp_sbc_unittest.cc",
         "test/a2dp/a2dp_vendor_ldac_unittest.cc",
+        "test/a2dp/a2dp_vendor_lhdcv5_unittest.cc",
         "test/a2dp/a2dp_vendor_regression_tests.cc",
         "test/a2dp/media_codec_capabilities_test.cc",
         "test/a2dp/test_util.cc",

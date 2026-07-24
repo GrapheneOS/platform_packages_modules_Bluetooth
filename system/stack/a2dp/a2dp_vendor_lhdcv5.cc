@@ -2028,3 +2028,48 @@ bool A2DP_VendorHasLLFlagLhdcV5(uint8_t* retval, const uint8_t* p_codec_info) {
 
   return true;
 }
+
+A2dpBitrateRange A2DP_VendorGetBitRateRangeLhdcV5(int64_t codec_specific_1, int sample_rate_hz) {
+  if (codec_specific_1 == 0) {
+    return {0, 0};
+  }
+
+  uint8_t quality_mode = static_cast<uint8_t>(codec_specific_1 & A2DP_LHDC_QUALITY_MASK);
+
+  // Apply sample-rate specific clamping rules matching LHDCv5 stack policy:
+  // 1. If sample rate <= 48kHz, fixed bitrate must be at most 900kbps (HIGH).
+  if ((sample_rate_hz == 44100 || sample_rate_hz == 48000) &&
+      quality_mode >= A2DP_LHDC_QUALITY_HIGH1 && quality_mode != A2DP_LHDC_QUALITY_ABR) {
+    quality_mode = A2DP_LHDC_QUALITY_HIGH;
+  }
+
+  // 2. If sample rate >= 96kHz, fixed bitrate must be at least 256kbps (LOW3).
+  if ((sample_rate_hz == 96000 || sample_rate_hz == 192000) &&
+      quality_mode < A2DP_LHDC_QUALITY_LOW3 && quality_mode != A2DP_LHDC_QUALITY_ABR) {
+    quality_mode = A2DP_LHDC_QUALITY_LOW3;
+  }
+
+  switch (quality_mode) {
+    case A2DP_LHDC_QUALITY_HIGH1:
+      return {1000000, 1000000};
+    case A2DP_LHDC_QUALITY_HIGH:
+      return {900000, 900000};
+    case A2DP_LHDC_QUALITY_MID:
+      return {500000, 500000};
+    case A2DP_LHDC_QUALITY_LOW:
+      return {400000, 400000};
+    case A2DP_LHDC_QUALITY_LOW4:
+      return {320000, 320000};
+    case A2DP_LHDC_QUALITY_LOW3:
+      return {256000, 256000};
+    case A2DP_LHDC_QUALITY_LOW2:
+      return {192000, 192000};
+    case A2DP_LHDC_QUALITY_LOW1:
+      return {160000, 160000};
+    case A2DP_LHDC_QUALITY_LOW0:
+      return {64000, 64000};
+    case A2DP_LHDC_QUALITY_ABR:
+    default:
+      return {64000, 1000000};
+  }
+}
