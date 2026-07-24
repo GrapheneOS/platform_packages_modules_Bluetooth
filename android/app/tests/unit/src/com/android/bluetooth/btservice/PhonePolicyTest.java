@@ -999,6 +999,7 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
      */
     @Test
     public void testAutoConnectHfpOnly() {
+        doReturn(Set.of(mDevice1)).when(mAdapterService).getBondedDevices();
         mStorage.onDeviceConnected(mDevice1, BluetoothProfile.HEADSET);
         doReturn(CONNECTION_POLICY_ALLOWED).when(mHeadsetService).getConnectionPolicy(eq(mDevice1));
 
@@ -1010,7 +1011,8 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
 
     @Test
     public void autoConnect_whenMultiHfp_startConnection() {
-        List<BluetoothDevice> devices = List.of(mDevice1, mDevice2, mDevice3);
+        Set<BluetoothDevice> devices = Set.of(mDevice1, mDevice2, mDevice3);
+        doReturn(devices).when(mAdapterService).getBondedDevices();
         for (BluetoothDevice device : devices) {
             mStorage.onDeviceConnected(device, BluetoothProfile.HEADSET);
             doReturn(CONNECTION_POLICY_ALLOWED)
@@ -1029,6 +1031,7 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
     @Test
     @EnableFlags(Flags.FLAG_LEAUDIO_CHANGE_AUTOCONNECT_POLICY)
     public void testAutoConnectLeAudioOnly() {
+        doReturn(Set.of(mDevice1)).when(mAdapterService).getBondedDevices();
         mStorage.onDeviceConnected(mDevice1, BluetoothProfile.LE_AUDIO);
         doReturn(CONNECTION_POLICY_ALLOWED).when(mLeAudioService).getConnectionPolicy(eq(mDevice1));
 
@@ -1041,7 +1044,8 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
     @Test
     @EnableFlags(Flags.FLAG_LEAUDIO_CHANGE_AUTOCONNECT_POLICY)
     public void autoConnect_whenMultiLeAudio_startConnection() {
-        List<BluetoothDevice> devices = List.of(mDevice1, mDevice2, mDevice3);
+        Set<BluetoothDevice> devices = Set.of(mDevice1, mDevice2, mDevice3);
+        doReturn(devices).when(mAdapterService).getBondedDevices();
         for (BluetoothDevice device : devices) {
             mStorage.onDeviceConnected(device, BluetoothProfile.LE_AUDIO);
             doReturn(CONNECTION_POLICY_ALLOWED)
@@ -1059,13 +1063,8 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
 
     @Test
     public void autoConnect_whenMultiHfpAndDisconnection_startConnection() {
-        BluetoothDevice deviceToDisconnect = mDevice1;
-        mStorage.onDeviceConnected(deviceToDisconnect, BluetoothProfile.HEADSET);
-        doReturn(CONNECTION_POLICY_ALLOWED)
-                .when(mHeadsetService)
-                .getConnectionPolicy(eq(deviceToDisconnect));
-
-        List<BluetoothDevice> devices = List.of(mDevice2, mDevice3, mDevice4);
+        Set<BluetoothDevice> devices = Set.of(mDevice1, mDevice2, mDevice3, mDevice4);
+        doReturn(devices).when(mAdapterService).getBondedDevices();
         for (BluetoothDevice device : devices) {
             mStorage.onDeviceConnected(device, BluetoothProfile.HEADSET);
             doReturn(CONNECTION_POLICY_ALLOWED)
@@ -1073,16 +1072,19 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
                     .getConnectionPolicy(eq(device));
         }
 
-        mStorage.onDeviceDisconnected(deviceToDisconnect, BluetoothProfile.HEADSET);
+        mStorage.onDeviceDisconnected(mDevice1, BluetoothProfile.HEADSET);
 
         mPhonePolicy.autoConnect();
 
         // Check that we got a request to connect over HFP for each device
         for (BluetoothDevice device : devices) {
+            if (device.equals(mDevice1)) {
+                continue; // This device was disconnected before the auto-connection
+            }
             verify(mHeadsetService).connect(eq(device));
         }
         // Except for the device that was manually disconnected
-        verify(mHeadsetService, never()).connect(eq(deviceToDisconnect));
+        verify(mHeadsetService, never()).connect(eq(mDevice1));
     }
 
     /**

@@ -28,6 +28,7 @@ import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED
 import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN
 import android.bluetooth.BluetoothSinkAudioPolicy
+import android.bluetooth.State
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.platform.test.annotations.EnableFlags
@@ -44,6 +45,7 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Rule
@@ -570,17 +572,25 @@ class BluetoothStorageManagerTest(flags: FlagsWrapper) : BaseRealStorageManagerT
             storage.setCustomMetadata(device2, key, value)
 
             emulateBluetoothRestart()
+            doReturn(State.ON).whenever(adapterService).state
 
             // Emulate the device are unbonded (without triggering the bond state callback)
             // This can happens in two scenario:
             // 1. If the database on disk already contains unbonded devices from a previous version
             // 2. If the global database of bonded devices is manually updated
             doReturn(emptySet<BluetoothDevice>()).whenever(adapterService).bondedDevices
-            assertThat(storage.getCustomMetadata(device1, key)).isEqualTo(value)
-            assertThat(storage.getCustomMetadata(device2, key)).isEqualTo(value)
 
-            // Side effect: the first database edit will remove all unbonded devices from storage
-            storage.setCustomMetadata(getTestDevice(4), key, value)
+            // Side effect: the first database edit (on a bonded device) will remove all unbonded
+            // devices from storage
+            val device4 = getTestDevice(4)
+            doReturn(setOf(device4)).whenever(adapterService).bondedDevices
+            storage.setCustomMetadata(device4, key, value)
+
+            // Allow background cleanup to run
+            runCurrent()
+
+            // Mock them as bonded again to verify they were removed from disk (forcing disk read)
+            doReturn(setOf(device1, device2, device4)).whenever(adapterService).bondedDevices
             assertThat(storage.getCustomMetadata(device1, key)).isNull()
             assertThat(storage.getCustomMetadata(device2, key)).isNull()
         }
