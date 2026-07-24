@@ -32,6 +32,23 @@
 #include "bta/include/bta_av_api.h"
 #include "include/hardware/bt_av.h"
 
+enum class A2dpTransitionStatus : bool {
+  /**
+   * Indicates that a requested transition was aborted due to state machine conflicts
+   * (e.g., an ongoing start request). The Native state remains unaltered, meaning
+   * the requested operation was completely rejected and dropped.
+   */
+  kFailure = false,
+
+  /**
+   * Indicates that the Native state machine has structurally committed to a transition,
+   * such as an active device switch or a codec reconfiguration. Even if subsequent
+   * operations (like starting an audio stream) fail, the core routing or
+   * configuration state has been explicitly updated.
+   */
+  kSuccess = true,
+};
+
 /** Callback for connection state change.
  *  state will have one of the values from btav_connection_state_t
  */

@@ -121,8 +121,8 @@ static bool do_in_worker_thread(base::OnceClosure closure) {
 
 static void btif_a2dp_sink_init_delayed(bool offload_enabled);
 static void btif_a2dp_sink_startup_delayed();
-static void btif_a2dp_sink_start_session_delayed(const RawAddress& peer_address,
-                                                 std::promise<void> peer_ready_promise);
+static void btif_a2dp_sink_start_session_delayed(
+        const RawAddress& peer_address, std::promise<A2dpTransitionStatus> peer_ready_promise);
 static void btif_a2dp_sink_cleanup_delayed();
 static void btif_a2dp_sink_audio_handle_stop_decoding();
 static void btif_decode_alarm_cb(void* context);
@@ -308,7 +308,7 @@ static bool btif_a2dp_sink_initialize_a2dp_control_block(const RawAddress& peer_
 }
 
 bool btif_a2dp_sink_start_session(const RawAddress& peer_address,
-                                  std::promise<void> peer_ready_promise) {
+                                  std::promise<A2dpTransitionStatus> peer_ready_promise) {
   log::info("peer_address={}", peer_address);
   if (do_in_worker_thread(base::BindOnce(btif_a2dp_sink_start_session_delayed, peer_address,
                                          std::move(peer_ready_promise)))) {
@@ -320,23 +320,23 @@ bool btif_a2dp_sink_start_session(const RawAddress& peer_address,
   }
 }
 
-static void btif_a2dp_sink_start_session_delayed(const RawAddress& peer_address,
-                                                 std::promise<void> peer_ready_promise) {
+static void btif_a2dp_sink_start_session_delayed(
+        const RawAddress& peer_address, std::promise<A2dpTransitionStatus> peer_ready_promise) {
   log::info("");
   btif_a2dp_sink_initialize_a2dp_control_block(peer_address);
-  peer_ready_promise.set_value();
+  peer_ready_promise.set_value(A2dpTransitionStatus::kSuccess);
 }
 
 bool btif_a2dp_sink_restart_session(const RawAddress& old_peer_address,
                                     const RawAddress& new_peer_address,
-                                    std::promise<void> peer_ready_promise) {
+                                    std::promise<A2dpTransitionStatus> peer_ready_promise) {
   log::info("old_peer_address={} new_peer_address={}", old_peer_address, new_peer_address);
 
   log::assert_that(!new_peer_address.IsEmpty(), "assert failed: !new_peer_address.IsEmpty()");
 
   if (!bta_av_co_set_active_sink_peer(new_peer_address)) {
     log::error("Cannot stream audio: cannot set active peer to {}", new_peer_address);
-    peer_ready_promise.set_value();
+    peer_ready_promise.set_value(A2dpTransitionStatus::kSuccess);
     return false;
   }
 
