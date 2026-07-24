@@ -24,9 +24,11 @@ from pandora.host_grpc import Host
 from pandora.host_pb2 import RANDOM, Connection
 from pandora.le_audio_grpc import LeAudio
 from pandora.le_audio_pb2 import (
+    AUDIO_SOURCE_VOICE_COMMUNICATION,
     AUDIO_USAGE_MEDIA,
     AUDIO_USAGE_NOTIFICATION_RINGTONE,
     AUDIO_USAGE_VOICE_COMMUNICATION,
+    GROUP_STREAM_STATUS_STREAMING,
     AudioUsage,
     LeAudioPlaybackAudioRequest,
 )
@@ -62,6 +64,7 @@ class TMAPProxy(ProfileProxy):
                                           PairingEvent] = self.security.OnPairing()
         self.connection: Connection | None = None
         self.modem: Modem = modem
+        self.capture_stream: Stream[LeAudioCaptureAudioResponse] = None
 
         def convert_frame(data: bytes) -> LeAudioPlaybackAudioRequest:
             return LeAudioPlaybackAudioRequest(data=data)
@@ -141,18 +144,31 @@ class TMAPProxy(ProfileProxy):
         def start_playback() -> None:
             self.audio.start()
 
+        def start_capture() -> None:
+            self.capture_stream = self.le_audio.LeAudioCaptureAudio(connection=self.connection)
+
+        capture_thread = threading.Thread(target=start_capture, daemon=True)
         playback_thread = threading.Thread(target=start_playback, daemon=True)
         assert self.connection is not None
         self.le_audio.Open(connection=self.connection)
-        self.le_audio.LeAudioStart(
-            connection=self.connection,
-            audioUsage=cast(
-                AudioUsage,
-                AUDIO_USAGE_VOICE_COMMUNICATION | AUDIO_USAGE_NOTIFICATION_RINGTONE,
-            ),
-        )
+        self.le_audio.LeAudioStart(connection=self.connection,
+                                   audioUsage=cast(
+                                       AudioUsage,
+                                       AUDIO_USAGE_VOICE_COMMUNICATION |
+                                       AUDIO_USAGE_NOTIFICATION_RINGTONE,
+                                   ),
+                                   metadataTag="VX_AOSP_bidirectional")
         playback_thread.start()
         playback_thread.join()
+        self.log("Waiting for the group to enter the streaming state.")
+        self.le_audio.LeAudioWaitGroupStreamStatusChanged(
+            connection=self.connection, groupStreamStatus=GROUP_STREAM_STATUS_STREAMING)
+        self.log("The group is in the streaming state.")
+        self.le_audio.LeAudioPrepareRecorder(connection=self.connection,
+                                             audioSource=AUDIO_SOURCE_VOICE_COMMUNICATION)
+        capture_thread.start()
+        capture_thread.join()
+
         return "OK"
 
     @assert_description
