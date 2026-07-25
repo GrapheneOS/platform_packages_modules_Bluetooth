@@ -302,7 +302,6 @@ public final class BluetoothHidHost implements BluetoothProfile {
     }
 
     /** {@inheritDoc} */
-    @Hide
     @Override
     @RequiresBluetoothConnectPermission
     @RequiresPermission(BLUETOOTH_CONNECT)

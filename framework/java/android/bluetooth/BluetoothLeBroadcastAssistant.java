@@ -506,7 +506,6 @@ public final class BluetoothLeBroadcastAssistant implements BluetoothProfile, Au
         mCloseGuard.open("close");
     }
 
-    @Hide
     @SuppressWarnings("Finalize") // TODO(b/314811467)
     protected void finalize() {
         if (mCloseGuard != null) {
@@ -515,7 +514,6 @@ public final class BluetoothLeBroadcastAssistant implements BluetoothProfile, Au
         close();
     }
 
-    @Hide
     @Override
     public void close() {
         mAdapter.closeProfileProxy(this);

@@ -50,9 +50,6 @@ void btm_sec_save_le_key(const RawAddress& bd_addr, tBTM_LE_KEY_TYPE key_type,
 void btm_ble_update_sec_key_size(const RawAddress& bd_addr, uint8_t enc_key_size);
 uint8_t btm_ble_read_sec_key_size(const RawAddress& bd_addr);
 
-tBTM_STATUS btm_ble_start_sec_check(const RawAddress& bd_addr, uint16_t psm, bool outgoing,
-                                    tBTM_SEC_CALLBACK* p_callback, void* p_ref_data);
-
 // Added for API consistency
 void btm_ble_load_local_keys(uint8_t key_type, tBTM_BLE_LOCAL_KEYS* p_key);
 void btm_sec_add_ble_device(const RawAddress& bd_addr, tBT_DEVICE_TYPE dev_type,

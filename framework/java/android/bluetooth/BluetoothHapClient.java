@@ -440,7 +440,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
         mCloseGuard.open("close");
     }
 
-    @Hide
     @SuppressWarnings("Finalize") // TODO(b/314811467)
     protected void finalize() {
         if (mCloseGuard != null) {
@@ -449,7 +448,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
         close();
     }
 
-    @Hide
     @Override
     public void close() {
         Log.v(TAG, "close()");

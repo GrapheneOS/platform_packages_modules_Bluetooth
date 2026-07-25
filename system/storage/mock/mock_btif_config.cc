@@ -58,7 +58,6 @@ struct btif_config_set_bin btif_config_set_bin;
 struct btif_config_get_paired_devices btif_config_get_paired_devices;
 struct btif_config_remove btif_config_remove;
 struct btif_config_remove_device btif_config_remove_device;
-struct btif_config_clear btif_config_clear;
 
 }  // namespace btif_config
 }  // namespace mock
@@ -115,7 +114,6 @@ void btif_config_remove_device(const std::string& section) {
   test::mock::btif_config::btif_config_remove_device(section);
 }
 void btif_config_remove_device_with_key(const std::string& /*key*/) {}
-bool btif_config_clear(void) { return test::mock::btif_config::btif_config_clear(); }
 
 void btif_config_init(bluetooth::os::Handler* /*handler*/) {}
 void btif_config_clean_up() {}

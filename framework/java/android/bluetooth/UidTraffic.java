@@ -105,7 +105,6 @@ public final class UidTraffic implements Cloneable, Parcelable {
         return 0;
     }
 
-    @Hide
     @Override
     @RequiresNoPermission
     public UidTraffic clone() {

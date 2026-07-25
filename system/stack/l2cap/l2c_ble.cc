@@ -1437,7 +1437,7 @@ tL2CAP_LE_RESULT_CODE l2ble_sec_access_req(const RawAddress& bd_addr, uint16_t p
   p_buf->p_callback = p_callback;
   p_buf->p_ref_data = p_ref_data;
   fixed_queue_enqueue(p_lcb->le_sec_pending_q, p_buf);
-  tBTM_STATUS result = get_security_client_interface().BTM_BleStartSecCheck(
+  tBTM_STATUS result = get_security_client_interface().BTM_LeL2capAccessReq(
           bd_addr, psm, is_originator, &l2cble_sec_comp, p_ref_data);
 
   switch (result) {

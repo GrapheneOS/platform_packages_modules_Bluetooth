@@ -66,6 +66,12 @@ static void wipe_secrets_and_remove(BtmDevice* p_device) {
   }
 
   if (p_device != nullptr) {
+    if (p_device == BtmSecurity::Get().p_collided_dev_) {
+      BtmSecurity::Get().p_collided_dev_ = nullptr;
+      if (alarm_is_scheduled(BtmSecurity::Get().sec_collision_timer_)) {
+        alarm_cancel(BtmSecurity::Get().sec_collision_timer_);
+      }
+    }
     *p_device = {};
   }
 }

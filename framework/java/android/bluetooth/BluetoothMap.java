@@ -299,7 +299,6 @@ public final class BluetoothMap implements BluetoothProfile, AutoCloseable {
      *
      * @return list of matching devices
      */
-    @Hide
     @RequiresBluetoothConnectPermission
     @RequiresPermission(BLUETOOTH_CONNECT)
     public List<BluetoothDevice> getDevicesMatchingConnectionStates(int[] states) {
@@ -386,7 +385,6 @@ public final class BluetoothMap implements BluetoothProfile, AutoCloseable {
      *
      * @return device connection state
      */
-    @Hide
     @RequiresBluetoothConnectPermission
     @RequiresPermission(BLUETOOTH_CONNECT)
     public int getConnectionState(BluetoothDevice device) {

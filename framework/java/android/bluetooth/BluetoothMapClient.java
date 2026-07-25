@@ -199,7 +199,6 @@ public final class BluetoothMapClient implements BluetoothProfile, AutoCloseable
         mCloseGuard.open("close");
     }
 
-    @Hide
     @Override
     @SuppressWarnings("Finalize") // TODO(b/314811467)
     protected void finalize() {
@@ -214,7 +213,6 @@ public final class BluetoothMapClient implements BluetoothProfile, AutoCloseable
      * return default error results once close() has been called. Multiple invocations of close()
      * are ok.
      */
-    @Hide
     @Override
     public void close() {
         mAdapter.closeProfileProxy(this);

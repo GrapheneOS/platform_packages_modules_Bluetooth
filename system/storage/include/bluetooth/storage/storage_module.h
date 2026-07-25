@@ -33,8 +33,6 @@ namespace bluetooth::storage {
 
 class StorageModule {
 public:
-  static const std::string kInfoSection;
-  static const std::string kFileSourceProperty;
   static const std::string kAdapterSection;
 
   StorageModule() = default;

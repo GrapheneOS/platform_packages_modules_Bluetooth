@@ -130,12 +130,12 @@ typedef struct {
   uint8_t rasm_pdu;     /* the PDU ID for re-assembly */
 } tAVRC_RASM_CB;
 
-/* AVRC internal connection control block */
-typedef struct {
-  fixed_queue_t* cmd_q; /* Command queue for serializing vendor specific commands */
-  uint8_t flags;        /* See AVRC_CB_FLAGS_* definitions */
-  alarm_t* tle;         /* Command timeout timer */
-} tAVRC_CONN_INT_CB;
+// AVRC internal connection control block
+struct tAVRC_CONN_INT_CB {
+  fixed_queue_t* vendor_cmd_q;  // Command queue for serializing vendor specific commands
+  uint8_t flags;                // See AVRC_CB_FLAGS_* definitions
+  alarm_t* tle;                 // Command timeout timer
+};
 
 typedef struct {
   tAVRC_CONN_CB ccb[AVCT_NUM_CONN];         /* Connection control block from AVRC_Open API */
@@ -157,7 +157,6 @@ bool avrc_is_valid_player_attrib_value(uint8_t attrib, uint8_t value);
 BT_HDR* avrc_alloc_ctrl_pkt(uint8_t pdu);
 tAVRC_STS avrc_pars_pass_thru(tAVRC_MSG_PASS* p_msg, uint16_t* p_vendor_unique_id);
 tAVRC_OP avrc_opcode_from_pdu(uint8_t pdu);
-void avrc_flush_cmd_q(uint8_t handle);
 void avrc_send_next_vendor_cmd(uint8_t handle);
 
 #endif /* AVRC_INT_H */

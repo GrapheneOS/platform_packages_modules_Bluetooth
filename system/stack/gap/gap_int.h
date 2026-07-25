@@ -16,5 +16,10 @@
 
 #pragma once
 
+#include <hardware/bluetooth.h>
+
+#include <cstdint>
+
 /// GAP ATT database initialization.
 void gap_attr_db_init(void);
+LeAppearance gap_get_local_appearance(void);

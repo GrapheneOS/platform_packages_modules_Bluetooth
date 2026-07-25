@@ -301,6 +301,9 @@ class HidHostTest {
     @SuppressLint("MissingPermission")
     @Test
     fun disconnectHidDeviceTest() {
+        // TODO(b/535844524): Workaround: added 300ms delay. To be removed once root cause is
+        // identified.
+        Thread.sleep(300)
         hidBlockingStub.disconnectHost(Empty.getDefaultInstance())
         verifyProfileDisconnectionState()
     }

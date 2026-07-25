@@ -114,7 +114,6 @@ public final class BluetoothSap implements BluetoothProfile, AutoCloseable {
         mCloseGuard.open("close");
     }
 
-    @Hide
     @SuppressWarnings("Finalize") // TODO(b/314811467)
     protected void finalize() {
         if (mCloseGuard != null) {
@@ -128,7 +127,6 @@ public final class BluetoothSap implements BluetoothProfile, AutoCloseable {
      * return default error results once close() has been called. Multiple invocations of close()
      * are ok.
      */
-    @Hide
     @Override
     public synchronized void close() {
         mAdapter.closeProfileProxy(this);
@@ -272,7 +270,6 @@ public final class BluetoothSap implements BluetoothProfile, AutoCloseable {
      *
      * @return list of connected devices
      */
-    @Hide
     @RequiresBluetoothConnectPermission
     @RequiresPermission(BLUETOOTH_CONNECT)
     public List<BluetoothDevice> getConnectedDevices() {
@@ -297,7 +294,6 @@ public final class BluetoothSap implements BluetoothProfile, AutoCloseable {
      *
      * @return list of matching devices
      */
-    @Hide
     @RequiresBluetoothConnectPermission
     @RequiresPermission(BLUETOOTH_CONNECT)
     public List<BluetoothDevice> getDevicesMatchingConnectionStates(int[] states) {
@@ -384,7 +380,6 @@ public final class BluetoothSap implements BluetoothProfile, AutoCloseable {
      *
      * @return device connection state
      */
-    @Hide
     @RequiresBluetoothConnectPermission
     @RequiresPermission(BLUETOOTH_CONNECT)
     public int getConnectionState(BluetoothDevice device) {

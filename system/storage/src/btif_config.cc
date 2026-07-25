@@ -41,11 +41,6 @@
 
 #define TEMPORARY_SECTION_CAPACITY 10000
 
-#define INFO_SECTION "Info"
-#define FILE_SOURCE "FileSource"
-#define TIME_STRING_LENGTH sizeof("YYYY-MM-DD HH:MM:SS")
-#define DISABLED "disabled"
-
 using bluetooth::common::AddressObfuscator;
 using namespace bluetooth;
 
@@ -132,8 +127,6 @@ static void init_metric_id_allocator() {
   }
 }
 
-static std::recursive_mutex config_lock;  // protects operations on |config|.
-
 // Module lifecycle functions
 
 namespace bluetooth::storage {
@@ -152,7 +145,6 @@ void btif_config_init(bluetooth::os::Handler* handler) {
 }
 
 void btif_config_clean_up() {
-  std::unique_lock<std::recursive_mutex> lock(config_lock);
   bluetooth::metrics::CloseMetricIdAllocator();
 
   delete bluetooth::storage::g_storage;

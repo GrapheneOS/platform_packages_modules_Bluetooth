@@ -21,6 +21,7 @@
 
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/bt_transport.h>
+#include <hardware/bluetooth.h>
 
 #include <cstdint>
 
@@ -95,7 +96,7 @@ typedef struct {
 typedef union {
   tGAP_BLE_PREF_PARAM conn_param;
   RawAddress reconn_bda;
-  uint16_t icon;
+  LeAppearance appearance;
   uint8_t* p_dev_name;
   uint8_t addr_resolution;
 } tGAP_BLE_ATTR_VALUE;

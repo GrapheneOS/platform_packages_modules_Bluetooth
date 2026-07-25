@@ -49,23 +49,19 @@ const int kConfigFileComparePass = 1;
 const std::string kConfigFilePrefix = "bt_config-origin";
 const std::string kConfigFileHash = "hash";
 
-const std::string StorageModule::kInfoSection = BTIF_STORAGE_SECTION_INFO;
 const std::string StorageModule::kAdapterSection = BTIF_STORAGE_SECTION_ADAPTER;
 
 StorageModuleImpl::StorageModuleImpl(os::Handler* handler)
     : StorageModuleImpl(handler, os::ParameterProvider::ConfigFilePath(), kDefaultConfigSaveDelay,
-                        kDefaultTempDeviceCapacity, false, false) {}
+                        kDefaultTempDeviceCapacity) {}
 
 StorageModuleImpl::StorageModuleImpl(os::Handler* handler, std::string config_file_path,
                                      std::chrono::milliseconds config_save_delay,
-                                     size_t temp_devices_capacity, bool is_restricted_mode,
-                                     bool is_single_user_mode)
+                                     size_t temp_devices_capacity)
     : handler_(handler),
       config_file_path_(std::move(config_file_path)),
       config_save_delay_(config_save_delay),
       temp_devices_capacity_(temp_devices_capacity),
-      is_restricted_mode_(is_restricted_mode),
-      is_single_user_mode_(is_single_user_mode),
       config_save_alarm_(&handler->thread()),
       cache_(temp_devices_capacity, Device::kLinkKeyProperties) {
   log::assert_that(config_save_delay > kMinConfigSaveDelay,

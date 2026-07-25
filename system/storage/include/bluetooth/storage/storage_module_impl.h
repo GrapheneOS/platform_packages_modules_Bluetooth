@@ -43,11 +43,8 @@ public:
   // called
   // - temp_devices_capacity is the number of temporary, typically unpaired devices to hold in a
   // memory based LRU
-  // - is_restricted_mode and is_single_user_mode are flags from upper layer
-  /* For tests only */
   StorageModuleImpl(os::Handler* handler, std::string config_file_path,
-                    std::chrono::milliseconds config_save_delay, size_t temp_devices_capacity,
-                    bool is_restricted_mode, bool is_single_user_mode);
+                    std::chrono::milliseconds config_save_delay, size_t temp_devices_capacity);
 
   ~StorageModuleImpl() override;
 
@@ -154,11 +151,8 @@ private:
   mutable std::recursive_mutex mutex_;
   os::Handler* handler_;
   std::string config_file_path_;
-  std::string config_backup_path_;
   std::chrono::milliseconds config_save_delay_;
   size_t temp_devices_capacity_;
-  bool is_restricted_mode_;
-  bool is_single_user_mode_;
 
   os::Alarm config_save_alarm_;
   mutable ConfigCache cache_;

@@ -343,7 +343,7 @@ public:
                                       const Octet16& stk) const = 0;
   virtual tBTM_STATUS BTM_BleStartEncrypt(const RawAddress& bda, bool use_stk,
                                           Octet16* p_stk) const = 0;
-  virtual tBTM_STATUS BTM_BleStartSecCheck(const RawAddress& bd_addr, uint16_t psm, bool outgoing,
+  virtual tBTM_STATUS BTM_LeL2capAccessReq(const RawAddress& bd_addr, uint16_t psm, bool outgoing,
                                            tBTM_SEC_CALLBACK* p_callback,
                                            void* p_ref_data) const = 0;
   virtual bool BTM_GetLocalDiv(const RawAddress& bd_addr, uint16_t* p_div) const = 0;

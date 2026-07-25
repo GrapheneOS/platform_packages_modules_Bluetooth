@@ -206,14 +206,6 @@ struct btif_config_remove_device {
   void operator()(const std::string& /* section */) { return; }
 };
 extern struct btif_config_remove_device btif_config_remove_device;
-// Name: btif_config_clear
-// Params: void
-// Returns: bool
-struct btif_config_clear {
-  std::function<bool(void)> body{[](void) { return false; }};
-  bool operator()(void) { return body(); }
-};
-extern struct btif_config_clear btif_config_clear;
 
 }  // namespace btif_config
 }  // namespace mock

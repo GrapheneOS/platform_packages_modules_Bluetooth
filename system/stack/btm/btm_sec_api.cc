@@ -237,9 +237,10 @@ public:
                                   Octet16* p_stk) const override {
     return btm_ble_start_encrypt(bda, use_stk, p_stk);
   }
-  tBTM_STATUS BTM_BleStartSecCheck(const RawAddress& bd_addr, uint16_t psm, bool outgoing,
+  tBTM_STATUS BTM_LeL2capAccessReq(const RawAddress& bd_addr, uint16_t psm, bool outgoing,
                                    tBTM_SEC_CALLBACK* p_callback, void* p_ref_data) const override {
-    return btm_ble_start_sec_check(bd_addr, psm, outgoing, p_callback, p_ref_data);
+    return BtmServiceAccess::Get().L2capAccessReq(bd_addr, psm, outgoing, BT_TRANSPORT_LE,
+                                                  p_callback, p_ref_data);
   }
   bool BTM_GetLocalDiv(const RawAddress& bd_addr, uint16_t* p_div) const override {
     return btm_get_local_div(bd_addr, p_div);

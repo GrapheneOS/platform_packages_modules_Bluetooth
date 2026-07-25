@@ -26,6 +26,7 @@
 
 #include "hci/hci_layer_mock.h"
 #include "internal_include/bt_target.h"
+#include "osi/mock/mock_osi_alarm.h"
 #include "stack/btm/btm_ble_sec.h"
 #include "stack/btm/btm_dev.h"
 #include "stack/btm/btm_device_record.h"
@@ -41,6 +42,7 @@
 #include "stack/mock/mock_stack_l2cap_interface.h"
 #include "stack/test/btm/btm_test_fixtures.h"
 #include "test/mock/mock_main_shim_entry.h"
+
 
 using namespace bluetooth;
 
@@ -273,7 +275,33 @@ TEST_F(StackBtmSecWithInitFreeTest, wipe_secrets_and_remove) {
   p_device->hci_handle = classic_handle;
   p_device->ble_hci_handle = ble_handle;
 
+  // Case 1: device is not the collided device
+  BtmSecurity::Get().p_collided_dev_ = nullptr;
   wipe_secrets_and_remove(p_device);
+  EXPECT_EQ(nullptr, BtmSecurity::Get().p_collided_dev_);
+
+  // Re-allocate device since wipe_secrets_and_remove cleared/removed it
+  p_device = btm_sec_allocate_dev_rec(bd_addr);
+  ASSERT_NE(nullptr, p_device);
+
+  // Case 2: device is the collided device and collision timer is active
+  BtmSecurity::Get().p_collided_dev_ = p_device;
+  bool alarm_cancelled = false;
+  test::mock::osi_alarm::alarm_cancel.body = [&alarm_cancelled](alarm_t* alarm) {
+    if (alarm == BtmSecurity::Get().sec_collision_timer_) {
+      alarm_cancelled = true;
+    }
+  };
+  test::mock::osi_alarm::alarm_is_scheduled.return_value = true;
+
+  wipe_secrets_and_remove(p_device);
+
+  EXPECT_EQ(nullptr, BtmSecurity::Get().p_collided_dev_);
+  EXPECT_TRUE(alarm_cancelled);
+
+  // Clean up mocks
+  test::mock::osi_alarm::alarm_cancel.body = [](alarm_t*) {};
+  test::mock::osi_alarm::alarm_is_scheduled.return_value = false;
 }
 
 TEST_F(StackBtmSecWithInitFreeTest, btm_sec_rmt_name_request_complete) {

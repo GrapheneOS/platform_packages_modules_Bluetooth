@@ -17,7 +17,9 @@
 package com.android.server.bluetooth;
 
 import static android.bluetooth.IBluetoothManager.ACTION_BLE_STATE_CHANGED;
+import static android.bluetooth.IBluetoothManager.ACTION_LOCAL_NAME_CHANGED;
 import static android.bluetooth.IBluetoothManager.ACTION_STATE_CHANGED;
+import static android.bluetooth.IBluetoothManager.EXTRA_LOCAL_NAME;
 import static android.bluetooth.IBluetoothManager.EXTRA_PREVIOUS_STATE;
 import static android.bluetooth.IBluetoothManager.EXTRA_STATE;
 
@@ -196,13 +198,6 @@ public class BluetoothManagerServiceTest {
         BluetoothAdapterState.disableCacheForTesting = true;
         IpcDataCache.setCacheTestMode(true);
         testCache.disableForCurrentProcess();
-        // Mock these functions so security errors won't throw
-        doReturn("name")
-                .when(mBluetoothServerProxy)
-                .settingsSecureGetString(any(), eq("bluetooth_name"));
-        doReturn("00:11:22:33:44:55")
-                .when(mBluetoothServerProxy)
-                .settingsSecureGetString(any(), eq("bluetooth_address"));
         doAnswer(
                         inv -> {
                             return mPersistedState;
@@ -806,6 +801,25 @@ public class BluetoothManagerServiceTest {
         mManagerService.factoryReset(0);
         ExtendedMockito.verify(() -> BluetoothProperties.snoop_log_mode(null));
         ExtendedMockito.verify(() -> BluetoothProperties.factory_reset(true));
+
+        endTest();
+    }
+
+    @Test
+    public void factoryReset_restoreNameAndAddress() throws Exception {
+        String defaultName = mManagerService.getName();
+        String newName = "foo";
+
+        mManagerService.setName(newName);
+
+        verifyIntentSent(hasAction(ACTION_LOCAL_NAME_CHANGED), hasExtra(EXTRA_LOCAL_NAME, newName));
+        assertThat(mManagerService.getName()).isEqualTo(newName);
+
+        mManagerService.factoryReset(0);
+
+        verifyIntentSent(
+                hasAction(ACTION_LOCAL_NAME_CHANGED), hasExtra(EXTRA_LOCAL_NAME, defaultName));
+        assertThat(mManagerService.getName()).isEqualTo(defaultName);
 
         endTest();
     }

@@ -191,7 +191,7 @@ static void ServerInit() {
 
   Uuid svc_uuid = Uuid::From16Bit(UUID_SERVCLASS_GAP_SERVER);
   Uuid name_uuid = Uuid::From16Bit(GATT_UUID_GAP_DEVICE_NAME);
-  Uuid icon_uuid = Uuid::From16Bit(GATT_UUID_GAP_ICON);
+  Uuid appearance_uuid = Uuid::From16Bit(GATT_UUID_GAP_APPEARANCE);
   Uuid addr_res_uuid = Uuid::From16Bit(GATT_UUID_GAP_CENTRAL_ADDR_RESOL);
 
   btgatt_db_element_t service[] = {{
@@ -202,7 +202,7 @@ static void ServerInit() {
                                     .type = BTGATT_DB_CHARACTERISTIC,
                                     .properties = GATT_CHAR_PROP_BIT_READ,
                                     .permissions = GATT_PERM_READ_IF_ENCRYPTED_OR_DISCOVERABLE},
-                                   {.uuid = icon_uuid,
+                                   {.uuid = appearance_uuid,
                                     .type = BTGATT_DB_CHARACTERISTIC,
                                     .properties = GATT_CHAR_PROP_BIT_READ,
                                     .permissions = GATT_PERM_READ},

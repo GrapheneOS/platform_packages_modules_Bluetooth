@@ -121,7 +121,6 @@ public final class BluetoothA2dpSink implements BluetoothProfile {
     public void finalize() {}
 
     /** {@inheritDoc} */
-    @Hide
     @Override
     @RequiresBluetoothConnectPermission
     @RequiresPermission(BLUETOOTH_CONNECT)
@@ -143,7 +142,6 @@ public final class BluetoothA2dpSink implements BluetoothProfile {
     }
 
     /** {@inheritDoc} */
-    @Hide
     @Override
     @RequiresBluetoothConnectPermission
     @RequiresPermission(BLUETOOTH_CONNECT)
@@ -166,7 +164,6 @@ public final class BluetoothA2dpSink implements BluetoothProfile {
     }
 
     /** {@inheritDoc} */
-    @Hide
     @Override
     @RequiresBluetoothConnectPermission
     @RequiresPermission(BLUETOOTH_CONNECT)
