@@ -84,11 +84,13 @@ void AVRC_UpdateCcb(RawAddress /* addr */, uint32_t /* company_id */) {
   inc_func_call_count(__func__);
 }
 
-AvctResult AVRC_PassCmd(uint8_t /* handle */, uint8_t /* label */, tAVRC_MSG_PASS* /* p_msg */) {
+AvctResult AVRC_PassThruCmd(uint8_t /* handle */, uint8_t /* label */,
+                            tAVRC_MSG_PASS_THRU* /* p_msg */) {
   inc_func_call_count(__func__);
   return AvctResult::kSuccess;
 }
-AvctResult AVRC_PassRsp(uint8_t /* handle */, uint8_t /* label */, tAVRC_MSG_PASS* /* p_msg */) {
+AvctResult AVRC_PassThruRsp(uint8_t /* handle */, uint8_t /* label */,
+                            tAVRC_MSG_PASS_THRU* /* p_msg */) {
   inc_func_call_count(__func__);
   return AvctResult::kSuccess;
 }

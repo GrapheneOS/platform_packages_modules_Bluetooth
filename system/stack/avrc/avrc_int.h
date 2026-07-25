@@ -55,8 +55,8 @@
 #define AVRC_SUB_PAGE_MASK 7
 #define AVRC_SUB_PAGE_SHIFT 4
 #define AVRC_SUB_EXT_CODE 7
-#define AVRC_PASS_OP_ID_MASK 0x7F
-#define AVRC_PASS_STATE_MASK 0x80
+#define AVRC_PASS_THRU_OP_ID_MASK 0x7F
+#define AVRC_PASS_THRU_STATE_MASK 0x80
 #define AVRC_CMD_OPRND_PAD 0xFF
 
 #define AVRC_CTYPE_MASK 0x0F
@@ -155,7 +155,7 @@ extern tAVRC_CB avrc_cb;
 bool avrc_is_valid_pdu_id(uint8_t pdu_id);
 bool avrc_is_valid_player_attrib_value(uint8_t attrib, uint8_t value);
 BT_HDR* avrc_alloc_ctrl_pkt(uint8_t pdu);
-tAVRC_STS avrc_pars_pass_thru(tAVRC_MSG_PASS* p_msg, uint16_t* p_vendor_unique_id);
+tAVRC_STS avrc_pars_pass_thru(tAVRC_MSG_PASS_THRU* p_msg, uint16_t* p_vendor_unique_id);
 tAVRC_OP avrc_opcode_from_pdu(uint8_t pdu);
 void avrc_send_next_vendor_cmd(uint8_t handle);
 

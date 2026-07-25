@@ -2673,42 +2673,42 @@ TEST_F(StackAvrcpTest, BldNextCmd) {
 TEST_F(StackAvrcpTest, PassCmd_NullMsg) {
   uint8_t handle = 0;
   uint8_t label = 0;
-  tAVRC_MSG_PASS* p_msg = NULL;
-  EXPECT_EQ(AvctResult::kBadParam, AVRC_PassCmd(handle, label, p_msg));
+  tAVRC_MSG_PASS_THRU* p_msg = nullptr;
+  EXPECT_EQ(AvctResult::kBadParam, AVRC_PassThruCmd(handle, label, p_msg));
 }
 
 TEST_F(StackAvrcpTest, PassCmd_BadHandle) {
   uint8_t handle = 0;
   uint8_t label = 0;
-  tAVRC_MSG_PASS msg = {
+  tAVRC_MSG_PASS_THRU msg = {
           .hdr = {.ctype = AVRC_CMD_CTRL, .opcode = AVRC_OP_PASS_THRU},
           .op_id = AVRC_ID_PLAY,
           .state = AVRC_STATE_PRESS,
-          .p_pass_data = NULL,
-          .pass_len = 0,
+          .len = 0,
+          .p_data = nullptr,
   };
-  EXPECT_EQ(AvctResult::kBadHandle, AVRC_PassCmd(handle, label, &msg));
+  EXPECT_EQ(AvctResult::kBadHandle, AVRC_PassThruCmd(handle, label, &msg));
 }
 
 TEST_F(StackAvrcpTest, PassRsp_NullMsg) {
   uint8_t handle = 0;
   uint8_t label = 0;
-  tAVRC_MSG_PASS* p_msg = NULL;
-  EXPECT_EQ(AvctResult::kBadParam, AVRC_PassRsp(handle, label, p_msg));
+  tAVRC_MSG_PASS_THRU* p_msg = nullptr;
+  EXPECT_EQ(AvctResult::kBadParam, AVRC_PassThruRsp(handle, label, p_msg));
 }
 
 TEST_F(StackAvrcpTest, PassRsp_BadHandle) {
   uint8_t handle = 0;
   uint8_t label = 0;
-  tAVRC_MSG_PASS msg = {
+  tAVRC_MSG_PASS_THRU msg = {
           .hdr = {.ctype = AVRC_RSP_ACCEPT, .opcode = AVRC_OP_PASS_THRU},
           .op_id = AVRC_ID_PLAY,
           .state = AVRC_STATE_PRESS,
-          .p_pass_data = NULL,
-          .pass_len = 0,
+          .len = 0,
+          .p_data = nullptr,
   };
   // This will fail because the handle is not open.
-  EXPECT_EQ(AvctResult::kBadHandle, AVRC_PassRsp(handle, label, &msg));
+  EXPECT_EQ(AvctResult::kBadHandle, AVRC_PassThruRsp(handle, label, &msg));
 }
 
 TEST_F(StackAvrcpTest, MsgReq_NullPacket) {
@@ -3130,13 +3130,13 @@ TEST_F(StackAvrcpTest, avrc_pars_pass_thru_vendor_group_valid) {
   uint8_t buf[255];
   uint8_t vendor_data[5] = {};
   tAVRC_MSG msg = {
-          .pass =
+          .pass_thru =
                   {
                           .hdr = {.ctype = AVRC_CMD_CTRL, .opcode = AVRC_OP_PASS_THRU},
                           .op_id = AVRC_ID_VENDOR,
                           .state = AVRC_STATE_PRESS,
-                          .p_pass_data = vendor_data,
-                          .pass_len = 5,
+                          .len = 5,
+                          .p_data = vendor_data,
                   },
   };
 

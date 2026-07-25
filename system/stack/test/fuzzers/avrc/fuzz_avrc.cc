@@ -164,8 +164,8 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   switch (data[1] % 3) {
     case 0:
       msg.hdr.opcode = AVRC_OP_PASS_THRU;
-      msg.pass.p_pass_data = (uint8_t*)&data[2];
-      msg.pass.pass_len = size - 2;
+      msg.pass_thru.p_data = (uint8_t*)&data[2];
+      msg.pass_thru.len = size - 2;
       break;
     case 1:
       msg.hdr.opcode = AVRC_OP_VENDOR;

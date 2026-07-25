@@ -947,22 +947,15 @@ static void avrc_msg_control_cback(uint8_t handle, uint8_t label, uint8_t cr, BT
         }
         p_data += AVRC_AVC_HDR_SIZE; /* skip the first 3 bytes: ctype, subunit*,
                                         opcode */
-        msg.pass.op_id = (AVRC_PASS_OP_ID_MASK & *p_data);
-        if (AVRC_PASS_STATE_MASK & *p_data) {
-          msg.pass.state = true;
-        } else {
-          msg.pass.state = false;
-        }
+        msg.pass_thru.op_id = (AVRC_PASS_THRU_OP_ID_MASK & *p_data);
+        msg.pass_thru.state =
+                (*p_data & AVRC_PASS_THRU_STATE_MASK) ? AVRC_STATE_RELEASE : AVRC_STATE_PRESS;
         p_data++;
-        msg.pass.pass_len = *p_data++;
-        if (msg.pass.pass_len != p_pkt->len - 5) {
-          msg.pass.pass_len = p_pkt->len - 5;
+        msg.pass_thru.len = *p_data++;
+        if (msg.pass_thru.len != p_pkt->len - 5) {
+          msg.pass_thru.len = p_pkt->len - 5;
         }
-        if (msg.pass.pass_len) {
-          msg.pass.p_pass_data = p_data;
-        } else {
-          msg.pass.p_pass_data = nullptr;
-        }
+        msg.pass_thru.p_data = msg.pass_thru.len ? p_data : nullptr;
         break;
 
       default:
@@ -1023,10 +1016,10 @@ static void avrc_msg_control_cback(uint8_t handle, uint8_t label, uint8_t cr, BT
  *                  nullptr if p_msg is nullptr.
  *
  *****************************************************************************/
-static BT_HDR* avrc_pass_msg(tAVRC_MSG_PASS* p_msg) {
+static BT_HDR* avrc_pass_thru_msg(tAVRC_MSG_PASS_THRU* p_msg) {
   log::assert_that(p_msg != nullptr, "assert failed: p_msg != nullptr");
-  log::assert_that(AVRC_CMD_BUF_SIZE > (AVRC_MIN_CMD_LEN + p_msg->pass_len),
-                   "assert failed: AVRC_CMD_BUF_SIZE > (AVRC_MIN_CMD_LEN + p_msg->pass_len)");
+  log::assert_that(AVRC_CMD_BUF_SIZE > (AVRC_MIN_CMD_LEN + p_msg->len),
+                   "assert failed: AVRC_CMD_BUF_SIZE > (AVRC_MIN_CMD_LEN + p_msg->len)");
 
   BT_HDR* p_cmd = avrc_allocate_packet(AVRC_CMD_BUF_SIZE, AVCT_MSG_OFFSET, 0, AVCT_DATA_CTRL);
 
@@ -1034,17 +1027,17 @@ static BT_HDR* avrc_pass_msg(tAVRC_MSG_PASS* p_msg) {
   *p_data++ = (p_msg->hdr.ctype & AVRC_CTYPE_MASK);
   *p_data++ = (AVRC_SUB_PANEL << AVRC_SUBTYPE_SHIFT); /* Panel subunit & id=0 */
   *p_data++ = AVRC_OP_PASS_THRU;
-  *p_data = (AVRC_PASS_OP_ID_MASK & p_msg->op_id);
+  *p_data = (AVRC_PASS_THRU_OP_ID_MASK & p_msg->op_id);
   if (p_msg->state) {
-    *p_data |= AVRC_PASS_STATE_MASK;
+    *p_data |= AVRC_PASS_THRU_STATE_MASK;
   }
   p_data++;
 
   if (p_msg->op_id == AVRC_ID_VENDOR) {
-    *p_data++ = p_msg->pass_len;
-    if (p_msg->pass_len && p_msg->p_pass_data) {
-      memcpy(p_data, p_msg->p_pass_data, p_msg->pass_len);
-      p_data += p_msg->pass_len;
+    *p_data++ = p_msg->len;
+    if (p_msg->len && p_msg->p_data) {
+      memcpy(p_data, p_msg->p_data, p_msg->len);
+      p_data += p_msg->len;
     }
   } else {
     /* set msg len to 0 for other op_id */
@@ -1400,12 +1393,12 @@ AvctResult AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_p
 }
 
 // See header for documentation.
-AvctResult AVRC_PassCmd(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg) {
+AvctResult AVRC_PassThruCmd(uint8_t handle, uint8_t label, tAVRC_MSG_PASS_THRU* p_msg) {
   if (!p_msg) {
     return AvctResult::kBadParam;
   }
   p_msg->hdr.ctype = AVRC_CMD_CTRL;
-  AvctResult status = AVCT_ControlMsgReq(handle, label, AVCT_CMD, avrc_pass_msg(p_msg));
+  AvctResult status = AVCT_ControlMsgReq(handle, label, AVCT_CMD, avrc_pass_thru_msg(p_msg));
   if (status == AvctResult::kSuccess) {
     /* Start command timer to wait for response */
     avrc_start_cmd_timer(handle, label, 0);
@@ -1414,8 +1407,8 @@ AvctResult AVRC_PassCmd(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg) {
 }
 
 // See header for documentation.
-AvctResult AVRC_PassRsp(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg) {
-  return p_msg ? AVCT_ControlMsgReq(handle, label, AVCT_RSP, avrc_pass_msg(p_msg))
+AvctResult AVRC_PassThruRsp(uint8_t handle, uint8_t label, tAVRC_MSG_PASS_THRU* p_msg) {
+  return p_msg ? AVCT_ControlMsgReq(handle, label, AVCT_RSP, avrc_pass_thru_msg(p_msg))
                : AvctResult::kBadParam;
 }
 

@@ -623,7 +623,7 @@ tAVRC_STS AVRC_ParsCommand(tAVRC_MSG* p_msg, tAVRC_COMMAND* p_result, uint8_t* p
         break;
 
       case AVRC_OP_PASS_THRU: /*  0x7C    panel subunit opcode */
-        status = avrc_pars_pass_thru(&p_msg->pass, &id);
+        status = avrc_pars_pass_thru(&p_msg->pass_thru, &id);
         if (status == AVRC_STS_NO_ERROR) {
           p_result->pdu = (uint8_t)id;
         }

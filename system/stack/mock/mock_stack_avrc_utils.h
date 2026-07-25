@@ -80,15 +80,15 @@ struct avrc_opcode_from_pdu {
 extern struct avrc_opcode_from_pdu avrc_opcode_from_pdu;
 
 // Name: avrc_pars_pass_thru
-// Params: tAVRC_MSG_PASS* p_msg, uint16_t* p_vendor_unique_id
+// Params: tAVRC_MSG_PASS_THRU* p_msg, uint16_t* p_vendor_unique_id
 // Return: tAVRC_STS
 struct avrc_pars_pass_thru {
   static tAVRC_STS return_value;
-  std::function<tAVRC_STS(tAVRC_MSG_PASS* p_msg, uint16_t* p_vendor_unique_id)> body{
-          [](tAVRC_MSG_PASS* /* p_msg */, uint16_t* /* p_vendor_unique_id */) {
+  std::function<tAVRC_STS(tAVRC_MSG_PASS_THRU* p_msg, uint16_t* p_vendor_unique_id)> body{
+          [](tAVRC_MSG_PASS_THRU* /* p_msg */, uint16_t* /* p_vendor_unique_id */) {
             return return_value;
           }};
-  tAVRC_STS operator()(tAVRC_MSG_PASS* p_msg, uint16_t* p_vendor_unique_id) {
+  tAVRC_STS operator()(tAVRC_MSG_PASS_THRU* p_msg, uint16_t* p_vendor_unique_id) {
     return body(p_msg, p_vendor_unique_id);
   }
 };

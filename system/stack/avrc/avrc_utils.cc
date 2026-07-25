@@ -172,14 +172,14 @@ bool AVRC_IsValidPlayerAttr(uint8_t attr) {
  *                  Otherwise, the error code defined by AVRCP 1.4
  *
  ******************************************************************************/
-tAVRC_STS avrc_pars_pass_thru(tAVRC_MSG_PASS* p_msg, uint16_t* p_vendor_unique_id) {
+tAVRC_STS avrc_pars_pass_thru(tAVRC_MSG_PASS_THRU* p_msg, uint16_t* p_vendor_unique_id) {
   uint8_t* p_data;
   uint32_t co_id;
   uint16_t id;
   tAVRC_STS status = AVRC_STS_BAD_CMD;
 
-  if (p_msg->op_id == AVRC_ID_VENDOR && p_msg->pass_len == AVRC_PASS_THRU_GROUP_LEN) {
-    p_data = p_msg->p_pass_data;
+  if (p_msg->op_id == AVRC_ID_VENDOR && p_msg->len == AVRC_PASS_THRU_GROUP_LEN) {
+    p_data = p_msg->p_data;
     AVRC_BE_STREAM_TO_CO_ID(co_id, p_data);
     if (co_id == AVRC_CO_METADATA) {
       BE_STREAM_TO_UINT16(id, p_data);

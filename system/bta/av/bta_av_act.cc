@@ -288,9 +288,9 @@ static void bta_av_rc_msg_control_cback(uint8_t handle, uint8_t label, tAVRC_OP 
   if (opcode == AVRC_OP_VENDOR && p_msg->vendor.p_vendor_data != nullptr) {
     p_data_src = p_msg->vendor.p_vendor_data;
     data_len = (uint16_t)p_msg->vendor.vendor_len;
-  } else if (opcode == AVRC_OP_PASS_THRU && p_msg->pass.p_pass_data != nullptr) {
-    p_data_src = p_msg->pass.p_pass_data;
-    data_len = (uint16_t)p_msg->pass.pass_len;
+  } else if (opcode == AVRC_OP_PASS_THRU && p_msg->pass_thru.p_data != nullptr) {
+    p_data_src = p_msg->pass_thru.p_data;
+    data_len = (uint16_t)p_msg->pass_thru.len;
   }
 
   tBTA_AV_RC_MSG* p_buf = (tBTA_AV_RC_MSG*)osi_malloc(sizeof(tBTA_AV_RC_MSG) + data_len);
@@ -310,7 +310,7 @@ static void bta_av_rc_msg_control_cback(uint8_t handle, uint8_t label, tAVRC_OP 
     if (opcode == AVRC_OP_VENDOR) {
       p_buf->msg.vendor.p_vendor_data = p_data_dst;
     } else if (opcode == AVRC_OP_PASS_THRU) {
-      p_buf->msg.pass.p_pass_data = p_data_dst;
+      p_buf->msg.pass_thru.p_data = p_data_dst;
     }
   }
 
@@ -735,7 +735,7 @@ void bta_av_rc_remote_cmd(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
     if (p_data->hdr.layer_specific < BTA_AV_NUM_RCB) {
       p_rcb = &p_cb->rcb[p_data->hdr.layer_specific];
       if (p_rcb->status & BTA_AV_RC_CONN_MASK) {
-        AVRC_PassCmd(p_rcb->handle, p_data->api_remote_cmd.label, &p_data->api_remote_cmd.msg);
+        AVRC_PassThruCmd(p_rcb->handle, p_data->api_remote_cmd.label, &p_data->api_remote_cmd.msg);
       }
     }
   }
@@ -1043,37 +1043,38 @@ void bta_av_rc_msg(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
         (p_data->rc_msg.msg.hdr.ctype == AVRC_CMD_SPEC_INQ) ||
         (p_data->rc_msg.msg.hdr.ctype == AVRC_CMD_GEN_INQ)) {
       /* check if operation is supported */
-      if (p_data->rc_msg.msg.pass.op_id == AVRC_ID_VENDOR) {
+      if (p_data->rc_msg.msg.pass_thru.op_id == AVRC_ID_VENDOR) {
         p_data->rc_msg.msg.hdr.ctype = AVRC_RSP_NOT_IMPL;
         if (p_cb->features & BTA_AV_FEAT_METADATA) {
           p_data->rc_msg.msg.hdr.ctype =
-                  bta_av_group_navi_supported(p_data->rc_msg.msg.pass.pass_len,
-                                              p_data->rc_msg.msg.pass.p_pass_data, is_inquiry);
+                  bta_av_group_navi_supported(p_data->rc_msg.msg.pass_thru.len,
+                                              p_data->rc_msg.msg.pass_thru.p_data, is_inquiry);
         }
-      } else if (((p_data->rc_msg.msg.pass.op_id == AVRC_ID_VOL_UP) ||
-                  (p_data->rc_msg.msg.pass.op_id == AVRC_ID_VOL_DOWN)) &&
+      } else if (((p_data->rc_msg.msg.pass_thru.op_id == AVRC_ID_VOL_UP) ||
+                  (p_data->rc_msg.msg.pass_thru.op_id == AVRC_ID_VOL_DOWN)) &&
                  bluetooth::os::GetSystemPropertyBool("bluetooth.pts.avrcp_ct.support", false)) {
         p_data->rc_msg.msg.hdr.ctype = AVRC_RSP_ACCEPT;
       } else {
         p_data->rc_msg.msg.hdr.ctype =
-                bta_av_op_supported(p_data->rc_msg.msg.pass.op_id, is_inquiry);
+                bta_av_op_supported(p_data->rc_msg.msg.pass_thru.op_id, is_inquiry);
       }
 
       log::debug("ctype {}", p_data->rc_msg.msg.hdr.ctype);
 
       /* send response */
       if (p_data->rc_msg.msg.hdr.ctype != AVRC_RSP_INTERIM) {
-        AVRC_PassRsp(p_data->rc_msg.handle, p_data->rc_msg.label, &p_data->rc_msg.msg.pass);
+        AVRC_PassThruRsp(p_data->rc_msg.handle, p_data->rc_msg.label,
+                         &p_data->rc_msg.msg.pass_thru);
       }
 
       /* set up for callback if supported */
       if (p_data->rc_msg.msg.hdr.ctype == AVRC_RSP_ACCEPT ||
           p_data->rc_msg.msg.hdr.ctype == AVRC_RSP_INTERIM) {
         evt = tBTA_AV_EVT::REMOTE_CMD;
-        av.remote_cmd.rc_id = p_data->rc_msg.msg.pass.op_id;
-        av.remote_cmd.key_state = p_data->rc_msg.msg.pass.state;
-        av.remote_cmd.p_data = p_data->rc_msg.msg.pass.p_pass_data;
-        av.remote_cmd.len = p_data->rc_msg.msg.pass.pass_len;
+        av.remote_cmd.rc_id = p_data->rc_msg.msg.pass_thru.op_id;
+        av.remote_cmd.key_state = p_data->rc_msg.msg.pass_thru.state;
+        av.remote_cmd.p_data = p_data->rc_msg.msg.pass_thru.p_data;
+        av.remote_cmd.len = p_data->rc_msg.msg.pass_thru.len;
         memcpy(&av.remote_cmd.hdr, &p_data->rc_msg.msg.hdr, sizeof(tAVRC_HDR));
         av.remote_cmd.label = p_data->rc_msg.label;
       }
@@ -1082,25 +1083,25 @@ void bta_av_rc_msg(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
       /* id response type is not impl, we have to release label */
       /* set up for callback */
       evt = tBTA_AV_EVT::REMOTE_RSP;
-      av.remote_rsp.rc_id = p_data->rc_msg.msg.pass.op_id;
-      av.remote_rsp.key_state = p_data->rc_msg.msg.pass.state;
+      av.remote_rsp.rc_id = p_data->rc_msg.msg.pass_thru.op_id;
+      av.remote_rsp.key_state = p_data->rc_msg.msg.pass_thru.state;
       av.remote_rsp.rsp_code = p_data->rc_msg.msg.hdr.ctype;
       av.remote_rsp.label = p_data->rc_msg.label;
-      av.remote_rsp.len = p_data->rc_msg.msg.pass.pass_len;
+      av.remote_rsp.len = p_data->rc_msg.msg.pass_thru.len;
       av.remote_rsp.p_data = NULL;
 
       /* If this response is for vendor unique command  */
-      if ((p_data->rc_msg.msg.pass.op_id == AVRC_ID_VENDOR) &&
-          (p_data->rc_msg.msg.pass.pass_len > 0)) {
-        av.remote_rsp.p_data = (uint8_t*)osi_malloc(p_data->rc_msg.msg.pass.pass_len);
-        log::debug("Vendor Unique data len = {}", p_data->rc_msg.msg.pass.pass_len);
-        memcpy(av.remote_rsp.p_data, p_data->rc_msg.msg.pass.p_pass_data,
-               p_data->rc_msg.msg.pass.pass_len);
+      if ((p_data->rc_msg.msg.pass_thru.op_id == AVRC_ID_VENDOR) &&
+          (p_data->rc_msg.msg.pass_thru.len > 0)) {
+        av.remote_rsp.p_data = (uint8_t*)osi_malloc(p_data->rc_msg.msg.pass_thru.len);
+        log::debug("Vendor Unique data len = {}", p_data->rc_msg.msg.pass_thru.len);
+        memcpy(av.remote_rsp.p_data, p_data->rc_msg.msg.pass_thru.p_data,
+               p_data->rc_msg.msg.pass_thru.len);
       }
     } else {
       /* must be a bad ctype -> reject*/
       p_data->rc_msg.msg.hdr.ctype = AVRC_RSP_REJ;
-      AVRC_PassRsp(p_data->rc_msg.handle, p_data->rc_msg.label, &p_data->rc_msg.msg.pass);
+      AVRC_PassThruRsp(p_data->rc_msg.handle, p_data->rc_msg.label, &p_data->rc_msg.msg.pass_thru);
     }
   } else if (p_data->rc_msg.opcode == AVRC_OP_VENDOR) {
     /* else if this is a vendor specific command or response */

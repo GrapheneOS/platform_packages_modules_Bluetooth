@@ -86,7 +86,7 @@ public:
         }
       } break;
       case AVRC_OP_PASS_THRU: {
-        tAVRC_MSG_PASS* msg = (tAVRC_MSG_PASS*)m;
+        tAVRC_MSG_PASS_THRU* msg = (tAVRC_MSG_PASS_THRU*)m;
         data.push_back(m->hdr.ctype);
         data.push_back((m->hdr.subunit_type << 3) | m->hdr.subunit_id);
         data.push_back(m->hdr.opcode);

@@ -291,7 +291,7 @@ typedef struct {
 /* data type for BTA_AV_API_REMOTE_CMD_EVT */
 typedef struct {
   BT_HDR_RIGID hdr;
-  tAVRC_MSG_PASS msg;
+  tAVRC_MSG_PASS_THRU msg;
   uint8_t label;
 } tBTA_AV_API_REMOTE_CMD;
 
