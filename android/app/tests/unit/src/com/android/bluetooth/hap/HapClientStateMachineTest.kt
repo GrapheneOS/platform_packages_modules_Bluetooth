@@ -1,4 +1,5 @@
 /*
+ * Copyright (C) 2026 The Android Open Source Project
  * Copyright 2021 HIMSA II K/S - www.himsa.com.
  * Represented by EHIMA - www.ehima.com
  *
@@ -15,354 +16,340 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth.hap;
+package com.android.bluetooth.hap
 
-import static android.bluetooth.BluetoothHapClient.ACTION_HAP_CONNECTION_STATE_CHANGED;
-import static android.bluetooth.BluetoothProfile.EXTRA_PREVIOUS_STATE;
-import static android.bluetooth.BluetoothProfile.EXTRA_STATE;
-import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
-import static android.bluetooth.BluetoothProfile.STATE_CONNECTING;
-import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
-import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTING;
+import android.bluetooth.BluetoothClass
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothHapClient.ACTION_HAP_CONNECTION_STATE_CHANGED
+import android.bluetooth.BluetoothProfile.EXTRA_PREVIOUS_STATE
+import android.bluetooth.BluetoothProfile.EXTRA_STATE
+import android.bluetooth.BluetoothProfile.STATE_CONNECTED
+import android.bluetooth.BluetoothProfile.STATE_CONNECTING
+import android.bluetooth.BluetoothProfile.STATE_DISCONNECTED
+import android.bluetooth.BluetoothProfile.STATE_DISCONNECTING
+import android.content.Intent
+import android.platform.test.annotations.EnableFlags
+import android.platform.test.flag.junit.SetFlagsRule
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasExtraWithKey
+import androidx.test.filters.SmallTest
+import com.android.bluetooth.TestLooper
+import com.android.bluetooth.btservice.AdapterService
+import com.android.bluetooth.flags.Flags
+import com.android.bluetooth.getTestDevice
+import com.android.bluetooth.hap.HapClientStateMachine.CONNECT_TIMEOUT
+import com.android.bluetooth.hap.HapClientStateMachine.MESSAGE_CONNECT
+import com.android.bluetooth.hap.HapClientStateMachine.MESSAGE_CONNECTION_STATE_CHANGED
+import com.android.bluetooth.hap.HapClientStateMachine.MESSAGE_DISCONNECT
+import com.android.tests.bluetooth.BluetoothTestRunner
+import com.google.common.truth.Truth.assertThat
+import org.hamcrest.CoreMatchers.not
+import org.hamcrest.Matcher
+import org.hamcrest.core.AllOf
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.mockito.hamcrest.MockitoHamcrest
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.inOrder
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 
-import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
-import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
-import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtraWithKey;
-
-import static com.android.bluetooth.TestUtils.getTestDevice;
-import static com.android.bluetooth.hap.HapClientStateMachine.CONNECT_TIMEOUT;
-import static com.android.bluetooth.hap.HapClientStateMachine.MESSAGE_CONNECT;
-import static com.android.bluetooth.hap.HapClientStateMachine.MESSAGE_CONNECTION_STATE_CHANGED;
-import static com.android.bluetooth.hap.HapClientStateMachine.MESSAGE_DISCONNECT;
-
-import static com.google.common.truth.Truth.assertThat;
-
-import static org.hamcrest.CoreMatchers.not;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-
-import android.bluetooth.BluetoothClass;
-import android.bluetooth.BluetoothDevice;
-import android.content.Intent;
-import android.platform.test.annotations.EnableFlags;
-import android.platform.test.flag.junit.SetFlagsRule;
-
-import androidx.test.filters.SmallTest;
-
-import com.android.bluetooth.TestLooper;
-import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.flags.Flags;
-import com.android.tests.bluetooth.BluetoothTestRunner;
-import com.android.tests.bluetooth.MockitoRule;
-
-import org.hamcrest.Matcher;
-import org.hamcrest.core.AllOf;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.mockito.InOrder;
-import org.mockito.Mock;
-import org.mockito.hamcrest.MockitoHamcrest;
-
-/** Test cases for {@link HapClientStateMachine}. */
+/** Test cases for [HapClientStateMachine]. */
 @SmallTest
-@RunWith(BluetoothTestRunner.class)
-public class HapClientStateMachineTest {
-    @Rule public final MockitoRule mMockitoRule = new MockitoRule();
-    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
+@RunWith(BluetoothTestRunner::class)
+class HapClientStateMachineTest {
+    @get:Rule val setFlagsRule = SetFlagsRule()
 
-    @Mock private HapClientService mService;
-    @Mock private HapClientNativeInterface mNativeInterface;
+    private val adapterService = mock<AdapterService>()
+    private val nativeInterface =
+        mock<HapClientNativeInterface> {
+            on { connectHapClient(any()) } doReturn true
+            on { disconnectHapClient(any()) } doReturn true
+        }
+    private val service =
+        mock<HapClientService> {
+            on { adapterService } doReturn adapterService
+            on { okToConnect(any()) } doReturn true
+            on { baseContext } doReturn this.mock
+        }
 
-    private final BluetoothDevice mDevice = getTestDevice(23);
+    private val device = getTestDevice(23)
+    private val inOrder = inOrder(service)
+    private val looper = TestLooper()
+    private val stateMachine =
+        HapClientStateMachine(service, device, nativeInterface, looper.looper)
 
-    private HapClientStateMachine mStateMachine;
-    private InOrder mInOrder;
-    private TestLooper mLooper;
-
-    @Mock private AdapterService mAdapterService;
-
-    @Before
-    public void setUp() throws Exception {
-        doReturn(mAdapterService).when(mService).getAdapterService();
-        doReturn(true).when(mService).okToConnect(any());
-        doReturn(mService).when(mService).getBaseContext();
-
-        doReturn(true).when(mNativeInterface).connectHapClient(any());
-        doReturn(true).when(mNativeInterface).disconnectHapClient(any());
-
-        mInOrder = inOrder(mService);
-        mLooper = new TestLooper();
-
-        mStateMachine =
-                new HapClientStateMachine(mService, mDevice, mNativeInterface, mLooper.getLooper());
+    @Test
+    fun initialState_isDisconnected() {
+        assertThat(stateMachine.connectionState).isEqualTo(STATE_DISCONNECTED)
     }
 
     @Test
-    public void initialState_isDisconnected() {
-        assertThat(mStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTED);
+    fun incomingConnect_whenNotOkToConnect_isRejected() {
+        doReturn(false).whenever(service).okToConnect(any())
+
+        generateUnexpectedConnectionMessageFromNative(STATE_CONNECTED)
+
+        assertThat(stateMachine.currentState)
+            .isInstanceOf(HapClientStateMachine.Disconnected::class.java)
+        assertThat(looper.nextMessage()).isNull()
     }
 
     @Test
-    public void incomingConnect_whenNotOkToConnect_isRejected() {
-        doReturn(false).when(mService).okToConnect(any());
+    fun incomingConnect_whenOkToConnect_isConnected() {
+        generateConnectionMessageFromNative(STATE_CONNECTING, STATE_DISCONNECTED)
+        assertThat(stateMachine.currentState)
+            .isInstanceOf(HapClientStateMachine.Connecting::class.java)
 
-        generateUnexpectedConnectionMessageFromNative(STATE_CONNECTED);
-
-        assertThat(mStateMachine.getCurrentState())
-                .isInstanceOf(HapClientStateMachine.Disconnected.class);
-        assertThat(mLooper.nextMessage()).isNull();
+        generateConnectionMessageFromNative(STATE_CONNECTED, STATE_CONNECTING)
+        assertThat(stateMachine.currentState)
+            .isInstanceOf(HapClientStateMachine.Connected::class.java)
     }
 
     @Test
-    public void incomingConnect_whenOkToConnect_isConnected() {
-        generateConnectionMessageFromNative(STATE_CONNECTING, STATE_DISCONNECTED);
-        assertThat(mStateMachine.getCurrentState())
-                .isInstanceOf(HapClientStateMachine.Connecting.class);
+    fun outgoingConnect_whenTimeOut_isDisconnectedAndInAcceptList() {
+        sendAndDispatchMessage(MESSAGE_CONNECT)
+        verifyConnectionStateIntent(STATE_CONNECTING, STATE_DISCONNECTED)
+        assertThat(stateMachine.currentState)
+            .isInstanceOf(HapClientStateMachine.Connecting::class.java)
 
-        generateConnectionMessageFromNative(STATE_CONNECTED, STATE_CONNECTING);
-        assertThat(mStateMachine.getCurrentState())
-                .isInstanceOf(HapClientStateMachine.Connected.class);
+        looper.moveTimeForward(CONNECT_TIMEOUT.toMillis())
+        looper.dispatchAll()
+
+        verifyConnectionStateIntent(STATE_DISCONNECTED, STATE_CONNECTING)
+        assertThat(stateMachine.currentState)
+            .isInstanceOf(HapClientStateMachine.Disconnected::class.java)
     }
 
     @Test
-    public void outgoingConnect_whenTimeOut_isDisconnectedAndInAcceptList() {
-        sendAndDispatchMessage(MESSAGE_CONNECT);
-        verifyConnectionStateIntent(STATE_CONNECTING, STATE_DISCONNECTED);
-        assertThat(mStateMachine.getCurrentState())
-                .isInstanceOf(HapClientStateMachine.Connecting.class);
+    fun connect_whenConnecting_connectionTimeout() {
+        sendAndDispatchMessage(MESSAGE_CONNECT)
+        verifyConnectionStateIntent(STATE_CONNECTING, STATE_DISCONNECTED)
+        assertThat(stateMachine.currentState)
+            .isInstanceOf(HapClientStateMachine.Connecting::class.java)
 
-        mLooper.moveTimeForward(CONNECT_TIMEOUT.toMillis());
-        mLooper.dispatchAll();
+        sendAndDispatchMessage(MESSAGE_CONNECT)
+        looper.moveTimeForward(CONNECT_TIMEOUT.toMillis())
+        looper.dispatchAll()
 
-        verifyConnectionStateIntent(STATE_DISCONNECTED, STATE_CONNECTING);
-        assertThat(mStateMachine.getCurrentState())
-                .isInstanceOf(HapClientStateMachine.Disconnected.class);
+        verifyConnectionStateIntent(STATE_DISCONNECTED, STATE_CONNECTING)
     }
 
     @Test
-    public void connect_whenConnecting_connectionTimeout() {
-        sendAndDispatchMessage(MESSAGE_CONNECT);
-        verifyConnectionStateIntent(STATE_CONNECTING, STATE_DISCONNECTED);
-        assertThat(mStateMachine.getCurrentState())
-                .isInstanceOf(HapClientStateMachine.Connecting.class);
+    fun incomingConnect_whenTimeOut_isDisconnectedAndInAcceptList() {
+        generateConnectionMessageFromNative(STATE_CONNECTING, STATE_DISCONNECTED)
+        assertThat(stateMachine.currentState)
+            .isInstanceOf(HapClientStateMachine.Connecting::class.java)
 
-        sendAndDispatchMessage(MESSAGE_CONNECT);
-        mLooper.moveTimeForward(CONNECT_TIMEOUT.toMillis());
-        mLooper.dispatchAll();
+        looper.moveTimeForward(CONNECT_TIMEOUT.toMillis())
+        looper.dispatchAll()
 
-        verifyConnectionStateIntent(STATE_DISCONNECTED, STATE_CONNECTING);
+        verifyConnectionStateIntent(STATE_DISCONNECTED, STATE_CONNECTING)
+        assertThat(stateMachine.currentState)
+            .isInstanceOf(HapClientStateMachine.Disconnected::class.java)
     }
 
     @Test
-    public void incomingConnect_whenTimeOut_isDisconnectedAndInAcceptList() {
-        generateConnectionMessageFromNative(STATE_CONNECTING, STATE_DISCONNECTED);
-        assertThat(mStateMachine.getCurrentState())
-                .isInstanceOf(HapClientStateMachine.Connecting.class);
+    fun disconnect_whenDisconnected_callNativeDisconnect() {
+        stateMachine.sendMessage(MESSAGE_DISCONNECT)
+        looper.dispatchAll()
 
-        mLooper.moveTimeForward(CONNECT_TIMEOUT.toMillis());
-        mLooper.dispatchAll();
-
-        verifyConnectionStateIntent(STATE_DISCONNECTED, STATE_CONNECTING);
-        assertThat(mStateMachine.getCurrentState())
-                .isInstanceOf(HapClientStateMachine.Disconnected.class);
+        verify(nativeInterface).disconnectHapClient(any())
     }
 
     @Test
-    public void disconnect_whenDisconnected_callNativeDisconnect() {
-        mStateMachine.sendMessage(HapClientStateMachine.MESSAGE_DISCONNECT);
-        mLooper.dispatchAll();
+    fun timeout_whenOutgoingConnect_isDisconnected() {
+        sendAndDispatchMessage(MESSAGE_CONNECT)
+        verifyConnectionStateIntent(STATE_CONNECTING, STATE_DISCONNECTED)
+        assertThat(stateMachine.currentState)
+            .isInstanceOf(HapClientStateMachine.Connecting::class.java)
 
-        verify(mNativeInterface).disconnectHapClient(any(BluetoothDevice.class));
+        looper.moveTimeForward(CONNECT_TIMEOUT.toMillis())
+        looper.dispatchAll()
+
+        verifyConnectionStateIntent(STATE_DISCONNECTED, STATE_CONNECTING)
+        assertThat(stateMachine.currentState)
+            .isInstanceOf(HapClientStateMachine.Disconnected::class.java)
     }
 
     @Test
-    public void timeout_whenOutgoingConnect_isDisconnected() {
-        sendAndDispatchMessage(MESSAGE_CONNECT);
-        verifyConnectionStateIntent(STATE_CONNECTING, STATE_DISCONNECTED);
-        assertThat(mStateMachine.getCurrentState())
-                .isInstanceOf(HapClientStateMachine.Connecting.class);
+    fun disconnect_whenConnecting_isDisconnected() {
+        sendAndDispatchMessage(MESSAGE_CONNECT)
+        verifyConnectionStateIntent(STATE_CONNECTING, STATE_DISCONNECTED)
+        assertThat(stateMachine.currentState)
+            .isInstanceOf(HapClientStateMachine.Connecting::class.java)
 
-        mLooper.moveTimeForward(CONNECT_TIMEOUT.toMillis());
-        mLooper.dispatchAll();
-
-        verifyConnectionStateIntent(STATE_DISCONNECTED, STATE_CONNECTING);
-        assertThat(mStateMachine.getCurrentState())
-                .isInstanceOf(HapClientStateMachine.Disconnected.class);
+        sendAndDispatchMessage(MESSAGE_DISCONNECT)
+        verifyConnectionStateIntent(STATE_DISCONNECTED, STATE_CONNECTING)
+        assertThat(stateMachine.currentState)
+            .isInstanceOf(HapClientStateMachine.Disconnected::class.java)
     }
 
     @Test
-    public void disconnect_whenConnecting_isDisconnected() {
-        sendAndDispatchMessage(MESSAGE_CONNECT);
-        verifyConnectionStateIntent(STATE_CONNECTING, STATE_DISCONNECTED);
-        assertThat(mStateMachine.getCurrentState())
-                .isInstanceOf(HapClientStateMachine.Connecting.class);
+    fun remoteToggleDisconnect_whenConnecting_isDisconnected() {
+        sendAndDispatchMessage(MESSAGE_CONNECT)
+        verifyConnectionStateIntent(STATE_CONNECTING, STATE_DISCONNECTED)
+        assertThat(stateMachine.currentState)
+            .isInstanceOf(HapClientStateMachine.Connecting::class.java)
 
-        sendAndDispatchMessage(MESSAGE_DISCONNECT);
-        verifyConnectionStateIntent(STATE_DISCONNECTED, STATE_CONNECTING);
-        assertThat(mStateMachine.getCurrentState())
-                .isInstanceOf(HapClientStateMachine.Disconnected.class);
+        generateConnectionMessageFromNative(STATE_DISCONNECTING, STATE_CONNECTING)
+        generateConnectionMessageFromNative(STATE_CONNECTING, STATE_DISCONNECTING)
+        generateConnectionMessageFromNative(STATE_CONNECTED, STATE_CONNECTING)
+        generateConnectionMessageFromNative(STATE_DISCONNECTING, STATE_CONNECTED)
+
+        looper.moveTimeForward(CONNECT_TIMEOUT.toMillis())
+        looper.dispatchAll()
+
+        verifyConnectionStateIntent(STATE_DISCONNECTED, STATE_DISCONNECTING)
+        assertThat(stateMachine.currentState)
+            .isInstanceOf(HapClientStateMachine.Disconnected::class.java)
     }
 
     @Test
-    public void remoteToggleDisconnect_whenConnecting_isDisconnected() {
-        sendAndDispatchMessage(MESSAGE_CONNECT);
-        verifyConnectionStateIntent(STATE_CONNECTING, STATE_DISCONNECTED);
-        assertThat(mStateMachine.getCurrentState())
-                .isInstanceOf(HapClientStateMachine.Connecting.class);
+    fun timeout_whenOutgoingDisConnect_isDisconnected() {
+        generateConnectionMessageFromNative(STATE_CONNECTING, STATE_DISCONNECTED)
+        generateConnectionMessageFromNative(STATE_CONNECTED, STATE_CONNECTING)
+        generateConnectionMessageFromNative(STATE_DISCONNECTING, STATE_CONNECTED)
 
-        generateConnectionMessageFromNative(STATE_DISCONNECTING, STATE_CONNECTING);
-        generateConnectionMessageFromNative(STATE_CONNECTING, STATE_DISCONNECTING);
-        generateConnectionMessageFromNative(STATE_CONNECTED, STATE_CONNECTING);
-        generateConnectionMessageFromNative(STATE_DISCONNECTING, STATE_CONNECTED);
+        looper.moveTimeForward(CONNECT_TIMEOUT.toMillis())
+        looper.dispatchAll()
 
-        mLooper.moveTimeForward(CONNECT_TIMEOUT.toMillis());
-        mLooper.dispatchAll();
-
-        verifyConnectionStateIntent(STATE_DISCONNECTED, STATE_DISCONNECTING);
-        assertThat(mStateMachine.getCurrentState())
-                .isInstanceOf(HapClientStateMachine.Disconnected.class);
+        verifyConnectionStateIntent(STATE_DISCONNECTED, STATE_DISCONNECTING)
+        assertThat(stateMachine.currentState)
+            .isInstanceOf(HapClientStateMachine.Disconnected::class.java)
     }
 
     @Test
-    public void timeout_whenOutgoingDisConnect_isDisconnected() {
-        generateConnectionMessageFromNative(STATE_CONNECTING, STATE_DISCONNECTED);
-        generateConnectionMessageFromNative(STATE_CONNECTED, STATE_CONNECTING);
-        generateConnectionMessageFromNative(STATE_DISCONNECTING, STATE_CONNECTED);
-
-        mLooper.moveTimeForward(CONNECT_TIMEOUT.toMillis());
-        mLooper.dispatchAll();
-
-        verifyConnectionStateIntent(STATE_DISCONNECTED, STATE_DISCONNECTING);
-        assertThat(mStateMachine.getCurrentState())
-                .isInstanceOf(HapClientStateMachine.Disconnected.class);
+    fun incomingConnect_whenDisconnected_isConnected() {
+        generateConnectionMessageFromNative(STATE_CONNECTED, STATE_DISCONNECTED)
+        assertThat(stateMachine.connectionState).isEqualTo(STATE_CONNECTED)
     }
 
     @Test
-    public void incomingConnect_whenDisconnected_isConnected() {
-        generateConnectionMessageFromNative(STATE_CONNECTED, STATE_DISCONNECTED);
-        assertThat(mStateMachine.getConnectionState()).isEqualTo(STATE_CONNECTED);
-    }
-
-    @Test
-    public void ignoreConnectState_onConnectingState() {
-        generateConnectionMessageFromNative(STATE_CONNECTING, STATE_DISCONNECTED);
+    fun ignoreConnectState_onConnectingState() {
+        generateConnectionMessageFromNative(STATE_CONNECTING, STATE_DISCONNECTED)
 
         /* Those 2 connects should be ignored */
-        sendAndDispatchMessage(MESSAGE_CONNECT);
-        sendAndDispatchMessage(MESSAGE_CONNECT);
+        sendAndDispatchMessage(MESSAGE_CONNECT)
+        sendAndDispatchMessage(MESSAGE_CONNECT)
 
-        sendAndDispatchMessage(MESSAGE_DISCONNECT);
-        verifyConnectionStateIntent(STATE_DISCONNECTED, STATE_CONNECTING);
+        sendAndDispatchMessage(MESSAGE_DISCONNECT)
+        verifyConnectionStateIntent(STATE_DISCONNECTED, STATE_CONNECTING)
     }
 
     @Test
-    public void handleMultipleConnectDisconnect_onDisconnectingState() {
-        generateConnectionMessageFromNative(STATE_CONNECTED, STATE_DISCONNECTED);
+    fun handleMultipleConnectDisconnect_onDisconnectingState() {
+        generateConnectionMessageFromNative(STATE_CONNECTED, STATE_DISCONNECTED)
 
-        sendAndDispatchMessage(MESSAGE_DISCONNECT);
-        verifyConnectionStateIntent(STATE_DISCONNECTING, STATE_CONNECTED);
-        assertThat(mStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTING);
+        sendAndDispatchMessage(MESSAGE_DISCONNECT)
+        verifyConnectionStateIntent(STATE_DISCONNECTING, STATE_CONNECTED)
+        assertThat(stateMachine.connectionState).isEqualTo(STATE_DISCONNECTING)
 
         /* While being in disconnecting state defer the Connect message */
-        sendAndDispatchMessage(MESSAGE_CONNECT);
+        sendAndDispatchMessage(MESSAGE_CONNECT)
         /* This one will be ignored and previous Connect will be removed  */
-        sendAndDispatchMessage(MESSAGE_DISCONNECT);
+        sendAndDispatchMessage(MESSAGE_DISCONNECT)
 
         /* Verify Connected and Disconnecting states  */
-        generateConnectionMessageFromNative(STATE_DISCONNECTED, STATE_DISCONNECTING);
+        generateConnectionMessageFromNative(STATE_DISCONNECTED, STATE_DISCONNECTING)
     }
 
     @Test
     @EnableFlags(Flags.FLAG_REPORT_LE_APPEARANCE_TO_APPS)
-    public void incomingConnect_whenOkToConnect_isConnected_withLeAppearanceAndCod() {
+    fun incomingConnect_whenOkToConnect_isConnected_withLeAppearanceAndCod() {
         // Arrange properties
-        doReturn(1234).when(mAdapterService).getRemoteLeAppearance(mDevice);
+        doReturn(1234).whenever(adapterService).getRemoteLeAppearance(device)
         doReturn(BluetoothClass.Device.Major.UNCATEGORIZED)
-                .when(mAdapterService)
-                .getRemoteClass(mDevice);
+            .whenever(adapterService)
+            .getRemoteClass(device)
 
         // Act
-        generateConnectionMessageFromNativeNoVerify(STATE_CONNECTING);
-        verifyConnectionStateIntent(STATE_CONNECTING, STATE_DISCONNECTED);
+        generateConnectionMessageFromNativeNoVerify(STATE_CONNECTING)
+        verifyConnectionStateIntent(STATE_CONNECTING, STATE_DISCONNECTED)
 
-        generateConnectionMessageFromNativeNoVerify(STATE_CONNECTED);
+        generateConnectionMessageFromNativeNoVerify(STATE_CONNECTED)
 
         // Assert
         verifyIntentSent(
-                hasAction(ACTION_HAP_CONNECTION_STATE_CHANGED),
-                hasExtra(BluetoothDevice.EXTRA_DEVICE, mDevice),
-                hasExtra(EXTRA_STATE, STATE_CONNECTED),
-                hasExtra(EXTRA_PREVIOUS_STATE, STATE_CONNECTING),
-                hasExtra(
-                        BluetoothDevice.EXTRA_CLASS,
-                        new BluetoothClass(BluetoothClass.Device.Major.UNCATEGORIZED)),
-                hasExtra(BluetoothDevice.EXTRA_LE_APPEARANCE, 1234));
+            hasAction(ACTION_HAP_CONNECTION_STATE_CHANGED),
+            hasExtra(BluetoothDevice.EXTRA_DEVICE, device),
+            hasExtra(EXTRA_STATE, STATE_CONNECTED),
+            hasExtra(EXTRA_PREVIOUS_STATE, STATE_CONNECTING),
+            hasExtra(
+                BluetoothDevice.EXTRA_CLASS,
+                BluetoothClass(BluetoothClass.Device.Major.UNCATEGORIZED),
+            ),
+            hasExtra(BluetoothDevice.EXTRA_LE_APPEARANCE, 1234),
+        )
     }
 
     @Test
     @EnableFlags(Flags.FLAG_REPORT_LE_APPEARANCE_TO_APPS)
-    public void incomingConnect_withZeroAppearanceAndCod_doesNotPutExtras() {
-        doReturn(0).when(mAdapterService).getRemoteLeAppearance(mDevice);
-        doReturn(0).when(mAdapterService).getRemoteClass(mDevice);
+    fun incomingConnect_withZeroAppearanceAndCod_doesNotPutExtras() {
+        doReturn(0).whenever(adapterService).getRemoteLeAppearance(device)
+        doReturn(0).whenever(adapterService).getRemoteClass(device)
 
         // Act
-        generateConnectionMessageFromNativeNoVerify(STATE_CONNECTING);
-        verifyConnectionStateIntent(STATE_CONNECTING, STATE_DISCONNECTED);
+        generateConnectionMessageFromNativeNoVerify(STATE_CONNECTING)
+        verifyConnectionStateIntent(STATE_CONNECTING, STATE_DISCONNECTED)
 
-        generateConnectionMessageFromNativeNoVerify(STATE_CONNECTED);
+        generateConnectionMessageFromNativeNoVerify(STATE_CONNECTED)
 
         // Assert
         verifyIntentSent(
-                hasAction(ACTION_HAP_CONNECTION_STATE_CHANGED),
-                hasExtra(BluetoothDevice.EXTRA_DEVICE, mDevice),
-                hasExtra(EXTRA_STATE, STATE_CONNECTED),
-                hasExtra(EXTRA_PREVIOUS_STATE, STATE_CONNECTING),
-                not(hasExtraWithKey(BluetoothDevice.EXTRA_LE_APPEARANCE)),
-                not(hasExtraWithKey(BluetoothDevice.EXTRA_CLASS)));
-        assertThat(mStateMachine.getConnectionState()).isEqualTo(STATE_CONNECTED);
+            hasAction(ACTION_HAP_CONNECTION_STATE_CHANGED),
+            hasExtra(BluetoothDevice.EXTRA_DEVICE, device),
+            hasExtra(EXTRA_STATE, STATE_CONNECTED),
+            hasExtra(EXTRA_PREVIOUS_STATE, STATE_CONNECTING),
+            not(hasExtraWithKey(BluetoothDevice.EXTRA_LE_APPEARANCE)),
+            not(hasExtraWithKey(BluetoothDevice.EXTRA_CLASS)),
+        )
+        assertThat(stateMachine.connectionState).isEqualTo(STATE_CONNECTED)
     }
 
-    private void sendAndDispatchMessage(int what) {
-        mStateMachine.sendMessage(what);
-        mLooper.dispatchAll();
+    private fun sendAndDispatchMessage(what: Int) {
+        stateMachine.sendMessage(what)
+        looper.dispatchAll()
     }
 
-    @SafeVarargs
-    private void verifyIntentSent(Matcher<Intent>... matchers) {
-        mInOrder.verify(mService)
-                .sendBroadcastWithMultiplePermissions(
-                        MockitoHamcrest.argThat(AllOf.allOf(matchers)), any());
-    }
+    private fun verifyIntentSent(vararg matchers: Matcher<Intent>) =
+        inOrder
+            .verify(service)
+            .sendBroadcastWithMultiplePermissions(
+                MockitoHamcrest.argThat(AllOf.allOf(*matchers)),
+                any(),
+            )
 
-    private void verifyConnectionStateIntent(int newState, int oldState) {
+    private fun verifyConnectionStateIntent(newState: Int, oldState: Int) {
         verifyIntentSent(
-                hasAction(ACTION_HAP_CONNECTION_STATE_CHANGED),
-                hasExtra(BluetoothDevice.EXTRA_DEVICE, mDevice),
-                hasExtra(EXTRA_STATE, newState),
-                hasExtra(EXTRA_PREVIOUS_STATE, oldState));
-        assertThat(mStateMachine.getConnectionState()).isEqualTo(newState);
+            hasAction(ACTION_HAP_CONNECTION_STATE_CHANGED),
+            hasExtra(BluetoothDevice.EXTRA_DEVICE, device),
+            hasExtra(EXTRA_STATE, newState),
+            hasExtra(EXTRA_PREVIOUS_STATE, oldState),
+        )
+        assertThat(stateMachine.connectionState).isEqualTo(newState)
     }
 
-    private void generateConnectionMessageFromNativeNoVerify(int newState) {
-        mStateMachine.sendMessage(MESSAGE_CONNECTION_STATE_CHANGED, newState);
-        mLooper.dispatchAll();
+    private fun generateConnectionMessageFromNativeNoVerify(newState: Int) {
+        stateMachine.sendMessage(MESSAGE_CONNECTION_STATE_CHANGED, newState)
+        looper.dispatchAll()
     }
 
-    private void generateConnectionMessageFromNative(int newState, int oldState) {
-        generateConnectionMessageFromNativeNoVerify(newState);
-        verifyConnectionStateIntent(newState, oldState);
+    private fun generateConnectionMessageFromNative(newState: Int, oldState: Int) {
+        generateConnectionMessageFromNativeNoVerify(newState)
+        verifyConnectionStateIntent(newState, oldState)
     }
 
-    private void generateUnexpectedConnectionMessageFromNative(int newConnectionState) {
-        mStateMachine.sendMessage(MESSAGE_CONNECTION_STATE_CHANGED, newConnectionState);
-        mLooper.dispatchAll();
+    private fun generateUnexpectedConnectionMessageFromNative(newConnectionState: Int) {
+        stateMachine.sendMessage(MESSAGE_CONNECTION_STATE_CHANGED, newConnectionState)
+        looper.dispatchAll()
 
-        mInOrder.verify(mService, never()).sendBroadcast(any(), any(), any());
-        mInOrder.verify(mService, never()).sendBroadcastMultiplePermissions(any(), any(), any());
+        inOrder.verify(service, never()).sendBroadcast(any(), any(), any())
+        inOrder.verify(service, never()).sendBroadcastMultiplePermissions(any(), any(), any())
     }
 }
