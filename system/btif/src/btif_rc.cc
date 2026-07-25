@@ -560,13 +560,13 @@ static void handle_rc_disconnect(tBTA_AV_RC_CLOSE* p_rc_close) {
 /***************************************************************************
  *  Function       handle_rc_passthrough_rsp
  *
- *  - Argument:    tBTA_AV_REMOTE_RSP passthrough command response
+ *  - Argument:    tBTA_AV_PASS_THRU_RSP passthrough command response
  *
  *  - Description: Remote control passthrough response handler
  *
  ***************************************************************************/
-static void handle_rc_passthrough_rsp(tBTA_AV_REMOTE_RSP* p_remote_rsp) {
-  btif_rc_device_cb_t* p_dev = btif_rc_get_device_by_handle(p_remote_rsp->rc_handle);
+static void handle_rc_passthrough_rsp(tBTA_AV_PASS_THRU_RSP* p_pass_thru_rsp) {
+  btif_rc_device_cb_t* p_dev = btif_rc_get_device_by_handle(p_pass_thru_rsp->rc_handle);
   if (p_dev == nullptr) {
     log::error("passthrough response for Invalid rc handle");
     return;
@@ -577,27 +577,27 @@ static void handle_rc_passthrough_rsp(tBTA_AV_REMOTE_RSP* p_remote_rsp) {
     return;
   }
 
-  const char* status = (p_remote_rsp->key_state == 1) ? "released" : "pressed";
-  log::verbose("rc_id: {} state: {}", p_remote_rsp->rc_id, status);
+  const char* status = (p_pass_thru_rsp->key_state == 1) ? "released" : "pressed";
+  log::verbose("rc_id: {} state: {}", p_pass_thru_rsp->rc_id, status);
 
-  release_transaction(p_dev, p_remote_rsp->label);
-  CTRL_HAL_CBACK(bt_rc_ctrl_callbacks->passthrough_rsp_cb, p_dev->bd_addr, p_remote_rsp->rc_id,
-                 p_remote_rsp->key_state);
+  release_transaction(p_dev, p_pass_thru_rsp->label);
+  CTRL_HAL_CBACK(bt_rc_ctrl_callbacks->passthrough_rsp_cb, p_dev->bd_addr, p_pass_thru_rsp->rc_id,
+                 p_pass_thru_rsp->key_state);
 }
 
 /***************************************************************************
  *  Function       handle_rc_vendorunique_rsp
  *
- *  - Argument:    tBTA_AV_REMOTE_RSP  command response
+ *  - Argument:    tBTA_AV_PASS_THRU_RSP  command response
  *
  *  - Description: Remote control vendor unique response handler
  *
  ***************************************************************************/
-static void handle_rc_vendorunique_rsp(tBTA_AV_REMOTE_RSP* p_remote_rsp) {
+static void handle_rc_vendorunique_rsp(tBTA_AV_PASS_THRU_RSP* p_pass_thru_rsp) {
   const char* status;
   uint8_t vendor_id = 0;
 
-  btif_rc_device_cb_t* p_dev = btif_rc_get_device_by_handle(p_remote_rsp->rc_handle);
+  btif_rc_device_cb_t* p_dev = btif_rc_get_device_by_handle(p_pass_thru_rsp->rc_handle);
   if (p_dev == nullptr) {
     log::error("Got vendorunique rsp from invalid rc handle");
     return;
@@ -605,7 +605,7 @@ static void handle_rc_vendorunique_rsp(tBTA_AV_REMOTE_RSP* p_remote_rsp) {
 
   if (p_dev->rc_features & BTA_AV_FEAT_RCTG) {
     int key_state;
-    if (p_remote_rsp->key_state == AVRC_STATE_RELEASE) {
+    if (p_pass_thru_rsp->key_state == AVRC_STATE_RELEASE) {
       status = "released";
       key_state = 1;
     } else {
@@ -613,15 +613,15 @@ static void handle_rc_vendorunique_rsp(tBTA_AV_REMOTE_RSP* p_remote_rsp) {
       key_state = 0;
     }
 
-    if (p_remote_rsp->len > 0 && p_remote_rsp->p_data != nullptr) {
-      if (p_remote_rsp->len >= AVRC_PASS_THRU_GROUP_LEN) {
-        vendor_id = p_remote_rsp->p_data[AVRC_PASS_THRU_GROUP_LEN - 1];
+    if (p_pass_thru_rsp->len > 0 && p_pass_thru_rsp->p_data != nullptr) {
+      if (p_pass_thru_rsp->len >= AVRC_PASS_THRU_GROUP_LEN) {
+        vendor_id = p_pass_thru_rsp->p_data[AVRC_PASS_THRU_GROUP_LEN - 1];
       }
-      osi_free_and_reset((void**)&p_remote_rsp->p_data);
+      osi_free_and_reset((void**)&p_pass_thru_rsp->p_data);
     }
     log::verbose("vendor_id: {} status: {}", vendor_id, status);
 
-    release_transaction(p_dev, p_remote_rsp->label);
+    release_transaction(p_dev, p_pass_thru_rsp->label);
     CTRL_HAL_CBACK(bt_rc_ctrl_callbacks->groupnavigation_rsp_cb, vendor_id, key_state);
   } else {
     log::error("Remote does not support AVRCP TG role");
@@ -657,18 +657,18 @@ void btif_rc_handler(tBTA_AV_EVT event, tBTA_AV* p_data) {
     case tBTA_AV_EVT::RC_BROWSE_CLOSE: {
     } break;
 
-    case tBTA_AV_EVT::REMOTE_CMD: {
+    case tBTA_AV_EVT::PASS_THRU_CMD: {
       log::error("AVRCP TG role not up, drop passthrough commands");
     } break;
 
-    case tBTA_AV_EVT::REMOTE_RSP: {
-      log::verbose("RSP: rc_id: 0x{:x} key_state: {}", p_data->remote_rsp.rc_id,
-                   p_data->remote_rsp.key_state);
+    case tBTA_AV_EVT::PASS_THRU_RSP: {
+      log::verbose("RSP: rc_id: 0x{:x} key_state: {}", p_data->pass_thru_rsp.rc_id,
+                   p_data->pass_thru_rsp.key_state);
 
-      if (p_data->remote_rsp.rc_id == AVRC_ID_VENDOR) {
-        handle_rc_vendorunique_rsp(&p_data->remote_rsp);
+      if (p_data->pass_thru_rsp.rc_id == AVRC_ID_VENDOR) {
+        handle_rc_vendorunique_rsp(&p_data->pass_thru_rsp);
       } else {
-        handle_rc_passthrough_rsp(&p_data->remote_rsp);
+        handle_rc_passthrough_rsp(&p_data->pass_thru_rsp);
       }
     } break;
 
@@ -3140,8 +3140,8 @@ static BtStatus send_groupnavigation_cmd(const RawAddress& bd_addr, uint8_t key_
       UINT24_TO_BE_STREAM(start, AVRC_CO_METADATA);
       *(start)++ = 0;
       UINT8_TO_BE_STREAM(start, key_code);
-      BTA_AvRemoteVendorUniqueCmd(p_dev->rc_handle, p_transaction->label, (tBTA_AV_STATE)key_state,
-                                  buffer, AVRC_PASS_THRU_GROUP_LEN);
+      BTA_AvPassThruVendorUniqueCmd(p_dev->rc_handle, p_transaction->label,
+                                    (tBTA_AV_STATE)key_state, buffer, AVRC_PASS_THRU_GROUP_LEN);
       status = BtifStatus();
       start_transaction_timer(p_dev, p_transaction->label, BTIF_RC_TIMEOUT_MS);
       log::verbose("Send command, key-code={}, key-state={}, label={}", key_code, key_state,
@@ -3185,8 +3185,8 @@ static BtStatus send_passthrough_cmd(const RawAddress& bd_addr, uint8_t key_code
             .command = {.passthru = {AVRC_ID_VENDOR, key_state, key_code}}};
     BtStatus tran_status = get_transaction(p_dev, context, &p_transaction);
     if (tran_status && nullptr != p_transaction) {
-      BTA_AvRemoteCmd(p_dev->rc_handle, p_transaction->label, (tBTA_AV_RC)key_code,
-                      (tBTA_AV_STATE)key_state);
+      BTA_AvPassThruCmd(p_dev->rc_handle, p_transaction->label, (tBTA_AV_RC)key_code,
+                        (tBTA_AV_STATE)key_state);
       status = BtifStatus();
       start_transaction_timer(p_dev, p_transaction->label, BTIF_RC_TIMEOUT_MS);
       log::verbose("Send command, key-code={}, key-state={}, label={}", key_code, key_state,

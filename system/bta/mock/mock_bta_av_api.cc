@@ -51,8 +51,8 @@ struct BTA_AvProtectReq BTA_AvProtectReq;
 struct BTA_AvProtectRsp BTA_AvProtectRsp;
 struct BTA_AvReconfig BTA_AvReconfig;
 struct BTA_AvRegister BTA_AvRegister;
-struct BTA_AvRemoteCmd BTA_AvRemoteCmd;
-struct BTA_AvRemoteVendorUniqueCmd BTA_AvRemoteVendorUniqueCmd;
+struct BTA_AvPassThruCmd BTA_AvPassThruCmd;
+struct BTA_AvPassThruVendorUniqueCmd BTA_AvPassThruVendorUniqueCmd;
 struct BTA_AvSetLatency BTA_AvSetLatency;
 struct BTA_AvSetPeerSep BTA_AvSetPeerSep;
 struct BTA_AvStart BTA_AvStart;
@@ -136,14 +136,16 @@ void BTA_AvRegister(tBTA_AV_CHNL chnl, const char* p_service_name, uint8_t app_i
   test::mock::bta_av_api::BTA_AvRegister(chnl, p_service_name, app_id, p_sink_data_cback,
                                          service_uuid);
 }
-void BTA_AvRemoteCmd(uint8_t rc_handle, uint8_t label, tBTA_AV_RC rc_id, tBTA_AV_STATE key_state) {
+void BTA_AvPassThruCmd(uint8_t rc_handle, uint8_t label, tBTA_AV_RC rc_id,
+                       tBTA_AV_STATE key_state) {
   inc_func_call_count(__func__);
-  test::mock::bta_av_api::BTA_AvRemoteCmd(rc_handle, label, rc_id, key_state);
+  test::mock::bta_av_api::BTA_AvPassThruCmd(rc_handle, label, rc_id, key_state);
 }
-void BTA_AvRemoteVendorUniqueCmd(uint8_t rc_handle, uint8_t label, tBTA_AV_STATE key_state,
-                                 uint8_t* p_msg, uint8_t buf_len) {
+void BTA_AvPassThruVendorUniqueCmd(uint8_t rc_handle, uint8_t label, tBTA_AV_STATE key_state,
+                                   uint8_t* p_msg, uint8_t buf_len) {
   inc_func_call_count(__func__);
-  test::mock::bta_av_api::BTA_AvRemoteVendorUniqueCmd(rc_handle, label, key_state, p_msg, buf_len);
+  test::mock::bta_av_api::BTA_AvPassThruVendorUniqueCmd(rc_handle, label, key_state, p_msg,
+                                                        buf_len);
 }
 void BTA_AvSetLatency(tBTA_AV_HNDL handle, bool is_low_latency) {
   inc_func_call_count(__func__);

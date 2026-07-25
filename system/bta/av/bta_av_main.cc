@@ -1152,8 +1152,8 @@ void bta_av_sm_execute(tBTA_AV_CB* p_cb, uint16_t event, tBTA_AV_DATA* p_data) {
           p_cb->state = BTA_AV_INIT_ST;
           bta_av_disable(p_cb, p_data);
           break;
-        case BTA_AV_API_REMOTE_CMD_EVT:
-          bta_av_rc_remote_cmd(p_cb, p_data);
+        case BTA_AV_API_PASS_THRU_CMD_EVT:
+          bta_av_rc_pass_thru_cmd(p_cb, p_data);
           break;
         case BTA_AV_API_VENDOR_CMD_EVT:
           bta_av_rc_vendor_cmd(p_cb, p_data);
@@ -1243,8 +1243,8 @@ const char* bta_av_evt_code(uint16_t evt_code) {
   switch (evt_code) {
     case BTA_AV_API_DISABLE_EVT:
       return "API_DISABLE";
-    case BTA_AV_API_REMOTE_CMD_EVT:
-      return "API_REMOTE_CMD";
+    case BTA_AV_API_PASS_THRU_CMD_EVT:
+      return "API_PASS_THRU_CMD";
     case BTA_AV_API_VENDOR_CMD_EVT:
       return "API_VENDOR_CMD";
     case BTA_AV_API_VENDOR_RSP_EVT:

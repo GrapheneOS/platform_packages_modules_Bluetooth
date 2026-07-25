@@ -379,24 +379,16 @@ void BTA_AvProtectRsp(tBTA_AV_HNDL hndl, uint8_t error_code, uint8_t* p_data, ui
   bta_sys_sendmsg(p_buf);
 }
 
-/*******************************************************************************
- *
- * Function         BTA_AvRemoteCmd
- *
- * Description      Send a remote control command.  This function can only
- *                  be used if AV is enabled with feature BTA_AV_FEAT_RCCT.
- *
- * Returns          void
- *
- ******************************************************************************/
-void BTA_AvRemoteCmd(uint8_t rc_handle, uint8_t label, tBTA_AV_RC rc_id, tBTA_AV_STATE key_state) {
-  tBTA_AV_API_REMOTE_CMD* p_buf =
-          (tBTA_AV_API_REMOTE_CMD*)osi_calloc(sizeof(tBTA_AV_API_REMOTE_CMD));
+// See header for description
+void BTA_AvPassThruCmd(uint8_t rc_handle, uint8_t label, tBTA_AV_RC rc_id,
+                       tBTA_AV_STATE key_state) {
+  tBTA_AV_API_PASS_THRU_CMD* p_buf =
+          (tBTA_AV_API_PASS_THRU_CMD*)osi_calloc(sizeof(tBTA_AV_API_PASS_THRU_CMD));
 
   *p_buf = {
           .hdr =
                   {
-                          .event = BTA_AV_API_REMOTE_CMD_EVT,
+                          .event = BTA_AV_API_PASS_THRU_CMD_EVT,
                           .layer_specific = rc_handle,
                   },
           .msg =
@@ -412,26 +404,16 @@ void BTA_AvRemoteCmd(uint8_t rc_handle, uint8_t label, tBTA_AV_RC rc_id, tBTA_AV
   bta_sys_sendmsg(p_buf);
 }
 
-/*******************************************************************************
- *
- * Function         BTA_AvRemoteVendorUniqueCmd
- *
- * Description      Send a remote control command with Vendor Unique rc_id.
- *                  This function can only be used if AV is enabled with
- *                  feature BTA_AV_FEAT_RCCT.
- *
- * Returns          void
- *
- ******************************************************************************/
-void BTA_AvRemoteVendorUniqueCmd(uint8_t rc_handle, uint8_t label, tBTA_AV_STATE key_state,
-                                 uint8_t* p_msg, uint8_t buf_len) {
-  tBTA_AV_API_REMOTE_CMD* p_buf =
-          (tBTA_AV_API_REMOTE_CMD*)osi_calloc(sizeof(tBTA_AV_API_REMOTE_CMD) + buf_len);
+// See header for description
+void BTA_AvPassThruVendorUniqueCmd(uint8_t rc_handle, uint8_t label, tBTA_AV_STATE key_state,
+                                   uint8_t* p_msg, uint8_t buf_len) {
+  tBTA_AV_API_PASS_THRU_CMD* p_buf =
+          (tBTA_AV_API_PASS_THRU_CMD*)osi_calloc(sizeof(tBTA_AV_API_PASS_THRU_CMD) + buf_len);
 
   *p_buf = {
           .hdr =
                   {
-                          .event = BTA_AV_API_REMOTE_CMD_EVT,
+                          .event = BTA_AV_API_PASS_THRU_CMD_EVT,
                           .layer_specific = rc_handle,
                   },
           .msg =

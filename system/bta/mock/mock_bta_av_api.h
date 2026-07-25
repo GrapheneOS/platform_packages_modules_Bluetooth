@@ -217,10 +217,10 @@ struct BTA_AvRegister {
 };
 extern struct BTA_AvRegister BTA_AvRegister;
 
-// Name: BTA_AvRemoteCmd
+// Name: BTA_AvPassThruCmd
 // Params: uint8_t rc_handle, uint8_t label, tBTA_AV_RC rc_id, tBTA_AV_STATE
 // key_state Return: void
-struct BTA_AvRemoteCmd {
+struct BTA_AvPassThruCmd {
   std::function<void(uint8_t rc_handle, uint8_t label, tBTA_AV_RC rc_id, tBTA_AV_STATE key_state)>
           body{[](uint8_t /* rc_handle */, uint8_t /* label */, tBTA_AV_RC /* rc_id */,
                   tBTA_AV_STATE /* key_state */) {}};
@@ -228,12 +228,12 @@ struct BTA_AvRemoteCmd {
     body(rc_handle, label, rc_id, key_state);
   }
 };
-extern struct BTA_AvRemoteCmd BTA_AvRemoteCmd;
+extern struct BTA_AvPassThruCmd BTA_AvPassThruCmd;
 
-// Name: BTA_AvRemoteVendorUniqueCmd
+// Name: BTA_AvPassThruVendorUniqueCmd
 // Params: uint8_t rc_handle, uint8_t label, tBTA_AV_STATE key_state, uint8_t*
 // p_msg, uint8_t buf_len Return: void
-struct BTA_AvRemoteVendorUniqueCmd {
+struct BTA_AvPassThruVendorUniqueCmd {
   std::function<void(uint8_t rc_handle, uint8_t label, tBTA_AV_STATE key_state, uint8_t* p_msg,
                      uint8_t buf_len)>
           body{[](uint8_t /* rc_handle */, uint8_t /* label */, tBTA_AV_STATE /* key_state */,
@@ -243,7 +243,7 @@ struct BTA_AvRemoteVendorUniqueCmd {
     body(rc_handle, label, key_state, p_msg, buf_len);
   }
 };
-extern struct BTA_AvRemoteVendorUniqueCmd BTA_AvRemoteVendorUniqueCmd;
+extern struct BTA_AvPassThruVendorUniqueCmd BTA_AvPassThruVendorUniqueCmd;
 
 // Name: BTA_AvSetLatency
 // Params: tBTA_AV_HNDL handle, bool is_low_latency

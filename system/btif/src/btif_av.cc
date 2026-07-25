@@ -803,12 +803,12 @@ static BtifAvSink btif_av_sink;
   case tBTA_AV_EVT::RC_BROWSE_OPEN:  \
   case tBTA_AV_EVT::RC_CLOSE:        \
   case tBTA_AV_EVT::RC_BROWSE_CLOSE: \
-  case tBTA_AV_EVT::REMOTE_CMD:      \
+  case tBTA_AV_EVT::PASS_THRU_CMD:   \
   case tBTA_AV_EVT::VENDOR_CMD:      \
   case tBTA_AV_EVT::META_MSG:        \
   case tBTA_AV_EVT::RC_FEAT:         \
   case tBTA_AV_EVT::RC_PSM:          \
-  case tBTA_AV_EVT::REMOTE_RSP: {    \
+  case tBTA_AV_EVT::PASS_THRU_RSP: { \
     btif_rc_handler(e, d);           \
   } break;
 
@@ -1969,12 +1969,12 @@ bool BtifAvStateMachine::StateIdle::ProcessEvent(tBTA_AV_EVT event, void* p_data
     } break;
 
     case tBTA_AV_EVT::RC_BROWSE_OPEN:
-    case tBTA_AV_EVT::REMOTE_CMD:
+    case tBTA_AV_EVT::PASS_THRU_CMD:
     case tBTA_AV_EVT::VENDOR_CMD:
     case tBTA_AV_EVT::META_MSG:
     case tBTA_AV_EVT::RC_FEAT:
     case tBTA_AV_EVT::RC_PSM:
-    case tBTA_AV_EVT::REMOTE_RSP:
+    case tBTA_AV_EVT::PASS_THRU_RSP:
       btif_rc_handler(event, reinterpret_cast<tBTA_AV*>(p_data));
       break;
 
@@ -2312,8 +2312,8 @@ bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_da
   log::info("state=Opened peer={} event={} flags={} active_peer={}", peer_.PeerAddress(), event,
             peer_.FlagsToString(), peer_.IsActivePeer());
 
-  if ((event == tBTA_AV_EVT::REMOTE_CMD) && peer_.CheckFlags(BtifAvPeer::kFlagRemoteSuspended) &&
-      (p_av->remote_cmd.rc_id == AVRC_ID_PLAY)) {
+  if ((event == tBTA_AV_EVT::PASS_THRU_CMD) && peer_.CheckFlags(BtifAvPeer::kFlagRemoteSuspended) &&
+      (p_av->pass_thru_cmd.rc_id == AVRC_ID_PLAY)) {
     log::debug("Peer {} : Resetting remote suspend flag on RC PLAY", peer_.PeerAddress());
     peer_.ClearFlags(BtifAvPeer::kFlagRemoteSuspended);
   }
@@ -3450,8 +3450,8 @@ static void btif_av_handle_bta_av_event(tAVDT_TSEP peer_sep, const BtifAvEvent& 
       peer_address = rc_browse_close.peer_addr;
       break;
     }
-    case tBTA_AV_EVT::REMOTE_CMD:
-    case tBTA_AV_EVT::REMOTE_RSP:
+    case tBTA_AV_EVT::PASS_THRU_CMD:
+    case tBTA_AV_EVT::PASS_THRU_RSP:
     case tBTA_AV_EVT::VENDOR_CMD:
     case tBTA_AV_EVT::VENDOR_RSP:
     case tBTA_AV_EVT::META_MSG: {

@@ -722,20 +722,21 @@ void bta_av_rc_opened(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
 
 /*******************************************************************************
  *
- * Function         bta_av_rc_remote_cmd
+ * Function         bta_av_rc_pass_thru_cmd
  *
- * Description      Send an AVRCP remote control command.
+ * Description      Send an AVRCP pass-through command.
  *
  * Returns          void
  *
  ******************************************************************************/
-void bta_av_rc_remote_cmd(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
+void bta_av_rc_pass_thru_cmd(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
   tBTA_AV_RCB* p_rcb;
   if (p_cb->features & BTA_AV_FEAT_RCCT) {
     if (p_data->hdr.layer_specific < BTA_AV_NUM_RCB) {
       p_rcb = &p_cb->rcb[p_data->hdr.layer_specific];
       if (p_rcb->status & BTA_AV_RC_CONN_MASK) {
-        AVRC_PassThruCmd(p_rcb->handle, p_data->api_remote_cmd.label, &p_data->api_remote_cmd.msg);
+        AVRC_PassThruCmd(p_rcb->handle, p_data->api_pass_thru_cmd.label,
+                         &p_data->api_pass_thru_cmd.msg);
       }
     }
   }
@@ -1020,7 +1021,7 @@ static tBTA_AV_EVT bta_av_proc_meta_cmd(tAVRC_RESPONSE* p_rc_rsp, tBTA_AV_RC_MSG
  ******************************************************************************/
 void bta_av_rc_msg(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
   tBTA_AV_EVT evt = tBTA_AV_EVT::INVALID;
-  tBTA_AV av;
+  tBTA_AV av{};
   BT_HDR* p_pkt = NULL;
   tAVRC_MSG_VENDOR* p_vendor = &p_data->rc_msg.msg.vendor;
   bool is_inquiry = ((p_data->rc_msg.msg.hdr.ctype == AVRC_CMD_SPEC_INQ) ||
@@ -1070,32 +1071,37 @@ void bta_av_rc_msg(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
       /* set up for callback if supported */
       if (p_data->rc_msg.msg.hdr.ctype == AVRC_RSP_ACCEPT ||
           p_data->rc_msg.msg.hdr.ctype == AVRC_RSP_INTERIM) {
-        evt = tBTA_AV_EVT::REMOTE_CMD;
-        av.remote_cmd.rc_id = p_data->rc_msg.msg.pass_thru.op_id;
-        av.remote_cmd.key_state = p_data->rc_msg.msg.pass_thru.state;
-        av.remote_cmd.p_data = p_data->rc_msg.msg.pass_thru.p_data;
-        av.remote_cmd.len = p_data->rc_msg.msg.pass_thru.len;
-        memcpy(&av.remote_cmd.hdr, &p_data->rc_msg.msg.hdr, sizeof(tAVRC_HDR));
-        av.remote_cmd.label = p_data->rc_msg.label;
+        evt = tBTA_AV_EVT::PASS_THRU_CMD;
+        av.pass_thru_cmd = {
+                .rc_handle = p_data->rc_msg.handle,
+                .rc_id = p_data->rc_msg.msg.pass_thru.op_id,
+                .key_state = p_data->rc_msg.msg.pass_thru.state,
+                .len = p_data->rc_msg.msg.pass_thru.len,
+                .p_data = p_data->rc_msg.msg.pass_thru.p_data,
+                .hdr = p_data->rc_msg.msg.hdr,
+                .label = p_data->rc_msg.label,
+        };
       }
     } else if (p_data->rc_msg.msg.hdr.ctype >= AVRC_RSP_NOT_IMPL) {
       /* else if this is a pass thru response */
       /* id response type is not impl, we have to release label */
       /* set up for callback */
-      evt = tBTA_AV_EVT::REMOTE_RSP;
-      av.remote_rsp.rc_id = p_data->rc_msg.msg.pass_thru.op_id;
-      av.remote_rsp.key_state = p_data->rc_msg.msg.pass_thru.state;
-      av.remote_rsp.rsp_code = p_data->rc_msg.msg.hdr.ctype;
-      av.remote_rsp.label = p_data->rc_msg.label;
-      av.remote_rsp.len = p_data->rc_msg.msg.pass_thru.len;
-      av.remote_rsp.p_data = NULL;
-
+      evt = tBTA_AV_EVT::PASS_THRU_RSP;
+      av.pass_thru_rsp = {
+              .rc_handle = p_data->rc_msg.handle,
+              .rc_id = p_data->rc_msg.msg.pass_thru.op_id,
+              .key_state = p_data->rc_msg.msg.pass_thru.state,
+              .len = p_data->rc_msg.msg.pass_thru.len,
+              .p_data = NULL,
+              .rsp_code = p_data->rc_msg.msg.hdr.ctype,
+              .label = p_data->rc_msg.label,
+      };
       /* If this response is for vendor unique command  */
       if ((p_data->rc_msg.msg.pass_thru.op_id == AVRC_ID_VENDOR) &&
           (p_data->rc_msg.msg.pass_thru.len > 0)) {
-        av.remote_rsp.p_data = (uint8_t*)osi_malloc(p_data->rc_msg.msg.pass_thru.len);
+        av.pass_thru_rsp.p_data = (uint8_t*)osi_malloc(p_data->rc_msg.msg.pass_thru.len);
         log::debug("Vendor Unique data len = {}", p_data->rc_msg.msg.pass_thru.len);
-        memcpy(av.remote_rsp.p_data, p_data->rc_msg.msg.pass_thru.p_data,
+        memcpy(av.pass_thru_rsp.p_data, p_data->rc_msg.msg.pass_thru.p_data,
                p_data->rc_msg.msg.pass_thru.len);
       }
     } else {
@@ -1106,28 +1112,51 @@ void bta_av_rc_msg(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
   } else if (p_data->rc_msg.opcode == AVRC_OP_VENDOR) {
     /* else if this is a vendor specific command or response */
     /* set up for callback */
-    av.vendor_cmd.code = p_data->rc_msg.msg.hdr.ctype;
-    av.vendor_cmd.company_id = p_vendor->company_id;
-    av.vendor_cmd.label = p_data->rc_msg.label;
-    av.vendor_cmd.p_data = p_vendor->p_vendor_data;
-    av.vendor_cmd.len = p_vendor->vendor_len;
+    tBTA_AV_VENDOR vendor = {
+            .rc_handle = p_data->rc_msg.handle,
+            .len = p_vendor->vendor_len,
+            .label = p_data->rc_msg.label,
+            .code = p_data->rc_msg.msg.hdr.ctype,
+            .company_id = p_vendor->company_id,
+            .p_data = p_vendor->p_vendor_data,
+    };
 
     /* if configured to support vendor specific and it's a command */
     if ((p_cb->features & BTA_AV_FEAT_VENDOR) && p_data->rc_msg.msg.hdr.ctype <= AVRC_CMD_GEN_INQ) {
       if ((p_cb->features & BTA_AV_FEAT_METADATA) && (p_vendor->company_id == AVRC_CO_METADATA)) {
-        av.meta_msg.p_msg = &p_data->rc_msg.msg;
         rc_rsp.rsp.status = AVRC_STS_NO_RSP;
         evt = bta_av_proc_meta_cmd(&rc_rsp, &p_data->rc_msg, &ctype);
+        if (evt == tBTA_AV_EVT::META_MSG) {
+          av.meta_msg = {
+                  .rc_handle = p_data->rc_msg.handle,
+                  .len = p_vendor->vendor_len,
+                  .label = p_data->rc_msg.label,
+                  .code = p_data->rc_msg.msg.hdr.ctype,
+                  .company_id = p_vendor->company_id,
+                  .p_data = p_vendor->p_vendor_data,
+                  .p_msg = &p_data->rc_msg.msg,
+          };
+        }
       } else {
+        av.vendor_cmd = vendor;
         evt = tBTA_AV_EVT::VENDOR_CMD;
       }
     } else if ((p_cb->features & BTA_AV_FEAT_VENDOR) &&
                p_data->rc_msg.msg.hdr.ctype >= AVRC_RSP_NOT_IMPL) {
       /* else if configured to support vendor specific and it's a response */
       if ((p_cb->features & BTA_AV_FEAT_METADATA) && (p_vendor->company_id == AVRC_CO_METADATA)) {
-        av.meta_msg.p_msg = &p_data->rc_msg.msg;
+        av.meta_msg = {
+                .rc_handle = p_data->rc_msg.handle,
+                .len = p_vendor->vendor_len,
+                .label = p_data->rc_msg.label,
+                .code = p_data->rc_msg.msg.hdr.ctype,
+                .company_id = p_vendor->company_id,
+                .p_data = p_vendor->p_vendor_data,
+                .p_msg = &p_data->rc_msg.msg,
+        };
         evt = tBTA_AV_EVT::META_MSG;
       } else {
+        av.vendor_rsp = vendor;
         evt = tBTA_AV_EVT::VENDOR_RSP;
       }
     } else if (!(p_cb->features & BTA_AV_FEAT_VENDOR) &&
@@ -1146,35 +1175,42 @@ void bta_av_rc_msg(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
     }
   } else if (p_data->rc_msg.opcode == AVRC_OP_BROWSE) {
     /* set up for callback */
-    av.meta_msg.rc_handle = p_data->rc_msg.handle;
-    av.meta_msg.company_id = p_vendor->company_id;
-    av.meta_msg.code = p_data->rc_msg.msg.hdr.ctype;
-    av.meta_msg.label = p_data->rc_msg.label;
-    av.meta_msg.p_msg = &p_data->rc_msg.msg;
-    av.meta_msg.p_data = p_data->rc_msg.msg.browse.p_browse_data;
-    av.meta_msg.len = p_data->rc_msg.msg.browse.browse_len;
+    av.meta_msg = {
+            .rc_handle = p_data->rc_msg.handle,
+            .len = p_data->rc_msg.msg.browse.browse_len,
+            .label = p_data->rc_msg.label,
+            .code = p_data->rc_msg.msg.hdr.ctype,
+            .company_id = p_vendor->company_id,
+            .p_data = p_data->rc_msg.msg.browse.p_browse_data,
+            .p_msg = &p_data->rc_msg.msg,
+    };
     evt = tBTA_AV_EVT::META_MSG;
   }
 
-  if (evt == tBTA_AV_EVT::INVALID && rc_rsp.rsp.status != AVRC_STS_NO_RSP) {
+  if (evt == tBTA_AV_EVT::INVALID) {
+    if (rc_rsp.rsp.status == AVRC_STS_NO_RSP) {
+      log::verbose("Invalid event and no response packet expected");
+      return;
+    }
     if (!p_pkt) {
+      log::verbose("Invalid event requires building a response packet");
       rc_rsp.rsp.opcode = p_data->rc_msg.opcode;
       AVRC_BldResponse(0, &rc_rsp, &p_pkt);
     }
     if (p_pkt) {
+      log::verbose("Invalid event sending a response packet");
       AVRC_MsgReq(p_data->rc_msg.handle, p_data->rc_msg.label, ctype, p_pkt,
                   /* vendor_header_present= */ false);
     }
+    return;
   }
 
-  /* call callback */
-  if (evt != tBTA_AV_EVT::INVALID) {
-    av.remote_cmd.rc_handle = p_data->rc_msg.handle;
-    (*p_cb->p_cback)(evt, &av);
-    /* If browsing message, then free the browse message buffer */
-    if (p_data->rc_msg.opcode == AVRC_OP_BROWSE && p_data->rc_msg.msg.browse.p_browse_pkt != NULL) {
-      bta_av_rc_free_browse_msg(p_cb, p_data);
-    }
+  log::verbose("Send the callback with the event state");
+  (*p_cb->p_cback)(evt, &av);
+
+  if (p_data->rc_msg.opcode == AVRC_OP_BROWSE && p_data->rc_msg.msg.browse.p_browse_pkt != NULL) {
+    log::verbose("Browse message event received so free the message buffer");
+    bta_av_rc_free_browse_msg(p_cb, p_data);
   }
 }
 

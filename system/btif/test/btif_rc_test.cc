@@ -282,7 +282,7 @@ TEST_F(BtifRcWithCallbacksTest, send_groupnavigation_cmd_test) {
   p_dev->rc_features = BTA_AV_FEAT_ADV_CTRL | BTA_AV_FEAT_RCTG;
   BtStatus status = btif_rc_ctrl_get_interface()->send_group_navigation_cmd(kDeviceAddress, 0, 0);
   ASSERT_EQ(status, BtifStatus());
-  ASSERT_EQ(1, get_func_call_count("BTA_AvRemoteVendorUniqueCmd"));
+  ASSERT_EQ(1, get_func_call_count("BTA_AvPassThruVendorUniqueCmd"));
 }
 
 TEST_F(BtifRcWithCallbacksTest, volume_change_notification_rsp_test) {
@@ -1153,7 +1153,7 @@ TEST_F(BtifRcTest, btif_rc_handler_no_op_events) {
   tBTA_AV data{};
   // These events only log and do nothing else.
   btif_rc_handler(tBTA_AV_EVT::RC_BROWSE_CLOSE, &data);
-  btif_rc_handler(tBTA_AV_EVT::REMOTE_CMD, &data);
+  btif_rc_handler(tBTA_AV_EVT::PASS_THRU_CMD, &data);
   // Default case
   btif_rc_handler(tBTA_AV_EVT::ENABLE, &data);
 }
@@ -1224,11 +1224,6 @@ struct get_folder_items_cb_t {
 static std::promise<get_folder_items_cb_t> g_get_folder_items_promise;
 
 #include "stack/include/avrc_defs.h"
-
-[[maybe_unused]] static void BTA_AvRemoteVendorUniqueCmd(uint8_t, uint8_t, tBTA_AV_CODE, uint8_t*,
-                                                         uint16_t) {
-  inc_func_call_count(__func__);
-}
 
 struct setplayerappsetting_rsp_cb_t {
   RawAddress raw_address;
@@ -1381,7 +1376,7 @@ protected:
   }
 };
 
-TEST_F(BtifRcHandlerTest, remote_rsp_passthrough) {
+TEST_F(BtifRcHandlerTest, pass_thru_rsp_passthrough) {
   g_passthrough_rsp_promise = std::promise<passthrough_rsp_cb_t>();
   auto future = g_passthrough_rsp_promise.get_future();
 
@@ -1390,23 +1385,23 @@ TEST_F(BtifRcHandlerTest, remote_rsp_passthrough) {
           allocate_dev(0, kDeviceAddress, BTRC_CONNECTION_STATE_CONNECTED, kRcHandle);
   p_dev->rc_features = BTA_AV_FEAT_RCTG;
 
-  tBTA_AV data = {.remote_rsp = {
+  tBTA_AV data = {.pass_thru_rsp = {
                           .rc_handle = kRcHandle,
                           .rc_id = AVRC_ID_0,  // some non-vendor id
                           .key_state = 0,
                           .label = 1,
                   }};
 
-  btif_rc_handler(tBTA_AV_EVT::REMOTE_RSP, &data);
+  btif_rc_handler(tBTA_AV_EVT::PASS_THRU_RSP, &data);
 
   ASSERT_EQ(std::future_status::ready, future.wait_for(2s));
   auto res = future.get();
   ASSERT_EQ(res.raw_address, kDeviceAddress);
-  ASSERT_EQ(res.id, data.remote_rsp.rc_id);
-  ASSERT_EQ(res.key_state, data.remote_rsp.key_state);
+  ASSERT_EQ(res.id, data.pass_thru_rsp.rc_id);
+  ASSERT_EQ(res.key_state, data.pass_thru_rsp.key_state);
 }
 
-TEST_F(BtifRcHandlerTest, remote_rsp_vendor) {
+TEST_F(BtifRcHandlerTest, pass_thru_rsp_vendor) {
   g_groupnavigation_rsp_promise = std::promise<groupnavigation_rsp_cb_t>();
   auto future = g_groupnavigation_rsp_promise.get_future();
 
@@ -1415,7 +1410,7 @@ TEST_F(BtifRcHandlerTest, remote_rsp_vendor) {
           allocate_dev(0, kDeviceAddress, BTRC_CONNECTION_STATE_CONNECTED, kRcHandle);
   p_dev->rc_features = BTA_AV_FEAT_RCTG;
 
-  tBTA_AV data = {.remote_rsp = {
+  tBTA_AV data = {.pass_thru_rsp = {
                           .rc_handle = kRcHandle,
                           .rc_id = AVRC_ID_VENDOR,
                           .key_state = 1,
@@ -1424,7 +1419,7 @@ TEST_F(BtifRcHandlerTest, remote_rsp_vendor) {
                           .label = 2,
                   }};
 
-  btif_rc_handler(tBTA_AV_EVT::REMOTE_RSP, &data);
+  btif_rc_handler(tBTA_AV_EVT::PASS_THRU_RSP, &data);
 
   ASSERT_EQ(std::future_status::ready, future.wait_for(2s));
   auto res = future.get();

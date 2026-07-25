@@ -52,7 +52,7 @@
 enum {
   /* these events are handled by the AV main state machine */
   BTA_AV_API_DISABLE_EVT = BTA_SYS_EVT_START(BTA_ID_AV),
-  BTA_AV_API_REMOTE_CMD_EVT,
+  BTA_AV_API_PASS_THRU_CMD_EVT,
   BTA_AV_API_VENDOR_CMD_EVT,
   BTA_AV_API_VENDOR_RSP_EVT,
   BTA_AV_API_META_RSP_EVT,
@@ -288,12 +288,12 @@ typedef struct {
   uint8_t error_code;
 } tBTA_AV_API_PROTECT_RSP;
 
-/* data type for BTA_AV_API_REMOTE_CMD_EVT */
+/* data type for BTA_AV_API_PASS_THRU_CMD_EVT */
 typedef struct {
   BT_HDR_RIGID hdr;
   tAVRC_MSG_PASS_THRU msg;
   uint8_t label;
-} tBTA_AV_API_REMOTE_CMD;
+} tBTA_AV_API_PASS_THRU_CMD;
 
 /* data type for BTA_AV_API_VENDOR_CMD_EVT and RSP */
 typedef struct {
@@ -434,7 +434,7 @@ union tBTA_AV_DATA {
   tBTA_AV_API_DISCNT api_discnt;
   tBTA_AV_API_PROTECT_REQ api_protect_req;
   tBTA_AV_API_PROTECT_RSP api_protect_rsp;
-  tBTA_AV_API_REMOTE_CMD api_remote_cmd;
+  tBTA_AV_API_PASS_THRU_CMD api_pass_thru_cmd;
   tBTA_AV_API_VENDOR api_vendor;
   tBTA_AV_API_RCFG api_reconfig;
   tBTA_AV_CI_SETCONFIG ci_setconfig;
@@ -730,7 +730,7 @@ void bta_av_dereg_comp(tBTA_AV_DATA* p_data);
 /* sm action functions */
 void bta_av_disable(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data);
 void bta_av_rc_opened(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data);
-void bta_av_rc_remote_cmd(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data);
+void bta_av_rc_pass_thru_cmd(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data);
 void bta_av_rc_vendor_cmd(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data);
 void bta_av_rc_vendor_rsp(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data);
 void bta_av_rc_msg(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data);

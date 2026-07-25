@@ -348,8 +348,8 @@ struct btif_rc_interface {
                                      rc_browse_context_t* p_context);
   void (*btif_rc_transaction_timer_timeout)(void* data);
   void (*btif_rc_transaction_timeout_handler)(uint16_t /* event */, char* data);
-  void (*handle_rc_passthrough_rsp)(tBTA_AV_REMOTE_RSP* p_remote_rsp);
-  void (*handle_rc_vendorunique_rsp)(tBTA_AV_REMOTE_RSP* p_remote_rsp);
+  void (*handle_rc_passthrough_rsp)(tBTA_AV_PASS_THRU_RSP* p_pass_thru_rsp);
+  void (*handle_rc_vendorunique_rsp)(tBTA_AV_PASS_THRU_RSP* p_pass_thru_rsp);
   void (*handle_avk_rc_metamsg_cmd)(tBTA_AV_META_MSG* pmeta_msg);
   void (*handle_avk_rc_metamsg_rsp)(tBTA_AV_META_MSG* pmeta_msg);
 };
