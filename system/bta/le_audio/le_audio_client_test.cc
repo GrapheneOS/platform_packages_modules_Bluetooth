@@ -5431,9 +5431,6 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsOlderMagicStorage) {
   Mock::VerifyAndClearExpectations(&mock_gatt_interface_);
 
   // Now perform the actual test flow exactly like LoadStoredEarbudsBrokenStorage
-  ON_CALL(mock_gatt_interface_, Open(_, _, BTM_BLE_DIRECT_CONNECTION))
-          .WillByDefault(DoAll(Return()));
-
   bool autoconnect = true;
   EXPECT_CALL(mock_storage_load, Call()).WillOnce([&]() {
     do_in_main_thread(base::BindOnce(
@@ -5449,9 +5446,11 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsOlderMagicStorage) {
     SyncOnMainLoop();
   });
 
-  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address0, BTM_BLE_DIRECT_CONNECTION))
+  EXPECT_CALL(mock_gatt_interface_,
+              Open(app_id, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
-  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address1, BTM_BLE_DIRECT_CONNECTION))
+  EXPECT_CALL(mock_gatt_interface_,
+              Open(app_id, test_address1, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
   // Re-Initialize
