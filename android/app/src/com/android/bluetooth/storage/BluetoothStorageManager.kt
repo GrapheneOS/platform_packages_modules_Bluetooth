@@ -199,6 +199,7 @@ constructor(
             "is_tethering_on: $isTetheringOn",
             "active_a2dp_devices: ${activeA2DpDevicesList.anonymize()}",
             "active_hfp_devices: ${activeHfpDevicesList.anonymize()}",
+            "active_le_audio_devices: ${activeLeAudioDevicesList.anonymize()}",
         )
 
         val cachedAddresses = synchronized(memoryOnlyCache) { memoryOnlyCache.keys.toSet() }
@@ -911,6 +912,12 @@ constructor(
             .mapNotNull { adapterService.getDeviceFromAddress(it) }
             .reversed()
 
+    /** @return the list of most recently active LE_AUDIO devices */
+    fun getMostRecentlyActiveLeAudioDevices(): List<BluetoothDevice> =
+        protoStorage.activeLeAudioDevicesList
+            .mapNotNull { adapterService.getDeviceFromAddress(it) }
+            .reversed()
+
     /**
      * Updates the storage when a device connects.
      *
@@ -949,6 +956,16 @@ constructor(
                         activeHfpDevices += address
                         logEvent(device, "Added to active HFP: ${activeHfpDevices.anonymize()}")
                     }
+                    BluetoothProfile.LE_AUDIO -> {
+                        val newActives = activeLeAudioDevices.filter { it != address }
+                        activeLeAudioDevices.clear()
+                        activeLeAudioDevices.addAll(newActives)
+                        activeLeAudioDevices += address
+                        logEvent(
+                            device,
+                            "Added to active LE_AUDIO: ${activeLeAudioDevices.anonymize()}",
+                        )
+                    }
                 }
             }
         }
@@ -977,6 +994,15 @@ constructor(
                         activeHfpDevices.addAll(newActives)
                         logEvent(device, "Removed from HFP: ${activeHfpDevices.anonymize()}")
                     }
+                    BluetoothProfile.LE_AUDIO -> {
+                        val newActives = activeLeAudioDevices.filter { it != device.address }
+                        activeLeAudioDevices.clear()
+                        activeLeAudioDevices.addAll(newActives)
+                        logEvent(
+                            device,
+                            "Removed from LE_AUDIO: ${activeLeAudioDevices.anonymize()}",
+                        )
+                    }
                 }
             }
         }
@@ -994,6 +1020,10 @@ constructor(
                 val newHfp = activeHfpDevices.filter { it != device.address }
                 activeHfpDevices.clear()
                 activeHfpDevices.addAll(newHfp)
+
+                val newLeAudio = activeLeAudioDevices.filter { it != device.address }
+                activeLeAudioDevices.clear()
+                activeLeAudioDevices.addAll(newLeAudio)
             }
         }
 
@@ -1043,6 +1073,10 @@ constructor(
                 val newHfpActives = activeHfpDevices.filter { bondedAddresses.contains(it) }
                 activeHfpDevices.clear()
                 activeHfpDevices.addAll(newHfpActives)
+
+                val newLeAudioActives = activeLeAudioDevices.filter { bondedAddresses.contains(it) }
+                activeLeAudioDevices.clear()
+                activeLeAudioDevices.addAll(newLeAudioActives)
             }
         }
     }

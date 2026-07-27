@@ -1681,7 +1681,9 @@ protected:
     set_com_android_bluetooth_flags_leaudio_fix_update_available_context_type(true);
     set_com_android_bluetooth_flags_csis_quirk_for_single_device_with_sirk_all_zeros(true);
     set_com_android_bluetooth_flags_leaudio_codec_id_support(true);
+    set_com_android_bluetooth_flags_leaudio_change_autoconnect_policy(true);
     set_com_android_bluetooth_flags_leaudio_improve_configuration_caching(true);
+    set_com_android_bluetooth_flags_leaudio_fast_enable_support(true);
     set_com_android_bluetooth_flags_leaudio_fix_resume_while_reconfiguration(true);
     set_com_android_bluetooth_flags_leaudio_gatt_multiread_quirk(true);
     set_com_android_bluetooth_flags_leaudio_vap_direct_jni_synchronization(true);
@@ -1956,6 +1958,10 @@ protected:
       uint16_t ctp_char = 0;
       uint16_t ctp_ccc = 0;
       uint16_t ctp_ccc_val = 0;
+      uint16_t feature_char = 0;
+      uint8_t feature_char_val = 0;
+      uint16_t feature_ccc = 0;
+      uint16_t feature_ccc_val = 0;
       uint16_t end = 0;
       uint16_t ase_count = 0;
 
@@ -2624,9 +2630,17 @@ protected:
         bob.AddCharacteristic(
                 ascs->ctp_char, ascs->ctp_char + 1,
                 bluetooth::le_audio::uuid::kAudioStreamEndpointControlPointCharacteristicUuid,
-                GATT_CHAR_PROP_BIT_READ);
+                GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_WRITE | GATT_CHAR_PROP_BIT_NOTIFY);
         if (ascs->ctp_ccc) {
           bob.AddDescriptor(ascs->ctp_ccc, Uuid::From16Bit(GATT_UUID_CHAR_CLIENT_CONFIG));
+        }
+      }
+      if (ascs->feature_char) {
+        bob.AddCharacteristic(ascs->feature_char, ascs->feature_char + 1,
+                              bluetooth::le_audio::uuid::kAudioStreamEndpointFeatures,
+                              GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_NOTIFY);
+        if (ascs->feature_ccc) {
+          bob.AddDescriptor(ascs->feature_ccc, Uuid::From16Bit(GATT_UUID_CHAR_CLIENT_CONFIG));
         }
       }
     }
@@ -2821,6 +2835,10 @@ protected:
       ascs->ctp_char = handle;
       handle += 2;
       ascs->ctp_ccc = handle;
+      handle++;
+      ascs->feature_char = handle;
+      handle += 2;
+      ascs->feature_ccc = handle;
       handle++;
       ascs->end = handle;
       // other params
@@ -3025,6 +3043,10 @@ protected:
                     } else {
                       value = UINT16_TO_VEC_UINT8(ascs->ctp_ccc_val);
                     }
+                  } else if (handle == ascs->feature_ccc) {
+                    value = UINT16_TO_VEC_UINT8(ascs->feature_ccc_val);
+                  } else if (handle == ascs->feature_char + 1) {
+                    value = {ascs->feature_char_val};
                   } else {
                     for (idx = 0; idx < ascs->ase_count; idx++) {
                       if (handle == ascs->sink_ase_ccc[idx] + 1) {
@@ -3942,6 +3964,45 @@ TEST_F(UnicastTest, ConnectOneEarbudEmpty) {
           .Times(1);
   EXPECT_CALL(mock_gatt_interface_, Close(_)).Times(1);
   ConnectLeAudio(test_address0);
+}
+
+TEST_F(UnicastTest, ConnectOneEarbudAscsFeatureRead) {
+  const RawAddress test_address0 = GetTestAddress(0);
+  int group_id = bluetooth::groups::kGroupUnknown;
+
+  SetSampleDatabaseEarbudsValid(1, test_address0, codec_spec_conf::kLeAudioLocationStereo,
+                                codec_spec_conf::kLeAudioLocationStereo, default_channel_cnt,
+                                default_channel_cnt, 0x0004,
+                                /* source sample freq 16khz */ true, /*add_csis*/
+                                true,                                /*add_cas*/
+                                true,                                /*add_pacs*/
+                                default_ase_cnt /*add_ascs*/, 1 /*set_size*/, 0 /*rank*/);
+
+  peer_devices.at(1)->ascs->feature_char_val = 0x03;
+
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnConnectionState(ConnectionState::CONNECTED, test_address0))
+          .Times(1);
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnGroupNodeStatus(test_address0, _, GroupNodeStatus::ADDED))
+          .WillOnce(SaveArg<1>(&group_id));
+
+  ConnectLeAudio(test_address0);
+
+  ASSERT_NE(group_id, bluetooth::groups::kGroupUnknown);
+  // Start streaming
+  LeAudioClient::Get()->GroupSetActive(group_id);
+
+  SyncOnMainLoop();
+  EXPECT_CALL(mock_state_machine_, StartStream(_, _, _, _)).Times(1);
+  StartStreaming(AUDIO_USAGE_MEDIA, AUDIO_CONTENT_TYPE_MUSIC, group_id);
+  SyncOnMainLoop();
+
+  ASSERT_NE(0lu, streaming_groups.count(group_id));
+  auto group = streaming_groups.at(group_id);
+  auto device = group->GetFirstDevice();
+  ASSERT_NE(device, nullptr);
+  EXPECT_EQ(0x03, device->ascs_feature_flags_);
 }
 
 TEST_F(UnicastTest, ConnectOneEarbudNoPacs) {
@@ -5051,7 +5112,7 @@ TEST_F(UnicastTestNoInit, ConnectFailedDueToInvalidParameters) {
 
   /* Prepare  mock to not inject connect event so the device can stay in
    * CONNECTING state*/
-  ON_CALL(mock_gatt_interface_, Open(_, _, BTM_BLE_DIRECT_CONNECTION))
+  ON_CALL(mock_gatt_interface_, Open(_, _, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .WillByDefault(DoAll(Return()));
 
   const RawAddress test_address0 = GetTestAddress(0);
@@ -5096,22 +5157,24 @@ TEST_F(UnicastTestNoInit, ConnectFailedDueToInvalidParameters) {
   EXPECT_CALL(mock_storage_load, Call()).WillOnce([&]() {
     do_in_main_thread(base::Bind(&LeAudioClient::AddFromStorage, test_address0, autoconnect,
                                  codec_spec_conf::kLeAudioLocationFrontLeft,
-                                 codec_spec_conf::kLeAudioLocationFrontLeft, 0xff, 0xff,
+                                 codec_spec_conf::kLeAudioLocationFrontLeft, 0xff, 0xff, 0x00,
                                  std::move(handles), std::move(snk_pacs), std::move(src_pacs),
                                  std::move(ases), std::move(gmap_data)));
     do_in_main_thread(base::Bind(&LeAudioClient::AddFromStorage, test_address1, autoconnect,
                                  codec_spec_conf::kLeAudioLocationFrontRight,
-                                 codec_spec_conf::kLeAudioLocationFrontRight, 0xff, 0xff,
+                                 codec_spec_conf::kLeAudioLocationFrontRight, 0xff, 0xff, 0x00,
                                  std::move(handles), std::move(snk_pacs), std::move(src_pacs),
                                  std::move(ases), std::move(gmap_data)));
   });
 
-  // Expect stored device0 to connect automatically (first directed connection )
-  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address0, BTM_BLE_DIRECT_CONNECTION))
+  // Expect stored device0 to start target announcements
+  EXPECT_CALL(mock_gatt_interface_,
+              Open(app_id, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
-  // Expect stored device1 to connect automatically (first direct connection)
-  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address1, BTM_BLE_DIRECT_CONNECTION))
+  // Expect stored device1 to start target announcements
+  EXPECT_CALL(mock_gatt_interface_,
+              Open(app_id, test_address1, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
   ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address1, _)).WillByDefault(DoAll(Return(true)));
@@ -5160,7 +5223,7 @@ TEST_F(UnicastTestNoInit, ConnectFailedDueToInvalidParameters) {
   Mock::VerifyAndClearExpectations(&mock_gatt_interface_);
 }
 
-TEST_F(UnicastTestNoInit, LoadStoredEarbudsBroakenStorage) {
+TEST_F(UnicastTestNoInit, LoadStoredEarbudsBrokenStorage) {
   // Prepare two devices
   uint8_t group_size = 2;
   uint8_t group_id = 2;
@@ -5170,7 +5233,7 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsBroakenStorage) {
 
   /* Prepare  mock to not inject connect event so the device can stay in
    * CONNECTING state*/
-  ON_CALL(mock_gatt_interface_, Open(_, _, BTM_BLE_DIRECT_CONNECTION))
+  ON_CALL(mock_gatt_interface_, Open(_, _, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .WillByDefault(DoAll(Return()));
 
   const RawAddress test_address0 = GetTestAddress(0);
@@ -5201,23 +5264,25 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsBroakenStorage) {
     do_in_main_thread(base::BindOnce(
             &LeAudioClient::AddFromStorage, test_address0, autoconnect,
             codec_spec_conf::kLeAudioLocationFrontLeft, codec_spec_conf::kLeAudioLocationFrontLeft,
-            0xff, 0xff, std::move(empty_buf), std::move(empty_buf), std::move(empty_buf),
+            0xff, 0xff, 0x00, std::move(empty_buf), std::move(empty_buf), std::move(empty_buf),
             std::move(empty_buf), std::move(empty_buf)));
     do_in_main_thread(base::BindOnce(&LeAudioClient::AddFromStorage, test_address1, autoconnect,
                                      codec_spec_conf::kLeAudioLocationFrontRight,
-                                     codec_spec_conf::kLeAudioLocationFrontRight, 0xff, 0xff,
+                                     codec_spec_conf::kLeAudioLocationFrontRight, 0xff, 0xff, 0x00,
                                      std::move(empty_buf), std::move(empty_buf),
                                      std::move(empty_buf), std::move(empty_buf),
                                      std::move(empty_buf)));
     SyncOnMainLoop();
   });
 
-  // Expect stored device0 to connect automatically (first directed connection )
-  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address0, BTM_BLE_DIRECT_CONNECTION))
+  // Expect stored device0 to start target announcements
+  EXPECT_CALL(mock_gatt_interface_,
+              Open(app_id, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
-  // Expect stored device1 to connect automatically (first direct connection)
-  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address1, BTM_BLE_DIRECT_CONNECTION))
+  // Expect stored device1 to start target announcements
+  EXPECT_CALL(mock_gatt_interface_,
+              Open(app_id, test_address1, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
   ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address1, _)).WillByDefault(DoAll(Return(true)));
@@ -5284,6 +5349,152 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsBroakenStorage) {
   DisconnectLeAudioWithAclClose(test_address1, 2);
 }
 
+TEST_F(UnicastTestNoInit, LoadStoredEarbudsOlderMagicStorage) {
+  // Prepare two devices
+  uint8_t group_size = 2;
+  uint8_t group_id = 2;
+
+  const RawAddress test_address0 = GetTestAddress(0);
+  SetSampleDatabaseEarbudsValid(1, test_address0, codec_spec_conf::kLeAudioLocationFrontLeft,
+                                codec_spec_conf::kLeAudioLocationFrontLeft, default_channel_cnt,
+                                default_channel_cnt, 0x0004,
+                                /* source sample freq 16khz */ true, /*add_csis*/
+                                true,                                /*add_cas*/
+                                true,                                /*add_pacs*/
+                                default_ase_cnt,                     /*add_ascs_cnt*/
+                                group_size, 1);
+
+  const RawAddress test_address1 = GetTestAddress(1);
+  SetSampleDatabaseEarbudsValid(2, test_address1, codec_spec_conf::kLeAudioLocationFrontRight,
+                                codec_spec_conf::kLeAudioLocationFrontRight, default_channel_cnt,
+                                default_channel_cnt, 0x0004,
+                                /* source sample freq 16khz */ true, /*add_csis*/
+                                true,                                /*add_cas*/
+                                true,                                /*add_pacs*/
+                                default_ase_cnt,                     /*add_ascs_cnt*/
+                                group_size, 2);
+
+  ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address0, _)).WillByDefault(DoAll(Return(true)));
+  ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address1, _)).WillByDefault(DoAll(Return(true)));
+  ON_CALL(mock_groups_module_, GetGroupId(_, _)).WillByDefault(DoAll(Return(group_id)));
+
+  // 1. Initialize
+  ON_CALL(mock_gatt_interface_, AppRegister(_, _, _))
+          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), Return(app_id)));
+  std::vector<::bluetooth::le_audio::btle_audio_codec_config_t> framework_encode_preference;
+  LeAudioClient::Initialize(
+          &mock_audio_hal_client_callbacks_,
+          base::Bind([](MockFunction<bool()>* foo) { return foo->Call(); }, &mock_hal_2_1_verifier),
+          framework_encode_preference);
+
+  // Connect both devices to get valid storage data
+  ConnectLeAudio(test_address0, 1);
+  ConnectLeAudio(test_address1, 2);
+
+  // Capture valid storage data
+  std::vector<uint8_t> handles0, ases0, src_pacs0, snk_pacs0, gmap_data0;
+  LeAudioClient::GetHandlesForStorage(test_address0, handles0);
+  LeAudioClient::GetAsesForStorage(test_address0, ases0);
+  LeAudioClient::GetSourcePacsForStorage(test_address0, src_pacs0);
+  LeAudioClient::GetSinkPacsForStorage(test_address0, snk_pacs0);
+  LeAudioClient::GetGmapForStorage(test_address0, gmap_data0);
+
+  std::vector<uint8_t> handles1, ases1, src_pacs1, snk_pacs1, gmap_data1;
+  LeAudioClient::GetHandlesForStorage(test_address1, handles1);
+  LeAudioClient::GetAsesForStorage(test_address1, ases1);
+  LeAudioClient::GetSourcePacsForStorage(test_address1, src_pacs1);
+  LeAudioClient::GetSinkPacsForStorage(test_address1, snk_pacs1);
+  LeAudioClient::GetGmapForStorage(test_address1, gmap_data1);
+
+  // Modify handles to be V0
+  if (handles0.size() > 0 && handles0[0] == 0x01) {
+    handles0[0] = 0x00;
+    handles0.resize(handles0.size() - 4);
+  }
+  if (handles1.size() > 0 && handles1[0] == 0x01) {
+    handles1[0] = 0x00;
+    handles1.resize(handles1.size() - 4);
+  }
+
+  // Disconnect and Cleanup
+  DisconnectLeAudioWithAclClose(test_address0, 1);
+  DisconnectLeAudioWithAclClose(test_address1, 2);
+
+  if (LeAudioClient::IsLeAudioClientRunning()) {
+    LeAudioClient::Cleanup();
+    ASSERT_FALSE(LeAudioClient::IsLeAudioClientRunning());
+  }
+
+  Mock::VerifyAndClearExpectations(&mock_hal_2_1_verifier);
+  Mock::VerifyAndClearExpectations(&mock_storage_load);
+  Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
+  Mock::VerifyAndClearExpectations(&mock_gatt_interface_);
+
+  // Now perform the actual test flow exactly like LoadStoredEarbudsBrokenStorage
+  bool autoconnect = true;
+  EXPECT_CALL(mock_storage_load, Call()).WillOnce([&]() {
+    do_in_main_thread(base::BindOnce(
+            &LeAudioClient::AddFromStorage, test_address0, autoconnect,
+            codec_spec_conf::kLeAudioLocationFrontLeft, codec_spec_conf::kLeAudioLocationFrontLeft,
+            0xff, 0xff, 0x00, std::move(handles0), std::move(snk_pacs0), std::move(src_pacs0),
+            std::move(ases0), std::move(gmap_data0)));
+    do_in_main_thread(base::BindOnce(
+            &LeAudioClient::AddFromStorage, test_address1, autoconnect,
+            codec_spec_conf::kLeAudioLocationFrontRight,
+            codec_spec_conf::kLeAudioLocationFrontRight, 0xff, 0xff, 0x00, std::move(handles1),
+            std::move(snk_pacs1), std::move(src_pacs1), std::move(ases1), std::move(gmap_data1)));
+    SyncOnMainLoop();
+  });
+
+  EXPECT_CALL(mock_gatt_interface_,
+              Open(app_id, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+          .Times(1);
+  EXPECT_CALL(mock_gatt_interface_,
+              Open(app_id, test_address1, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+          .Times(1);
+
+  // Re-Initialize
+  ON_CALL(mock_gatt_interface_, AppRegister(_, _, _))
+          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), Return(app_id)));
+  LeAudioClient::Initialize(
+          &mock_audio_hal_client_callbacks_,
+          base::Bind([](MockFunction<bool()>* foo) { return foo->Call(); }, &mock_hal_2_1_verifier),
+          framework_encode_preference);
+  mock_storage_load.Call();
+  SyncOnMainLoop();
+
+  Mock::VerifyAndClearExpectations(&mock_gatt_interface_);
+
+  EXPECT_CALL(mock_gatt_interface_,
+              Open(app_id, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+          .Times(1);
+  EXPECT_CALL(mock_gatt_interface_,
+              Open(app_id, test_address1, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+          .Times(1);
+
+  InjectConnectedEvent(test_address0, 0, GATT_ERROR);
+  InjectConnectedEvent(test_address1, 0, GATT_ERROR);
+  SyncOnMainLoop();
+
+  Mock::VerifyAndClearExpectations(&mock_gatt_interface_);
+
+  EXPECT_CALL(mock_gatt_interface_, ServiceSearchRequest(2)).Times(1);
+  EXPECT_CALL(mock_gatt_interface_, ServiceSearchRequest(1)).Times(1);
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnConnectionState(ConnectionState::CONNECTED, test_address0))
+          .Times(1);
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnConnectionState(ConnectionState::CONNECTED, test_address1))
+          .Times(1);
+
+  InjectConnectedEvent(test_address0, 1);
+  InjectConnectedEvent(test_address1, 2);
+  SyncOnMainLoop();
+
+  DisconnectLeAudioWithAclClose(test_address0, 1);
+  DisconnectLeAudioWithAclClose(test_address1, 2);
+}
+
 TEST_F(UnicastTestNoInit, LoadStoredEarbudsCsisGrouped) {
   // Prepare two devices
   uint8_t group_size = 2;
@@ -5291,7 +5502,7 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsCsisGrouped) {
 
   /* Prepare  mock to not inject connect event so the device can stay in
    * CONNECTING state*/
-  ON_CALL(mock_gatt_interface_, Open(_, _, BTM_BLE_DIRECT_CONNECTION))
+  ON_CALL(mock_gatt_interface_, Open(_, _, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .WillByDefault(DoAll(Return()));
 
   const RawAddress test_address0 = GetTestAddress(0);
@@ -5336,23 +5547,25 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsCsisGrouped) {
   EXPECT_CALL(mock_storage_load, Call()).WillOnce([&]() {
     do_in_main_thread(base::BindOnce(&LeAudioClient::AddFromStorage, test_address0, autoconnect,
                                      codec_spec_conf::kLeAudioLocationFrontLeft,
-                                     codec_spec_conf::kLeAudioLocationFrontLeft, 0xff, 0xff,
+                                     codec_spec_conf::kLeAudioLocationFrontLeft, 0xff, 0xff, 0x00,
                                      std::move(handles), std::move(snk_pacs), std::move(src_pacs),
                                      std::move(ases), std::move(gmap_data)));
     do_in_main_thread(base::BindOnce(&LeAudioClient::AddFromStorage, test_address1, autoconnect,
                                      codec_spec_conf::kLeAudioLocationFrontRight,
-                                     codec_spec_conf::kLeAudioLocationFrontRight, 0xff, 0xff,
+                                     codec_spec_conf::kLeAudioLocationFrontRight, 0xff, 0xff, 0x00,
                                      std::move(handles), std::move(snk_pacs), std::move(src_pacs),
                                      std::move(ases), std::move(gmap_data)));
     SyncOnMainLoop();
   });
 
-  // Expect stored device0 to connect automatically (first directed connection )
-  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address0, BTM_BLE_DIRECT_CONNECTION))
+  // Expect stored device0 to start target announcements
+  EXPECT_CALL(mock_gatt_interface_,
+              Open(app_id, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
-  // Expect stored device1 to connect automatically (first direct connection)
-  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address1, BTM_BLE_DIRECT_CONNECTION))
+  // Expect stored device1 to start target announcements
+  EXPECT_CALL(mock_gatt_interface_,
+              Open(app_id, test_address1, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
   ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address1, _)).WillByDefault(DoAll(Return(true)));
@@ -5466,7 +5679,7 @@ TEST_F(UnicastTest, LoadStoredBandedHeadphones) {
     do_in_main_thread(base::BindOnce(&LeAudioClient::AddFromStorage, test_address0, autoconnect,
                                      codec_spec_conf::kLeAudioLocationFrontLeft |
                                              codec_spec_conf::kLeAudioLocationFrontRight,
-                                     codec_spec_conf::kLeAudioLocationMonoAudio, 0xff, 0xff,
+                                     codec_spec_conf::kLeAudioLocationMonoAudio, 0xff, 0xff, 0x00,
                                      std::move(handles), std::move(snk_pacs), std::move(src_pacs),
                                      std::move(ases), std::move(gmap_data)));
     SyncOnMainLoop();
@@ -5474,7 +5687,7 @@ TEST_F(UnicastTest, LoadStoredBandedHeadphones) {
 
   /* Prepare  mock to not inject connect event so the device can stay in
    * CONNECTING state*/
-  ON_CALL(mock_gatt_interface_, Open(_, _, BTM_BLE_DIRECT_CONNECTION))
+  ON_CALL(mock_gatt_interface_, Open(_, _, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .WillByDefault(DoAll(Return()));
 
   // Re-Initialize & load from storage
@@ -5530,7 +5743,7 @@ TEST_F(UnicastTestNoInit, ServiceChangedBeforeServiceIsConnected) {
 
   /* Prepare  mock to not inject connect event so the device can stay in
    * CONNECTING state*/
-  ON_CALL(mock_gatt_interface_, Open(_, _, BTM_BLE_DIRECT_CONNECTION))
+  ON_CALL(mock_gatt_interface_, Open(_, _, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .WillByDefault(DoAll(Return()));
 
   const RawAddress test_address0 = GetTestAddress(0);
@@ -5575,23 +5788,25 @@ TEST_F(UnicastTestNoInit, ServiceChangedBeforeServiceIsConnected) {
   EXPECT_CALL(mock_storage_load, Call()).WillOnce([&]() {
     do_in_main_thread(base::BindOnce(&LeAudioClient::AddFromStorage, test_address0, autoconnect,
                                      codec_spec_conf::kLeAudioLocationFrontLeft,
-                                     codec_spec_conf::kLeAudioLocationFrontLeft, 0xff, 0xff,
+                                     codec_spec_conf::kLeAudioLocationFrontLeft, 0xff, 0xff, 0x00,
                                      std::move(handles), std::move(snk_pacs), std::move(src_pacs),
                                      std::move(ases), std::move(gmap_data)));
     do_in_main_thread(base::BindOnce(&LeAudioClient::AddFromStorage, test_address1, autoconnect,
                                      codec_spec_conf::kLeAudioLocationFrontRight,
-                                     codec_spec_conf::kLeAudioLocationFrontRight, 0xff, 0xff,
+                                     codec_spec_conf::kLeAudioLocationFrontRight, 0xff, 0xff, 0x00,
                                      std::move(handles), std::move(snk_pacs), std::move(src_pacs),
                                      std::move(ases), std::move(gmap_data)));
     SyncOnMainLoop();
   });
 
-  // Expect stored device0 to connect automatically (first directed connection )
-  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address0, BTM_BLE_DIRECT_CONNECTION))
+  // Expect stored device0 to start target announcements
+  EXPECT_CALL(mock_gatt_interface_,
+              Open(app_id, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
-  // Expect stored device1 to connect automatically (first direct connection)
-  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address1, BTM_BLE_DIRECT_CONNECTION))
+  // Expect stored device1 to start target announcements
+  EXPECT_CALL(mock_gatt_interface_,
+              Open(app_id, test_address1, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
   ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address1, _)).WillByDefault(DoAll(Return(true)));
@@ -5696,12 +5911,12 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsCsisGroupedDifferently) {
   EXPECT_CALL(mock_storage_load, Call()).WillOnce([&]() {
     do_in_main_thread(base::BindOnce(&LeAudioClient::AddFromStorage, test_address0, autoconnect0,
                                      codec_spec_conf::kLeAudioLocationFrontLeft,
-                                     codec_spec_conf::kLeAudioLocationFrontLeft, 0xff, 0xff,
+                                     codec_spec_conf::kLeAudioLocationFrontLeft, 0xff, 0xff, 0x00,
                                      std::move(handles), std::move(snk_pacs), std::move(src_pacs),
                                      std::move(ases), std::move(gmap_data)));
     do_in_main_thread(base::BindOnce(&LeAudioClient::AddFromStorage, test_address1, autoconnect1,
                                      codec_spec_conf::kLeAudioLocationFrontRight,
-                                     codec_spec_conf::kLeAudioLocationFrontRight, 0xff, 0xff,
+                                     codec_spec_conf::kLeAudioLocationFrontRight, 0xff, 0xff, 0x00,
                                      std::move(handles), std::move(snk_pacs), std::move(src_pacs),
                                      std::move(ases), std::move(gmap_data)));
   });
@@ -5712,13 +5927,18 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsCsisGroupedDifferently) {
           .Times(1);
   ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address0, _)).WillByDefault(DoAll(Return(true)));
 
-  // First device will got connected
-  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address0, BTM_BLE_DIRECT_CONNECTION))
-          .Times(1);
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, _)).Times(1);
+  /* Simulate connection happens for TA */
+  ON_CALL(mock_gatt_interface_, Open(app_id, _, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+          .WillByDefault(
+                  Invoke([&](AppId /*app_id*/, const RawAddress& remote_bda, bool /*is_direct*/) {
+                    InjectConnectedEvent(remote_bda, global_conn_id++);
+                  }));
+
+  // First device will get connected
   EXPECT_CALL(mock_gatt_interface_,
               Open(app_id, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
-          .Times(1);
+          .Times(2);
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, _)).Times(1);
 
   // Expect stored device1 to NOT connect automatically
   EXPECT_CALL(mock_audio_hal_client_callbacks_,
@@ -5726,7 +5946,8 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsCsisGroupedDifferently) {
           .Times(0);
   ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address1, _)).WillByDefault(DoAll(Return(true)));
 
-  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address1, BTM_BLE_DIRECT_CONNECTION))
+  EXPECT_CALL(mock_gatt_interface_,
+              Open(app_id, test_address1, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(0);
 
   // Initialize
@@ -5745,7 +5966,9 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsCsisGroupedDifferently) {
   Mock::VerifyAndClearExpectations(&mock_gatt_interface_);
   Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
 
-  // Simulate device is not there and phone fallbacks to targeted announcements
+  ON_CALL(mock_gatt_interface_, Open(app_id, _, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+          .WillByDefault(DoAll(Return()));
+  // Simulate GATT reports device is not there and phone fallbacks to targeted announcements
   EXPECT_CALL(mock_gatt_interface_,
               Open(app_id, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);

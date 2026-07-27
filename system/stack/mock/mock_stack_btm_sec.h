@@ -299,18 +299,6 @@ struct btm_set_encryption {
 };
 extern struct btm_set_encryption btm_set_encryption;
 
-// Name: btm_set_pin_type
-// Params: uint8_t pin_type, PinCode pin_code, uint8_t pin_code_len
-// Return: void
-struct btm_set_pin_type {
-  std::function<void(uint8_t pin_type, PinCode pin_code, uint8_t pin_code_len)> body{
-          [](uint8_t /* pin_type */, PinCode /* pin_code */, uint8_t /* pin_code_len */) {}};
-  void operator()(uint8_t pin_type, PinCode pin_code, uint8_t pin_code_len) {
-    body(pin_type, pin_code, pin_code_len);
-  }
-};
-extern struct btm_set_pin_type btm_set_pin_type;
-
 // Name: btm_set_security_level
 // Params: bool outgoing, const char* p_name, uint8_t service_id, uint16_t
 // sec_level, uint16_t psm, uint32_t mx_proto_id, uint32_t mx_chan_id Return:

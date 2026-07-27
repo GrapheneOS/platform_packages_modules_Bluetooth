@@ -155,6 +155,8 @@ void btif_storage_set_leaudio_sink_audio_location(const RawAddress& addr, uint32
 void btif_storage_set_leaudio_source_audio_location(const RawAddress& addr,
                                                     uint32_t source_location);
 
+void btif_storage_set_leaudio_ascs_feature_flags(const RawAddress& addr,
+                                                 uint8_t ascs_feature_flags);
 /** Store Le Audio device context types */
 void btif_storage_set_leaudio_supported_context_types(const RawAddress& addr,
                                                       uint16_t sink_supported_context_type,

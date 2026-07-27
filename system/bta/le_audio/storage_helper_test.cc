@@ -16,6 +16,7 @@
 
 #include "storage_helper.h"
 
+#include <com_android_bluetooth_flags.h>
 #include <gtest/gtest.h>
 
 using bluetooth::le_audio::LeAudioDevice;
@@ -254,20 +255,6 @@ TEST(StorageHelperTest, DeserializeAses) {
 TEST(StorageHelperTest, DeserializeHandles) {
   // clang-format off
   const std::vector<uint8_t> validHandles {
-        0x00,  // Magic
-        0x0e, 0x11,  // Control point handle
-        0x0f, 0x11,  // Control point ccc handle
-        0x05, 0x12,  // Sink audio location handle
-        0x06, 0x12,  // Sink audio location ccc handle
-        0x0b, 0x12,  // Source audio location handle
-        0x0c, 0x12,  // Source audio location ccc handle
-        0x11, 0x12,  // Supported context types handle
-        0x12, 0x12,  // Supported context types ccc handle
-        0x0e, 0x12,  // Available context types handle
-        0x0f, 0x12,  // Available context types ccc handle
-        0x03, 0xa3  // TMAP role handle
-  };
-  const std::vector<uint8_t> invalidHandlesMagic {
         0x01,  // Magic
         0x0e, 0x11,  // Control point handle
         0x0f, 0x11,  // Control point ccc handle
@@ -279,9 +266,11 @@ TEST(StorageHelperTest, DeserializeHandles) {
         0x12, 0x12,  // Supported context types ccc handle
         0x0e, 0x12,  // Available context types handle
         0x0f, 0x12,  // Available context types ccc handle
-        0x03, 0xa3  // TMAP role handle
+        0x03, 0xa3,  // TMAP role handle
+        0x02, 0xa2,  // ASCS feature handle
+        0x03, 0xa2   // ASCS feature ccc handle
   };
-    const std::vector<uint8_t> invalidHandles {
+  const std::vector<uint8_t> validHandlesV0 {
         0x00,  // Magic
         0x0e, 0x11,  // Control point handle
         0x0f, 0x11,  // Control point ccc handle
@@ -293,16 +282,57 @@ TEST(StorageHelperTest, DeserializeHandles) {
         0x12, 0x12,  // Supported context types ccc handle
         0x0e, 0x12,  // Available context types handle
         0x0f, 0x12,  // Available context types ccc handle
+        0x03, 0xa3   // TMAP role handle
+  };
+  const std::vector<uint8_t> invalidHandlesMagic {
+        0x02,  // Magic
+        0x0e, 0x11,  // Control point handle
+        0x0f, 0x11,  // Control point ccc handle
+        0x05, 0x12,  // Sink audio location handle
+        0x06, 0x12,  // Sink audio location ccc handle
+        0x0b, 0x12,  // Source audio location handle
+        0x0c, 0x12,  // Source audio location ccc handle
+        0x11, 0x12,  // Supported context types handle
+        0x12, 0x12,  // Supported context types ccc handle
+        0x0e, 0x12,  // Available context types handle
+        0x0f, 0x12,  // Available context types ccc handle
         0x03, 0xa3,  // TMAP role handle
+        0x02, 0xa2,  // ASCS feature handle
+        0x03, 0xa2   // ASCS feature ccc handle
+  };
+    const std::vector<uint8_t> invalidHandles {
+        0x01,  // Magic
+        0x0e, 0x11,  // Control point handle
+        0x0f, 0x11,  // Control point ccc handle
+        0x05, 0x12,  // Sink audio location handle
+        0x06, 0x12,  // Sink audio location ccc handle
+        0x0b, 0x12,  // Source audio location handle
+        0x0c, 0x12,  // Source audio location ccc handle
+        0x11, 0x12,  // Supported context types handle
+        0x12, 0x12,  // Supported context types ccc handle
+        0x0e, 0x12,  // Available context types handle
+        0x0f, 0x12,  // Available context types ccc handle
+        0x03, 0xa3,  // TMAP role handle
+        0x02, 0xa2,  // ASCS feature handle
+        0x03, 0xa2,  // ASCS feature ccc handle
         0x00, 0x00,  // corrupted
   };
   // clang-format on
   RawAddress test_address0 = GetTestAddress(0);
+
+  set_com_android_bluetooth_flags_leaudio_fast_enable_support(true);
   LeAudioDevice leAudioDevice(test_address0, DeviceConnectState::DISCONNECTED);
   ASSERT_TRUE(DeserializeHandles(&leAudioDevice, validHandles));
   std::vector<uint8_t> serialize;
   ASSERT_TRUE(SerializeHandles(&leAudioDevice, serialize));
   ASSERT_TRUE(serialize == validHandles);
+
+  set_com_android_bluetooth_flags_leaudio_fast_enable_support(false);
+  LeAudioDevice leAudioDeviceV0(test_address0, DeviceConnectState::DISCONNECTED);
+  ASSERT_TRUE(DeserializeHandles(&leAudioDeviceV0, validHandlesV0));
+  std::vector<uint8_t> serializeV0;
+  ASSERT_TRUE(SerializeHandles(&leAudioDeviceV0, serializeV0));
+  ASSERT_TRUE(serializeV0 == validHandlesV0);
 
   ASSERT_FALSE(DeserializeHandles(&leAudioDevice, invalidHandlesMagic));
   ASSERT_FALSE(DeserializeHandles(&leAudioDevice, invalidHandles));

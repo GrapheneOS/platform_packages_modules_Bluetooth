@@ -37,6 +37,7 @@
 #include "osi/include/allocator.h"
 #include "stack/btm/btm_sco.h"
 #include "stack/btm/btm_sec.h"
+#include "stack/connection_manager/connection_manager.h"
 #include "stack/include/acl_api.h"
 #include "stack/include/ble_hci_link_interface.h"
 #include "stack/include/bt_hdr.h"
@@ -297,6 +298,7 @@ bool l2c_link_hci_disc_comp(uint16_t handle, tHCI_REASON reason) {
     return false;
   }
 
+  bool is_fully_established = (p_lcb->link_state == LST_CONNECTED);
   bool lcb_is_free = true;
   l2c_link_iot_store_disc_reason(p_lcb->remote_bd_addr, reason);
   p_lcb->SetDisconnectReason(reason);
@@ -306,6 +308,12 @@ bool l2c_link_hci_disc_comp(uint16_t handle, tHCI_REASON reason) {
 
   /* Check for BLE and handle that differently */
   if (p_lcb->transport == BT_TRANSPORT_LE) {
+    if (com_android_bluetooth_flags_move_conn_mgr_callbacks() && !is_fully_established) {
+      // Direct counterpart to L2CAP's LST_CONNECTED check in l2cble_notify_le_connection.
+      // This is on the direct path from btm_acl_disconnected and accurately represents
+      // the failure to bring the link up across both BTM and L2CAP, so we handle it here.
+      connection_manager::on_connection_failed(p_lcb->remote_bd_addr);
+    }
     btm_ble_decrement_link_topology_mask(p_lcb->LinkRole());
   }
 

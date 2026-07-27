@@ -156,9 +156,6 @@ void btsnd_hcic_delete_stored_key(const RawAddress& bd_addr, bool delete_all_fla
 
 #define HCIC_PARAM_SIZE_WRITE_PARAM3 3
 
-// TODO : Remove when the flag local_pin_key_type is shipped
-void btsnd_hcic_write_pin_type(uint8_t type); /* Write PIN Type */
-
 void btsnd_hcic_write_page_tout(uint16_t timeout); /* Write Page Timeout */
 void btsnd_hcic_write_scan_enable(uint8_t flag);   /* Write Scan Enable */
 void btsnd_hcic_write_pagescan_cfg(uint16_t interval,

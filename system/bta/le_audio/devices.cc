@@ -1723,8 +1723,14 @@ void LeAudioDevices::SetInitialGroupAutoconnectState(int group_id, int app_id,
     return;
   }
 
-  /* This function is called when bluetooth started, therefore here we will
-   * try direct connection, if that failes, we fallback to background connection
+  auto connect_type = BTM_BLE_DIRECT_CONNECTION;
+  if (com_android_bluetooth_flags_leaudio_change_autoconnect_policy()) {
+    connect_type = BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS;
+  }
+
+  /* This function is called when bluetooth started. If autoconnect is set it actually means that
+   * device is enabled and it should start Targeted Announcements
+   * TODO b/535928320 - fix name of autoconnect_flag_
    */
   for (const auto& dev : leAudioDevices_) {
     if ((dev->group_id_ == group_id) &&
@@ -1732,7 +1738,7 @@ void LeAudioDevices::SetInitialGroupAutoconnectState(int group_id, int app_id,
       dev->SetConnectionState(DeviceConnectState::CONNECTING_AUTOCONNECT);
       dev->autoconnect_flag_ = true;
       btif_storage_set_leaudio_autoconnect(dev->address_, true);
-      BTA_GATTC_Open(app_id, dev->address_, BTM_BLE_DIRECT_CONNECTION);
+      BTA_GATTC_Open(app_id, dev->address_, connect_type);
     }
   }
 }

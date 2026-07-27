@@ -108,6 +108,7 @@ bool direct_connect_remove(uint8_t /* app_id */, const RawAddress& /* address */
 }
 
 void on_connection_complete(const RawAddress& /* address */) {}
+void on_connection_failed(const RawAddress& /* address */) {}
 }  // namespace connection_manager
 
 namespace {

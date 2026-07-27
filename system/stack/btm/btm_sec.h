@@ -74,18 +74,6 @@ bool btm_is_authenticated(const RawAddress& bd_addr, tBT_TRANSPORT transport);
 
 /*******************************************************************************
  *
- * Function         btm_set_pin_type
- *
- * Description      Set PIN type for the device.
- *
- * Returns          void
- *
- ******************************************************************************/
-// TODO : Remove when the flag local_pin_key_type is shipped
-void btm_set_pin_type(uint8_t pin_type, PinCode pin_code, uint8_t pin_code_len);
-
-/*******************************************************************************
- *
  * Function         btm_set_security_level
  *
  * Description      Register service security level with Security Manager

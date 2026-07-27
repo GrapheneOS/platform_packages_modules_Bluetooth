@@ -45,9 +45,6 @@ public:
   /** Free resources used by the security manager. */
   virtual void BTM_Sec_Free() const = 0;
 
-  /** Set PIN type for the device. */
-  virtual void BTM_SetPinType(uint8_t pin_type, PinCode pin_code, uint8_t pin_code_len) const = 0;
-
   /**
    * This function is called to obtain link key type for the device.
    * It returns tBTM_STATUS::BTM_SUCCESS if link key is available, or tBTM_STATUS::BTM_UNKNOWN_ADDR

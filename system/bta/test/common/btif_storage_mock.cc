@@ -77,6 +77,11 @@ void btif_storage_set_leaudio_supported_context_types(const RawAddress& addr,
                                              source_supported_context_type);
 }
 
+void btif_storage_set_leaudio_ascs_feature_flags(const RawAddress& addr, uint8_t feature_flags) {
+  log::assert_that(btif_storage_interface != nullptr, "Mock storage module not set!");
+  btif_storage_interface->SetLeAudioFeatureFlags(addr, feature_flags);
+}
+
 void btif_storage_leaudio_clear_service_data(RawAddress const& addr) {
   log::assert_that(btif_storage_interface != nullptr, "Mock storage module not set!");
   btif_storage_interface->ClearLeAudioServiceData(addr);

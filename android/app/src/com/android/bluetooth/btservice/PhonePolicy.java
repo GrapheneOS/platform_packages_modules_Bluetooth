@@ -623,7 +623,9 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
             connectOtherProfile(device);
         } else if (nextState == STATE_DISCONNECTED) {
             if (prevState == STATE_CONNECTING || prevState == STATE_DISCONNECTING) {
-                if (profile == BluetoothProfile.A2DP || profile == BluetoothProfile.HEADSET) {
+                if (profile == BluetoothProfile.A2DP
+                        || profile == BluetoothProfile.HEADSET
+                        || profile == BluetoothProfile.LE_AUDIO) {
                     mStorage.onDeviceDisconnected(device, profile);
                 }
             }
@@ -763,6 +765,28 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
             return;
         }
 
+        final List<BluetoothDevice> mostRecentlyConnectedLeAudioDevices =
+                mStorage.getMostRecentlyActiveLeAudioDevices();
+        if (Flags.leaudioChangeAutoconnectPolicy()) {
+            for (BluetoothDevice leAudioDevice : mostRecentlyConnectedLeAudioDevices) {
+                if (Flags.skipAutoConnectForIopDevices()) {
+                    if (mAdapterService.interopMatchDevice(
+                            InteropUtil.InteropFeature.INTEROP_DISABLE_AUTO_CONNECT,
+                            leAudioDevice)) {
+                        Log.i(
+                                TAG,
+                                log
+                                        + "Device matched INTEROP_DISABLE_AUTO_CONNECT. "
+                                        + "Skipping LE_AUDIO auto-connect: "
+                                        + leAudioDevice);
+                        continue;
+                    }
+                }
+                Log.d(TAG, log + "Most recent LE_AUDIO device " + leAudioDevice);
+                autoConnectLeAudio(leAudioDevice);
+            }
+        }
+
         BluetoothDevice mostRecentlyActiveA2dpDevice = mStorage.getMostRecentlyActiveA2dpDevice();
         final List<BluetoothDevice> mostRecentlyConnectedHfpDevices =
                 mStorage.getMostRecentlyActiveHfpDevices();
@@ -811,7 +835,13 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
                 autoConnectHeadset(hfpDevice);
             }
         } else {
-            Log.d(TAG, log + "There was no A2DP/HFP device to auto connect to");
+            if (!Flags.leaudioChangeAutoconnectPolicy()) {
+                Log.d(TAG, log + "There was no A2DP/HFP device to auto connect to");
+                return;
+            }
+            if (mostRecentlyConnectedLeAudioDevices.isEmpty()) {
+                Log.d(TAG, log + "There was no A2DP/HFP/LE_AUDIO device to auto connect to");
+            }
         }
     }
 
@@ -845,6 +875,22 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         }
         Log.d(TAG, log + "Connecting HFP");
         headset.get().connect(device);
+    }
+
+    private void autoConnectLeAudio(BluetoothDevice device) {
+        String log = "autoConnectLeAudio(" + device + "): ";
+        final var leAudio = mAdapterService.getLeAudioService();
+        if (leAudio.isEmpty()) {
+            Log.w(TAG, log + "Failed to connect, LE_AUDIO service is null");
+            return;
+        }
+        final int connectionPolicy = leAudio.get().getConnectionPolicy(device);
+        if (connectionPolicy != CONNECTION_POLICY_ALLOWED) {
+            Log.d(TAG, log + "Skipped LE_AUDIO auto-connect. connectionPolicy=" + connectionPolicy);
+            return;
+        }
+        Log.d(TAG, log + "Connecting LE_AUDIO");
+        leAudio.get().connect(device);
     }
 
     private void autoConnectHidHost(BluetoothDevice device) {
