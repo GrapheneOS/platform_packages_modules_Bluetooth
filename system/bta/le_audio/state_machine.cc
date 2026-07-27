@@ -669,7 +669,7 @@ public:
   void processFastEnableCtpFailed(
           LeAudioDeviceGroup* group, LeAudioDevice* leAudioDevice,
           const struct bluetooth::le_audio::client_parser::ascs::ctp_ase_entry& ase_entry) {
-    log::error("Fast enabled failed for group_id: {}, device: {}", group->group_id_,
+    log::error("Fast enable failed for group_id: {}, device: {}", group->group_id_,
                leAudioDevice->address_);
     group->InvalidateCachedConfigurations(group->GetConfigurationContextType());
 
@@ -1760,14 +1760,18 @@ public:
       return;
     }
 
-    leAudioDevice->last_ase_ctp_command_sent =
-            bluetooth::le_audio::client_parser::ascs::kCtpOpcodeReceiverStopReady;
-
-    SetAseExpectedState(leAudioDevice, ase, AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED);
     std::vector<uint8_t> ids = {ase->id};
     std::vector<uint8_t> value;
 
-    bluetooth::le_audio::client_parser::ascs::PrepareAseCtpAudioReceiverStopReady(ids, value);
+    if (!bluetooth::le_audio::client_parser::ascs::PrepareAseCtpAudioReceiverStopReady(ids,
+                                                                                       value)) {
+      log::error("Failed to prepare Receiver Stop Ready command for address: {}",
+                 leAudioDevice->address_);
+      return;
+    }
+    leAudioDevice->last_ase_ctp_command_sent =
+            bluetooth::le_audio::client_parser::ascs::kCtpOpcodeReceiverStopReady;
+    SetAseExpectedState(leAudioDevice, ase, AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED);
     WriteToControlPoint(leAudioDevice, value);
 
     log_history_->AddLogHistory(kLogControlPointCmd, leAudioDevice->group_id_,
@@ -2763,8 +2767,6 @@ private:
       conf.pres_delay = ase->qos_config.presentation_delay;
       conf.sdu_interval = ase->qos_config.sdu_interval;
 
-      SetAseExpectedState(leAudioDevice, ase, AseState::BTA_LE_AUDIO_ASE_STATE_ENABLING);
-
       msg_stream << "ASE_ID " << +conf.ase_id << ",";
       if (ase->direction == bluetooth::le_audio::types::kLeAudioDirectionSink) {
         conf.max_transport_latency = group->GetMaxTransportLatencyCToP();
@@ -2779,9 +2781,6 @@ private:
       confs.push_back(conf);
     }
 
-    leAudioDevice->last_ase_ctp_command_sent =
-            bluetooth::le_audio::client_parser::ascs::kCtpOpcodeFastEnable;
-
     std::vector<uint8_t> value;
     log::info("{} -> ", leAudioDevice->address_);
     if (!bluetooth::le_audio::client_parser::ascs::PrepareAseCtpFastEnable(confs, value)) {
@@ -2789,6 +2788,15 @@ private:
       return false;
     }
 
+    for (const auto& conf : confs) {
+      auto target_ase = leAudioDevice->GetAseById(conf.ase_id);
+      log::assert_that(target_ase != nullptr, "AseID {} has gone for device {}", conf.ase_id,
+                       leAudioDevice->address_);
+      SetAseExpectedState(leAudioDevice, target_ase, AseState::BTA_LE_AUDIO_ASE_STATE_ENABLING);
+    }
+
+    leAudioDevice->last_ase_ctp_command_sent =
+            bluetooth::le_audio::client_parser::ascs::kCtpOpcodeFastEnable;
     WriteToControlPoint(leAudioDevice, value);
     log_history_->AddLogHistory(kLogControlPointCmd, group->group_id_, leAudioDevice->address_,
                                 msg_stream.str(), extra_stream.str());
@@ -2855,7 +2863,6 @@ private:
         conf.codec_config = ase->codec_config.params.RawPacket();
       }
       confs.push_back(conf);
-      SetAseExpectedState(leAudioDevice, ase, AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED);
 
       msg_stream << "ASE_ID " << +conf.ase_id << ",";
       if (ase->direction == bluetooth::le_audio::types::kLeAudioDirectionSink) {
@@ -2866,12 +2873,22 @@ private:
       extra_stream << +conf.codec_id.coding_format << "," << +conf.target_latency << ";;";
     }
 
-    leAudioDevice->last_ase_ctp_command_sent =
-            bluetooth::le_audio::client_parser::ascs::kCtpOpcodeCodecConfiguration;
-
     std::vector<uint8_t> value;
     log::info("{} -> ", leAudioDevice->address_);
-    bluetooth::le_audio::client_parser::ascs::PrepareAseCtpCodecConfig(confs, value);
+    if (!bluetooth::le_audio::client_parser::ascs::PrepareAseCtpCodecConfig(confs, value)) {
+      log::error("Failed to prepare Codec Config command for address: {}", leAudioDevice->address_);
+      return false;
+    }
+
+    for (const auto& conf : confs) {
+      auto target_ase = leAudioDevice->GetAseById(conf.ase_id);
+      log::assert_that(target_ase != nullptr, "AseID {} has gone for device {}", conf.ase_id,
+                       leAudioDevice->address_);
+      SetAseExpectedState(leAudioDevice, target_ase,
+                          AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED);
+    }
+    leAudioDevice->last_ase_ctp_command_sent =
+            bluetooth::le_audio::client_parser::ascs::kCtpOpcodeCodecConfiguration;
     WriteToControlPoint(leAudioDevice, value);
 
     log_history_->AddLogHistory(kLogControlPointCmd, group->group_id_, leAudioDevice->address_,
@@ -3540,7 +3557,6 @@ private:
       conf.ase_id = ase->id;
       conf.metadata = ase->metadata.RawPacket();
       confs.push_back(conf);
-      SetAseExpectedState(leAudioDevice, ase, AseState::BTA_LE_AUDIO_ASE_STATE_ENABLING);
 
       /* Below is just for log history */
       msg_stream << "ASE_ID " << +ase->id << ",";
@@ -3554,10 +3570,20 @@ private:
       return false;
     }
 
+    if (!bluetooth::le_audio::client_parser::ascs::PrepareAseCtpEnable(confs, value)) {
+      log::error("Failed to prepare Enable command for address: {}", leAudioDevice->address_);
+      return false;
+    }
+
+    for (const auto& conf : confs) {
+      auto target_ase = leAudioDevice->GetAseById(conf.ase_id);
+      log::assert_that(target_ase != nullptr, "AseID {} has gone for device {}", conf.ase_id,
+                       leAudioDevice->address_);
+      SetAseExpectedState(leAudioDevice, target_ase, AseState::BTA_LE_AUDIO_ASE_STATE_ENABLING);
+    }
+
     leAudioDevice->last_ase_ctp_command_sent =
             bluetooth::le_audio::client_parser::ascs::kCtpOpcodeEnable;
-
-    bluetooth::le_audio::client_parser::ascs::PrepareAseCtpEnable(confs, value);
     WriteToControlPoint(leAudioDevice, value);
 
     log::info("group_id: {}, {}", leAudioDevice->group_id_, leAudioDevice->address_);
@@ -3616,7 +3642,6 @@ private:
                  ToString(ase->state));
 
       ids.push_back(ase->id);
-      SetAseExpectedState(leAudioDevice, ase, AseState::BTA_LE_AUDIO_ASE_STATE_DISABLING);
       msg_stream << "ASE_ID " << +ase->id << ", ";
     } while ((ase = leAudioDevice->GetNextActiveAse(ase)));
 
@@ -3626,12 +3651,21 @@ private:
       return false;
     }
 
-    leAudioDevice->last_ase_ctp_command_sent =
-            bluetooth::le_audio::client_parser::ascs::kCtpOpcodeDisable;
-
     log::info("group_id: {}, {}", leAudioDevice->group_id_, leAudioDevice->address_);
     std::vector<uint8_t> value;
-    bluetooth::le_audio::client_parser::ascs::PrepareAseCtpDisable(ids, value);
+    if (!bluetooth::le_audio::client_parser::ascs::PrepareAseCtpDisable(ids, value)) {
+      log::error("Failed to prepare Disable command for address: {}", leAudioDevice->address_);
+      return false;
+    }
+
+    for (auto id : ids) {
+      auto target_ase = leAudioDevice->GetAseById(id);
+      log::assert_that(target_ase != nullptr, "AseID {} has gone for device {}", id,
+                       leAudioDevice->address_);
+      SetAseExpectedState(leAudioDevice, target_ase, AseState::BTA_LE_AUDIO_ASE_STATE_DISABLING);
+    }
+    leAudioDevice->last_ase_ctp_command_sent =
+            bluetooth::le_audio::client_parser::ascs::kCtpOpcodeDisable;
     WriteToControlPoint(leAudioDevice, value);
 
     log_history_->AddLogHistory(kLogControlPointCmd, leAudioDevice->group_id_,
@@ -3674,7 +3708,6 @@ private:
                  ase->id, ase->cis_id, ToString(ase->state));
       if (ase->state != AseState::BTA_LE_AUDIO_ASE_STATE_IDLE) {
         ids.push_back(ase->id);
-        SetAseExpectedState(leAudioDevice, ase, AseState::BTA_LE_AUDIO_ASE_STATE_RELEASING);
 
         stream << "ASE_ID " << +ase->id << ",";
       } else {
@@ -3689,9 +3722,15 @@ private:
       return false;
     }
 
+    for (auto id : ids) {
+      auto target_ase = leAudioDevice->GetAseById(id);
+      log::assert_that(target_ase != nullptr, "AseID {} has gone for device {}", id,
+                       leAudioDevice->address_);
+      SetAseExpectedState(leAudioDevice, target_ase, AseState::BTA_LE_AUDIO_ASE_STATE_RELEASING);
+    }
+
     leAudioDevice->last_ase_ctp_command_sent =
             bluetooth::le_audio::client_parser::ascs::kCtpOpcodeRelease;
-
     WriteToControlPoint(leAudioDevice, value);
 
     log::info("group_id: {}, {}", leAudioDevice->group_id_, leAudioDevice->address_);
@@ -3772,7 +3811,6 @@ private:
         validate_max_sdu_size = true;
       }
       confs.push_back(conf);
-      SetAseExpectedState(leAudioDevice, ase, AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED);
 
       // dir...cis_id,sdu,lat,rtn,phy,frm;;
       extra_stream << +conf.cis_id << "," << +conf.max_sdu << "," << +conf.max_transport_latency
@@ -3795,11 +3833,21 @@ private:
       return false;
     }
 
+    std::vector<uint8_t> value;
+    if (!bluetooth::le_audio::client_parser::ascs::PrepareAseCtpConfigQos(confs, value)) {
+      log::error("Failed to prepare QoS Config command for address: {}", leAudioDevice->address_);
+      return false;
+    }
+
+    for (const auto& conf : confs) {
+      auto target_ase = leAudioDevice->GetAseById(conf.ase_id);
+      log::assert_that(target_ase != nullptr, "AseID {} has gone for device {}", conf.ase_id,
+                       leAudioDevice->address_);
+      SetAseExpectedState(leAudioDevice, target_ase,
+                          AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED);
+    }
     leAudioDevice->last_ase_ctp_command_sent =
             bluetooth::le_audio::client_parser::ascs::kCtpOpcodeQosConfiguration;
-
-    std::vector<uint8_t> value;
-    bluetooth::le_audio::client_parser::ascs::PrepareAseCtpConfigQos(confs, value);
     WriteToControlPoint(leAudioDevice, value);
 
     log::info("group_id: {}, {}", leAudioDevice->group_id_, leAudioDevice->address_);
@@ -3884,11 +3932,14 @@ private:
     }
 
     if (confs.size() != 0) {
+      std::vector<uint8_t> value;
+      if (!bluetooth::le_audio::client_parser::ascs::PrepareAseCtpUpdateMetadata(confs, value)) {
+        log::error("Failed to prepare Update Metadata command for address: {}",
+                   leAudioDevice->address_);
+        return;
+      }
       leAudioDevice->last_ase_ctp_command_sent =
               bluetooth::le_audio::client_parser::ascs::kCtpOpcodeUpdateMetadata;
-
-      std::vector<uint8_t> value;
-      bluetooth::le_audio::client_parser::ascs::PrepareAseCtpUpdateMetadata(confs, value);
       WriteToControlPoint(leAudioDevice, value);
 
       log::info("group_id: {}, {}", leAudioDevice->group_id_, leAudioDevice->address_);
@@ -3912,15 +3963,25 @@ private:
         }
         stream << "ASE_ID " << +ase->id << ",";
         ids.push_back(ase->id);
-        SetAseExpectedState(leAudioDevice, ase, AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
       }
     } while ((ase = leAudioDevice->GetNextActiveAse(ase)));
 
     if (ids.size() > 0) {
+      if (!bluetooth::le_audio::client_parser::ascs::PrepareAseCtpAudioReceiverStartReady(ids,
+                                                                                          value)) {
+        log::error("Failed to prepare Receiver Start Ready command for address: {}",
+                   leAudioDevice->address_);
+        return;
+      }
+
+      for (auto id : ids) {
+        auto target_ase = leAudioDevice->GetAseById(id);
+        log::assert_that(target_ase != nullptr, "AseID {} has gone for device {}", id,
+                         leAudioDevice->address_);
+        SetAseExpectedState(leAudioDevice, target_ase, AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
+      }
       leAudioDevice->last_ase_ctp_command_sent =
               bluetooth::le_audio::client_parser::ascs::kCtpOpcodeReceiverStartReady;
-
-      bluetooth::le_audio::client_parser::ascs::PrepareAseCtpAudioReceiverStartReady(ids, value);
       WriteToControlPoint(leAudioDevice, value);
 
       log::info("group_id: {}, {}", leAudioDevice->group_id_, leAudioDevice->address_);

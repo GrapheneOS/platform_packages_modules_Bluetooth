@@ -179,6 +179,7 @@ public:
   void ClearPACs(void);
   void RegisterPACs(std::vector<struct types::acs_ac_record>* apr_db,
                     std::vector<struct types::acs_ac_record>* apr);
+  struct types::ase* GetAseById(uint8_t ase_id);
   struct types::ase* GetAseByValHandle(uint16_t val_hdl);
   int GetAseCount(uint8_t direction);
   struct types::ase* GetFirstActiveAse(void);
