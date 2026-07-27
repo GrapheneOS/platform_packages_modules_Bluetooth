@@ -380,7 +380,6 @@ public:
 
     __android_log_set_minimum_priority(ANDROID_LOG_VERBOSE);
     com_android_bluetooth_flags_reset_flags();
-    set_com_android_bluetooth_flags_leaudio_codec_id_support(true);
     set_mock_offload_capabilities(offload_capabilities_none);
 
     hcic::SetMockHcicInterface(&legacy_hci_mock_);

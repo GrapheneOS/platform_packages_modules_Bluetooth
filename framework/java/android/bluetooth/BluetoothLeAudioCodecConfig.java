@@ -16,7 +16,6 @@
 
 package android.bluetooth;
 
-import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
@@ -25,8 +24,6 @@ import android.annotation.RequiresNoPermission;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.util.Log;
-
-import com.android.bluetooth.flags.Flags;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -102,7 +99,6 @@ public final class BluetoothLeAudioCodecConfig implements Parcelable {
      * Source codec type used for Vendor Specific codecs. When this type is used, {@link
      * #getCodecId()} should be used to get more information about the codec.
      */
-    @FlaggedApi(Flags.FLAG_LEAUDIO_CODEC_ID_SUPPORT)
     public static final int SOURCE_CODEC_TYPE_VENDOR_SPECIFIC = 0xFF;
 
     public static final int SOURCE_CODEC_TYPE_INVALID = 1000 * 1000;
@@ -281,56 +277,8 @@ public final class BluetoothLeAudioCodecConfig implements Parcelable {
     private final int mMinOctetsPerFrame;
     private final int mMaxOctetsPerFrame;
 
-    /**
-     * Creates a new BluetoothLeAudioCodecConfig.
-     *
-     * @param codecType the source codec type
-     * @param codecPriority the priority of this codec
-     * @param sampleRate the codec sample rate
-     * @param bitsPerSample the bits per sample of this codec
-     * @param channelCount the channel count of this codec
-     * @param frameDuration the frame duration of this codec
-     * @param octetsPerFrame the octets per frame of this codec
-     * @param minOctetsPerFrame the minimum octets per frame of this codec
-     * @param maxOctetsPerFrame the maximum octets per frame of this codec
-     */
-    private BluetoothLeAudioCodecConfig(
-            @SourceCodecType int codecType,
-            @CodecPriority int codecPriority,
-            @SampleRate int sampleRate,
-            @BitsPerSample int bitsPerSample,
-            @ChannelCount int channelCount,
-            @FrameDuration int frameDuration,
-            int octetsPerFrame,
-            int minOctetsPerFrame,
-            int maxOctetsPerFrame) {
-        mCodecType = codecType;
 
-        if (Flags.leaudioCodecIdSupport()) {
-            mCodecId =
-                    switch (codecType) {
-                        case SOURCE_CODEC_TYPE_LC3 -> CODEC_ID_LC3;
-                        case SOURCE_CODEC_TYPE_OPUS -> CODEC_ID_OPUS;
-                        case SOURCE_CODEC_TYPE_OPUS_HI_RES -> CODEC_ID_OPUS;
-                        case SOURCE_CODEC_TYPE_VENDOR_SPECIFIC, SOURCE_CODEC_TYPE_INVALID ->
-                                CODEC_ID_INVALID;
-                        default -> CODEC_ID_INVALID;
-                    };
-        } else {
-            mCodecId = CODEC_ID_INVALID;
-        }
 
-        mCodecPriority = codecPriority;
-        mSampleRate = sampleRate;
-        mBitsPerSample = bitsPerSample;
-        mChannelCount = channelCount;
-        mFrameDuration = frameDuration;
-        mOctetsPerFrame = octetsPerFrame;
-        mMinOctetsPerFrame = minOctetsPerFrame;
-        mMaxOctetsPerFrame = maxOctetsPerFrame;
-    }
-
-    @FlaggedApi(Flags.FLAG_LEAUDIO_CODEC_ID_SUPPORT)
     private BluetoothLeAudioCodecConfig(
             @SourceCodecType int codecType,
             long codecId,
@@ -372,25 +320,10 @@ public final class BluetoothLeAudioCodecConfig implements Parcelable {
                     int octetsPerFrame = in.readInt();
                     int minOctetsPerFrame = in.readInt();
                     int maxOctetsPerFrame = in.readInt();
-                    long codecId = CODEC_ID_INVALID;
-
-                    if (Flags.leaudioCodecIdSupport()) {
-                        codecId = in.readLong();
-                        return new BluetoothLeAudioCodecConfig(
-                                codecType,
-                                codecId,
-                                codecPriority,
-                                sampleRate,
-                                bitsPerSample,
-                                channelCount,
-                                frameDuration,
-                                octetsPerFrame,
-                                minOctetsPerFrame,
-                                maxOctetsPerFrame);
-                    }
-
+                    long codecId = in.readLong();
                     return new BluetoothLeAudioCodecConfig(
                             codecType,
+                            codecId,
                             codecPriority,
                             sampleRate,
                             bitsPerSample,
@@ -417,9 +350,7 @@ public final class BluetoothLeAudioCodecConfig implements Parcelable {
         out.writeInt(mOctetsPerFrame);
         out.writeInt(mMinOctetsPerFrame);
         out.writeInt(mMaxOctetsPerFrame);
-        if (Flags.leaudioCodecIdSupport()) {
-            out.writeLong(mCodecId);
-        }
+        out.writeLong(mCodecId);
     }
 
     private static String sampleRateToString(@SampleRate int sampleRateBit) {
@@ -495,7 +426,6 @@ public final class BluetoothLeAudioCodecConfig implements Parcelable {
      * </ul>
      */
     @RequiresNoPermission
-    @FlaggedApi(Flags.FLAG_LEAUDIO_CODEC_ID_SUPPORT)
     public long getCodecId() {
         return mCodecId;
     }
@@ -513,10 +443,8 @@ public final class BluetoothLeAudioCodecConfig implements Parcelable {
             case SOURCE_CODEC_TYPE_OPUS_HI_RES -> "Opus Hi-Res";
             case SOURCE_CODEC_TYPE_INVALID -> "INVALID CODEC";
             default -> {
-                if (Flags.leaudioCodecIdSupport()) {
-                    if (mCodecType == SOURCE_CODEC_TYPE_VENDOR_SPECIFIC) {
-                        yield "VENDOR SPECIFIC CODEC(" + mCodecId + ")";
-                    }
+                if (mCodecType == SOURCE_CODEC_TYPE_VENDOR_SPECIFIC) {
+                    yield "VENDOR SPECIFIC CODEC(" + mCodecId + ")";
                 }
                 yield "UNKNOWN CODEC(" + mCodecType + ", " + mCodecId + ")";
             }
@@ -580,20 +508,8 @@ public final class BluetoothLeAudioCodecConfig implements Parcelable {
     public boolean equals(@Nullable Object o) {
         if (o instanceof BluetoothLeAudioCodecConfig) {
             BluetoothLeAudioCodecConfig other = (BluetoothLeAudioCodecConfig) o;
-            if (Flags.leaudioCodecIdSupport()) {
-                return (other.getCodecType() == mCodecType
-                        && other.getCodecId() == mCodecId
-                        && other.getCodecPriority() == mCodecPriority
-                        && other.getSampleRate() == mSampleRate
-                        && other.getBitsPerSample() == mBitsPerSample
-                        && other.getChannelCount() == mChannelCount
-                        && other.getFrameDuration() == mFrameDuration
-                        && other.getOctetsPerFrame() == mOctetsPerFrame
-                        && other.getMinOctetsPerFrame() == mMinOctetsPerFrame
-                        && other.getMaxOctetsPerFrame() == mMaxOctetsPerFrame);
-            }
-
             return (other.getCodecType() == mCodecType
+                    && other.getCodecId() == mCodecId
                     && other.getCodecPriority() == mCodecPriority
                     && other.getSampleRate() == mSampleRate
                     && other.getBitsPerSample() == mBitsPerSample
@@ -647,9 +563,7 @@ public final class BluetoothLeAudioCodecConfig implements Parcelable {
 
         public Builder(@NonNull BluetoothLeAudioCodecConfig config) {
             mCodecType = config.getCodecType();
-            if (Flags.leaudioCodecIdSupport()) {
-                mCodecId = config.getCodecId();
-            }
+            mCodecId = config.getCodecId();
             mCodecPriority = config.getCodecPriority();
             mSampleRate = config.getSampleRate();
             mBitsPerSample = config.getBitsPerSample();
@@ -669,16 +583,14 @@ public final class BluetoothLeAudioCodecConfig implements Parcelable {
         @RequiresNoPermission
         public @NonNull Builder setCodecType(@SourceCodecType int codecType) {
             mCodecType = codecType;
-            if (Flags.leaudioCodecIdSupport()) {
-                mCodecId =
-                        switch (codecType) {
-                            case SOURCE_CODEC_TYPE_LC3 -> CODEC_ID_LC3;
-                            case SOURCE_CODEC_TYPE_OPUS -> CODEC_ID_OPUS;
-                            case SOURCE_CODEC_TYPE_OPUS_HI_RES -> CODEC_ID_OPUS;
-                            case SOURCE_CODEC_TYPE_VENDOR_SPECIFIC -> CODEC_ID_INVALID;
-                            default -> CODEC_ID_INVALID;
-                        };
-            }
+            mCodecId =
+                    switch (codecType) {
+                        case SOURCE_CODEC_TYPE_LC3 -> CODEC_ID_LC3;
+                        case SOURCE_CODEC_TYPE_OPUS -> CODEC_ID_OPUS;
+                        case SOURCE_CODEC_TYPE_OPUS_HI_RES -> CODEC_ID_OPUS;
+                        case SOURCE_CODEC_TYPE_VENDOR_SPECIFIC -> CODEC_ID_INVALID;
+                        default -> CODEC_ID_INVALID;
+                    };
 
             return this;
         }
@@ -701,7 +613,6 @@ public final class BluetoothLeAudioCodecConfig implements Parcelable {
          *     (not LC3 or Vendor Specific).
          */
         @RequiresNoPermission
-        @FlaggedApi(Flags.FLAG_LEAUDIO_CODEC_ID_SUPPORT)
         public @NonNull Builder setCodecId(long codecId) {
             // Enforce that the input is at most 40 bits (top 24 bits must be zero)
             if ((codecId & ~0xFF_FFFFFFFFL) != 0) {
@@ -856,21 +767,9 @@ public final class BluetoothLeAudioCodecConfig implements Parcelable {
          */
         @RequiresNoPermission
         public @NonNull BluetoothLeAudioCodecConfig build() {
-            if (Flags.leaudioCodecIdSupport()) {
-                return new BluetoothLeAudioCodecConfig(
-                        mCodecType,
-                        mCodecId,
-                        mCodecPriority,
-                        mSampleRate,
-                        mBitsPerSample,
-                        mChannelCount,
-                        mFrameDuration,
-                        mOctetsPerFrame,
-                        mMinOctetsPerFrame,
-                        mMaxOctetsPerFrame);
-            }
             return new BluetoothLeAudioCodecConfig(
                     mCodecType,
+                    mCodecId,
                     mCodecPriority,
                     mSampleRate,
                     mBitsPerSample,
