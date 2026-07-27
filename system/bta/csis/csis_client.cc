@@ -366,10 +366,6 @@ public:
   }
 
   bool ShallCsisBeUsedForTheDevice(const RawAddress& addr) override {
-    if (!com_android_bluetooth_flags_csis_quirk_for_single_device_with_sirk_all_zeros()) {
-      return true;
-    }
-
     auto device = FindDeviceByAddress(addr);
     if (device == nullptr) {
       return false;
@@ -1758,8 +1754,7 @@ private:
     if (memcmp(zero.data(), value + 1, 16) == 0) {
       log::error("Received invalid zero SIRK for {}, conn_id: {:#x}.", device->addr,
                  device->conn_id);
-      if (!com_android_bluetooth_flags_csis_quirk_for_single_device_with_sirk_all_zeros() ||
-          device->is_gatt_service_valid ||
+      if (device->is_gatt_service_valid ||
           (csis_instance->svc_data.size_handle.val_hdl == GAP_INVALID_HANDLE)) {
         log::error("Disconnecting out of spec device {}", device->addr);
         BTA_GATTC_Close(device->conn_id);

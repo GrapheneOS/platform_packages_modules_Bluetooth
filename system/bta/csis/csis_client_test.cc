@@ -418,7 +418,6 @@ protected:
     reset_mock_function_count_map();
     __android_log_set_minimum_priority(ANDROID_LOG_VERBOSE);
     com_android_bluetooth_flags_reset_flags();
-    set_com_android_bluetooth_flags_csis_quirk_for_single_device_with_sirk_all_zeros(true);
     bluetooth::manager::SetMockBtmInterface(&btm_interface);
     MockBtaDmApi::SetInstance(&dm_interface);
     gatt::SetMockBtaGattInterface(&gatt_interface);
