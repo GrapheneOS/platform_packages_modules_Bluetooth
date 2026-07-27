@@ -187,7 +187,7 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
 ) -> jboolean {
     env.with_env(|env| -> Result<jboolean> {
         let address_str: String = env.get_string(&advertiser_addr)?.into();
-        let Ok(address) = address_str.parse::<Address>() else {
+        let Ok(address) = address_str.parse() else {
             log::error!("syncSourceInfoNative: Failed to parse address: {}", address_str);
             return Ok(JNI_FALSE);
         };

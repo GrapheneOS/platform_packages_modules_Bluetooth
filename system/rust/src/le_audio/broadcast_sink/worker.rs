@@ -176,7 +176,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                     let (sender, receiver) = mpsc::channel(MPSC_CHANNEL_BUFFER_SIZE);
                     let backend = self.backend.clone();
                     let state_machine_event_sender = self.state_machine_event_sender.clone();
-                    tokio::spawn(StateMachine::<Backend>::run(
+                    tokio::spawn(StateMachine::run(
                         sender.clone(),
                         receiver,
                         state_machine_event_sender,
@@ -335,9 +335,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                 let (new_streams_sender, new_streams_receiver) =
                     mpsc::channel(MPSC_CHANNEL_BUFFER_SIZE);
 
-                let mut handler = StreamHandler::<
-                    <<Backend::IsoManager as IsoManager>::BigSync as BigSync>::Bis,
-                >::new_sink(
+                let mut handler = StreamHandler::new_sink(
                     hal_client,
                     BTreeMap::new(),
                     bis_objects,

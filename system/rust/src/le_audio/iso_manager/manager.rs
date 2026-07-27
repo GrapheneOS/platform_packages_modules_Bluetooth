@@ -26,10 +26,10 @@
 
 use cxx::UniquePtr;
 use std::collections::HashMap;
-use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
+use std::{fmt, mem};
 use tokio::sync::{broadcast, mpsc, oneshot};
 use tokio::time;
 use tokio_stream::wrappers::ReceiverStream;
@@ -271,7 +271,7 @@ impl Drop for CigInner {
             return;
         };
         let cig_id = self.cig_id;
-        let cis_connections = self.cis_connections.lock().unwrap().drain(..).collect::<Vec<_>>();
+        let cis_connections = mem::take(&mut *self.cis_connections.lock().unwrap());
         tokio::spawn(async move {
             log::info!("drop: cig_id: {}", cig_id);
             drop(cis_connections); // Triggers Drop for each CIS.
