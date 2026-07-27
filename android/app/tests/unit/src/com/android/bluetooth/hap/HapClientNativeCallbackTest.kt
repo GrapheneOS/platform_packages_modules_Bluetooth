@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2024 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,264 +14,250 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth.hap;
+package com.android.bluetooth.hap
 
-import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
-import static android.bluetooth.BluetoothStatusCodes.ERROR_HAP_INVALID_PRESET_INDEX;
-import static android.bluetooth.BluetoothStatusCodes.ERROR_HAP_PRESET_NAME_TOO_LONG;
-import static android.bluetooth.BluetoothStatusCodes.ERROR_REMOTE_OPERATION_NOT_SUPPORTED;
-import static android.bluetooth.BluetoothStatusCodes.ERROR_REMOTE_OPERATION_REJECTED;
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothHapPresetInfo
+import android.bluetooth.BluetoothProfile.STATE_CONNECTED
+import android.bluetooth.BluetoothStatusCodes.ERROR_HAP_INVALID_PRESET_INDEX
+import android.bluetooth.BluetoothStatusCodes.ERROR_HAP_PRESET_NAME_TOO_LONG
+import android.bluetooth.BluetoothStatusCodes.ERROR_REMOTE_OPERATION_NOT_SUPPORTED
+import android.bluetooth.BluetoothStatusCodes.ERROR_REMOTE_OPERATION_REJECTED
+import android.platform.test.flag.junit.SetFlagsRule
+import com.android.bluetooth.Util
+import com.android.bluetooth.btservice.AdapterService
+import com.android.bluetooth.flags.Flags
+import com.android.bluetooth.getTestDevice
+import com.android.bluetooth.hap.HapClientNativeCallback.STATUS_INVALID_PRESET_INDEX
+import com.android.bluetooth.hap.HapClientNativeCallback.STATUS_INVALID_PRESET_NAME_LENGTH
+import com.android.bluetooth.hap.HapClientNativeCallback.STATUS_OPERATION_NOT_POSSIBLE
+import com.android.bluetooth.hap.HapClientNativeCallback.STATUS_OPERATION_NOT_SUPPORTED
+import com.android.bluetooth.hap.HapClientNativeCallback.STATUS_SET_NAME_NOT_ALLOWED
+import com.android.tests.bluetooth.BluetoothTestRunner
+import com.android.tests.bluetooth.FlagsWrapper
+import java.util.function.Consumer
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.inOrder
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
+import platform.test.runner.parameterized.Parameters
 
-import static com.android.bluetooth.TestUtils.getTestDevice;
-import static com.android.bluetooth.hap.HapClientNativeCallback.STATUS_INVALID_PRESET_INDEX;
-import static com.android.bluetooth.hap.HapClientNativeCallback.STATUS_INVALID_PRESET_NAME_LENGTH;
-import static com.android.bluetooth.hap.HapClientNativeCallback.STATUS_OPERATION_NOT_POSSIBLE;
-import static com.android.bluetooth.hap.HapClientNativeCallback.STATUS_OPERATION_NOT_SUPPORTED;
-import static com.android.bluetooth.hap.HapClientNativeCallback.STATUS_SET_NAME_NOT_ALLOWED;
+/** Test cases for [HapClientNativeCallback]. */
+@RunWith(BluetoothTestRunner::class)
+class HapClientNativeCallbackTest(flags: FlagsWrapper) {
+    @get:Rule val setFlagsRule = SetFlagsRule(flags.flags)
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.verify;
+    private val device = getTestDevice(0)
 
-import android.bluetooth.BluetoothDevice;
-import android.bluetooth.BluetoothHapPresetInfo;
-import android.platform.test.flag.junit.SetFlagsRule;
+    private val adapterService =
+        mock<AdapterService> { on { getDeviceFromByte(getByteAddress(device)) } doReturn device }
 
-import com.android.bluetooth.Util;
-import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.flags.Flags;
-import com.android.tests.bluetooth.BluetoothTestRunner;
-import com.android.tests.bluetooth.FlagsWrapper;
-import com.android.tests.bluetooth.MockitoRule;
+    private val service =
+        mock<HapClientService> {
+            on { isAvailable } doReturn true
+            on { post(any()) } doAnswer
+                { inv ->
+                    val consumer = inv.getArgument<Consumer<HapClientService>>(0)
+                    consumer.accept(it)
+                }
+        }
 
-import com.google.common.truth.Expect;
+    private val inOrder = inOrder(service)
+    private val nativeCallback = HapClientNativeCallback(adapterService, service)
 
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.mockito.InOrder;
-import org.mockito.Mock;
-
-import platform.test.runner.parameterized.Parameters;
-
-import java.util.List;
-import java.util.function.Consumer;
-
-/** Test cases for {@link HapClientNativeCallback}. */
-@RunWith(BluetoothTestRunner.class)
-public class HapClientNativeCallbackTest {
-    @Rule public final SetFlagsRule mSetFlagsRule;
-    @Rule public final MockitoRule mMockitoRule = new MockitoRule();
-    @Rule public Expect expect = Expect.create();
-
-    @Mock private AdapterService mAdapterService;
-    @Mock private HapClientService mService;
-
-    private final BluetoothDevice mDevice = getTestDevice(0);
-
-    private InOrder mInOrder;
-    private HapClientNativeCallback mNativeCallback;
-
-    @Parameters(name = "{0}")
-    public static List<FlagsWrapper> getParams() {
-        return FlagsWrapper.progressionOf(Flags.FLAG_HAP_ON_MAIN_LOOPER);
-    }
-
-    public HapClientNativeCallbackTest(FlagsWrapper flags) {
-        mSetFlagsRule = new SetFlagsRule(flags.getFlags());
-    }
-
-    @Before
-    public void setUp() throws Exception {
-        mInOrder = inOrder(mService);
-        doReturn(true).when(mService).isAvailable();
-        var deviceBytes = getByteAddress(mDevice);
-        doReturn(mDevice).when(mAdapterService).getDeviceFromByte(deviceBytes);
-        doAnswer(
-                        inv -> {
-                            ((Consumer<HapClientService>) inv.getArgument(0)).accept(mService);
-                            return null;
-                        })
-                .when(mService)
-                .post(any());
-        mNativeCallback = new HapClientNativeCallback(mAdapterService, mService);
+    @Test
+    fun onConnectionStateChanged() {
+        nativeCallback.onConnectionStateChanged(getByteAddress(device), STATE_CONNECTED)
+        verify(service).onConnectionStateChanged(device, STATE_CONNECTED)
     }
 
     @Test
-    public void onConnectionStateChanged() {
-        mNativeCallback.onConnectionStateChanged(getByteAddress(mDevice), STATE_CONNECTED);
-        verify(mService).onConnectionStateChanged(mDevice, STATE_CONNECTED);
+    fun onDeviceAvailable() {
+        val features = 1
+        nativeCallback.onDeviceAvailable(getByteAddress(device), features)
+        verify(service).onDeviceAvailable(device, features)
     }
 
     @Test
-    public void onDeviceAvailable() {
-        int features = 1;
-        mNativeCallback.onDeviceAvailable(getByteAddress(mDevice), features);
-        verify(mService).onDeviceAvailable(mDevice, features);
+    fun onFeaturesUpdate() {
+        val features = 1
+        nativeCallback.onFeaturesUpdate(getByteAddress(device), features)
+        verify(service).onFeaturesUpdate(device, features)
     }
 
     @Test
-    public void onFeaturesUpdate() {
-        int features = 1;
-        mNativeCallback.onFeaturesUpdate(getByteAddress(mDevice), features);
-        verify(mService).onFeaturesUpdate(mDevice, features);
+    fun onPresetSelected() {
+        val presetIndex = 0
+        nativeCallback.onPresetSelected(getByteAddress(device), presetIndex)
+        verify(service).onPresetSelected(device, presetIndex)
     }
 
     @Test
-    public void onPresetSelected() {
-        int presetIndex = 0;
-        mNativeCallback.onPresetSelected(getByteAddress(mDevice), presetIndex);
-        verify(mService).onPresetSelected(mDevice, presetIndex);
+    fun onPresetSelectedForGroup() {
+        val groupId = 1
+        val presetIndex = 0
+        nativeCallback.onPresetSelectedForGroup(groupId, presetIndex)
+        verify(service).onPresetSelectedForGroup(groupId, presetIndex)
     }
 
     @Test
-    public void onPresetSelectedForGroup() {
-        int groupId = 1;
-        int presetIndex = 0;
-        mNativeCallback.onPresetSelectedForGroup(groupId, presetIndex);
-        verify(mService).onPresetSelectedForGroup(groupId, presetIndex);
+    fun onPresetSelectionFailed() {
+        val deviceBytes = getByteAddress(device)
+        // Not a valid name length
+        nativeCallback.onPresetSelectionFailed(deviceBytes, STATUS_INVALID_PRESET_NAME_LENGTH)
+        inOrder.verify(service).onPresetSelectionFailed(device, ERROR_HAP_PRESET_NAME_TOO_LONG)
+
+        // Invalid preset index provided
+        nativeCallback.onPresetSelectionFailed(deviceBytes, STATUS_INVALID_PRESET_INDEX)
+        inOrder.verify(service).onPresetSelectionFailed(device, ERROR_HAP_INVALID_PRESET_INDEX)
+
+        // Not allowed on this particular preset
+        nativeCallback.onPresetSelectionFailed(deviceBytes, STATUS_SET_NAME_NOT_ALLOWED)
+        inOrder.verify(service).onPresetSelectionFailed(device, ERROR_REMOTE_OPERATION_REJECTED)
+
+        // Not allowed on this particular preset at this time, might be possible later on
+        nativeCallback.onPresetSelectionFailed(deviceBytes, STATUS_OPERATION_NOT_POSSIBLE)
+        inOrder.verify(service).onPresetSelectionFailed(device, ERROR_REMOTE_OPERATION_REJECTED)
+
+        // Not allowed on all presets - for example missing characteristic
+        nativeCallback.onPresetSelectionFailed(deviceBytes, STATUS_OPERATION_NOT_SUPPORTED)
+        inOrder
+            .verify(service)
+            .onPresetSelectionFailed(device, ERROR_REMOTE_OPERATION_NOT_SUPPORTED)
     }
 
     @Test
-    public void onPresetSelectionFailed() {
-        byte[] deviceBytes = getByteAddress(mDevice);
-        /* Not a valid name length */
-        mNativeCallback.onPresetSelectionFailed(deviceBytes, STATUS_INVALID_PRESET_NAME_LENGTH);
-        mInOrder.verify(mService).onPresetSelectionFailed(mDevice, ERROR_HAP_PRESET_NAME_TOO_LONG);
+    fun onPresetSelectionForGroupFailed() {
+        val groupId = 1
 
-        /* Invalid preset index provided */
-        mNativeCallback.onPresetSelectionFailed(deviceBytes, STATUS_INVALID_PRESET_INDEX);
-        mInOrder.verify(mService).onPresetSelectionFailed(mDevice, ERROR_HAP_INVALID_PRESET_INDEX);
+        // Not a valid name length
+        nativeCallback.onPresetSelectionForGroupFailed(groupId, STATUS_INVALID_PRESET_NAME_LENGTH)
+        inOrder
+            .verify(service)
+            .onPresetSelectionForGroupFailed(groupId, ERROR_HAP_PRESET_NAME_TOO_LONG)
 
-        /* Not allowed on this particular preset */
-        mNativeCallback.onPresetSelectionFailed(deviceBytes, STATUS_SET_NAME_NOT_ALLOWED);
-        mInOrder.verify(mService).onPresetSelectionFailed(mDevice, ERROR_REMOTE_OPERATION_REJECTED);
+        // Invalid preset index provided
+        nativeCallback.onPresetSelectionForGroupFailed(groupId, STATUS_INVALID_PRESET_INDEX)
+        inOrder
+            .verify(service)
+            .onPresetSelectionForGroupFailed(groupId, ERROR_HAP_INVALID_PRESET_INDEX)
 
-        /* Not allowed on this particular preset at this time, might be possible later on */
-        mNativeCallback.onPresetSelectionFailed(deviceBytes, STATUS_OPERATION_NOT_POSSIBLE);
-        mInOrder.verify(mService).onPresetSelectionFailed(mDevice, ERROR_REMOTE_OPERATION_REJECTED);
+        // Not allowed on this particular preset
+        nativeCallback.onPresetSelectionForGroupFailed(groupId, STATUS_SET_NAME_NOT_ALLOWED)
+        inOrder
+            .verify(service)
+            .onPresetSelectionForGroupFailed(groupId, ERROR_REMOTE_OPERATION_REJECTED)
 
-        /* Not allowed on all presets - for example missing characteristic */
-        mNativeCallback.onPresetSelectionFailed(deviceBytes, STATUS_OPERATION_NOT_SUPPORTED);
-        mInOrder.verify(mService)
-                .onPresetSelectionFailed(mDevice, ERROR_REMOTE_OPERATION_NOT_SUPPORTED);
+        // Not allowed on this particular preset at this time, might be possible later on
+        nativeCallback.onPresetSelectionForGroupFailed(groupId, STATUS_OPERATION_NOT_POSSIBLE)
+        inOrder
+            .verify(service)
+            .onPresetSelectionForGroupFailed(groupId, ERROR_REMOTE_OPERATION_REJECTED)
+
+        // Not allowed on all presets - for example missing characteristic
+        nativeCallback.onPresetSelectionForGroupFailed(groupId, STATUS_OPERATION_NOT_SUPPORTED)
+        inOrder
+            .verify(service)
+            .onPresetSelectionForGroupFailed(groupId, ERROR_REMOTE_OPERATION_NOT_SUPPORTED)
     }
 
     @Test
-    public void onPresetSelectionForGroupFailed() {
-        int groupId = 1;
-
-        /* Not a valid name length */
-        mNativeCallback.onPresetSelectionForGroupFailed(groupId, STATUS_INVALID_PRESET_NAME_LENGTH);
-        mInOrder.verify(mService)
-                .onPresetSelectionForGroupFailed(groupId, ERROR_HAP_PRESET_NAME_TOO_LONG);
-
-        /* Invalid preset index provided */
-        mNativeCallback.onPresetSelectionForGroupFailed(groupId, STATUS_INVALID_PRESET_INDEX);
-        mInOrder.verify(mService)
-                .onPresetSelectionForGroupFailed(groupId, ERROR_HAP_INVALID_PRESET_INDEX);
-
-        /* Not allowed on this particular preset */
-        mNativeCallback.onPresetSelectionForGroupFailed(groupId, STATUS_SET_NAME_NOT_ALLOWED);
-        mInOrder.verify(mService)
-                .onPresetSelectionForGroupFailed(groupId, ERROR_REMOTE_OPERATION_REJECTED);
-
-        /* Not allowed on this particular preset at this time, might be possible later on */
-        mNativeCallback.onPresetSelectionForGroupFailed(groupId, STATUS_OPERATION_NOT_POSSIBLE);
-        mInOrder.verify(mService)
-                .onPresetSelectionForGroupFailed(groupId, ERROR_REMOTE_OPERATION_REJECTED);
-
-        /* Not allowed on all presets - for example missing characteristic */
-        mNativeCallback.onPresetSelectionForGroupFailed(groupId, STATUS_OPERATION_NOT_SUPPORTED);
-        mInOrder.verify(mService)
-                .onPresetSelectionForGroupFailed(groupId, ERROR_REMOTE_OPERATION_NOT_SUPPORTED);
-    }
-
-    @Test
-    public void onPresetInfo() {
-        int reason = 1;
-        BluetoothHapPresetInfo[] presets = {
-            new BluetoothHapPresetInfo.Builder(0x01, "onPresetInfo")
+    fun onPresetInfo() {
+        val reason = 1
+        val presets =
+            arrayOf(
+                BluetoothHapPresetInfo.Builder(0x01, "onPresetInfo")
                     .setWritable(true)
                     .setAvailable(false)
                     .build()
-        };
-        mNativeCallback.onPresetInfo(getByteAddress(mDevice), reason, presets);
-        verify(mService).onPresetInfo(mDevice, reason, List.of(presets));
+            )
+        nativeCallback.onPresetInfo(getByteAddress(device), reason, presets)
+        verify(service).onPresetInfo(device, reason, presets.toList())
     }
 
     @Test
-    public void onPresetInfoForGroup() {
-        int groupId = 100;
-        int reason = 1;
-        BluetoothHapPresetInfo[] presets = {
-            new BluetoothHapPresetInfo.Builder(0x01, "onPresetInfo")
+    fun onPresetInfoForGroup() {
+        val groupId = 100
+        val reason = 1
+        val presets =
+            arrayOf(
+                BluetoothHapPresetInfo.Builder(0x01, "onPresetInfo")
                     .setWritable(true)
                     .setAvailable(false)
                     .build()
-        };
-        mNativeCallback.onPresetInfoForGroup(groupId, reason, presets);
-        verify(mService).onPresetInfoForGroup(groupId, reason, List.of(presets));
+            )
+        nativeCallback.onPresetInfoForGroup(groupId, reason, presets)
+        verify(service).onPresetInfoForGroup(groupId, reason, presets.toList())
     }
 
     @Test
-    public void onSetPresetNameFailed() {
-        byte[] deviceBytes = getByteAddress(mDevice);
-        /* Not a valid name length */
-        mNativeCallback.onSetPresetNameFailed(deviceBytes, STATUS_INVALID_PRESET_NAME_LENGTH);
-        mInOrder.verify(mService).onSetPresetNameFailed(mDevice, ERROR_HAP_PRESET_NAME_TOO_LONG);
+    fun onSetPresetNameFailed() {
+        val deviceBytes = getByteAddress(device)
+        // Not a valid name length
+        nativeCallback.onSetPresetNameFailed(deviceBytes, STATUS_INVALID_PRESET_NAME_LENGTH)
+        inOrder.verify(service).onSetPresetNameFailed(device, ERROR_HAP_PRESET_NAME_TOO_LONG)
 
-        /* Invalid preset index provided */
-        mNativeCallback.onSetPresetNameFailed(deviceBytes, STATUS_INVALID_PRESET_INDEX);
-        mInOrder.verify(mService).onSetPresetNameFailed(mDevice, ERROR_HAP_INVALID_PRESET_INDEX);
+        // Invalid preset index provided
+        nativeCallback.onSetPresetNameFailed(deviceBytes, STATUS_INVALID_PRESET_INDEX)
+        inOrder.verify(service).onSetPresetNameFailed(device, ERROR_HAP_INVALID_PRESET_INDEX)
 
-        /* Not allowed on this particular preset */
-        mNativeCallback.onSetPresetNameFailed(deviceBytes, STATUS_SET_NAME_NOT_ALLOWED);
-        mInOrder.verify(mService).onSetPresetNameFailed(mDevice, ERROR_REMOTE_OPERATION_REJECTED);
+        // Not allowed on this particular preset
+        nativeCallback.onSetPresetNameFailed(deviceBytes, STATUS_SET_NAME_NOT_ALLOWED)
+        inOrder.verify(service).onSetPresetNameFailed(device, ERROR_REMOTE_OPERATION_REJECTED)
 
-        /* Not allowed on this particular preset at this time, might be possible later on */
-        mNativeCallback.onSetPresetNameFailed(deviceBytes, STATUS_OPERATION_NOT_POSSIBLE);
-        mInOrder.verify(mService).onSetPresetNameFailed(mDevice, ERROR_REMOTE_OPERATION_REJECTED);
+        // Not allowed on this particular preset at this time, might be possible later on
+        nativeCallback.onSetPresetNameFailed(deviceBytes, STATUS_OPERATION_NOT_POSSIBLE)
+        inOrder.verify(service).onSetPresetNameFailed(device, ERROR_REMOTE_OPERATION_REJECTED)
 
-        /* Not allowed on all presets - for example missing characteristic */
-        mNativeCallback.onSetPresetNameFailed(deviceBytes, STATUS_OPERATION_NOT_SUPPORTED);
-        mInOrder.verify(mService)
-                .onSetPresetNameFailed(mDevice, ERROR_REMOTE_OPERATION_NOT_SUPPORTED);
+        // Not allowed on all presets - for example missing characteristic
+        nativeCallback.onSetPresetNameFailed(deviceBytes, STATUS_OPERATION_NOT_SUPPORTED)
+        inOrder.verify(service).onSetPresetNameFailed(device, ERROR_REMOTE_OPERATION_NOT_SUPPORTED)
     }
 
     @Test
-    public void onSetPresetNameForGroupFailed() {
-        int groupId = 5;
-        /* Not a valid name length */
-        mNativeCallback.onSetPresetNameForGroupFailed(groupId, STATUS_INVALID_PRESET_NAME_LENGTH);
-        mInOrder.verify(mService)
-                .onSetPresetNameForGroupFailed(groupId, ERROR_HAP_PRESET_NAME_TOO_LONG);
+    fun onSetPresetNameForGroupFailed() {
+        val groupId = 5
+        // Not a valid name length
+        nativeCallback.onSetPresetNameForGroupFailed(groupId, STATUS_INVALID_PRESET_NAME_LENGTH)
+        inOrder
+            .verify(service)
+            .onSetPresetNameForGroupFailed(groupId, ERROR_HAP_PRESET_NAME_TOO_LONG)
 
-        /* Invalid preset index provided */
-        mNativeCallback.onSetPresetNameForGroupFailed(groupId, STATUS_INVALID_PRESET_INDEX);
-        mInOrder.verify(mService)
-                .onSetPresetNameForGroupFailed(groupId, ERROR_HAP_INVALID_PRESET_INDEX);
+        // Invalid preset index provided
+        nativeCallback.onSetPresetNameForGroupFailed(groupId, STATUS_INVALID_PRESET_INDEX)
+        inOrder
+            .verify(service)
+            .onSetPresetNameForGroupFailed(groupId, ERROR_HAP_INVALID_PRESET_INDEX)
 
-        /* Not allowed on this particular preset */
-        mNativeCallback.onSetPresetNameForGroupFailed(groupId, STATUS_SET_NAME_NOT_ALLOWED);
-        mInOrder.verify(mService)
-                .onSetPresetNameForGroupFailed(groupId, ERROR_REMOTE_OPERATION_REJECTED);
+        // Not allowed on this particular preset
+        nativeCallback.onSetPresetNameForGroupFailed(groupId, STATUS_SET_NAME_NOT_ALLOWED)
+        inOrder
+            .verify(service)
+            .onSetPresetNameForGroupFailed(groupId, ERROR_REMOTE_OPERATION_REJECTED)
 
-        /* Not allowed on this particular preset at this time, might be possible later on */
-        mNativeCallback.onSetPresetNameForGroupFailed(groupId, STATUS_OPERATION_NOT_POSSIBLE);
-        mInOrder.verify(mService)
-                .onSetPresetNameForGroupFailed(groupId, ERROR_REMOTE_OPERATION_REJECTED);
+        // Not allowed on this particular preset at this time, might be possible later on
+        nativeCallback.onSetPresetNameForGroupFailed(groupId, STATUS_OPERATION_NOT_POSSIBLE)
+        inOrder
+            .verify(service)
+            .onSetPresetNameForGroupFailed(groupId, ERROR_REMOTE_OPERATION_REJECTED)
 
-        /* Not allowed on all presets - for example missing characteristic */
-        mNativeCallback.onSetPresetNameForGroupFailed(groupId, STATUS_OPERATION_NOT_SUPPORTED);
-        mInOrder.verify(mService)
-                .onSetPresetNameForGroupFailed(groupId, ERROR_REMOTE_OPERATION_NOT_SUPPORTED);
+        // Not allowed on all presets - for example missing characteristic
+        nativeCallback.onSetPresetNameForGroupFailed(groupId, STATUS_OPERATION_NOT_SUPPORTED)
+        inOrder
+            .verify(service)
+            .onSetPresetNameForGroupFailed(groupId, ERROR_REMOTE_OPERATION_NOT_SUPPORTED)
     }
 
-    private static byte[] getByteAddress(BluetoothDevice device) {
-        return Util.getBytesFromAddress(device.getAddress());
+    private fun getByteAddress(device: BluetoothDevice) = Util.getBytesFromAddress(device.address)
+
+    companion object {
+        @JvmStatic
+        @Parameters(name = "{0}")
+        fun getParams() = FlagsWrapper.progressionOf(Flags.FLAG_HAP_ON_MAIN_LOOPER)
     }
 }
