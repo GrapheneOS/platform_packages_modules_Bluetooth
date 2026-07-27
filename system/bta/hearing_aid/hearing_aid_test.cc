@@ -356,6 +356,7 @@ protected:
                     [&](const CodecConfiguration& /*codec_config*/,
                         HearingAidAudioReceiver* audio_receiver,
                         uint16_t /*remote_delay_ms*/) { audio_receiver_ = audio_receiver; }));
+    com_android_bluetooth_flags_reset_flags();
   }
 
   void TearDown(void) override {
@@ -374,6 +375,7 @@ protected:
     callbacks.reset();
     cleanup_message_loop_thread();
     test::mock::stack_le_connection::leConnectionUpdate.body = {};
+    com_android_bluetooth_flags_reset_flags();
   }
 
   void InjectGapOpen(uint16_t gap_handle) {
@@ -416,6 +418,13 @@ protected:
 
   void InjectConnectionUpdateEvent(uint16_t conn_id) {
     gatt_callback->p_conn_update_cb(app_id, conn_id, 0x0010, 0, 0, GATT_SUCCESS);
+  }
+
+  void InjectPhyUpdateEvent(uint16_t conn_id, uint8_t tx_phys, uint8_t rx_phys,
+                            tGATT_STATUS status = GATT_SUCCESS) {
+    if (gatt_callback->p_phy_update_cb) {
+      gatt_callback->p_phy_update_cb(app_id, conn_id, tx_phys, rx_phys, status);
+    }
   }
 
   void InjectServiceSearchCompleteEvent() { gatt_callback->p_srvc_disc_done_cb(test_address); }
@@ -516,6 +525,183 @@ TEST_F(HearingAidTest, connect) {
 
   HearingAid::Connect(test_address);
   InjectGapOpen(1);
+  InjectConnectionUpdateEvent(1);
+}
+
+/* Verify that connection parameter updates are correctly triggered upon successful PHY update
+ * completion, if 2M phy is supported */
+TEST_F(HearingAidTest, connect_phy_update_then_conn_update) {
+  set_com_android_bluetooth_flags_asha_phy_update_and_conn_update_sequential(true);
+  set_sample_database(1);
+
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsBle2mPhy).WillByDefault(Return(true));
+
+  EXPECT_CALL(gatt_interface, Open(app_id, test_address, BTM_BLE_DIRECT_CONNECTION));
+  EXPECT_CALL(*callbacks, OnConnectionState(ConnectionState::CONNECTED, test_address));
+  EXPECT_CALL(*callbacks, OnDeviceAvailable(_, _, test_address));
+  ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address, _)).WillByDefault(Return(true));
+
+  int num_leConnectionUpdate = 0;
+  test::mock::stack_le_connection::leConnectionUpdate.body =
+          [&](const RawAddress& /*bd_addr*/, uint16_t min_interval, uint16_t /*max_interval*/,
+              uint16_t latency, uint16_t timeout, uint16_t /*min_ce_len*/,
+              uint16_t /*max_ce_len*/) {
+            req_int = min_interval;
+            req_latency = latency;
+            req_timeout = timeout;
+            num_leConnectionUpdate++;
+          };
+
+  HearingAid::Connect(test_address);
+  InjectGapOpen(1);
+
+  // Should NOT call update until phy update is done
+  EXPECT_EQ(0, num_leConnectionUpdate);
+
+  // Now inject phy update event, and expect connection update to be called
+  InjectPhyUpdateEvent(1, 2, 2);
+  EXPECT_EQ(1, num_leConnectionUpdate);
+
+  InjectConnectionUpdateEvent(1);
+}
+
+/* Test that when 2M PHY is supported, connection update happens after PHY update exceeds retries */
+TEST_F(HearingAidTest, connect_phy_update_exceeded_then_conn_update) {
+  set_com_android_bluetooth_flags_asha_phy_update_and_conn_update_sequential(true);
+  set_sample_database(1);
+
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsBle2mPhy).WillByDefault(Return(true));
+
+  EXPECT_CALL(gatt_interface, Open(app_id, test_address, BTM_BLE_DIRECT_CONNECTION));
+  EXPECT_CALL(*callbacks, OnConnectionState(ConnectionState::CONNECTED, test_address));
+  EXPECT_CALL(*callbacks, OnDeviceAvailable(_, _, test_address));
+  ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address, _)).WillByDefault(Return(true));
+
+  int num_leConnectionUpdate = 0;
+  test::mock::stack_le_connection::leConnectionUpdate.body =
+          [&](const RawAddress& /*bd_addr*/, uint16_t min_interval, uint16_t /*max_interval*/,
+              uint16_t latency, uint16_t timeout, uint16_t /*min_ce_len*/,
+              uint16_t /*max_ce_len*/) {
+            req_int = min_interval;
+            req_latency = latency;
+            req_timeout = timeout;
+            num_leConnectionUpdate++;
+          };
+
+  HearingAid::Connect(test_address);
+  InjectGapOpen(1);
+
+  // Should NOT call update until phy update is done
+  EXPECT_EQ(0, num_leConnectionUpdate);
+
+  // Now inject phy update event multiple times with unexpected PHYs, and expect connection update
+  // to be called
+  for (int i = 0; i < 10; i++) {
+    InjectPhyUpdateEvent(1, 1, 1);
+  }
+  EXPECT_EQ(1, num_leConnectionUpdate);
+
+  InjectConnectionUpdateEvent(1);
+}
+
+/* Test that when 2M PHY is NOT supported, connection update happens immediately */
+TEST_F(HearingAidTest, connect_no_phy_update_then_conn_update) {
+  set_sample_database(1);
+
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsBle2mPhy)
+          .WillByDefault(Return(false));
+
+  EXPECT_CALL(gatt_interface, Open(app_id, test_address, BTM_BLE_DIRECT_CONNECTION));
+  EXPECT_CALL(*callbacks, OnConnectionState(ConnectionState::CONNECTED, test_address));
+  EXPECT_CALL(*callbacks, OnDeviceAvailable(_, _, test_address));
+  ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address, _)).WillByDefault(Return(true));
+
+  int num_leConnectionUpdate = 0;
+  test::mock::stack_le_connection::leConnectionUpdate.body =
+          [&](const RawAddress& /*bd_addr*/, uint16_t min_interval, uint16_t /*max_interval*/,
+              uint16_t latency, uint16_t timeout, uint16_t /*min_ce_len*/,
+              uint16_t /*max_ce_len*/) {
+            req_int = min_interval;
+            req_latency = latency;
+            req_timeout = timeout;
+            num_leConnectionUpdate++;
+          };
+
+  HearingAid::Connect(test_address);
+  InjectGapOpen(1);
+
+  // Should call update right away since phy update is not supported
+  EXPECT_EQ(1, num_leConnectionUpdate);
+
+  InjectConnectionUpdateEvent(1);
+}
+
+/* Test that when 2M PHY is NOT supported, connection update happens immediately */
+TEST_F(HearingAidTest, connect_no_phy_update_then_conn_update_flagged) {
+  set_com_android_bluetooth_flags_asha_phy_update_and_conn_update_sequential(true);
+  set_sample_database(1);
+
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsBle2mPhy)
+          .WillByDefault(Return(false));
+
+  EXPECT_CALL(gatt_interface, Open(app_id, test_address, BTM_BLE_DIRECT_CONNECTION));
+  EXPECT_CALL(*callbacks, OnConnectionState(ConnectionState::CONNECTED, test_address));
+  EXPECT_CALL(*callbacks, OnDeviceAvailable(_, _, test_address));
+  ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address, _)).WillByDefault(Return(true));
+
+  int num_leConnectionUpdate = 0;
+  test::mock::stack_le_connection::leConnectionUpdate.body =
+          [&](const RawAddress& /*bd_addr*/, uint16_t min_interval, uint16_t /*max_interval*/,
+              uint16_t latency, uint16_t timeout, uint16_t /*min_ce_len*/,
+              uint16_t /*max_ce_len*/) {
+            req_int = min_interval;
+            req_latency = latency;
+            req_timeout = timeout;
+            num_leConnectionUpdate++;
+          };
+
+  HearingAid::Connect(test_address);
+  InjectGapOpen(1);
+
+  // Should call update right away since phy update is not supported
+  EXPECT_EQ(1, num_leConnectionUpdate);
+
+  InjectConnectionUpdateEvent(1);
+}
+
+/* Test that when 2M PHY is supported, connection update happens after PHY update fails */
+TEST_F(HearingAidTest, connect_phy_update_failed_then_conn_update) {
+  set_com_android_bluetooth_flags_asha_phy_update_and_conn_update_sequential(true);
+  set_sample_database(1);
+
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsBle2mPhy).WillByDefault(Return(true));
+
+  EXPECT_CALL(gatt_interface, Open(app_id, test_address, BTM_BLE_DIRECT_CONNECTION));
+  EXPECT_CALL(*callbacks, OnConnectionState(ConnectionState::CONNECTED, test_address));
+  EXPECT_CALL(*callbacks, OnDeviceAvailable(_, _, test_address));
+  ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address, _)).WillByDefault(Return(true));
+
+  int num_leConnectionUpdate = 0;
+  test::mock::stack_le_connection::leConnectionUpdate.body =
+          [&](const RawAddress& /*bd_addr*/, uint16_t min_interval, uint16_t /*max_interval*/,
+              uint16_t latency, uint16_t timeout, uint16_t /*min_ce_len*/,
+              uint16_t /*max_ce_len*/) {
+            req_int = min_interval;
+            req_latency = latency;
+            req_timeout = timeout;
+            num_leConnectionUpdate++;
+          };
+
+  HearingAid::Connect(test_address);
+  InjectGapOpen(1);
+
+  // Should NOT call update until phy update is done
+  EXPECT_EQ(0, num_leConnectionUpdate);
+
+  // Now inject phy update event with error status, and expect connection update to be called
+  InjectPhyUpdateEvent(1, 2, 2, GATT_ERROR);
+  EXPECT_EQ(1, num_leConnectionUpdate);
+
   InjectConnectionUpdateEvent(1);
 }
 
@@ -903,6 +1089,41 @@ TEST_F(HearingAidTest, reconnect_first_fail_second_success) {
   HearingAid::AddFromStorage(saved_dev2, true);
   InjectConnectedEvent(test_address2, conn_id1);
   InjectGapOpen(1);
+}
+
+/* Test that disconnect during phy update clears state and doesn't crash */
+TEST_F(HearingAidTest, disconnect_during_phy_update) {
+  set_com_android_bluetooth_flags_asha_phy_update_and_conn_update_sequential(true);
+  set_sample_database(1);
+
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsBle2mPhy).WillByDefault(Return(true));
+
+  EXPECT_CALL(gatt_interface, Open(app_id, test_address, BTM_BLE_DIRECT_CONNECTION));
+  ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address, _)).WillByDefault(Return(true));
+
+  int num_leConnectionUpdate = 0;
+  test::mock::stack_le_connection::leConnectionUpdate.body =
+          [&](const RawAddress& /*bd_addr*/, uint16_t min_interval, uint16_t /*max_interval*/,
+              uint16_t latency, uint16_t timeout, uint16_t /*min_ce_len*/,
+              uint16_t /*max_ce_len*/) {
+            req_int = min_interval;
+            req_latency = latency;
+            req_timeout = timeout;
+            num_leConnectionUpdate++;
+          };
+
+  HearingAid::Connect(test_address);
+  InjectGapOpen(1);
+
+  // Should NOT call update until phy update is done
+  EXPECT_EQ(0, num_leConnectionUpdate);
+
+  EXPECT_CALL(*callbacks, OnConnectionState(ConnectionState::DISCONNECTED, test_address)).Times(1);
+  EXPECT_CALL(gatt_interface, Close(_)).Times(1);
+  EXPECT_CALL(gatt_interface, Open(app_id, test_address, BTM_BLE_BKG_CONNECT_ALLOW_LIST));
+
+  // Disconnect during PHY update
+  InjectDisconnectedEvent(1);
 }
 
 }  // namespace
