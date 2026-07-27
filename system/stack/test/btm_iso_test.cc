@@ -150,7 +150,6 @@ protected:
 
     com_android_bluetooth_flags_reset_flags();
     set_com_android_bluetooth_flags_btm_iso_improve_canceling_iso(true);
-    set_com_android_bluetooth_flags_btm_multi_client_support(true);
     set_com_android_bluetooth_flags_btm_iso_safe_cleanup(true);
 
     big_callbacks_.reset(new MockBigCallbacks());
@@ -2634,7 +2633,6 @@ TEST_F(IsoManagerTest, AddMultipleIncomingCisEventsListeners) {
   uint8_t cig_id = 1;
   uint8_t cis_id = 2;
 
-  set_com_android_bluetooth_flags_btm_multi_client_support(true);
   set_com_android_bluetooth_flags_leaudio_peripheral_feature(true);
 
   // Register an alternative client
@@ -2692,7 +2690,6 @@ TEST_F(IsoManagerTest, RemoveIncomingCisEventsListener) {
   uint8_t cig_id = 1;
   uint8_t cis_id = 2;
 
-  set_com_android_bluetooth_flags_btm_multi_client_support(true);
   set_com_android_bluetooth_flags_leaudio_peripheral_feature(true);
 
   IsoManager::GetInstance()->AddIncomingCisEventsListener(client_handle_, test_address, cig_id,
@@ -2727,7 +2724,6 @@ TEST_F(IsoManagerTest, AcceptIncomingCisConnectionHciCall) {
   uint8_t cig_id = 1;
   uint8_t cis_id = 2;
 
-  set_com_android_bluetooth_flags_btm_multi_client_support(true);
   set_com_android_bluetooth_flags_leaudio_peripheral_feature(true);
 
   IsoManager::GetInstance()->AddIncomingCisEventsListener(client_handle_, test_address, cig_id,
@@ -2771,7 +2767,6 @@ TEST_F(IsoManagerTest, RejectIncomingCisConnectionHciCall) {
   uint8_t cig_id = 1;
   uint8_t cis_id = 2;
 
-  set_com_android_bluetooth_flags_btm_multi_client_support(true);
   set_com_android_bluetooth_flags_leaudio_peripheral_feature(true);
 
   IsoManager::GetInstance()->AddIncomingCisEventsListener(client_handle_, test_address, cig_id,
@@ -3301,7 +3296,6 @@ TEST_F(IsoManagerTest, SetupIsoDataPathLateArrivingCallback) {
 }
 
 TEST_F(IsoManagerTest, SetupIsoDataPathMissingCallbacksCleanup) {
-  set_com_android_bluetooth_flags_btm_multi_client_support(true);
   set_com_android_bluetooth_flags_btm_iso_safe_cleanup(true);
 
   IsoManager::GetInstance()->CreateCig(client_handle_, volatile_test_cig_create_cmpl_evt_.cig_id,
@@ -3346,7 +3340,6 @@ TEST_F(IsoManagerTest, SetupIsoDataPathMissingCallbacksCleanup) {
 }
 
 TEST_F(IsoManagerTest, SetupIsoDataPathMissingCallbacksCleanupBis) {
-  set_com_android_bluetooth_flags_btm_multi_client_support(true);
   set_com_android_bluetooth_flags_btm_iso_safe_cleanup(true);
 
   IsoManager::GetInstance()->CreateBig(client_handle_, volatile_test_big_params_evt_.big_handle,
@@ -3388,7 +3381,6 @@ TEST_F(IsoManagerTest, SetupIsoDataPathMissingCallbacksCleanupBis) {
 }
 
 TEST_F(IsoManagerTest, SetupIsoDataPathMissingCallbacksCleanupFails) {
-  set_com_android_bluetooth_flags_btm_multi_client_support(true);
   set_com_android_bluetooth_flags_btm_iso_safe_cleanup(true);
 
   IsoManager::GetInstance()->CreateCig(client_handle_, volatile_test_cig_create_cmpl_evt_.cig_id,
