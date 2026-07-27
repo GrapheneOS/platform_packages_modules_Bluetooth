@@ -7904,21 +7904,13 @@ public:
     return 0;
   }
   void OnStateMachineInvalidStatusCb(int group_id, StateMachineInvalidStatus invalid_state) {
-    if (com_android_bluetooth_flags_leaudio_improve_state_machine_invalid_status()) {
-      do_in_main_thread(base::BindOnce(
-              [](int group_id, StateMachineInvalidStatus invalid_state) {
-                if (instance) {
-                  instance->OnStateMachineInvalidStatusCb(group_id, invalid_state);
-                }
-              },
-              group_id, invalid_state));
-      return;
-    }
-
-    log::error("group_id: {}, invalid_state: {}", group_id, invalid_state);
-    if (instance) {
-      instance->GroupStop(group_id);
-    }
+    do_in_main_thread(base::BindOnce(
+            [](int group_id, StateMachineInvalidStatus invalid_state) {
+              if (instance) {
+                instance->OnStateMachineInvalidStatusCb(group_id, invalid_state);
+              }
+            },
+            group_id, invalid_state));
   }
 
   void StatusReportCb(int group_id, GroupStreamStatus status) override {

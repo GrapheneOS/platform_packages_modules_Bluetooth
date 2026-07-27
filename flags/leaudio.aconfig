@@ -73,16 +73,6 @@ flag {
 }
 
 flag {
-    name: "leaudio_improve_state_machine_invalid_status"
-    namespace: "bluetooth"
-    description: "Improve handling state machine internal invalid status"
-    bug: "447120781"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "leaudio_support_confirm_suspend"
     namespace: "bluetooth"
     description: "Add support for confirm suspend"
