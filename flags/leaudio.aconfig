@@ -561,3 +561,13 @@ flag {
     description: "Set Audio Attribute usage according to highest priority streaming context"
     bug: "515323774"
 }
+
+flag {
+    name: "leaudio_update_metadata_after_reconfiguration_finishes"
+    namespace: "bluetooth"
+    description: "Update local metadata context types after reconfiguration finishes"
+    bug: "539513064"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
