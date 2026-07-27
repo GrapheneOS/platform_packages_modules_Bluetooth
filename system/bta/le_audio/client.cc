@@ -614,6 +614,21 @@ public:
       alarm_cancel(reconfiguration_timeout_);
     }
     reconfiguration_group_ = bluetooth::groups::kGroupUnknown;
+
+    /* Update local metadata context types if they changed during the reconfiguration process. */
+    if (com_android_bluetooth_flags_leaudio_update_metadata_after_reconfiguration_finishes()) {
+      auto group = aseGroups_.FindById(group_id);
+      if (group) {
+        auto config = audioContextTypeManager_->GetAudioContextsForTheGroup(
+                group, bluetooth::le_audio::types::kLeAudioDirectionBoth);
+        if (local_metadata_context_types_.source != config.second.sink) {
+          UpdateSourceLocalMetadataContextTypes(config.second.sink);
+        }
+        if (local_metadata_context_types_.sink != config.second.source) {
+          UpdateSinkLocalMetadataContextTypes(config.second.source);
+        }
+      }
+    }
   }
 
   void StartSuspendTimeout(void) {

@@ -1701,6 +1701,7 @@ protected:
     set_com_android_bluetooth_flags_leaudio_gatt_multiread_quirk(true);
     set_com_android_bluetooth_flags_leaudio_vap_direct_jni_synchronization(true);
     set_com_android_bluetooth_flags_leaudio_dynamic_direction_opening_by_default(true);
+    set_com_android_bluetooth_flags_leaudio_update_metadata_after_reconfiguration_finishes(true);
 
     init_message_loop_thread();
     init_delayed_message_loop_thread();
@@ -6318,6 +6319,70 @@ TEST_F(UnicastTest, HandleResumeWithoutMetadataUpdateOnLocalSink) {
   LocalAudioSinkResume();
   SyncOnMainLoop();
   Mock::VerifyAndClearExpectations(&mock_state_machine_);
+}
+
+TEST_F(UnicastTest, SourceMetadataUpdateDuringReconfigurationDoesNotBlockResume) {
+  const RawAddress test_address0 = GetTestAddress(0);
+  int group_id = bluetooth::groups::kGroupUnknown;
+  default_channel_cnt = 1;
+
+  SetSampleDatabaseEarbudsValid(
+          1, test_address0, codec_spec_conf::kLeAudioLocationStereo,
+          codec_spec_conf::kLeAudioLocationStereo, default_channel_cnt, default_channel_cnt, 0x0004,
+          /* source sample freq 16khz */ false /*add_csis*/, true /*add_cas*/, true /*add_pacs*/,
+          default_ase_cnt /*add_ascs_cnt*/, 1 /*set_size*/, 0 /*rank*/);
+
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnConnectionState(ConnectionState::CONNECTED, test_address0))
+          .Times(1);
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnGroupNodeStatus(test_address0, _, GroupNodeStatus::ADDED))
+          .WillOnce(DoAll(SaveArg<1>(&group_id)));
+
+  ConnectLeAudio(test_address0);
+  ASSERT_NE(group_id, bluetooth::groups::kGroupUnknown);
+
+  auto available_contexts = AudioContexts(0x0f7e);
+  InjectAvailableContextTypes(test_address0, 1, available_contexts, available_contexts);
+
+  EXPECT_CALL(*mock_le_audio_source_hal_client_, Start(_, _, _)).Times(1);
+  EXPECT_CALL(*mock_le_audio_sink_hal_client_, Start(_, _, _)).Times(1);
+  LeAudioClient::Get()->GroupSetActive(group_id);
+  LeAudioClient::Get()->SetGroupAllowedContextMask(group_id, 0x0f7e, 0x0f7e);
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(mock_le_audio_source_hal_client_);
+  Mock::VerifyAndClearExpectations(mock_le_audio_sink_hal_client_);
+
+  // Initial streaming setup
+  EXPECT_CALL(mock_state_machine_, StartStream(_, _, _, _)).Times(1);
+  UpdateLocalSourceMetadata(AUDIO_USAGE_MEDIA, AUDIO_CONTENT_TYPE_MUSIC);
+  LocalAudioSourceResume();
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_state_machine_);
+
+  // Clear source metadata (0 tracks from Audio HAL), triggering reconfiguration timeout
+  Expectation reconfigure =
+          EXPECT_CALL(*mock_le_audio_source_hal_client_, SuspendedForReconfiguration()).Times(1);
+  EXPECT_CALL(*mock_le_audio_source_hal_client_, CancelStreamingRequest()).Times(1);
+
+  UpdateLocalSourceEmptyMetadata();
+  SyncOnMainLoop();
+
+  // Update source metadata to MEDIA while reconfiguration timeout is running
+  UpdateLocalSourceMetadata(AUDIO_USAGE_MEDIA, AUDIO_CONTENT_TYPE_MUSIC, false);
+  SyncOnMainLoop();
+
+  // Resume attempt during reconfiguration -> blocked with UNSPEC
+  LocalAudioSourceResume(false /* expected_confirmation */, true /* expected_cancel */);
+  SyncOnMainLoop();
+
+  // Simulate reconfiguration timeout expiration
+  fake_osi_alarm_expired(fake_osi_alarm_set_on_mloop_);
+  SyncOnMainLoop();
+
+  // Resume source after reconfiguration timeout -> succeeds with MEDIA
+  LocalAudioSourceResume(true /* expected_confirmation */, false /* expected_cancel */);
+  SyncOnMainLoop();
 }
 
 TEST_F(UnicastTest, GroupSetActiveNonConnectedGroup) {
