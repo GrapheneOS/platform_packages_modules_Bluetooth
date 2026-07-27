@@ -69,16 +69,15 @@ bool btm_ble_init_pseudo_addr(BtmDevice* p_device, const RawAddress& new_pseudo_
   return false;
 }
 
-/* Return true if given Resolvable Privae Address |rpa| matches Identity
- * Resolving Key |irk| */
+/* Return true if given Resolvable Private Address |rpa| matches Identity Resolving Key |irk| */
 static bool rpa_matches_irk(const RawAddress& rpa, const Octet16& irk) {
-  /* use the 3 MSB of bd address as prand */
+  // Use the 3 MSB of the address as prand
   Octet16 rand{};
   rand[0] = rpa.address[2];
   rand[1] = rpa.address[1];
   rand[2] = rpa.address[0];
 
-  /* generate X = E irk(R0, R1, R2) and R is random address 3 LSO */
+  // generate X = E irk(R0, R1, R2) and R is random address 3 LSO
   Octet16 x = crypto_toolbox::aes_128(irk, rand);
 
   rand[0] = rpa.address[5];
@@ -93,9 +92,7 @@ static bool rpa_matches_irk(const RawAddress& rpa, const Octet16& irk) {
   return false;
 }
 
-/** This function checks if a RPA is resolvable by the device key.
- *  Returns true is resolvable; false otherwise.
- */
+/* This function checks if a RPA is resolvable by the device key. Returns true if resolvable */
 bool btm_ble_addr_resolvable(const RawAddress& rpa, BtmDevice* p_device) {
   if (!rpa.IsRpa()) {
     return false;

@@ -206,16 +206,15 @@ TEST_F(StorageModuleTest, save_config_test) {
   ASSERT_TRUE(std::filesystem::exists(temp_config_));
 }
 
-TEST_F(StorageModuleTest, get_bonded_devices_test) {
+TEST_F(StorageModuleTest, is_bonded_devices_test) {
   // Prepare config file
   ASSERT_TRUE(bluetooth::os::WriteToFile(temp_config_.string(), kReadTestConfig));
 
   storage_ = std::unique_ptr<StorageModule>(new StorageModuleImpl(
           handler_, temp_config_.string(), kTestConfigSaveDelay, kTestTempDevicesCapacity));
 
-  ASSERT_EQ(storage_->GetBondedDevices().size(), 1u);
   auto address = Address::FromString("01:02:03:ab:cd:ea");
-  ASSERT_EQ(address, storage_->GetBondedDevices()[0].GetAddress());
+  ASSERT_TRUE(storage_->IsBonded(*address));
 
   storage_.reset();
 }
@@ -227,9 +226,8 @@ TEST_F(StorageModuleTest, unchanged_config_causes_no_write) {
   storage_ = std::unique_ptr<StorageModule>(new StorageModuleImpl(
           handler_, temp_config_.string(), kTestConfigSaveDelay, kTestTempDevicesCapacity));
 
-  ASSERT_EQ(storage_->GetBondedDevices().size(), 1u);
   auto address = Address::FromString("01:02:03:ab:cd:ea");
-  ASSERT_EQ(address, storage_->GetBondedDevices()[0].GetAddress());
+  ASSERT_TRUE(storage_->IsBonded(*address));
 
   // Remove the file after it was read, so we can check if it was written with exists()
   DeleteConfigFiles();

@@ -21,10 +21,12 @@
 #include <bluetooth/storage/storage_module.h>
 #include <bluetooth/storage/storage_module_impl.h>
 
+#include <algorithm>
 #include <chrono>
 #include <ctime>
 #include <iomanip>
 #include <memory>
+#include <mutex>
 #include <utility>
 
 #include "common/bind.h"
@@ -157,15 +159,11 @@ Device StorageModuleImpl::GetDeviceByLeIdentityAddress(hci::Address le_identity_
   return Device(&cache_, le_identity_address, Device::ConfigKeyAddressType::LE_IDENTITY_ADDRESS);
 }
 
-std::vector<Device> StorageModuleImpl::GetBondedDevices() {
+bool StorageModuleImpl::IsBonded(const hci::Address& target_address) {
+  std::string target_str = target_address.ToString();
+
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  auto persistent_sections = cache_.GetPersistentSections();
-  std::vector<Device> result;
-  result.reserve(persistent_sections.size());
-  for (const auto& section : persistent_sections) {
-    result.emplace_back(&cache_, section);
-  }
-  return result;
+  return std::ranges::contains(cache_.GetPersistentSections(), target_str);
 }
 
 bool StorageModuleImpl::is_config_checksum_pass(int check_bit) {

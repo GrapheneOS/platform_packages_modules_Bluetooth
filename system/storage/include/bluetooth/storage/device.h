@@ -49,17 +49,17 @@ public:                                                                         
     return ConfigCacheHelper(*config_).Get<RETURN_TYPE>(section_, PROPERTY_KEY); \
   }
 
-// A think wrapper of device in ConfigCache, allowing easy access to various predefined properties
-// of a Bluetooth device
+// A thin wrapper of device in ConfigCache, allowing easy access to various predefined properties of
+// a Bluetooth device
 //
-// Device, LeDevice, and Classic device objects are fully copyable, comparable hashable
+// Device and LeDevice objects are fully copyable, comparable hashable
 //
 // A newly created device does not have any DeviceType information and user can only read or write
 // the values in this common Device abstraction layer.
 //
 // As soon as a user determines the type of device, they should call SetDeviceType() to assign
-// device to a type After that, Classic() or Le() will return interfaces that allows access to
-// deeper layer properties
+// device to a type. After that, Le() will return interfaces that allow access to deeper layer
+// properties
 class Device {
 public:
   enum ConfigKeyAddressType {
@@ -71,7 +71,6 @@ public:
 
   Device(ConfigCache* config, const hci::Address& key_address,
          ConfigKeyAddressType key_address_type);
-  Device(ConfigCache* config, std::string section);
 
   // for copy
   Device(const Device& other) noexcept = default;
@@ -80,8 +79,6 @@ public:
   // Only works when GetDeviceType() returns LE or DUAL, will crash otherwise
   // For first time use, please SetDeviceType() to the right value
   LeDevice Le();
-
-  hci::Address GetAddress() const;
 
   // Property names that correspond to a link key used in Bluetooth Classic and LE device
   static const std::unordered_set<std::string_view> kLinkKeyProperties;
