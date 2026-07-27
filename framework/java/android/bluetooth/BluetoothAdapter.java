@@ -1774,26 +1774,26 @@ public final class BluetoothAdapter {
      * #setScanMode} is called with {@link #SCAN_MODE_CONNECTABLE_DISCOVERABLE} mode. After this
      * timeout, the scan mode will fallback to {@link #SCAN_MODE_CONNECTABLE}.
      *
-     * <p>If <code>timeout</code> is set to 0, no timeout will occur and the scan mode will be
-     * persisted until a subsequent call to {@link #setScanMode}.
+     * <p>If {@code timeout} is set to {@link Duration#ZERO}, no timeout will occur and the scan
+     * mode will persist until a subsequent call to {@link #setScanMode}.
      *
      * @param timeout represents the total duration the local Bluetooth adapter will remain
-     *     discoverable, or no timeout if set to 0
+     *     discoverable, or no timeout if set to {@link Duration#ZERO}
      * @return whether the timeout was successfully set
-     * @throws IllegalArgumentException if <code>timeout</code> duration in seconds is more than
-     *     {@link Integer#MAX_VALUE}
+     * @throws IllegalArgumentException if {@code timeout} duration in seconds is more than {@link
+     *     Integer#MAX_VALUE}
      */
     @Hide
     @SystemApi
     @RequiresBluetoothScanPermission
     @RequiresPermission(allOf = {BLUETOOTH_SCAN, BLUETOOTH_PRIVILEGED})
     public @ScanModeStatusCode int setDiscoverableTimeout(@NonNull Duration timeout) {
-        if (getState() != STATE_ON) {
-            return ERROR_BLUETOOTH_NOT_ENABLED;
-        }
         if (timeout.toSeconds() > Integer.MAX_VALUE) {
             throw new IllegalArgumentException(
                     "Timeout in seconds must be less or equal to " + Integer.MAX_VALUE);
+        }
+        if (getState() != STATE_ON) {
+            return ERROR_BLUETOOTH_NOT_ENABLED;
         }
         return callServiceIfEnabled(
                 s -> s.setDiscoverableTimeout(timeout.toSeconds(), mAttributionSource),
