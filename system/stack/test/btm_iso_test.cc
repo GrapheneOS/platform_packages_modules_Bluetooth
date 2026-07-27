@@ -528,10 +528,7 @@ struct BigSyncRaceTestParams {
 class BigSyncRaceTest : public IsoManagerTest,
                         public testing::WithParamInterface<BigSyncRaceTestParams> {
 protected:
-  void SetUp() override {
-    IsoManagerTest::SetUp();
-    set_com_android_bluetooth_flags_btm_broadcast_sink_support(true);
-  }
+  void SetUp() override { IsoManagerTest::SetUp(); }
 };
 
 TEST_P(BigSyncRaceTest, RaceConditionHandling) {
@@ -1199,8 +1196,6 @@ TEST_F(IsoManagerDeathTest, DeregisterDuringBigCreation) {
 }
 
 TEST_F(IsoManagerTest, DeregisterDuringBigSyncAsync) {
-  set_com_android_bluetooth_flags_btm_broadcast_sink_support(true);
-
   constexpr uint8_t big_handle = 0x23;
   constexpr uint16_t sync_handle = 0x1234;
 
@@ -2288,7 +2283,6 @@ TEST_F(IsoManagerTest, BigSyncLostAfterDeregisterSafeCleanup) {
 
   // Enable the flag for safe cleanup
   set_com_android_bluetooth_flags_btm_iso_safe_cleanup(true);
-  set_com_android_bluetooth_flags_btm_broadcast_sink_support(true);
 
   bluetooth::hci::iso_manager::big_create_sync_params sync_params = {
           .big_handle = big_handle,
@@ -2352,7 +2346,6 @@ TEST_F(IsoManagerTest, TerminateSyncCmplAfterDeregisterSafeCleanup) {
 
   // Enable the flag for safe cleanup
   set_com_android_bluetooth_flags_btm_iso_safe_cleanup(true);
-  set_com_android_bluetooth_flags_btm_broadcast_sink_support(true);
 
   bluetooth::hci::iso_manager::big_create_sync_params sync_params = {
           .big_handle = big_handle,
@@ -2934,8 +2927,6 @@ TEST_F(IsoManagerTest, TerminateBigValid) {
 }
 
 TEST_F(IsoManagerTest, BigSyncAndTerminate) {
-  set_com_android_bluetooth_flags_btm_broadcast_sink_support(true);
-
   constexpr uint8_t big_handle = 0x23;
   constexpr uint16_t sync_handle = 0x1234;
   constexpr uint16_t bis_conn_handle = 0x0EFE;
@@ -3031,7 +3022,6 @@ TEST_F(IsoManagerTest, BigSyncAndTerminate) {
 }
 
 TEST_F(IsoManagerTest, BigSyncMissingCallbacksCleanupFails) {
-  set_com_android_bluetooth_flags_btm_broadcast_sink_support(true);
   set_com_android_bluetooth_flags_btm_iso_safe_cleanup(true);
 
   constexpr uint8_t big_handle = 0x23;

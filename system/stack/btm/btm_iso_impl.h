@@ -2095,10 +2095,6 @@ struct iso_impl {
   }
 
   void big_create_sync(IsoClientHandle client_handle, struct big_create_sync_params sync_params) {
-    if (!com_android_bluetooth_flags_btm_broadcast_sink_support()) {
-      return;
-    }
-
     log::assert_that(!IsBigSinkKnown(sync_params.big_handle), "Invalid big - already exists: {}",
                      sync_params.big_handle);
 
@@ -2286,10 +2282,6 @@ struct iso_impl {
   }
 
   void big_terminate_sync(uint8_t big_handle) {
-    if (!com_android_bluetooth_flags_btm_broadcast_sink_support()) {
-      return;
-    }
-
     auto group_it = sink_big_handle_to_group_map_.find(big_handle);
     if (group_it != sink_big_handle_to_group_map_.end() &&
         group_it->second->stream_conn_handles.empty()) {
