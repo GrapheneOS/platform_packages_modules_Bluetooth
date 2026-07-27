@@ -39,6 +39,7 @@
 #include "stack/include/bt_types.h"
 #include "stack/include/btm_ble_addr.h"
 #include "stack/include/btm_ble_api_types.h"
+#include "stack/include/btm_sec_api.h"
 #include "stack/include/gatt_api.h"
 #include "stack/include/main_thread.h"
 
@@ -55,6 +56,7 @@ RasServerImpl* instance = nullptr;
 
 static constexpr uint32_t kSupportedFeatures = feature::kRealTimeRangingData;
 static constexpr uint16_t kBufferSize = 3;
+static constexpr uint8_t kMinEncryptionKeySize = 16;
 
 class RasServerImpl : public bluetooth::ras::RasServer {
 public:
@@ -182,7 +184,6 @@ public:
       return;
     }
 
-    constexpr uint16_t key_mask = ((16 - 7) << 12);
     std::vector<btgatt_db_element_t> service = {
             // RAS service
             btgatt_db_element_t{.uuid = kRangingService, .type = BTGATT_DB_PRIMARY_SERVICE},
@@ -190,64 +191,64 @@ public:
             btgatt_db_element_t{.uuid = kRasFeaturesCharacteristic,
                                 .type = BTGATT_DB_CHARACTERISTIC,
                                 .properties = GATT_CHAR_PROP_BIT_READ,
-                                .permissions = GATT_PERM_READ_ENCRYPTED | key_mask},
+                                .permissions = GATT_PERM_READ},
 
             // Real-time Ranging Data (Optional)
             btgatt_db_element_t{
                     .uuid = kRasRealTimeRangingDataCharacteristic,
                     .type = BTGATT_DB_CHARACTERISTIC,
                     .properties = GATT_CHAR_PROP_BIT_NOTIFY | GATT_CHAR_PROP_BIT_INDICATE,
-                    .permissions = GATT_PERM_READ_ENCRYPTED | key_mask},
+                    .permissions = GATT_PERM_READ},
             btgatt_db_element_t{.uuid = kClientCharacteristicConfiguration,
                                 .type = BTGATT_DB_DESCRIPTOR,
-                                .permissions = GATT_PERM_WRITE | GATT_PERM_READ | key_mask},
+                                .permissions = GATT_PERM_WRITE | GATT_PERM_READ},
 
             // On-demand Ranging Data
             btgatt_db_element_t{
                     .uuid = kRasOnDemandDataCharacteristic,
                     .type = BTGATT_DB_CHARACTERISTIC,
                     .properties = GATT_CHAR_PROP_BIT_NOTIFY | GATT_CHAR_PROP_BIT_INDICATE,
-                    .permissions = GATT_PERM_READ_ENCRYPTED | key_mask},
+                    .permissions = GATT_PERM_READ},
             btgatt_db_element_t{.uuid = kClientCharacteristicConfiguration,
                                 .type = BTGATT_DB_DESCRIPTOR,
-                                .permissions = GATT_PERM_WRITE | GATT_PERM_READ | key_mask},
+                                .permissions = GATT_PERM_WRITE | GATT_PERM_READ},
 
             // RAS Control Point (RAS-CP)
             btgatt_db_element_t{
                     .uuid = kRasControlPointCharacteristic,
                     .type = BTGATT_DB_CHARACTERISTIC,
                     .properties = GATT_CHAR_PROP_BIT_WRITE_NR | GATT_CHAR_PROP_BIT_INDICATE,
-                    .permissions = GATT_PERM_WRITE_ENCRYPTED | key_mask},
+                    .permissions = GATT_PERM_WRITE},
             btgatt_db_element_t{.uuid = kClientCharacteristicConfiguration,
                                 .type = BTGATT_DB_DESCRIPTOR,
-                                .permissions = GATT_PERM_WRITE | GATT_PERM_READ | key_mask},
+                                .permissions = GATT_PERM_WRITE | GATT_PERM_READ},
 
             // Ranging Data Ready
             btgatt_db_element_t{.uuid = kRasRangingDataReadyCharacteristic,
                                 .type = BTGATT_DB_CHARACTERISTIC,
                                 .properties = GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_NOTIFY |
                                               GATT_CHAR_PROP_BIT_INDICATE,
-                                .permissions = GATT_PERM_READ_ENCRYPTED | key_mask},
+                                .permissions = GATT_PERM_READ},
             btgatt_db_element_t{.uuid = kClientCharacteristicConfiguration,
                                 .type = BTGATT_DB_DESCRIPTOR,
-                                .permissions = GATT_PERM_WRITE | GATT_PERM_READ | key_mask},
+                                .permissions = GATT_PERM_WRITE | GATT_PERM_READ},
 
             // Ranging Data Overwritten
             btgatt_db_element_t{.uuid = kRasRangingDataOverWrittenCharacteristic,
                                 .type = BTGATT_DB_CHARACTERISTIC,
                                 .properties = GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_NOTIFY |
                                               GATT_CHAR_PROP_BIT_INDICATE,
-                                .permissions = GATT_PERM_READ_ENCRYPTED | key_mask},
+                                .permissions = GATT_PERM_READ},
             btgatt_db_element_t{.uuid = kClientCharacteristicConfiguration,
                                 .type = BTGATT_DB_DESCRIPTOR,
-                                .permissions = GATT_PERM_WRITE | GATT_PERM_READ | key_mask}};
+                                .permissions = GATT_PERM_WRITE | GATT_PERM_READ}};
 
     for (auto& vsc : vendor_specific_characteristics_) {
-      service.push_back(btgatt_db_element_t{
-              .uuid = vsc.characteristicUuid_,
-              .type = BTGATT_DB_CHARACTERISTIC,
-              .properties = GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_WRITE,
-              .permissions = GATT_PERM_READ_ENCRYPTED | GATT_PERM_WRITE_ENCRYPTED | key_mask});
+      service.push_back(
+              btgatt_db_element_t{.uuid = vsc.characteristicUuid_,
+                                  .type = BTGATT_DB_CHARACTERISTIC,
+                                  .properties = GATT_CHAR_PROP_BIT_READ | GATT_CHAR_PROP_BIT_WRITE,
+                                  .permissions = GATT_PERM_READ | GATT_PERM_WRITE});
       log::info("Push vendor_specific_characteristics uuid {}", vsc.characteristicUuid_);
     }
 
@@ -438,6 +439,13 @@ public:
       return;
     }
 
+    tGATT_STATUS security_status = ValidateSecurity(remote_bda);
+    if (security_status != GATT_SUCCESS) {
+      log::error("{}", gatt_status_text(security_status));
+      BTA_GATTS_SendRsp(conn_id, trans_id, security_status, std::move(p_msg));
+      return;
+    }
+
     auto uuid = characteristics_[handle].uuid_;
     auto vendor_specific_characteristic = GetVendorSpecificCharacteristic(uuid);
     if (vendor_specific_characteristic != nullptr) {
@@ -494,6 +502,13 @@ public:
       BTA_GATTS_SendRsp(conn_id, trans_id, GATT_INVALID_HANDLE, std::move(p_msg));
       return;
     }
+
+    tGATT_STATUS security_status = ValidateSecurity(remote_bda);
+    if (security_status != GATT_SUCCESS) {
+      log::error("{}", gatt_status_text(security_status));
+      BTA_GATTS_SendRsp(conn_id, trans_id, security_status, std::move(p_msg));
+      return;
+    }
     log::info("Read CCC for uuid, {}", getUuidName(characteristic->uuid_));
     uint16_t ccc_value = 0;
     if (trackers_.find(remote_bda) != trackers_.end()) {
@@ -517,6 +532,13 @@ public:
     if (characteristics_.find(handle) == characteristics_.end()) {
       log::error("Invalid handle {}", handle);
       BTA_GATTS_SendRsp(conn_id, trans_id, GATT_INVALID_HANDLE, std::move(p_msg));
+      return;
+    }
+
+    tGATT_STATUS security_status = ValidateSecurity(remote_bda);
+    if (security_status != GATT_SUCCESS) {
+      log::error("{}", gatt_status_text(security_status));
+      BTA_GATTS_SendRsp(conn_id, trans_id, security_status, std::move(p_msg));
       return;
     }
 
@@ -598,6 +620,13 @@ public:
     if (characteristic == nullptr) {
       log::warn("Can't find Characteristic for CCC Descriptor, handle 0x{:04x}", handle);
       BTA_GATTS_SendRsp(conn_id, trans_id, GATT_INVALID_HANDLE, std::move(p_msg));
+      return;
+    }
+
+    tGATT_STATUS security_status = ValidateSecurity(remote_bda);
+    if (security_status != GATT_SUCCESS) {
+      log::error("{}", gatt_status_text(security_status));
+      BTA_GATTS_SendRsp(conn_id, trans_id, security_status, std::move(p_msg));
       return;
     }
 
@@ -767,6 +796,19 @@ public:
     ble_bd_addr.bda = address;
     ble_bd_addr.type = BLE_ADDR_RANDOM;
     maybe_resolve_address(&ble_bd_addr.bda, &ble_bd_addr.type);
+  }
+
+  tGATT_STATUS ValidateSecurity(const RawAddress& remote_bda) const {
+    if (get_security_client_interface().BTM_IsTakEncrypted(remote_bda)) {
+      return GATT_SUCCESS;
+    }
+    if (!get_security_client_interface().BTM_IsEncrypted(remote_bda, BT_TRANSPORT_LE)) {
+      return GATT_INSUF_ENCRYPTION;
+    }
+    if (get_security_client_interface().BTM_BleReadSecKeySize(remote_bda) < kMinEncryptionKeySize) {
+      return GATT_INSUF_KEY_SIZE;
+    }
+    return GATT_SUCCESS;
   }
 
   DataBuffer& InitDataBuffer(RawAddress address, uint16_t procedure_counter) {

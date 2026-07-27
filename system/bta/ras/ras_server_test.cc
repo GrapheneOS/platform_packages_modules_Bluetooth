@@ -27,6 +27,7 @@
 #include "log/include/bluetooth/log.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/main_thread.h"
+#include "stack/mock/mock_stack_security_client_interface.h"
 #include "test/mock/mock_main_shim_entry.h"
 
 using testing::_;
@@ -127,6 +128,9 @@ protected:
     // Init test data
     gatt::SetMockBtaGattServerInterface(&mock_gatt_server_interface_);
     bluetooth::manager::SetMockBtmInterface(&btm_interface_);
+    set_security_client_interface(mock_btm_security_);
+    ON_CALL(mock_btm_security_, BTM_IsEncrypted(_, _)).WillByDefault(Return(true));
+    ON_CALL(mock_btm_security_, BTM_BleReadSecKeySize(_)).WillByDefault(Return(16));
     test_address_ = RawAddress::FromString("11:22:33:44:55:66").value();
     VendorSpecificCharacteristic vendor_specific_characteristic1, vendor_specific_characteristic2;
     vendor_specific_characteristic1.characteristicUuid_ = kVendorSpecificCharacteristic1;
@@ -140,6 +144,7 @@ protected:
   void TearDown() override {
     gatt::SetMockBtaGattServerInterface(nullptr);
     bluetooth::manager::SetMockBtmInterface(nullptr);
+    reset_mock_security_client_interface();
   }
 
   std::vector<VendorSpecificCharacteristic> vendor_specific_characteristics_;
@@ -148,6 +153,7 @@ protected:
   const stack::AppCallbacks* captured_gatt_callback_ = nullptr;
   gatt::MockBtaGattServerInterface mock_gatt_server_interface_;
   NiceMock<bluetooth::manager::MockBtmInterface> btm_interface_;
+  NiceMock<MockSecurityClientInterface> mock_btm_security_;
   MockRasServerCallbacks mock_ras_server_callbacks_;
 };
 
@@ -579,6 +585,166 @@ TEST_F(RasServerTest, GetAckRangingData) {
   captured_gatt_callback_->p_req_cb->write_characteristic_cb(
           1, 1, test_address_, GetCharacteristicHandle(kRasControlPointCharacteristic), 0, true,
           false, ack_command.data(), ack_command.size());
+}
+
+TEST_F(RasServerTest, ReadCharacteristicInsufEncryption) {
+  EXPECT_CALL(mock_btm_security_, BTM_IsEncrypted(test_address_, _)).WillRepeatedly(Return(false));
+  EXPECT_CALL(mock_btm_security_, BTM_IsTakEncrypted(test_address_)).WillRepeatedly(Return(false));
+
+  tGATT_STATUS captured_status = GATT_SUCCESS;
+  EXPECT_CALL(mock_gatt_server_interface_, SendRsp(_, _, _, _))
+          .WillOnce(testing::SaveArg<2>(&captured_status));
+  captured_gatt_callback_->p_req_cb->read_characteristic_cb(
+          1, 1, test_address_, GetCharacteristicHandle(kRasFeaturesCharacteristic), 0, false);
+  EXPECT_EQ(GATT_INSUF_ENCRYPTION, captured_status);
+}
+
+TEST_F(RasServerTest, ReadCharacteristicTakEncrypted) {
+  EXPECT_CALL(mock_btm_security_, BTM_IsEncrypted(test_address_, _)).WillRepeatedly(Return(false));
+  EXPECT_CALL(mock_btm_security_, BTM_IsTakEncrypted(test_address_)).WillRepeatedly(Return(true));
+
+  tGATT_STATUS captured_status = GATT_ERROR;
+  EXPECT_CALL(mock_gatt_server_interface_, SendRsp(_, _, _, _))
+          .WillOnce(testing::SaveArg<2>(&captured_status));
+  captured_gatt_callback_->p_req_cb->read_characteristic_cb(
+          1, 1, test_address_, GetCharacteristicHandle(kRasFeaturesCharacteristic), 0, false);
+  EXPECT_EQ(GATT_SUCCESS, captured_status);
+}
+
+TEST_F(RasServerTest, WriteCharacteristicInsufEncryption) {
+  EXPECT_CALL(mock_btm_security_, BTM_IsEncrypted(test_address_, _)).WillRepeatedly(Return(false));
+  EXPECT_CALL(mock_btm_security_, BTM_IsTakEncrypted(test_address_)).WillRepeatedly(Return(false));
+
+  tGATT_STATUS captured_status = GATT_SUCCESS;
+  EXPECT_CALL(mock_gatt_server_interface_, SendRsp(_, _, _, _))
+          .WillOnce(testing::SaveArg<2>(&captured_status));
+  std::vector<uint8_t> val = {0x01};
+  captured_gatt_callback_->p_req_cb->write_characteristic_cb(
+          1, 1, test_address_, GetCharacteristicHandle(kVendorSpecificCharacteristic1), 0, false,
+          false, val.data(), val.size());
+  EXPECT_EQ(GATT_INSUF_ENCRYPTION, captured_status);
+}
+
+TEST_F(RasServerTest, WriteCharacteristicTakEncrypted) {
+  EXPECT_CALL(mock_btm_security_, BTM_IsEncrypted(test_address_, _)).WillRepeatedly(Return(false));
+  EXPECT_CALL(mock_btm_security_, BTM_IsTakEncrypted(test_address_)).WillRepeatedly(Return(true));
+
+  tGATT_STATUS captured_status = GATT_ERROR;
+  EXPECT_CALL(mock_gatt_server_interface_, SendRsp(_, _, _, _))
+          .WillOnce(testing::SaveArg<2>(&captured_status));
+  std::vector<uint8_t> val = {0x01};
+  captured_gatt_callback_->p_req_cb->write_characteristic_cb(
+          1, 1, test_address_, GetCharacteristicHandle(kVendorSpecificCharacteristic1), 0, false,
+          false, val.data(), val.size());
+  EXPECT_EQ(GATT_SUCCESS, captured_status);
+}
+
+TEST_F(RasServerTest, ReadDescriptorInsufEncryption) {
+  EXPECT_CALL(mock_btm_security_, BTM_IsEncrypted(test_address_, _)).WillRepeatedly(Return(false));
+  EXPECT_CALL(mock_btm_security_, BTM_IsTakEncrypted(test_address_)).WillRepeatedly(Return(false));
+
+  tGATT_STATUS captured_status = GATT_SUCCESS;
+  EXPECT_CALL(mock_gatt_server_interface_, SendRsp(_, _, _, _))
+          .WillOnce(testing::SaveArg<2>(&captured_status));
+  captured_gatt_callback_->p_req_cb->read_descriptor_cb(
+          1, 1, test_address_, GetDescriptorHandle(kRasRangingDataReadyCharacteristic), 0, false);
+  EXPECT_EQ(GATT_INSUF_ENCRYPTION, captured_status);
+}
+
+TEST_F(RasServerTest, ReadDescriptorTakEncrypted) {
+  EXPECT_CALL(mock_btm_security_, BTM_IsEncrypted(test_address_, _)).WillRepeatedly(Return(false));
+  EXPECT_CALL(mock_btm_security_, BTM_IsTakEncrypted(test_address_)).WillRepeatedly(Return(true));
+
+  tGATT_STATUS captured_status = GATT_ERROR;
+  EXPECT_CALL(mock_gatt_server_interface_, SendRsp(_, _, _, _))
+          .WillOnce(testing::SaveArg<2>(&captured_status));
+  captured_gatt_callback_->p_req_cb->read_descriptor_cb(
+          1, 1, test_address_, GetDescriptorHandle(kRasRangingDataReadyCharacteristic), 0, false);
+  EXPECT_EQ(GATT_SUCCESS, captured_status);
+}
+
+TEST_F(RasServerTest, WriteDescriptorInsufEncryption) {
+  EXPECT_CALL(mock_btm_security_, BTM_IsEncrypted(test_address_, _)).WillRepeatedly(Return(false));
+  EXPECT_CALL(mock_btm_security_, BTM_IsTakEncrypted(test_address_)).WillRepeatedly(Return(false));
+
+  tGATT_STATUS captured_status = GATT_SUCCESS;
+  EXPECT_CALL(mock_gatt_server_interface_, SendRsp(_, _, _, _))
+          .WillOnce(testing::SaveArg<2>(&captured_status));
+  uint16_t ccc_value = GATT_CLT_CONFIG_INDICATION;
+  captured_gatt_callback_->p_req_cb->write_descriptor_cb(
+          1, 1, test_address_, GetDescriptorHandle(kRasRangingDataReadyCharacteristic), 0, false,
+          false, (uint8_t*)&ccc_value, sizeof(uint16_t));
+  EXPECT_EQ(GATT_INSUF_ENCRYPTION, captured_status);
+}
+
+TEST_F(RasServerTest, WriteDescriptorTakEncrypted) {
+  EXPECT_CALL(mock_btm_security_, BTM_IsEncrypted(test_address_, _)).WillRepeatedly(Return(false));
+  EXPECT_CALL(mock_btm_security_, BTM_IsTakEncrypted(test_address_)).WillRepeatedly(Return(true));
+
+  tGATT_STATUS captured_status = GATT_ERROR;
+  EXPECT_CALL(mock_gatt_server_interface_, SendRsp(_, _, _, _))
+          .WillOnce(testing::SaveArg<2>(&captured_status));
+  uint16_t ccc_value = GATT_CLT_CONFIG_INDICATION;
+  captured_gatt_callback_->p_req_cb->write_descriptor_cb(
+          1, 1, test_address_, GetDescriptorHandle(kRasRangingDataReadyCharacteristic), 0, false,
+          false, (uint8_t*)&ccc_value, sizeof(uint16_t));
+  EXPECT_EQ(GATT_SUCCESS, captured_status);
+}
+
+TEST_F(RasServerTest, ReadCharacteristicInsufKeySize) {
+  EXPECT_CALL(mock_btm_security_, BTM_IsEncrypted(test_address_, _)).WillRepeatedly(Return(true));
+  EXPECT_CALL(mock_btm_security_, BTM_IsTakEncrypted(test_address_)).WillRepeatedly(Return(false));
+  EXPECT_CALL(mock_btm_security_, BTM_BleReadSecKeySize(test_address_)).WillRepeatedly(Return(7));
+
+  tGATT_STATUS captured_status = GATT_SUCCESS;
+  EXPECT_CALL(mock_gatt_server_interface_, SendRsp(_, _, _, _))
+          .WillOnce(testing::SaveArg<2>(&captured_status));
+  captured_gatt_callback_->p_req_cb->read_characteristic_cb(
+          1, 1, test_address_, GetCharacteristicHandle(kRasFeaturesCharacteristic), 0, false);
+  EXPECT_EQ(GATT_INSUF_KEY_SIZE, captured_status);
+}
+
+TEST_F(RasServerTest, WriteCharacteristicInsufKeySize) {
+  EXPECT_CALL(mock_btm_security_, BTM_IsEncrypted(test_address_, _)).WillRepeatedly(Return(true));
+  EXPECT_CALL(mock_btm_security_, BTM_IsTakEncrypted(test_address_)).WillRepeatedly(Return(false));
+  EXPECT_CALL(mock_btm_security_, BTM_BleReadSecKeySize(test_address_)).WillRepeatedly(Return(7));
+
+  tGATT_STATUS captured_status = GATT_SUCCESS;
+  EXPECT_CALL(mock_gatt_server_interface_, SendRsp(_, _, _, _))
+          .WillOnce(testing::SaveArg<2>(&captured_status));
+  std::vector<uint8_t> val = {0x01};
+  captured_gatt_callback_->p_req_cb->write_characteristic_cb(
+          1, 1, test_address_, GetCharacteristicHandle(kVendorSpecificCharacteristic1), 0, false,
+          false, val.data(), val.size());
+  EXPECT_EQ(GATT_INSUF_KEY_SIZE, captured_status);
+}
+
+TEST_F(RasServerTest, ReadDescriptorInsufKeySize) {
+  EXPECT_CALL(mock_btm_security_, BTM_IsEncrypted(test_address_, _)).WillRepeatedly(Return(true));
+  EXPECT_CALL(mock_btm_security_, BTM_IsTakEncrypted(test_address_)).WillRepeatedly(Return(false));
+  EXPECT_CALL(mock_btm_security_, BTM_BleReadSecKeySize(test_address_)).WillRepeatedly(Return(7));
+
+  tGATT_STATUS captured_status = GATT_SUCCESS;
+  EXPECT_CALL(mock_gatt_server_interface_, SendRsp(_, _, _, _))
+          .WillOnce(testing::SaveArg<2>(&captured_status));
+  captured_gatt_callback_->p_req_cb->read_descriptor_cb(
+          1, 1, test_address_, GetDescriptorHandle(kRasRangingDataReadyCharacteristic), 0, false);
+  EXPECT_EQ(GATT_INSUF_KEY_SIZE, captured_status);
+}
+
+TEST_F(RasServerTest, WriteDescriptorInsufKeySize) {
+  EXPECT_CALL(mock_btm_security_, BTM_IsEncrypted(test_address_, _)).WillRepeatedly(Return(true));
+  EXPECT_CALL(mock_btm_security_, BTM_IsTakEncrypted(test_address_)).WillRepeatedly(Return(false));
+  EXPECT_CALL(mock_btm_security_, BTM_BleReadSecKeySize(test_address_)).WillRepeatedly(Return(7));
+
+  tGATT_STATUS captured_status = GATT_SUCCESS;
+  EXPECT_CALL(mock_gatt_server_interface_, SendRsp(_, _, _, _))
+          .WillOnce(testing::SaveArg<2>(&captured_status));
+  uint16_t ccc_value = GATT_CLT_CONFIG_INDICATION;
+  captured_gatt_callback_->p_req_cb->write_descriptor_cb(
+          1, 1, test_address_, GetDescriptorHandle(kRasRangingDataReadyCharacteristic), 0, false,
+          false, (uint8_t*)&ccc_value, sizeof(uint16_t));
+  EXPECT_EQ(GATT_INSUF_KEY_SIZE, captured_status);
 }
 
 }  // namespace bluetooth::ras
