@@ -2,16 +2,6 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "fix_started_module_race"
-    namespace: "bluetooth"
-    description: "Fix race in modifying and accessing started modules"
-    bug: "394488590"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "bluetooth_quality_report_v8"
     namespace: "bluetooth"
     description: "Enhanced Bluetooth Framework Support for Accessing Bluetooth Quality Report v8 Information"
