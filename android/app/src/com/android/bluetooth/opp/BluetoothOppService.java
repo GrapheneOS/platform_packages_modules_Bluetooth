@@ -406,7 +406,8 @@ public class BluetoothOppService extends ProfileService
     private void startSocketListener() {
         Log.d(TAG, "start Socket Listeners");
         stopListeners();
-        mServerSocket = ObexServerSockets.createInsecure(getAdapterService(), this);
+        mServerSocket =
+                new ObexServerSockets.Builder(getAdapterService(), this).setSecure(false).build();
         acceptNewConnections();
         final var nativeInterface = getAdapterService().getSdpManagerNativeInterface();
         if (nativeInterface.isEmpty()) {

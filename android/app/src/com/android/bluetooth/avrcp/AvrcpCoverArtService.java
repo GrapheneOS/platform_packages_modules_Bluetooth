@@ -111,7 +111,7 @@ public class AvrcpCoverArtService {
     private boolean startBipServer() {
         v("Starting BIP OBEX server");
         synchronized (mServerLock) {
-            mServerSockets = ObexServerSockets.create(mAdapterService, mAcceptThread);
+            mServerSockets = new ObexServerSockets.Builder(mAdapterService, mAcceptThread).build();
             if (mServerSockets == null) {
                 error("Failed to get a server socket. Can't setup cover art service");
                 return false;
