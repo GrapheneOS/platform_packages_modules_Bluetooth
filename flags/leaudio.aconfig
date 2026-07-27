@@ -251,16 +251,6 @@ flag {
 }
 
 flag {
-    name: "lea_asrc_rotate_burst_buffer"
-    namespace: "bluetooth"
-    description: "Use burst buffer with pool rotation"
-    bug: "453508454"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "leaudio_broadcast_sw_config_quality_logic"
     namespace: "bluetooth"
     description: "Improve broadcast config selection by using quality-based logic instead of context type"
