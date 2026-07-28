@@ -27,10 +27,9 @@ bool LeAudioHalVerifier::SupportsLeAudio() {
           (version >= bluetooth::audio::BluetoothAudioHalVersion::VERSION_2_1);
   bool supports_le_audio = is_aidl || is_version_2_1_or_greater;
 
-  if (!supports_le_audio) {
-    bluetooth::log::warn("LeAudio not supported. Transport: {}, Version: {}",
-                         bluetooth::audio::toString(transport), version.toString());
-  }
+  bluetooth::log::warn("LeAudio is {}. Transport: {}, Version: {}",
+                       supports_le_audio ? "supported" : "not supported",
+                       bluetooth::audio::toString(transport), version.toString());
 
   return supports_le_audio;
 }

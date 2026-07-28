@@ -51,20 +51,18 @@ std::string toString(BluetoothAudioHalTransport transport) {
   }
 }
 
-std::unique_ptr<HalVersionManager> HalVersionManager::instance_ptr = nullptr;
-
-BluetoothAudioHalVersion HalVersionManager::GetHalVersion() {
-  return BluetoothAudioHalVersion::VERSION_UNAVAILABLE;
+HalVersionManager& HalVersionManager::GetInstance() {
+  static HalVersionManager instance;
+  return instance;
 }
+
+BluetoothAudioHalVersion HalVersionManager::GetHalVersion() { return GetInstance().hal_version_; }
 
 BluetoothAudioHalTransport HalVersionManager::GetHalTransport() {
-  return BluetoothAudioHalTransport::UNKNOWN;
+  return GetInstance().hal_version_.getTransport();
 }
 
-HalVersionManager::HalVersionManager() {
-  hal_version_ = BluetoothAudioHalVersion::VERSION_UNAVAILABLE;
-  hal_transport_ = BluetoothAudioHalTransport::UNKNOWN;
-}
+HalVersionManager::HalVersionManager() {}
 
 }  // namespace audio
 }  // namespace bluetooth

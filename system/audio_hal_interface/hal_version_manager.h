@@ -16,8 +16,6 @@
 
 #pragma once
 
-#include <memory>
-#include <mutex>
 #include <sstream>
 #include <string>
 #include <tuple>
@@ -107,18 +105,16 @@ private:
 
 class HalVersionManager {
 public:
+  static HalVersionManager& GetInstance();
+
   static BluetoothAudioHalVersion GetHalVersion();
 
   static BluetoothAudioHalTransport GetHalTransport();
 
+private:
   HalVersionManager();
 
-private:
-  static std::unique_ptr<HalVersionManager> instance_ptr;
-  std::mutex mutex_;
-
   BluetoothAudioHalVersion hal_version_;
-  BluetoothAudioHalTransport hal_transport_;
 };
 
 // Return the supported AIDL version.
