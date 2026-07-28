@@ -46,6 +46,7 @@
 #include "stack/mock/mock_stack_btm_interface.h"
 #include "stack/mock/mock_stack_gap_conn_interface.h"
 #include "stack/mock/mock_stack_l2cap_interface.h"
+#include "stack/mock/mock_stack_le_connection.h"
 #include "stack/mock/mock_stack_security_client_interface.h"
 #include "test/common/mock_functions.h"
 #include "test/mock/mock_main_shim_entry.h"
@@ -313,15 +314,14 @@ protected:
 
     encryption_result = true;
 
-    ON_CALL(mock_stack_l2cap_interface_, L2CA_UpdateBleConnParams(_, _, _, _, _, _, _))
-            .WillByDefault(Invoke([&](const RawAddress& /*rem_bda*/, uint16_t min_int,
-                                      uint16_t /*max_int*/, uint16_t latency, uint16_t timeout,
-                                      uint16_t /*min_ce_len*/, uint16_t /*max_ce_len*/) {
-              req_int = min_int;
+    test::mock::stack_le_connection::leConnectionUpdate.body =
+            [&](const RawAddress& /*bd_addr*/, uint16_t min_interval, uint16_t /*max_interval*/,
+                uint16_t latency, uint16_t timeout, uint16_t /*min_ce_len*/,
+                uint16_t /*max_ce_len*/) {
+              req_int = min_interval;
               req_latency = latency;
               req_timeout = timeout;
-              return true;
-            }));
+            };
 
     ON_CALL(mock_stack_gap_conn_interface_, GAP_ConnOpen(_, _, _, _, _, _, _, _, _, _))
             .WillByDefault(DoAll(SaveArg<8>(&gap_conn_cb),
@@ -373,6 +373,7 @@ protected:
     Mock::VerifyAndClearExpectations(&btm_interface);
     callbacks.reset();
     cleanup_message_loop_thread();
+    test::mock::stack_le_connection::leConnectionUpdate.body = {};
   }
 
   void InjectGapOpen(uint16_t gap_handle) {
@@ -639,6 +640,7 @@ TEST_F(HearingAidTest, conn_update_after_service_changed) {
   InjectConnectionUpdateEvent(1);
   EXPECT_CALL(gatt_queue, WriteCharacteristic(1, kAudioControlPoint, _, _, _, _)).Times(0);
   SyncOnMainLoop();
+  EXPECT_EQ(req_int, 0x0010);
 }
 
 /* 1. Hearing aid gets connected.
@@ -733,6 +735,7 @@ TEST_F(HearingAidTest, conn_update_after_service_changed_gatt_omitted_after_svc_
   InjectConnectionUpdateEvent(1);
   EXPECT_CALL(gatt_queue, WriteCharacteristic(1, kAudioControlPoint, _, _, _, _)).Times(0);
   SyncOnMainLoop();
+  EXPECT_EQ(req_int, 0x0010);
 }
 
 /* Test that if second of two devices fails to reconnect, reconnection is attempted */
