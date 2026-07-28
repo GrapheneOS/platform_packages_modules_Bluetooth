@@ -1918,8 +1918,10 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                     mLeAudioConnectedDevices.stream()
                             .filter(this::isLeAudioHearingAidDevice)
                             .collect(Collectors.toList());
-            sb.append("    Connected count: ").append(mLeAudioConnectedDevices.size()).append("\n");
-            getDevicesInfo(sb, mLeAudioConnectedDevices, null);
+            sb.append("    Connected count: ")
+                    .append(connectedLeAudioHearingAidList.size())
+                    .append("\n");
+            getDevicesInfo(sb, connectedLeAudioHearingAidList, null);
             sb.append("    Active: ");
             if (isLeAudioHearingAidDevice(mLeAudioActiveDevice)) {
                 getDevicesInfo(sb, mLeAudioActiveDevice);
