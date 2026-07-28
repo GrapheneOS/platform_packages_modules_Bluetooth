@@ -98,14 +98,14 @@ tBTA_GATTC_CB bta_gattc_cb;
 
 /* State machine event handling function for GATTC */
 void bta_gattc_sm_execute(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
-  tBTA_GATTC_STATE in_state = p_clcb->state;
+  tBTA_GATTC_STATE in_state = p_clcb->p_srcb->state;
   uint16_t event = data.event;
 
   log::verbose("State {:#x} [{}], Event {:#x}[{}], Addr {}", in_state,
                bta_clcb_state_text(in_state), event, bta_gattc_evt_code_text(event), p_clcb->bda);
 
   /* look up the state table for the current state */
-  tBTA_GATTC_ST_TBL state_table = bta_gattc_st_tbl[p_clcb->state];
+  tBTA_GATTC_ST_TBL state_table = bta_gattc_st_tbl[in_state];
   event &= 0x00FF;
 
   uint8_t action = state_table[event];

@@ -152,7 +152,6 @@ void bta_gattc_process_api_open(AppId app_id, const RawAddress& remote_bda,
     // Connection was already established, just initiate all the internal structs, start state
     // machine.
     p_clcb->bta_conn_id = conn_id;
-    p_clcb->state = BTA_GATTC_CONN_ST;
     bta_gattc_conn(p_clcb);
     return;
   }
@@ -228,7 +227,6 @@ static void bta_gattc_init_bk_conn(AppId app_id, const RawAddress& remote_bda,
   }
 
   p_clcb->bta_conn_id = conn_id;
-  p_clcb->state = BTA_GATTC_CONN_ST;
   bta_gattc_conn(p_clcb);
 }
 
@@ -247,7 +245,6 @@ static void bta_gattc_cancel_bk_conn(AppId app_id, const RawAddress& remote_bda)
 static void bta_gattc_conn_db_cache_init(tBTA_GATTC_CLCB* p_clcb) {
   if (p_clcb->p_srcb->discovery_in_progress) {
     /* some other client is doing service discovery right now - join waiting for results */
-    bta_gattc_set_state(p_clcb, BTA_GATTC_DISCOVER_ST);
     return;
   }
   /* discovery not in progress */
@@ -345,11 +342,6 @@ void bta_gattc_close(tBTA_GATTC_CLCB* p_clcb, BtaGattcCloseType close_type,
   tGATT_STATUS status = GATT_SUCCESS;
   tGATT_DISCONN_REASON reason = GATT_CONN_OK;
 
-  if (p_clcb->state == BTA_GATTC_DISCOVER_ST) {
-    log::verbose("Closing client during discovery conn_id=0x{:x}", p_clcb->bta_conn_id);
-    bta_gattc_set_state(p_clcb, BTA_GATTC_CONN_ST);
-  }
-
   if (gatt_is_client_in_subrate_config(p_clcb->bda, p_clcb->p_rcb->app_id)) {
     log::debug("app_id:{} has request subrate in bda:{}", p_clcb->p_rcb->app_id, p_clcb->bda);
     stack::leConnectionUpdateSubrateConfig(p_clcb->p_rcb->app_id, p_clcb->bda,
@@ -442,7 +434,6 @@ void bta_gattc_conn_cback(AppId app_id, const RawAddress& remote_bda, tCONN_ID c
     }
 
     p_clcb->bta_conn_id = conn_id;
-    p_clcb->state = BTA_GATTC_CONN_ST;
     bta_gattc_conn(p_clcb);
     return;
   }

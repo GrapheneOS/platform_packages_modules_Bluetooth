@@ -514,24 +514,29 @@ static void bta_gattc_read_ext_prop_desc_cmpl(tBTA_GATTC_SERV* p_srvc_cb,
   bta_gattc_explore_next_service(p_srvc_cb);
 }
 
+static void bta_gattc_set_state(tBTA_GATTC_SERV* p_srcb, tBTA_GATTC_STATE state) {
+  if (!p_srcb || p_srcb->state == state) {
+    return;
+  }
+  auto in_state = p_srcb->state;
+  p_srcb->state = state;
+
+  log::verbose("{}: GATTC State Change: [{} ({:#x})] -> [{} ({:#x})]", p_srcb->server_bda,
+               bta_clcb_state_text(in_state), in_state, bta_clcb_state_text(p_srcb->state),
+               p_srcb->state);
+}
+
 /** when a SRCB start discovery, tell all related clcb and set the state */
 static void bta_gattc_set_discover_st(tBTA_GATTC_SERV* p_srcb) {
   p_srcb->request_during_discovery = BTA_GATTC_DISCOVER_REQ_NONE;
+  bta_gattc_set_state(p_srcb, BTA_GATTC_DISCOVER_ST);
+
   for (auto& p_clcb : bta_gattc_cb.clcb_set) {
     if (p_clcb->p_srcb != p_srcb) {
       continue;
     }
 
-    if (p_clcb->state == BTA_GATTC_DISCOVER_ST) {
-      // Do not reset state if already discovering
-      if (com_android_bluetooth_flags_gatt_op_completion_during_discovery_fix()) {
-        continue;
-      }
-      break;
-    }
-
     p_clcb->status = GATT_SUCCESS;
-    bta_gattc_set_state(p_clcb.get(), BTA_GATTC_DISCOVER_ST);
   }
 }
 
@@ -691,13 +696,13 @@ void bta_gattc_reset_discover_st(tBTA_GATTC_SERV* p_srcb, tGATT_STATUS status) {
     return;
   }
 
+  bta_gattc_set_state(p_srcb, BTA_GATTC_CONN_ST);
+
   for (auto& p_clcb : bta_gattc_cb.clcb_set) {
     if (p_clcb->p_srcb != p_srcb) {
       continue;
     }
     p_clcb->status = status;
-
-    bta_gattc_set_state(p_clcb.get(), BTA_GATTC_CONN_ST);
 
     if (p_clcb->p_q_cmd.has_value()) {
       // Get any queued command to proceed
