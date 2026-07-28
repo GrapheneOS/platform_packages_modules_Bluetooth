@@ -91,17 +91,27 @@ public class AvrcpTargetService extends ProfileService {
                         return;
                     }
                     if (Flags.avrcpLazyInitialization()) {
-                        mActiveSession.ifPresent(
-                                session -> session.mMediaPlayerList.init(new ListCallback()));
-                    } else {
-                        mMediaPlayerList.init(new ListCallback());
+                        synchronized (mUserUnlockedReceiver) {
+                            if (!mReceiverRegistered) {
+                                return;
+                            }
+                            mActiveSession.ifPresent(
+                                    session -> {
+                                        session.mMediaPlayerList.init(new ListCallback());
+                                    });
+                            mReceiverRegistered = false;
+                            getApplicationContext().unregisterReceiver(this);
+                        }
+                        return;
                     }
+                    mMediaPlayerList.init(new ListCallback());
                 }
             };
 
     // Cover Art Service (Storage + BIP Server)
     private final AvrcpVersion mAvrcpVersion;
     private Optional<AvrcpSession> mActiveSession = Optional.empty();
+    private boolean mReceiverRegistered = false;
     private final AudioManager mAudioManager;
     private final AvrcpBroadcastReceiver mReceiver;
     private final AvrcpNativeInterface mNativeInterface;
@@ -161,12 +171,13 @@ public class AvrcpTargetService extends ProfileService {
         } else {
             mMediaPlayerList = new MediaPlayerList(adapterService, mLooper);
             mPlayerSettingsManager = new PlayerSettingsManager(mMediaPlayerList, this);
+            // Register receiver early if lazy init is disabled
+            IntentFilter userFilter = new IntentFilter();
+            userFilter.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY);
+            userFilter.addAction(Intent.ACTION_USER_UNLOCKED);
+            getApplicationContext().registerReceiver(mUserUnlockedReceiver, userFilter);
+            mReceiverRegistered = true;
         }
-        IntentFilter userFilter = new IntentFilter();
-        userFilter.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY);
-        userFilter.addAction(Intent.ACTION_USER_UNLOCKED);
-        getApplicationContext().registerReceiver(mUserUnlockedReceiver, userFilter);
-
         Log.v(TAG, "Starting the AVRCP Target Service");
         mCurrentData = new MediaData(null, null, null);
 
@@ -327,6 +338,12 @@ public class AvrcpTargetService extends ProfileService {
             mNativeInterface.cleanup();
             mHandler.removeCallbacksAndMessages(null);
             cleanupLazyComponents();
+            synchronized (mUserUnlockedReceiver) {
+                if (mReceiverRegistered) {
+                    mReceiverRegistered = false;
+                    getApplicationContext().unregisterReceiver(mUserUnlockedReceiver);
+                }
+            }
         }
 
         if (mAvrcpCoverArtService != null) {
@@ -341,7 +358,9 @@ public class AvrcpTargetService extends ProfileService {
             mNativeInterface.cleanup();
         }
         mVolumeManager.cleanup();
-        getApplicationContext().unregisterReceiver(mUserUnlockedReceiver);
+        if (!Flags.avrcpLazyInitialization()) {
+            getApplicationContext().unregisterReceiver(mUserUnlockedReceiver);
+        }
     }
 
     /** Returns the active A2DP {@link BluetoothDevice} */
@@ -1090,12 +1109,32 @@ public class AvrcpTargetService extends ProfileService {
                 new PlayerSettingsManager(mMediaPlayerList, AvrcpTargetService.this);
 
         AvrcpSession() {
-            if (mUserManager.isUserUnlocked()) {
-                mMediaPlayerList.init(new ListCallback());
+            synchronized (mUserUnlockedReceiver) {
+                // Register receiver first to avoid race
+                IntentFilter userFilter = new IntentFilter();
+                userFilter.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY);
+                userFilter.addAction(Intent.ACTION_USER_UNLOCKED);
+                getApplicationContext().registerReceiver(mUserUnlockedReceiver, userFilter);
+                mReceiverRegistered = true;
+
+                if (mUserManager.isUserUnlocked()) {
+                    // Already unlocked, unregister immediately and init
+                    mReceiverRegistered = false;
+                    getApplicationContext().unregisterReceiver(mUserUnlockedReceiver);
+                    mMediaPlayerList.init(new ListCallback());
+                } else {
+                    Log.d(TAG, "Device is locked. Deferring MediaPlayerList initialization.");
+                }
             }
         }
 
         void cleanup() {
+            synchronized (mUserUnlockedReceiver) {
+                if (mReceiverRegistered) {
+                    mReceiverRegistered = false;
+                    getApplicationContext().unregisterReceiver(mUserUnlockedReceiver);
+                }
+            }
             mPlayerSettingsManager.cleanup();
             mMediaPlayerList.cleanup();
         }
