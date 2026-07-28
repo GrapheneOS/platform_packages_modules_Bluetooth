@@ -2579,11 +2579,6 @@ TEST_F(LeScanningManagerTest, batch_scan_disable_during_pause_test) {
   // 3. Explicitly disable batch scan during the pause state.
   le_scanning_manager->BatchScanDisable();
   sync_client_handler();
-
-  // 4. Trigger OnResume. Since batch scan was explicitly disabled during pause,
-  // verify that OnResume() unregisters the client from LeAddressManager at the end.
-  test_le_address_manager_->client_->OnResume();
-  sync_client_handler();
   ASSERT_EQ(test_le_address_manager_->test_client_state_,
             TestLeAddressManager::TestClientState::UNREGISTERED);
 }
