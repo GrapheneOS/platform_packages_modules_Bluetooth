@@ -50,6 +50,7 @@ private const val TAG = "AutoOn"
 class AutoOn(
     private val looper: Looper,
     private val context: Context,
+    private val bluetoothComponent: BluetoothComponent,
     private val user: UserHandle,
     private val state: BluetoothAdapterState,
     private val callback_on: () -> Unit,
@@ -239,7 +240,7 @@ class AutoOn(
         )
 
         Log.d(TAG, "Settings change is triggering data backup")
-        BackupHelper.sendBroadcast(context)
+        BackupHelper.sendBroadcast(context, bluetoothComponent)
     }
 
     companion object {

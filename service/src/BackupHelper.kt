@@ -21,13 +21,11 @@ import android.content.Context
 import android.content.Intent
 
 object BackupHelper {
-    const val TAG = "BluetoothBackupHelper"
-
-    fun sendBroadcast(context: Context) {
+    fun sendBroadcast(context: Context, bluetoothComponent: BluetoothComponent) {
         val intent = Intent("com.android.bluetooth.backup.ACTION_BACKUP_DATA")
         intent.component =
             ComponentName(
-                BluetoothComponent(context).packageName,
+                bluetoothComponent.packageName,
                 "com.android.bluetooth.backup.BackupBroadcastReceiver",
             )
         context.sendBroadcast(intent)

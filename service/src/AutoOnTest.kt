@@ -87,11 +87,20 @@ class AutoOnTest {
 
         callback_count = 0
         AirplaneModeListener.setupAirplaneModeToOff(context.contentResolver, looper)
+        val component = BluetoothComponentTest.setupComponent()
         airplaneController =
-            AirplaneModeController(userContext, state, {}, {}, TimeSource.Monotonic)
-        autoOn = AutoOn(looper, userContext, user, state, this::callback_on, airplaneController)
+            AirplaneModeController(userContext, component, state, {}, {}, TimeSource.Monotonic)
+        autoOn =
+            AutoOn(
+                looper,
+                userContext,
+                component,
+                user,
+                state,
+                this::callback_on,
+                airplaneController,
+            )
         enableSetting()
-        BluetoothComponentTest.setupComponent()
     }
 
     @After

@@ -23,6 +23,7 @@ import android.provider.Settings
 import com.android.bluetooth.BluetoothStatsLog
 import com.android.server.bluetooth.BackupHelper
 import com.android.server.bluetooth.BluetoothAdapterState
+import com.android.server.bluetooth.BluetoothComponent
 import com.android.server.bluetooth.Log
 import com.android.server.bluetooth.airplane.isOn as isSystemAirplaneModeOn
 import kotlin.time.Duration.Companion.minutes
@@ -46,6 +47,7 @@ private const val TAG = "AirplaneModeController"
 @kotlin.time.ExperimentalTime
 class AirplaneModeController(
     private val userContext: Context,
+    private val bluetoothComponent: BluetoothComponent,
     private val state: BluetoothAdapterState,
     private val triggerModeCallback: (m: Boolean) -> Unit,
     private val sendNotification: (state: String) -> Unit,
@@ -198,7 +200,7 @@ class AirplaneModeController(
                 }
 
                 Log.d(TAG, "Settings change is triggering data backup")
-                BackupHelper.sendBroadcast(userContext)
+                BackupHelper.sendBroadcast(userContext, bluetoothComponent)
             }
         }
 
