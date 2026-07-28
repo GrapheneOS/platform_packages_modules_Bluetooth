@@ -60,32 +60,28 @@ const tBTA_GATTC_ACTION bta_gattc_action[] = {
         bta_gattc_cfg_mtu  /* BTA_GATTC_CFG_MTU */
 };
 
-/* state table information */
-#define BTA_GATTC_NEXT_STATE 1 /* position of next state */
-#define BTA_GATTC_NUM_COLS 2   /* number of columns in state tables */
-
 /* state table for open state */
-static const uint8_t bta_gattc_st_connected[][BTA_GATTC_NUM_COLS] = {
-        /* Event                            Action 1 Next state */
-        /* BTA_GATTC_API_READ_EVT           */ {BTA_GATTC_READ, BTA_GATTC_CONN_ST},
-        /* BTA_GATTC_API_WRITE_EVT          */ {BTA_GATTC_WRITE, BTA_GATTC_CONN_ST},
-        /* BTA_GATTC_API_EXEC_EVT           */ {BTA_GATTC_EXEC, BTA_GATTC_CONN_ST},
-        /* BTA_GATTC_API_CFG_MTU_EVT        */ {BTA_GATTC_CFG_MTU, BTA_GATTC_CONN_ST},
-        /* BTA_GATTC_API_SEARCH_EVT         */ {BTA_GATTC_SEARCH, BTA_GATTC_CONN_ST},
+static const uint8_t bta_gattc_st_connected[] = {
+        /* Event                            Action 1 */
+        /* BTA_GATTC_API_READ_EVT           */ BTA_GATTC_READ,
+        /* BTA_GATTC_API_WRITE_EVT          */ BTA_GATTC_WRITE,
+        /* BTA_GATTC_API_EXEC_EVT           */ BTA_GATTC_EXEC,
+        /* BTA_GATTC_API_CFG_MTU_EVT        */ BTA_GATTC_CFG_MTU,
+        /* BTA_GATTC_API_SEARCH_EVT         */ BTA_GATTC_SEARCH,
 };
 
 /* state table for discover state */
-static const uint8_t bta_gattc_st_discover[][BTA_GATTC_NUM_COLS] = {
-        /* Event                            Action 1 Next state */
-        /* BTA_GATTC_API_READ_EVT           */ {BTA_GATTC_Q_CMD, BTA_GATTC_DISCOVER_ST},
-        /* BTA_GATTC_API_WRITE_EVT          */ {BTA_GATTC_Q_CMD, BTA_GATTC_DISCOVER_ST},
-        /* BTA_GATTC_API_EXEC_EVT           */ {BTA_GATTC_Q_CMD, BTA_GATTC_DISCOVER_ST},
-        /* BTA_GATTC_API_CFG_MTU_EVT        */ {BTA_GATTC_Q_CMD, BTA_GATTC_DISCOVER_ST},
-        /* BTA_GATTC_API_SEARCH_EVT         */ {BTA_GATTC_Q_CMD, BTA_GATTC_DISCOVER_ST},
+static const uint8_t bta_gattc_st_discover[] = {
+        /* Event                            Action 1 */
+        /* BTA_GATTC_API_READ_EVT           */ BTA_GATTC_Q_CMD,
+        /* BTA_GATTC_API_WRITE_EVT          */ BTA_GATTC_Q_CMD,
+        /* BTA_GATTC_API_EXEC_EVT           */ BTA_GATTC_Q_CMD,
+        /* BTA_GATTC_API_CFG_MTU_EVT        */ BTA_GATTC_Q_CMD,
+        /* BTA_GATTC_API_SEARCH_EVT         */ BTA_GATTC_Q_CMD,
 };
 
 /* type for state table */
-typedef const uint8_t (*tBTA_GATTC_ST_TBL)[BTA_GATTC_NUM_COLS];
+typedef const uint8_t* tBTA_GATTC_ST_TBL;
 
 /* state table */
 const tBTA_GATTC_ST_TBL bta_gattc_st_tbl[] = {
@@ -112,10 +108,7 @@ void bta_gattc_sm_execute(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   tBTA_GATTC_ST_TBL state_table = bta_gattc_st_tbl[p_clcb->state];
   event &= 0x00FF;
 
-  /* set next state */
-  bta_gattc_set_state(p_clcb, (tBTA_GATTC_STATE)(state_table[event][BTA_GATTC_NEXT_STATE]));
-
-  uint8_t action = state_table[event][0];
+  uint8_t action = state_table[event];
   (*bta_gattc_action[action])(p_clcb, std::move(data));
 }
 
