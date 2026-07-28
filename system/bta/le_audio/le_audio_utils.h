@@ -39,6 +39,13 @@
 #include "le_audio_types.h"
 #include "main/shim/entry.h"
 
+// This is used ONLY for unit testing purposes, to verify the fast enable path.
+// When set to true, it forces the system to use default QoS parameters during
+// ASE configuration instead of relying on the ones provided by the remote device.
+// This is NOT used in production.
+const std::string kFastEnableUseDefaultQoSProp =
+        "persist.bluetooth.leaudio_enable_use_default_qos_settings";
+
 namespace bluetooth::le_audio {
 namespace utils {
 

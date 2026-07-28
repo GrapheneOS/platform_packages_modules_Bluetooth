@@ -1440,8 +1440,8 @@ TEST(LeAudioClientParserTest, testPrepareAseCtpConfigQosSingle) {
   std::vector<uint8_t> value;
 
   const ctp_qos_conf conf{.ase_id = 0x01,
-                          .cig = 0x11,
-                          .cis = 0x12,
+                          .cig_id = 0x11,
+                          .cis_id = 0x12,
                           .sdu_interval = 0x00131415,
                           .framing = 0x01,
                           .phy = 0x01,
@@ -1481,8 +1481,8 @@ TEST(LeAudioClientParserTest, testPrepareAseCtpConfigQosMultiple) {
   std::vector<uint8_t> value;
 
   const ctp_qos_conf conf{.ase_id = 0x01,
-                          .cig = 0x11,
-                          .cis = 0x12,
+                          .cig_id = 0x11,
+                          .cis_id = 0x12,
                           .sdu_interval = 0x131415,
                           .framing = 0x01,
                           .phy = 0x01,
@@ -1493,8 +1493,8 @@ TEST(LeAudioClientParserTest, testPrepareAseCtpConfigQosMultiple) {
   confs.push_back(conf);
 
   const ctp_qos_conf conf2{.ase_id = 0x11,
-                           .cig = 0x21,
-                           .cis = 0x22,
+                           .cig_id = 0x21,
+                           .cis_id = 0x22,
                            .sdu_interval = 0x232425,
                            .framing = 0x02,
                            .phy = 0x02,

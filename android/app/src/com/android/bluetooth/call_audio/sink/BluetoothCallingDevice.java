@@ -137,6 +137,18 @@ class BluetoothCallingDevice {
     }
 
     /**
+     * Notify this device registry of a failure to create the connection associated with a given
+     * incoming call.
+     */
+    synchronized void onCreateIncomingConnectionFailed(UUID callUuid) {
+        debug("onCreateIncomingConnectionFailed(uuid=" + callUuid + ")");
+        BluetoothConnection connection = mConnections.get(callUuid);
+        if (connection != null) {
+            connection.onReject();
+        }
+    }
+
+    /**
      * Notify this device registry of a request from Telecom to get the connection associated with a
      * given outgoing call.
      */

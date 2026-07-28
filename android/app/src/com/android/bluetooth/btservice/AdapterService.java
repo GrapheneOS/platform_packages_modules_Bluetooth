@@ -143,6 +143,7 @@ import com.android.bluetooth.btservice.RemoteDevices.DeviceProperties;
 import com.android.bluetooth.btservice.RemoteDevices.DeviceProperties.TakSession;
 import com.android.bluetooth.btservice.bluetoothkeystore.BluetoothKeystoreNativeInterface;
 import com.android.bluetooth.btservice.bluetoothkeystore.BluetoothKeystoreService;
+import com.android.bluetooth.call_audio.sink.CallAudioServer;
 import com.android.bluetooth.csip.CsipSetCoordinatorService;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.gatt.AdvertiseManagerNativeInterface;
@@ -331,6 +332,9 @@ public class AdapterService extends Service {
 
     // Only available on devices that have any of the various media or audio sink profile roles
     private Optional<MediaAudioServer> mMediaAudioServer = Optional.empty();
+
+    // Only available on devices that have any of the various call audio sink profile roles
+    private Optional<CallAudioServer> mCallAudioServer = Optional.empty();
 
     private boolean mIsMediaProfileConnected;
 
@@ -740,6 +744,14 @@ public class AdapterService extends Service {
             mMediaAudioServer = Optional.of(new MediaAudioServer(this));
         }
 
+        // Call Audio Server is enabled when any of the various sink call audio profiles are
+        // enabled. It allows protocols to register and contribute to our outward ConnectionService,
+        // which in turn allows InCallService clients to interact with Bluetooth calls as if it was
+        // any other Telecom supporting calling application
+        if (Flags.callAudioServer() && CallAudioServer.isEnabled()) {
+            mCallAudioServer = Optional.of(new CallAudioServer(this));
+        }
+
         setAdapterService(this);
     }
 
@@ -821,6 +833,10 @@ public class AdapterService extends Service {
 
     public Optional<MediaAudioServer> getMediaAudioServer() {
         return mMediaAudioServer;
+    }
+
+    public Optional<CallAudioServer> getCallAudioServer() {
+        return mCallAudioServer;
     }
 
     CompanionDeviceManager getCompanionDeviceManager() {
@@ -1591,6 +1607,9 @@ public class AdapterService extends Service {
 
         mMediaAudioServer.ifPresent(MediaAudioServer::cleanup);
         mMediaAudioServer = Optional.empty();
+
+        mCallAudioServer.ifPresent(CallAudioServer::cleanup);
+        mCallAudioServer = Optional.empty();
 
         mAdapterState.doQuit();
 
@@ -4884,6 +4903,15 @@ public class AdapterService extends Service {
                 stringBuilder.append("\n");
             } else {
                 stringBuilder.append("\nMediaAudioServer:\n    Disabled\n\n");
+            }
+        }
+
+        if (Flags.callAudioServer()) {
+            if (mCallAudioServer.isPresent()) {
+                mCallAudioServer.get().dump(stringBuilder);
+                stringBuilder.append("\n");
+            } else {
+                stringBuilder.append("\nCallAudioServer:\n    Disabled\n\n");
             }
         }
 

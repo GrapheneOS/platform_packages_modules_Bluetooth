@@ -442,26 +442,24 @@ class BAPProxy(ProfileProxy):
         def start_capture() -> None:
             self.capture_stream = self.le_audio.LeAudioCaptureAudio(connection=self.connection)
 
-        capture_thread = threading.Thread(target=start_capture, daemon=True)
-        playback_thread = threading.Thread(target=start_playback, daemon=True)
-        self.le_audio.Open(connection=self.connection)
-        self.le_audio.LeAudioStart(connection=self.connection,
-                                   audioUsage=AUDIO_USAGE_NOTIFICATION_RINGTONE,
-                                   metadataTag="VX_AOSP_bidirectional")
-        playback_thread.start()
-        playback_thread.join()
+        def run_bidirectional_streaming() -> None:
+            self.le_audio.Open(connection=self.connection)
+            self.le_audio.LeAudioStart(connection=self.connection,
+                                       audioUsage=AUDIO_USAGE_NOTIFICATION_RINGTONE,
+                                       metadataTag="VX_AOSP_bidirectional")
+            threading.Thread(target=start_playback, daemon=True).start()
 
-        if "BAP/UCL/STR/BV-543-C" in test:
-            self.log("Waiting for the group to enter the streaming state.")
-            self.le_audio.LeAudioWaitGroupStreamStatusChanged(
-                connection=self.connection, groupStreamStatus=GROUP_STREAM_STATUS_STREAMING)
-            self.log("The group is in the streaming state.")
+            if "BAP/UCL/STR/BV-543-C" in test:
+                self.log("Waiting for the group to enter the streaming state.")
+                self.le_audio.LeAudioWaitGroupStreamStatusChanged(
+                    connection=self.connection, groupStreamStatus=GROUP_STREAM_STATUS_STREAMING)
+                self.log("The group is in the streaming state.")
 
-        self.le_audio.LeAudioPrepareRecorder(connection=self.connection,
-                                             audioSource=AUDIO_SOURCE_VOICE_COMMUNICATION)
-        capture_thread.start()
-        capture_thread.join()
+            self.le_audio.LeAudioPrepareRecorder(connection=self.connection,
+                                                 audioSource=AUDIO_SOURCE_VOICE_COMMUNICATION)
+            threading.Thread(target=start_capture, daemon=True).start()
 
+        threading.Thread(target=run_bidirectional_streaming, daemon=True).start()
         return "OK"
 
     @assert_description

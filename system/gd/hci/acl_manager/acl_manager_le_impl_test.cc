@@ -228,6 +228,18 @@ protected:
 
 TEST_F(AclManagerTest, startup_teardown) {}
 
+TEST_F(AclManagerTest, set_default_subrate) {
+  acl_manager_->LeSetDefaultSubrate(1, 2, 3, 4, 5);
+  auto base_command = test_hci_layer_->GetCommand();
+  auto command_view = LeSetDefaultSubrateView::Create(AclCommandView::Create(base_command));
+  ASSERT_TRUE(command_view.IsValid());
+  ASSERT_EQ(command_view.GetSubrateMin(), 1);
+  ASSERT_EQ(command_view.GetSubrateMax(), 2);
+  ASSERT_EQ(command_view.GetMaxLatency(), 3);
+  ASSERT_EQ(command_view.GetContinuationNumber(), 4);
+  ASSERT_EQ(command_view.GetSupervisionTimeout(), 5);
+}
+
 class AclManagerWithLeConnectionTest : public AclManagerTest {
 protected:
   void SetUp() override {

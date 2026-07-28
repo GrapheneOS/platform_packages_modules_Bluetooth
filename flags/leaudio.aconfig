@@ -73,16 +73,6 @@ flag {
 }
 
 flag {
-    name: "leaudio_improve_state_machine_invalid_status"
-    namespace: "bluetooth"
-    description: "Improve handling state machine internal invalid status"
-    bug: "447120781"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "leaudio_support_confirm_suspend"
     namespace: "bluetooth"
     description: "Add support for confirm suspend"
@@ -128,16 +118,6 @@ flag {
     namespace: "bluetooth"
     description: "Allow application to get any codec id along with vendor specific codecs information"
     bug: "463280176"
-}
-
-flag {
-    name: "csis_quirk_for_single_device_with_sirk_all_zeros"
-    namespace: "bluetooth"
-    description: "Allow LeAudio device with invalid CSIS when set size is 1 and sirk is ALL zeros"
-    bug: "447588233"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
 }
 
 flag {
@@ -258,16 +238,6 @@ flag {
     namespace: "bluetooth"
     description: "Update CIG/CIS parameter without destroying the group"
     bug: "450606834"
-}
-
-flag {
-    name: "lea_asrc_rotate_burst_buffer"
-    namespace: "bluetooth"
-    description: "Use burst buffer with pool rotation"
-    bug: "453508454"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
 }
 
 flag {
@@ -590,4 +560,14 @@ flag {
     namespace: "bluetooth"
     description: "Set Audio Attribute usage according to highest priority streaming context"
     bug: "515323774"
+}
+
+flag {
+    name: "leaudio_update_metadata_after_reconfiguration_finishes"
+    namespace: "bluetooth"
+    description: "Update local metadata context types after reconfiguration finishes"
+    bug: "539513064"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
 }

@@ -44,6 +44,7 @@
 #include "stack/include/bt_types.h"
 #include "stack/include/btm_ble_addr.h"
 #include "stack/include/btm_ble_api_types.h"
+#include "stack/include/btm_sec_api.h"
 #include "stack/include/gap_api.h"
 #include "stack/include/gatt_api.h"
 #include "stack/include/gattdefs.h"
@@ -220,7 +221,7 @@ public:
                  vendor_specific_characteristic.characteristicUuid_,
                  vendor_specific_characteristic.value_.size());
       BTA_GATTC_WriteCharValue(tracker->conn_id_, characteristic->value_handle, GATT_WRITE_NO_RSP,
-                               vendor_specific_characteristic.value_, tGATT_AUTH_REQ::NO_MITM,
+                               vendor_specific_characteristic.value_, GetAuthReq(tracker->address_),
                                GattWriteCallback, &gatt_write_callback_data_);
     }
   }
@@ -342,7 +343,7 @@ public:
         auto characteristic = tracker->FindCharacteristicByUuid(
                 vendor_specific_characteristic.characteristicUuid_);
         BTA_GATTC_ReadCharacteristic(
-                tracker->conn_id_, characteristic->value_handle, tGATT_AUTH_REQ::NO_MITM,
+                tracker->conn_id_, characteristic->value_handle, GetAuthReq(tracker->address_),
                 [](tCONN_ID conn_id, tGATT_STATUS status, uint16_t handle, uint16_t len,
                    uint8_t* value, void* data) {
                   instance->OnReadCharacteristicCallback(conn_id, status, handle, len, value, data);
@@ -360,7 +361,7 @@ public:
         return;
       }
       BTA_GATTC_ReadCharacteristic(
-              tracker->conn_id_, characteristic->value_handle, tGATT_AUTH_REQ::NO_MITM,
+              tracker->conn_id_, characteristic->value_handle, GetAuthReq(tracker->address_),
               [](uint16_t conn_id, tGATT_STATUS status, uint16_t handle, uint16_t len,
                  uint8_t* value, void* data) {
                 instance->OnReadCharacteristicCallback(conn_id, status, handle, len, value, data);
@@ -518,7 +519,7 @@ public:
     value[1] = (uint8_t)(ranging_counter & 0xFF);
     value[2] = (uint8_t)((ranging_counter >> 8) & 0xFF);
     BTA_GATTC_WriteCharValue(tracker->conn_id_, characteristic->value_handle, GATT_WRITE_NO_RSP,
-                             value, tGATT_AUTH_REQ::NO_MITM, GattWriteCallback, nullptr);
+                             value, GetAuthReq(tracker->address_), GattWriteCallback, nullptr);
     SetTimeOutAlarm(tracker, kFirstSegmentRangingDataTimeoutMs, TimeoutType::FIRST_SEGMENT);
   }
 
@@ -535,7 +536,7 @@ public:
     value[1] = (uint8_t)(ranging_counter & 0xFF);
     value[2] = (uint8_t)((ranging_counter >> 8) & 0xFF);
     BTA_GATTC_WriteCharValue(tracker->conn_id_, characteristic->value_handle, GATT_WRITE_NO_RSP,
-                             value, tGATT_AUTH_REQ::NO_MITM, GattWriteCallback, nullptr);
+                             value, GetAuthReq(tracker->address_), GattWriteCallback, nullptr);
     if (ranging_counter != tracker->latest_ranging_counter_) {
       GetRangingData(tracker->latest_ranging_counter_, tracker);
     }
@@ -551,7 +552,7 @@ public:
     tracker->handling_on_demand_data_ = false;
     std::vector<uint8_t> value{static_cast<uint8_t>(Opcode::ABORT_OPERATION)};
     BTA_GATTC_WriteCharValue(tracker->conn_id_, characteristic->value_handle, GATT_WRITE_NO_RSP,
-                             value, tGATT_AUTH_REQ::NO_MITM, GattWriteCallback, nullptr);
+                             value, GetAuthReq(tracker->address_), GattWriteCallback, nullptr);
   }
 
   void GattWriteCallbackForVendorSpecificData(tCONN_ID conn_id, tGATT_STATUS status,
@@ -960,6 +961,11 @@ public:
         return;
     }
     callbacks_->OnRemoteDataTimeout(tracker->address_for_cs_);
+  }
+
+  tGATT_AUTH_REQ GetAuthReq(const RawAddress& address) const {
+    return get_security_client_interface().BTM_IsTakEncrypted(address) ? tGATT_AUTH_REQ::NONE
+                                                                       : tGATT_AUTH_REQ::NO_MITM;
   }
 
 private:

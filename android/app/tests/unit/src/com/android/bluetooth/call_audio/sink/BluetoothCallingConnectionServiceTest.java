@@ -38,6 +38,9 @@ import android.content.ComponentName;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.ParcelUuid;
+import android.platform.test.annotations.DisableFlags;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
 import android.telecom.Connection;
 import android.telecom.ConnectionRequest;
 import android.telecom.DisconnectCause;
@@ -49,6 +52,7 @@ import androidx.test.filters.MediumTest;
 
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.hfpclient.HeadsetClientService;
 import com.android.bluetooth.hfpclient.HfpClientCall;
 import com.android.bluetooth.hfpclient.HfpClientConferenceCall;
@@ -72,12 +76,17 @@ import java.util.UUID;
 @MediumTest
 @RunWith(BluetoothTestRunner.class)
 public class BluetoothCallingConnectionServiceTest {
-    @Rule public final StaticMockitoRule mMockitoRule = new StaticMockitoRule(AdapterService.class);
+    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
+
+    @Rule
+    public final StaticMockitoRule mMockitoRule =
+            new StaticMockitoRule(AdapterService.class, CallAudioServer.class);
 
     private static final String KEY_AUDIO_STATE =
             "com.android.bluetooth.call_audio.sink.AUDIO_ROUTE";
 
     @Mock private AdapterService mAdapterService;
+    @Mock private CallAudioServer mCallAudioServer;
     @Mock private HeadsetClientService mHeadsetClientService;
     @Mock private TelecomManager mTelecomManager;
 
@@ -95,12 +104,18 @@ public class BluetoothCallingConnectionServiceTest {
     public void setUp() {
         mTestLooper = new TestLooper();
 
-        // Add HFP HF service so Service Interface can find our mock
         ExtendedMockito.doReturn(mAdapterService)
                 .when(() -> AdapterService.deprecatedGetAdapterService());
+
+        // Add HFP HF service so ConnectionService can find our mock
+        // TODO (Flag.call_audio_server): Remove this mock once the flag is removed
         doReturn(Optional.of(mHeadsetClientService))
                 .when(mAdapterService)
                 .getHeadsetClientService();
+
+        // Add CallAudioServer mock to AdapterService
+        doReturn(Optional.of(mCallAudioServer)).when(mAdapterService).getCallAudioServer();
+        ExtendedMockito.doReturn(mCallAudioServer).when(() -> CallAudioServer.getInstance());
 
         // Spy the connection service under test so we can mock some of the system services and keep
         // them from impacting the actual system. Note: Another way to do this would be to extend
@@ -128,8 +143,19 @@ public class BluetoothCallingConnectionServiceTest {
     // ---------------------------------------------------------------------------------------------
 
     @Test
-    public void onCreate_withAlreadyConnectedDevice_callingDeviceIsCreated() {
+    @DisableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void onCreateLegacy_withAlreadyConnectedDevice_callingDeviceIsCreated() {
         doReturn(List.of(mDevice)).when(mHeadsetClientService).getConnectedDevices();
+        createService();
+        BluetoothCallingDevice callingDevice = mConnectionService.getCallingDevice(mDevice);
+        assertThat(callingDevice).isNotNull();
+        assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void onCreate_withAlreadyConnectedDevice_callingDeviceIsCreated() {
+        doReturn(List.of(mDevice)).when(mCallAudioServer).getConnectedDevices();
         createService();
         BluetoothCallingDevice callingDevice = mConnectionService.getCallingDevice(mDevice);
         assertThat(callingDevice).isNotNull();
@@ -153,7 +179,100 @@ public class BluetoothCallingConnectionServiceTest {
     // ---------------------------------------------------------------------------------------------
 
     @Test
+    @EnableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
     public void getConnectedDevices_whenServiceAvailable_returnsDevices() {
+        List<BluetoothDevice> devices = List.of(mDevice);
+        doReturn(devices).when(mCallAudioServer).getConnectedDevices();
+        assertThat(mConnectionService.getConnectedDevices()).isEqualTo(devices);
+        verify(mCallAudioServer).getConnectedDevices();
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void getConnectedDevices_whenServiceUnavailable_returnsEmptyList() {
+        makeCallAudioServerUnavailable();
+        assertThat(mConnectionService.getConnectedDevices()).isEmpty();
+        verify(mCallAudioServer, never()).getConnectedDevices();
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void getCurrentCalls_whenServiceAvailable_returnsCalls() {
+        DirectCall call1 = getDirectCall(mDevice, Call.State.ACTIVE, TEST_NUMBER, null, true);
+        DirectCall call2 = getDirectCall(mDevice, Call.State.HELD, TEST_NUMBER, null, true);
+        List<DirectCall> calls = List.of(call1, call2);
+        doReturn(calls).when(mCallAudioServer).getCalls(mDevice);
+        assertThat(mConnectionService.getCurrentCalls(mDevice)).isEqualTo(calls);
+        verify(mCallAudioServer).getCalls(mDevice);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void getCurrentCalls_whenServiceUnavailable_returnsEmptyList() {
+        makeCallAudioServerUnavailable();
+        assertThat(mConnectionService.getCurrentCalls(mDevice)).isEmpty();
+        verify(mCallAudioServer, never()).getCalls(mDevice);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void getCurrentConferenceCalls_whenServiceAvailable_returnsCalls() {
+        ConferenceCall call = getConferenceCall(mDevice);
+        List<ConferenceCall> calls = List.of(call);
+        doReturn(calls).when(mCallAudioServer).getConferenceCalls(mDevice);
+        assertThat(mConnectionService.getCurrentConferenceCalls(mDevice)).isEqualTo(calls);
+        verify(mCallAudioServer).getConferenceCalls(mDevice);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void getCurrentConferenceCalls_whenServiceUnavailable_returnsEmptyList() {
+        makeCallAudioServerUnavailable();
+        assertThat(mConnectionService.getCurrentConferenceCalls(mDevice)).isEmpty();
+        verify(mCallAudioServer, never()).getConferenceCalls(mDevice);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void dial_whenServiceAvailable_returnsCall() {
+        DirectCall call = getDirectCall(mDevice, Call.State.DIALING, TEST_NUMBER, null, true);
+        doReturn(call).when(mCallAudioServer).dial(mDevice, TEST_NUMBER);
+        assertThat(mConnectionService.dial(mDevice, TEST_NUMBER)).isEqualTo(call);
+        verify(mCallAudioServer).dial(mDevice, TEST_NUMBER);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void dial_whenServiceUnavailable_returnsNull() {
+        makeCallAudioServerUnavailable();
+        assertThat(mConnectionService.dial(mDevice, TEST_NUMBER)).isNull();
+        verify(mCallAudioServer, never()).dial(mDevice, TEST_NUMBER);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void conference_whenServiceAvailable_returnsTrue() {
+        DirectCall call1 = getDirectCall(mDevice, Call.State.ACTIVE, TEST_NUMBER, null, true);
+        DirectCall call2 = getDirectCall(mDevice, Call.State.HELD, TEST_NUMBER, null, true);
+        assertThat(mConnectionService.conference(mDevice, call1, call2)).isTrue();
+        verify(mCallAudioServer).conference(mDevice, call1, call2);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void conference_whenServiceUnavailable_doesNothing() {
+        makeCallAudioServerUnavailable();
+        DirectCall call1 = getDirectCall(mDevice, Call.State.ACTIVE, TEST_NUMBER, null, true);
+        DirectCall call2 = getDirectCall(mDevice, Call.State.HELD, TEST_NUMBER, null, true);
+        mConnectionService.conference(mDevice, call1, call2);
+        verify(mCallAudioServer, never()).conference(mDevice, call1, call2);
+    }
+
+    // Legacy HeadsetClientService
+
+    @Test
+    @DisableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void legacyGetConnectedDevices_whenServiceAvailable_returnsDevices() {
         List<BluetoothDevice> devices = List.of(mDevice);
         doReturn(devices).when(mHeadsetClientService).getConnectedDevices();
         assertThat(mConnectionService.getConnectedDevices()).isEqualTo(devices);
@@ -161,14 +280,16 @@ public class BluetoothCallingConnectionServiceTest {
     }
 
     @Test
-    public void getConnectedDevices_whenServiceUnavailable_returnsEmptyList() {
+    @DisableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void legacyGetConnectedDevices_whenServiceUnavailable_returnsEmptyList() {
         makeHeadsetClientServiceUnavailable();
         assertThat(mConnectionService.getConnectedDevices()).isEmpty();
         verify(mHeadsetClientService, never()).getConnectedDevices();
     }
 
     @Test
-    public void getCurrentCalls_whenServiceAvailable_returnsCalls() {
+    @DisableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void legacyGetCurrentCalls_whenServiceAvailable_returnsCalls() {
         HfpClientCall call = mock(HfpClientCall.class);
         List<HfpClientCall> calls = List.of(call);
         doReturn(calls).when(mHeadsetClientService).getCurrentCalls(mDevice);
@@ -177,14 +298,16 @@ public class BluetoothCallingConnectionServiceTest {
     }
 
     @Test
-    public void getCurrentCalls_whenServiceUnavailable_returnsEmptyList() {
+    @DisableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void legacyGetCurrentCalls_whenServiceUnavailable_returnsEmptyList() {
         makeHeadsetClientServiceUnavailable();
         assertThat(mConnectionService.getCurrentCalls(mDevice)).isEmpty();
         verify(mHeadsetClientService, never()).getCurrentCalls(mDevice);
     }
 
     @Test
-    public void getCurrentConferenceCalls_whenServiceAvailable_returnsCalls() {
+    @DisableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void legacyGetCurrentConferenceCalls_whenServiceAvailable_returnsCalls() {
         HfpClientConferenceCall call = mock(HfpClientConferenceCall.class);
         List<HfpClientConferenceCall> calls = List.of(call);
         doReturn(calls).when(mHeadsetClientService).getCurrentConferenceCalls(mDevice);
@@ -193,14 +316,16 @@ public class BluetoothCallingConnectionServiceTest {
     }
 
     @Test
-    public void getCurrentConferenceCalls_whenServiceUnavailable_returnsEmptyList() {
+    @DisableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void legacyGetCurrentConferenceCalls_whenServiceUnavailable_returnsEmptyList() {
         makeHeadsetClientServiceUnavailable();
         assertThat(mConnectionService.getCurrentConferenceCalls(mDevice)).isEmpty();
         verify(mHeadsetClientService, never()).getCurrentConferenceCalls(mDevice);
     }
 
     @Test
-    public void dial_whenServiceAvailable_returnsCall() {
+    @DisableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void legacyDial_whenServiceAvailable_returnsCall() {
         HfpClientCall call = mock(HfpClientCall.class);
         doReturn(call).when(mHeadsetClientService).dial(mDevice, TEST_NUMBER);
         assertThat(mConnectionService.dial(mDevice, TEST_NUMBER)).isEqualTo(call);
@@ -208,14 +333,16 @@ public class BluetoothCallingConnectionServiceTest {
     }
 
     @Test
-    public void dial_whenServiceUnavailable_returnsNull() {
+    @DisableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void legacyDial_whenServiceUnavailable_returnsNull() {
         makeHeadsetClientServiceUnavailable();
         assertThat(mConnectionService.dial(mDevice, TEST_NUMBER)).isNull();
         verify(mHeadsetClientService, never()).dial(mDevice, TEST_NUMBER);
     }
 
     @Test
-    public void conference_whenServiceAvailableAndConferenceSucceeds_returnsTrue() {
+    @DisableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void legacyConference_whenServiceAvailableAndConferenceSucceeds_returnsTrue() {
         DirectCall call1 = getDirectCall(mDevice, Call.State.ACTIVE, TEST_NUMBER, null, true);
         DirectCall call2 = getDirectCall(mDevice, Call.State.HELD, TEST_NUMBER, null, true);
         doReturn(true)
@@ -226,7 +353,8 @@ public class BluetoothCallingConnectionServiceTest {
     }
 
     @Test
-    public void conference_whenServiceAvailableAndConferenceFails_returnsFalse() {
+    @DisableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void legacyConference_whenServiceAvailableAndConferenceFails_returnsFalse() {
         DirectCall call1 = getDirectCall(mDevice, Call.State.ACTIVE, TEST_NUMBER, null, true);
         DirectCall call2 = getDirectCall(mDevice, Call.State.HELD, TEST_NUMBER, null, true);
         doReturn(false)
@@ -237,7 +365,8 @@ public class BluetoothCallingConnectionServiceTest {
     }
 
     @Test
-    public void conference_whenServiceUnavailable_returnsFalse() {
+    @DisableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void legacyConference_whenServiceUnavailable_returnsFalse() {
         makeHeadsetClientServiceUnavailable();
         DirectCall call1 = getDirectCall(mDevice, Call.State.ACTIVE, TEST_NUMBER, null, true);
         DirectCall call2 = getDirectCall(mDevice, Call.State.HELD, TEST_NUMBER, null, true);
@@ -669,7 +798,8 @@ public class BluetoothCallingConnectionServiceTest {
     // onCreateOutgoingConnection
 
     @Test
-    public void onCreateOutgoingConnection_validRequest_returnsConnection() {
+    @DisableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void onCreateOutgoingConnectionLegacy_validRequest_returnsConnection() {
         createService();
         setupDeviceConnection(mDevice);
 
@@ -678,6 +808,33 @@ public class BluetoothCallingConnectionServiceTest {
         doReturn(Call.State.DIALING).when(call).getState();
         doReturn(TEST_NUMBER).when(call).getUri();
         doReturn(call).when(mHeadsetClientService).dial(mDevice, TEST_NUMBER);
+
+        Bundle extras = new Bundle();
+        extras.putParcelable(
+                TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS, new ParcelUuid(call.getUuid()));
+        ConnectionRequest connectionRequest = mock(ConnectionRequest.class);
+        doReturn(extras).when(connectionRequest).getExtras();
+        doReturn(Uri.fromParts(PhoneAccount.SCHEME_TEL, TEST_NUMBER, null))
+                .when(connectionRequest)
+                .getAddress();
+
+        Connection connection =
+                mConnectionService.onCreateOutgoingConnection(
+                        getPhoneAccountHandle(mDevice), connectionRequest);
+
+        assertThat(connection).isNotNull();
+        assertThat(((BluetoothConnection) connection).getDevice()).isEqualTo(mDevice);
+        assertThat(((BluetoothConnection) connection).getUUID()).isEqualTo(call.getUuid());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void onCreateOutgoingConnection_validRequest_returnsConnection() {
+        createService();
+        setupDeviceConnection(mDevice);
+
+        DirectCall call = getDirectCall(mDevice, Call.State.DIALING, TEST_NUMBER, null, true);
+        doReturn(call).when(mCallAudioServer).dial(mDevice, TEST_NUMBER);
 
         Bundle extras = new Bundle();
         extras.putParcelable(
@@ -831,6 +988,55 @@ public class BluetoothCallingConnectionServiceTest {
         assertThat(connection).isNotNull();
         assertThat(connection.getState()).isEqualTo(Connection.STATE_DISCONNECTED);
         assertThat(connection.getDisconnectCause().getCode()).isEqualTo(DisconnectCause.ERROR);
+    }
+
+    // onCreateIncomingConnectionFailed
+
+    @Test
+    public void testOnCreateIncomingConnectionFailed_validRequest_deviceInvokesReject() {
+        createService();
+        setupDeviceConnection(mDevice);
+
+        DirectCall call = spy(getDirectCall(mDevice, Call.State.INCOMING, TEST_NUMBER, null, true));
+
+        Bundle extras = new Bundle();
+        extras.putParcelable(
+                TelecomManager.EXTRA_INCOMING_CALL_EXTRAS, new ParcelUuid(call.getUuid()));
+        ConnectionRequest connectionRequest = mock(ConnectionRequest.class);
+        doReturn(extras).when(connectionRequest).getExtras();
+
+        BluetoothCallingConnectionService.onCallChanged(mDevice, call);
+
+        PhoneAccountHandle handle = getPhoneAccountHandle(mDevice);
+        mConnectionService.onCreateIncomingConnectionFailed(handle, connectionRequest);
+
+        verify(call).reject();
+    }
+
+    @Test
+    public void testOnCreateIncomingConnectionFailed_deviceReturnsNull_deviceDoesntInvokeReject() {
+        createService();
+        setupDeviceConnection(mDevice);
+
+        DirectCall call = spy(getDirectCall(mDevice, Call.State.INCOMING, TEST_NUMBER, null, true));
+
+        Bundle extras = new Bundle();
+        extras.putParcelable(
+                TelecomManager.EXTRA_INCOMING_CALL_EXTRAS, new ParcelUuid(call.getUuid()));
+        ConnectionRequest connectionRequest = mock(ConnectionRequest.class);
+        doReturn(extras).when(connectionRequest).getExtras();
+
+        BluetoothCallingConnectionService.onCallChanged(mDevice, call);
+
+        // Disconnect the device
+        BluetoothCallingConnectionService.onConnectionStateChanged(
+                mDevice, STATE_DISCONNECTED, STATE_CONNECTED);
+        assertThat(mConnectionService.getCallingDevice(mDevice)).isNull();
+
+        PhoneAccountHandle handle = getPhoneAccountHandle(mDevice);
+        mConnectionService.onCreateIncomingConnectionFailed(handle, connectionRequest);
+
+        verify(call, never()).reject();
     }
 
     // onConference
@@ -1040,8 +1246,13 @@ public class BluetoothCallingConnectionServiceTest {
         mConnectionService.onCreate();
     }
 
+    // TODO (Flags.call_audio_server): Remove this once flag is removed
     private void makeHeadsetClientServiceUnavailable() {
         doReturn(Optional.empty()).when(mAdapterService).getHeadsetClientService();
+    }
+
+    private static void makeCallAudioServerUnavailable() {
+        ExtendedMockito.doReturn(null).when(() -> CallAudioServer.getInstance());
     }
 
     private PhoneAccountHandle getPhoneAccountHandle(BluetoothDevice device) {

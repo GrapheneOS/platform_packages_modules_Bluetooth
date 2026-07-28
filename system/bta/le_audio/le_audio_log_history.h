@@ -36,6 +36,7 @@ static std::string kLogTargetStateChangedOp("TARGET STATE CHANGED");
 static std::string kLogAseConfigOp("CODEC_CONFIG: ");
 static std::string kLogAseQoSConfigOp("QOS_CONFIG: ");
 static std::string kLogAseEnableOp("ENABLE: ");
+static std::string kLogAseFastEnableOp("FAST_ENABLE: ");
 static std::string kLogAseDisableOp("DISABLE: ");
 static std::string kLogAseReleaseOp("RELEASE: ");
 static std::string kLogAseSuspendOp("SUSPEND: ");

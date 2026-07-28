@@ -70,11 +70,13 @@ import android.util.Log;
 import android.util.Pair;
 
 import com.android.bluetooth.BluetoothStatsLog;
-import com.android.bluetooth.R;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.call_audio.sink.BluetoothCallingConnectionService;
 import com.android.bluetooth.call_audio.sink.Call;
+import com.android.bluetooth.call_audio.sink.CallAudioServer;
+import com.android.bluetooth.call_audio.sink.CallSource;
+import com.android.bluetooth.call_audio.sink.DirectCall;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.hfp.HeadsetService;
 import com.android.bluetooth.profile.ProfileService;
@@ -172,6 +174,9 @@ public class HeadsetClientStateMachine extends StateMachine {
     private final HeadsetClientService mService;
     private final Optional<HeadsetService> mHeadset;
 
+    private final CallAudioServer mCallAudioServer;
+    private final CallSource mCallSource;
+
     // Set of calls that represent the accurate state of calls that exists on AG and the calls that
     // are currently in process of being notified to the AG from HF.
     private final Map<Integer, HfpClientCall> mCalls = new ConcurrentHashMap<>();
@@ -199,6 +204,7 @@ public class HeadsetClientStateMachine extends StateMachine {
     private boolean mInBandRing;
 
     private int mCommandedSpeakerVolume = -1;
+    private int mCommandedMicGain = -1;
 
     private String mOperatorName;
     private String mSubscriberInfo;
@@ -209,6 +215,19 @@ public class HeadsetClientStateMachine extends StateMachine {
     private int mAudioState;
     private int mAudioCodec = HeadsetClientHalConstants.CODEC_NONE;
 
+    // We will poll the calls list in three cases:
+    //   (1) When we are waiting for an outgoing call we requested to be dialed to be serviced from
+    //       the phone and associated with a call ID
+    //   (2) When we have an incoming call that has not transitioned to an accepted/rejected state
+    //   (3) While we're in the call to get the most up to date status.
+    //
+    // This boolean configures _only_ (3). Cases (1) and (2) benefit from polling by decreasing any
+    // latency between call state changed that directly impact the UI/UX. Case (3) in theory should
+    // have call status change events that are sent which can be "good enough" in the case we want
+    // to save power.
+    //
+    // This is true by default since it provides a better experience, but can be turned off to save
+    // power on devices that need that.
     private final boolean mClccPollDuringCall;
 
     private int mVoiceRecognitionActive;
@@ -232,6 +251,7 @@ public class HeadsetClientStateMachine extends StateMachine {
             BluetoothDevice device,
             AdapterService adapterService,
             HeadsetClientService headsetClientService,
+            CallAudioServer callAudioServer,
             Optional<HeadsetService> headset,
             Looper looper,
             HeadsetClientNativeInterface nativeInterface) {
@@ -242,6 +262,14 @@ public class HeadsetClientStateMachine extends StateMachine {
         mNativeInterface = nativeInterface;
         mAudioManager = mService.getAudioManager();
         mHeadset = headset;
+
+        if (Flags.callAudioServer()) {
+            mCallAudioServer = callAudioServer;
+            mCallSource = new HeadsetClientCallSource();
+        } else {
+            mCallAudioServer = null;
+            mCallSource = null;
+        }
 
         mVendorProcessor = new VendorCommandResponseProcessor(mService, mNativeInterface);
 
@@ -261,9 +289,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         mAudioRoutePolicy = new HeadsetClientAudioRoutePolicy(mDevice, adapterService);
 
         mClccPollDuringCall =
-                SystemProperties.getBoolean(
-                        "bluetooth.hfp.clcc_poll_during_call.enabled",
-                        mService.getResources().getBoolean(R.bool.hfp_clcc_poll_during_call));
+                SystemProperties.getBoolean("bluetooth.hfp.clcc_poll_during_call.enabled", true);
 
         mCalls.clear();
         mCallsUpdate.clear();
@@ -298,6 +324,10 @@ public class HeadsetClientStateMachine extends StateMachine {
 
     public void onVolumeChanged(int volume) {
         sendMessage(SET_SPEAKER_VOLUME, volume);
+    }
+
+    public void onMicrophoneMuteChanged(boolean isMuted) {
+        sendMessage(SET_MIC_VOLUME, isMuted ? 0 : 15);
     }
 
     public void onBatteryLevelChanged(int level) {
@@ -750,8 +780,12 @@ public class HeadsetClientStateMachine extends StateMachine {
                     }
                 }
                 case CONNECTING_TIMEOUT -> {
-                    // We timed out trying to connect, transition to disconnected.
+                    // We timed out trying to connect, transition to disconnected. It's possible
+                    // that we've received an SLC connected event, but timeout on post SLC
+                    // operations. Call disconnect to ensure the native stack stays in sync with our
+                    // desired state
                     warn("Connection timeout");
+                    mNativeInterface.disconnect(mDevice);
                     transitionTo(mDisconnected);
                 }
                 default -> {
@@ -838,7 +872,12 @@ public class HeadsetClientStateMachine extends StateMachine {
             debug("Enter");
 
             mCommandedSpeakerVolume = -1;
+            mCommandedMicGain = -1;
             onConnectionStateChanged(STATE_CONNECTED);
+
+            if (Flags.callAudioServer()) {
+                mCallAudioServer.registerCallSource(mCallSource);
+            }
 
             mHeadset.ifPresent(headset -> headset.updateInbandRinging(mDevice, true));
             mService.updateBatteryLevel();
@@ -896,11 +935,16 @@ public class HeadsetClientStateMachine extends StateMachine {
                 }
                 case SEND_BIEV -> requestSendBatteryLevelChanged(message.arg1);
                 case SET_MIC_VOLUME -> {
-                    // Called only for Mute/Un-mute - Mic volume change is not allowed. Ignore
+                    int hfVol = message.arg1;
+                    if (hfVol == mCommandedMicGain) {
+                        debug("Microphone change matches most recently requested gain from AG");
+                        break;
+                    }
+                    requestSetRemoteMicrophoneVolume(hfVol);
                 }
                 case SET_SPEAKER_VOLUME -> {
                     int amVol = message.arg1;
-                    if (message.arg1 == mCommandedSpeakerVolume) {
+                    if (amVol == mCommandedSpeakerVolume) {
                         debug("volume change matches most recently requested volume from AG");
                         break;
                     }
@@ -921,18 +965,19 @@ public class HeadsetClientStateMachine extends StateMachine {
                 }
                 case MERGE -> requestMergeCall((UUID) message.obj);
                 case QUERY_CURRENT_CALLS -> {
+                    requestCurrentCallsList();
+
+                    // Remove any stacked pending messages in preparation to put our own. This is
+                    // intentionally done unconditionally here (as compared to when we get the call
+                    // list results), as this message on the state machine will always happen, even
+                    // if the remote's response erroneously doesn't come back to us. This lets us
+                    // ensure the polling interval agnostic of the success of the request.
                     removeMessages(QUERY_CURRENT_CALLS);
-                    debug("Query the calls list, poll_during_call=" + mClccPollDuringCall);
-                    // If there are ongoing calls periodically check their status.
-                    if (mCalls.size() > 1 && mClccPollDuringCall) {
-                        sendMessageDelayed(
-                                QUERY_CURRENT_CALLS,
-                                mService.getResources()
-                                        .getInteger(R.integer.hfp_clcc_poll_interval_during_call));
-                    } else if (mCalls.size() > 0) {
+
+                    // Schedule a future query if we should
+                    if (shouldScheduleCallsListUpdate()) {
                         sendMessageDelayed(QUERY_CURRENT_CALLS, QUERY_CURRENT_CALLS_WAIT_MILLIS);
                     }
-                    queryCallsStart();
                 }
                 case STACK_EVENT -> {
                     StackEvent event = (StackEvent) message.obj;
@@ -971,7 +1016,7 @@ public class HeadsetClientStateMachine extends StateMachine {
                                 StackEvent.EVENT_TYPE_CALL_WAITING ->
                                 sendMessage(QUERY_CURRENT_CALLS);
                         case StackEvent.EVENT_TYPE_CURRENT_CALLS -> {
-                            queryCallsUpdate(
+                            onCallStateReceived(
                                     event.valueInt,
                                     event.valueInt3,
                                     event.valueString,
@@ -993,7 +1038,10 @@ public class HeadsetClientStateMachine extends StateMachine {
                                         show_volume ? AudioManager.FLAG_SHOW_UI : 0);
                             } else if (event.valueInt
                                     == HeadsetClientHalConstants.VOLUME_TYPE_MIC) {
-                                mAudioManager.setMicrophoneMute(event.valueInt2 == 0);
+                                boolean muted = (event.valueInt2 == 0);
+                                mCommandedMicGain = (muted ? 0 : 15);
+                                debug("AM mic gain set to " + mCommandedMicGain);
+                                mAudioManager.setMicrophoneMute(muted);
                             }
                         }
                         case StackEvent.EVENT_TYPE_CMD_RESULT -> {
@@ -1012,7 +1060,7 @@ public class HeadsetClientStateMachine extends StateMachine {
                             }
 
                             switch (action.first) {
-                                case QUERY_CURRENT_CALLS -> queryCallsDone();
+                                case QUERY_CURRENT_CALLS -> onCallsListReceived();
                                 case TERMINATE_CALL -> {
                                     debug("Terminate call result: " + event.valueInt);
                                     if (event.valueInt == AT_OK) {
@@ -1270,6 +1318,9 @@ public class HeadsetClientStateMachine extends StateMachine {
         public void enter() {
             debug("Enter");
             onConnectionStateChanged(STATE_DISCONNECTING);
+            if (Flags.callAudioServer()) {
+                mCallAudioServer.unregisterCallSource(mCallSource);
+            }
             sendMessageDelayed(DISCONNECTING_TIMEOUT, DISCONNECTING_TIMEOUT_MS);
         }
 
@@ -1410,14 +1461,29 @@ public class HeadsetClientStateMachine extends StateMachine {
         return i;
     }
 
-    private boolean queryCallsStart() {
-        debug("queryCallsStart()");
+    private boolean requestCurrentCallsList() {
+        debug("requestCurrentCallsList()");
         mNativeInterface.queryCurrentCalls(mDevice);
         addQueuedAction(QUERY_CURRENT_CALLS, 0);
         return true;
     }
 
-    private void queryCallsUpdate(
+    /*
+     * Determine if we should continue polling for calls.
+     *
+     * We will continue to poll if we have any calls at all and if any of the following are true:
+     *   (1) We are configured to always poll with calls
+     *   (2) We are waiting for an outgoing call we placed to be associated with a call ID
+     *   (3) We have an incoming call that has not transitioned to a stable state
+     */
+    private boolean shouldScheduleCallsListUpdate() {
+        return mCalls.size() > 0
+                && (mClccPollDuringCall
+                        || (mCalls.containsKey(HF_ORIGINATED_CALL_ID))
+                        || getCall(CALL_STATE_INCOMING) != null);
+    }
+
+    private void onCallStateReceived(
             int id, int state, String number, boolean multiParty, boolean outgoing) {
         debug("queryCallsUpdate(id=" + id + ", state=" + state + ", conf=" + multiParty + ")");
         number = (number == null ? "" : number);
@@ -1445,16 +1511,16 @@ public class HeadsetClientStateMachine extends StateMachine {
                         + ("call=" + call + ", conference=" + mConferenceUpdate));
     }
 
-    private void queryCallsDone() {
-        debug("queryCallsDone()");
+    private void onCallsListReceived() {
+        debug("onCallsListReceived()");
 
         // PHASE 1: Determine new/updated/removed calls and conferences
 
         // mCalls has two types of calls:
-        // (a) Calls that are received from AG of a previous iteration of queryCallsStart()
+        // (a) Calls that are received from AG of a previous iteration of requestCurrentCallsList()
         // (b) Calls that are outgoing initiated from HF
         // mCallsUpdate has all calls received from queryCallsUpdate() in current iteration of
-        // queryCallsStart().
+        // requestCurrentCallsList().
         //
         // We use the following steps to make sure that calls are update correctly.
         //
@@ -1580,7 +1646,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         }
 
         debug(
-                ("queryCallsDone(): currCallIdSet " + mCalls.keySet())
+                ("onCallsListReceived(): currCallIdSet " + mCalls.keySet())
                         + (" newCallIdSet " + newCallIdSet)
                         + (" callAddedIds " + callAddedIds)
                         + (" callRemovedIds " + callRemovedIds)
@@ -1597,7 +1663,7 @@ public class HeadsetClientStateMachine extends StateMachine {
             for (Integer idx : removedConferencedCalls) {
                 HfpClientCall c = mCalls.get(idx);
                 mConference.removeCall(c);
-                debug("queryCallsDone(): call=" + c + " left the conference call");
+                debug("onCallsListReceived(): call=" + c + " left the conference call");
             }
             onConferenceChanged(mConference);
             for (Integer idx : removedConferencedCalls) {
@@ -1654,7 +1720,7 @@ public class HeadsetClientStateMachine extends StateMachine {
             mConference.setHfpState(HeadsetClientHalConstants.CALL_STATE_TERMINATED);
             onConferenceRemoved(mConference);
             mConference = null;
-            debug("queryCallsDone(): Terminated a conference call");
+            debug("onCallsListReceived(): Terminated a conference call");
         }
 
         // PHASE 5: Update added calls
@@ -1697,7 +1763,7 @@ public class HeadsetClientStateMachine extends StateMachine {
             mConference.setConferenceableCalls(newConferenceables);
 
             debug(
-                    "queryCallsDone(): Started a conference call"
+                    "onCallsListReceived(): Started a conference call"
                             + (", state=" + mConference.getState())
                             + (", members=" + mConference.getConferencedCalls())
                             + (", conferenceables=" + mConference.getConferenceableCalls()));
@@ -1730,7 +1796,7 @@ public class HeadsetClientStateMachine extends StateMachine {
                 mConference.setConferenceableCalls(newConferenceables);
 
                 debug(
-                        "queryCallsDone(): Conference changed"
+                        "onCallsListReceived(): Conference changed"
                                 + (", state=" + mConference.getState())
                                 + (", members=" + mConference.getConferencedCalls())
                                 + (", conferenceables=" + mConference.getConferenceableCalls()));
@@ -1790,24 +1856,15 @@ public class HeadsetClientStateMachine extends StateMachine {
 
         // PHASE 8: Schedule next polling attempt if needed
 
-        if (mCalls.size() > 0) {
-            // Continue polling even if not enabled until the new outgoing call is associated with
-            // a valid call on the phone. The polling would at most continue until
-            // OUTGOING_TIMEOUT_MILLI. This handles the potential scenario where the phone creates
-            // and terminates a call before the first QUERY_CURRENT_CALLS completes.
-            if (mClccPollDuringCall || (mCalls.containsKey(HF_ORIGINATED_CALL_ID))) {
-                sendMessageDelayed(
-                        QUERY_CURRENT_CALLS,
-                        mService.getResources()
-                                .getInteger(R.integer.hfp_clcc_poll_interval_during_call));
-            } else {
-                if (getCall(CALL_STATE_INCOMING) != null) {
-                    debug("Still have incoming call; polling");
-                    sendMessageDelayed(QUERY_CURRENT_CALLS, QUERY_CURRENT_CALLS_WAIT_MILLIS);
-                } else {
-                    removeMessages(QUERY_CURRENT_CALLS);
-                }
-            }
+        if (shouldScheduleCallsListUpdate()) {
+            sendMessageDelayed(QUERY_CURRENT_CALLS, QUERY_CURRENT_CALLS_WAIT_MILLIS);
+        } else {
+            // If we've determined we don't need to continue polling, remove any pending messages
+            // here. Do not remove them unconditionally earlier, as poor timing of a removal here
+            // could cause a 2X polling delay. If the above if-branch is executed and places a
+            // delayed message on the queue, any poll message that pops will remove the above one
+            // and ensure we keep the same interval.
+            removeMessages(QUERY_CURRENT_CALLS);
         }
 
         mCallsUpdate.clear();
@@ -1897,6 +1954,14 @@ public class HeadsetClientStateMachine extends StateMachine {
         mCommandedSpeakerVolume = -1;
         if (mNativeInterface.setVolume(mDevice, HeadsetClientHalConstants.VOLUME_TYPE_SPK, hfVol)) {
             addQueuedAction(SET_SPEAKER_VOLUME);
+        }
+    }
+
+    private void requestSetRemoteMicrophoneVolume(int hfVol) {
+        debug("Set remote microphone volume, volume=" + hfVol);
+        mCommandedMicGain = -1;
+        if (mNativeInterface.setVolume(mDevice, HeadsetClientHalConstants.VOLUME_TYPE_MIC, hfVol)) {
+            addQueuedAction(SET_MIC_VOLUME);
         }
     }
 
@@ -2458,6 +2523,10 @@ public class HeadsetClientStateMachine extends StateMachine {
         mAdapterService.updateProfileConnectionAdapterProperties(
                 mDevice, BluetoothProfile.HEADSET_CLIENT, newState, prevState);
 
+        if (Flags.callAudioServer()) {
+            return;
+        }
+
         BluetoothCallingConnectionService.onConnectionStateChanged(mDevice, newState, prevState);
     }
 
@@ -2506,13 +2575,22 @@ public class HeadsetClientStateMachine extends StateMachine {
         for (HfpClientCall call : mCalls.values()) {
             call.setAudioRoute(route);
             call.setFeature(Call.Feature.MUTE, muteCurrentlySupported);
-            BluetoothCallingConnectionService.onCallChanged(mDevice, call);
+            if (Flags.callAudioServer()) {
+                mCallSource.updateCall(call);
+            } else {
+                BluetoothCallingConnectionService.onCallChanged(mDevice, call);
+            }
         }
 
         if (mConference != null) {
             mConference.setAudioRoute(route);
             mConference.setFeature(Call.Feature.MUTE, muteCurrentlySupported);
-            BluetoothCallingConnectionService.onConferenceCallChanged(mDevice, mConference);
+
+            if (Flags.callAudioServer()) {
+                mCallSource.updateConferenceCall(mConference);
+            } else {
+                BluetoothCallingConnectionService.onConferenceCallChanged(mDevice, mConference);
+            }
         }
     }
 
@@ -2537,7 +2615,11 @@ public class HeadsetClientStateMachine extends StateMachine {
             mService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
         }
 
-        BluetoothCallingConnectionService.onCallAdded(mDevice, call);
+        if (Flags.callAudioServer()) {
+            mCallSource.addCall(call);
+        } else {
+            BluetoothCallingConnectionService.onCallAdded(mDevice, call);
+        }
     }
 
     private void onCallRemoved(HfpClientCall call) {
@@ -2551,7 +2633,11 @@ public class HeadsetClientStateMachine extends StateMachine {
             mService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
         }
 
-        BluetoothCallingConnectionService.onCallRemoved(mDevice, call);
+        if (Flags.callAudioServer()) {
+            mCallSource.removeCall(call);
+        } else {
+            BluetoothCallingConnectionService.onCallRemoved(mDevice, call);
+        }
     }
 
     private void onCallChanged(HfpClientCall call) {
@@ -2565,22 +2651,38 @@ public class HeadsetClientStateMachine extends StateMachine {
             mService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
         }
 
-        BluetoothCallingConnectionService.onCallChanged(mDevice, call);
+        if (Flags.callAudioServer()) {
+            mCallSource.updateCall(call);
+        } else {
+            BluetoothCallingConnectionService.onCallChanged(mDevice, call);
+        }
     }
 
     private void onConferenceAdded(HfpClientConferenceCall conference) {
         debug("onConferenceAdded(conference=" + conference + ")");
-        BluetoothCallingConnectionService.onConferenceCallAdded(mDevice, conference);
+        if (Flags.callAudioServer()) {
+            mCallSource.addConferenceCall(conference);
+        } else {
+            BluetoothCallingConnectionService.onConferenceCallAdded(mDevice, conference);
+        }
     }
 
     private void onConferenceRemoved(HfpClientConferenceCall conference) {
         debug("onConferenceRemoved(conference=" + conference + ")");
-        BluetoothCallingConnectionService.onConferenceCallRemoved(mDevice, conference);
+        if (Flags.callAudioServer()) {
+            mCallSource.removeConferenceCall(conference);
+        } else {
+            BluetoothCallingConnectionService.onConferenceCallRemoved(mDevice, conference);
+        }
     }
 
     private void onConferenceChanged(HfpClientConferenceCall conference) {
         debug("onConferenceChanged(conference=" + conference + ")");
-        BluetoothCallingConnectionService.onConferenceCallChanged(mDevice, conference);
+        if (Flags.callAudioServer()) {
+            mCallSource.updateConferenceCall(conference);
+        } else {
+            BluetoothCallingConnectionService.onConferenceCallChanged(mDevice, conference);
+        }
     }
 
     private void onInBandRingtoneStateChanged(int state) {
@@ -2724,6 +2826,37 @@ public class HeadsetClientStateMachine extends StateMachine {
         intent.putExtra(BluetoothHeadsetClient.EXTRA_VOICE_RECOGNITION, newState);
         intent.putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice);
         mService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
+    }
+
+    // -------------------------------------------------------------------------------------------//
+    // CALL SOURCE                                                                                //
+    // -------------------------------------------------------------------------------------------//
+
+    /*
+     * HFP Hands-Free's CallSource implementation for a given device
+     *
+     * Defines how to share call state with the server, and ultimately the connection service layer.
+     * The call and conference call implementations themselves contain the control interfaces.
+     */
+    private class HeadsetClientCallSource extends CallSource {
+
+        private HeadsetClientCallSource() {
+            super(mDevice, CallSource.Protocol.HFP_HF);
+        }
+
+        // -----------------------------------------------------------------------------------------
+        // Call Control Commands
+        // -----------------------------------------------------------------------------------------
+
+        /** Initiate an outgoing call */
+        public DirectCall dial(String uri) {
+            return HeadsetClientStateMachine.this.dial(uri);
+        }
+
+        /** Merge two calls into a conference */
+        public void conference(Call call1, Call call2) {
+            HeadsetClientStateMachine.this.conference(call1.getUuid(), call2.getUuid());
+        }
     }
 
     // -------------------------------------------------------------------------------------------//
@@ -2955,6 +3088,10 @@ public class HeadsetClientStateMachine extends StateMachine {
             for (HfpClientCall call : mCallsUpdate.values()) {
                 ProfileService.println(sb, "    " + call);
             }
+        }
+
+        if (Flags.callAudioServer()) {
+            ProfileService.println(sb, "\nCallSource: " + mCallSource);
         }
 
         // Dump the state machine logs

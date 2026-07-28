@@ -201,6 +201,8 @@ public:
   bool HaveAllActiveDevicesAsesTheSameState(types::AseState state) const;
   bool HaveAnyActiveDeviceInStreamingState() const;
   bool HaveAnyActiveDeviceInUnconfiguredState() const;
+  bool IsFastEnableSupported(void) const;
+  bool IsFastEnableWhileStreamingSupported(void) const;
   bool IsGroupStreamReady(void) const;
   bool IsGroupReadyToCreateStream(void) const;
   bool IsGroupReadyToSuspendStream(void) const;
@@ -222,6 +224,7 @@ public:
   void StoreValidatedQosConfig(types::LeAudioContextType context_type);
   bool HasValidatedQosConfig(types::LeAudioContextType context_type,
                              const RawAddress& bd_addr = RawAddress::kEmpty) const;
+  bool IsFastEnablePossible(types::LeAudioContextType context_type) const;
   uint32_t GetSduInterval(uint8_t direction) const;
   uint8_t GetSCA(void) const;
   uint8_t GetPacking(void) const;

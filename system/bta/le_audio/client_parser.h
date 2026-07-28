@@ -95,6 +95,7 @@ constexpr uint8_t kCtpOpcodeDisable = 0x05;
 constexpr uint8_t kCtpOpcodeReceiverStopReady = 0x06;
 constexpr uint8_t kCtpOpcodeUpdateMetadata = 0x07;
 constexpr uint8_t kCtpOpcodeRelease = 0x08;
+constexpr uint8_t kCtpOpcodeFastEnable = 0x09;
 
 /* ASE status masks */
 static constexpr uint32_t kAseRspHeaderMaskCtrlStatusFailureOpcode = 0x00FF0000;
@@ -158,6 +159,26 @@ constexpr uint8_t kCtpOpSize = 1;
 constexpr uint8_t kAseNumSize = 1;
 constexpr uint8_t kAseIdSize = 1;
 
+constexpr uint16_t kCtpFastEnableMinLen = 27;
+struct ctp_fast_enable {
+  uint8_t ase_id;
+  types::LeAudioCodecId codec_id;
+  uint8_t cig_id;
+  uint8_t cis_id;
+  uint8_t config_id;
+  std::vector<uint8_t> codec_config;
+  uint32_t sdu_interval;  // 3 octets are used for this value
+  uint8_t framing;
+  uint8_t phy;
+  uint8_t coded_rates;
+  uint16_t hdt_rates;
+  uint16_t max_sdu;
+  uint8_t retrans_nb;
+  uint16_t max_transport_latency;
+  uint32_t pres_delay;
+  std::vector<uint8_t> metadata;
+};
+
 constexpr uint16_t kCtpCodecConfMinLen = 9;
 struct ctp_codec_conf {
   uint8_t ase_id;
@@ -170,8 +191,8 @@ struct ctp_codec_conf {
 constexpr uint16_t kCtpQosConfMinLen = 16;
 struct ctp_qos_conf {
   uint8_t ase_id;
-  uint8_t cig;
-  uint8_t cis;
+  uint8_t cig_id;
+  uint8_t cis_id;
   uint32_t sdu_interval;
   uint8_t framing;
   uint8_t phy;
@@ -207,6 +228,8 @@ bool PrepareAseCtpCodecConfig(const std::vector<struct ctp_codec_conf>& confs,
 bool PrepareAseCtpConfigQos(const std::vector<struct ctp_qos_conf>& confs,
                             std::vector<uint8_t>& value);
 bool PrepareAseCtpEnable(const std::vector<struct ctp_enable>& confs, std::vector<uint8_t>& value);
+bool PrepareAseCtpFastEnable(const std::vector<struct ctp_fast_enable>& confs,
+                             std::vector<uint8_t>& value);
 bool PrepareAseCtpAudioReceiverStartReady(const std::vector<uint8_t>& ids,
                                           std::vector<uint8_t>& value);
 bool PrepareAseCtpDisable(const std::vector<uint8_t>& ids, std::vector<uint8_t>& value);

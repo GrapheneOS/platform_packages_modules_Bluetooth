@@ -479,13 +479,9 @@ public:
     log::info("bd_addr={} hi_sync_id=0x{:x} is_acceptlisted={}", dev_info.address,
               dev_info.read_only_properties.hi_sync_id, is_acceptlisted);
     if (is_acceptlisted) {
-      if (com_android_bluetooth_flags_asha_retry_reconnect_when_in_set()) {
-        HearingDevice device_to_add = dev_info;
-        device_to_add.conn_id = INVALID_CONN_ID;
-        hearingDevices.Add(device_to_add);
-      } else {
-        hearingDevices.Add(dev_info);
-      }
+      HearingDevice device_to_add = dev_info;
+      device_to_add.conn_id = INVALID_CONN_ID;
+      hearingDevices.Add(device_to_add);
 
       // TODO: we should increase the scanning window for few seconds, to get
       // faster initial connection, same after hearing aid disconnects, i.e.
@@ -523,25 +519,7 @@ public:
     log::info("address={}, conn_id={}", address, conn_id);
 
     if (status != GATT_SUCCESS) {
-      if (com_android_bluetooth_flags_asha_retry_reconnect_when_in_set()) {
-        HandleConnectionFailed(hearingDevice);
-      } else {
-        if (!hearingDevice->connecting_actively) {
-          // acceptlist connection failed, that's ok.
-          return;
-        }
-
-        if (hearingDevice->switch_to_background_connection_after_failure) {
-          hearingDevice->connecting_actively = false;
-          hearingDevice->switch_to_background_connection_after_failure = false;
-          BTA_GATTC_Open(app_id, address, BTM_BLE_BKG_CONNECT_ALLOW_LIST);
-        } else {
-          log::info("Failed to connect to Hearing Aid device, bda={}", address);
-
-          hearingDevices.Remove(address);
-          callbacks->OnConnectionState(ConnectionState::DISCONNECTED, address);
-        }
-      }
+      HandleConnectionFailed(hearingDevice);
       return;
     }
 
@@ -555,26 +533,15 @@ public:
     // it to a direct connection to scan more aggressively for it
     if (hi_sync_id != 0) {
       for (auto& device : hearingDevices.devices) {
-        if (com_android_bluetooth_flags_asha_retry_reconnect_when_in_set()) {
-          // If other device is not connected yet, promote it to direct connect.
-          // This connection may fail - in that case, device will be added back to
-          // background connect
-          if (device.read_only_properties.hi_sync_id == hi_sync_id &&
-              device.conn_id == INVALID_CONN_ID && device.conn_id != hearingDevice->conn_id) {
-            log::info("Connecting other device from set, bda={} using direct connect",
-                      device.address);
-            BTA_GATTC_Close(device.conn_id);
-            BTA_GATTC_Open(app_id, device.address, BTM_BLE_DIRECT_CONNECTION);
-          }
-        } else {
-          if (device.read_only_properties.hi_sync_id == hi_sync_id &&
-              device.conn_id == INVALID_CONN_ID && !device.connecting_actively) {
-            log::info("Promoting device from the set from background to direct connection, bda={}",
-                      device.address);
-            device.connecting_actively = true;
-            device.switch_to_background_connection_after_failure = true;
-            BTA_GATTC_Open(app_id, device.address, BTM_BLE_DIRECT_CONNECTION);
-          }
+        // If other device is not connected yet, promote it to direct connect.
+        // This connection may fail - in that case, device will be added back to
+        // background connect
+        if (device.read_only_properties.hi_sync_id == hi_sync_id &&
+            device.conn_id == INVALID_CONN_ID && device.conn_id != hearingDevice->conn_id) {
+          log::info("Connecting other device from set, bda={} using direct connect",
+                    device.address);
+          BTA_GATTC_Close(device.conn_id);
+          BTA_GATTC_Open(app_id, device.address, BTM_BLE_DIRECT_CONNECTION);
         }
       }
     }
@@ -1138,11 +1105,10 @@ public:
     log::info("bd_addr={}", address);
 
     if (hearingDevice->first_connection) {
-      if (com_android_bluetooth_flags_asha_retry_reconnect_when_in_set()) {
-        /* first connection sets connecting_actively to true. First connection just completed -
-         * set it to false */
-        hearingDevice->connecting_actively = false;
-      }
+      /* first connection sets connecting_actively to true. First connection just completed -
+       * set it to false */
+      hearingDevice->connecting_actively = false;
+
       btif_storage_add_hearing_aid(*hearingDevice);
 
       hearingDevice->first_connection = false;
@@ -1873,11 +1839,6 @@ public:
 
     auto connection_type = hearingDevice->connecting_actively ? BTM_BLE_DIRECT_CONNECTION
                                                               : BTM_BLE_BKG_CONNECT_ALLOW_LIST;
-
-    if (!com_android_bluetooth_flags_asha_retry_reconnect_when_in_set()) {
-      hearingDevice->switch_to_background_connection_after_failure =
-              connection_type == BTM_BLE_DIRECT_CONNECTION;
-    }
 
     // This is needed just for the first connection. After stack is restarted,
     // code that loads device will add them to acceptlist.

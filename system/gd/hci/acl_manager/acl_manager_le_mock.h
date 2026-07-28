@@ -78,6 +78,10 @@ public:
   MOCK_METHOD(void, SetSystemSuspendState, (bool suspended, std::promise<void> promise),
               (override));
   MOCK_METHOD(Address, HACK_GetLeAddress, (uint16_t connection_handle), (override));
+  MOCK_METHOD(void, LeSetDefaultSubrate,
+              (uint16_t subrate_min, uint16_t subrate_max, uint16_t max_latency, uint16_t cont_num,
+               uint16_t sup_tout),
+              (override));
 };
 
 }  // namespace testing

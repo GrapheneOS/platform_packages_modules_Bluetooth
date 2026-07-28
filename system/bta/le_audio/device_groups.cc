@@ -1573,6 +1573,69 @@ bool LeAudioDeviceGroup::IsReleasing(void) const {
   return (target_state_ == AseState::BTA_LE_AUDIO_ASE_STATE_IDLE) && in_transition_;
 }
 
+bool LeAudioDeviceGroup::IsFastEnablePossible(LeAudioContextType context_type) const {
+  /* Fast Enable is only possible if supported on device side and validated QoS settings are
+   * available (stored).
+   */
+  if (!IsFastEnableSupported()) {
+    return false;
+  }
+  if (os::GetSystemPropertyBool(kFastEnableUseDefaultQoSProp, false)) {
+    return true;
+  }
+
+  return HasValidatedQosConfig(context_type);
+}
+
+bool LeAudioDeviceGroup::IsFastEnableSupported(void) const {
+  if (!com_android_bluetooth_flags_leaudio_fast_enable_support()) {
+    return false;
+  }
+
+  if (leAudioDevices_.empty()) {
+    return false;
+  }
+
+  bool supported = false;
+  for (auto& weak : leAudioDevices_) {
+    auto dev = weak.lock();
+    if (!dev) {
+      continue;
+    }
+    if (!(dev->ascs_feature_flags_ & kAscsFastEnableSupported)) {
+      return false;
+    }
+    supported = true;
+  }
+
+  return supported;
+}
+
+bool LeAudioDeviceGroup::IsFastEnableWhileStreamingSupported(void) const {
+  if (!IsFastEnableSupported()) {
+    log::info("Fast enable is not supported for group_id: {}", group_id_);
+    return false;
+  }
+
+  if (leAudioDevices_.empty()) {
+    return false;
+  }
+
+  bool supported = false;
+  for (auto& weak : leAudioDevices_) {
+    auto dev = weak.lock();
+    if (!dev) {
+      continue;
+    }
+    if (!(dev->ascs_feature_flags_ & kAscsFastEnableWhileStreamingSupported)) {
+      return false;
+    }
+    supported = true;
+  }
+
+  return supported;
+}
+
 bool LeAudioDeviceGroup::IsGroupStreamReady(void) const {
   bool is_device_ready = false;
 
@@ -3079,7 +3142,9 @@ void LeAudioDeviceGroup::Dump(std::stringstream& stream, int active_group_id) co
          << ", " << (is_active ? "Active (" : "Inactive (")
          << (active_confirmed_ ? "confirmed)\n" : "not confirmed)\n")
          << "      Current state: " << GetState() << ",\ttarget state: " << GetTargetState()
-         << ",\tcig state: " << cig.GetState() << "\n"
+         << ",\tcig state: " << cig.GetState()
+         << "\tFastEnable support: " << IsFastEnableSupported()
+         << "\tFastEnableWhileStreaming support: " << IsFastEnableWhileStreamingSupported() << "\n"
          << "      Num of devices:\t" << Size() << " (" << NumOfConnected() << " connected)\n"
          << "      Num of sinks:\t" << stream_conf.stream_params.sink.num_of_devices << " ("
          << stream_conf.stream_params.sink.stream_config.stream_map.size() << " connected)\n"

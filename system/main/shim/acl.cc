@@ -912,6 +912,12 @@ struct shim::Acl::impl {
     }
   }
 
+  void LeSetDefaultSubrate(uint16_t subrate_min, uint16_t subrate_max, uint16_t max_latency,
+                           uint16_t cont_num, uint16_t sup_tout) {
+    GetAclManagerLe()->LeSetDefaultSubrate(subrate_min, subrate_max, max_latency, cont_num,
+                                           sup_tout);
+  }
+
   void SetConnectionEncryption(HciHandle handle, hci::Enable enable) {
     log::assert_that(IsClassicAcl(handle), "handle {} is not a classic connection", handle);
     handle_to_classic_connection_map_[handle]->SetConnectionEncryption(enable);
@@ -1486,6 +1492,12 @@ void shim::Acl::UpdateConnectionParameters(uint16_t handle, uint16_t conn_int_mi
 void shim::Acl::LeSubrateRequest(uint16_t hci_handle, uint16_t subrate_min, uint16_t subrate_max,
                                  uint16_t max_latency, uint16_t cont_num, uint16_t sup_tout) {
   handler_->CallOn(pimpl_.get(), &Acl::impl::LeSubrateRequest, hci_handle, subrate_min, subrate_max,
+                   max_latency, cont_num, sup_tout);
+}
+
+void shim::Acl::LeSetDefaultSubrate(uint16_t subrate_min, uint16_t subrate_max,
+                                    uint16_t max_latency, uint16_t cont_num, uint16_t sup_tout) {
+  handler_->CallOn(pimpl_.get(), &Acl::impl::LeSetDefaultSubrate, subrate_min, subrate_max,
                    max_latency, cont_num, sup_tout);
 }
 

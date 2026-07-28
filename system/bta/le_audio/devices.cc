@@ -332,6 +332,38 @@ bool LeAudioDevice::IsAudioSetConfigurationSupported(
   return true;
 }
 
+static void SetDefaultQosParameters(bluetooth::le_audio::types::ase* ase) {
+  log::info("");
+  if (ase->qos_config.retrans_nb != 0 && ase->qos_config.max_transport_latency != 0) {
+    return;
+  }
+
+  if (ase->qos_config.phy == 0) {
+    ase->qos_config.phy = 0x02;
+  }
+  ase->qos_config.presentation_delay = 40000;
+
+  switch (ase->target_latency) {
+    case types::kTargetLatencyLower:
+      log::info("Setting LOW LATENCY QoS");
+      ase->qos_config.retrans_nb = 2;
+      ase->qos_config.max_transport_latency = 10;
+      break;
+    case types::kTargetLatencyBalancedLatencyReliability:
+      log::info("Setting Balanced QoS");
+      ase->qos_config.retrans_nb = 4;
+      ase->qos_config.max_transport_latency = 20;
+      break;
+    case types::kTargetLatencyHigherReliability:
+    case types::kTargetLatencyUndefined:
+    default:
+      log::info("Setting HIGH Reliable QoS");
+      ase->qos_config.retrans_nb = 8;
+      ase->qos_config.max_transport_latency = 100;
+      break;
+  }
+}
+
 bool LeAudioDevice::ConfigureAses(const types::AudioSetConfiguration* audio_set_conf,
                                   uint8_t num_of_devices, uint8_t direction,
                                   LeAudioContextType context_type,
@@ -506,39 +538,73 @@ bool LeAudioDevice::ConfigureAses(const types::AudioSetConfiguration* audio_set_
                         utils::GetConfigurationSupportedPac(pacs, ase_cfg.codec)));
       }
 
-      ase->qos_config.sdu_interval = ase_cfg.qos.sduIntervalUs;
-      if (com_android_bluetooth_flags_leaudio_use_aidl_qos_and_phy_parameters()) {
-        ase->qos_config.phy = GetPreferredSinglePhy(ase_cfg.qos.phy_bitmask);
+      std::optional<types::AseQosConfiguration> qos = std::nullopt;
+      if (ase_cfg.validated_qos && ase_cfg.validated_qos->first == address_) {
+        qos = ase_cfg.validated_qos->second;
       } else {
-        // use the initial value of qos_config.phy
-        ase->qos_config.phy = 0;
+        qos = audio_set_conf->getValidatedQosConfig(address_, direction);
       }
-      uint16_t sdu_size = ase_cfg.qos.maxSdu;
+      if (qos) {
+        log::info("Assign validated QoS");
+        ase->qos_config = *qos;
+      } else {
+        log::info("Assign QoS from Audio HAL");
+        ase->qos_config.sdu_interval = ase_cfg.qos.sduIntervalUs;
+        if (com_android_bluetooth_flags_leaudio_use_aidl_qos_and_phy_parameters()) {
+          ase->qos_config.phy = GetPreferredSinglePhy(ase_cfg.qos.phy_bitmask);
+        } else {
+          // use the initial value of qos_config.phy
+          ase->qos_config.phy = 0;
+        }
+        ase->qos_config.retrans_nb = ase_cfg.qos.retransmission_number;
+        ase->qos_config.max_transport_latency = ase_cfg.qos.max_transport_latency;
+      }
+
+      uint16_t sdu_size = qos ? qos->max_sdu_size : ase_cfg.qos.maxSdu;
+      bool update_octets = false;
+
       if (active_sdu.has_value()) {
         uint16_t active_sdu_size = (ase->direction == types::kLeAudioDirectionSink)
                                            ? active_sdu->sink
                                            : active_sdu->source;
         if (active_sdu_size > 0) {
           sdu_size = active_sdu_size;
-          if (utils::IsCodecUsingLtvFormat(ase->codec_config.id)) {
-            ase->codec_config.params.Add(
-                bluetooth::le_audio::codec_spec_conf::kLeAudioLtvTypeOctetsPerCodecFrame, sdu_size);
-            log::info("Setting OctetsPerCodecFrame size to {}", sdu_size);
+          update_octets = true;
+          if (qos && sdu_size != qos->max_sdu_size) {
+            log::info("active_sdu_size differs from validated QoS max_sdu_size ({} != {})",
+                      sdu_size, qos->max_sdu_size);
+            // Validated QoS might not be applicable anymore if SDU size changed
+            // We just override the max_sdu_size for now.
           }
         }
+      } else if (qos && qos->max_sdu_size != ase_cfg.qos.maxSdu) {
+        // If active_sdu is NOT present, but validated QoS changed the max_sdu_size from default,
+        // it means it was changed previously. We must update OctetsPerCodecFrame to match.
+        update_octets = true;
+      }
+
+      if (update_octets && utils::IsCodecUsingLtvFormat(ase->codec_config.id)) {
+        ase->codec_config.params.Add(
+                bluetooth::le_audio::codec_spec_conf::kLeAudioLtvTypeOctetsPerCodecFrame, sdu_size);
+        log::info("Setting OctetsPerCodecFrame size to {}", sdu_size);
       }
       ase->qos_config.max_sdu_size = sdu_size;
-      ase->qos_config.retrans_nb = ase_cfg.qos.retransmission_number;
-      ase->qos_config.max_transport_latency = ase_cfg.qos.max_transport_latency;
+
+      if (!qos && os::GetSystemPropertyBool(kFastEnableUseDefaultQoSProp, false)) {
+        SetDefaultQosParameters(ase);
+      }
 
       SetMetadataToAse(ase, ase_cfg.metadata, metadata_context_types, ccid_lists);
     }
 
-    log::debug(
-            "device={}, activated ASE id={}, direction={}, max_sdu_size={}, "
-            "cis_id={}, target_latency={}, phy={}",
-            address_, ase->id, direction_str, ase->qos_config.max_sdu_size, ase->cis_id,
-            ase_cfg.qos.target_latency, ase->qos_config.phy);
+    log::info(
+            "QoS parameters: device={}, activated ASE id={}, direction={}, cis_id={}, "
+            "target_latency={}, phy={}, sdu_interval={}, max_sdu_size={}, "
+            "retrans_nb={}, max_transport_latency={}, ase_ptr={}",
+            address_, ase->id, direction_str, ase->cis_id, ase_cfg.qos.target_latency,
+            ase->qos_config.phy, ase->qos_config.sdu_interval, ase->qos_config.max_sdu_size,
+            ase->qos_config.retrans_nb, ase->qos_config.max_transport_latency,
+            std::format_ptr(ase));
 
     /* Try to use the already active ASE */
     ase = GetNextActiveAseWithSameDirection(ase);

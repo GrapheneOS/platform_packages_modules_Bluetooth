@@ -275,26 +275,6 @@ struct iso_impl {
   IsoClientHandle register_callbacks(IsoManagerCallbacks callbacks) {
     const std::lock_guard<std::mutex> lock(iso_client_mutex_);
 
-    if (!com_android_bluetooth_flags_btm_multi_client_support()) {
-      if (iso_clients_.find(kDefaultClientHandle) == iso_clients_.end()) {
-        iso_clients_.emplace(kDefaultClientHandle, IsoManagerCallbacks{});
-      }
-
-      if (callbacks.cig_callbacks) {
-        iso_clients_.at(kDefaultClientHandle).cig_callbacks = callbacks.cig_callbacks;
-      }
-
-      if (callbacks.big_callbacks) {
-        iso_clients_.at(kDefaultClientHandle).big_callbacks = callbacks.big_callbacks;
-      }
-
-      if (callbacks.iso_traffic_active_callback) {
-        iso_traffic_active_callbacks_list_.push_back(callbacks.iso_traffic_active_callback);
-      }
-
-      return kDefaultClientHandle;
-    }
-
     IsoClientHandle client_handle;
     if (!freed_iso_client_handles_.empty()) {
       client_handle = freed_iso_client_handles_.back();
@@ -314,9 +294,6 @@ struct iso_impl {
 
   void deregister_callbacks(IsoClientHandle client_handle) {
     const std::lock_guard<std::mutex> lock(iso_client_mutex_);
-    if (!com_android_bluetooth_flags_btm_multi_client_support()) {
-      return;
-    }
     if (iso_clients_.erase(client_handle)) {
       freed_iso_client_handles_.push_back(client_handle);
     }
@@ -324,42 +301,29 @@ struct iso_impl {
 
   void notify_iso_traffic_active(bool is_active) {
     std::vector<IsoClientHandle> safe_client_handles;
-    std::vector<std::function<void(bool)>> legacy_callbacks;
 
     {
       const std::lock_guard<std::mutex> lock(iso_client_mutex_);
 
-      if (com_android_bluetooth_flags_btm_multi_client_support()) {
-        safe_client_handles.reserve(iso_clients_.size());
-        for (const auto& [handle, _] : iso_clients_) {
-          safe_client_handles.push_back(handle);
-        }
-      } else {
-        for (const auto& callback : iso_traffic_active_callbacks_list_) {
-          legacy_callbacks.push_back(callback);
-        }
+      safe_client_handles.reserve(iso_clients_.size());
+      for (const auto& [handle, _] : iso_clients_) {
+        safe_client_handles.push_back(handle);
       }
     }
 
-    if (com_android_bluetooth_flags_btm_multi_client_support()) {
-      for (auto handle : safe_client_handles) {
-        std::function<void(bool)> callback_to_invoke = nullptr;
+    for (auto handle : safe_client_handles) {
+      std::function<void(bool)> callback_to_invoke = nullptr;
 
-        {
-          const std::lock_guard<std::mutex> lock(iso_client_mutex_);
-          auto it = iso_clients_.find(handle);
-          if (it != iso_clients_.end()) {
-            callback_to_invoke = it->second.iso_traffic_active_callback;
-          }
-        }
-
-        if (callback_to_invoke) {
-          callback_to_invoke(is_active);
+      {
+        const std::lock_guard<std::mutex> lock(iso_client_mutex_);
+        auto it = iso_clients_.find(handle);
+        if (it != iso_clients_.end()) {
+          callback_to_invoke = it->second.iso_traffic_active_callback;
         }
       }
-    } else {
-      for (const auto& callback : legacy_callbacks) {
-        callback(is_active);
+
+      if (callback_to_invoke) {
+        callback_to_invoke(is_active);
       }
     }
   }
@@ -2095,10 +2059,6 @@ struct iso_impl {
   }
 
   void big_create_sync(IsoClientHandle client_handle, struct big_create_sync_params sync_params) {
-    if (!com_android_bluetooth_flags_btm_broadcast_sink_support()) {
-      return;
-    }
-
     log::assert_that(!IsBigSinkKnown(sync_params.big_handle), "Invalid big - already exists: {}",
                      sync_params.big_handle);
 
@@ -2286,10 +2246,6 @@ struct iso_impl {
   }
 
   void big_terminate_sync(uint8_t big_handle) {
-    if (!com_android_bluetooth_flags_btm_broadcast_sink_support()) {
-      return;
-    }
-
     auto group_it = sink_big_handle_to_group_map_.find(big_handle);
     if (group_it != sink_big_handle_to_group_map_.end() &&
         group_it->second->stream_conn_handles.empty()) {
@@ -2566,8 +2522,6 @@ struct iso_impl {
   std::atomic_uint16_t iso_credits_;
   uint16_t iso_buffer_size_;
   uint32_t last_big_create_req_sdu_interval_;
-
-  std::list<std::function<void(bool)>> iso_traffic_active_callbacks_list_;
 
   // For generating unique client handles
   std::atomic<IsoClientHandle> next_iso_client_handle_ = kDefaultClientHandle;

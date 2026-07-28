@@ -33,6 +33,7 @@ import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STA
 import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_HELD;
 import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_INCOMING;
 import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_WAITING;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.VOLUME_TYPE_MIC;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -77,6 +78,7 @@ import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.btservice.RemoteDevices;
 import com.android.bluetooth.call_audio.sink.Call;
+import com.android.bluetooth.call_audio.sink.CallAudioServer;
 import com.android.bluetooth.call_audio.sink.ConferenceCall;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.hfp.HeadsetService;
@@ -112,6 +114,7 @@ public class HeadsetClientStateMachineTest {
     public final StaticMockitoRule mMockitoRule = new StaticMockitoRule(SystemProperties.class);
 
     @Mock private AdapterService mAdapterService;
+    @Mock private CallAudioServer mCallAudioServer;
     @Mock private PbapClientService mPbapClientService;
     @Mock private Resources mMockHfpResources;
     @Mock private HeadsetService mHeadsetService;
@@ -139,6 +142,7 @@ public class HeadsetClientStateMachineTest {
         doReturn(2).when(mAudioManager).getStreamVolume(anyInt());
         doReturn(10).when(mAudioManager).getStreamMaxVolume(anyInt());
         doReturn(1).when(mAudioManager).getStreamMinVolume(anyInt());
+        doReturn(false).when(mAudioManager).isMicrophoneMute();
         doReturn(AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
                 .when(mAudioManager)
                 .requestAudioFocus(any());
@@ -148,12 +152,9 @@ public class HeadsetClientStateMachineTest {
         doReturn(mPackageManager).when(mAdapterService).getPackageManager();
         doReturn(true).when(mHeadsetClientService).okToConnect(any());
 
-        setForceSetAudioPolicyProperty(null /* Unset, use provided default */);
+        setCallsListPollDuringCallProperty(null /* Unset, use provided default */);
 
-        doReturn(true).when(mMockHfpResources).getBoolean(eq(R.bool.hfp_clcc_poll_during_call));
-        doReturn(2000)
-                .when(mMockHfpResources)
-                .getInteger(eq(R.integer.hfp_clcc_poll_interval_during_call));
+        setForceSetAudioPolicyProperty(null /* Unset, use provided default */);
 
         doReturn(Optional.of(mPbapClientService)).when(mAdapterService).getPbapClientService();
 
@@ -412,7 +413,8 @@ public class HeadsetClientStateMachineTest {
                                     }
                                     BluetoothHeadsetClientCall call =
                                             intent.getParcelableExtra(
-                                                    BluetoothHeadsetClient.EXTRA_CALL);
+                                                    BluetoothHeadsetClient.EXTRA_CALL,
+                                                    BluetoothHeadsetClientCall.class);
                                     if (call == null) {
                                         return false;
                                     }
@@ -434,7 +436,8 @@ public class HeadsetClientStateMachineTest {
                                     }
                                     BluetoothHeadsetClientCall call =
                                             intent.getParcelableExtra(
-                                                    BluetoothHeadsetClient.EXTRA_CALL);
+                                                    BluetoothHeadsetClient.EXTRA_CALL,
+                                                    BluetoothHeadsetClientCall.class);
                                     if (call == null) {
                                         return false;
                                     }
@@ -497,6 +500,7 @@ public class HeadsetClientStateMachineTest {
         event.device = mDevice;
         event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
         mHeadsetClientStateMachine.onStackEvent(event); // SET_SPEAKER_VOLUME
+        mHeadsetClientStateMachine.onStackEvent(event); // SET_MIC_VOLUME
         mHeadsetClientStateMachine.onStackEvent(event); // GET_SUBSCRIBER_INFO
         mTestLooper.dispatchAll();
 
@@ -1715,6 +1719,7 @@ public class HeadsetClientStateMachineTest {
         mTestLooper.moveTimeForward(FIVE_MINUTES_MS);
         mTestLooper.dispatchAll();
 
+        verify(mNativeInterface).disconnect(mDevice);
         verifyStateChange(STATE_CONNECTING, STATE_DISCONNECTED);
 
         verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
@@ -1924,6 +1929,105 @@ public class HeadsetClientStateMachineTest {
 
         verify(mNativeInterface, never())
                 .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_BTRH_0, 0);
+    }
+
+    @Test
+    public void testQueryCurrentCalls_noCalls_noQueryCallsListScheduled() {
+        setUpServiceLevelConnection();
+
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CALL);
+        mHeadsetClientStateMachine.onStackEvent(event);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface).queryCurrentCalls(mDevice);
+
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, times(1)).queryCurrentCalls(mDevice);
+    }
+
+    @Test
+    public void testQueryCurrentCalls_withIncomingCall_queryCallsListScheduled() {
+        setCallsListPollDuringCallProperty(false);
+        setupClassUnderTest();
+        setUpServiceLevelConnection();
+
+        addCalls(createCall(0, CALL_STATE_INCOMING, "1", true, false));
+
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CALL);
+        mHeadsetClientStateMachine.onStackEvent(event);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, times(2)).queryCurrentCalls(mDevice);
+
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+
+        // One call to queryCurrentCalls happens after seeding the calls list with an incoming call.
+        // Another is _scheduled_ after processing the calls list. The EVENT_TYPE_CALL will happen
+        // before the scheduled call and replace it, calling it once and scheduling a new one.
+        // Forwaring time should result in exactly 3 queryCurrentCalls triggered
+        verify(mNativeInterface, times(3)).queryCurrentCalls(mDevice);
+    }
+
+    @Test
+    public void testQueryCurrentCalls_withOutgoingCall_queryCallsListScheduled() {
+        setCallsListPollDuringCallProperty(false);
+        setupClassUnderTest();
+        setUpServiceLevelConnection();
+
+        mHeadsetClientStateMachine.dial(/* phone number= */ "1");
+        mTestLooper.dispatchAll();
+        verify(mNativeInterface).dial(mDevice, "1");
+        verify(mNativeInterface, times(1)).queryCurrentCalls(mDevice);
+
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, times(2)).queryCurrentCalls(mDevice);
+    }
+
+    @Test
+    public void testQueryCurrentCalls_withActiveCallPollingNotAllowed_noQueryCallsListScheduled() {
+        setCallsListPollDuringCallProperty(false);
+        setupClassUnderTest();
+        setUpServiceLevelConnection();
+
+        addCalls(createCall(0, CALL_STATE_ACTIVE, "1", true, false));
+
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CALL);
+        mHeadsetClientStateMachine.onStackEvent(event);
+        mTestLooper.dispatchAll();
+
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+
+        // One call to queryCurrentCalls happens after seeding the calls list with an active call.
+        // Another is called when processing EVENT_TYPE_CALL. This test asserts we don't schedule
+        // another one. We don't want any _additional_ calls, i.e. times(2)
+        verify(mNativeInterface, times(2)).queryCurrentCalls(mDevice);
+    }
+
+    @Test
+    public void testQueryCurrentCalls_withActiveCallPollingAllowed_queryCallsListScheduled() {
+        setCallsListPollDuringCallProperty(true);
+        setupClassUnderTest();
+        setUpServiceLevelConnection();
+
+        addCalls(createCall(0, CALL_STATE_ACTIVE, "1", true, false));
+
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CALL);
+        mHeadsetClientStateMachine.onStackEvent(event);
+        mTestLooper.dispatchAll();
+
+        // One call to queryCurrentCalls happens after seeding the calls list with an active call.
+        // Another is _scheduled_ after processing the calls list. The EVENT_TYPE_CALL will happen
+        // before the scheduled call and replace it, calling it once and scheduling a new one.
+        // Forwaring time should result in exactly 3 queryCurrentCalls triggered
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+        verify(mNativeInterface, times(3)).queryCurrentCalls(mDevice);
     }
 
     @Test
@@ -2309,6 +2413,103 @@ public class HeadsetClientStateMachineTest {
         assertCallAndConferenceState(List.of(call1, call2), null);
     }
 
+    @Test
+    public void testOnCallsListUpdated_noMoreCalls_noQueryCallsListScheduled() {
+        setUpServiceLevelConnection();
+
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CALL);
+        mHeadsetClientStateMachine.onStackEvent(event);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface).queryCurrentCalls(mDevice);
+
+        event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
+        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
+        mHeadsetClientStateMachine.onStackEvent(event);
+        mTestLooper.dispatchAll();
+
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, times(1)).queryCurrentCalls(mDevice);
+    }
+
+    @Test
+    public void testOnCallsListUpdated_withIncomingCall_queryCallsListScheduled() {
+        setCallsListPollDuringCallProperty(false);
+        setupClassUnderTest();
+        setUpServiceLevelConnection();
+
+        addCalls(createCall(0, CALL_STATE_INCOMING, "1", true, false));
+
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+
+        // Adding an incoming call will trigger one queryCurrentCalls to get the list. Another one
+        // will be _scheduled_ because have an incoming call now (what we're testing). Moving time
+        // forward should then invoke the scheduled queryCurrentCalls, for a total of two calls.
+        verify(mNativeInterface, times(2)).queryCurrentCalls(mDevice);
+    }
+
+    @Test
+    public void testOnCallsListUpdated_withOutgoingCall_queryCallsListScheduled() {
+        setCallsListPollDuringCallProperty(false);
+        setupClassUnderTest();
+        setUpServiceLevelConnection();
+
+        mHeadsetClientStateMachine.dial(/* phone number= */ "1");
+        mTestLooper.dispatchAll();
+        verify(mNativeInterface).dial(mDevice, "1");
+        verify(mNativeInterface, times(1)).queryCurrentCalls(mDevice);
+
+        // Indicate empty list of calls, so outgoing call is still pending
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
+        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
+        mHeadsetClientStateMachine.onStackEvent(event);
+        mTestLooper.dispatchAll();
+
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+
+        // Dialing a call will trigger one queryCurrentCalls to get the list. Another one
+        // will be _scheduled_ because have an outgoing call now (what we're testing). Moving time
+        // forward should then invoke the scheduled queryCurrentCalls, for a total of two calls.
+        verify(mNativeInterface, times(2)).queryCurrentCalls(mDevice);
+    }
+
+    @Test
+    public void testOnCallsListUpdated_withActiveCallPollingNotAllowed_noQueryCallsListScheduled() {
+        setCallsListPollDuringCallProperty(false);
+        setupClassUnderTest();
+        setUpServiceLevelConnection();
+
+        addCalls(createCall(0, CALL_STATE_ACTIVE, "1", true, false));
+
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+
+        // Adding an active call will trigger one queryCurrentCalls to get the list. Since polling
+        // is disabled and we don't have an incoming or outgoing call, no new queryCurrentCalls
+        // should be scheduled. Moving forward time should not call queryCurrentCalls again.
+        verify(mNativeInterface, times(1)).queryCurrentCalls(mDevice);
+    }
+
+    @Test
+    public void testOnCallsListUpdated_withActiveCallPollingAllowed_queryCallsListScheduled() {
+        setCallsListPollDuringCallProperty(true);
+        setupClassUnderTest();
+        setUpServiceLevelConnection();
+
+        addCalls(createCall(0, CALL_STATE_ACTIVE, "1", true, false));
+
+        // Adding an active call will trigger one queryCurrentCalls to get the list. Since polling
+        // is enabled, we should schedule another update. Moving forward time should call
+        // queryCurrentCalls again once that scheduled update is processed, for total of two calls
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+        verify(mNativeInterface, times(2)).queryCurrentCalls(mDevice);
+    }
+
     // conference -> requestConference
 
     @Test
@@ -2576,6 +2777,107 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
+    public void testConnected_withMicrophoneMuted_atVgmZeroSent() {
+        doReturn(true).when(mAudioManager).isMicrophoneMute();
+        setUpServiceLevelConnection();
+
+        verify(mNativeInterface).setVolume(mDevice, VOLUME_TYPE_MIC, 0);
+    }
+
+    @Test
+    public void testConnected_withMicrophoneUnmuted_atVgmFifteenSent() {
+        doReturn(false).when(mAudioManager).isMicrophoneMute();
+        setUpServiceLevelConnection();
+
+        verify(mNativeInterface).setVolume(mDevice, VOLUME_TYPE_MIC, 15);
+    }
+
+    @Test
+    public void testMicrophoneMuteChanged_toMuted_atVgmZeroSent() {
+        doReturn(false).when(mAudioManager).isMicrophoneMute();
+        setUpServiceLevelConnection();
+
+        doReturn(true).when(mAudioManager).isMicrophoneMute();
+        mHeadsetClientStateMachine.onMicrophoneMuteChanged(true);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface).setVolume(mDevice, VOLUME_TYPE_MIC, 0);
+    }
+
+    @Test
+    public void testMicrophoneMuteChanged_toUnmuted_atVgmFifteenSent() {
+        doReturn(true).when(mAudioManager).isMicrophoneMute();
+        setUpServiceLevelConnection();
+
+        doReturn(false).when(mAudioManager).isMicrophoneMute();
+        mHeadsetClientStateMachine.onMicrophoneMuteChanged(false);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface).setVolume(mDevice, VOLUME_TYPE_MIC, 15);
+    }
+
+    @Test
+    public void testRemoteMicrophoneVolumeChanged_toZero_microphoneMutedAtVgmNotSent() {
+        doReturn(false).when(mAudioManager).isMicrophoneMute();
+        setUpServiceLevelConnection();
+
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_VOLUME_CHANGED);
+        event.device = mDevice;
+        event.valueInt = VOLUME_TYPE_MIC;
+        event.valueInt2 = 0;
+        mHeadsetClientStateMachine.onStackEvent(event);
+        mTestLooper.dispatchAll();
+
+        verify(mAudioManager).setMicrophoneMute(true);
+
+        doReturn(true).when(mAudioManager).isMicrophoneMute();
+        mHeadsetClientStateMachine.onMicrophoneMuteChanged(true);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, never()).setVolume(mDevice, VOLUME_TYPE_MIC, 0);
+    }
+
+    @Test
+    public void testRemoteMicrophoneVolumeChanged_toFifteen_microphoneUnmutedAtVgmNotSent() {
+        doReturn(true).when(mAudioManager).isMicrophoneMute();
+        setUpServiceLevelConnection();
+
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_VOLUME_CHANGED);
+        event.device = mDevice;
+        event.valueInt = VOLUME_TYPE_MIC;
+        event.valueInt2 = 15;
+        mHeadsetClientStateMachine.onStackEvent(event);
+        mTestLooper.dispatchAll();
+
+        verify(mAudioManager).setMicrophoneMute(false);
+
+        doReturn(false).when(mAudioManager).isMicrophoneMute();
+        mHeadsetClientStateMachine.onMicrophoneMuteChanged(false);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, never()).setVolume(mDevice, VOLUME_TYPE_MIC, 15);
+    }
+
+    @Test
+    public void
+            testRemoteMicrophoneVolumeChanged_toOneThroughFourteen_microphoneUnmutedAtVgmNotSent() {
+        doReturn(true).when(mAudioManager).isMicrophoneMute();
+        setUpServiceLevelConnection();
+
+        for (int i = 1; i <= 14; i++) {
+            StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_VOLUME_CHANGED);
+            event.device = mDevice;
+            event.valueInt = VOLUME_TYPE_MIC;
+            event.valueInt2 = i;
+            mHeadsetClientStateMachine.onStackEvent(event);
+            mTestLooper.dispatchAll();
+            verify(mAudioManager, times(i)).setMicrophoneMute(false);
+        }
+
+        verify(mNativeInterface, never()).setVolume(mDevice, VOLUME_TYPE_MIC, 15);
+    }
+
+    @Test
     public void testOnConnectionStateChanged_toDisconnectedWhileAudioIsConnected_audioCleanedUp() {
         initToAudioOnState(/* codec=cvsd */ HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
 
@@ -2657,6 +2959,34 @@ public class HeadsetClientStateMachineTest {
                 .isEqualTo(BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED);
         assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_CONNECTED);
         verify(mNativeInterface, never()).disconnect(any(BluetoothDevice.class));
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void testConnectedState_registersCallSource() {
+        setUpServiceLevelConnection();
+        verify(mCallAudioServer).registerCallSource(any());
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void testConnectedState_doesNotRegisterCallSource() {
+        setUpServiceLevelConnection();
+        verify(mCallAudioServer, never()).registerCallSource(any());
+    }
+
+    @Test
+    @EnableFlags({Flags.FLAG_CALL_AUDIO_SERVER})
+    public void testDisconnectingState_unregistersCallSource() {
+        initToDisconnectingState();
+        verify(mCallAudioServer).unregisterCallSource(any());
+    }
+
+    @Test
+    @DisableFlags({Flags.FLAG_CALL_AUDIO_SERVER})
+    public void testDisconnectingState_doesNotUnregistersCallSource() {
+        initToDisconnectingState();
+        verify(mCallAudioServer, never()).unregisterCallSource(any());
     }
 
     @Test
@@ -2861,6 +3191,7 @@ public class HeadsetClientStateMachineTest {
                         mDevice,
                         mAdapterService,
                         mHeadsetClientService,
+                        mCallAudioServer,
                         Optional.of(mHeadsetService),
                         mTestLooper.getLooper(),
                         mNativeInterface);
@@ -2930,6 +3261,21 @@ public class HeadsetClientStateMachineTest {
         mTestLooper.dispatchAll();
 
         verifyStateChange(STATE_CONNECTED, STATE_DISCONNECTING);
+    }
+
+    private static void setCallsListPollDuringCallProperty(Boolean value) {
+        String CALLS_LIST_POLL = "bluetooth.hfp.clcc_poll_during_call.enabled";
+        if (value == null) {
+            ExtendedMockito.doAnswer(
+                            inv -> {
+                                Object[] args = inv.getArguments();
+                                return (Boolean) args[1];
+                            })
+                    .when(() -> SystemProperties.getBoolean(eq(CALLS_LIST_POLL), anyBoolean()));
+        } else {
+            ExtendedMockito.doReturn(value)
+                    .when(() -> SystemProperties.getBoolean(eq(CALLS_LIST_POLL), anyBoolean()));
+        }
     }
 
     private static void setCallEstablishAllowedPolicyProperty(Boolean value) {

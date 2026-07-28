@@ -119,6 +119,9 @@ public:
 
   Address HACK_GetLeAddress(uint16_t connection_handle) override;
 
+  void LeSetDefaultSubrate(uint16_t subrate_min, uint16_t subrate_max, uint16_t max_latency,
+                           uint16_t cont_num, uint16_t sup_tout) override;
+
   // LeAclDataConsumer
   bool SendPacketUpward(uint16_t handle,
                         std::function<void(struct acl_manager::assembler* assembler)> cb) override {

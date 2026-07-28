@@ -44,6 +44,8 @@ import android.util.Log;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.call_audio.sink.BluetoothCallingConnectionService;
+import com.android.bluetooth.call_audio.sink.CallAudioServer;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.profile.ConnectableProfile;
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
@@ -65,6 +67,8 @@ public class HeadsetClientService extends ConnectableProfile {
 
     // Maximum number of devices we can try connecting to in one session
     private static final int MAX_STATE_MACHINES_POSSIBLE = 100;
+
+    private final CallAudioServer mCallAudioServer;
 
     // This is also used as a lock for shared data in {@link HeadsetClientService}
     @GuardedBy("mStateMachineMap")
@@ -88,6 +92,13 @@ public class HeadsetClientService extends ConnectableProfile {
     HeadsetClientService(
             AdapterService adapterService, HeadsetClientNativeInterface nativeInterface) {
         super(BluetoothProfile.HEADSET_CLIENT, adapterService);
+
+        if (Flags.callAudioServer()) {
+            mCallAudioServer = requireNonNull(adapterService.getCallAudioServer().orElse(null));
+        } else {
+            mCallAudioServer = null;
+        }
+
         mAudioManager = requireNonNull(obtainSystemService(AudioManager.class));
         mMaxAmVcVol = mAudioManager.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL);
         mMinAmVcVol = mAudioManager.getStreamMinVolume(AudioManager.STREAM_VOICE_CALL);
@@ -107,14 +118,16 @@ public class HeadsetClientService extends ConnectableProfile {
             mStateMachineMap.clear();
         }
 
-        IntentFilter filter = new IntentFilter(AudioManager.ACTION_VOLUME_CHANGED);
-        filter.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY);
+        IntentFilter filter = new IntentFilter();
+        filter.addAction(AudioManager.ACTION_VOLUME_CHANGED);
+        filter.addAction(AudioManager.ACTION_MICROPHONE_MUTE_CHANGED);
         filter.addAction(Intent.ACTION_BATTERY_CHANGED);
+        filter.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY);
         registerReceiver(mBroadcastReceiver, filter);
 
         // Start the BluetoothCallingConnectionService to create connection with telecom when HFP
         // connection is available on non-wearable device.
-        if (!Util.isWatch(getAdapterService())) {
+        if (!Flags.callAudioServer() && !Util.isWatch(getAdapterService())) {
             Intent startIntent = new Intent(this, BluetoothCallingConnectionService.class);
             startService(startIntent);
         }
@@ -139,7 +152,7 @@ public class HeadsetClientService extends ConnectableProfile {
 
         synchronized (HeadsetClientService.class) {
             // Stop the BluetoothCallingConnectionService for non-wearables devices.
-            if (!Util.isWatch(getAdapterService())) {
+            if (!Flags.callAudioServer() && !Util.isWatch(getAdapterService())) {
                 Intent stopIntent = new Intent(this, BluetoothCallingConnectionService.class);
                 getAdapterService().stopService(stopIntent);
             }
@@ -217,6 +230,15 @@ public class HeadsetClientService extends ConnectableProfile {
                                     if (sm != null) {
                                         sm.onVolumeChanged(streamValue);
                                     }
+                                }
+                            }
+                        }
+                    } else if (action.equals(AudioManager.ACTION_MICROPHONE_MUTE_CHANGED)) {
+                        boolean isMuted = mAudioManager.isMicrophoneMute();
+                        synchronized (mStateMachineMap) {
+                            for (HeadsetClientStateMachine sm : mStateMachineMap.values()) {
+                                if (sm != null) {
+                                    sm.onMicrophoneMuteChanged(isMuted);
                                 }
                             }
                         }
@@ -627,6 +649,7 @@ public class HeadsetClientService extends ConnectableProfile {
         return sm.dial(number);
     }
 
+    // TODO(Flags.callAudioServer): Remove this function
     public boolean conference(BluetoothDevice device, UUID uuid1, UUID uuid2) {
         if (device == null || uuid1 == null || uuid2 == null) {
             Log.w(
@@ -872,6 +895,7 @@ public class HeadsetClientService extends ConnectableProfile {
                             device,
                             getAdapterService(),
                             this,
+                            mCallAudioServer,
                             getAdapterService().getHeadsetService(),
                             mSmThread.getLooper(),
                             mNativeInterface);
@@ -917,8 +941,10 @@ public class HeadsetClientService extends ConnectableProfile {
                 }
             }
 
-            sb.append("\n");
-            BluetoothCallingConnectionService.dump(sb);
+            if (!Flags.callAudioServer()) {
+                sb.append("\n");
+                BluetoothCallingConnectionService.dump(sb);
+            }
         }
     }
 

@@ -28,6 +28,7 @@ import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
 import android.bluetooth.BluetoothDevice;
@@ -180,6 +181,26 @@ public class BluetoothCallingDeviceTest {
     public void testOnCreateIncomingConnection_unknownUuid_returnsNull() {
         initialize(Collections.emptyList(), Collections.emptyList());
         assertThat(mBluetoothCallingDevice.onCreateIncomingConnection(UUID.randomUUID())).isNull();
+    }
+
+    @Test
+    public void testOnCreateIncomingConnectionFailed_existingUuid_callRejected() {
+        DirectCall call = spy(createCall(0, Call.State.INCOMING, TEST_NUMBER, null));
+        initialize(List.of(call), Collections.emptyList());
+
+        mBluetoothCallingDevice.onCreateIncomingConnectionFailed(call.getUuid());
+
+        verify(call).reject();
+    }
+
+    @Test
+    public void testOnCreateIncomingConnectionFailed_unknownUuid_callNotRejected() {
+        DirectCall call = spy(createCall(0, Call.State.INCOMING, TEST_NUMBER, null));
+        initialize(List.of(call), Collections.emptyList());
+
+        mBluetoothCallingDevice.onCreateIncomingConnectionFailed(UUID.randomUUID());
+
+        verify(call, never()).reject();
     }
 
     // Outgoing
@@ -610,7 +631,8 @@ public class BluetoothCallingDeviceTest {
                                             ParcelUuid uuid =
                                                     a.getParcelable(
                                                             TelecomManager
-                                                                    .EXTRA_INCOMING_CALL_EXTRAS);
+                                                                    .EXTRA_INCOMING_CALL_EXTRAS,
+                                                            ParcelUuid.class);
                                             if (uuid == null) {
                                                 return false;
                                             }
@@ -629,7 +651,8 @@ public class BluetoothCallingDeviceTest {
                                             ParcelUuid uuid =
                                                     a.getParcelable(
                                                             TelecomManager
-                                                                    .EXTRA_OUTGOING_CALL_EXTRAS);
+                                                                    .EXTRA_OUTGOING_CALL_EXTRAS,
+                                                            ParcelUuid.class);
                                             if (uuid == null) {
                                                 return false;
                                             }

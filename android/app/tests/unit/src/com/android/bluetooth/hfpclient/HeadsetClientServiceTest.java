@@ -45,11 +45,15 @@ import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.media.AudioManager;
 import android.os.BatteryManager;
+import android.platform.test.annotations.DisableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
 
 import androidx.test.filters.MediumTest;
 
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.btservice.RemoteDevices;
+import com.android.bluetooth.call_audio.sink.CallAudioServer;
+import com.android.bluetooth.flags.Flags;
 import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
@@ -64,16 +68,19 @@ import org.mockito.Mockito;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /** Test cases for {@link HeadsetClientService}. */
 @MediumTest
 @RunWith(BluetoothTestRunner.class)
 public class HeadsetClientServiceTest {
+    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
     @Mock private Context mContext;
     @Mock private AdapterService mAdapterService;
+    @Mock private CallAudioServer mCallAudioServer;
     @Mock private HeadsetClientStateMachine mStateMachine;
     @Mock private HeadsetClientNativeInterface mNativeInterface;
     @Mock private RemoteDevices mRemoteDevices;
@@ -90,6 +97,7 @@ public class HeadsetClientServiceTest {
         mockGetSystemService(mAdapterService, AudioManager.class, mMockAudioManager);
         mockGetSystemService(mAdapterService, BatteryManager.class, mBatteryManager);
         doReturn(mRemoteDevices).when(mAdapterService).getRemoteDevices();
+        doReturn(Optional.of(mCallAudioServer)).when(mAdapterService).getCallAudioServer();
         doReturn(mPackageManager).when(mAdapterService).getPackageManager();
     }
 
@@ -172,6 +180,36 @@ public class HeadsetClientServiceTest {
     }
 
     @Test
+    public void testMicrophoneMuteStateChanged_toMuted_stateMachineNotified() {
+        startService();
+
+        // Put mock state machine
+        BluetoothDevice device = getTestDevice(3);
+        mService.getStateMachineMap().put(device, mStateMachine);
+
+        // Send microphone mute changed intent
+        sendMicrophoneMuteChangedIntent(true);
+
+        // Expect send microphone mute changed event to state machine
+        verify(mStateMachine).onMicrophoneMuteChanged(true);
+    }
+
+    @Test
+    public void testMicrophoneMuteStateChanged_toUnmuted_stateMachineNotified() {
+        startService();
+
+        // Put mock state machine
+        BluetoothDevice device = getTestDevice(3);
+        mService.getStateMachineMap().put(device, mStateMachine);
+
+        // Send microphone mute changed intent
+        sendMicrophoneMuteChangedIntent(false);
+
+        // Expect send microphone mute changed event to state machine
+        verify(mStateMachine).onMicrophoneMuteChanged(false);
+    }
+
+    @Test
     public void testOnMessageFromNative_stateMachineNotified() {
         startService();
 
@@ -214,7 +252,8 @@ public class HeadsetClientServiceTest {
     }
 
     @Test
-    public void testInitialize_notWatch_connectionServiceStarted() {
+    @DisableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void legacyTestInitialize_notWatch_connectionServiceStarted() {
         doReturn(false).when(mPackageManager).hasSystemFeature(FEATURE_WATCH);
 
         HeadsetClientService service = new HeadsetClientService(mAdapterService, mNativeInterface);
@@ -225,6 +264,7 @@ public class HeadsetClientServiceTest {
     }
 
     @Test
+    @DisableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
     public void testInitialize_isWatch_connectionServiceNotStarted() {
         doReturn(true).when(mPackageManager).hasSystemFeature(FEATURE_WATCH);
 
@@ -559,6 +599,12 @@ public class HeadsetClientServiceTest {
         Intent intent = new Intent(AudioManager.ACTION_VOLUME_CHANGED);
         intent.putExtra(AudioManager.EXTRA_VOLUME_STREAM_TYPE, streamType);
         intent.putExtra(AudioManager.EXTRA_VOLUME_STREAM_VALUE, volume);
+        mBroadcastReceiver.onReceive(mContext, intent);
+    }
+
+    private void sendMicrophoneMuteChangedIntent(boolean muted) {
+        doReturn(muted).when(mMockAudioManager).isMicrophoneMute();
+        Intent intent = new Intent(AudioManager.ACTION_MICROPHONE_MUTE_CHANGED);
         mBroadcastReceiver.onReceive(mContext, intent);
     }
 }

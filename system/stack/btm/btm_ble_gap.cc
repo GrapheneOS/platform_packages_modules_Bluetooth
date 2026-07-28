@@ -1854,6 +1854,20 @@ void btm_ble_init(void) {
   if (!android::sysprop::bluetooth::Ble::vnd_included()) {
     btm_ble_adv_filter_init();
   }
+  if (bluetooth::shim::GetController()->SupportsBleConnectionSubrating()) {
+    uint16_t subrate_min = static_cast<uint16_t>(
+            android::sysprop::bluetooth::Ble::default_subrate_min());
+    uint16_t subrate_max = static_cast<uint16_t>(
+            android::sysprop::bluetooth::Ble::default_subrate_max());
+    uint16_t max_latency = static_cast<uint16_t>(
+            android::sysprop::bluetooth::Ble::default_subrate_max_latency());
+    uint16_t cont_num = static_cast<uint16_t>(
+            android::sysprop::bluetooth::Ble::default_subrate_cont_num());
+    uint16_t sup_tout = static_cast<uint16_t>(
+            android::sysprop::bluetooth::Ble::default_subrate_sup_tout());
+    bluetooth::shim::ACL_LeSetDefaultSubrate(subrate_min, subrate_max, max_latency, cont_num,
+                                             sup_tout);
+  }
 }
 
 // Clean up btm ble control block
