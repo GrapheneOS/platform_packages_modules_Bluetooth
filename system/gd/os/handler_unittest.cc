@@ -194,9 +194,12 @@ TEST_F(HandlerTest, circular_blocking_deadlock_detection) {
   std::promise<bool> t2_call_status;
   auto t2_future = t2_call_status.get_future();
 
+  std::promise<void> t1_finished;
+  auto t1_finished_future = t1_finished.get_future();
+
   handler_->Post(common::BindOnce(
           [](Handler* h1, Handler* h2, std::promise<void>* t1_started,
-             std::promise<bool>* t2_call_status) {
+             std::promise<bool>* t2_call_status, std::promise<void>* t1_finished) {
             t1_started->set_value();
             auto success = h2->CallSynchronously(
                     [](Handler* h1_ptr, std::promise<bool>* t2_call_status_ptr) {
@@ -207,13 +210,17 @@ TEST_F(HandlerTest, circular_blocking_deadlock_detection) {
                     },
                     h1, t2_call_status);
             EXPECT_FALSE(success.has_value());
+            t1_finished->set_value();
           },
           common::Unretained(handler_), common::Unretained(handler2),
-          common::Unretained(&t1_started), common::Unretained(&t2_call_status)));
+          common::Unretained(&t1_started), common::Unretained(&t2_call_status),
+          common::Unretained(&t1_finished)));
 
   t1_future.wait();
   t2_future.wait();
   EXPECT_FALSE(t2_future.get());
+
+  t1_finished_future.wait();
 
   handler2->ClearAndWaitUntilStopped();
   delete handler2;
@@ -230,11 +237,14 @@ TEST_F(HandlerTest, call_synchronously_fallback_execution) {
   std::promise<void> t2_executed;
   auto t2_future = t2_executed.get_future();
 
+  std::promise<void> t1_finished;
+  auto t1_finished_future = t1_finished.get_future();
+
   int target_value = 0;
 
   handler_->Post(common::BindOnce(
           [](Handler* h1, Handler* h2, std::promise<void>* t1_started,
-             std::promise<void>* t2_executed, int* val) {
+             std::promise<void>* t2_executed, int* val, std::promise<void>* t1_finished) {
             t1_started->set_value();
 
             // This will fail because h1 is blocked (waiting for h2)
@@ -254,16 +264,19 @@ TEST_F(HandlerTest, call_synchronously_fallback_execution) {
                     },
                     h1, t2_executed, val);
             EXPECT_FALSE(val_closure.has_value());
+            t1_finished->set_value();
           },
           common::Unretained(handler_), common::Unretained(handler2),
           common::Unretained(&t1_started), common::Unretained(&t2_executed),
-          common::Unretained(&target_value)));
+          common::Unretained(&target_value), common::Unretained(&t1_finished)));
 
   t1_future.wait();
   t2_future.wait();
 
   // Validate that the closure was successfully executed on the fallback thread (h2)
   EXPECT_EQ(target_value, 42);
+
+  t1_finished_future.wait();
 
   handler2->ClearAndWaitUntilStopped();
   delete handler2;
