@@ -113,8 +113,23 @@ constructor(private val context: Context, looperIn: Looper? = null) {
 
             setInstance(null)
 
+            // Cancel pending posts and silently prevent any future posts
             scope.cancel()
-            thread?.quitSafely()
+
+            // Clean up devices
+            callAudioDevices.values.forEach {
+                it.cleanup()
+                Log.i(
+                    TAG,
+                    "cleanup(device=${it.device}): Removed device, this device was cleaned up",
+                )
+                BluetoothCallingConnectionService.onConnectionStateChanged(
+                    it.device,
+                    STATE_DISCONNECTED,
+                    STATE_CONNECTED,
+                )
+            }
+            callAudioDevices.clear()
 
             // Stop the ConnectionService if not a watch
             if (!context.isWatch()) {
@@ -122,8 +137,8 @@ constructor(private val context: Context, looperIn: Looper? = null) {
                 context.stopService(stopIntent)
             }
 
-            callAudioDevices.values.forEach { it.cleanup() }
-            callAudioDevices.clear()
+            // Finally, stop the thread _after_ the devices are cleaned up. They use this thread too
+            thread?.quitSafely()
         }
 
     // ---------------------------------------------------------------------------------------------
