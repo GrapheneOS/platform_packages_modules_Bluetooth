@@ -323,3 +323,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "use_single_bond_record"
+    namespace: "bluetooth"
+    description: "Use single bond record under pseudo address"
+    bug: "536045573"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
