@@ -10,3 +10,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "lazy_hal_version_manager"
+    namespace: "bluetooth"
+    description: "Use lazy initialization and blocking wait for HalVersionManager to prevent startup race condition."
+    bug: "539850300"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
