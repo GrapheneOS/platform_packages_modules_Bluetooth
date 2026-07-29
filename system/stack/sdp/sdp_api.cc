@@ -701,7 +701,8 @@ bool SDP_FindProfileVersionInRec(const tSDP_DISC_REC* p_rec, uint16_t profile_uu
              * size 2 bytes) */
             p_sattr = p_sattr->p_next_attr;
 
-            if ((SDP_DISC_ATTR_TYPE(p_sattr->attr_len_type) == UINT_DESC_TYPE) &&
+            if (p_sattr != nullptr &&
+                (SDP_DISC_ATTR_TYPE(p_sattr->attr_len_type) == UINT_DESC_TYPE) &&
                 (SDP_DISC_ATTR_LEN(p_sattr->attr_len_type) == 2)) {
               /* The high order 8 bits is the major number, low order is the
                * minor number (big endian) */
