@@ -2845,8 +2845,17 @@ public class HeadsetService extends ConnectableProfile {
                 Log.i(TAG, "Active device doesn't match current device, defer SCO start");
                 mPendingScoConnectionDevice = device;
             } else {
-                Log.i(TAG, "processAtBcc for device " + device);
-                mSystemInterface.requestBluetoothAudio(device);
+                Log.i(
+                        TAG,
+                        "processAtBcc for device "
+                                + device
+                                + ", virtualCallStarted="
+                                + mVirtualCallStarted
+                                + ", voiceRecognitionStarted="
+                                + mVoiceRecognitionStarted);
+                if (!mVirtualCallStarted && !mVoiceRecognitionStarted) {
+                    mSystemInterface.requestBluetoothAudio(device);
+                }
             }
         }
     }
