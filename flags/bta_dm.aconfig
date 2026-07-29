@@ -7,3 +7,10 @@ flag {
   description: "Modify bta_dm_disc to enable concurrent service discoveries & retries"
   bug: "517821180"
 }
+
+flag {
+  name: "force_preferred_role"
+  namespace: "bluetooth"
+  description: "Force preferred role for BR/EDR ACL links according to preferred role system property"
+  bug: "539740262"
+}
