@@ -976,12 +976,18 @@ void dump(int fd) {
     if (!entry.second.doing_bg_conn.empty()) {
       dprintf(fd, "\n\t\tapps doing background connect: ");
       for (const auto& id : entry.second.doing_bg_conn) {
-        dprintf(fd, "%s (%d): pathloss=%d, rssi=%d, ", get_client_name(id.first).c_str(), id.first,
-                static_cast<int>(id.second.pathloss), static_cast<int>(id.second.rssi));
+        if (id.second.IsFiltering()) {
+          dprintf(fd, "%s (%d): pathloss=%d, rssi=%d, ", get_client_name(id.first).c_str(),
+                  id.first, static_cast<int>(id.second.pathloss), static_cast<int>(id.second.rssi));
+        } else {
+          dprintf(fd, "%s (%d), ", get_client_name(id.first).c_str(), id.first);
+        }
       }
-      dprintf(fd, "\n\t\tactive thresholds: pathloss=%d, rssi=%d",
-              static_cast<int>(entry.second.active_proximity_thresholds.pathloss),
-              static_cast<int>(entry.second.active_proximity_thresholds.rssi));
+      if (entry.second.active_proximity_thresholds.IsFiltering()) {
+        dprintf(fd, "\n\t\tactive thresholds: pathloss=%d, rssi=%d",
+                static_cast<int>(entry.second.active_proximity_thresholds.pathloss),
+                static_cast<int>(entry.second.active_proximity_thresholds.rssi));
+      }
     }
   }
   dprintf(fd, "\n");
