@@ -60,3 +60,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "adm_le_active_device_change_forbid_connection_policies"
+    namespace: "bluetooth"
+    description: "Forbid classic audio and ASHA connection policies upon LE active device change"
+    bug: "540526772"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
