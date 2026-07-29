@@ -156,9 +156,10 @@ struct btm_client_interface_t btm_client_interface = {
                           return btm_client_interface_mock->BTM_SetSsrParams(
                                   bd_addr, max_lat, min_rmt_to, min_loc_to);
                         },
-                .BTM_SwitchRoleToCentral =
-                        [](const RawAddress& remote_bd_addr) {
-                          return btm_client_interface_mock->BTM_SwitchRoleToCentral(remote_bd_addr);
+                .BTM_SwitchRole =
+                        [](const RawAddress& remote_bd_addr, tHCI_ROLE new_role) {
+                          return btm_client_interface_mock->BTM_SwitchRole(
+                                  remote_bd_addr, new_role);
                         },
                 .BTM_block_role_switch_for =
                         [](const RawAddress& peer_addr) {

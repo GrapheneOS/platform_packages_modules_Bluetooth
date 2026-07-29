@@ -590,7 +590,7 @@ static void handle_role_change(const RawAddress& bd_addr, tHCI_ROLE new_role,
       // More than one connections and the AV connection is role switched to peripheral switch it
       // back to central and remove the switch policy
       const tBTM_STATUS status =
-              get_btm_client_interface().link_policy.BTM_SwitchRoleToCentral(bd_addr);
+              get_btm_client_interface().link_policy.BTM_SwitchRole(bd_addr, HCI_ROLE_CENTRAL);
       switch (status) {
         case tBTM_STATUS::BTM_SUCCESS:
           log::debug("Role policy already set to central peer:{}", bd_addr);
@@ -820,7 +820,7 @@ static void bta_dm_check_av() {
     if (p_link->is_active() && p_link->is_av_active()) {
       // make central and take away the role switch policy
       const tBTM_STATUS status =
-              get_btm_client_interface().link_policy.BTM_SwitchRoleToCentral(p_link->addr);
+              get_btm_client_interface().link_policy.BTM_SwitchRole(p_link->addr, HCI_ROLE_CENTRAL);
       switch (status) {
         case tBTM_STATUS::BTM_SUCCESS:
           log::debug("Role policy already set to central peer:{}", p_link->addr);
@@ -979,7 +979,7 @@ static void bta_dm_adjust_roles() {
     }
 
     const tBTM_STATUS status =
-            get_btm_client_interface().link_policy.BTM_SwitchRoleToCentral(link.addr);
+            get_btm_client_interface().link_policy.BTM_SwitchRole(link.addr, HCI_ROLE_CENTRAL);
     switch (status) {
       case tBTM_STATUS::BTM_SUCCESS:
         log::debug("Role policy already set to central peer:{}", link.addr);

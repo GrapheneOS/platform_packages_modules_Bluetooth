@@ -2818,8 +2818,8 @@ void btm_sec_encrypt_change(uint16_t handle, tHCI_STATUS status, uint8_t encr_en
         /* Role switch request might prevent remote central device from initiating CTKD */
         p_device->role_switch_pending = BtmDevice::RoleSwitchPending::kAfterCtkd;
       } else {
-        if (get_btm_client_interface().link_policy.BTM_SwitchRoleToCentral(
-                    p_device->RemoteAddress()) == tBTM_STATUS::BTM_CMD_STARTED) {
+        if (get_btm_client_interface().link_policy.BTM_SwitchRole(
+                    p_device->RemoteAddress(), HCI_ROLE_CENTRAL) == tBTM_STATUS::BTM_CMD_STARTED) {
           log::info("Trying to switch role to central peer: {}", p_device->RemoteAddress());
         } else {
           log::warn("Unable to switch role to central peer:{}", p_device->RemoteAddress());
