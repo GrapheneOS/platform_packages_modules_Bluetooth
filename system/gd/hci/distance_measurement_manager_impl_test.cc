@@ -965,71 +965,18 @@ TEST_F(DistanceMeasurementManagerTest, retry_fail_procedure_enable_command) {
   // First attempt fails (Controller reports COMMAND_DISALLOWED in CommandStatus)
   cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_PROCEDURE_ENABLE);
   cs_requester_.test_hci_layer_->IncomingEvent(LeCsProcedureEnableStatusBuilder::Create(
-          /*status=*/ErrorCode::COMMAND_DISALLOWED,
-          /*num_hci_command_packets=*/0xff));
+          /*status=*/ErrorCode::COMMAND_DISALLOWED, /*num_hci_command_packets=*/0xff));
   cs_requester_.sync_client_handler();
-
-  auto simulate_recreation_flow = [&]() {
-    // 1. Read Remote Caps
-    cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_READ_REMOTE_SUPPORTED_CAPABILITIES);
-    cs_requester_.test_hci_layer_->IncomingEvent(
-            LeCsReadRemoteSupportedCapabilitiesStatusBuilder::Create(
-                    /*status=*/ErrorCode::SUCCESS, /*num_hci_command_packets=*/0xff));
-    CsReadCapabilitiesCompleteEvent read_cs_complete_event;
-    cs_requester_.test_hci_layer_->IncomingLeMetaEvent(
-            CsModule::GetRemoteSupportedCapabilitiesCompleteEvent(params.connection_handle,
-                                                                  read_cs_complete_event));
-    cs_requester_.sync_client_handler();
-
-    // 2. Set Default Settings
-    cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_SET_DEFAULT_SETTINGS);
-    cs_requester_.test_hci_layer_->IncomingEvent(LeCsSetDefaultSettingsCompleteBuilder::Create(
-            /*num_hci_command_packets=*/static_cast<uint8_t>(0xEE), ErrorCode::SUCCESS,
-            params.connection_handle));
-    cs_requester_.sync_client_handler();
-
-    // 3. Create Config
-    cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_CREATE_CONFIG);
-    CsConfigCompleteEvent cs_config_complete_event;
-    cs_config_complete_event.main_mode_type = params.main_mode_type;
-    cs_config_complete_event.rtt_type = params.rtt_type;
-    cs_requester_.test_hci_layer_->IncomingEvent(LeCsCreateConfigStatusBuilder::Create(
-            /*status=*/ErrorCode::SUCCESS,
-            /*num_hci_command_packets=*/0xFF));
-    cs_requester_.test_hci_layer_->IncomingLeMetaEvent(
-            CsModule::GetConfigCompleteEvent(params.connection_handle, cs_config_complete_event));
-    cs_requester_.sync_client_handler();
-
-    // 4. Security Enable
-    cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_SECURITY_ENABLE);
-    cs_requester_.test_hci_layer_->IncomingEvent(LeCsSecurityEnableStatusBuilder::Create(
-            /*status=*/ErrorCode::SUCCESS,
-            /*num_hci_command_packets=*/0xFF));
-    cs_requester_.test_hci_layer_->IncomingLeMetaEvent(LeCsSecurityEnableCompleteBuilder::Create(
-            ErrorCode::SUCCESS, params.connection_handle));
-    cs_requester_.sync_client_handler();
-
-    // 5. Set Procedure Parameters
-    cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_SET_PROCEDURE_PARAMETERS);
-    cs_requester_.test_hci_layer_->IncomingEvent(LeCsSetProcedureParametersCompleteBuilder::Create(
-            /*num_hci_command_packets=*/static_cast<uint8_t>(0xEE), ErrorCode::SUCCESS,
-            params.connection_handle));
-    cs_requester_.sync_client_handler();
-
-    // 6. Procedure Enable (fails again with COMMAND_DISALLOWED in CommandStatus)
-    cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_PROCEDURE_ENABLE);
-    cs_requester_.test_hci_layer_->IncomingEvent(LeCsProcedureEnableStatusBuilder::Create(
-            /*status=*/ErrorCode::COMMAND_DISALLOWED,
-            /*num_hci_command_packets=*/0xff));
-    cs_requester_.sync_client_handler();
-  };
 
   for (int i = 0; i < kMaxRetryCounterForCsEnable; i++) {
     auto future = cs_requester_.fake_timer_advance(params.interval + 10);
     future.wait_for(kTimeout);
     cs_requester_.sync_client_handler();
 
-    simulate_recreation_flow();
+    cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_PROCEDURE_ENABLE);
+    cs_requester_.test_hci_layer_->IncomingEvent(LeCsProcedureEnableStatusBuilder::Create(
+            /*status=*/ErrorCode::COMMAND_DISALLOWED, /*num_hci_command_packets=*/0xff));
+    cs_requester_.sync_client_handler();
   }
   fake_timerfd_reset();
   cs_requester_.sync_client_handler();
