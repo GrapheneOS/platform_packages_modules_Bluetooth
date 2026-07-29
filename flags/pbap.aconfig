@@ -49,3 +49,13 @@ flag {
     }
 }
 
+flag {
+    name: "pbap_omit_unknown_number_from_tel"
+    namespace: "bluetooth"
+    description: "Omit text from TEL property for unknown or restricted numbers in PBAP vCards"
+    bug: "540752501"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
