@@ -24,6 +24,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyFloat;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
@@ -475,5 +476,14 @@ public class MediaControlProfileTest {
     @Test
     public void testDumpDoesNotCrash() {
         mMediaControlProfile.dump(new StringBuilder());
+    }
+
+    @Test
+    public void testOnDeviceAuthorizationRemoved() {
+        BluetoothDevice device = getTestDevice(0);
+
+        mMediaControlProfile.onDeviceAuthorizationRemoved(device);
+
+        verify(mGMcsService).onDeviceAuthorizationRemoved(eq(device));
     }
 }

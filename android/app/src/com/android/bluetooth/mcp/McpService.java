@@ -116,7 +116,9 @@ public class McpService extends ProfileService {
      */
     public void removeDeviceAuthorizationInfo(BluetoothDevice device) {
         Log.i(TAG, "removeDeviceAuthorizationInfo(): device: " + device);
-        mDeviceAuthorizations.remove(device);
+        if (mDeviceAuthorizations.remove(device) != null) {
+            mGmcs.onDeviceAuthorizationRemoved(device);
+        }
     }
 
     public void setDeviceAuthorized(BluetoothDevice device, boolean isAuthorized) {

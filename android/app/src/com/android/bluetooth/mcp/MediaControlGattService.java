@@ -64,6 +64,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * This implements Media Control Service object which is given back to the app who registers a new
@@ -142,7 +143,7 @@ public class MediaControlGattService implements MediaControlGattServiceInterface
                     | Request.SupportedOpcodes.PREVIOUS_TRACK;
 
     private final Handler mHandler = new Handler(Looper.getMainLooper());
-    private final Map<String, Map<UUID, Short>> mCccDescriptorValues = new HashMap<>();
+    private final Map<String, Map<UUID, Short>> mCccDescriptorValues = new ConcurrentHashMap<>();
     private final Map<Integer, BluetoothGattCharacteristic> mCharacteristics = new HashMap<>();
     private final Map<BluetoothDevice, List<GattOpContext>> mPendingGattOperations =
             new HashMap<>();
@@ -1379,7 +1380,7 @@ public class MediaControlGattService implements MediaControlGattServiceInterface
     void setCcc(BluetoothDevice device, UUID charUuid, int offset, byte[] value, boolean store) {
         Map<UUID, Short> characteristicCcc = mCccDescriptorValues.get(device.getAddress());
         if (characteristicCcc == null) {
-            characteristicCcc = new HashMap<>();
+            characteristicCcc = new ConcurrentHashMap<>();
             mCccDescriptorValues.put(device.getAddress(), characteristicCcc);
         }
 
@@ -1665,6 +1666,23 @@ public class MediaControlGattService implements MediaControlGattServiceInterface
             return mGattService.getUuid();
         }
         return new UUID(0, 0);
+    }
+
+    @Override
+    public void onDeviceAuthorizationRemoved(BluetoothDevice device) {
+        if (device == null) {
+            return;
+        }
+        mEventLogger.logi(TAG, "onDeviceAuthorizationRemoved: device= " + device);
+
+        // Remove device from CCC descriptor values
+        mCccDescriptorValues.remove(device.getAddress());
+
+        // Clear metadata notification subscriptions for this device unconditionally
+        mAdapterService.setMetadata(device, BluetoothDevice.METADATA_GMCS_CCCD, new byte[0]);
+
+        // Clear any pending operations for this device
+        ClearUnauthorizedGattOperations(device);
     }
 
     @Override

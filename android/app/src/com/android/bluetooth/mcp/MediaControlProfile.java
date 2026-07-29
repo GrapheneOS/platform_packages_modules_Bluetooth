@@ -871,6 +871,19 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
         }
     }
 
+    /**
+     * Callback to inform about device authorization removal.
+     *
+     * @param device The device whose authorization has been removed.
+     */
+    public void onDeviceAuthorizationRemoved(BluetoothDevice device) {
+        mEventLogger.logd(TAG, "onDeviceAuthorizationRemoved: device= " + device);
+        // Notify all service instances
+        for (MediaControlGattServiceInterface svc : mServiceMap.values()) {
+            svc.onDeviceAuthorizationRemoved(device);
+        }
+    }
+
     public void onDeviceAuthorizationSet(BluetoothDevice device) {
         // Notify all service instances in case of pending operations
         for (MediaControlGattServiceInterface svc : mServiceMap.values()) {

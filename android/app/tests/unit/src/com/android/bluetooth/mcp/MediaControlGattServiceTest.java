@@ -1626,4 +1626,33 @@ public class MediaControlGattServiceTest {
         // Verify that track title is updated to empty string
         assertThat(trackTitleChar.getStringValue(0)).isEmpty();
     }
+
+    @Test
+    public void testOnDeviceAuthorizationRemoved() {
+        BluetoothGattService service = initAllFeaturesGattService();
+        BluetoothGattCharacteristic characteristic =
+                service.getCharacteristic(MediaControlGattService.UUID_TRACK_POSITION);
+
+        prepareConnectedDevicesCccVal(
+                characteristic, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE.clone());
+
+        mMediaControlGattService.onDeviceAuthorizationRemoved(mCurrentDevice);
+
+        verify(mAdapterService)
+                .setMetadata(
+                        eq(mCurrentDevice),
+                        eq(BluetoothDevice.METADATA_GMCS_CCCD),
+                        eq(new byte[0]));
+    }
+
+    @Test
+    public void testOnDeviceAuthorizationRemoved_whenCccValuesNull() {
+        initAllFeaturesGattService();
+        BluetoothDevice device = getTestDevice(0);
+
+        mMediaControlGattService.onDeviceAuthorizationRemoved(device);
+
+        verify(mAdapterService)
+                .setMetadata(eq(device), eq(BluetoothDevice.METADATA_GMCS_CCCD), eq(new byte[0]));
+    }
 }

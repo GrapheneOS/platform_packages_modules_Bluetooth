@@ -46,6 +46,9 @@ public interface MediaControlGattServiceInterface {
 
     UUID getServiceUuid();
 
+    /** Callback to inform about device authorization removal. */
+    void onDeviceAuthorizationRemoved(BluetoothDevice device);
+
     void onDeviceAuthorizationSet(BluetoothDevice device);
 
     void destroy();
