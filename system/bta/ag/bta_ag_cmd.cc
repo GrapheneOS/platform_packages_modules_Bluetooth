@@ -1376,8 +1376,14 @@ void bta_ag_at_hfp_cback(tBTA_AG_SCB* p_scb, uint16_t cmd, uint8_t arg_type, cha
 
       if (bta_ag_is_sco_managed_by_audio()) {
         log::info("Received BCC, informing audio framework to open SCO");
-        event = BTA_AG_AT_BCC_EVT;
         bta_ag_send_ok(p_scb);
+        if (com_android_bluetooth_flags_hfp_codec_negotiation_collision_fix() &&
+            bta_ag_cb.sco.state == BTA_AG_SCO_CODEC_ST && bta_ag_cb.sco.p_curr_scb == p_scb) {
+          log::info("Already in CODEC_ST, resending codec negotiation command");
+          bta_ag_codec_negotiate(p_scb);
+        } else {
+          event = BTA_AG_AT_BCC_EVT;
+        }
         break;
       }
 
