@@ -83,7 +83,7 @@ protected:
     auto future = promise.get_future();
     handler_->Post(bluetooth::common::BindOnce(&std::promise<void>::set_value,
                                                bluetooth::common::Unretained(&promise)));
-    auto future_status = future.wait_for(std::chrono::seconds(1));
+    auto future_status = future.wait_for(1s);
     ASSERT_EQ(future_status, std::future_status::ready);
   }
 

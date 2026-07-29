@@ -1029,6 +1029,7 @@ public class BluetoothManagerService {
         mAirplaneModeController =
                 new AirplaneModeController(
                         mUserContext,
+                        mBluetoothComponent,
                         mState,
                         this::onAirplaneModeChanged,
                         this::sendToggleNotification,
@@ -1039,6 +1040,7 @@ public class BluetoothManagerService {
                     new AutoOn(
                             mLooper,
                             mUserContext,
+                            mBluetoothComponent,
                             mUser,
                             mState,
                             this::enableFromAutoOn,
@@ -1434,6 +1436,7 @@ public class BluetoothManagerService {
         mAirplaneModeController =
                 new AirplaneModeController(
                         mUserContext,
+                        mBluetoothComponent,
                         mState,
                         this::onAirplaneModeChanged,
                         this::sendToggleNotification,
@@ -1444,6 +1447,7 @@ public class BluetoothManagerService {
                     new AutoOn(
                             mLooper,
                             mUserContext,
+                            mBluetoothComponent,
                             mUser,
                             mState,
                             this::enableFromAutoOn,

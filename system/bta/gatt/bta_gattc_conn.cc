@@ -264,7 +264,7 @@ static void bta_gattc_conn_db_cache_init(tBTA_GATTC_CLCB* p_clcb) {
                               : gatt::Database();
   if (db.IsEmpty()) {
     /* start discovery. May short-circuit through a hash match, might also do the full discovery. */
-    bta_gattc_initiate_discover(p_clcb, true);
+    bta_gattc_initiate_discover_internal(p_clcb->p_srcb->server_bda, p_clcb->transport, true);
     return;
   }
   /* we have some cache */
@@ -278,7 +278,7 @@ static void bta_gattc_conn_db_cache_init(tBTA_GATTC_CLCB* p_clcb) {
     // Consider the case that if GATT Server is changed, but no service changed indication is
     // received, the database might be out of date. So if robust caching is known to be supported,
     // always check the db hash first, before relying on the stored database.
-    bta_gattc_initiate_discover(p_clcb, true);
+    bta_gattc_initiate_discover_internal(p_clcb->p_srcb->server_bda, p_clcb->transport, true);
     return;
   }
 

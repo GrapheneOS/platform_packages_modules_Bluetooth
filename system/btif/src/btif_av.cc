@@ -80,6 +80,7 @@
 #endif
 
 using namespace bluetooth;
+using namespace std::chrono_literals;
 
 /*****************************************************************************
  *  Constants & Macros
@@ -802,12 +803,12 @@ static BtifAvSink btif_av_sink;
   case tBTA_AV_EVT::RC_BROWSE_OPEN:  \
   case tBTA_AV_EVT::RC_CLOSE:        \
   case tBTA_AV_EVT::RC_BROWSE_CLOSE: \
-  case tBTA_AV_EVT::REMOTE_CMD:      \
+  case tBTA_AV_EVT::PASS_THRU_CMD:   \
   case tBTA_AV_EVT::VENDOR_CMD:      \
   case tBTA_AV_EVT::META_MSG:        \
   case tBTA_AV_EVT::RC_FEAT:         \
   case tBTA_AV_EVT::RC_PSM:          \
-  case tBTA_AV_EVT::REMOTE_RSP: {    \
+  case tBTA_AV_EVT::PASS_THRU_RSP: { \
     btif_rc_handler(e, d);           \
   } break;
 
@@ -1047,14 +1048,14 @@ void BtifAvEvent::DeepCopy(tBTA_AV_EVT event, const void* p_data, size_t data_le
         tAVRC_MSG* p_msg_src = av_src->meta_msg.p_msg;
         tAVRC_MSG* p_msg_dest = av_dest->meta_msg.p_msg;
 
-        if ((p_msg_src->hdr.opcode == AVRC_OP_VENDOR) &&
+        if ((p_msg_src->hdr.opcode == tAVRC_OP::VENDOR) &&
             (p_msg_src->vendor.p_vendor_data && p_msg_src->vendor.vendor_len)) {
           p_msg_dest->vendor.p_vendor_data =
                   reinterpret_cast<uint8_t*>(osi_calloc(p_msg_src->vendor.vendor_len));
           memcpy(p_msg_dest->vendor.p_vendor_data, p_msg_src->vendor.p_vendor_data,
                  p_msg_src->vendor.vendor_len);
         }
-        if ((p_msg_src->hdr.opcode == AVRC_OP_BROWSE) && p_msg_src->browse.p_browse_data &&
+        if ((p_msg_src->hdr.opcode == tAVRC_OP::BROWSE) && p_msg_src->browse.p_browse_data &&
             p_msg_src->browse.browse_len) {
           p_msg_dest->browse.p_browse_data =
                   reinterpret_cast<uint8_t*>(osi_calloc(p_msg_src->browse.browse_len));
@@ -1077,10 +1078,10 @@ void BtifAvEvent::DeepFree() {
       av->meta_msg.p_data = nullptr;
 
       if (av->meta_msg.p_msg) {
-        if (av->meta_msg.p_msg->hdr.opcode == AVRC_OP_VENDOR) {
+        if (av->meta_msg.p_msg->hdr.opcode == tAVRC_OP::VENDOR) {
           osi_free(av->meta_msg.p_msg->vendor.p_vendor_data);
         }
-        if (av->meta_msg.p_msg->hdr.opcode == AVRC_OP_BROWSE) {
+        if (av->meta_msg.p_msg->hdr.opcode == tAVRC_OP::BROWSE) {
           osi_free(av->meta_msg.p_msg->browse.p_browse_data);
         }
         osi_free(av->meta_msg.p_msg);
@@ -1968,12 +1969,12 @@ bool BtifAvStateMachine::StateIdle::ProcessEvent(tBTA_AV_EVT event, void* p_data
     } break;
 
     case tBTA_AV_EVT::RC_BROWSE_OPEN:
-    case tBTA_AV_EVT::REMOTE_CMD:
+    case tBTA_AV_EVT::PASS_THRU_CMD:
     case tBTA_AV_EVT::VENDOR_CMD:
     case tBTA_AV_EVT::META_MSG:
     case tBTA_AV_EVT::RC_FEAT:
     case tBTA_AV_EVT::RC_PSM:
-    case tBTA_AV_EVT::REMOTE_RSP:
+    case tBTA_AV_EVT::PASS_THRU_RSP:
       btif_rc_handler(event, reinterpret_cast<tBTA_AV*>(p_data));
       break;
 
@@ -2311,8 +2312,8 @@ bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_da
   log::info("state=Opened peer={} event={} flags={} active_peer={}", peer_.PeerAddress(), event,
             peer_.FlagsToString(), peer_.IsActivePeer());
 
-  if ((event == tBTA_AV_EVT::REMOTE_CMD) && peer_.CheckFlags(BtifAvPeer::kFlagRemoteSuspended) &&
-      (p_av->remote_cmd.rc_id == AVRC_ID_PLAY)) {
+  if ((event == tBTA_AV_EVT::PASS_THRU_CMD) && peer_.CheckFlags(BtifAvPeer::kFlagRemoteSuspended) &&
+      (p_av->pass_thru_cmd.rc_id == AVRC_ID_PLAY)) {
     log::debug("Peer {} : Resetting remote suspend flag on RC PLAY", peer_.PeerAddress());
     peer_.ClearFlags(BtifAvPeer::kFlagRemoteSuspended);
   }
@@ -3449,8 +3450,8 @@ static void btif_av_handle_bta_av_event(tAVDT_TSEP peer_sep, const BtifAvEvent& 
       peer_address = rc_browse_close.peer_addr;
       break;
     }
-    case tBTA_AV_EVT::REMOTE_CMD:
-    case tBTA_AV_EVT::REMOTE_RSP:
+    case tBTA_AV_EVT::PASS_THRU_CMD:
+    case tBTA_AV_EVT::PASS_THRU_RSP:
     case tBTA_AV_EVT::VENDOR_CMD:
     case tBTA_AV_EVT::VENDOR_RSP:
     case tBTA_AV_EVT::META_MSG: {
@@ -3905,7 +3906,7 @@ BtStatus btif_av_source_set_codec_config_preference(
 
   btif_av_source_dispatch_sm_event(peer_address, tBTA_AV_EVT::RECONFIGURE_REQ);
 
-  if (peer_ready_future.wait_for(std::chrono::seconds(10)) != std::future_status::ready) {
+  if (peer_ready_future.wait_for(10s) != std::future_status::ready) {
     log::error("BTIF AV Source fails to config codec");
     return BtifStatus(FAIL);
   }
@@ -3944,7 +3945,7 @@ BtStatus btif_av_source_set_optional_codecs_enabled(const RawAddress& peer_addre
     return status;
   }
 
-  if (peer_ready_future.wait_for(std::chrono::seconds(10)) != std::future_status::ready) {
+  if (peer_ready_future.wait_for(10s) != std::future_status::ready) {
     log::error("BTIF AV Source fails to set optional codecs");
     return BtifStatus(FAIL);
   }

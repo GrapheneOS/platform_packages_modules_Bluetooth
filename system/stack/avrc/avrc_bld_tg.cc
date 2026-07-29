@@ -732,13 +732,13 @@ static tAVRC_STS avrc_bld_group_navigation_rsp(uint16_t navi_id, BT_HDR* p_pkt) 
 static tAVRC_STS avrc_bld_rejected_rsp(tAVRC_RSP* p_rsp, BT_HDR* p_pkt) {
   uint8_t* p_start = (uint8_t*)(p_pkt + 1) + p_pkt->offset;
   uint8_t* p_data;
-  uint8_t opcode = p_rsp->opcode;
+  tAVRC_OP opcode = p_rsp->opcode;
 
-  log::verbose("status={}, pdu:x{:x}, opcode={:x}", p_rsp->status, p_rsp->pdu, opcode);
+  log::verbose("status={}, pdu:x{:x}, opcode={}", p_rsp->status, p_rsp->pdu, opcode);
 
-  if (opcode == AVRC_OP_BROWSE) {
+  if (opcode == tAVRC_OP::BROWSE) {
     p_data = p_start + 1;
-    if ((AVRC_PDU_INVALID == *p_start) || (avrc_opcode_from_pdu(*p_start) != AVRC_OP_BROWSE)) {
+    if ((AVRC_PDU_INVALID == *p_start) || (avrc_opcode_from_pdu(*p_start) != tAVRC_OP::BROWSE)) {
       /* if invalid or the given opcode is not recognized as a browsing command
        * opcode, */
       /* use general reject command */
@@ -747,7 +747,7 @@ static tAVRC_STS avrc_bld_rejected_rsp(tAVRC_RSP* p_rsp, BT_HDR* p_pkt) {
   } else {
     p_data = p_start + 2;
   }
-  log::verbose("pdu:x{:x}, Opcode:{:x}", *p_start, opcode);
+  log::verbose("pdu:x{:x}, Opcode:{}", *p_start, opcode);
   UINT16_TO_BE_STREAM(p_data, 1);
   UINT8_TO_BE_STREAM(p_data, p_rsp->status);
   p_pkt->len = p_data - p_start;
@@ -1280,9 +1280,9 @@ static tAVRC_STS avrc_bld_add_to_now_playing_rsp(tAVRC_RSP* p_rsp, BT_HDR* p_pkt
 static bool avrc_is_valid_opcode(tAVRC_OP opcode) {
   bool is_valid = false;
   switch (opcode) {
-    case AVRC_OP_BROWSE:
-    case AVRC_OP_PASS_THRU:
-    case AVRC_OP_VENDOR:
+    case tAVRC_OP::BROWSE:
+    case tAVRC_OP::PASS_THRU:
+    case tAVRC_OP::VENDOR:
       is_valid = true;
       break;
     default:
@@ -1314,18 +1314,19 @@ static BT_HDR* avrc_bld_init_rsp_buffer(tAVRC_RESPONSE* p_rsp) {
   }
 
   switch (opcode) {
-    case AVRC_OP_BROWSE:
+    case tAVRC_OP::BROWSE:
       chnl = AVCT_DATA_BROWSE;
       offset = AVCT_BROWSE_OFFSET;
       break;
 
-    case AVRC_OP_PASS_THRU:
+    case tAVRC_OP::PASS_THRU:
       offset = AVRC_MSG_PASS_THRU_OFFSET;
       break;
 
-    case AVRC_OP_VENDOR:
+    case tAVRC_OP::VENDOR:
       offset = AVRC_MSG_VENDOR_OFFSET;
       break;
+
     default:
       break;
   }
@@ -1335,25 +1336,26 @@ static BT_HDR* avrc_bld_init_rsp_buffer(tAVRC_RESPONSE* p_rsp) {
   uint8_t *p_data, *p_start;
 
   p_pkt->layer_specific = chnl;
-  p_pkt->event = opcode;
+  p_pkt->event = static_cast<uint16_t>(opcode);
   p_pkt->offset = offset;
   p_data = (uint8_t*)(p_pkt + 1) + p_pkt->offset;
   p_start = p_data;
 
   /* pass thru - group navigation - has a two byte op_id, so dont do it here */
-  if (opcode != AVRC_OP_PASS_THRU) {
+  if (opcode != tAVRC_OP::PASS_THRU) {
     *p_data++ = p_rsp->pdu;
   }
 
   switch (opcode) {
-    case AVRC_OP_VENDOR:
+    case tAVRC_OP::VENDOR:
       /* reserved 0, packet_type 0 */
       UINT8_TO_BE_STREAM(p_data, 0);
       [[fallthrough]];
-    case AVRC_OP_BROWSE:
+    case tAVRC_OP::BROWSE:
       /* add fixed length - 0 */
       UINT16_TO_BE_STREAM(p_data, 0);
       break;
+
     default:
       break;
   }

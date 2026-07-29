@@ -27,6 +27,8 @@
 
 #include "gtest/gtest.h"
 
+using namespace std::chrono_literals;
+
 namespace bluetooth {
 namespace os {
 namespace {
@@ -244,7 +246,7 @@ TEST_F(ReactorTest, unregister_from_different_thread_while_task_is_executing_wai
   ASSERT_EQ(write_result, 0);
   fake_reactable.started.get_future().wait();
   reactor_->Unregister(reactable);
-  ASSERT_FALSE(reactor_->WaitForUnregisteredReactable(std::chrono::milliseconds(1)));
+  ASSERT_FALSE(reactor_->WaitForUnregisteredReactable(1ms));
   fake_reactable.can_finish.set_value();
   fake_reactable.finished.get_future().wait();
 
@@ -265,7 +267,7 @@ TEST_F(ReactorTest, unregister_from_different_thread_while_task_is_executing_wai
   reactor_->Unregister(reactable);
   fake_reactable.can_finish.set_value();
   fake_reactable.finished.get_future().wait();
-  ASSERT_TRUE(reactor_->WaitForUnregisteredReactable(std::chrono::milliseconds(1)));
+  ASSERT_TRUE(reactor_->WaitForUnregisteredReactable(1ms));
 
   reactor_->Stop();
   reactor_thread.join();
@@ -283,7 +285,7 @@ TEST_F(ReactorTest, hot_unregister_from_different_thread) {
 
   auto write_result = eventfd_write(fake_reactable.fd_, FakeReactable::kSetPromise);
   EXPECT_EQ(write_result, 0);
-  future.wait_for(std::chrono::milliseconds(10));
+  future.wait_for(10ms);
   g_promise->set_value(2);
   EXPECT_EQ(future.get(), 2);
   reactor_->Stop();

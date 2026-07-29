@@ -519,7 +519,7 @@ void AVRC_SaveControllerVersion(const RawAddress& bdaddr, uint16_t new_version);
  *         AvctResult::kBadParam if p_msg is null.
  *         AvctResult::kBadHandle if handle is invalid.
  */
-AvctResult AVRC_PassCmd(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg);
+AvctResult AVRC_PassThruCmd(uint8_t handle, uint8_t label, tAVRC_MSG_PASS_THRU* p_msg);
 
 /**
  * Send a PASS THROUGH response to the peer device.
@@ -536,7 +536,7 @@ AvctResult AVRC_PassCmd(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg);
  *         AvctResult::kBadParam if p_msg is null.
  *         AvctResult::kBadHandle if handle is invalid.
  */
-AvctResult AVRC_PassRsp(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg);
+AvctResult AVRC_PassThruRsp(uint8_t handle, uint8_t label, tAVRC_MSG_PASS_THRU* p_msg);
 
 /**
  * Send a VENDOR DEPENDENT command to the peer device.

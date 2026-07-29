@@ -34,6 +34,8 @@
 #include "os/reactor.h"
 #include "os/thread.h"
 
+using namespace std::chrono_literals;
+
 namespace {
 constexpr int INVALID_FD = -1;
 
@@ -190,8 +192,7 @@ HciHalImpl::~HciHalImpl() {
     hci_incoming_thread_.GetReactor()->Unregister(reactable_);
     log::info("HAL is stopping, start waiting for last callback");
     // Wait up to 1 second for the last incoming packet callback to finish
-    hci_incoming_thread_.GetReactor()->WaitForUnregisteredReactable(
-            std::chrono::milliseconds(1000));
+    hci_incoming_thread_.GetReactor()->WaitForUnregisteredReactable(1000ms);
     log::info("HAL is stopping, finished waiting for last callback");
     log::assert_that(sock_fd_ != INVALID_FD, "assert failed: sock_fd_ != INVALID_FD");
   }

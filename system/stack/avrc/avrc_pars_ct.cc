@@ -814,11 +814,11 @@ tAVRC_STS AVRC_Ctrl_ParsResponse(tAVRC_MSG* p_msg, tAVRC_RESPONSE* p_result, uin
   tAVRC_STS status = AVRC_STS_INTERNAL_ERR;
   if (p_msg && p_result) {
     switch (p_msg->hdr.opcode) {
-      case AVRC_OP_VENDOR: /*  0x00    Vendor-dependent commands */
+      case tAVRC_OP::VENDOR: /*  0x00    Vendor-dependent commands */
         status = avrc_ctrl_pars_vendor_rsp(&p_msg->vendor, p_result, p_buf, buf_len);
         break;
 
-      case AVRC_OP_BROWSE: /* 0xff Browse commands */
+      case tAVRC_OP::BROWSE: /* 0xff Browse commands */
         status = avrc_pars_browse_rsp(&p_msg->browse, p_result);
         break;
 

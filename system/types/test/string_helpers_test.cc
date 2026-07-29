@@ -22,6 +22,8 @@
 #include <array>
 #include <memory>
 
+using namespace std::chrono_literals;
+
 namespace testing {
 
 using bluetooth::common::FromHexString;
@@ -235,7 +237,7 @@ TEST(StringsTest, string_format_time_with_ms_test) {
   std::chrono::time_point<std::chrono::system_clock> time_point2 =
           std::chrono::system_clock::from_time_t(from_time2);
 
-  time_point2 += std::chrono::milliseconds(1);
+  time_point2 += 1ms;
 
   ASSERT_THAT(StringFormatTimeWithMilliseconds(format, time_point1, gmtime),
               StrEq("2009-02-13 23:31:30.000"));

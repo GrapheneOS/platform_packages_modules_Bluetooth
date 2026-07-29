@@ -521,18 +521,19 @@ static BT_HDR* avrc_bld_init_cmd_buffer(tAVRC_COMMAND* p_cmd) {
 
   uint16_t offset = 0;
   switch (opcode) {
-    case AVRC_OP_BROWSE:
+    case tAVRC_OP::BROWSE:
       chnl = AVCT_DATA_BROWSE;
       offset = AVCT_BROWSE_OFFSET;
       break;
 
-    case AVRC_OP_PASS_THRU:
+    case tAVRC_OP::PASS_THRU:
       offset = AVRC_MSG_PASS_THRU_OFFSET;
       break;
 
-    case AVRC_OP_VENDOR:
+    case tAVRC_OP::VENDOR:
       offset = AVRC_MSG_VENDOR_OFFSET;
       break;
+
     default:
       break;
   }
@@ -542,24 +543,25 @@ static BT_HDR* avrc_bld_init_cmd_buffer(tAVRC_COMMAND* p_cmd) {
   uint8_t *p_data, *p_start;
 
   p_pkt->layer_specific = chnl;
-  p_pkt->event = opcode;
+  p_pkt->event = static_cast<uint16_t>(opcode);
   p_pkt->offset = offset;
   p_data = (uint8_t*)(p_pkt + 1) + p_pkt->offset;
   p_start = p_data;
 
   /* pass thru - group navigation - has a two byte op_id, so dont do it here */
-  if (opcode != AVRC_OP_PASS_THRU) {
+  if (opcode != tAVRC_OP::PASS_THRU) {
     *p_data++ = p_cmd->pdu;
   }
 
   switch (opcode) {
-    case AVRC_OP_VENDOR:
+    case tAVRC_OP::VENDOR:
       /* reserved 0, packet_type 0 */
       UINT8_TO_BE_STREAM(p_data, 0);
       /* continue to the next "case to add length */
       /* add fixed length - 0 */
       UINT16_TO_BE_STREAM(p_data, 0);
       break;
+
     default:
       break;
   }

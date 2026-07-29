@@ -162,7 +162,7 @@ protected:
 
     sync_client_handler();
 
-    client_handler_->Synchronize(std::chrono::milliseconds(20));
+    client_handler_->Synchronize(20ms);
 
     client_handler_->ClearAndWaitUntilStopped();
 
@@ -1627,7 +1627,7 @@ TEST_F(LeExtendedAdvertisingAPITest, trigger_advertiser_callbacks_if_started_whi
   test_hci_layer_->IncomingEvent(
           LeSetExtendedAdvertisingDataCompleteBuilder::Create(1, ErrorCode::SUCCESS));
 
-  EXPECT_EQ(status_future.wait_for(std::chrono::milliseconds(100)), std::future_status::timeout);
+  EXPECT_EQ(status_future.wait_for(100ms), std::future_status::timeout);
 
   test_le_address_manager_->client_->OnResume();
 

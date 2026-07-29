@@ -28,11 +28,13 @@
 
 #include "message_loop_thread.h"
 
+using namespace std::chrono_literals;
+
 namespace bluetooth {
 
 namespace common {
 
-constexpr std::chrono::microseconds kMinimumPeriod = std::chrono::microseconds(1);
+constexpr std::chrono::microseconds kMinimumPeriod = 1us;
 
 RepeatingTimer::~RepeatingTimer() {
   std::lock_guard<std::recursive_mutex> api_lock(api_mutex_);
@@ -118,7 +120,7 @@ void RepeatingTimer::CancelClosure(std::promise<void> promise) {
 #else
   task_ = base::NullCallback();
 #endif
-  period_ = std::chrono::microseconds(0);
+  period_ = 0us;
   expected_time_next_task_us_ = 0;
   promise.set_value();
 }

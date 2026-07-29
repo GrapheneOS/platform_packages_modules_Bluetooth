@@ -64,6 +64,8 @@
 #include "test/mock/mock_btif_storage.h"
 #include "test/mock/mock_main_shim_entry.h"
 
+using namespace std::chrono_literals;
+
 void gatt_set_debug_conn_state_cb(void (*)(const RawAddress&, bool, const tGATT_DISCONN_REASON)) {}
 
 namespace bluetooth::testing {
@@ -137,7 +139,7 @@ PacketView<kLittleEndian> BuilderToView(std::unique_ptr<BasePacketBuilder> build
 const RawAddress kRawAddress("11:22:33:44:55:66");
 const uint16_t kHciHandle = 123;
 
-auto timeout_time = std::chrono::seconds(3);
+auto timeout_time = 3s;
 
 std::map<std::string, std::function<void()>> callback_map_;
 #define TESTCB                                             \
@@ -667,7 +669,7 @@ TEST_F(BtifCoreWithControllerTest, debug_dump_unconfigured) {
             done_promise->set_value();
           },
           std::move(reading_promise)));
-  EXPECT_EQ(std::future_status::ready, reading_done.wait_for(std::chrono::seconds(1)));
+  EXPECT_EQ(std::future_status::ready, reading_done.wait_for(1s));
   close(write_fd);
   close(read_fd);
 }
@@ -722,7 +724,7 @@ protected:
                 RegisterVendorSpecificEventHandler(VseSubeventCode::BQR_EVENT, _))
             .WillOnce(SaveArg<1>(&this->vse_callback_));
     do_in_main_thread(BindOnce([]() { bluetooth::bqr::EnableBtQualityReport(get_main()); }));
-    ASSERT_EQ(std::future_status::ready, configuration_done.wait_for(std::chrono::seconds(1)));
+    ASSERT_EQ(std::future_status::ready, configuration_done.wait_for(1s));
   }
 
   void TearDown() override {
@@ -737,7 +739,7 @@ protected:
             .WillOnce(Invoke(set_promise))
             .RetiresOnSaturation();
     do_in_main_thread(BindOnce([]() { bluetooth::bqr::DisableBtQualityReport(); }));
-    ASSERT_EQ(std::future_status::ready, disable_future.wait_for(std::chrono::seconds(1)));
+    ASSERT_EQ(std::future_status::ready, disable_future.wait_for(1s));
 
     bluetooth::hci::testing::mock_hci_layer_.reset();
     BtifCoreWithControllerTest::TearDown();
@@ -760,7 +762,7 @@ TEST_F(BtifCoreWithVendorSupportTest, send_a2dp_audio_choppy) {
                   std::make_unique<RawBuilder>()))));
   EXPECT_TRUE(view.IsValid());
   vse_callback_(view);
-  ASSERT_EQ(std::future_status::ready, event_reported.wait_for(std::chrono::seconds(1)));
+  ASSERT_EQ(std::future_status::ready, event_reported.wait_for(1s));
 }
 
 TEST_F(BtifCoreWithVendorSupportTest, send_lmp_ll_trace) {
@@ -806,7 +808,7 @@ TEST_F(BtifCoreVseWithSocketTest, debug_dump_empty) {
             done_promise->set_value();
           },
           std::move(reading_promise)));
-  EXPECT_EQ(std::future_status::ready, reading_done.wait_for(std::chrono::seconds(1)));
+  EXPECT_EQ(std::future_status::ready, reading_done.wait_for(1s));
 }
 
 TEST_F(BtifCoreVseWithSocketTest, send_lmp_ll_msg) {
@@ -836,7 +838,7 @@ TEST_F(BtifCoreVseWithSocketTest, send_lmp_ll_msg) {
             done_promise->set_value();
           },
           std::move(reading_promise)));
-  EXPECT_EQ(std::future_status::ready, reading_done.wait_for(std::chrono::seconds(1)));
+  EXPECT_EQ(std::future_status::ready, reading_done.wait_for(1s));
 }
 
 TEST_F(BtifCoreVseWithSocketTest, debug_dump_a2dp_choppy_no_payload) {
@@ -869,7 +871,7 @@ TEST_F(BtifCoreVseWithSocketTest, debug_dump_a2dp_choppy_no_payload) {
             done_promise->set_value();
           },
           std::move(reading_promise)));
-  EXPECT_EQ(std::future_status::ready, reading_done.wait_for(std::chrono::seconds(1)));
+  EXPECT_EQ(std::future_status::ready, reading_done.wait_for(1s));
 }
 
 TEST_F(BtifCoreVseWithSocketTest, debug_dump_a2dp_choppy) {
@@ -902,7 +904,7 @@ TEST_F(BtifCoreVseWithSocketTest, debug_dump_a2dp_choppy) {
             done_promise->set_value();
           },
           std::move(reading_promise)));
-  EXPECT_EQ(std::future_status::ready, reading_done.wait_for(std::chrono::seconds(1)));
+  EXPECT_EQ(std::future_status::ready, reading_done.wait_for(1s));
 }
 
 class BtifCoreSocketTest : public BtifCoreWithControllerTest {

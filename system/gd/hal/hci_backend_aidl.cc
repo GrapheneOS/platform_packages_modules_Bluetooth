@@ -29,6 +29,8 @@
 #include "common/watchdog.h"
 #include "hal/hci_backend.h"
 
+using namespace std::chrono_literals;
+
 namespace {
 static constexpr char kBluetoothAidlHalInterfaceName[] = "android.hardware.bluetooth.IBluetoothHci";
 }
@@ -111,7 +113,7 @@ public:
               common::StopWatch::DumpStopWatchLog();
               common::Watchdog::Dump();
               // At shutdown, sometimes the HAL service gets killed before Bluetooth.
-              std::this_thread::sleep_for(std::chrono::seconds(1));
+              std::this_thread::sleep_for(1s);
               log::fatal("The Bluetooth HAL died.");
             }));
 

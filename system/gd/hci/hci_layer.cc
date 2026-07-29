@@ -63,6 +63,8 @@ using os::Alarm;
 using os::Handler;
 using std::unique_ptr;
 
+using namespace std::chrono_literals;
+
 static std::recursive_mutex life_cycle_guard;
 static bool life_cycle_stopped = true;
 
@@ -70,7 +72,7 @@ static bool life_cycle_stopped = true;
 // Signal to indicate the controller needs to be reset.
 const int SIG_RESET_CTRL = SIGUSR1;
 #endif
-static const std::chrono::milliseconds kIntervalMs = std::chrono::milliseconds(1000);
+static const std::chrono::milliseconds kIntervalMs = 1000ms;
 
 static std::chrono::milliseconds getHciTimeoutMs() {
   static auto sHciTimeoutMs = std::chrono::milliseconds(bluetooth::os::GetSystemPropertyUint32(

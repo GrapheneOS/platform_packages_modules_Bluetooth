@@ -25,10 +25,12 @@
 #include "main/shim/entry.h"
 #include "main/shim/stack.h"
 
+using namespace std::chrono_literals;
+
 namespace {
 
 constexpr char kModuleName[] = "shim::legacy::dumpsys";
-constexpr std::chrono::milliseconds kDumpsysTimeout = std::chrono::milliseconds(10000);  // 10s
+constexpr std::chrono::milliseconds kDumpsysTimeout = 10000ms;  // 10s
 static std::unordered_map<const void*, bluetooth::shim::DumpsysFunction> dumpsys_functions_;
 
 }  // namespace

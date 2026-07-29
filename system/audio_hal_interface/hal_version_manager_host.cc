@@ -38,20 +38,31 @@ const BluetoothAudioHalVersion BluetoothAudioHalVersion::VERSION_AIDL_V5 =
 const BluetoothAudioHalVersion BluetoothAudioHalVersion::VERSION_AIDL_V6 =
         BluetoothAudioHalVersion(BluetoothAudioHalTransport::AIDL, 6, 0);
 
-std::unique_ptr<HalVersionManager> HalVersionManager::instance_ptr = nullptr;
-
-BluetoothAudioHalVersion HalVersionManager::GetHalVersion() {
-  return BluetoothAudioHalVersion::VERSION_UNAVAILABLE;
+std::string toString(BluetoothAudioHalTransport transport) {
+  switch (transport) {
+    case BluetoothAudioHalTransport::UNKNOWN:
+      return "UNKNOWN";
+    case BluetoothAudioHalTransport::HIDL:
+      return "HIDL";
+    case BluetoothAudioHalTransport::AIDL:
+      return "AIDL";
+    default:
+      return std::to_string(static_cast<int32_t>(transport));
+  }
 }
+
+HalVersionManager& HalVersionManager::GetInstance() {
+  static HalVersionManager instance;
+  return instance;
+}
+
+BluetoothAudioHalVersion HalVersionManager::GetHalVersion() { return GetInstance().hal_version_; }
 
 BluetoothAudioHalTransport HalVersionManager::GetHalTransport() {
-  return BluetoothAudioHalTransport::UNKNOWN;
+  return GetInstance().hal_version_.getTransport();
 }
 
-HalVersionManager::HalVersionManager() {
-  hal_version_ = BluetoothAudioHalVersion::VERSION_UNAVAILABLE;
-  hal_transport_ = BluetoothAudioHalTransport::UNKNOWN;
-}
+HalVersionManager::HalVersionManager() {}
 
 }  // namespace audio
 }  // namespace bluetooth

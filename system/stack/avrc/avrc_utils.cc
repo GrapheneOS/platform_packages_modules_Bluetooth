@@ -172,14 +172,14 @@ bool AVRC_IsValidPlayerAttr(uint8_t attr) {
  *                  Otherwise, the error code defined by AVRCP 1.4
  *
  ******************************************************************************/
-tAVRC_STS avrc_pars_pass_thru(tAVRC_MSG_PASS* p_msg, uint16_t* p_vendor_unique_id) {
+tAVRC_STS avrc_pars_pass_thru(tAVRC_MSG_PASS_THRU* p_msg, uint16_t* p_vendor_unique_id) {
   uint8_t* p_data;
   uint32_t co_id;
   uint16_t id;
   tAVRC_STS status = AVRC_STS_BAD_CMD;
 
-  if (p_msg->op_id == AVRC_ID_VENDOR && p_msg->pass_len == AVRC_PASS_THRU_GROUP_LEN) {
-    p_data = p_msg->p_pass_data;
+  if (p_msg->op_id == AVRC_ID_VENDOR && p_msg->len == AVRC_PASS_THRU_GROUP_LEN) {
+    p_data = p_msg->p_data;
     AVRC_BE_STREAM_TO_CO_ID(co_id, p_data);
     if (co_id == AVRC_CO_METADATA) {
       BE_STREAM_TO_UINT16(id, p_data);
@@ -192,17 +192,14 @@ tAVRC_STS avrc_pars_pass_thru(tAVRC_MSG_PASS* p_msg, uint16_t* p_vendor_unique_i
   return status;
 }
 
-/*******************************************************************************
+/**
+ * Determines the AVRCP opcode associated with a given PDU.
  *
- * Function         avrc_opcode_from_pdu
- *
- * Description      This function returns the opcode of the given pdu
- *
- * Returns          AVRC_OP_VENDOR, AVRC_OP_PASS_THRU or AVRC_OP_BROWSE
- *
- ******************************************************************************/
+ * @param pdu The PDU ID to map to an opcode.
+ * @return The corresponding tAVRC_OP (VENDOR, PASS_THRU, or BROWSE).
+ */
 tAVRC_OP avrc_opcode_from_pdu(uint8_t pdu) {
-  tAVRC_OP opcode = AVRC_OP_VENDOR;
+  tAVRC_OP opcode = tAVRC_OP::VENDOR;
 
   switch (pdu) {
     case AVRC_PDU_SET_BROWSED_PLAYER:
@@ -212,16 +209,16 @@ tAVRC_OP avrc_opcode_from_pdu(uint8_t pdu) {
     case AVRC_PDU_SEARCH:
     case AVRC_PDU_GENERAL_REJECT:
     case AVRC_PDU_GET_TOTAL_NUM_OF_ITEMS:
-      opcode = AVRC_OP_BROWSE;
+      opcode = tAVRC_OP::BROWSE;
       break;
 
     case AVRC_PDU_NEXT_GROUP:
-    case AVRC_PDU_PREV_GROUP: /* pass thru */
-      opcode = AVRC_OP_PASS_THRU;
+    case AVRC_PDU_PREV_GROUP:
+      opcode = tAVRC_OP::PASS_THRU;
       break;
 
-    default: /* vendor */
-      opcode = AVRC_OP_VENDOR;
+    default:
+      opcode = tAVRC_OP::VENDOR;
       break;
   }
 

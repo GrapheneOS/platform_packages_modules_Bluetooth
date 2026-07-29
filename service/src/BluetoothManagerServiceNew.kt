@@ -78,6 +78,7 @@ class BluetoothManagerServiceNew(
         airplaneController =
             AirplaneModeController(
                 context,
+                bluetoothComponent,
                 state,
                 this::onAirplaneModeChanged,
                 this::sendToggleNotification,
@@ -89,6 +90,7 @@ class BluetoothManagerServiceNew(
                 AutoOn(
                     looper,
                     context,
+                    bluetoothComponent,
                     userHandle,
                     state,
                     this::enableFromAutoOn,

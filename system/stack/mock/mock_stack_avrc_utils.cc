@@ -55,7 +55,7 @@ namespace stack_avrc_utils {
 bool AVRC_IsValidAvcType::return_value = false;
 bool AVRC_IsValidPlayerAttr::return_value = false;
 bool avrc_is_valid_player_attrib_value::return_value = false;
-tAVRC_OP avrc_opcode_from_pdu::return_value = AVRC_OP_VENDOR;
+tAVRC_OP avrc_opcode_from_pdu::return_value = tAVRC_OP::VENDOR;
 tAVRC_STS avrc_pars_pass_thru::return_value = AVRC_STS_BAD_CMD;
 
 }  // namespace stack_avrc_utils
@@ -79,7 +79,7 @@ tAVRC_OP avrc_opcode_from_pdu(uint8_t pdu) {
   inc_func_call_count(__func__);
   return test::mock::stack_avrc_utils::avrc_opcode_from_pdu(pdu);
 }
-tAVRC_STS avrc_pars_pass_thru(tAVRC_MSG_PASS* p_msg, uint16_t* p_vendor_unique_id) {
+tAVRC_STS avrc_pars_pass_thru(tAVRC_MSG_PASS_THRU* p_msg, uint16_t* p_vendor_unique_id) {
   inc_func_call_count(__func__);
   return test::mock::stack_avrc_utils::avrc_pars_pass_thru(p_msg, p_vendor_unique_id);
 }

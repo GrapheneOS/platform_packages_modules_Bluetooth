@@ -52,6 +52,7 @@ using base::BindOnce;
 using bluetooth::Uuid;
 using std::vector;
 using namespace bluetooth;
+using namespace std::chrono_literals;
 
 namespace {
 tBT_TRANSPORT to_bt_transport(int val) {
@@ -494,7 +495,7 @@ static BtStatus btif_gatts_offload_characteristics(int conn_id, btgatt_db_elemen
     return status;
   }
   log::info("Waiting for request status");
-  auto request_status = future.wait_for(std::chrono::seconds(5));
+  auto request_status = future.wait_for(5s);
 
   if (request_status != std::future_status::ready) {
     log::error("Offload request is not ready");

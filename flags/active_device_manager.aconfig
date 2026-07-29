@@ -50,3 +50,13 @@ flag {
          purpose: PURPOSE_BUGFIX
      }
 }
+
+flag {
+    name: "adm_fix_le_active_device_fallback"
+    namespace: "bluetooth"
+    description: "Attempt active device fallback only if the LE active device has changed"
+    bug: "538710664"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}

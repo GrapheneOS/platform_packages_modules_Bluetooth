@@ -304,7 +304,7 @@ void bta_gattc_disc_cmpl_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, tGAT
     if (status == GATT_DATABASE_OUT_OF_SYNC) {
       if (p_srvc_cb->srvc_disc_count < BTA_GATTC_DISCOVER_RETRY_COUNT) {
         p_srvc_cb->srvc_disc_count++;
-        p_srvc_cb->auto_update = BTA_GATTC_DISC_WAITING;
+        p_srvc_cb->restart_service_discovery_on_finish = true;
       } else {
         log::error("retry limit exceeds for db out of sync, conn_id={}", conn_id);
       }
@@ -535,9 +535,26 @@ static void bta_gattc_set_discover_st(tBTA_GATTC_SERV* p_srcb) {
   }
 }
 
-/** Process service change in discovery state, mark up the auto update flag */
-void bta_gattc_restart_discover(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA /* data */) {
-  p_clcb->p_srcb->auto_update = BTA_GATTC_DISC_WAITING;
+void bta_gattc_service_discovery_initiate_or_queue_restart(const RawAddress& bda,
+                                                           tBT_TRANSPORT transport) {
+  tCONN_ID central_conn_id = 0;
+  if (!GATT_GetConnIdIfConnected(central_client_app_id, bda, &central_conn_id, transport)) {
+    log::error("service_discovery({}): no connection", bda);
+    return;
+  }
+
+  tBTA_GATTC_SERV* p_srcb = bta_gattc_find_srvr_cache(bda);
+  if (!p_srcb) {
+    log::error("unknown device, can not start discovery");
+    return;
+  }
+
+  if (p_srcb->discovery_in_progress) {
+    p_srcb->restart_service_discovery_on_finish = true;
+    return;
+  }
+
+  bta_gattc_initiate_discover_internal(bda, transport, false);
 }
 
 static void bta_gattc_start_discover_internal(tBTA_GATTC_SERV* p_srcb) {
@@ -552,11 +569,6 @@ static void bta_gattc_start_discover_internal(tBTA_GATTC_SERV* p_srcb) {
     log::error("discovery on server failed");
     bta_gattc_reset_discover_st(p_srcb, status);
   }
-}
-
-void bta_gattc_initiate_discover(tBTA_GATTC_CLCB* p_clcb, bool force_discover) {
-  bta_gattc_initiate_discover_internal(p_clcb->p_srcb->server_bda, p_clcb->transport,
-                                       force_discover);
 }
 
 void bta_gattc_initiate_discover_internal(const RawAddress& bda, tBT_TRANSPORT transport,
@@ -579,7 +591,7 @@ void bta_gattc_initiate_discover_internal(const RawAddress& bda, tBT_TRANSPORT t
   if (!force_discover && p_srcb->discovery_in_progress) {
     return;
   }
-  p_srcb->auto_update = BTA_GATTC_NO_SCHEDULE;
+  p_srcb->restart_service_discovery_on_finish = false;
 
   // Set all srcb related clcb into discovery ST
   bta_gattc_set_discover_st(p_srcb);
@@ -606,11 +618,6 @@ void bta_gattc_initiate_discover_internal(const RawAddress& bda, tBT_TRANSPORT t
   }
 
   bta_gattc_continue_with_version_and_cache_known(p_srcb, cache_support, is_svc_chg);
-}
-
-/** Start a discovery on server */
-void bta_gattc_start_discover(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA /* data */) {
-  bta_gattc_initiate_discover(p_clcb, false);
 }
 
 void bta_gattc_continue_discovery_if_needed(const RawAddress& bda, uint16_t /* acl_handle */) {
@@ -678,7 +685,7 @@ void bta_gattc_reset_discover_st(tBTA_GATTC_SERV* p_srcb, tGATT_STATUS status) {
 
   p_srcb->pending_discovery.Clear();
 
-  if (p_srcb->auto_update == BTA_GATTC_DISC_WAITING) {
+  if (p_srcb->restart_service_discovery_on_finish) {
     // Start discovery again
     bta_gattc_initiate_discover_internal(p_srcb->server_bda, p_srcb->discovery_transport, false);
     return;

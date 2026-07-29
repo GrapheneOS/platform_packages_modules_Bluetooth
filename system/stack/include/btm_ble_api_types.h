@@ -500,9 +500,9 @@ struct ProximityThresholds {
     return pathloss == other.pathloss && rssi == other.rssi;
   }
   bool operator!=(const ProximityThresholds& other) const { return !(*this == other); }
-  bool IsNoFiltering() const {
-    return pathloss == BTM_BLE_PATH_LOSS_THRESHOLD_NO_FILTERING &&
-           rssi == BTM_BLE_RSSI_THRESHOLD_NO_FILTERING;
+  bool IsFiltering() const {
+    return pathloss != BTM_BLE_PATH_LOSS_THRESHOLD_NO_FILTERING ||
+           rssi != BTM_BLE_RSSI_THRESHOLD_NO_FILTERING;
   }
 };
 

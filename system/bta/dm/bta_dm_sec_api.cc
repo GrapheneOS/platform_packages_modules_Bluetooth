@@ -37,6 +37,8 @@
 #include "stack/include/btm_status.h"
 #include "stack/include/main_thread.h"
 
+using namespace std::chrono_literals;
+
 using namespace bluetooth;
 
 /** This function initiates a bonding procedure with a peer device */
@@ -173,7 +175,7 @@ void BTA_DmAddBleDevice(const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type,
             promise.set_value();
           },
           bd_addr, addr_type, dev_type, std::move(promise)));
-  if (future.wait_for(std::chrono::milliseconds(100)) == std::future_status::timeout) {
+  if (future.wait_for(100ms) == std::future_status::timeout) {
     log::warn("Timed out waiting to add {}", bd_addr);
   }
 }

@@ -267,7 +267,7 @@ protected:
   void TearDown() override {
     sync_client_handler();
     if (le_scanning_manager != nullptr) {
-      client_handler_->Synchronize(std::chrono::milliseconds(20));
+      client_handler_->Synchronize(20ms);
     }
     test_le_address_manager_.reset();
     test_controller_.reset();
@@ -288,7 +288,7 @@ protected:
   }
 
   void sync_client_handler() {
-    log::assert_that(thread_->GetReactor()->WaitForIdle(std::chrono::seconds(2)),
+    log::assert_that(thread_->GetReactor()->WaitForIdle(2s),
                      "assert failed: thread_->GetReactor()->WaitForIdle(std::chrono::seconds(2))");
   }
 
@@ -2578,11 +2578,6 @@ TEST_F(LeScanningManagerTest, batch_scan_disable_during_pause_test) {
 
   // 3. Explicitly disable batch scan during the pause state.
   le_scanning_manager->BatchScanDisable();
-  sync_client_handler();
-
-  // 4. Trigger OnResume. Since batch scan was explicitly disabled during pause,
-  // verify that OnResume() unregisters the client from LeAddressManager at the end.
-  test_le_address_manager_->client_->OnResume();
   sync_client_handler();
   ASSERT_EQ(test_le_address_manager_->test_client_state_,
             TestLeAddressManager::TestClientState::UNREGISTERED);

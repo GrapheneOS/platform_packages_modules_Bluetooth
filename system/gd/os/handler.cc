@@ -26,6 +26,9 @@
 #include <ctime>
 
 #include "os/reactor.h"
+
+using namespace std::chrono_literals;
+
 namespace bluetooth {
 namespace os {
 
@@ -191,8 +194,7 @@ void Handler::handle_delayed_event() {
 
     // Post all the expired tasks to the main task queue.
     // Either the task is expired (<= deadline), or the task is due in less than 1ms.
-    while (!delayed_tasks_->empty() &&
-           ((delayed_tasks_->top().first - deadline) <= std::chrono::milliseconds(1))) {
+    while (!delayed_tasks_->empty() && ((delayed_tasks_->top().first - deadline) <= 1ms)) {
       base::OnceClosure closure =
               std::move(const_cast<base::OnceClosure&>(delayed_tasks_->top().second));
       delayed_tasks_->pop();
@@ -221,8 +223,7 @@ void Handler::reschedule_delayed_tasks() {
   }
   std::chrono::duration next_task_time = delayed_tasks_->top().first - current_time;
   std::chrono::milliseconds next_task_time_ms =
-          std::max(std::chrono::duration_cast<std::chrono::milliseconds>(next_task_time),
-                   std::chrono::milliseconds(1));
+          std::max(std::chrono::duration_cast<std::chrono::milliseconds>(next_task_time), 1ms);
   alarm_->Schedule(base::BindOnce(&Handler::handle_delayed_event, base::Unretained(this)),
                    next_task_time_ms);
 }

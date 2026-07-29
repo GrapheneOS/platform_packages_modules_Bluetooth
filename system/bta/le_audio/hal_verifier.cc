@@ -14,14 +14,24 @@
  * limitations under the License.
  */
 
+#include <bluetooth/log.h>
+
 #include "audio_hal_interface/hal_version_manager.h"
 #include "bta_le_audio_api.h"
 
 bool LeAudioHalVerifier::SupportsLeAudio() {
-  return bluetooth::audio::HalVersionManager::GetHalTransport() ==
-                 bluetooth::audio::BluetoothAudioHalTransport::AIDL ||
-         bluetooth::audio::HalVersionManager::GetHalVersion() >=
-                 bluetooth::audio::BluetoothAudioHalVersion::VERSION_2_1;
+  auto transport = bluetooth::audio::HalVersionManager::GetHalTransport();
+  auto version = bluetooth::audio::HalVersionManager::GetHalVersion();
+  bool is_aidl = (transport == bluetooth::audio::BluetoothAudioHalTransport::AIDL);
+  bool is_version_2_1_or_greater =
+          (version >= bluetooth::audio::BluetoothAudioHalVersion::VERSION_2_1);
+  bool supports_le_audio = is_aidl || is_version_2_1_or_greater;
+
+  bluetooth::log::warn("LeAudio is {}. Transport: {}, Version: {}",
+                       supports_le_audio ? "supported" : "not supported",
+                       bluetooth::audio::toString(transport), version.toString());
+
+  return supports_le_audio;
 }
 
 bool LeAudioHalVerifier::SupportsLeAudioHardwareOffload() {

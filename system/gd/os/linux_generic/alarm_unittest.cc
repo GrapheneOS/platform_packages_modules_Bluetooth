@@ -95,7 +95,7 @@ TEST_P(AlarmTest, cancel_alarm_from_callback) {
                            alarm_, std::move(promise)),
                    1ms);
   fake_timer_advance(10);
-  ASSERT_EQ(std::future_status::ready, future.wait_for(std::chrono::seconds(1)));
+  ASSERT_EQ(std::future_status::ready, future.wait_for(1s));
   ASSERT_EQ(alarm_.use_count(), 1);
 }
 

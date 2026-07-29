@@ -29,6 +29,8 @@
 #include "hci/hci_layer_fake.h"
 #include "os/thread.h"
 
+using namespace std::chrono_literals;
+
 namespace bluetooth {
 namespace hci {
 namespace {
@@ -41,7 +43,7 @@ const auto address3 = Address::FromString("C1:C2:C3:C4:C5:C6").value();
 
 const auto remote_name1 = std::array<uint8_t, 248>{1, 2, 3};
 
-const auto timeout = std::chrono::milliseconds(100);
+const auto timeout = 100ms;
 
 MATCHER(IsSet, "Future is not set") {
   if (arg.wait_for(timeout) != std::future_status::ready) {
@@ -75,10 +77,10 @@ protected:
   }
 
   void TearDown() override {
-    client_handler_->Synchronize(std::chrono::milliseconds(20));
-    client_handler_->Synchronize(std::chrono::milliseconds(20));
+    client_handler_->Synchronize(20ms);
+    client_handler_->Synchronize(20ms);
     remote_name_request_module_.reset();
-    client_handler_->Synchronize(std::chrono::milliseconds(20));
+    client_handler_->Synchronize(20ms);
     test_acl_scheduler_.reset();
 
     client_handler_->ClearAndWaitUntilStopped();

@@ -109,6 +109,7 @@
 
 using bluetooth::Uuid;
 using namespace bluetooth;
+using namespace std::chrono_literals;
 
 namespace {
 constexpr char kBtmLogTag[] = "API";
@@ -1510,7 +1511,7 @@ static void btif_dm_auth_cmpl_evt(tBTA_DM_AUTH_CMPL* p_auth_cmpl) {
                               }
                             },
                             bd_addr),
-                    std::chrono::milliseconds(1000));
+                    1000ms);
           } else {
             log::info("scheduling SDP for {}", bd_addr);
             btif_dm_get_remote_services(bd_addr, BT_TRANSPORT_BR_EDR);
@@ -2532,7 +2533,7 @@ static void btif_on_gatt_results_(RawAddress bd_addr, std::vector<bluetooth::Uui
                                   bd_addr, false);
                         },
                         bd_addr),
-                std::chrono::seconds(15));
+                15s);
       }
     }
   } else {
@@ -2651,7 +2652,7 @@ static void btif_on_gatt_results(RawAddress bd_addr, std::vector<bluetooth::Uuid
                                 bd_addr, false);
                       },
                       bd_addr),
-              std::chrono::seconds(15));
+              15s);
     }
   }
 

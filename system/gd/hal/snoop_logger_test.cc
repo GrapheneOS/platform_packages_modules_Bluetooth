@@ -117,9 +117,7 @@ static const std::vector<bluetooth::hal::HciPacket> kTestData = {
         // Short packet (outgoing) - L2CAP CID: 0x0040 (remote_cid)
         {0x02, 0x00, 0x04, 0x00, 0x00, 0x00, 0x40, 0x00}};
 
-static void sync_handler(bluetooth::os::Handler* handler) {
-  handler->Synchronize(std::chrono::milliseconds(1000));
-}
+static void sync_handler(bluetooth::os::Handler* handler) { handler->Synchronize(1000ms); }
 
 }  // namespace
 
@@ -357,13 +355,13 @@ TEST_F(SnoopLoggerTest, delete_old_snooz_log_files) {
 
   // Ensure that the snooz file still exists after 10ms.
   snoop_logger->GetHandler()->Post(bluetooth::common::BindOnce(fake_timerfd_advance, 10));
-  std::this_thread::sleep_for(std::chrono::milliseconds(10)); // trigger the internal timer
+  std::this_thread::sleep_for(10ms);  // trigger the internal timer
   sync_handler(snoop_logger->GetHandler());
   ASSERT_TRUE(std::filesystem::exists(temp_snooz_log_));
 
   // Ensure that the snooz file is removed after 25ms.
   snoop_logger->GetHandler()->Post(bluetooth::common::BindOnce(fake_timerfd_advance, 15));
-  std::this_thread::sleep_for(std::chrono::milliseconds(10)); // trigger the internal timer
+  std::this_thread::sleep_for(10ms);  // trigger the internal timer
   sync_handler(snoop_logger->GetHandler());
   ASSERT_FALSE(std::filesystem::exists(temp_snooz_log_));
 

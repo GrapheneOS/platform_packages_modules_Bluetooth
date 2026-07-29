@@ -52,6 +52,7 @@ using bluetooth::le_audio::LeAudioSinkAudioHalClient;
 using bluetooth::le_audio::LeAudioSourceAudioHalClient;
 
 using namespace bluetooth;
+using namespace std::chrono_literals;
 
 using bluetooth::audio::le_audio::LeAudioClientInterface;
 
@@ -515,9 +516,9 @@ TEST_F(LeAudioClientAudioTest, testAudioHalClientResumeStartSourceTask) {
   ASSERT_TRUE(sink_audio_hal_stream_cb.on_resume_(start_media_task));
   audio_source_instance_->ConfirmStreamingRequest();
 
-  ASSERT_EQ(future.wait_for(std::chrono::seconds(1)), std::future_status::ready);
+  ASSERT_EQ(future.wait_for(1s), std::future_status::ready);
 
-  ASSERT_EQ(data_future.wait_for(std::chrono::seconds(1)), std::future_status::ready);
+  ASSERT_EQ(data_future.wait_for(1s), std::future_status::ready);
 
   // Check agains expected payload size
   // 24 bit audio stream is sent as unpacked, each sample takes 4 bytes.

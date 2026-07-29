@@ -110,7 +110,7 @@ protected:
 
   void TearDown() override {
     if (msft_extension_manager_ != nullptr) {
-      client_handler_->Synchronize(std::chrono::milliseconds(20));
+      client_handler_->Synchronize(20ms);
     }
     test_hci_layer_.reset();
     test_hal_.reset();
@@ -121,7 +121,7 @@ protected:
   }
 
   void sync_client_handler() {
-    log::assert_that(thread_->GetReactor()->WaitForIdle(std::chrono::seconds(2)),
+    log::assert_that(thread_->GetReactor()->WaitForIdle(2s),
                      "assert failed: thread_->GetReactor()->WaitForIdle(std::chrono::seconds(2))");
   }
 

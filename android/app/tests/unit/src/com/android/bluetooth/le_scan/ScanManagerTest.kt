@@ -561,7 +561,7 @@ class ScanManagerTest {
         scanModeMap.forEach { (scanMode, expectedScanMode) ->
             var expectedScanMode = expectedScanMode
             scannerIdCounter += 1
-            expectedScanMode = ScanSettings.SCAN_MODE_SCREEN_OFF
+            expectedScanMode = ScanSettings.SCAN_MODE_LOW_POWER
             Log.d(TAG, "ScanMode: $scanMode expectedScanMode: $expectedScanMode")
             // Turn on screen
             setScreenOn(true)
@@ -583,7 +583,11 @@ class ScanManagerTest {
             assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
             // Set as background app
             setAppBackgroundAndAdvanceTime(Binder.getCallingUid())
-            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
+            // Filtered scans downgrade to SCAN_MODE_SCREEN_OFF when the screen is off.
+            // Unfiltered scans are safely suspended instead, retaining their prior expectedScanMode
+            // (LOW_POWER).
+            assertThat(client.adjustedScanMode)
+                .isEqualTo(if (isFiltered) ScanSettings.SCAN_MODE_SCREEN_OFF else expectedScanMode)
             // Turn on screen
             setScreenOn(true)
             assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
@@ -612,7 +616,7 @@ class ScanManagerTest {
             .whenever(adapterService)
             .scanDowngradeDuration
         val isFiltered = true
-        val scanMode = ScanSettings.SCAN_MODE_LOW_POWER
+        val scanMode = ScanSettings.SCAN_MODE_BALANCED
         var expectedSpentAllowance = kotlin.time.Duration.ZERO
         setScreenOn(true)
         val client = createScanClient(isFiltered, scanMode, isBatch = isBatch)
@@ -646,7 +650,7 @@ class ScanManagerTest {
             6.minutes.inWholeSeconds.toInt(),
         )
         val isFiltered = true
-        val scanMode = ScanSettings.SCAN_MODE_LOW_POWER
+        val scanMode = ScanSettings.SCAN_MODE_BALANCED
         var expectedSpentAllowance = kotlin.time.Duration.ZERO
         setScreenOn(true)
         val client = createScanClient(isFiltered, scanMode, isBatch = isBatch)
@@ -679,7 +683,7 @@ class ScanManagerTest {
             6.minutes.inWholeSeconds.toInt(),
         )
         val isFiltered = true
-        val scanMode = ScanSettings.SCAN_MODE_LOW_POWER
+        val scanMode = ScanSettings.SCAN_MODE_BALANCED
         var expectedSpentAllowance = kotlin.time.Duration.ZERO
         setScreenOn(true)
         val client = createScanClient(isFiltered, scanMode, isBatch = isBatch)
@@ -700,18 +704,13 @@ class ScanManagerTest {
         this@ScanManagerTest.looper.dispatchAll()
         assertThat(client.appScanStats.scanAllowanceLedger.spentScanAllowance)
             .isEqualTo(expectedSpentAllowance)
-        if (isBatch) {
-            assertThat(scanManager.scanThrottler.recordUsageRunnables).hasSize(1)
-        } else {
-            assertThat(scanManager.scanThrottler.recordUsageRunnables).hasSize(0)
-        }
+        // Scans with priority strictly greater than LOW_POWER (priority 2), such as
+        // SCREEN_OFF_BALANCED (priority 3), continue to aggressively consume allowance.
+        assertThat(scanManager.scanThrottler.recordUsageRunnables).hasSize(1)
 
         // Slightly advance time and turn on screen
         advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 10)
-        // regular scan is lowered to SCAN_MODE_SCREEN_OFF when screen is off so no allowace is used
-        if (isBatch) {
-            expectedSpentAllowance += getScanAllowance() / 10
-        }
+        expectedSpentAllowance += getScanAllowance() / 10
         setScreenOn(true)
         assertThat(client.appScanStats.scanAllowanceLedger.spentScanAllowance)
             .isEqualTo(expectedSpentAllowance)
@@ -725,7 +724,7 @@ class ScanManagerTest {
             6.minutes.inWholeSeconds.toInt(),
         )
         val isFiltered = true
-        val scanMode = ScanSettings.SCAN_MODE_LOW_POWER
+        val scanMode = ScanSettings.SCAN_MODE_BALANCED
         var expectedSpentAllowance = kotlin.time.Duration.ZERO
         setScreenOn(true)
         val client = createScanClient(isFiltered, scanMode, isBatch = isBatch)
@@ -746,12 +745,23 @@ class ScanManagerTest {
         this@ScanManagerTest.looper.dispatchAll()
         assertThat(client.appScanStats.scanAllowanceLedger.spentScanAllowance)
             .isEqualTo(expectedSpentAllowance)
-        // There should be only one record usage job when only one scan is running
-        assertThat(scanManager.scanThrottler.recordUsageRunnables).hasSize(1)
 
-        // Slightly advance time and set as foreground app
+        // When the app is in the background, regular scans are downgraded to SCAN_MODE_LOW_POWER.
+        // LOW_POWER scans do not consume scan allowance.
+        // However, batch scans are not downgraded, so they remain in BALANCED mode and continue to
+        // consume allowance.
+        if (isBatch) {
+            assertThat(scanManager.scanThrottler.recordUsageRunnables).hasSize(1)
+        } else {
+            assertThat(scanManager.scanThrottler.recordUsageRunnables).hasSize(0)
+        }
+
+        // Advance time slightly before bringing the app back to the foreground.
+        // (During this background period, regular scans did not consume any allowance).
         advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 10)
-        expectedSpentAllowance += getScanAllowance() / 10
+        if (isBatch) {
+            expectedSpentAllowance += getScanAllowance() / 10
+        }
         setAppImportance(true, Binder.getCallingUid())
         assertThat(client.appScanStats.scanAllowanceLedger.spentScanAllowance)
             .isEqualTo(expectedSpentAllowance)
@@ -788,7 +798,7 @@ class ScanManagerTest {
         val isFiltered = true
         // Only callback scan has timeout job
         val callback = mock<IScannerCallback>()
-        val scanMode = ScanSettings.SCAN_MODE_LOW_POWER
+        val scanMode = ScanSettings.SCAN_MODE_BALANCED
         var expectedSpentAllowance = kotlin.time.Duration.ZERO
         setScreenOn(true)
         val client = createScanClient(isFiltered, scanMode, callback = callback)
@@ -824,7 +834,7 @@ class ScanManagerTest {
         expectedSpentAllowance +=
             convertRealTimeToAllowance(client, allowanceMins.minutes.inWholeMilliseconds, scanMode)
         this@ScanManagerTest.looper.dispatchAll()
-        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
+        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_POWER)
         assertThat(client.appScanStats.isScanTimeout(client.scannerId)).isFalse()
         assertThat(client.appScanStats.scanAllowanceLedger.spentScanAllowance)
             .isEqualTo(expectedSpentAllowance)
@@ -834,7 +844,7 @@ class ScanManagerTest {
         doReturn(true).whenever(appScanStats).isScanningTooLong()
         this@ScanManagerTest.looper.dispatchAll()
         // Mode remains SCREEN_OFF (the more restrictive state), but timeout is now recorded
-        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
+        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_POWER)
         assertThat(client.appScanStats.isScanTimeout(client.scannerId)).isTrue()
         assertThat(client.appScanStats.scanAllowanceLedger.spentScanAllowance)
             .isEqualTo(expectedSpentAllowance)
@@ -879,8 +889,8 @@ class ScanManagerTest {
 
         // Dispatching should now record allowance usage.
         looper.dispatchAll()
-        // Verify the client was moved to SCREEN_OFF mode
-        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
+        // Verify the client was moved to SCAN_MODE_LOW_POWER mode
+        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_POWER)
         assertThat(client.appScanStats.scanAllowanceLedger.spentScanAllowance >= getScanAllowance())
             .isTrue()
     }
@@ -942,7 +952,7 @@ class ScanManagerTest {
         // Set filtered scan flag
         val isFiltered = true
         var scannerCount = 0
-        defaultScanMode.forEach { (scanMode, expectedScanMode) ->
+        scanModesConsumingAllowance.forEach { (scanMode, expectedScanMode) ->
             var expectedScanMode = expectedScanMode
             scannerIdCounter += 1
             scannerCount += 1
@@ -983,7 +993,7 @@ class ScanManagerTest {
                 ScanSettings.SCAN_MODE_AMBIENT_DISCOVERY to ScanSettings.SCAN_MODE_AMBIENT_DISCOVERY,
             )
         scanModeMap.forEach { (scanMode, expectedScanMode) ->
-            var expectedScanMode = ScanSettings.SCAN_MODE_SCREEN_OFF
+            var expectedScanMode = ScanSettings.SCAN_MODE_LOW_POWER
             scannerIdCounter += 1
             scannerCount += 1
             Log.d(TAG, "ScanMode: $scanMode expectedScanMode: $expectedScanMode")
@@ -1590,7 +1600,7 @@ class ScanManagerTest {
         scanModeMap.forEach { (scanMode, expectedScanMode) ->
             var expectedScanMode = expectedScanMode
             scannerIdCounter += 1
-            expectedScanMode = ScanSettings.SCAN_MODE_SCREEN_OFF
+            expectedScanMode = ScanSettings.SCAN_MODE_LOW_POWER
             Log.d(TAG, "ScanMode: $scanMode expectedScanMode: $expectedScanMode")
             // Turn on screen
             setScreenOn(true)
@@ -1741,12 +1751,12 @@ class ScanManagerTest {
             assertThat(scanManager.batchScanQueue).contains(client)
             // Allowance is refilled immediately except for SCAN_MODE_LOW_LATENCY, so scan mode
             // does not change. For SCAN_MODE_LOW_LATENCY,
-            // allowance refill job is scheduled and scan mode is lowered to SCAN_MODE_SCREEN_OFF
+            // allowance refill job is scheduled and scan mode is lowered to SCAN_MODE_LOW_POWER
             // due to out of allowance
             assertThat(scanManager.batchScanParams?.scanMode)
                 .isEqualTo(
                     if (scanMode == ScanSettings.SCAN_MODE_LOW_LATENCY)
-                        ScanSettings.SCAN_MODE_SCREEN_OFF
+                        ScanSettings.SCAN_MODE_LOW_POWER
                     else expectedScanMode
                 )
             // Move time forward so refill message can be dispatched
@@ -1785,10 +1795,10 @@ class ScanManagerTest {
 
         // Set scan mode map {original scan mode (ScanMode) : expected scan mode (expectedScanMode)}
         val scanModeMap = SparseIntArray()
-        scanModeMap.put(ScanSettings.SCAN_MODE_LOW_POWER, ScanSettings.SCAN_MODE_SCREEN_OFF)
-        scanModeMap.put(ScanSettings.SCAN_MODE_BALANCED, ScanSettings.SCAN_MODE_SCREEN_OFF)
-        scanModeMap.put(ScanSettings.SCAN_MODE_LOW_LATENCY, ScanSettings.SCAN_MODE_SCREEN_OFF)
-        scanModeMap.put(ScanSettings.SCAN_MODE_AMBIENT_DISCOVERY, ScanSettings.SCAN_MODE_SCREEN_OFF)
+        scanModeMap.put(ScanSettings.SCAN_MODE_LOW_POWER, ScanSettings.SCAN_MODE_LOW_POWER)
+        scanModeMap.put(ScanSettings.SCAN_MODE_BALANCED, ScanSettings.SCAN_MODE_LOW_POWER)
+        scanModeMap.put(ScanSettings.SCAN_MODE_LOW_LATENCY, ScanSettings.SCAN_MODE_LOW_POWER)
+        scanModeMap.put(ScanSettings.SCAN_MODE_AMBIENT_DISCOVERY, ScanSettings.SCAN_MODE_LOW_POWER)
 
         for (i in 0..<scanModeMap.size()) {
             val scanMode = scanModeMap.keyAt(i)
@@ -1901,7 +1911,7 @@ class ScanManagerTest {
         // Fast-forward another 9 mins -> Hits Allowance Exhaustion
         advanceTime(9.minutes)
         this@ScanManagerTest.looper.dispatchAll()
-        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
+        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_POWER)
 
         // Trigger Refill (1 hour later)
         advanceTime(ALLOWANCE_REFILL_WINDOW)
@@ -1942,7 +1952,7 @@ class ScanManagerTest {
         advanceTime(1.minutes)
         this@ScanManagerTest.looper.dispatchAll()
         // Allowance hits (5 previous + 1 current = 6 total)
-        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
+        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_POWER)
     }
 
     @Test
@@ -1963,7 +1973,7 @@ class ScanManagerTest {
         doReturn(true).whenever(appScanStats).isScanningTooLong()
         this@ScanManagerTest.looper.dispatchAll()
         // Ensure we are in the most restrictive mode (Allowance wins as it's SCREEN_OFF)
-        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
+        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_POWER)
     }
 
     @Test
@@ -3516,6 +3526,13 @@ class ScanManagerTest {
         private val defaultScanMode =
             mapOf(
                 ScanSettings.SCAN_MODE_LOW_POWER to ScanSettings.SCAN_MODE_LOW_POWER,
+                ScanSettings.SCAN_MODE_BALANCED to ScanSettings.SCAN_MODE_BALANCED,
+                ScanSettings.SCAN_MODE_LOW_LATENCY to ScanSettings.SCAN_MODE_LOW_LATENCY,
+                ScanSettings.SCAN_MODE_AMBIENT_DISCOVERY to ScanSettings.SCAN_MODE_AMBIENT_DISCOVERY,
+            )
+
+        private val scanModesConsumingAllowance =
+            mapOf(
                 ScanSettings.SCAN_MODE_BALANCED to ScanSettings.SCAN_MODE_BALANCED,
                 ScanSettings.SCAN_MODE_LOW_LATENCY to ScanSettings.SCAN_MODE_LOW_LATENCY,
                 ScanSettings.SCAN_MODE_AMBIENT_DISCOVERY to ScanSettings.SCAN_MODE_AMBIENT_DISCOVERY,

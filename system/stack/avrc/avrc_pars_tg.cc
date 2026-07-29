@@ -420,7 +420,7 @@ tAVRC_STS AVRC_Ctrl_ParsCommand(tAVRC_MSG* p_msg, tAVRC_COMMAND* p_result) {
 
   if (p_msg && p_result) {
     switch (p_msg->hdr.opcode) {
-      case AVRC_OP_VENDOR: /*  0x00    Vendor-dependent commands */
+      case tAVRC_OP::VENDOR: /*  0x00    Vendor-dependent commands */
         status = avrc_ctrl_pars_vendor_cmd(&p_msg->vendor, p_result);
         break;
 
@@ -618,18 +618,18 @@ tAVRC_STS AVRC_ParsCommand(tAVRC_MSG* p_msg, tAVRC_COMMAND* p_result, uint8_t* p
 
   if (p_msg && p_result) {
     switch (p_msg->hdr.opcode) {
-      case AVRC_OP_VENDOR: /*  0x00    Vendor-dependent commands */
+      case tAVRC_OP::VENDOR: /*  0x00    Vendor-dependent commands */
         status = avrc_pars_vendor_cmd(&p_msg->vendor, p_result, p_buf, buf_len);
         break;
 
-      case AVRC_OP_PASS_THRU: /*  0x7C    panel subunit opcode */
-        status = avrc_pars_pass_thru(&p_msg->pass, &id);
+      case tAVRC_OP::PASS_THRU: /*  0x7C    panel subunit opcode */
+        status = avrc_pars_pass_thru(&p_msg->pass_thru, &id);
         if (status == AVRC_STS_NO_ERROR) {
           p_result->pdu = (uint8_t)id;
         }
         break;
 
-      case AVRC_OP_BROWSE:
+      case tAVRC_OP::BROWSE:
         status = avrc_pars_browsing_cmd(&p_msg->browse, p_result, p_buf, buf_len);
         break;
 

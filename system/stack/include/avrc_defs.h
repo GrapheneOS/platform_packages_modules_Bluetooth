@@ -123,32 +123,32 @@
 #define AVRC_SUB_UNIT 0x1F     /* Unit */
 
 // opcodes - defined by 1394ta
-enum tAVRC_OP : uint8_t {
-  AVRC_OP_VENDOR = 0x00,           // Vendor-dependent commands
-  AVRC_OP_UNIT_INFO = 0x30,        // Report unit information
-  AVRC_OP_SUB_INFO = 0x31,         // Report subunit information
-  AVRC_OP_PASS_THRU = 0x7C,        // panel subunit opcode
-  AVRC_OP_DROP_N_FREE = 0xFD,      // Drop the message and free the buffer
-  AVRC_OP_INVALID = 0xFE,          // Internal invalid one
-  AVRC_OP_DROP = AVRC_OP_INVALID,  // Internal drop the message
-  AVRC_OP_BROWSE = 0xFF,           // Internal Browsing
+enum class tAVRC_OP : uint8_t {
+  VENDOR = 0x00,       // Vendor-dependent commands
+  UNIT_INFO = 0x30,    // Report unit information
+  SUB_INFO = 0x31,     // Report subunit information
+  PASS_THRU = 0x7C,    // panel subunit opcode
+  DROP_N_FREE = 0xFD,  // Drop the message and free the buffer
+  INVALID = 0xFE,      // Internal invalid one
+  DROP = INVALID,      // Internal drop the message
+  BROWSE = 0xFF,       // Internal Browsing
 };
 
 inline std::string avrc_op_text(const tAVRC_OP& op) {
   switch (op) {
-    case AVRC_OP_VENDOR:
+    case tAVRC_OP::VENDOR:
       return "VENDOR";
-    case AVRC_OP_UNIT_INFO:
+    case tAVRC_OP::UNIT_INFO:
       return "UNIT_INFO";
-    case AVRC_OP_SUB_INFO:
+    case tAVRC_OP::SUB_INFO:
       return "SUB_INFO";
-    case AVRC_OP_PASS_THRU:
+    case tAVRC_OP::PASS_THRU:
       return "PASS_THRU";
-    case AVRC_OP_DROP_N_FREE:
+    case tAVRC_OP::DROP_N_FREE:
       return "DROP_N_FREE";
-    case AVRC_OP_INVALID:
+    case tAVRC_OP::INVALID:
       return "INVALID";
-    case AVRC_OP_BROWSE:
+    case tAVRC_OP::BROWSE:
       return "BROWSE";
   }
   RETURN_UNKNOWN_TYPE_STRING(tAVRC_OP, op);
@@ -972,11 +972,11 @@ typedef struct {
                          * hdr.subunit_id Unused. */
   uint8_t op_id;        /* Operation ID.  */
   uint8_t state;        /* Keypress state.  */
-  uint8_t* p_pass_data; /* Pointer to data.  This parameter is only valid
-                         * when the op_id is AVRC_ID_VENDOR.*/
-  uint8_t pass_len;     /* Length in bytes of data. This parameter is only
+  uint8_t len;          /* Length in bytes of data. This parameter is only
                          * valid when the op_id is AVRC_ID_VENDOR.*/
-} tAVRC_MSG_PASS;
+  uint8_t* p_data;      /* Pointer to data.  This parameter is only valid
+                         * when the op_id is AVRC_ID_VENDOR.*/
+} tAVRC_MSG_PASS_THRU;
 
 // Command/Response indicator
 
@@ -1003,7 +1003,7 @@ typedef union {
   tAVRC_MSG_UNIT unit;     /* UNIT INFO message. */
   tAVRC_MSG_SUB sub;       /* SUBUNIT INFO message. */
   tAVRC_MSG_VENDOR vendor; /* VENDOR DEPENDENT message. */
-  tAVRC_MSG_PASS pass;     /* PASS THROUGH message. */
+  tAVRC_MSG_PASS_THRU pass_thru; /* PASS THROUGH message. */
   tAVRC_MSG_BROWSE browse; /* messages thru browsing channel */
 } tAVRC_MSG;
 

@@ -506,7 +506,7 @@ void ConnectionHandler::MessageBrowseCb(uint8_t handle, uint8_t label, tAVRC_OP 
     return;
   }
 
-  log::assert_that(opcode == AVRC_OP_BROWSE, "Assertion failed: opcode == AVRC_OP_BROWSE");
+  log::assert_that(opcode == tAVRC_OP::BROWSE, "Assertion failed: opcode == tAVRC_OP::BROWSE");
   auto pkt = AvrcpMessageConverter::Parse(p_msg);
 
   if (btif_av_src_sink_coexist_enabled() && btif_av_both_enable()) {

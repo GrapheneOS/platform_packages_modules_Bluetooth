@@ -168,7 +168,7 @@ typedef uint8_t tBTA_AV_HNDL;
 #define BTA_AV_NUM_STRS 6
 #endif
 
-/* operation id list for BTA_AvRemoteCmd */
+/* operation id list for BTA_AvPassThruCmd */
 typedef uint8_t tBTA_AV_RC;
 
 /* state flag for pass through command */
@@ -195,8 +195,8 @@ enum class tBTA_AV_EVT : uint8_t {
   PROTECT_RSP = 7,         // content protection response
   RC_OPEN = 8,             // remote control channel open
   RC_CLOSE = 9,            // remote control channel closed
-  REMOTE_CMD = 10,         // remote control command
-  REMOTE_RSP = 11,         // remote control response
+  PASS_THRU_CMD = 10,      // remote control pass through command
+  PASS_THRU_RSP = 11,      // remote control pass through response
   VENDOR_CMD = 12,         // vendor dependent remote control command
   VENDOR_RSP = 13,         // vendor dependent remote control response
   RECONFIG = 14,           // reconfigure response
@@ -249,8 +249,8 @@ static inline std::string btaAvEventToString(const tBTA_AV_EVT& event) {
     CASE_RETURN_EVT(PROTECT_RSP);
     CASE_RETURN_EVT(RC_OPEN);
     CASE_RETURN_EVT(RC_CLOSE);
-    CASE_RETURN_EVT(REMOTE_CMD);
-    CASE_RETURN_EVT(REMOTE_RSP);
+    CASE_RETURN_EVT(PASS_THRU_CMD);
+    CASE_RETURN_EVT(PASS_THRU_RSP);
     CASE_RETURN_EVT(VENDOR_CMD);
     CASE_RETURN_EVT(VENDOR_RSP);
     CASE_RETURN_EVT(RECONFIG);
@@ -425,7 +425,7 @@ typedef struct {
   uint16_t cover_art_psm;
 } tBTA_AV_RC_PSM;
 
-/* data associated with BTA_AV_REMOTE_CMD_EVT */
+/* data associated with tBTA_AV_EVT::PASS_THRU_CMD */
 typedef struct {
   uint8_t rc_handle;
   tBTA_AV_RC rc_id;
@@ -434,9 +434,9 @@ typedef struct {
   uint8_t* p_data;
   tAVRC_HDR hdr; /* Message header. */
   uint8_t label;
-} tBTA_AV_REMOTE_CMD;
+} tBTA_AV_PASS_THRU_CMD;
 
-/* data associated with BTA_AV_REMOTE_RSP_EVT */
+/* data associated with tBTA_AV_EVT::PASS_THRU_RSP */
 typedef struct {
   uint8_t rc_handle;
   tBTA_AV_RC rc_id;
@@ -445,7 +445,7 @@ typedef struct {
   uint8_t* p_data;
   tBTA_AV_CODE rsp_code;
   uint8_t label;
-} tBTA_AV_REMOTE_RSP;
+} tBTA_AV_PASS_THRU_RSP;
 
 /* data associated with BTA_AV_VENDOR_CMD_EVT, BTA_AV_VENDOR_RSP_EVT */
 typedef struct {
@@ -494,8 +494,8 @@ typedef union {
   tBTA_AV_RC_CLOSE rc_close;
   tBTA_AV_RC_BROWSE_OPEN rc_browse_open;
   tBTA_AV_RC_BROWSE_CLOSE rc_browse_close;
-  tBTA_AV_REMOTE_CMD remote_cmd;
-  tBTA_AV_REMOTE_RSP remote_rsp;
+  tBTA_AV_PASS_THRU_CMD pass_thru_cmd;
+  tBTA_AV_PASS_THRU_RSP pass_thru_rsp;
   tBTA_AV_VENDOR vendor_cmd;
   tBTA_AV_VENDOR vendor_rsp;
   tBTA_AV_RECONFIG reconfig;
@@ -723,29 +723,30 @@ void BTA_AvProtectRsp(tBTA_AV_HNDL hndl, uint8_t error_code, uint8_t* p_data, ui
 
 /*******************************************************************************
  *
- * Function         BTA_AvRemoteCmd
+ * Function         BTA_AvPassThruCmd
  *
- * Description      Send a remote control command.  This function can only
- *                  be used if AV is enabled with feature BTA_AV_FEAT_RCCT.
+ * Description      Send a remote control pass-through command.  This function
+ *                  can only be used if AV is enabled with feature
+ *                  BTA_AV_FEAT_RCCT.
  *
  * Returns          void
  *
  ******************************************************************************/
-void BTA_AvRemoteCmd(uint8_t rc_handle, uint8_t label, tBTA_AV_RC rc_id, tBTA_AV_STATE key_state);
+void BTA_AvPassThruCmd(uint8_t rc_handle, uint8_t label, tBTA_AV_RC rc_id, tBTA_AV_STATE key_state);
 
 /*******************************************************************************
  *
- * Function         BTA_AvRemoteVendorUniqueCmd
+ * Function         BTA_AvPassThruVendorUniqueCmd
  *
- * Description      Send a remote control command with Vendor Unique rc_id.
- *                  This function can only be used if AV is enabled with
- *                  feature BTA_AV_FEAT_RCCT.
+ * Description      Send a remote control pass-through command with Vendor
+ *                  Unique rc_id. This function can only be used if AV is
+ *                  enabled with feature BTA_AV_FEAT_RCCT.
  *
  * Returns          void
  *
  ******************************************************************************/
-void BTA_AvRemoteVendorUniqueCmd(uint8_t rc_handle, uint8_t label, tBTA_AV_STATE key_state,
-                                 uint8_t* p_msg, uint8_t buf_len);
+void BTA_AvPassThruVendorUniqueCmd(uint8_t rc_handle, uint8_t label, tBTA_AV_STATE key_state,
+                                   uint8_t* p_msg, uint8_t buf_len);
 
 /*******************************************************************************
  *

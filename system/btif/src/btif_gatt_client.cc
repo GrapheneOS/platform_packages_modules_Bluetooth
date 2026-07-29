@@ -62,6 +62,7 @@ using base::BindOnce;
 using bluetooth::Uuid;
 
 using namespace bluetooth;
+using namespace std::chrono_literals;
 using bluetooth::stack::APP_ID_INVALID;
 
 extern const btgatt_callbacks_t* bt_gatt_callbacks;
@@ -643,7 +644,7 @@ static BtStatus btif_gattc_offload_characteristics(int conn_id, btgatt_db_elemen
     return status;
   }
   log::info("Waiting for request status");
-  auto request_status = future.wait_for(std::chrono::seconds(5));
+  auto request_status = future.wait_for(5s);
 
   if (request_status != std::future_status::ready) {
     log::error("Offload request is not ready");

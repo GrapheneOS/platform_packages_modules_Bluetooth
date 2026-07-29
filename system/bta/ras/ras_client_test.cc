@@ -29,7 +29,6 @@
 #include "stack/btm/btm_device_record.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/main_thread.h"
-#include "stack/mock/mock_stack_security_client_interface.h"
 #include "test/mock/mock_main_shim_entry.h"
 
 using testing::_;
@@ -119,7 +118,6 @@ protected:
     InitRangingService();
     gatt::SetMockBtaGattInterface(&mock_gatt_interface_);
     bluetooth::manager::SetMockBtmInterface(&btm_interface_);
-    set_security_client_interface(mock_btm_security_);
     test_address_ = RawAddress::FromString("11:22:33:44:55:66").value();
     VendorSpecificCharacteristic vendor_specific_characteristic1, vendor_specific_characteristic2;
     vendor_specific_characteristic1.characteristicUuid_ = kVendorSpecificCharacteristic1;
@@ -167,7 +165,6 @@ protected:
   void TearDown() {
     gatt::SetMockBtaGattInterface(nullptr);
     bluetooth::manager::SetMockBtmInterface(nullptr);
-    reset_mock_security_client_interface();
   }
 
   void DisconnectGatt() {
@@ -283,7 +280,6 @@ protected:
   uint16_t test_conn_id_ = 0x0001;
   const tBTA_GATTC_CBACK* captured_gatt_callback_ = nullptr;
   NiceMock<bluetooth::manager::MockBtmInterface> btm_interface_;
-  NiceMock<MockSecurityClientInterface> mock_btm_security_;
   gatt::MockBtaGattInterface mock_gatt_interface_;
   MockRasClientCallbacks mock_ras_client_callbacks_;
   std::vector<VendorSpecificCharacteristic> vendor_specific_characteristics_;
@@ -529,90 +525,6 @@ TEST_F(RasClientTest, OnControlPointEvent_ResponseCode) {
   EXPECT_CALL(mock_gatt_interface_, WriteCharValue(_, _, _, _, _, _, _)).Times(0);
 
   SimulateNotification(handle, data);
-}
-
-TEST_F(RasClientTestNoInit, TakEncryptedGattAuthReqNone) {
-  RawAddress addr = test_address_;
-  EXPECT_CALL(mock_btm_security_, BTM_IsTakEncrypted(addr)).WillRepeatedly(Return(true));
-
-  // AppRegister should be triggered when Initialize
-  EXPECT_CALL(mock_gatt_interface_, AppRegister(_, _, _))
-          .WillOnce(DoAll(SaveArg<1>(&captured_gatt_callback_), Return(5)));
-  GetRasClient()->Initialize();
-  ASSERT_NE(captured_gatt_callback_, nullptr);
-  GetRasClient()->RegisterCallbacks(&mock_ras_client_callbacks_);
-
-  EXPECT_CALL(mock_gatt_interface_, Open(_, addr, BTM_BLE_OPPORTUNISTIC)).Times(1);
-  GetRasClient()->Connect(addr);
-
-  EXPECT_CALL(mock_gatt_interface_, ServiceSearchRequest(test_conn_id_)).Times(1);
-  captured_gatt_callback_->p_open_cb(test_conn_id_, GATT_SUCCESS, 0, addr, BT_TRANSPORT_LE);
-
-  EXPECT_CALL(mock_gatt_interface_, GetServices(test_conn_id_))
-          .WillOnce(Return(&services_to_return_));
-  EXPECT_CALL(mock_gatt_interface_, ConfigureMTU(test_conn_id_, _)).Times(1);
-
-  // ReadCharacteristic should be called with tGATT_AUTH_REQ::NONE when link is TAK encrypted
-  EXPECT_CALL(mock_gatt_interface_,
-              ReadCharacteristic(test_conn_id_, _, tGATT_AUTH_REQ::NONE, _, _))
-          .Times(AtLeast(1));
-
-  captured_gatt_callback_->p_search_cmpl_cb(test_conn_id_, GATT_SUCCESS);
-
-  // SendVendorSpecificReply should call WriteCharValue with tGATT_AUTH_REQ::NONE
-  EXPECT_CALL(mock_gatt_interface_,
-              WriteCharValue(test_conn_id_, _, _, _, tGATT_AUTH_REQ::NONE, _, _))
-          .Times(AtLeast(1));
-  EXPECT_CALL(mock_ras_client_callbacks_, OnWriteVendorSpecificReplyComplete(addr, true)).Times(1);
-  GetRasClient()->SendVendorSpecificReply(addr, vendor_specific_characteristics_);
-
-  EXPECT_CALL(mock_ras_client_callbacks_,
-              OnDisconnected(addr, RasDisconnectReason::GATT_DISCONNECT))
-          .Times(1);
-  captured_gatt_callback_->p_close_cb(test_conn_id_, GATT_SUCCESS, 0, addr, BT_TRANSPORT_LE,
-                                      GATT_CONN_TIMEOUT);
-}
-
-TEST_F(RasClientTestNoInit, TakNotEncryptedGattAuthReqNoMitm) {
-  RawAddress addr = test_address_;
-  EXPECT_CALL(mock_btm_security_, BTM_IsTakEncrypted(addr)).WillRepeatedly(Return(false));
-
-  // AppRegister should be triggered when Initialize
-  EXPECT_CALL(mock_gatt_interface_, AppRegister(_, _, _))
-          .WillOnce(DoAll(SaveArg<1>(&captured_gatt_callback_), Return(5)));
-  GetRasClient()->Initialize();
-  ASSERT_NE(captured_gatt_callback_, nullptr);
-  GetRasClient()->RegisterCallbacks(&mock_ras_client_callbacks_);
-
-  EXPECT_CALL(mock_gatt_interface_, Open(_, addr, BTM_BLE_OPPORTUNISTIC)).Times(1);
-  GetRasClient()->Connect(addr);
-
-  EXPECT_CALL(mock_gatt_interface_, ServiceSearchRequest(test_conn_id_)).Times(1);
-  captured_gatt_callback_->p_open_cb(test_conn_id_, GATT_SUCCESS, 0, addr, BT_TRANSPORT_LE);
-
-  EXPECT_CALL(mock_gatt_interface_, GetServices(test_conn_id_))
-          .WillOnce(Return(&services_to_return_));
-  EXPECT_CALL(mock_gatt_interface_, ConfigureMTU(test_conn_id_, _)).Times(1);
-
-  // ReadCharacteristic should be called with tGATT_AUTH_REQ::NO_MITM when link is NOT TAK encrypted
-  EXPECT_CALL(mock_gatt_interface_,
-              ReadCharacteristic(test_conn_id_, _, tGATT_AUTH_REQ::NO_MITM, _, _))
-          .Times(AtLeast(1));
-
-  captured_gatt_callback_->p_search_cmpl_cb(test_conn_id_, GATT_SUCCESS);
-
-  // SendVendorSpecificReply should call WriteCharValue with tGATT_AUTH_REQ::NO_MITM
-  EXPECT_CALL(mock_gatt_interface_,
-              WriteCharValue(test_conn_id_, _, _, _, tGATT_AUTH_REQ::NO_MITM, _, _))
-          .Times(AtLeast(1));
-  EXPECT_CALL(mock_ras_client_callbacks_, OnWriteVendorSpecificReplyComplete(addr, true)).Times(1);
-  GetRasClient()->SendVendorSpecificReply(addr, vendor_specific_characteristics_);
-
-  EXPECT_CALL(mock_ras_client_callbacks_,
-              OnDisconnected(addr, RasDisconnectReason::GATT_DISCONNECT))
-          .Times(1);
-  captured_gatt_callback_->p_close_cb(test_conn_id_, GATT_SUCCESS, 0, addr, BT_TRANSPORT_LE,
-                                      GATT_CONN_TIMEOUT);
 }
 
 }  // namespace bluetooth::ras

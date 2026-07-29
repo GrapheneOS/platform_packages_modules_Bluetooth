@@ -32,6 +32,8 @@
 #include "hal/snoop_logger.h"
 #include "os/parameter_provider.h"
 
+using namespace std::chrono_literals;
+
 namespace bluetooth::hal {
 
 class HciCallbacksImpl : public HciBackendCallbacks {
@@ -80,12 +82,12 @@ public:
     if (android::sysprop::bluetooth::Hardware::degraded_performance_mode() ||
         hw_timeout_multiplier != 1) {
       log::warn("Running in degraded performance mode due to slow hardware");
-      start_timeout = std::chrono::milliseconds(8000) * hw_timeout_multiplier;
+      start_timeout = 8000ms * hw_timeout_multiplier;
     } else if (bluetooth::os::GetSystemPropertyUint32("ro.build.version.sdk", 99) < 37) {
       start_timeout = std::chrono::milliseconds(
               os::GetSystemPropertyUint32("bluetooth.gd.start_timeout", 3000));
     } else {
-      start_timeout = std::chrono::milliseconds(3000);
+      start_timeout = 3000ms;
     }
 
     auto init_status = init_promise_.get_future().wait_for(start_timeout);
@@ -104,7 +106,7 @@ public:
     auto snoop_duration =
             std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time);
     // TODO(b/493507987): Remove this log after debugging.
-    if (snoop_duration >= std::chrono::milliseconds(500)) {
+    if (snoop_duration >= 500ms) {
       log::error("Snoop logger capture took too long: {}ms for packet: len {}, 1st 5 bytes '{}'",
                  snoop_duration.count(), packet.size(),
                  common::ToHexString(packet.begin(), std::min(packet.end(), packet.begin() + 5)));

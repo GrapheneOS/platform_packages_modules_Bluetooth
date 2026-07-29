@@ -89,6 +89,7 @@ class AirplaneModeControllerTest(flags: FlagsWrapper) {
         controller =
             AirplaneModeController(
                 userContext,
+                BluetoothComponentTest.setupComponent(),
                 state,
                 this::callback,
                 this::notificationCallback,

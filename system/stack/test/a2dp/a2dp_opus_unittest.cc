@@ -30,6 +30,8 @@
 #include "test_util.h"
 #include "wav_reader.h"
 
+using namespace std::chrono_literals;
+
 namespace {
 constexpr uint32_t kA2dpTickUs = 23 * 1000;
 constexpr char kWavFile[] = "test/a2dp/raw_data/pcm1644s.wav";
@@ -149,8 +151,7 @@ TEST_F(A2dpOpusTest, a2dp_source_read_underflow) {
   usleep(kA2dpTickUs);
   timestamp_us = bluetooth::common::time_gettimeofday_us();
   encoder_iface_->send_frames(timestamp_us);
-  ASSERT_EQ(promise.get_future().wait_for(std::chrono::milliseconds(10)),
-            std::future_status::timeout);
+  ASSERT_EQ(promise.get_future().wait_for(10ms), std::future_status::timeout);
 }
 
 TEST_F(A2dpOpusTest, a2dp_enqueue_cb_is_invoked) {

@@ -102,7 +102,7 @@ public:
         command_promise_.reset();
       }
     } else if (command_future_ != nullptr) {
-      auto result = command_future_->wait_for(std::chrono::milliseconds(1000));
+      auto result = command_future_->wait_for(1000ms);
       EXPECT_NE(std::future_status::timeout, result);
     }
     std::lock_guard<std::mutex> lock(mutex_);

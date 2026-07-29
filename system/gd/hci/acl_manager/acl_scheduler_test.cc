@@ -28,6 +28,8 @@
 #include "hci/address.h"
 #include "os/thread.h"
 
+using namespace std::chrono_literals;
+
 namespace bluetooth {
 namespace hci {
 namespace acl_manager {
@@ -37,7 +39,7 @@ const auto address1 = Address::FromString("A1:A2:A3:A4:A5:A6").value();
 const auto address2 = Address::FromString("B1:B2:B3:B4:B5:B6").value();
 const auto address3 = Address::FromString("C1:C2:C3:C4:C5:C6").value();
 
-const auto timeout = std::chrono::milliseconds(100);
+const auto timeout = 100ms;
 
 MATCHER(IsSet, "Future is set") {
   if (arg.wait_for(timeout) != std::future_status::ready) {
@@ -529,7 +531,7 @@ TEST_F(AclSchedulerTest, RemoteNameRequestCancellationWhileQueuedCallback) {
   // the first request completes
   acl_scheduler_->ReportRemoteNameRequestCompletion(address1);
   // ensure request above completes, before we TearDown the test
-  client_handler_->Synchronize(std::chrono::milliseconds(20));
+  client_handler_->Synchronize(20ms);
 
   // we don't dequeue the second one, since it was cancelled
   // implicitly assert that its callback was never invoked

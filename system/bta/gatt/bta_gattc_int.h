@@ -53,8 +53,6 @@ enum {
   BTA_GATTC_API_EXEC_EVT,
   BTA_GATTC_API_CFG_MTU_EVT,
   BTA_GATTC_API_SEARCH_EVT,
-
-  BTA_GATTC_INT_DISCOVER_EVT
 };
 typedef uint16_t tBTA_GATTC_INT_EVT;
 
@@ -174,7 +172,7 @@ typedef struct {
   tCONN_ID discovery_conn_id;        /* conn_id used for service discovery */
   tBT_TRANSPORT discovery_transport; /* transport used for service discovery */
   uint8_t request_during_discovery;  /* request during discover state */
-  uint8_t auto_update;               /* auto update is waiting */
+  bool restart_service_discovery_on_finish;
 } tBTA_GATTC_SERV;
 
 #ifndef BTA_GATTC_NOTIF_REG_MAX
@@ -211,11 +209,6 @@ typedef struct {
   tBTA_GATTC_SERV* p_srcb;        /* server cache CB */
   std::optional<tBTA_GATTC_DATA> p_q_cmd; /* command in queue waiting for execution */
   std::deque<tBTA_GATTC_DATA> p_q_cmd_queue;
-
-#define BTA_GATTC_NO_SCHEDULE 0
-#define BTA_GATTC_DISC_WAITING 0x01
-#define BTA_GATTC_REQ_WAITING 0x10
-
   bool in_use;
   tBTA_GATTC_STATE state;
   tGATT_STATUS status;
@@ -296,6 +289,8 @@ void bta_gattc_service_discovery_client_init(void);
 void bta_gattc_service_discovery_client_deinit(void);
 void bta_gattc_initiate_discover_internal(const RawAddress& bda, tBT_TRANSPORT transport,
                                           bool force_discover);
+void bta_gattc_service_discovery_initiate_or_queue_restart(const RawAddress& bda,
+                                                           tBT_TRANSPORT transport);
 void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, tGATTC_OPTYPE op, tGATT_STATUS status,
                        tGATT_CL_COMPLETE* p_data);
 void bta_gattc_close(tBTA_GATTC_CLCB* p_clcb, BtaGattcCloseType close_type,
@@ -304,8 +299,6 @@ void bta_gattc_close(tBTA_GATTC_CLCB* p_clcb, BtaGattcCloseType close_type,
 /* function within state machine */
 void bta_gattc_conn(tBTA_GATTC_CLCB* p_clcb);
 
-void bta_gattc_start_discover(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
-void bta_gattc_initiate_discover(tBTA_GATTC_CLCB* p_clcb, bool force_discover);
 void bta_gattc_read(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 void bta_gattc_write(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 void bta_gattc_q_cmd(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
@@ -313,7 +306,6 @@ void bta_gattc_search(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 void bta_gattc_execute(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 void bta_gattc_ci_open(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
 void bta_gattc_ci_close(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
-void bta_gattc_restart_discover(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA msg);
 void bta_gattc_process_api_refresh(AppId app_id, const RawAddress& remote_bda);
 void bta_gattc_cfg_mtu(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 
@@ -427,7 +419,6 @@ inline const std::string bta_gattc_evt_code_text(tBTA_GATTC_INT_EVT evt_code) {
 
     CASE_RETURN_TEXT(BTA_GATTC_API_SEARCH_EVT);
 
-    CASE_RETURN_TEXT(BTA_GATTC_INT_DISCOVER_EVT);
     CASE_RETURN_TEXT(BTA_GATTC_API_CFG_MTU_EVT);
     default:
       return std::format("UNKNOWN GATTC event code[{}]", static_cast<int>(evt_code));

@@ -665,10 +665,6 @@ static BtaDmLink* allocate_link_for(const RawAddress& bd_addr, tBT_TRANSPORT tra
 }
 
 static tBTA_PREF_ROLES get_preferred_role() {
-  if (!com_android_bluetooth_flags_role_contention_policy()) {
-    return BTA_ANY_ROLE;
-  }
-
   auto sysprop_value = android::sysprop::bluetooth::Core::getClassicPreferredRole();
   if (!sysprop_value.has_value()) {
     return BTA_ANY_ROLE;
@@ -943,47 +939,6 @@ static void bta_dm_rm_cback(tBTA_SYS_CONN_STATUS status, tBTA_SYS_ID id, uint8_t
  ******************************************************************************/
 static void bta_dm_delay_role_switch_cback(void* /* data */) { bta_dm_adjust_roles(); }
 
-// TODO (b/472561734): Remove this function once the flag role_contention_policy is shipped
-static void adjust_roles(bool delay_role_switch) {
-  for (uint8_t i = 0; i < bta_dm_cb.link_db.count; i++) {
-    auto& link = bta_dm_cb.link_db.links[i];
-
-    // Ignore non-connected or non-BR/EDR devices
-    if (!link.is_active() || link.transport != BT_TRANSPORT_BR_EDR) {
-      continue;
-    }
-
-    // If there is only one connection, switch roles is not needed unless central role is preferred
-    if (bta_dm_cb.link_db.count <= 1 && link.pref_role != BTA_CENTRAL_ROLE_ONLY) {
-      continue;
-    }
-
-    // Initiating immediate role switch with certain remote devices has caused issues due to role
-    // switch colliding with link encryption setup and causing encryption and in turn link loss.
-    if (link.pref_role != BTA_PERIPHERAL_ROLE_ONLY && !delay_role_switch) {
-      const tBTM_STATUS status =
-              get_btm_client_interface().link_policy.BTM_SwitchRoleToCentral(link.addr);
-      switch (status) {
-        case tBTM_STATUS::BTM_SUCCESS:
-          log::debug("Role policy already set to central peer:{}", link.addr);
-          break;
-        case tBTM_STATUS::BTM_CMD_STARTED:
-          log::debug("Role policy started to central peer:{}", link.addr);
-          break;
-        default:
-          log::warn("Unable to set role policy to central peer:{}", link.addr);
-          break;
-      }
-    } else {
-      uint64_t delay =
-              bluetooth::os::GenerateRandom() % (MAX_SWITCH_DELAY_MS - MIN_SWITCH_DELAY_MS) +
-              MIN_SWITCH_DELAY_MS;
-      log::debug("Set timer to delay role switch:{}", delay);
-      alarm_set_on_mloop(bta_dm_cb.switch_delay_timer, delay, bta_dm_delay_role_switch_cback, NULL);
-    }
-  }
-}
-
 /*******************************************************************************
  *
  * Function         bta_dm_adjust_roles
@@ -994,11 +949,6 @@ static void adjust_roles(bool delay_role_switch) {
  *
  ******************************************************************************/
 static void bta_dm_adjust_roles() {
-  if (!com_android_bluetooth_flags_role_contention_policy()) {
-    adjust_roles(false);
-    return;
-  }
-
   if (alarm_is_scheduled(bta_dm_cb.switch_delay_timer)) {
     alarm_cancel(bta_dm_cb.switch_delay_timer);
   }
@@ -1047,11 +997,6 @@ static void bta_dm_adjust_roles() {
 static void bta_dm_adjust_roles_delayed() {
   // Initiating immediate role switch with certain remote devices has caused issues due to role
   // switch colliding with link encryption setup and causing encryption and in turn link loss.
-  if (!com_android_bluetooth_flags_role_contention_policy()) {
-    adjust_roles(true);
-    return;
-  }
-
   if (alarm_is_scheduled(bta_dm_cb.switch_delay_timer)) {
     alarm_cancel(bta_dm_cb.switch_delay_timer);
   }

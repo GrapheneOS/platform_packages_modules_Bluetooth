@@ -304,16 +304,18 @@ std::string dump_bt_status(bt_status_t status) {
   }
 }
 
-std::string dump_rc_opcode(uint8_t opcode) {
+std::string dump_rc_opcode(tAVRC_OP opcode) {
   switch (opcode) {
-    CASE_RETURN_STRING(AVRC_OP_UNIT_INFO);
-    CASE_RETURN_STRING(AVRC_OP_SUB_INFO);
-    CASE_RETURN_STRING(AVRC_OP_VENDOR);
-    CASE_RETURN_STRING(AVRC_OP_PASS_THRU);
-    CASE_RETURN_STRING(AVRC_OP_BROWSE);
-    CASE_RETURN_STRING(AVRC_OP_INVALID);
+    CASE_RETURN_STRING(tAVRC_OP::UNIT_INFO);
+    CASE_RETURN_STRING(tAVRC_OP::SUB_INFO);
+    CASE_RETURN_STRING(tAVRC_OP::VENDOR);
+    CASE_RETURN_STRING(tAVRC_OP::PASS_THRU);
+    CASE_RETURN_STRING(tAVRC_OP::BROWSE);
+    CASE_RETURN_STRING(tAVRC_OP::INVALID);
+    default:
+      break;
   }
-  RETURN_UNKNOWN_TYPE_STRING(rc_opcode, opcode);
+  RETURN_UNKNOWN_TYPE_STRING(tAVRC_OP, opcode);
 }
 
 std::string dump_rc_notification_event_id(uint8_t event_id) {

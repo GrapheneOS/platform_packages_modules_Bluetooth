@@ -35,6 +35,7 @@ using bluetooth::os::Thread;
 using bluetooth::packet::BitInserter;
 using bluetooth::packet::RawBuilder;
 using std::vector;
+using namespace std::chrono_literals;
 
 namespace {
 vector<uint8_t> information_request = {
@@ -132,8 +133,7 @@ public:
     return event;
   }
 
-  std::optional<AclView> GetReceivedAcl(
-          std::chrono::milliseconds timeout = std::chrono::seconds(1)) {
+  std::optional<AclView> GetReceivedAcl(std::chrono::milliseconds timeout = 1s) {
     if (!incoming_acl_.wait_to_take(timeout)) {
       return {};
     }
@@ -142,8 +142,7 @@ public:
     return acl;
   }
 
-  std::optional<IsoView> GetReceivedIso(
-          std::chrono::milliseconds timeout = std::chrono::seconds(1)) {
+  std::optional<IsoView> GetReceivedIso(std::chrono::milliseconds timeout = 1s) {
     if (!incoming_iso_.wait_to_take(timeout)) {
       return {};
     }
@@ -228,7 +227,7 @@ public:
   }
 
   void TearDown() override {
-    client_handler_->Synchronize(std::chrono::milliseconds(20));
+    client_handler_->Synchronize(20ms);
 
     upper.reset();
     hci.reset();
@@ -333,7 +332,7 @@ TEST_F(HciTest, noOpCredits) {
   upper->SendHciCommandExpectingComplete(ReadLocalVersionInformationBuilder::Create());
 
   // Verify that nothing was sent
-  ASSERT_FALSE(hal->GetSentCommand(std::chrono::milliseconds(10)).has_value());
+  ASSERT_FALSE(hal->GetSentCommand(10ms).has_value());
 
   num_packets = 1;
   hal->callbacks->hciEventReceived(GetPacketBytes(NoCommandCompleteBuilder::Create(num_packets)));
@@ -363,7 +362,7 @@ TEST_F(HciTest, noOpCredits) {
 }
 
 TEST_F(HciTest, creditsTest) {
-  auto sent_command = hal->GetSentCommand(std::chrono::milliseconds(10));
+  auto sent_command = hal->GetSentCommand(10ms);
   ASSERT_FALSE(sent_command.has_value());
 
   // Send all three commands
@@ -378,7 +377,7 @@ TEST_F(HciTest, creditsTest) {
   ASSERT_TRUE(version_view.IsValid());
 
   // Verify that only one was sent
-  sent_command = hal->GetSentCommand(std::chrono::milliseconds(10));
+  sent_command = hal->GetSentCommand(10ms);
   ASSERT_FALSE(sent_command.has_value());
 
   // Send the response event
@@ -409,7 +408,7 @@ TEST_F(HciTest, creditsTest) {
   ASSERT_TRUE(supported_commands_view.IsValid());
 
   // Verify that only one was sent
-  sent_command = hal->GetSentCommand(std::chrono::milliseconds(10));
+  sent_command = hal->GetSentCommand(10ms);
   ASSERT_FALSE(sent_command.has_value());
 
   // Send the response event
@@ -433,7 +432,7 @@ TEST_F(HciTest, creditsTest) {
   ASSERT_TRUE(supported_features_view.IsValid());
 
   // Verify that only one was sent
-  sent_command = hal->GetSentCommand(std::chrono::milliseconds(10));
+  sent_command = hal->GetSentCommand(10ms);
   ASSERT_FALSE(sent_command.has_value());
 
   // Send the response event
@@ -1479,7 +1478,7 @@ TEST_F(HciLayerDegradedPerformanceFixture, hciRetryAfterTimeout) {
   // Since the method getHciTimeoutMs is static, max_retries can be 2
   // or any other value than 5 in presubmits, even if we set through the system property.
   client_handler_->Post(common::BindOnce(bluetooth::os::fake_timer::fake_timerfd_advance, 1000));
-  client_handler_->Synchronize(std::chrono::milliseconds(100));
+  client_handler_->Synchronize(100ms);
   // Now send the event response before the 2nd loop fires the crash!
   hal->callbacks->hciEventReceived(
           GetPacketBytes(ResetCompleteBuilder::Create(1 /* num_packets */, ErrorCode::SUCCESS)));
