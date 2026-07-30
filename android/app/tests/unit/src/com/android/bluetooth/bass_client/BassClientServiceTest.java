@@ -10334,6 +10334,7 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
      */
     @Test
     @EnableFlags(Flags.FLAG_LEAUDIO_AURACAST_SIGNAL_RESILIENCE)
+    @DisableFlags(Flags.FLAG_LEAUDIO_AURACAST_SIGNAL_RESILIENCE_PHASE_2)
     public void poorRssi_silenceBroadcast() {
         prepareConnectedDeviceGroup();
         prepareSyncToSourceAndVerify();
@@ -10341,22 +10342,12 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
         mBassClientService.addSource(mCurrentDevice, mBroadcastMetadata1, /* isGroupOp */ true);
         injectRemoteSourceStateSourceAdded(mBroadcastMetadata1, true, true);
 
-        NotificationManager mockNm = mock(NotificationManager.class);
-        mockGetSystemService(mAdapterService, NotificationManager.class, mockNm);
         doReturn(ApplicationProvider.getApplicationContext().getResources())
                 .when(mAdapterService)
                 .getResources();
         doReturn(ApplicationProvider.getApplicationContext().getApplicationInfo())
                 .when(mBassClientService.getBaseContext())
                 .getApplicationInfo();
-        RemoteDevices mockRemoteDevices = mock(RemoteDevices.class);
-        doReturn(mockRemoteDevices).when(mAdapterService).getRemoteDevices();
-        doReturn("Notification Title")
-                .when(mBassClientService.getBaseContext())
-                .getString(anyInt(), any());
-        doReturn(ApplicationProvider.getApplicationContext().getResources())
-                .when(mBassClientService.getBaseContext())
-                .getResources();
 
         // Clear invocations to track new messages
         for (BassClientStateMachine sm : mStateMachines.values()) {
@@ -10364,14 +10355,14 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
         }
 
         // Inject poor RSSI
-        int poorRssi = -75;
+        int poorRssi = BassClientService.RSSI_POOR_THRESHOLD - 5;
         ScanRecord record = ScanRecord.parseFromBytes(getPAScanRecord());
         PeriodicAdvertisingReport poorReport =
                 new PeriodicAdvertisingReport(TEST_SYNC_HANDLE, 0, poorRssi, 0, record);
         onPeriodicAdvertisingReport(poorReport);
         mLooper.dispatchAll();
 
-        // Verify that UPDATE_BCAST_SOURCE was sent with 0 channels selected to silence the stream
+        // Verify UPDATE_BCAST_SOURCE sent with 0 channels selected to silence stream
         for (BassClientStateMachine sm : mStateMachines.values()) {
             ArgumentCaptor<Message> messageCaptor = ArgumentCaptor.forClass(Message.class);
             verify(sm, atLeast(1)).sendMessage(messageCaptor.capture());
@@ -10392,21 +10383,66 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     /**
+     * Validates that under Phase 2, when poor RSSI occurs, BASS client shows warning Toast/earcon
+     * without sending UPDATE_BCAST_SOURCE to silence the audio stream.
+     */
+    @Test
+    @EnableFlags({
+        Flags.FLAG_LEAUDIO_AURACAST_SIGNAL_RESILIENCE,
+        Flags.FLAG_LEAUDIO_AURACAST_SIGNAL_RESILIENCE_PHASE_2
+    })
+    public void poorRssi_phase2_warningToastNoSilence() {
+        prepareConnectedDeviceGroup();
+        prepareSyncToSourceAndVerify();
+
+        mBassClientService.addSource(mCurrentDevice, mBroadcastMetadata1, /* isGroupOp */ true);
+        injectRemoteSourceStateSourceAdded(mBroadcastMetadata1, true, true);
+
+        doReturn(ApplicationProvider.getApplicationContext().getResources())
+                .when(mAdapterService)
+                .getResources();
+        doReturn(ApplicationProvider.getApplicationContext().getApplicationInfo())
+                .when(mBassClientService.getBaseContext())
+                .getApplicationInfo();
+
+        // Clear invocations to track new messages
+        for (BassClientStateMachine sm : mStateMachines.values()) {
+            clearInvocations(sm);
+        }
+
+        // Inject poor RSSI
+        int poorRssi = BassClientService.RSSI_POOR_THRESHOLD - 5;
+        ScanRecord record = ScanRecord.parseFromBytes(getPAScanRecord());
+        PeriodicAdvertisingReport poorReport =
+                new PeriodicAdvertisingReport(TEST_SYNC_HANDLE, 0, poorRssi, 0, record);
+        onPeriodicAdvertisingReport(poorReport);
+        mLooper.dispatchAll();
+
+        // Under Phase 2, verify UPDATE_BCAST_SOURCE is NEVER sent to silence stream
+        for (BassClientStateMachine sm : mStateMachines.values()) {
+            ArgumentCaptor<Message> messageCaptor = ArgumentCaptor.forClass(Message.class);
+            verify(sm, atLeast(0)).sendMessage(messageCaptor.capture());
+            boolean hasUpdateBcastSource =
+                    messageCaptor.getAllValues().stream()
+                            .anyMatch(m -> m.what == BassClientStateMachine.UPDATE_BCAST_SOURCE);
+            assertThat(hasUpdateBcastSource).isFalse();
+        }
+    }
+
+    /**
      * Validates that when a previously silenced stream recovers sufficient signal strength
      * exceeding the minimum hysteresis gap, the BASS client correctly re-selects channels and
      * resumes audio playback.
      */
     @Test
     @EnableFlags(Flags.FLAG_LEAUDIO_AURACAST_SIGNAL_RESILIENCE)
+    @DisableFlags(Flags.FLAG_LEAUDIO_AURACAST_SIGNAL_RESILIENCE_PHASE_2)
     public void poorRssi_resumeBroadcast() {
         prepareConnectedDeviceGroup();
         prepareSyncToSourceAndVerify();
 
         mBassClientService.addSource(mCurrentDevice, mBroadcastMetadata1, /* isGroupOp */ true);
         injectRemoteSourceStateSourceAdded(mBroadcastMetadata1, true, true);
-        doReturn("Notification Title")
-                .when(mBassClientService.getBaseContext())
-                .getString(anyInt(), any());
         doReturn(ApplicationProvider.getApplicationContext().getResources())
                 .when(mBassClientService.getBaseContext())
                 .getResources();
@@ -10418,8 +10454,9 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
 
         // First, trigger an active silence session by tracking a poor RSSI
         ScanRecord record = ScanRecord.parseFromBytes(getPAScanRecord());
+        int poorRssi = BassClientService.RSSI_POOR_THRESHOLD - 5;
         PeriodicAdvertisingReport poorReport =
-                new PeriodicAdvertisingReport(TEST_SYNC_HANDLE, 0, -75, 0, record);
+                new PeriodicAdvertisingReport(TEST_SYNC_HANDLE, 0, poorRssi, 0, record);
         onPeriodicAdvertisingReport(poorReport);
         mLooper.dispatchAll();
 
@@ -10436,8 +10473,7 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
         }
         mLooper.dispatchAll();
 
-        // Verify that UPDATE_BCAST_SOURCE was sent with active channels selected to resume the
-        // stream
+        // Verify UPDATE_BCAST_SOURCE was sent with active channels selected to resume stream
         for (BassClientStateMachine sm : mStateMachines.values()) {
             ArgumentCaptor<Message> messageCaptor = ArgumentCaptor.forClass(Message.class);
             verify(sm, atLeast(1)).sendMessage(messageCaptor.capture());
@@ -10454,6 +10490,62 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
                             .flatMap(subgroup -> subgroup.getChannels().stream())
                             .anyMatch(BluetoothLeBroadcastChannel::isSelected);
             assertThat(anyChannelSelected).isTrue();
+        }
+    }
+
+    /**
+     * Validates that under Phase 2, when signal recovers exceeding the hysteresis gap, no
+     * resume stream command (UPDATE_BCAST_SOURCE) is sent since the stream was never silenced.
+     */
+    @Test
+    @EnableFlags({
+        Flags.FLAG_LEAUDIO_AURACAST_SIGNAL_RESILIENCE,
+        Flags.FLAG_LEAUDIO_AURACAST_SIGNAL_RESILIENCE_PHASE_2
+    })
+    public void poorRssi_phase2_goodRssiNoResume() {
+        prepareConnectedDeviceGroup();
+        prepareSyncToSourceAndVerify();
+
+        mBassClientService.addSource(mCurrentDevice, mBroadcastMetadata1, /* isGroupOp */ true);
+        injectRemoteSourceStateSourceAdded(mBroadcastMetadata1, true, true);
+        doReturn(ApplicationProvider.getApplicationContext().getResources())
+                .when(mBassClientService.getBaseContext())
+                .getResources();
+
+        // Clear invocations
+        for (BassClientStateMachine sm : mStateMachines.values()) {
+            clearInvocations(sm);
+        }
+
+        // First, trigger an active poor RSSI warning state
+        ScanRecord record = ScanRecord.parseFromBytes(getPAScanRecord());
+        int poorRssi = BassClientService.RSSI_POOR_THRESHOLD - 5;
+        PeriodicAdvertisingReport poorReport =
+                new PeriodicAdvertisingReport(TEST_SYNC_HANDLE, 0, poorRssi, 0, record);
+        onPeriodicAdvertisingReport(poorReport);
+        mLooper.dispatchAll();
+
+        // Clear invocations from the poor RSSI warning
+        for (BassClientStateMachine sm : mStateMachines.values()) {
+            clearInvocations(sm);
+        }
+
+        // Completely saturate the EMA filter by injecting recovered RSSI reports multiple times
+        for (int i = 0; i < 20; i++) {
+            PeriodicAdvertisingReport goodReport =
+                    new PeriodicAdvertisingReport(TEST_SYNC_HANDLE, 0, -30, 0, record);
+            onPeriodicAdvertisingReport(goodReport);
+        }
+        mLooper.dispatchAll();
+
+        // Under Phase 2, verify UPDATE_BCAST_SOURCE is NEVER sent on signal recovery
+        for (BassClientStateMachine sm : mStateMachines.values()) {
+            ArgumentCaptor<Message> messageCaptor = ArgumentCaptor.forClass(Message.class);
+            verify(sm, atLeast(0)).sendMessage(messageCaptor.capture());
+            boolean hasUpdateBcastSource =
+                    messageCaptor.getAllValues().stream()
+                            .anyMatch(m -> m.what == BassClientStateMachine.UPDATE_BCAST_SOURCE);
+            assertThat(hasUpdateBcastSource).isFalse();
         }
     }
 }

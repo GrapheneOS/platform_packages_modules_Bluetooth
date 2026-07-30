@@ -30,6 +30,7 @@ import android.util.Base64
 import android.util.Log
 import android.widget.Toast
 import com.android.bluetooth.R
+import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.le_audio.LeAudioConstants
 
 object AuracastUtils {
@@ -171,7 +172,13 @@ object AuracastUtils {
     @JvmStatic
     fun showPoorQualityAlert(context: Context) {
         try {
-            val toastMessage = context.getString(R.string.auracast_poor_quality_toast)
+            val toastRes =
+                if (Flags.leaudioAuracastSignalResiliencePhase2()) {
+                    R.string.auracast_poor_quality_warning_toast
+                } else {
+                    R.string.auracast_poor_quality_toast
+                }
+            val toastMessage = context.getString(toastRes)
             Log.d(TAG, "showPoorQualityAlert: toast=$toastMessage")
 
             // Show Toast message

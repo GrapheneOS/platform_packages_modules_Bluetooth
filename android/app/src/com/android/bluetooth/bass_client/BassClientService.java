@@ -202,9 +202,11 @@ public class BassClientService extends ConnectableProfile {
     /** Tracks the last poor quality threshold trigger RSSI level for a given broadcast ID. */
     private final Map<Integer, Integer> mPoorQualityBroadcastsRssi = new ConcurrentHashMap<>();
 
-    private static final int RSSI_POOR_THRESHOLD =
-            SystemProperties.getInt("bluetooth.le_audio.auracast_rssi_poor_threshold", -70);
-    private static final int RSSI_HYSTERESIS_GAP =
+    @VisibleForTesting
+    static final int RSSI_POOR_THRESHOLD =
+            SystemProperties.getInt("bluetooth.le_audio.auracast_rssi_poor_threshold", -80);
+    @VisibleForTesting
+    static final int RSSI_HYSTERESIS_GAP =
             SystemProperties.getInt("bluetooth.le_audio.auracast_rssi_hysteresis_gap", 10);
 
     /**
@@ -3147,11 +3149,15 @@ public class BassClientService extends ConnectableProfile {
 
             // Evaluate the smoothed RSSI against the poor threshold.
             if (smoothedRssi < RSSI_POOR_THRESHOLD
-                    && !mPausedBroadcastIds.containsKey(broadcastId)) {
-                Log.w(
+                    && !mPausedBroadcastIds.containsKey(broadcastId)
+                    && (!Flags.leaudioAuracastSignalResiliencePhase2()
+                            || !mPoorQualityBroadcastsRssi.containsKey(broadcastId))) {
+                Log.i(
                         TAG,
                         "Poor RSSI detected: " + smoothedRssi + " for broadcast: " + broadcastId);
-                silenceBroadcast(broadcastId);
+                if (!Flags.leaudioAuracastSignalResiliencePhase2()) {
+                    silenceBroadcast(broadcastId);
+                }
                 mPoorQualityBroadcastsRssi.put(broadcastId, (int) smoothedRssi);
 
                 for (Pair<BluetoothLeBroadcastReceiveState, BluetoothDevice> pair :
@@ -3179,7 +3185,9 @@ public class BassClientService extends ConnectableProfile {
                                     + smoothedRssi
                                     + " for broadcast: "
                                     + broadcastId);
-                    resumeBroadcast(broadcastId);
+                    if (!Flags.leaudioAuracastSignalResiliencePhase2()) {
+                        resumeBroadcast(broadcastId);
+                    }
 
                     for (Pair<BluetoothLeBroadcastReceiveState, BluetoothDevice> pair :
                             getReceiveStateDevicePairs(broadcastId)) {
