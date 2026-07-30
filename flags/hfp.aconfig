@@ -264,3 +264,14 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "hfp_aidl_suspend_pending_ack"
+    namespace: "bluetooth"
+    description: "Return PENDING on HFP AIDL SuspendRequest to prevent audio HAL race conditions during SCO teardown."
+    bug: "540747782"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
