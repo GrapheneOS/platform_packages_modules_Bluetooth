@@ -13,9 +13,9 @@
 # limitations under the License.
 """Audio tools."""
 
-import itertools
 import math
 import struct
+import threading
 from collections.abc import Callable, Iterable
 from threading import Thread
 
@@ -39,19 +39,30 @@ class AudioSignal:
         self.amplitude: float = amplitude
         self.fs: int = fs
         self.thread: Thread | None = None
+        self._stop_event: threading.Event = threading.Event()
 
-    def start(self, duration_s: float = 8.0) -> None:
+    def start(self, duration_s: float | None = None) -> None:
         """Generates the audio signal and send it to the transport."""
+        self._stop_event.clear()
         self.thread = Thread(target=self._run, args=(duration_s,), daemon=True)
         self.thread.start()
 
-    def _run(self, duration_s: float) -> None:
+    def stop(self) -> None:
+        """Stops the audio signal generation."""
+        self._stop_event.set()
+
+    def _run(self, duration_s: float | None) -> None:
         stereo_bytes = self._generate_stereo_sine(SINE_FREQUENCY, SINE_DURATION)
 
-        # Send the requested audio.
-        audio = itertools.repeat(stereo_bytes, int(duration_s / SINE_DURATION))
+        def generate_audio() -> Iterable[bytes]:
+            elapsed = 0.0
+            while not self._stop_event.is_set():
+                yield stereo_bytes
+                elapsed += SINE_DURATION
+                if duration_s is not None and elapsed >= duration_s:
+                    break
 
-        self.transport(audio)
+        self.transport(generate_audio())
 
     def _generate_stereo_sine(self, f: float, duration: float) -> bytes:
         num_samples = int(self.fs * duration)

@@ -12,11 +12,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import contextlib
 import threading
 from typing import Any
 
 import grpc
 from pandora._utils import Stream, StreamStream
+from pandora.audio_control_grpc import AudioControl
+from pandora.audio_control_pb2 import (
+    AUDIO_MODE_IN_COMMUNICATION,
+    AUDIO_MODE_NORMAL,
+)
 from pandora.gatt_grpc import GATT
 from pandora.host_grpc import Host
 from pandora.host_pb2 import PUBLIC, RANDOM, AdvertiseResponse, Connection
@@ -24,19 +30,15 @@ from pandora.le_audio_grpc import LeAudio
 from pandora.le_audio_pb2 import (
     AUDIO_SOURCE_VOICE_PERFORMANCE,
     AUDIO_USAGE_GAME,
-    LeAudioCaptureAudioResponse,
-    LeAudioPlaybackAudioRequest,
 )
+from pandora.mediaplayer_grpc import MediaPlayer
+from pandora.mediaplayer_pb2 import REPEAT_ALL
 from pandora.security_grpc import Security, SecurityStorage
 from pandora.security_pb2 import LE_LEVEL3, PairingEvent, PairingEventAnswer
 
-from mmi2grpc._audio import AudioSignal
 from mmi2grpc._helpers import assert_description, match_description
 from mmi2grpc._proxy import ProfileProxy
 from mmi2grpc._rootcanal import Dongle, RootCanal
-
-AUDIO_SIGNAL_AMPLITUDE = 0.8
-AUDIO_SIGNAL_SAMPLING_RATE = 44100
 
 
 class GMAPProxy(ProfileProxy):
@@ -48,26 +50,28 @@ class GMAPProxy(ProfileProxy):
         self.gatt: GATT = GATT(channel)
         self.host: Host = Host(channel)
         self.le_audio: LeAudio = LeAudio(channel)
+        self.audio_control: AudioControl = AudioControl(channel)
+        self.mediaplayer: MediaPlayer = MediaPlayer(channel)
         self.security: Security = Security(channel)
         self.pairing_events: StreamStream[PairingEventAnswer,
                                           PairingEvent] = self.security.OnPairing()
         self.connection: Connection | None = None
         self.is_recording_active: bool = False
-        self.capture_stream: Stream[LeAudioCaptureAudioResponse] | None = None
         self.advertise: Stream[AdvertiseResponse] | None = None
-
-        def convert_frame(data: bytes) -> LeAudioPlaybackAudioRequest:
-            return LeAudioPlaybackAudioRequest(data=data)
-
-        self.audio: AudioSignal = AudioSignal(
-            lambda frames: self.le_audio.LeAudioPlaybackAudio(map(convert_frame, frames)),
-            AUDIO_SIGNAL_AMPLITUDE,
-            AUDIO_SIGNAL_SAMPLING_RATE,
-        )
 
     def test_started(self, test: str, *args: Any, **kwargs: Any) -> str:
         self.rootcanal.select_pts_dongle(Dongle.LAIRD_BL654)
         return "OK"
+
+    def __del__(self) -> None:
+        with contextlib.suppress(Exception):
+            self.mediaplayer.StopTestPlayback()
+        with contextlib.suppress(Exception):
+            self.audio_control.StopRecording()
+        with contextlib.suppress(Exception):
+            self.audio_control.ClearCommunicationDevice()
+        with contextlib.suppress(Exception):
+            self.audio_control.SetAudioMode(audio_mode=AUDIO_MODE_NORMAL)
 
     @assert_description
     def _mmi_20100(self, test: str, pts_addr: bytes, **kwargs: Any) -> str:
@@ -105,6 +109,20 @@ class GMAPProxy(ProfileProxy):
 
         assert False
 
+    @assert_description
+    def _mmi_2000(self, pts_addr: bytes, **kwargs: Any) -> str:
+        """
+        Please enter the secure ID.
+        """
+
+        for event in self.pairing_events:
+            if event.address == pts_addr and event.passkey_entry_notification:
+                return str(event.passkey_entry_notification)
+
+        raise AssertionError(f"Passkey entry notification not matched for {pts_addr.hex()}.")
+
+    MMI_VERIFY_SECURE_ID = _mmi_2000
+
     @match_description
     def _mmi_20106(self, test: str, characteristic_name: str, type: str, **kwargs: Any) -> str:
         r"""
@@ -123,24 +141,20 @@ class GMAPProxy(ProfileProxy):
         to streaming state.
         """
 
-        def start_capture() -> None:
-            assert self.connection is not None
-            self.capture_stream = self.le_audio.LeAudioCaptureAudio(connection=self.connection)
-            self.is_recording_active = True
-
         self.log(f"ASE role: {ase_role}")
         assert self.connection is not None
         self.le_audio.Open(connection=self.connection)
         if "SINK" in ase_role:
-            self.le_audio.LeAudioStart(connection=self.connection, audioUsage=AUDIO_USAGE_GAME)
-            self.audio.start()
+            self.mediaplayer.SetRepeatMode(mode=REPEAT_ALL)
+            self.mediaplayer.StartTestPlayback(audio_usage=AUDIO_USAGE_GAME)
         elif "SOURCE" in ase_role:
-            capture_thread = threading.Thread(target=start_capture, daemon=True)
-            self.le_audio.LeAudioPrepareRecorder(
+            self.audio_control.SetAudioMode(audio_mode=AUDIO_MODE_IN_COMMUNICATION)
+            self.audio_control.SetCommunicationDevice(connection=self.connection)
+            self.audio_control.StartRecording(
                 connection=self.connection,
-                audioSource=AUDIO_SOURCE_VOICE_PERFORMANCE,
+                audio_source=AUDIO_SOURCE_VOICE_PERFORMANCE,
             )
-            capture_thread.start()
+            self.is_recording_active = True
         else:
             assert False
 
@@ -154,33 +168,24 @@ class GMAPProxy(ProfileProxy):
         that, configure both ASEes to streaming state.
         """
 
-        def start_playback() -> None:
-            self.audio.start()
-
-        def start_capture() -> None:
-            assert self.connection is not None
-            self.capture_stream = self.le_audio.LeAudioCaptureAudio(connection=self.connection)
-            self.is_recording_active = True
-
-        capture_thread = threading.Thread(target=start_capture, daemon=True)
-        playback_thread = threading.Thread(target=start_playback, daemon=True)
         assert self.connection is not None
-        self.le_audio.Open(connection=self.connection)
-        self.le_audio.LeAudioPrepareRecorder(
-            connection=self.connection,
-            audioSource=AUDIO_SOURCE_VOICE_PERFORMANCE,
-        )
-        self.le_audio.LeAudioStart(
-            connection=self.connection,
-            audioUsage=AUDIO_USAGE_GAME,
-            metadataTag="VX_AOSP_bidirectional",
-        )
 
-        capture_thread.start()
-        playback_thread.start()
-        playback_thread.join()
-        capture_thread.join()
+        def run_bidirectional() -> None:
+            self.le_audio.Open(connection=self.connection)
+            self.audio_control.SetAudioMode(audio_mode=AUDIO_MODE_IN_COMMUNICATION)
+            self.audio_control.SetCommunicationDevice(connection=self.connection)
+            self.audio_control.StartRecording(
+                connection=self.connection,
+                audio_source=AUDIO_SOURCE_VOICE_PERFORMANCE,
+            )
+            self.is_recording_active = True
+            self.mediaplayer.SetRepeatMode(mode=REPEAT_ALL)
+            self.mediaplayer.StartTestPlayback(
+                audio_usage=AUDIO_USAGE_GAME,
+                metadata_tag="VX_AOSP_BIDIRECTIONAL",
+            )
 
+        threading.Thread(target=run_bidirectional, daemon=True).start()
         return "OK"
 
     @assert_description
@@ -188,14 +193,17 @@ class GMAPProxy(ProfileProxy):
         """
         After processed audio stream data, please release the audio stream
         """
-        if self.audio.thread is not None:
-            self.audio.wait_complete()
-            assert self.connection is not None
-            self.le_audio.LeAudioStop(connection=self.connection)
+        with contextlib.suppress(Exception):
+            self.mediaplayer.StopTestPlayback()
 
         if self.is_recording_active:
-            assert self.connection is not None
-            self.le_audio.LeAudioStopRecorder(connection=self.connection)
+            with contextlib.suppress(Exception):
+                self.audio_control.StopRecording()
+            with contextlib.suppress(Exception):
+                self.audio_control.ClearCommunicationDevice()
+            with contextlib.suppress(Exception):
+                self.audio_control.SetAudioMode(audio_mode=AUDIO_MODE_NORMAL)
+            self.is_recording_active = False
 
         return "OK"
 
@@ -215,52 +223,53 @@ class GMAPProxy(ProfileProxy):
         )
         return "OK"
 
+    @assert_description
+    def _mmi_20002(self, **kwargs: Any) -> str:
+        """
+        Please take action to send Disconnect Request.
+
+        Description: Verify
+        that the Implementation Under Test (IUT) can send Disconnect Request to
+        PTS.
+        """
+        assert self.connection is not None
+        self.host.Disconnect(connection=self.connection)
+        return "OK"
+
     @match_description
-    def _mmi_20206(
-        self,
-        gmap_role_att_handle: str,
-        gmap_role_handle: str,
-        ugg_features_att_handle: str,
-        ugg_features_handle: str,
-        ugt_features_att_handle: str,
-        ugt_features_handle: str,
-        bgs_features_att_handle: str,
-        bgs_features_handle: str,
-        bgr_features_att_handle: str,
-        bgr_features_handle: str,
-        **kwargs: Any,
-    ) -> str:
+    def _mmi_20103(self, characteristic_name: str, service_name: str, **kwargs: Any) -> str:
         r"""
-        Please verify that for each supported characteristic, attribute
-        handle\/UUID pair\(s\) is returned to the upper tester.GMAP Role: Attribute
-        Handle = (?P<gmap_role_att_handle>\S*)
-        Characteristic Properties = 0x02
-        Handle = (?P<gmap_role_handle>\S*)
-        UUID = 0x2C00
+        Please take action to discover the (?P<characteristic_name>(Sink PAC|Sink Audio Locations|Source PAC|Source Audio Locations|Available Audio Contexts|Supported Audio Contexts|Sink Audio Stream Endpoint|Source Audio Stream Endpoint|ASE Control Point|Volume State|Volume Control Point|Volume Flags|Offset State|Audio Input State|Active Preset Index|Hearing Aid Features)) characteristic from the (?P<service_name>(Published Audio Capability|Audio Stream Control|Volume Control|Audio Input Control|Coordinated Set Identification|Common Audio|Telephony and Media Audio|Volume Offset Control|Device Time|Hearing Access Service)).
+        Discover the primary service if needed.
+        Description: Verify that the Implementation Under Test \(IUT\) can send
+        Discover All Characteristics command.
+        """
 
-        UGG Features: Attribute Handle = (?P<ugg_features_att_handle>\S*)
-        Characteristic
-        Properties = 0x02
-        Handle = (?P<ugg_features_handle>\S*)
-        UUID = 0x2C01
+        assert self.connection is not None
+        self.gatt.DiscoverServices(connection=self.connection, force=False)
+        return "OK"
 
-        UGT Features: Attribute
-        Handle = (?P<ugt_features_att_handle>\S*)
-        Characteristic Properties = 0x02
-        Handle = (?P<ugt_features_handle>\S*)
-        UUID = 0x2C02
+    @match_description
+    def _mmi_20105(self, test: str, characteristic_name: str, **kwargs: Any) -> str:
+        r"""
+        Please take action to read the value of the (?P<characteristic_name>(Sink PAC|Sink Audio Locations|Source PAC|Source Audio Locations|Available Audio Contexts|Supported Audio Contexts|Sink Audio Stream Endpoint|Source Audio Stream Endpoint|ASE Control Point|Volume State|Volume Control Point|Volume Flags|Offset State|Audio Input State|Active Preset Index|Hearing Aid Features))
+        characteristic from the (Published Audio Capability|Audio Stream Control|Volume Control|Audio Input Control|Coordinated Set Identification|Common Audio|Telephony and Media Audio|Volume Offset Control|Device Time|Hearing Access Service)
+        service.
+        Description: Verify that the Implementation Under Test \(IUT\) can send
+        Read Characteristic Value Request command.
+        """
 
-        BGS Features: Attribute Handle = (?P<bgs_features_att_handle>\S*)
-        Characteristic
-        Properties = 0x02
-        Handle = (?P<bgs_features_handle>\S*)
-        UUID = 0x2C03
+        assert self.connection is not None
+        self.gatt.DiscoverServices(connection=self.connection, force=False)
+        return "OK"
 
-        BGR Features: Attribute
-        Handle = (?P<bgr_features_att_handle>\S*)
-        Characteristic Properties = 0x02
-        Handle = (?P<bgr_features_handle>\S*)
-        UUID = 0x2C04
+    @assert_description
+    def _mmi_20108(self, **kwargs: Any) -> str:
+        """
+        Please send Exchange MTU Request.
+
+        Description: Verify that the
+        Implementation Under Test (IUT) can send Exchange MTU Request.
         """
 
         return "OK"

@@ -79,6 +79,7 @@ class MediaPlayerBrowserService : MediaBrowserServiceCompat() {
             PlaybackStateCompat.ACTION_STOP or
             PlaybackStateCompat.ACTION_PAUSE or
             PlaybackStateCompat.ACTION_SET_SHUFFLE_MODE or
+            PlaybackStateCompat.ACTION_SET_REPEAT_MODE or
             PlaybackStateCompat.ACTION_SEEK_TO
 
     private fun setPlaybackState(state: Int) {
@@ -90,19 +91,55 @@ class MediaPlayerBrowserService : MediaBrowserServiceCompat() {
         mediaSession.setPlaybackState(playbackStateBuilder.build())
     }
 
-    fun startTestPlayback() {
-        if (mMediaPlayer == null) {
-            // File copied from: development/samples/ApiDemos/res/raw/test_cbr.mp3
-            // to: packages/modules/Bluetooth/android/pandora/server/res/raw/test_cbr.mp3
-            val resourceId: Int = getResources().getIdentifier("test_cbr", "raw", getPackageName())
-            mMediaPlayer = MediaPlayer.create(this, resourceId)
-            if (mMediaPlayer == null) {
-                Log.e(TAG, "Failed to create MediaPlayer.")
+    fun startTestPlayback(
+        audioUsage: Int = android.media.AudioAttributes.USAGE_MEDIA,
+        metadataTag: String? = null,
+    ) {
+        if (mMediaPlayer != null) {
+            stopTestPlayback()
+        }
+        val resourceId: Int = getResources().getIdentifier("test_cbr", "raw", getPackageName())
+        val contentType =
+            when (audioUsage) {
+                android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION,
+                android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION_SIGNALLING,
+                android.media.AudioAttributes.USAGE_CALL_ASSISTANT ->
+                    android.media.AudioAttributes.CONTENT_TYPE_SPEECH
+                else -> android.media.AudioAttributes.CONTENT_TYPE_MUSIC
+            }
+        val attributesBuilder =
+            android.media.AudioAttributes.Builder().setUsage(audioUsage).setContentType(contentType)
+        if (!metadataTag.isNullOrEmpty()) {
+            attributesBuilder.addTag(metadataTag)
+        }
+        val attributes = attributesBuilder.build()
+
+        try {
+            val player = MediaPlayer()
+            val afd = resources.openRawResourceFd(resourceId)
+            if (afd != null) {
+                player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                afd.close()
+                player.setAudioAttributes(attributes)
+                player.prepare()
+                mMediaPlayer = player
+            } else {
+                Log.e(TAG, "Failed to open raw resource test_cbr")
                 return
             }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to initialize MediaPlayer: $e")
+            mMediaPlayer = MediaPlayer.create(this, resourceId)
+            mMediaPlayer?.setAudioAttributes(attributes)
         }
 
-        mMediaPlayer?.setOnCompletionListener { stopTestPlayback() }
+        val isRepeating = getRepeatMode() != PlaybackStateCompat.REPEAT_MODE_NONE
+        mMediaPlayer?.isLooping = isRepeating
+        if (!isRepeating) {
+            mMediaPlayer?.setOnCompletionListener { stopTestPlayback() }
+        } else {
+            mMediaPlayer?.setOnCompletionListener(null)
+        }
 
         mMediaPlayer?.start()
         setPlaybackState(PlaybackStateCompat.STATE_PLAYING)
@@ -230,6 +267,23 @@ class MediaPlayerBrowserService : MediaBrowserServiceCompat() {
         }
     }
 
+    fun getRepeatMode(): Int {
+        val controller = mediaSession.getController()
+        return controller.getRepeatMode()
+    }
+
+    fun setRepeatMode(repeatMode: Int) {
+        val controller = mediaSession.getController()
+        val transportControls = controller.getTransportControls()
+        when (repeatMode) {
+            PlaybackStateCompat.REPEAT_MODE_NONE,
+            PlaybackStateCompat.REPEAT_MODE_ONE,
+            PlaybackStateCompat.REPEAT_MODE_ALL,
+            PlaybackStateCompat.REPEAT_MODE_GROUP -> transportControls.setRepeatMode(repeatMode)
+            else -> transportControls.setRepeatMode(PlaybackStateCompat.REPEAT_MODE_NONE)
+        }
+    }
+
     fun seekTo(position: Long) {
         mMediaPlayer?.seekTo(position.toInt())
         setPlaybackState(mediaSession.controller.playbackState.state)
@@ -265,6 +319,12 @@ class MediaPlayerBrowserService : MediaBrowserServiceCompat() {
             override fun onSetShuffleMode(shuffleMode: Int) {
                 Log.i(TAG, "MediaSessionCallback——》onSetShuffleMode $shuffleMode")
                 mediaSession.setShuffleMode(shuffleMode)
+            }
+
+            override fun onSetRepeatMode(repeatMode: Int) {
+                Log.i(TAG, "MediaSessionCallback——》onSetRepeatMode $repeatMode")
+                mediaSession.setRepeatMode(repeatMode)
+                mMediaPlayer?.isLooping = (repeatMode != PlaybackStateCompat.REPEAT_MODE_NONE)
             }
 
             override fun onSeekTo(pos: Long) {

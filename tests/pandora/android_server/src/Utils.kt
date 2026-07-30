@@ -375,11 +375,19 @@ fun buildAudioTrack(
     }
     Log.i(TAG, "buildAudioTrack: min buffer size=$minBufferSize")
 
+    val contentType =
+        when (audioUsage) {
+            AudioAttributes.USAGE_VOICE_COMMUNICATION,
+            AudioAttributes.USAGE_VOICE_COMMUNICATION_SIGNALLING,
+            AudioAttributes.USAGE_CALL_ASSISTANT -> AudioAttributes.CONTENT_TYPE_SPEECH
+            else -> AudioAttributes.CONTENT_TYPE_MUSIC
+        }
+
     return AudioTrack.Builder()
         .setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(audioUsage)
-                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .setContentType(contentType)
                 .addTag(metadataTag)
                 .build()
         )

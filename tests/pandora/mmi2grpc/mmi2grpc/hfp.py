@@ -14,17 +14,16 @@
 """HFP proxy module."""
 import sys
 import threading
-import time
 from typing import Any
 
 import grpc
 from pandora._utils import StreamStream
 from pandora.hfp_grpc import HFP
+from pandora.hfp_pb2 import SCO_AUDIO_STATE_CONNECTED
 from pandora.host_grpc import Host
 from pandora.host_pb2 import CONNECTABLE, DISCOVERABLE_GENERAL, Connection
 from pandora.security_grpc import Security, SecurityStorage
 from pandora.security_pb2 import PairingEvent, PairingEventAnswer
-from pandora.hfp_pb2 import SCO_AUDIO_STATE_CONNECTED
 from pandora.telecom_grpc import Telecom
 from pandora.telecom_pb2 import (
     AUDIO_PATH_HANDSFREE,
@@ -69,7 +68,7 @@ class HFPProxy(ProfileProxy):
 
     def asyncWaitConnection(self,
                             pts_addr: bytes,
-                            delay: int | float = WAIT_DELAY_BEFORE_CONNECTION) -> None:
+                            delay: float = WAIT_DELAY_BEFORE_CONNECTION) -> None:
         """
         Send a WaitConnection in a grpc callback
         """
