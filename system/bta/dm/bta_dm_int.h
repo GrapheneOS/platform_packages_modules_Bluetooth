@@ -331,5 +331,6 @@ void bta_dm_acl_up(const AclLinkSpec& link_spec, uint16_t acl_handle, bool local
 void bta_dm_acl_down(const AclLinkSpec& link_spec, bool locally_initiated);
 void bta_dm_init_cb();
 void bta_dm_deinit_cb();
+void bta_dm_adjust_roles();
 
 }  // namespace bluetooth::legacy::testing
