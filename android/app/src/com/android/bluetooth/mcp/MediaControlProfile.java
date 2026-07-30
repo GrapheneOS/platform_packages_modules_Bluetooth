@@ -550,9 +550,10 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
         return MediaControlGattServiceInterface.TRACK_POSITION_UNAVAILABLE;
     }
 
-    private long getDriftCorrectedTrackPosition(PlaybackState state) {
+    @VisibleForTesting
+    long getDriftCorrectedTrackPosition(PlaybackState state) {
         long position = state.getPosition();
-        if (playerState2McsState(state.getState()) == MediaState.PLAYING) {
+        if (state.getState() == PlaybackState.STATE_PLAYING) {
             position = position + SystemClock.elapsedRealtime() - state.getLastPositionUpdateTime();
         }
 
@@ -843,7 +844,7 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
                     entry(PlaybackState.STATE_PLAYING, MediaState.PLAYING),
                     entry(PlaybackState.STATE_FAST_FORWARDING, MediaState.SEEKING),
                     entry(PlaybackState.STATE_REWINDING, MediaState.SEEKING),
-                    entry(PlaybackState.STATE_BUFFERING, MediaState.PAUSED),
+                    entry(PlaybackState.STATE_BUFFERING, MediaState.PLAYING),
                     entry(PlaybackState.STATE_ERROR, MediaState.INACTIVE),
                     entry(PlaybackState.STATE_CONNECTING, MediaState.INACTIVE),
                     entry(PlaybackState.STATE_SKIPPING_TO_PREVIOUS, MediaState.PAUSED),

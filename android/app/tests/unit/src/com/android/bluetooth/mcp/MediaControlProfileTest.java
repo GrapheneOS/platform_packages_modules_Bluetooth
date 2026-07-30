@@ -38,6 +38,7 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.media.session.PlaybackState;
 import android.os.ParcelUuid;
+import android.os.SystemClock;
 
 import androidx.test.filters.MediumTest;
 
@@ -58,6 +59,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.UUID;
 
@@ -155,7 +157,7 @@ public class MediaControlProfileTest {
         assertThat(mMediaControlProfile.playerState2McsState(PlaybackState.STATE_REWINDING))
                 .isEqualTo(MediaState.SEEKING);
         assertThat(mMediaControlProfile.playerState2McsState(PlaybackState.STATE_BUFFERING))
-                .isEqualTo(MediaState.PAUSED);
+                .isEqualTo(MediaState.PLAYING);
         assertThat(mMediaControlProfile.playerState2McsState(PlaybackState.STATE_ERROR))
                 .isEqualTo(MediaState.INACTIVE);
         assertThat(mMediaControlProfile.playerState2McsState(PlaybackState.STATE_CONNECTING))
@@ -183,6 +185,63 @@ public class MediaControlProfileTest {
 
         assertThat(mMcpServiceCallbacks.onGetCurrentTrackPosition())
                 .isNotEqualTo(MediaControlGattServiceInterface.TRACK_POSITION_UNAVAILABLE);
+    }
+
+    @Test
+    public void testGetDriftCorrectedTrackPosition() {
+        long position = 1000L;
+        long duration = 10000L;
+        mMetadata.duration = Long.toString(duration);
+
+        long updateTime = SystemClock.elapsedRealtime() - 2000L;
+
+        // STATE_PLAYING: position should drift based on elapsed time
+        PlaybackState playingState =
+                new PlaybackState.Builder()
+                        .setState(PlaybackState.STATE_PLAYING, position, 1.0f, updateTime)
+                        .build();
+        assertThat(mMediaControlProfile.getDriftCorrectedTrackPosition(playingState))
+                .isAtLeast(position + 2000L);
+
+        // STATE_BUFFERING: position should NOT drift (remains unchanged)
+        PlaybackState bufferingState =
+                new PlaybackState.Builder()
+                        .setState(PlaybackState.STATE_BUFFERING, position, 1.0f, updateTime)
+                        .build();
+        assertThat(mMediaControlProfile.getDriftCorrectedTrackPosition(bufferingState))
+                .isEqualTo(position);
+
+        // STATE_PAUSED: position should NOT drift
+        PlaybackState pausedState =
+                new PlaybackState.Builder()
+                        .setState(PlaybackState.STATE_PAUSED, position, 1.0f, updateTime)
+                        .build();
+        assertThat(mMediaControlProfile.getDriftCorrectedTrackPosition(pausedState))
+                .isEqualTo(position);
+
+        // STATE_STOPPED: position should NOT drift
+        PlaybackState stoppedState =
+                new PlaybackState.Builder()
+                        .setState(PlaybackState.STATE_STOPPED, position, 1.0f, updateTime)
+                        .build();
+        assertThat(mMediaControlProfile.getDriftCorrectedTrackPosition(stoppedState))
+                .isEqualTo(position);
+
+        // Clamping to duration
+        PlaybackState clampedState =
+                new PlaybackState.Builder()
+                        .setState(PlaybackState.STATE_PLAYING, duration, 1.0f, updateTime)
+                        .build();
+        assertThat(mMediaControlProfile.getDriftCorrectedTrackPosition(clampedState))
+                .isEqualTo(duration);
+
+        // Clamping negative position
+        PlaybackState negativePositionState =
+                new PlaybackState.Builder()
+                        .setState(PlaybackState.STATE_PAUSED, -500L, 1.0f, updateTime)
+                        .build();
+        assertThat(mMediaControlProfile.getDriftCorrectedTrackPosition(negativePositionState))
+                .isEqualTo(0L);
     }
 
     @Test
@@ -519,5 +578,30 @@ public class MediaControlProfileTest {
         mMediaControlProfile.onDeviceAuthorizationRemoved(device);
 
         verify(mGMcsService).onDeviceAuthorizationRemoved(eq(device));
+    }
+
+    @Test
+    public void testPlayerStateBufferingReportsPlayingToGattService() {
+        MediaControlProfile.ListCallback listCallback = listCallbackCaptor.getValue();
+        clearInvocations(mGMcsService);
+
+        // Simulate active player in STATE_BUFFERING (e.g. buffering a track during
+        // playback)
+        PlaybackState bufferingState =
+                new PlaybackState.Builder()
+                        .setState(PlaybackState.STATE_BUFFERING, 10, 1.0f)
+                        .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE)
+                        .build();
+        MediaData bufferingData = new MediaData(mMetadata, bufferingState, new ArrayList<>());
+
+        // Feed media update to MCP callback
+        listCallback.run(bufferingData);
+
+        // Verify GMCS receives updatePlayerState
+        verify(mGMcsService, timeout(100).times(1)).updatePlayerState(stateMapCaptor.capture());
+        HashMap stateMap = stateMapCaptor.getValue();
+
+        // Verify that MCP reports PLAYING (not PAUSED) to remote LE Audio peers
+        assertThat(stateMap.get(PlayerStateField.PLAYBACK_STATE)).isEqualTo(MediaState.PLAYING);
     }
 }
