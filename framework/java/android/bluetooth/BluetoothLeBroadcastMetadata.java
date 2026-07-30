@@ -695,7 +695,7 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
         @RequiresNoPermission
         public @NonNull Builder setPresentationDelayMicros(
                 @IntRange(from = 0, to = 0xFFFFFF) int presentationDelayMicros) {
-            if (presentationDelayMicros < 0 || presentationDelayMicros >= 0xFFFFFF) {
+            if (presentationDelayMicros < 0 || presentationDelayMicros > 0xFFFFFF) {
                 throw new IllegalArgumentException(
                         "presentationDelayMicros "
                                 + presentationDelayMicros

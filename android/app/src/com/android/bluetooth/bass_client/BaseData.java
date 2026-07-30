@@ -134,6 +134,10 @@ record BaseData(Base base) {
             }
 
             int numBis = (int) serviceData[offset++] & 0xFF;
+            if (numBis < 1) {
+                Log.w(TAG, "parseBaseData: invalid number of bises: " + numBis);
+                return null;
+            }
             BaseSubgroup subgroup = new BaseSubgroup();
 
             subgroup.mCodecId =
@@ -198,7 +202,7 @@ record BaseData(Base base) {
 
                 BaseBis bis = new BaseBis();
 
-                bis.mIndex = serviceData[offset++];
+                bis.mIndex = (int) serviceData[offset++] & 0xFF;
 
                 // Copy and validate codec configuration data
                 codecConfigurationLength = (int) serviceData[offset++] & 0xFF;
