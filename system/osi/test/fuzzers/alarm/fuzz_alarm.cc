@@ -57,17 +57,13 @@ private:
   uint64_t mCount = 0;
 };
 static btsemaphore semaphore;
-static int cb_counter;
 static MessageLoopThread* thread = new MessageLoopThread("fake main thread");
 
 bluetooth::common::MessageLoopThread* get_main_thread() { return thread; }
 
-static void cb(void* /*data*/) {
-  ++cb_counter;
-  semaphore.post();
-}
+static void cb(void* /*data*/) { semaphore.post(); }
 
-void setup() { cb_counter = 0; }
+void setup() {}
 void teardown() {}
 
 alarm_t* fuzz_init_alarm(FuzzedDataProvider* dataProvider) {
