@@ -104,8 +104,6 @@ static std::shared_timed_mutex interface_mutex;
 static jobject mCallbacksObj = nullptr;
 static std::shared_timed_mutex callbacks_mutex;
 
-static jclass class_LeAudioNativeInterface;
-
 static jobject prepareCodecConfigObj(JNIEnv* env, btle_audio_codec_config_t codecConfig) {
   log::info(
           "ct: {}, codec_priority: {}, sample_rate: {}, bits_per_sample: {}, "
@@ -418,10 +416,6 @@ static void initNative(JNIEnv* env, jobject object, jobjectArray codecOffloading
     log::error("Bluetooth module is not loaded");
     return;
   }
-
-  jclass tmpControllerInterface =
-          env->FindClass("com/android/bluetooth/le_audio/LeAudioNativeInterface");
-  class_LeAudioNativeInterface = (jclass)env->NewGlobalRef(tmpControllerInterface);
 
   if (mCallbacksObj != nullptr) {
     log::info("Cleaning up LeAudio callback object");
