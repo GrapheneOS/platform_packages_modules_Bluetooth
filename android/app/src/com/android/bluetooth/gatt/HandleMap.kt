@@ -34,12 +34,22 @@ class HandleMap {
     val entries = CopyOnWriteArrayList<Entry>()
     private var lastCharacteristic = 0
 
-    private val nextRequestId = AtomicInteger(0)
+    private val nextRequestId = AtomicInteger(1)
     private val requestContextMap = ConcurrentHashMap<Int, RequestContext>()
 
     fun clear() {
         entries.clear()
         requestContextMap.clear()
+    }
+
+    /** Remove all contexts based on serverIf */
+    fun deleteRequestContextsByServerIf(serverIf: Int) {
+        val before = requestContextMap.size
+        requestContextMap.values.removeIf { it.serverIf == serverIf }
+        val removed = before - requestContextMap.size
+        if (removed > 0) {
+            Log.d(TAG, "deleteRequestContextsByServerIf(serverIf=$serverIf): removed $removed")
+        }
     }
 
     data class Entry(
