@@ -490,7 +490,7 @@ static void on_gatt_offload_unregister_service_complete(uint16_t session_id) {
   AppId app_id = gatt_get_app_id(conn_id);
   remove_hal_session(session_id, GattOffloadSessionStateEnum::GATT_OFFLOAD_SESSION_STATE_STOPPED,
                      gatt_status_to_offload_error_enum(session.status));
-  for (auto& [i, p_reg] : gatt_cb.cl_rcb_map) {
+  for (auto& [unused_i, p_reg] : gatt_cb.cl_rcb_map) {
     if (p_reg->app_id != app_id) {
       continue;
     }
@@ -503,27 +503,34 @@ static void on_gatt_offload_unregister_service_complete(uint16_t session_id) {
 
 static void on_gatt_offload_clear_services_complete(uint16_t acl_connection_handle) {
   log::info("acl_connection_handle: 0x{:x}", acl_connection_handle);
-  auto iter = gatt_cb.offload_sessions.begin();
-  while ((iter = std::find_if(
-                  iter, gatt_cb.offload_sessions.end(), [acl_connection_handle](auto& el) {
-                    return el.second.hal_session.acl_connection_handle == acl_connection_handle;
-                  })) != gatt_cb.offload_sessions.end()) {
-    tGATT_OFFLOAD_SESSION& session = iter->second;
-    tCONN_ID conn_id = session.conn_id;
-    AppId app_id = gatt_get_app_id(conn_id);
-    uint16_t session_id = session.hal_session.id;
-    remove_hal_session(session_id, GattOffloadSessionStateEnum::GATT_OFFLOAD_SESSION_STATE_STOPPED,
-                       GattOffloadErrorEnum::GATT_OFFLOAD_ERROR_NONE);
-    for (auto& [i, p_reg] : gatt_cb.cl_rcb_map) {
-      if (p_reg->app_id != app_id) {
+  struct MatchingSessionInfo {
+    uint16_t session_id;
+    tCONN_ID conn_id;
+    AppId app_id;
+  };
+  std::vector<MatchingSessionInfo> sessions_to_clear;
+  for (const auto& [unused_id, session] : gatt_cb.offload_sessions) {
+    if (session.hal_session.acl_connection_handle == acl_connection_handle) {
+      tCONN_ID conn_id = session.conn_id;
+      AppId app_id = gatt_get_app_id(conn_id);
+      uint16_t session_id = session.hal_session.id;
+      sessions_to_clear.push_back({session_id, conn_id, app_id});
+    }
+  }
+
+  for (const auto& info : sessions_to_clear) {
+    remove_hal_session(
+        info.session_id, GattOffloadSessionStateEnum::GATT_OFFLOAD_SESSION_STATE_STOPPED,
+        GattOffloadErrorEnum::GATT_OFFLOAD_ERROR_NONE);
+    for (auto& [unused_i, p_reg] : gatt_cb.cl_rcb_map) {
+      if (p_reg->app_id != info.app_id) {
         continue;
       }
       if (p_reg->in_use && p_reg->app_cb.p_characteristics_unoffloaded_cb) {
-        (*p_reg->app_cb.p_characteristics_unoffloaded_cb)(conn_id, session_id,
+        (*p_reg->app_cb.p_characteristics_unoffloaded_cb)(info.conn_id, info.session_id,
                                                           tGATT_STATUS::GATT_SUCCESS);
       }
     }
-    ++iter;
   }
 }
 
