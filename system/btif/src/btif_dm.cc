@@ -781,6 +781,12 @@ static void bond_state_changed(bt_status_t status, const RawAddress& bd_addr,
     return;
   }
 
+  if (state == BT_BOND_STATE_BONDING && bd_addr != pairing_cb.bd_addr &&
+      bd_addr != pairing_cb.static_bdaddr) {
+    pairing_cb.ble = {};
+    pairing_cb.static_bdaddr = {};
+  }
+
   if (com_android_bluetooth_flags_pairing_decoupled()) {
     if (state == BT_BOND_STATE_BONDING) {
       // Save state for the device if it is bonding
