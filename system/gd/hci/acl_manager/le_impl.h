@@ -844,34 +844,37 @@ public:
   void cancel_direct_connect(AddressWithType address_with_type) {
     direct_connect_remove(address_with_type);
 
-    if (background_connections_.contains(address_with_type)) {
-      if (com_android_bluetooth_flags_rssi_threshold_for_le_conn_impl()) {
-        auto thresholds = background_connections_[address_with_type];
-        auto it = accept_list.find(address_with_type);
-        if (it == accept_list.end() ||
-            it->second.path_loss_threshold != thresholds.path_loss_threshold ||
-            it->second.rssi_threshold != thresholds.rssi_threshold) {
-          log::info(
-                  "Direct connect cancelled, restoring background thresholds for {}: pl={}, "
-                  "rssi={}",
-                  address_with_type, thresholds.path_loss_threshold, thresholds.rssi_threshold);
-          // Note: add_device_to_accept_list will asynchronously trigger disarm/re-arm
-          //       via LeAddressManager to avoid double-cancel races.
-          add_device_to_accept_list(address_with_type, thresholds.path_loss_threshold,
-                                    thresholds.rssi_threshold);
-        } else {
-          log::info(
-                  "Direct connect cancelled, thresholds didn't change for {}. Disarming to update "
-                  "scan parameters.",
-                  address_with_type);
-          disarm_connectability();
-        }
-      } else {
-        disarm_connectability();
-      }
-    } else {
-      // no more connection attempt
+    if (!background_connections_.contains(address_with_type)) {
+      // Upper layers call this method only if they believe there are some background connections
+      log::warn("{} no more background connection attempts", address_with_type);
       remove_device_from_accept_list(address_with_type);
+      return;
+    }
+
+    if (!com_android_bluetooth_flags_rssi_threshold_for_le_conn_impl()) {
+      disarm_connectability();
+      return;
+    }
+
+    auto thresholds = background_connections_[address_with_type];
+    auto it = accept_list.find(address_with_type);
+    if (it == accept_list.end() ||
+        it->second.path_loss_threshold != thresholds.path_loss_threshold ||
+        it->second.rssi_threshold != thresholds.rssi_threshold) {
+      log::info(
+              "Direct connect cancelled, restoring background thresholds for {}: pl={}, "
+              "rssi={}",
+              address_with_type, thresholds.path_loss_threshold, thresholds.rssi_threshold);
+      // Note: add_device_to_accept_list will asynchronously trigger disarm/re-arm
+      //       via LeAddressManager to avoid double-cancel races.
+      add_device_to_accept_list(address_with_type, thresholds.path_loss_threshold,
+                                thresholds.rssi_threshold);
+    } else {
+      log::info(
+              "Direct connect cancelled, thresholds didn't change for {}. Disarming to update "
+              "scan parameters.",
+              address_with_type);
+      disarm_connectability();
     }
   }
 
