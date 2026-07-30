@@ -52,6 +52,7 @@ import java.time.Duration
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.awaitClose
@@ -64,6 +65,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import pandora.HostGrpc.HostImplBase
 import pandora.HostProto.*
 
@@ -149,16 +151,18 @@ class Host(
 
         val stateFlow =
             flow
-                .filter { it.getAction() == BluetoothAdapter.ACTION_BLE_STATE_CHANGED }
+                .filter { it.action == BluetoothAdapter.ACTION_BLE_STATE_CHANGED }
                 .map { it.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR) }
 
         if (bluetoothAdapter.isEnabled) {
+            val turningOff = scope.async { stateFlow.first { it == BluetoothAdapter.STATE_OFF } }
             bluetoothAdapter.disable()
-            stateFlow.filter { it == BluetoothAdapter.STATE_OFF }.first()
+            turningOff.await()
         }
 
+        val turningOn = scope.async { stateFlow.first { it == BluetoothAdapter.STATE_ON } }
         bluetoothAdapter.enable()
-        stateFlow.filter { it == BluetoothAdapter.STATE_ON }.first()
+        turningOn.await()
     }
 
     override fun factoryReset(request: Empty, responseObserver: StreamObserver<Empty>) {
@@ -176,17 +180,22 @@ class Host(
                     .shareIn(scope, SharingStarted.Eagerly)
                     .map { it.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR) }
 
-            val wasEnabled = bluetoothAdapter.isEnabled
-
-            bluetoothAdapter.clearBluetooth()
-
-            // Factory resets places Bluetooth in the same state as it was before the API
-            // call. Bluetooth must be manually turned on if it was off before.
-            if (!wasEnabled) {
-                bluetoothAdapter.enable()
+            withTimeout(30_000) {
+                if (bluetoothAdapter.isEnabled) {
+                    val turningOff = async { stateFlow.first { it == BluetoothAdapter.STATE_OFF } }
+                    val turningOn = async {
+                        turningOff.await()
+                        stateFlow.first { it == BluetoothAdapter.STATE_ON }
+                    }
+                    bluetoothAdapter.clearBluetooth()
+                    turningOn.await()
+                } else {
+                    bluetoothAdapter.clearBluetooth()
+                    val turningOn = async { stateFlow.first { it == BluetoothAdapter.STATE_ON } }
+                    bluetoothAdapter.enable()
+                    turningOn.await()
+                }
             }
-
-            stateFlow.filter { it == BluetoothAdapter.STATE_ON }.first()
 
             initiatedConnection.clear()
             waitedAclConnection.clear()
