@@ -56,7 +56,6 @@ static jmethodID method_onNowPlayingContentChanged;
 static jmethodID method_onAvailablePlayersChanged;
 static jmethodID method_onCoverArtPsmReceived;
 
-static jclass class_AvrcpControllerNativeInterface;
 static jclass class_AvrcpItem;
 static jclass class_AvrcpPlayer;
 
@@ -619,10 +618,6 @@ static void initNative(JNIEnv* env, jobject object) {
 
   jclass tmpBtPlayer = env->FindClass("com/android/bluetooth/avrcpcontroller/AvrcpPlayer");
   class_AvrcpPlayer = (jclass)env->NewGlobalRef(tmpBtPlayer);
-
-  jclass tmpControllerInterface =
-          env->FindClass("com/android/bluetooth/avrcpcontroller/AvrcpControllerNativeInterface");
-  class_AvrcpControllerNativeInterface = (jclass)env->NewGlobalRef(tmpControllerInterface);
 
   const bt_interface_t* btInf = getBluetoothInterface();
   if (btInf == NULL) {
