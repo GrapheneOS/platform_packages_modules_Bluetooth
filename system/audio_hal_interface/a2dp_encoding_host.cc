@@ -70,14 +70,10 @@ void set_remote_delay(uint16_t /*delay_report*/) {}
 bool is_hal_enabled() { return true; }
 bool is_hal_offloading() { return false; }
 
-static StreamCallbacks null_stream_callbacks_;
-static StreamCallbacks const* stream_callbacks_ = &null_stream_callbacks_;
-
 bool init([[maybe_unused]] bluetooth::common::MessageLoopThread* message_loop,
           [[maybe_unused]] StreamCallbacks const* stream_callbacks,
           [[maybe_unused]] bool offload_enabled, [[maybe_unused]] bool offload_v2_supported,
           [[maybe_unused]] const std::vector<btav_a2dp_codec_config_t>& offloading_preference) {
-  stream_callbacks_ = stream_callbacks;
   return true;
 }
 
@@ -86,7 +82,7 @@ bool init_decoder([[maybe_unused]] bluetooth::audio::a2dp::StreamCallbacks const
   return false;
 }
 
-void cleanup() { stream_callbacks_ = &null_stream_callbacks_; }
+void cleanup() {}
 
 // Set up the codec into BluetoothAudio HAL
 bool setup_codec(const ahal_codec_configuration& /* config */) { return true; }
