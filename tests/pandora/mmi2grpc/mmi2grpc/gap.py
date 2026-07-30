@@ -80,6 +80,9 @@ class GAPProxy(ProfileProxy):
         self._auto_confirm_requests()
 
     def test_started(self, test: str, description: str, pts_addr: bytes) -> str:
+        # Set a short name to avoid legacy advertising data too long.
+        self.host.SetLocalName(name="Android PTS")
+
         if test in [
                 "GAP/CONN/CPUP/BV-06-C",
         ]:
