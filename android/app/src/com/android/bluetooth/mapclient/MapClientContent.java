@@ -570,28 +570,21 @@ class MapClientContent {
      */
     boolean addThreadContactsToEntries(Bmessage bmsg, String thread) {
         String threadId = Uri.parse(thread).getLastPathSegment();
+        Uri uri = Uri.withAppendedPath(MmsSms.CONTENT_CONVERSATIONS_URI, threadId + "/recipients");
 
-        debug("MATCHING THREAD" + threadId);
-        debug(MmsSms.CONTENT_CONVERSATIONS_URI + threadId + "/recipients");
+        debug(
+                ("addThreadContactsToEntries(thread=" + thread + "): ")
+                        + ("threadId=" + threadId)
+                        + (", uri=" + uri));
 
-        try (Cursor cursor =
-                mResolver.query(
-                        Uri.withAppendedPath(
-                                MmsSms.CONTENT_CONVERSATIONS_URI, threadId + "/recipients"),
-                        null,
-                        null,
-                        null,
-                        null)) {
+        try (Cursor cursor = mResolver.query(uri, null, null, null, null)) {
             if (cursor.moveToNext()) {
-                debug("Columns" + Arrays.toString(cursor.getColumnNames()));
-                verbose(
-                        "CONTACT LIST: "
-                                + cursor.getString(cursor.getColumnIndex("recipient_ids")));
-                addRecipientsToEntries(
-                        bmsg, cursor.getString(cursor.getColumnIndex("recipient_ids")).split(" "));
+                String recipients = cursor.getString(cursor.getColumnIndex("recipient_ids"));
+                verbose("addThreadContactsToEntries(thread=" + thread + "): ids=" + recipients);
+                addRecipientsToEntries(bmsg, recipients.split(" "));
                 return true;
             } else {
-                warn("Thread Not Found");
+                warn("addThreadContactsToEntries(thread=" + thread + "): Thread Not Found");
                 return false;
             }
         }
