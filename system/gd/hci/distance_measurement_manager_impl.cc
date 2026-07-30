@@ -23,6 +23,7 @@
 #include <math.h>
 #include <utils/SystemClock.h>
 
+#include <algorithm>
 #include <chrono>
 #include <complex>
 #include <unordered_map>
@@ -86,7 +87,7 @@ static constexpr uint8_t kMaxRetryCounterForReadRemoteCapability = 0x03;
 static constexpr uint8_t kMaxRetryCounterForReadRemoteTransmitPowerLevel = 0x03;
 static constexpr uint8_t kMaxRetryCounterForCreateConfig = 0x03;
 static constexpr uint8_t kMaxRetryCounterForSetProcedureParameter = 0x0a;
-static constexpr uint8_t kMaxRetryCounterForCsEnable = 0x03;
+static constexpr uint32_t kCsEnableTimeoutMs = 5000;      // 5s
 static constexpr uint16_t kCommandRetryIntervalMs = 300;  // 300 ms
 static constexpr uint16_t kInvalidConnInterval = 0;  // valid value is from 0x0006 to 0x0C80
 static constexpr uint16_t kDefaultRasMtu = 247;      // Section 3.1.2 of RAP 1.0
@@ -257,6 +258,12 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
     std::unique_ptr<cs::RequesterSessionMetrics> requester_metrics_ = nullptr;
     bool last_bluetooth_audio_streaming = false;
     bool send_data_to_responder = false;
+
+    uint8_t GetMaxRetryCounterForCsEnable() const {
+      uint16_t valid_interval = interval_ms > 0 ? interval_ms : kDefaultIntervalMs;
+      uint32_t max_retry = kCsEnableTimeoutMs / valid_interval;
+      return static_cast<uint8_t>(std::clamp(max_retry, 1u, 50u));
+    }
   };
 
   bool get_free_config_id(uint16_t connection_handle, uint8_t& config_id) {
@@ -1152,9 +1159,11 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
         return;
       }
 
-      log::error("Error code {} for connection_handle {}. Retry counter {}", ErrorCodeText(status),
-                 connection_handle, req_it->second.retry_counter_for_cs_enable);
-      if (req_it->second.retry_counter_for_cs_enable++ >= kMaxRetryCounterForCsEnable) {
+      uint8_t max_retry = req_it->second.GetMaxRetryCounterForCsEnable();
+      log::error("Error code {} for connection_handle {}. Retry counter {}/{}",
+                 ErrorCodeText(status), connection_handle,
+                 req_it->second.retry_counter_for_cs_enable, max_retry);
+      if (req_it->second.retry_counter_for_cs_enable++ >= max_retry) {
         handle_cs_setup_failure(
                 connection_handle, REASON_INTERNAL_ERROR,
                 ChannelSoundingStopReason::REASON_PROCEDURE_ENABLE_COMMAND_STATUS_ERROR);
@@ -1676,9 +1685,11 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
 
       // maybe dead code, leave it here for safe. controller may never send 'ENABLED' with error.
       if (live_tracker->local_start && event_view.GetStatus() != ErrorCode::SUCCESS) {
-        log::warn("Received ENABLED procedure with error code {}. Retry counter {}",
-                  ErrorCodeText(event_view.GetStatus()), live_tracker->retry_counter_for_cs_enable);
-        if (live_tracker->retry_counter_for_cs_enable++ >= kMaxRetryCounterForCsEnable) {
+        uint8_t max_retry = live_tracker->GetMaxRetryCounterForCsEnable();
+        log::warn("Received ENABLED procedure with error code {}. Retry counter {}/{}",
+                  ErrorCodeText(event_view.GetStatus()), live_tracker->retry_counter_for_cs_enable,
+                  max_retry);
+        if (live_tracker->retry_counter_for_cs_enable++ >= max_retry) {
           handle_cs_setup_failure(connection_handle, REASON_INTERNAL_ERROR);
         } else {
           live_tracker->procedure_schedule_guard_alarm->Cancel();
@@ -1750,10 +1761,11 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
         if (req_it != cs_requester_trackers_.end() &&
             req_it->second.state == CsTrackerState::WAIT_FOR_PROCEDURE_ENABLED &&
             config_id == req_it->second.used_config_id) {
-          log::warn("Received DISABLED procedure with error code {}. Retry counter {}",
+          uint8_t max_retry = req_it->second.GetMaxRetryCounterForCsEnable();
+          log::warn("Received DISABLED procedure with error code {}. Retry counter {}/{}",
                     ErrorCodeText(event_view.GetStatus()),
-                    req_it->second.retry_counter_for_cs_enable);
-          if (req_it->second.retry_counter_for_cs_enable++ >= kMaxRetryCounterForCsEnable) {
+                    req_it->second.retry_counter_for_cs_enable, max_retry);
+          if (req_it->second.retry_counter_for_cs_enable++ >= max_retry) {
             handle_cs_setup_failure(
                     connection_handle, REASON_INTERNAL_ERROR,
                     ChannelSoundingStopReason::REASON_PROCEDURE_ENABLE_COMPLETE_FAILED);
