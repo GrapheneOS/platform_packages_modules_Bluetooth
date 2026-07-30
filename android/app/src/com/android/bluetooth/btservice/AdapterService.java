@@ -100,7 +100,6 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.hardware.devicestate.DeviceStateManager;
 import android.net.MacAddress;
-import android.os.AsyncTask;
 import android.os.BatteryStatsManager;
 import android.os.Binder;
 import android.os.Build;
@@ -1154,21 +1153,6 @@ public class AdapterService extends Service {
 
         invalidateBluetoothCaches();
         cacheLeAudioAllowlistDevicesFromProp();
-
-        // First call to getSharedPreferences will result in a file read into
-        // memory cache. Call it here asynchronously to avoid potential ANR
-        // in the future
-        new AsyncTask<Void, Void, Void>() {
-            @Override
-            protected Void doInBackground(Void... params) {
-                getSharedPreferences(
-                        PHONEBOOK_ACCESS_PERMISSION_PREFERENCE_FILE, Context.MODE_PRIVATE);
-                getSharedPreferences(
-                        MESSAGE_ACCESS_PERMISSION_PREFERENCE_FILE, Context.MODE_PRIVATE);
-                getSharedPreferences(SIM_ACCESS_PERMISSION_PREFERENCE_FILE, Context.MODE_PRIVATE);
-                return null;
-            }
-        }.execute();
 
         try {
             int systemUiUid =
