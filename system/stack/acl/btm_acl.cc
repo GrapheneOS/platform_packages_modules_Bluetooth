@@ -100,7 +100,7 @@ struct StackAclBtmAcl {
   void btm_establish_continue(tACL_CONN* p_acl_cb, bool locally_initiated = false);
   void btm_set_default_link_policy();
   void btm_acl_role_changed(tHCI_STATUS hci_status, const RawAddress& bd_addr, tHCI_ROLE new_role);
-  void hci_start_role_switch_to_central(tACL_CONN& p_acl);
+  void hci_start_role_switch(tACL_CONN& p_acl);
   void set_default_packet_types_supported(uint16_t packet_types_supported) {
     btm_cb.acl_cb_.btm_acl_pkt_types_supported = packet_types_supported;
   }
@@ -195,8 +195,9 @@ static void disconnect_acl(tACL_CONN& p_acl, tHCI_STATUS reason, std::string com
                                          comment);
 }
 
-void StackAclBtmAcl::hci_start_role_switch_to_central(tACL_CONN& p_acl) {
-  GetInterface().StartRoleSwitch(p_acl.link_spec.addrt.bda, static_cast<uint8_t>(HCI_ROLE_CENTRAL));
+void StackAclBtmAcl::hci_start_role_switch(tACL_CONN& p_acl) {
+  GetInterface().StartRoleSwitch(p_acl.link_spec.addrt.bda,
+                                 static_cast<uint8_t>(p_acl.target_role_));
   p_acl.switch_role_state_ = BtmAclSwitchKeyState::kInProgress;
   p_acl.rs_disc_pending = BTM_SEC_RS_PENDING;
 }
@@ -507,7 +508,7 @@ tBTM_STATUS BTM_GetRole(const RawAddress& remote_bd_addr, tBT_TRANSPORT transpor
 
 /*******************************************************************************
  *
- * Function         BTM_SwitchRoleToCentral
+ * Function         BTM_SwitchRole
  *
  * Description      This function is called to switch role between central and
  *                  peripheral.  If role is already set it will do nothing.
@@ -522,7 +523,7 @@ tBTM_STATUS BTM_GetRole(const RawAddress& remote_bd_addr, tBT_TRANSPORT transpor
  *                  tBTM_STATUS::BTM_BUSY if the previous command is not completed
  *
  ******************************************************************************/
-tBTM_STATUS BTM_SwitchRoleToCentral(const RawAddress& remote_bd_addr) {
+tBTM_STATUS BTM_SwitchRole(const RawAddress& remote_bd_addr, tHCI_ROLE new_role) {
   if (!bluetooth::shim::GetController()->SupportsRoleSwitch()) {
     log::info("Local controller does not support role switching");
     return tBTM_STATUS::BTM_MODE_UNSUPPORTED;
@@ -534,7 +535,7 @@ tBTM_STATUS BTM_SwitchRoleToCentral(const RawAddress& remote_bd_addr) {
     return tBTM_STATUS::BTM_UNKNOWN_ADDR;
   }
 
-  if (p_acl->link_role == HCI_ROLE_CENTRAL) {
+  if (p_acl->link_role == new_role) {
     log::info("Requested role is already in effect");
     return tBTM_STATUS::BTM_SUCCESS;
   }
@@ -559,6 +560,8 @@ tBTM_STATUS BTM_SwitchRoleToCentral(const RawAddress& remote_bd_addr) {
     return tBTM_STATUS::BTM_DEV_RESTRICT_LISTED;
   }
 
+  p_acl->target_role_ = new_role;
+
   tBTM_PM_MODE pwr_mode;
   if (!BTM_ReadPowerMode(p_acl->link_spec.addrt.bda, &pwr_mode)) {
     log::warn("Unable to find device to read current power mode prior to role switch");
@@ -581,7 +584,7 @@ tBTM_STATUS BTM_SwitchRoleToCentral(const RawAddress& remote_bd_addr) {
       }
       p_acl->switch_role_state_ = BtmAclSwitchKeyState::kEncryptionOff;
     } else {
-      internal_.hci_start_role_switch_to_central(*p_acl);
+      internal_.hci_start_role_switch(*p_acl);
     }
   }
 
@@ -633,7 +636,7 @@ void btm_acl_encrypt_change(uint16_t handle, uint8_t /* status */, uint8_t encr_
       p->encrypt_state_ = BtmAclEncryptState::kTemporaryOff;
       p->switch_role_state_ = BtmAclSwitchKeyState::kSwitching;
     }
-    internal_.hci_start_role_switch_to_central(*p);
+    internal_.hci_start_role_switch(*p);
   } else if (p->switch_role_state_ == BtmAclSwitchKeyState::kEncryptionOn) {
     /* Finished enabling Encryption after role switch */
     p->switch_role_state_ = BtmAclSwitchKeyState::kIdle;
@@ -1613,7 +1616,7 @@ void btm_cont_rswitch_from_handle(uint16_t hci_handle) {
     } else {
       /* Encryption not used or EPR supported, continue with switch and/or change of link key */
       if (p->switch_role_state_ == BtmAclSwitchKeyState::kModeChange) {
-        internal_.hci_start_role_switch_to_central(*p);
+        internal_.hci_start_role_switch(*p);
       }
     }
   }

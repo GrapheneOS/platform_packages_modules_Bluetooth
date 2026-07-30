@@ -1531,8 +1531,8 @@ static void btm_ble_complete_evt(const RawAddress& bd_addr, BtmDevice* p_device,
     }
 
     if (role == HCI_ROLE_PERIPHERAL) {
-      if (get_btm_client_interface().link_policy.BTM_SwitchRoleToCentral(
-                  p_device->RemoteAddress()) == tBTM_STATUS::BTM_CMD_STARTED) {
+      if (get_btm_client_interface().link_policy.BTM_SwitchRole(
+                  p_device->RemoteAddress(), HCI_ROLE_CENTRAL) == tBTM_STATUS::BTM_CMD_STARTED) {
         log::info("Trying to switch role to central peer: {}", bd_addr);
       } else {
         log::warn("Unable to switch role to central peer:{}", bd_addr);

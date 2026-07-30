@@ -16,8 +16,11 @@
 
 #pragma once
 
+#include <optional>
+
 #include <bluetooth/types/acl_link_spec.h>
 #include <bluetooth/types/ble_address_with_type.h>
+#include <bluetooth/types/hci_role.h>
 
 #include "bta/dm/bta_dm_int.h"
 
@@ -31,4 +34,7 @@ void bta_dm_init_cb(void);
 void bta_dm_acl_down(const AclLinkSpec& link_spec);
 void bta_dm_acl_up(const AclLinkSpec& link_spec, uint16_t acl_handle);
 BtaDmLink* allocate_link_for(const RawAddress& bd_addr, tBT_TRANSPORT transport);
+void bta_dm_set_default_preferred_role_for_testing(
+        std::optional<tBTA_PREF_ROLES> preferred_role);
+tHCI_ROLE get_target_role(const BtaDmLink& link);
 }  // namespace bluetooth::legacy::testing

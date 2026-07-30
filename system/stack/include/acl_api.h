@@ -98,7 +98,7 @@ tBTM_STATUS BTM_GetRole(const RawAddress& remote_bd_addr, tBT_TRANSPORT transpor
 
 /*******************************************************************************
  *
- * Function         BTM_SwitchRoleToCentral
+ * Function         BTM_SwitchRole
  *
  * Description      This function is called to switch role between central and
  *                  peripheral.  If role is already set it will do nothing.
@@ -112,7 +112,7 @@ tBTM_STATUS BTM_GetRole(const RawAddress& remote_bd_addr, tBT_TRANSPORT transpor
  *                                       role switching
  *
  ******************************************************************************/
-tBTM_STATUS BTM_SwitchRoleToCentral(const RawAddress& remote_bd_addr);
+tBTM_STATUS BTM_SwitchRole(const RawAddress& remote_bd_addr, tHCI_ROLE new_role);
 
 /*******************************************************************************
  *

@@ -186,8 +186,12 @@ void AclManagerLeImpl::dump(OutputT&& out) const {
                  "    le_filter_accept_list_count: {}\n    le_filter_accept_list: [",
                  le_connectability_state_text, accept_list.size());
   for (const auto& [address, thresholds] : accept_list) {
-    std::format_to(out, "\n        \"{}\": pl={}, rssi={},", address.ToString(),
-                   thresholds.path_loss_threshold, thresholds.rssi_threshold);
+    if (thresholds.IsFiltering()) {
+      std::format_to(out, "\n        \"{}\": pl={}, rssi={},", address.ToString(),
+                     thresholds.path_loss_threshold, thresholds.rssi_threshold);
+    } else {
+      std::format_to(out, "\n        \"{}\",", address.ToString());
+    }
   }
   std::format_to(out, "\n    ]\n");
 }

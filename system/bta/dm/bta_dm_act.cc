@@ -590,7 +590,7 @@ static void handle_role_change(const RawAddress& bd_addr, tHCI_ROLE new_role,
       // More than one connections and the AV connection is role switched to peripheral switch it
       // back to central and remove the switch policy
       const tBTM_STATUS status =
-              get_btm_client_interface().link_policy.BTM_SwitchRoleToCentral(bd_addr);
+              get_btm_client_interface().link_policy.BTM_SwitchRole(bd_addr, HCI_ROLE_CENTRAL);
       switch (status) {
         case tBTM_STATUS::BTM_SUCCESS:
           log::debug("Role policy already set to central peer:{}", bd_addr);
@@ -664,7 +664,13 @@ static BtaDmLink* allocate_link_for(const RawAddress& bd_addr, tBT_TRANSPORT tra
   return nullptr;
 }
 
-static tBTA_PREF_ROLES get_preferred_role() {
+static std::optional<tBTA_PREF_ROLES> s_test_default_preferred_role;
+
+static tBTA_PREF_ROLES get_default_preferred_role() {
+  if (s_test_default_preferred_role.has_value()) {
+    return s_test_default_preferred_role.value();
+  }
+
   auto sysprop_value = android::sysprop::bluetooth::Core::getClassicPreferredRole();
   if (!sysprop_value.has_value()) {
     return BTA_ANY_ROLE;
@@ -707,7 +713,7 @@ static void bta_dm_acl_up(const AclLinkSpec& link_spec, uint16_t acl_handle,
   log::info("Acl connected peer:{} transport:{} handle:{}", bd_addr, bt_transport_text(transport),
             acl_handle);
 
-  p_link->pref_role = get_preferred_role();
+  p_link->pref_role = get_default_preferred_role();
   p_link->reset_device_info();
   p_link->transport = transport;
 
@@ -820,7 +826,7 @@ static void bta_dm_check_av() {
     if (p_link->is_active() && p_link->is_av_active()) {
       // make central and take away the role switch policy
       const tBTM_STATUS status =
-              get_btm_client_interface().link_policy.BTM_SwitchRoleToCentral(p_link->addr);
+              get_btm_client_interface().link_policy.BTM_SwitchRole(p_link->addr, HCI_ROLE_CENTRAL);
       switch (status) {
         case tBTM_STATUS::BTM_SUCCESS:
           log::debug("Role policy already set to central peer:{}", p_link->addr);
@@ -941,14 +947,32 @@ static void bta_dm_delay_role_switch_cback(void* /* data */) { bta_dm_adjust_rol
 
 /*******************************************************************************
  *
- * Function         bta_dm_adjust_roles
+ * Function         get_target_role
  *
- * Description      Adjust roles
+ * Description      Get the target role for the given link
  *
- * Returns          void
+ * Returns          The target role for the given link
  *
  ******************************************************************************/
-static void bta_dm_adjust_roles() {
+static tHCI_ROLE get_target_role(const BtaDmLink& link) {
+  switch (link.pref_role) {
+    case BTA_PERIPHERAL_ROLE_ONLY:
+      return HCI_ROLE_PERIPHERAL;
+
+    case BTA_CENTRAL_ROLE_ONLY:
+      return HCI_ROLE_CENTRAL;
+
+    case BTA_CENTRAL_ROLE_PREF:
+    case BTA_ANY_ROLE:
+      return bta_dm_cb.link_db.count > 1 ? HCI_ROLE_CENTRAL : HCI_ROLE_UNKNOWN;
+
+    default:
+      return HCI_ROLE_UNKNOWN;
+  }
+}
+
+// TODO: Remove this function once the flag force_preferred_role is shipped
+static void bta_dm_adjust_roles_() {
   if (alarm_is_scheduled(bta_dm_cb.switch_delay_timer)) {
     alarm_cancel(bta_dm_cb.switch_delay_timer);
   }
@@ -979,7 +1003,7 @@ static void bta_dm_adjust_roles() {
     }
 
     const tBTM_STATUS status =
-            get_btm_client_interface().link_policy.BTM_SwitchRoleToCentral(link.addr);
+            get_btm_client_interface().link_policy.BTM_SwitchRole(link.addr, HCI_ROLE_CENTRAL);
     switch (status) {
       case tBTM_STATUS::BTM_SUCCESS:
         log::debug("Role policy already set to central peer:{}", link.addr);
@@ -989,6 +1013,83 @@ static void bta_dm_adjust_roles() {
         break;
       default:
         log::warn("Unable to set role policy to central peer:{}", link.addr);
+        break;
+    }
+  }
+}
+
+/*******************************************************************************
+ *
+ * Function         bta_dm_adjust_roles
+ *
+ * Description      Adjust roles
+ *
+ * Returns          void
+ *
+ ******************************************************************************/
+static void bta_dm_adjust_roles() {
+  if (!com_android_bluetooth_flags_force_preferred_role()) {
+    bta_dm_adjust_roles_();
+    return;
+  }
+
+  if (alarm_is_scheduled(bta_dm_cb.switch_delay_timer)) {
+    alarm_cancel(bta_dm_cb.switch_delay_timer);
+  }
+
+  auto& link_db = bta_dm_cb.link_db;
+
+  // Ignore when there are only two connections and both are to the same device, and the
+  // preferred role is not peripheral
+  if (link_db.count == 2 && link_db.le_count == 1 &&
+      link_db.links[0].addr == link_db.links[1].addr &&
+      get_default_preferred_role() != BTA_PERIPHERAL_ROLE_ONLY) {
+    log::debug("Skipping role switch because both connections are to the same device {}",
+               link_db.links[0].addr);
+    return;
+  }
+
+  for (uint8_t i = 0; i < link_db.count; i++) {
+    auto& link = link_db.links[i];
+
+    if (!link.is_active()) {
+      continue;
+    }
+
+    // Ignore non-BR/EDR connections
+    if (link.transport != BT_TRANSPORT_BR_EDR) {
+      continue;
+    }
+
+    tHCI_ROLE target_role = get_target_role(link);
+    if (target_role == HCI_ROLE_UNKNOWN) {
+      continue;
+    }
+
+    tHCI_ROLE current_role = HCI_ROLE_UNKNOWN;
+    if (get_btm_client_interface().link_policy.BTM_GetRole(
+                link.addr, link.transport, &current_role) != tBTM_STATUS::BTM_SUCCESS) {
+      log::warn("Unable to get role for peer:{}", link.addr);
+      continue;
+    }
+
+    if (current_role == target_role) {
+      continue;
+    }
+
+    log::info("Current role {} does not match target role {}; forcing switch for peer:{}",
+              RoleText(current_role), RoleText(target_role), link.addr);
+    const tBTM_STATUS status =
+            get_btm_client_interface().link_policy.BTM_SwitchRole(link.addr, target_role);
+    switch (status) {
+      case tBTM_STATUS::BTM_SUCCESS:
+        log::debug("Role policy already set to {} peer:{}", RoleText(target_role), link.addr);
+        break;
+      case tBTM_STATUS::BTM_CMD_STARTED:
+        log::debug("Role policy started to {} peer:{}", RoleText(target_role), link.addr);
+        break;
+      default:
+        log::warn("Unable to set role policy to {} peer:{}", RoleText(target_role), link.addr);
         break;
     }
   }
@@ -1691,6 +1792,11 @@ void bta_dm_acl_up(const AclLinkSpec& link_spec, uint16_t acl_handle, bool local
 void bta_dm_acl_down(const AclLinkSpec& link_spec) { ::bta_dm_acl_down(link_spec); }
 void bta_dm_init_cb() { ::bta_dm_init_cb(); }
 void bta_dm_deinit_cb() { ::bta_dm_deinit_cb(); }
+void bta_dm_adjust_roles() { ::bta_dm_adjust_roles(); }
+void bta_dm_set_default_preferred_role_for_testing(std::optional<tBTA_PREF_ROLES> preferred_role) {
+  s_test_default_preferred_role = preferred_role;
+}
+tHCI_ROLE get_target_role(const BtaDmLink& link) { return ::get_target_role(link); }
 
 }  // namespace testing
 }  // namespace legacy

@@ -4191,6 +4191,90 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
     }
 
     /**
+     * Verifies that when the LE Audio active device changes and dual mode audio is disabled,
+     * classic A2DP and Headset, as well as ASHA, connection policies are set to FORBIDDEN for all
+     * group devices.
+     *
+     * <pre>
+     * Steps:
+     * 1. Disable dual mode audio.
+     * 2. Connect LE Audio device (automatically becomes active).
+     * 3. Verify A2DP and Headset services set connection policy to FORBIDDEN for all group devices.
+     * </pre>
+     */
+    @Test
+    @EnableFlags(Flags.FLAG_ADM_LE_ACTIVE_DEVICE_CHANGE_FORBID_CONNECTION_POLICIES)
+    public void leAudioActiveDeviceChanged_notDualMode_forbidsClassicAudioPolicies() {
+        Util.setDualModeAudioStateForTesting(false);
+
+        int groupId = 1;
+        List<BluetoothDevice> groupDevices = List.of(mLeAudioDevice, mLeAudioDevice2);
+
+        doReturn(mLeAudioDevice).when(mLeAudioService).getLeadDevice(mLeAudioDevice2);
+        doReturn(groupId).when(mLeAudioService).getGroupId(mLeAudioDevice);
+        doReturn(groupId).when(mLeAudioService).getGroupId(mLeAudioDevice2);
+        doReturn(groupDevices).when(mLeAudioService).getGroupDevices(mLeAudioDevice);
+        doReturn(groupDevices).when(mLeAudioService).getGroupDevices(mLeAudioDevice2);
+
+        leAudioConnected(mLeAudioDevice);
+        mTestLooper.dispatchAll();
+
+        verify(mLeAudioService).setActiveDevice(mLeAudioDevice);
+        verify(mA2dpService).setConnectionPolicy(mLeAudioDevice, CONNECTION_POLICY_FORBIDDEN);
+        verify(mHeadsetService).setConnectionPolicy(mLeAudioDevice, CONNECTION_POLICY_FORBIDDEN);
+        verify(mHearingAidService).setConnectionPolicy(mLeAudioDevice, CONNECTION_POLICY_FORBIDDEN);
+        verify(mA2dpService).setConnectionPolicy(mLeAudioDevice2, CONNECTION_POLICY_FORBIDDEN);
+        verify(mHeadsetService).setConnectionPolicy(mLeAudioDevice2, CONNECTION_POLICY_FORBIDDEN);
+        verify(mHearingAidService)
+                .setConnectionPolicy(mLeAudioDevice2, CONNECTION_POLICY_FORBIDDEN);
+    }
+
+    /**
+     * Verifies that when the LE Audio active device changes and dual mode audio is enabled, classic
+     * A2DP and Headset connection policies are not set to FORBIDDEN for any group devices, while
+     * ASHA connection policy is set to FORBIDDEN.
+     *
+     * <pre>
+     * Steps:
+     * 1. Enable dual mode audio.
+     * 2. Connect LE Audio device (automatically becomes active).
+     * 3. Verify A2DP and Headset services do not set connection policy to FORBIDDEN for any group
+     * devices.
+     * </pre>
+     */
+    @Test
+    @EnableFlags(Flags.FLAG_ADM_LE_ACTIVE_DEVICE_CHANGE_FORBID_CONNECTION_POLICIES)
+    public void leAudioActiveDeviceChanged_dualMode_doesNotForbidClassicAudioPolicies() {
+        Util.setDualModeAudioStateForTesting(true);
+
+        int groupId = 1;
+        List<BluetoothDevice> groupDevices = List.of(mDualModeAudioDevice, mDualModeAudioDevice2);
+
+        doReturn(mDualModeAudioDevice).when(mLeAudioService).getLeadDevice(mDualModeAudioDevice2);
+        doReturn(groupId).when(mLeAudioService).getGroupId(mDualModeAudioDevice);
+        doReturn(groupId).when(mLeAudioService).getGroupId(mDualModeAudioDevice2);
+        doReturn(groupDevices).when(mLeAudioService).getGroupDevices(mDualModeAudioDevice);
+        doReturn(groupDevices).when(mLeAudioService).getGroupDevices(mDualModeAudioDevice2);
+
+        leAudioConnected(mDualModeAudioDevice);
+        mTestLooper.dispatchAll();
+
+        verify(mLeAudioService).setActiveDevice(mDualModeAudioDevice);
+        verify(mA2dpService, never())
+                .setConnectionPolicy(mDualModeAudioDevice, CONNECTION_POLICY_FORBIDDEN);
+        verify(mHeadsetService, never())
+                .setConnectionPolicy(mDualModeAudioDevice, CONNECTION_POLICY_FORBIDDEN);
+        verify(mHearingAidService)
+                .setConnectionPolicy(mDualModeAudioDevice, CONNECTION_POLICY_FORBIDDEN);
+        verify(mA2dpService, never())
+                .setConnectionPolicy(mDualModeAudioDevice2, CONNECTION_POLICY_FORBIDDEN);
+        verify(mHeadsetService, never())
+                .setConnectionPolicy(mDualModeAudioDevice2, CONNECTION_POLICY_FORBIDDEN);
+        verify(mHearingAidService)
+                .setConnectionPolicy(mDualModeAudioDevice2, CONNECTION_POLICY_FORBIDDEN);
+    }
+
+    /**
      * Verifies setActiveDevice for scenario: Hearing Aid to A2DP+HFP.
      *
      * <pre>

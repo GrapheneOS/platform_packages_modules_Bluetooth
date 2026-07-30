@@ -57,7 +57,7 @@ public:
   MOCK_METHOD(tBTM_STATUS, BTM_SetSsrParams,
               (const RawAddress& bd_addr, uint16_t max_lat, uint16_t min_rmt_to,
                uint16_t min_loc_to));
-  MOCK_METHOD(tBTM_STATUS, BTM_SwitchRoleToCentral, (const RawAddress& remote_bd_addr));
+  MOCK_METHOD(tBTM_STATUS, BTM_SwitchRole, (const RawAddress& remote_bd_addr, tHCI_ROLE new_role));
   MOCK_METHOD(void, BTM_block_role_switch_for, (const RawAddress& peer_addr));
   MOCK_METHOD(void, BTM_block_sniff_mode_for, (const RawAddress& peer_addr));
   MOCK_METHOD(void, BTM_default_unblock_role_switch, ());

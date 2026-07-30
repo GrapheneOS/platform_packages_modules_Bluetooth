@@ -17,6 +17,7 @@
 package com.android.bluetooth.btservice;
 
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED;
+import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
 
 import static java.util.Objects.requireNonNull;
@@ -1100,6 +1101,57 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
 
             // Just assign locally the new value
             mLeAudioActiveDevice = device;
+
+            if (Flags.admLeActiveDeviceChangeForbidConnectionPolicies()) {
+                setConnectionPoliciesForLeAudioGroup(device);
+            }
+        }
+    }
+
+    /**
+     * For an LE Audio device group, forbid classic audio profiles (if not in dual mode) and ASHA.
+     */
+    private void setConnectionPoliciesForLeAudioGroup(BluetoothDevice device) {
+        if (device == null) {
+            return;
+        }
+
+        String log = "setConnectionPoliciesForLeAudioGroup(" + device + ") ";
+
+        final var leAudio = mAdapterService.getLeAudioService();
+        if (leAudio.isEmpty()) {
+            Log.d(TAG, log + "LeAudioService is null");
+            return;
+        }
+        final var a2dp = mAdapterService.getA2dpService();
+        final var headset = mAdapterService.getHeadsetService();
+        final var hearingAid = mAdapterService.getHearingAidService();
+
+        boolean isDualMode = Util.isDualModeAudioEnabled();
+        Log.d(TAG, log + "isDualMode=" + isDualMode);
+
+        // Disable classic audio profiles and ASHA for all group devices as lead can change
+        final List<BluetoothDevice> leAudioActiveGroupDevices =
+                leAudio.get().getGroupDevices(device);
+        for (BluetoothDevice activeGroupDevice : leAudioActiveGroupDevices) {
+            if (headset.isPresent() && !isDualMode) {
+                Log.d(TAG, log + "Disable HFP for the LE_AUDIO group device: " + activeGroupDevice);
+                headset.get().setConnectionPolicy(activeGroupDevice, CONNECTION_POLICY_FORBIDDEN);
+            }
+            if (a2dp.isPresent() && !isDualMode) {
+                Log.d(
+                        TAG,
+                        log + "Disable A2DP for the LE_AUDIO group device: " + activeGroupDevice);
+                a2dp.get().setConnectionPolicy(activeGroupDevice, CONNECTION_POLICY_FORBIDDEN);
+            }
+            if (hearingAid.isPresent()) {
+                Log.d(
+                        TAG,
+                        log + "Disable ASHA for the LE_AUDIO group device: " + activeGroupDevice);
+                hearingAid
+                        .get()
+                        .setConnectionPolicy(activeGroupDevice, CONNECTION_POLICY_FORBIDDEN);
+            }
         }
     }
 

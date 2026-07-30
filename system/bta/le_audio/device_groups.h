@@ -244,7 +244,7 @@ public:
   types::BidirectionalPair<bool> GetConfiguredDirections(void) const;
   bool SetPreferredAudioSetConfiguration(
           const bluetooth::le_audio::btle_audio_codec_config_t& input_codec_config,
-          const bluetooth::le_audio::btle_audio_codec_config_t& output_codec_config) const;
+          const bluetooth::le_audio::btle_audio_codec_config_t& output_codec_config);
   bool IsUsingPreferredAudioSetConfiguration(const types::LeAudioContextType& context_type) const;
   void ResetPreferredAudioSetConfiguration(void) const;
   const types::BidirectionalPair<
@@ -585,9 +585,32 @@ private:
    * change. Stored as a pair of (is_preferred, configuration*). `pair.first`
    * being `false` means that the cached value should be refreshed.
    */
-  mutable std::map<types::LeAudioContextType,
-                   std::pair<bool, const std::shared_ptr<types::AudioSetConfiguration>>>
-          context_to_configuration_cache_map_;
+  using CacheMap = std::map<types::LeAudioContextType,
+                            std::pair<bool, const std::shared_ptr<types::AudioSetConfiguration>>>;
+
+  std::shared_ptr<const CacheMap> GetContextToCacheConfigurationsMap() const {
+    return std::atomic_load(&context_to_configuration_cache_map_);
+  }
+
+  void SetContextToCacheConfigurationsMap(std::shared_ptr<CacheMap> new_map) const {
+    std::atomic_store(&context_to_configuration_cache_map_,
+                      std::const_pointer_cast<const CacheMap>(new_map));
+  }
+
+  void ClearContextToCacheConfigurationsMap() const {
+    auto new_map = std::make_shared<CacheMap>();
+    SetContextToCacheConfigurationsMap(new_map);
+  }
+
+  void RemoveFromContextToCacheConfigurationsMap(types::LeAudioContextType context_type) {
+    auto old_map = GetContextToCacheConfigurationsMap();
+    auto new_map = std::make_shared<CacheMap>(*old_map);
+    new_map->erase(context_type);
+    SetContextToCacheConfigurationsMap(new_map);
+  }
+
+  mutable std::shared_ptr<const CacheMap> context_to_configuration_cache_map_ =
+          std::make_shared<CacheMap>();
 
   mutable types::BidirectionalPair<
           std::unique_ptr<const bluetooth::le_audio::btle_audio_codec_config_t>>

@@ -132,6 +132,11 @@ struct le_impl : public bluetooth::hci::LeAddressManagerCallback {
   struct ProximityThresholds {
     int8_t path_loss_threshold;
     int8_t rssi_threshold;
+
+    bool IsFiltering() const {
+      return path_loss_threshold != kPathLossThresholdNoFiltering ||
+             rssi_threshold != kRssiThresholdNoFiltering;
+    }
   };
 
   le_impl(HciInterface& hci_layer, Controller& controller, os::Handler* handler,

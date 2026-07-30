@@ -129,7 +129,7 @@ typedef struct tBTM_PM_RCB {
 } tBTM_PM_RCB;
 
 /* Structure returned with Role Switch information (in tBTM_CMPL_CB callback
- * function) in response to BTM_SwitchRoleToCentral call.
+ * function) in response to BTM_SwitchRole call.
  */
 typedef struct {
   RawAddress remote_bd_addr; /* Remote BD addr involved with the switch */
@@ -216,6 +216,7 @@ public:
 
 public:
   BtmAclSwitchKeyState switch_role_state_ = BtmAclSwitchKeyState::kIdle;
+  tHCI_ROLE target_role_ = HCI_ROLE_CENTRAL;
 
 public:
   uint8_t sca; /* Sleep clock accuracy */
