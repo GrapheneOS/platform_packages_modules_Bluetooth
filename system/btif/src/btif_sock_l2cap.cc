@@ -820,6 +820,14 @@ static void btsock_l2cap_cbk(tBTA_JV_EVT event, tBTA_JV* p_data, uint32_t l2cap_
 const tL2CAP_ERTM_INFO obex_l2c_etm_opt = {L2CAP_FCR_ERTM_MODE,
                                            /* Mandatory for OBEX over l2cap */};
 
+static tL2CAP_ERTM_INFO get_l2cap_ertm_info() {
+  if (android::sysprop::bluetooth::Core::isL2capSocketBasicModeSupported()) {
+    log::info("Using L2CAP basic mode for BR/EDR socket due to sysprop");
+    return tL2CAP_ERTM_INFO{L2CAP_FCR_BASIC_MODE};
+  }
+  return obex_l2c_etm_opt;
+}
+
 /**
  * When using a dynamic PSM, a PSM allocation is requested from
  * btsock_l2cap_listen_or_connect().
@@ -891,7 +899,7 @@ static void btsock_l2cap_server_listen(l2cap_socket* sock, bool is_assigned_psm)
 
   std::unique_ptr<tL2CAP_ERTM_INFO> ertm_info;
   if (!sock->is_le_coc) {
-    ertm_info.reset(new tL2CAP_ERTM_INFO(obex_l2c_etm_opt));
+    ertm_info.reset(new tL2CAP_ERTM_INFO(get_l2cap_ertm_info()));
   }
 
   BTA_JvL2capStartServer(connection_type, sock->security, std::move(ertm_info), sock->channel,
@@ -1015,7 +1023,7 @@ static BtStatus btsock_l2cap_listen_or_connect(const char* name, const RawAddres
 
     std::unique_ptr<tL2CAP_ERTM_INFO> ertm_info;
     if (!sock->is_le_coc) {
-      ertm_info.reset(new tL2CAP_ERTM_INFO(obex_l2c_etm_opt));
+      ertm_info.reset(new tL2CAP_ERTM_INFO(get_l2cap_ertm_info()));
     }
 
     BTA_JvL2capConnect(connection_type, sock->security, std::move(ertm_info), channel, sock->rx_mtu,

@@ -27,6 +27,15 @@ prop {
 }
 
 prop {
+    api_name: "isL2capSocketBasicModeSupported"
+    type: Boolean
+    default_value: "false"
+    scope: Internal
+    access: Readonly
+    prop_name: "bluetooth.l2cap.socket.basic_mode.enabled"
+}
+
+prop {
     api_name: "getLeVendorCapabilitiesEnabled"
     type: Boolean
     default_value: "true"
