@@ -403,6 +403,7 @@ static bool background_connect_add_legacy(uint8_t app_id, const RawAddress& addr
   std::lock_guard<std::recursive_mutex> lock(bgconn_dev_mutex);
   auto it = bgconn_dev.find(address);
   bool in_acceptlist = false;
+  bool bg_connection_active = false;
   bool is_targeted_announcement_enabled = false;
   if (it != bgconn_dev.end()) {
     // device already in the acceptlist, just add interested app to the list
@@ -418,22 +419,23 @@ static bool background_connect_add_legacy(uint8_t app_id, const RawAddress& addr
     }
 
     // Already in acceptlist ?
-    if (it->second.is_in_accept_list) {
-      log::info("app_id={}, address={}, device already in accept list", static_cast<int>(app_id),
-                address);
-      in_acceptlist = true;
+    if (!it->second.doing_bg_conn.empty() && it->second.is_in_accept_list) {
+      log::info("app_id={}, address={}, device already doing background connection",
+                static_cast<int>(app_id), address);
+      bg_connection_active = true;
     } else {
       is_targeted_announcement_enabled = !it->second.doing_targeted_announcements_conn.empty();
     }
+    in_acceptlist = it->second.is_in_accept_list;
   }
 
-  if (!in_acceptlist) {
+  if (!bg_connection_active) {
     // the device is not in the acceptlist
     if (is_targeted_announcement_enabled) {
       log::info("app_id={}, address={}, targeted announcement enabled, do not add to accept list",
                 static_cast<int>(app_id), address);
     } else {
-      if (accept_list_is_full()) {
+      if (!in_acceptlist && accept_list_is_full()) {
         log::warn("accept list is full ({}), can't add {}",
                   shim::GetController()->GetLeFilterAcceptListSize(), address);
         return false;
@@ -464,6 +466,7 @@ bool background_connect_add(uint8_t app_id, const RawAddress& address, int8_t pa
   std::lock_guard<std::recursive_mutex> lock(bgconn_dev_mutex);
   auto it = bgconn_dev.find(address);
   bool in_acceptlist = false;
+  bool bg_connection_active = false;
   bool is_targeted_announcement_enabled = false;
   if (it != bgconn_dev.end()) {
     if (it->second.doing_bg_conn.contains(app_id)) {
@@ -478,11 +481,12 @@ bool background_connect_add(uint8_t app_id, const RawAddress& address, int8_t pa
       }
     }
 
-    if (it->second.is_in_accept_list) {
-      in_acceptlist = true;
+    if (!it->second.doing_bg_conn.empty() && it->second.is_in_accept_list) {
+      bg_connection_active = true;
     } else {
       is_targeted_announcement_enabled = !it->second.doing_targeted_announcements_conn.empty();
     }
+    in_acceptlist = it->second.is_in_accept_list;
   } else {
     it = bgconn_dev.insert({address, tAPPS_CONNECTING()}).first;
   }
@@ -490,12 +494,12 @@ bool background_connect_add(uint8_t app_id, const RawAddress& address, int8_t pa
   it->second.doing_bg_conn[app_id] = {path_loss_threshold, rssi_threshold};
   auto resolved_proximity_thresholds = resolve_proximity_thresholds(it->second);
 
-  if (!in_acceptlist) {
+  if (!bg_connection_active) {
     if (is_targeted_announcement_enabled) {
       log::info("app_id={}, address={}, targeted announcement enabled, do not add to accept list",
                 static_cast<int>(app_id), address);
     } else {
-      if (accept_list_is_full()) {
+      if (!in_acceptlist && accept_list_is_full()) {
         log::warn("accept list is full ({}), can't add {}",
                   shim::GetController()->GetLeFilterAcceptListSize(), address);
         it->second.doing_bg_conn.erase(app_id);
