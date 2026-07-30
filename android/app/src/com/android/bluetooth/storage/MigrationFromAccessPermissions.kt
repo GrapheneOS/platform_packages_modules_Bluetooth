@@ -27,12 +27,6 @@ private const val TAG = "MigrationFromAccessPermissions"
 class MigrationFromAccessPermissions(private val adapterService: AdapterService) :
     DataMigration<UserStorage> {
 
-    companion object {
-        const val PHONEBOOK_ACCESS_PERMISSION_PREFERENCE_FILE = "phonebook_access_permission"
-        const val MESSAGE_ACCESS_PERMISSION_PREFERENCE_FILE = "message_access_permission"
-        const val SIM_ACCESS_PERMISSION_PREFERENCE_FILE = "sim_access_permission"
-    }
-
     private fun getSharedPrefsFile(name: String): File {
         val prefsDir = File(adapterService.applicationInfo.dataDir, "shared_prefs")
         return File(prefsDir, "$name.xml")
@@ -103,5 +97,11 @@ class MigrationFromAccessPermissions(private val adapterService: AdapterService)
         getSharedPrefsFile(PHONEBOOK_ACCESS_PERMISSION_PREFERENCE_FILE).delete()
         getSharedPrefsFile(MESSAGE_ACCESS_PERMISSION_PREFERENCE_FILE).delete()
         getSharedPrefsFile(SIM_ACCESS_PERMISSION_PREFERENCE_FILE).delete()
+    }
+
+    companion object {
+        const val PHONEBOOK_ACCESS_PERMISSION_PREFERENCE_FILE = "phonebook_access_permission"
+        const val MESSAGE_ACCESS_PERMISSION_PREFERENCE_FILE = "message_access_permission"
+        const val SIM_ACCESS_PERMISSION_PREFERENCE_FILE = "sim_access_permission"
     }
 }
