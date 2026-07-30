@@ -1729,6 +1729,7 @@ private:
         device->features_handle = charac.value_handle;
       }
     }
+    device->known_service_handles = true;
     return true;
   }
 
@@ -2040,7 +2041,7 @@ public:
 
     log::info("{}", device->addr);
 
-    if (!device->isGattServiceValid()) {
+    if (device->known_service_handles == false) {
       log::info("Service already invalidated");
       return;
     }
@@ -2075,7 +2076,7 @@ public:
 
     log::debug("address={}", address);
 
-    if (!device->isGattServiceValid()) {
+    if (device->known_service_handles == false) {
       BTA_GATTC_ServiceSearchRequest(device->conn_id);
     }
   }

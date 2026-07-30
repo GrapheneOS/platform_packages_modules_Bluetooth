@@ -865,6 +865,10 @@ protected:
     gatt_callback->p_search_cmpl_cb(conn_id, GATT_SUCCESS);
   }
 
+  void InjectServiceDiscoveryDoneEvent(const RawAddress& address) {
+    gatt_callback->p_srvc_disc_done_cb(address);
+  }
+
   void InjectNotificationEvent(const RawAddress& test_address, uint16_t conn_id, uint16_t handle,
                                std::vector<uint8_t> value, bool indicate = false) {
     ASSERT_TRUE(value.size() < GATT_MAX_ATTR_LEN);
@@ -3158,6 +3162,18 @@ TEST_F(HasClientTest, test_connect_database_out_of_sync) {
   ON_CALL(gatt_interface, ServiceSearchRequest(_)).WillByDefault(Return());
   EXPECT_CALL(gatt_interface, ServiceSearchRequest(_));
   HasClient::Get()->GetPresetInfo(test_address, 1);
+}
+
+TEST_F(HasClientTest, ServiceDiscoveryDoneEventDoesNotReTriggerSearchIfHandlesKnown) {
+  const RawAddress test_address = GetTestAddress(1);
+
+  SetSampleDatabaseHasNoOptionalNtf(test_address);
+  TestConnect(test_address);
+
+  // At this point, service search completed once and attribute handles are cached.
+  // Injecting ServiceDiscoveryDoneEvent now should NOT trigger ServiceSearchRequest again.
+  EXPECT_CALL(gatt_interface, ServiceSearchRequest(_)).Times(0);
+  InjectServiceDiscoveryDoneEvent(test_address);
 }
 
 class HasTypesTest : public ::testing::Test {
