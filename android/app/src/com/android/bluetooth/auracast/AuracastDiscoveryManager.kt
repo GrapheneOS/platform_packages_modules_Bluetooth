@@ -72,6 +72,8 @@ constructor(
     private val blocklistedBroadcastNames = LinkedHashMap<String, Long>()
     private val ioScope = scope ?: CoroutineScope(Dispatchers.IO + SupervisorJob())
 
+    private val notifiedSourcesInCurrentSession = HashSet<String>()
+
     private val actionReceiver: BroadcastReceiver =
         object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
@@ -88,75 +90,26 @@ constructor(
                                 "Connecting to stream via addAuracastSource " +
                                     "for broadcastId: $broadcastId",
                             )
+                            /* User connected to this source, remove it from the pending
+                             * blocklist so it remains unblocklisted. */
+                            metadata.broadcastName?.let {
+                                notifiedSourcesInCurrentSession.remove(it)
+                            }
                             bassClientService.addAuracastSource(metadata, null)
                         }
                         dismissNotification()
                         stopScan()
                     }
-                    ACTION_NOTIFICATION_TAPPED_CONNECT_DEVICE -> {
-                        Log.d(
-                            TAG,
-                            "Notification tapped, stopping scan and launching Bluetooth settings.",
-                        )
-                        dismissNotification()
-                        stopScan()
-                        val launchIntent =
-                            Intent(Settings.ACTION_BLUETOOTH_SETTINGS).apply {
-                                setPackage(SETTINGS_PACKAGE)
-                                addFlags(
-                                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                                )
-                            }
-                        context.startActivity(launchIntent)
-                    }
-                    ACTION_NOTIFICATION_TAPPED_SETTINGS -> {
-                        Log.d(TAG, "Notification tapped, stopping scan and launching settings.")
-                        dismissNotification()
-                        stopScan()
-                        val launchIntent =
-                            Intent(ACTION_BLUETOOTH_AUDIO_STREAMS_SETTINGS).apply {
-                                setPackage(SETTINGS_PACKAGE)
-                                addFlags(
-                                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                                )
-                            }
-                        context.startActivity(launchIntent)
-                    }
+                    ACTION_NOTIFICATION_TAPPED_CONNECT_DEVICE ->
+                        onNotificationTapped(Settings.ACTION_BLUETOOTH_SETTINGS)
+                    ACTION_NOTIFICATION_TAPPED_SETTINGS ->
+                        onNotificationTapped(ACTION_BLUETOOTH_AUDIO_STREAMS_SETTINGS)
                     ACTION_NOTIFICATION_DISMISSED -> {
                         Log.d(TAG, "Notification dismissed.")
                         notificationRepeatTime =
                             android.os.SystemClock.elapsedRealtime() +
                                 NOTIFICATION_REPEAT_DELAY.inWholeMilliseconds
-
-                        val dismissedStreamNames =
-                            intent.getStringArrayExtra(EXTRA_DISMISSED_STREAM_NAMES) ?: return
-
-                        val toAdd = HashMap<String, Long>()
-                        val toRemove = HashSet<String>()
-                        for (name in dismissedStreamNames) {
-                            blocklistedBroadcastNames.remove(name)
-                            if (blocklistedBroadcastNames.size >= MAX_BLOCKLIST_SIZE) {
-                                val oldest = blocklistedBroadcastNames.keys.iterator().next()
-                                blocklistedBroadcastNames.remove(oldest)
-                                toRemove.add(oldest)
-                                toAdd.remove(oldest)
-                                Log.d(TAG, "Evicted oldest stream from blocklist: $oldest")
-                            }
-                            val expirationTime =
-                                System.currentTimeMillis() + BLOCKLIST_DURATION.inWholeMilliseconds
-                            blocklistedBroadcastNames[name] = expirationTime
-                            toAdd[name] = expirationTime
-                            toRemove.remove(name)
-                            val formattedTime =
-                                EXPIRED_TIME_FORMATTER.format(Instant.ofEpochMilli(expirationTime))
-                            Log.d(TAG, "Blocklisted stream: $name until $formattedTime")
-                        }
-
-                        ioScope.launch {
-                            storageManager.updateAuracastBlocklistedBroadcastNames(toAdd, toRemove)
-                        }
-                        // We do not stop scan or clear metadata on dismissal to allow discovering
-                        // new sources while the repeat delay is active.
+                        blocklistSessionSourcesAndStopScan()
                     }
                 }
             }
@@ -181,7 +134,7 @@ constructor(
                     }
                     Intent.ACTION_SCREEN_OFF -> {
                         Log.i(TAG, "Screen off, stopping Auracast scan.")
-                        stopScan()
+                        blocklistSessionSourcesAndStopScan()
                     }
                 }
             }
@@ -361,6 +314,7 @@ constructor(
         stopScan() // Ensure scan is stopped
         context.unregisterReceiver(screenStateReceiver)
         context.unregisterReceiver(actionReceiver)
+        notifiedSourcesInCurrentSession.clear()
         // Unregister callback from BassClientService
         bassClientService.unregisterInternalScanCallback(scanCallback)
         handler.removeCallbacksAndMessages(null)
@@ -369,12 +323,56 @@ constructor(
         Log.v(TAG, "Stopped")
     }
 
+    @VisibleForTesting
+    fun clearRepeatDelayForTesting() {
+        notificationRepeatTime = 0L
+    }
+
+    private fun blocklistSources(names: Collection<String>, duration: kotlin.time.Duration) {
+        val toAdd = HashMap<String, Long>()
+        val toRemove = HashSet<String>()
+        for (name in names) {
+            val existingExpiration = blocklistedBroadcastNames[name] ?: 0L
+            val expirationTime = System.currentTimeMillis() + duration.inWholeMilliseconds
+
+            if (expirationTime > existingExpiration) {
+                blocklistedBroadcastNames.remove(name)
+                if (blocklistedBroadcastNames.size >= MAX_BLOCKLIST_SIZE) {
+                    val oldest = blocklistedBroadcastNames.keys.iterator().next()
+                    blocklistedBroadcastNames.remove(oldest)
+                    toRemove.add(oldest)
+                    toAdd.remove(oldest)
+                    Log.d(TAG, "Evicted oldest stream from blocklist: $oldest")
+                }
+                blocklistedBroadcastNames[name] = expirationTime
+                toAdd[name] = expirationTime
+                toRemove.remove(name)
+                val formattedTime =
+                    EXPIRED_TIME_FORMATTER.format(Instant.ofEpochMilli(expirationTime))
+                Log.d(TAG, "Blocklisted stream: $name until $formattedTime")
+            } else {
+                Log.d(
+                    TAG,
+                    "Stream $name already blocklisted for longer: " +
+                        "$existingExpiration > $expirationTime",
+                )
+            }
+        }
+
+        if (toAdd.isNotEmpty() || toRemove.isNotEmpty()) {
+            ioScope.launch {
+                storageManager.updateAuracastBlocklistedBroadcastNames(toAdd, toRemove)
+            }
+        }
+    }
+
     private fun startScan() {
         if (isScanRequested) {
             return
         }
         Log.d(TAG, "Requesting BassClientService to start low power scan.")
         isScanRequested = true
+        notifiedSourcesInCurrentSession.clear()
         bassClientService.startLowPowerSearchingForSources(emptyList())
     }
 
@@ -387,9 +385,44 @@ constructor(
         bassClientService.stopSearchingForSources()
     }
 
+    private fun blocklistSessionSourcesAndStopScan() {
+        if (notifiedSourcesInCurrentSession.isNotEmpty()) {
+            Log.i(
+                TAG,
+                "Blocklisting notified sources: " +
+                    "$notifiedSourcesInCurrentSession for $BLOCKLIST_DURATION",
+            )
+            blocklistSources(notifiedSourcesInCurrentSession, BLOCKLIST_DURATION)
+            notifiedSourcesInCurrentSession.clear()
+        }
+        stopScan()
+    }
+
     private fun dismissNotification() {
         val nm = context.getSystemService(NotificationManager::class.java)
         nm?.cancel(AuracastUtils.NOTIFICATION_ID)
+    }
+
+    private fun onNotificationTapped(settingsAction: String) {
+        Log.d(TAG, "Notification tapped, stopping scan and launching settings: $settingsAction")
+        /* User interacted with notification; clear session list to
+         * prevent blocklisting these sources on lock. */
+        notifiedSourcesInCurrentSession.clear()
+        dismissNotification()
+        stopScan()
+        val launchIntent =
+            Intent(settingsAction).apply {
+                setPackage(SETTINGS_PACKAGE)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+        context.startActivity(launchIntent)
+    }
+
+    private fun addNotifiedSessionSources(sources: Collection<BluetoothLeBroadcastMetadata>) {
+        val namesToBlocklist = sources.mapNotNull { it.broadcastName }
+        if (namesToBlocklist.isNotEmpty()) {
+            notifiedSourcesInCurrentSession.addAll(namesToBlocklist)
+        }
     }
 
     private fun isBlocklisted(name: String?): Boolean {
@@ -450,14 +483,7 @@ constructor(
         val target = bassClientService.findTargetGroupDevicesForAuracastJoin()
 
         val dismissIntent =
-            Intent(ACTION_NOTIFICATION_DISMISSED).apply {
-                setPackage(context.packageName)
-                // Pass all unblocklisted stream names to be blocklisted on dismissal.
-                val streamNames = unblocklistedSources.mapNotNull { it.broadcastName }.distinct()
-                if (streamNames.isNotEmpty()) {
-                    putExtra(EXTRA_DISMISSED_STREAM_NAMES, streamNames.toTypedArray())
-                }
-            }
+            Intent(ACTION_NOTIFICATION_DISMISSED).apply { setPackage(context.packageName) }
         val deleteIntent =
             PendingIntent.getBroadcast(
                 context,
@@ -480,6 +506,7 @@ constructor(
                 )
                 return
             }
+            addNotifiedSessionSources(unblocklistedSources)
         } else {
             val bondedDevices = context.bondedDevices
             val hasLeAudioPaired = bondedDevices.any { device ->
@@ -490,6 +517,7 @@ constructor(
                 dismissNotification()
                 return
             }
+            addNotifiedSessionSources(unblocklistedSources)
 
             val title =
                 if (numSources > 1) {
@@ -614,13 +642,12 @@ constructor(
         const val ACTION_NOTIFICATION_DISMISSED =
             "com.android.bluetooth.auracast.action.NOTIFICATION_DISMISSED"
         @VisibleForTesting const val EXTRA_BROADCAST_ID = "extra_broadcast_id"
-        @VisibleForTesting const val EXTRA_DISMISSED_STREAM_NAMES = "extra_dismissed_stream_names"
 
         private val NOTIFICATION_DELAY = 30.seconds
         private val NOTIFICATION_REPEAT_DELAY = 900.seconds
         private const val MAX_BLOCKLIST_SIZE = 20
         private val BLOCKLIST_DURATION
-            get() = 24.hours
+            get() = 48.hours
 
         private val EXPIRED_TIME_FORMATTER =
             DateTimeFormatter.ISO_LOCAL_DATE_TIME.withZone(ZoneId.systemDefault())
