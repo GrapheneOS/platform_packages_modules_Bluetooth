@@ -40,7 +40,7 @@ const char* PTS_CONNECT_EATT_UNENCRYPTED = "PTS_ConnectEattUnencrypted";
 const char* PTS_BROADCAST_UNENCRYPTED = "PTS_BroadcastUnencrypted";
 const char* PTS_FORCE_LE_AUDIO_MULTIPLE_CONTEXTS_METADATA =
         "PTS_ForceLeAudioMultipleContextsMetadata";
-const char* PTS_EATT_PERIPHERAL_COLLISION_SUPPORT = "PTS_EattPeripheralCollionSupport";
+const char* PTS_EATT_PERIPHERAL_COLLISION_SUPPORT = "PTS_EattPeripheralCollisionSupport";
 const char* PTS_EATT_USE_FOR_ALL_SERVICES = "PTS_UseEattForAllServices";
 const char* PTS_GATT_USE_DB_OUT_OF_SYNC_INSTEAD_OF_SERVICE_CHANGED =
         "PTS_GattUseDbOutOfSyncInsteadOfServiceChanged";
