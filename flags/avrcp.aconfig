@@ -74,3 +74,13 @@ flag {
     description: "Remove the fixed delay for AVRCP connection"
     bug: "475410182"
 }
+
+flag {
+    name: "avrcp_bip_l2cap_only"
+    namespace: "bluetooth"
+    description: "Use only L2CAP transport for AVRCP BIP OBEX server"
+    bug: "541059545"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}

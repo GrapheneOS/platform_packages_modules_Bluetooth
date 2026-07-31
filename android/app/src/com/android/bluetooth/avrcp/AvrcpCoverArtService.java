@@ -24,6 +24,7 @@ import android.util.Log;
 
 import com.android.bluetooth.audio_util.Image;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.obex.BluetoothObexTransport;
 import com.android.bluetooth.obex.IObexConnectionHandler;
 import com.android.bluetooth.obex.ObexServerSockets;
@@ -111,7 +112,12 @@ public class AvrcpCoverArtService {
     private boolean startBipServer() {
         v("Starting BIP OBEX server");
         synchronized (mServerLock) {
-            mServerSockets = new ObexServerSockets.Builder(mAdapterService, mAcceptThread).build();
+            ObexServerSockets.Builder builder =
+                    new ObexServerSockets.Builder(mAdapterService, mAcceptThread);
+            if (Flags.avrcpBipL2capOnly()) {
+                builder.setTransport(ObexServerSockets.TRANSPORT_L2CAP);
+            }
+            mServerSockets = builder.build();
             if (mServerSockets == null) {
                 error("Failed to get a server socket. Can't setup cover art service");
                 return false;
