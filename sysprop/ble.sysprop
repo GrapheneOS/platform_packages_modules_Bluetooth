@@ -243,6 +243,14 @@ prop {
     prop_name: "bluetooth.ble.client.subrate_le_audio_mode_max_latency.config"
 }
 
+prop {
+    api_name: "debug_force_service_discovery"
+    type: Boolean
+    scope: Internal
+    access: ReadWrite
+    prop_name: "bluetooth.ble.debug_force_service_discovery.enabled"
+}
+
 # Bluetooth Subrate Manager Mode Configurations : continuation number ratio
 prop {
     api_name: "subrate_manager_low_mode_cont_num_ratio"
