@@ -640,6 +640,90 @@ public class BondStateMachineTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_PAIRING_DECOUPLED)
+    public void
+            handleBondStateChanged_fromBondingToNone_pairingDecoupledEnabled_resetsBondLostCount() {
+        // Set up a device and set its initial state to BONDING
+        mDeviceProperties = mRemoteDevices.addDeviceProperties(TEST_BT_ADDR_BYTES);
+        mDevice = mDeviceProperties.getDevice();
+        mDeviceProperties.mBondState = BOND_BONDING;
+
+        // Trigger the state change from BONDING to NONE
+        mStateMachine.handleBondStateChanged(
+                mDevice,
+                BluetoothDevice.TRANSPORT_BREDR,
+                BOND_NONE,
+                0, // pairingAlgorithm
+                0, // pairingVariant
+                AbstractionLayer.BT_PAIRING_INITIATOR_APP, // pairingInitiator
+                TEST_BOND_REASON,
+                0); // hciReason
+
+        // Verify that the key missing count is reset.
+        verify(mAdapterService).updateKeyMissingCount(eq(mDevice), eq(false));
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_MANAGE_BONDS_BY_TRANSPORT)
+    @DisableFlags(Flags.FLAG_PAIRING_DECOUPLED)
+    public void
+            handleBondStateChanged_fromBondingToNone_withTransportBonded_resetsKeyMissingCount() {
+        resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
+        mDeviceProperties.mBondState = BOND_BONDING;
+
+        // Simulate the device being bonded on LE transport
+        mDeviceProperties.setBondStatus(
+                BluetoothDevice.TRANSPORT_LE,
+                BluetoothDevice.PAIRING_ALGORITHM_SC,
+                BluetoothDevice.PAIRING_VARIANT_CONSENT);
+
+        // Trigger the state change from BONDING to NONE on BREDR
+        mStateMachine.handleBondStateChanged(
+                mDevice,
+                BluetoothDevice.TRANSPORT_BREDR,
+                BOND_NONE,
+                0, // pairingAlgorithm
+                0, // pairingVariant
+                AbstractionLayer.BT_PAIRING_INITIATOR_APP, // pairingInitiator
+                TEST_BOND_REASON,
+                0); // hciReason
+
+        // Verify that the key missing count is reset even if the device is bonded on
+        // another transport.
+        // This is crucial for scenarios like autonomous repair where a failed pairing attempt
+        // (BONDING -> NONE) should clear the bond-loss state for both transports.
+        verify(mAdapterService).updateKeyMissingCount(eq(mDevice), eq(false));
+    }
+
+    @Test
+    @EnableFlags({Flags.FLAG_MANAGE_BONDS_BY_TRANSPORT, Flags.FLAG_PAIRING_DECOUPLED})
+    public void handleBondStateChanged_withTransportBonded_flagsEnabled_resetBondLostCount() {
+        resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
+        mDeviceProperties.mBondState = BOND_BONDING;
+
+        // Simulate the device being bonded on LE transport
+        mDeviceProperties.setBondStatus(
+                BluetoothDevice.TRANSPORT_LE,
+                BluetoothDevice.PAIRING_ALGORITHM_SC,
+                BluetoothDevice.PAIRING_VARIANT_CONSENT);
+
+        // Trigger the state change from BONDING to NONE on BREDR
+        mStateMachine.handleBondStateChanged(
+                mDevice,
+                BluetoothDevice.TRANSPORT_BREDR,
+                BOND_NONE,
+                0, // pairingAlgorithm
+                0, // pairingVariant
+                AbstractionLayer.BT_PAIRING_INITIATOR_APP, // pairingInitiator
+                TEST_BOND_REASON,
+                0); // hciReason
+
+        // Verify that the key missing count is reset even if the device is bonded on
+        // another transport.
+        verify(mAdapterService).updateKeyMissingCount(eq(mDevice), eq(false));
+    }
+
+    @Test
     public void clearProfilePriority() {
         doReturn(Optional.of(mHidHostService)).when(mAdapterService).getHidHostService();
         doReturn(Optional.of(mA2dpService)).when(mAdapterService).getA2dpService();

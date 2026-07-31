@@ -660,10 +660,13 @@ public final class BondStateMachine extends StateMachine {
             devProp.setLastBondedInitiator(Optional.of(pairingInitiator));
         } else if (newState == BluetoothDevice.BOND_NONE
                 && oldState == BluetoothDevice.BOND_BONDING) {
-            // Clear only if the device is not bonded on any transport.
-            if (!(Flags.manageBondsByTransport() && mRemoteDevices.isBonded(device))) {
-                mAdapterService.updateKeyMissingCount(device, false);
-            }
+            // BOND_NONE will be received in 2 scenarios here:
+            // 1. Bond creation failed.
+            // 2. Bond lost and now repairing succeeded. In this case, the BOND_NONE will come only
+            // once. Since Native also resets the bond lost state, so the same needs to be done
+            // in Java, as the 2nd transport (if bonded) will not go through the same flow.
+            // Keeping 1 bond-lost state for both transports works for both CTKD and non-CTKD cases.
+            mAdapterService.updateKeyMissingCount(device, false);
         }
 
         // If the device is waiting for UUIDs the last state was bonded.
@@ -794,10 +797,13 @@ public final class BondStateMachine extends StateMachine {
             devProp.setLastBondedInitiator(Optional.of(pairingInitiator));
         } else if (newState == BluetoothDevice.BOND_NONE
                 && oldState == BluetoothDevice.BOND_BONDING) {
-            // Clear only if the device is not bonded on any transport.
-            if (!(Flags.manageBondsByTransport() && mRemoteDevices.isBonded(device))) {
-                mAdapterService.updateKeyMissingCount(device, false);
-            }
+            // BOND_NONE will be received in 2 scenarios here:
+            // 1. Bond creation failed.
+            // 2. Bond lost and now repairing succeeded. In this case, the BOND_NONE will come only
+            // once. Since Native also resets the bond lost state, so the same needs to be done
+            // in Java, as the 2nd transport (if bonded) will not go through the same flow.
+            // Keeping 1 bond-lost state for both transports works for both CTKD and non-CTKD cases.
+            mAdapterService.updateKeyMissingCount(device, false);
         }
 
         // Internal bond state update.
