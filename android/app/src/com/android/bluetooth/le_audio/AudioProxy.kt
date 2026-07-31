@@ -391,8 +391,13 @@ open class AudioProxy(
         isPlayback: Boolean,
     ): HwAudioSource {
         val usage =
-            if (isPlayback) AudioAttributes.USAGE_MEDIA
-            else AudioAttributes.USAGE_VOICE_COMMUNICATION
+            if (Flags.leaudioAudioContextArbiter()) {
+                if (isPlayback) policyManager.getUsageForPendingActivationSinkStreamContext()
+                else policyManager.getUsageForPendingActivationSourceStreamContext()
+            } else {
+                if (isPlayback) AudioAttributes.USAGE_MEDIA
+                else AudioAttributes.USAGE_VOICE_COMMUNICATION
+            }
         return HwAudioSource.Builder()
             .setAudioAttributes(AudioAttributes.Builder().setUsage(usage).build())
             .setAudioDeviceInfo(deviceInfo)

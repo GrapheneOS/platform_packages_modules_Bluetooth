@@ -15,6 +15,7 @@
 
 package com.android.bluetooth.obex;
 
+import android.annotation.IntDef;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
@@ -28,16 +29,19 @@ import com.android.obex.ResponseCodes;
 import com.android.obex.ServerSession;
 
 import java.io.IOException;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.util.Objects;
+import java.util.Optional;
 
 /**
- * Wraps multiple BluetoothServerSocket objects to make it possible to accept connections on both a
- * RFCOMM and L2CAP channel in parallel.<br>
- * Create an instance using {@link #create}, which will block until the sockets have been created
+ * Wraps multiple BluetoothServerSocket objects to make it possible to accept connections on RFCOMM,
+ * L2CAP, or both channels in parallel.<br>
+ * Create an instance using {@link Builder}, which will block until the sockets have been created
  * and channel numbers have been assigned.<br>
  * Use {@link #getRfcommChannel()} and {@link #getL2capPsm()} to get the channel numbers to put into
  * the SDP record.<br>
- * Call {@link #shutdown(boolean)} to terminate the accept threads created by the call to {@link
- * #create(AdapterService, IObexConnectionHandler)}.<br>
+ * Call {@link #shutdown(boolean)} to terminate the accept threads.<br>
  * A reference to an object of this type cannot be reused, and the {@link BluetoothServerSocket}
  * object references passed to this object will be closed by this object, hence cannot be reused
  * either (This is needed, as the only way to interrupt an accept call is to close the socket...)
@@ -51,11 +55,74 @@ import java.io.IOException;
 public class ObexServerSockets {
     private static final String TAG = ObexServerSockets.class.getSimpleName();
 
+    public static final int TRANSPORT_RFCOMM = 1 << 0;
+    public static final int TRANSPORT_L2CAP = 1 << 1;
+    public static final int TRANSPORT_DUAL = TRANSPORT_RFCOMM | TRANSPORT_L2CAP;
+
+    @Retention(RetentionPolicy.SOURCE)
+    @IntDef(
+            flag = true,
+            prefix = {"TRANSPORT_"},
+            value = {TRANSPORT_RFCOMM, TRANSPORT_L2CAP, TRANSPORT_DUAL})
+    public @interface Transport {}
+
+    /**
+     * Builder for {@link ObexServerSockets}.
+     *
+     * <p>By default, the builder configures secure sockets ({@code isSecure = true}) and dual
+     * transport ({@link #TRANSPORT_DUAL}).
+     */
+    public static class Builder {
+        private final AdapterService mAdapterService;
+        private final IObexConnectionHandler mConnHandler;
+        private boolean mIsSecure = true;
+        private @Transport int mTransport = TRANSPORT_DUAL;
+
+        public Builder(AdapterService adapterService, IObexConnectionHandler connHandler) {
+            mAdapterService = Objects.requireNonNull(adapterService);
+            mConnHandler = Objects.requireNonNull(connHandler);
+        }
+
+        /**
+         * Set whether the created server sockets should be secure or insecure.
+         *
+         * <p>The default value is {@code true} (secure).
+         *
+         * @param isSecure true for secure sockets, false for insecure sockets
+         * @return this Builder instance
+         */
+        public Builder setSecure(boolean isSecure) {
+            mIsSecure = isSecure;
+            return this;
+        }
+
+        /**
+         * Set the transport types (RFCOMM, L2CAP, or DUAL) for the server sockets.
+         *
+         * <p>The default value is {@link #TRANSPORT_DUAL}.
+         *
+         * @param transport transport flags
+         * @return this Builder instance
+         */
+        public Builder setTransport(@Transport int transport) {
+            mTransport = transport;
+            return this;
+        }
+
+        /**
+         * Build and return an {@link ObexServerSockets} instance.
+         *
+         * @return a reference to a {@link ObexServerSockets} object instance, or null if error.
+         */
+        public ObexServerSockets build() {
+            return ObexServerSockets.create(mAdapterService, mConnHandler, mIsSecure, mTransport);
+        }
+    }
+
     private final AdapterService mAdapterService;
-    private final IObexConnectionHandler mConHandler;
-    /* The wrapped sockets */
-    private final BluetoothServerSocket mRfcommSocket;
-    private final BluetoothServerSocket mL2capSocket;
+    private final IObexConnectionHandler mConnHandler;
+    private final Optional<BluetoothServerSocket> mRfcommSocket;
+    private final Optional<BluetoothServerSocket> mL2capSocket;
 
     /* Handles to the accept threads. Needed for shutdown. */
     private SocketAcceptThread mRfcommThread;
@@ -63,38 +130,13 @@ public class ObexServerSockets {
 
     private ObexServerSockets(
             AdapterService adapterService,
-            IObexConnectionHandler conHandler,
+            IObexConnectionHandler connHandler,
             BluetoothServerSocket rfcommSocket,
             BluetoothServerSocket l2capSocket) {
         mAdapterService = adapterService;
-        mConHandler = conHandler;
-        mRfcommSocket = rfcommSocket;
-        mL2capSocket = l2capSocket;
-    }
-
-    /**
-     * Creates an RFCOMM {@link BluetoothServerSocket} and a L2CAP {@link BluetoothServerSocket}
-     *
-     * @param validator a reference to the {@link IObexConnectionHandler} object to call to validate
-     *     an incoming connection.
-     * @return a reference to a {@link ObexServerSockets} object instance.
-     */
-    public static ObexServerSockets create(
-            AdapterService adapterService, IObexConnectionHandler validator) {
-        return create(adapterService, validator, true);
-    }
-
-    /**
-     * Creates an Insecure RFCOMM {@link BluetoothServerSocket} and a L2CAP {@link
-     * BluetoothServerSocket}
-     *
-     * @param validator a reference to the {@link IObexConnectionHandler} object to call to validate
-     *     an incoming connection.
-     * @return a reference to a {@link ObexServerSockets} object instance.
-     */
-    public static ObexServerSockets createInsecure(
-            AdapterService adapterService, IObexConnectionHandler validator) {
-        return create(adapterService, validator, false);
+        mConnHandler = connHandler;
+        mRfcommSocket = Optional.ofNullable(rfcommSocket);
+        mL2capSocket = Optional.ofNullable(l2capSocket);
     }
 
     private static final int CREATE_RETRY_TIME = 10;
@@ -113,8 +155,15 @@ public class ObexServerSockets {
      *     due to channel-in-use.
      */
     private static ObexServerSockets create(
-            AdapterService adapterService, IObexConnectionHandler validator, boolean isSecure) {
+            AdapterService adapterService,
+            IObexConnectionHandler validator,
+            boolean isSecure,
+            @Transport int transport) {
         Log.d(TAG, "create()");
+
+        if ((transport & TRANSPORT_DUAL) == 0) {
+            throw new IllegalArgumentException("At least one transport must be specified");
+        }
 
         BluetoothServerSocket rfcommSocket = null;
         BluetoothServerSocket l2capSocket = null;
@@ -130,14 +179,14 @@ public class ObexServerSockets {
         for (int i = 0; i < CREATE_RETRY_TIME; i++) {
             initSocketOK = true;
             try {
-                if (rfcommSocket == null) {
+                if ((transport & TRANSPORT_RFCOMM) != 0 && rfcommSocket == null) {
                     if (isSecure) {
                         rfcommSocket = adapter.listenUsingRfcommOn();
                     } else {
                         rfcommSocket = adapter.listenUsingInsecureRfcommOn();
                     }
                 }
-                if (l2capSocket == null) {
+                if ((transport & TRANSPORT_L2CAP) != 0 && l2capSocket == null) {
                     if (isSecure) {
                         l2capSocket =
                                 adapter.listenUsingL2capOn(
@@ -193,7 +242,7 @@ public class ObexServerSockets {
      * @return the RFCOMM channel number
      */
     public int getRfcommChannel() {
-        return mRfcommSocket.getChannel();
+        return mRfcommSocket.map(BluetoothServerSocket::getChannel).orElse(-1);
     }
 
     /**
@@ -203,7 +252,7 @@ public class ObexServerSockets {
      * @return the L2CAP channel number
      */
     public int getL2capPsm() {
-        return mL2capSocket.getChannel();
+        return mL2capSocket.map(BluetoothServerSocket::getChannel).orElse(-1);
     }
 
     /**
@@ -214,11 +263,17 @@ public class ObexServerSockets {
     private void startAccept() {
         Log.d(TAG, "startAccept()");
 
-        mRfcommThread = new SocketAcceptThread(mRfcommSocket);
-        mRfcommThread.start();
+        mRfcommSocket.ifPresent(
+                socket -> {
+                    mRfcommThread = new SocketAcceptThread(socket);
+                    mRfcommThread.start();
+                });
 
-        mL2capThread = new SocketAcceptThread(mL2capSocket);
-        mL2capThread.start();
+        mL2capSocket.ifPresent(
+                socket -> {
+                    mL2capThread = new SocketAcceptThread(socket);
+                    mL2capThread.start();
+                });
     }
 
     /**
@@ -230,7 +285,7 @@ public class ObexServerSockets {
      */
     private synchronized boolean onConnect(BluetoothDevice device, BluetoothSocket conSocket) {
         Log.d(TAG, "onConnect() socket: " + conSocket);
-        return mConHandler.onConnect(device, conSocket);
+        return mConnHandler.onConnect(device, conSocket);
     }
 
     /** Signal to the {@link IObexConnectionHandler} that an error have occurred. */
@@ -238,7 +293,7 @@ public class ObexServerSockets {
         shutdown(false);
         if (mAdapterService.getState() == State.ON) {
             Log.d(TAG, "onAcceptFailed() calling shutdown...");
-            mConHandler.onAcceptFailed();
+            mConnHandler.onAcceptFailed();
         }
     }
 

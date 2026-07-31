@@ -110,6 +110,14 @@ public:
   IBluetoothAudioProvider::LeAudioAseQosConfigurationPair getLeAudioAseQosConfiguration(
           IBluetoothAudioProvider::LeAudioAseQosConfigurationRequirement& qosRequirement);
 
+  virtual std::optional<::aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::
+                                LeAudioAseCodecConfiguredResponse>
+  getLeAudioAseCodecConfiguredParameters(
+          const std::vector<::aidl::android::hardware::bluetooth::audio::LeAudioAseConfiguration>&
+                  in_sinkAseConfiguration,
+          const std::vector<::aidl::android::hardware::bluetooth::audio::LeAudioAseConfiguration>&
+                  in_sourceAseConfiguration) const;
+
   void onSinkAseMetadataChanged(IBluetoothAudioProvider::AseState state, int32_t cigId,
                                 int32_t cisId,
                                 std::optional<std::vector<std::optional<MetadataLtv>>>& metadata);

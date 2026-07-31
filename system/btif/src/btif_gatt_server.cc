@@ -488,9 +488,21 @@ static BtStatus btif_gatts_offload_characteristics(int conn_id, btgatt_db_elemen
   std::promise<btgatt_offload_result_t> promise;
   std::future future = promise.get_future();
 
+  std::vector<btgatt_db_element_t> service_vector;
+  if (service != nullptr && elements_count > 0) {
+    service_vector.assign(service, service + elements_count);
+  }
+
   BtStatus status = do_in_main_thread(base::BindOnce(
-          &GATTS_OffloadCharacteristics, static_cast<tCONN_ID>(conn_id), service, elements_count,
-          endpoint_id, hub_id, uid, std::move(attribution_tag), std::move(promise)));
+          [](tCONN_ID conn_id, std::vector<btgatt_db_element_t> service_vector,
+             uint64_t endpoint_id, uint64_t hub_id, int uid, std::string attribution_tag,
+             std::promise<btgatt_offload_result_t> promise) {
+            GATTS_OffloadCharacteristics(conn_id, service_vector.data(), service_vector.size(),
+                                         endpoint_id, hub_id, uid, std::move(attribution_tag),
+                                         std::move(promise));
+          },
+          static_cast<tCONN_ID>(conn_id), std::move(service_vector), endpoint_id, hub_id, uid,
+          std::move(attribution_tag), std::move(promise)));
   if (!status) {
     return status;
   }

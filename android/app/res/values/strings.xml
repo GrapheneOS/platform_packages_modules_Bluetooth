@@ -279,6 +279,8 @@
     <string name="auracast_connection_failed_message">Failed to connect to <xliff:g id="stream_name" example="Google TV">%1$s</xliff:g> audio stream on your <xliff:g id="device_name" example="Google Buds">%2$s</xliff:g>.</string>
     <!-- Toast message shown when the active audio stream is silenced due to poor RSSI [CHAR LIMIT=80] -->
     <string name="auracast_poor_quality_toast">Audio stream disconnected due to low signal strength</string>
+    <!-- Toast message shown when poor RSSI is detected under Phase 2 without disconnecting the stream [CHAR LIMIT=80] -->
+    <string name="auracast_poor_quality_warning_toast">Audio stream might be unstable due to low signal strength</string>
     <!-- Fallback name for an Auracast stream when the actual name is unknown [CHAR LIMIT=30] -->
     <string name="auracast_default_stream_name">Nearby</string>
     <!-- Fallback name for an Auracast stream name when it is null [CHAR LIMIT=30] -->

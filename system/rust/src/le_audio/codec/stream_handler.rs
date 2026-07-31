@@ -832,7 +832,7 @@ pub async fn run_data_path_task<T>(
     T: IsoDataStream + 'static,
 {
     // Create a central event channel for HAL callbacks to talk to this loop.
-    let (event_sender, mut event_receiver) = mpsc::unbounded_channel::<DataPathEvent>();
+    let (event_sender, mut event_receiver) = mpsc::unbounded_channel();
 
     // Initial start attempt with callbacks.
     let callbacks = Box::new(DataPathCallbacks { event_sender });
@@ -1210,7 +1210,7 @@ mod test {
             receivers.insert(handle, MockCis::new());
         }
 
-        let mut handler = StreamHandler::<MockCis>::new_sink(
+        let mut handler = StreamHandler::new_sink(
             Arc::new(mock_hal_client),
             BTreeMap::new(),
             receivers,
@@ -1286,7 +1286,7 @@ mod test {
             receivers.insert(handle, MockCis::new());
         }
 
-        let mut handler = StreamHandler::<MockCis>::new_sink(
+        let mut handler = StreamHandler::new_sink(
             Arc::new(mock_hal_client),
             BTreeMap::new(),
             receivers,
@@ -1361,7 +1361,7 @@ mod test {
         let mut receivers = BTreeMap::new();
         receivers.insert(handle, MockCis::new());
 
-        let mut handler = StreamHandler::<MockCis>::new_sink(
+        let mut handler = StreamHandler::new_sink(
             Arc::new(mock_hal_client),
             BTreeMap::new(),
             receivers,
@@ -1436,11 +1436,8 @@ mod test {
             senders.insert(handle, mock_cis);
         }
 
-        let mut handler = StreamHandler::<MockCis>::new_source(
-            Arc::new(mock_hal_client),
-            senders,
-            BTreeMap::new(),
-        );
+        let mut handler =
+            StreamHandler::new_source(Arc::new(mock_hal_client), senders, BTreeMap::new());
 
         let config = lea_types::LeAudioCodecConfiguration {
             num_channels: 1, // Mono HAL.
@@ -1509,11 +1506,8 @@ mod test {
             senders.insert(handle, mock_cis);
         }
 
-        let mut handler = StreamHandler::<MockCis>::new_source(
-            Arc::new(mock_hal_client),
-            senders,
-            BTreeMap::new(),
-        );
+        let mut handler =
+            StreamHandler::new_source(Arc::new(mock_hal_client), senders, BTreeMap::new());
 
         let config = lea_types::LeAudioCodecConfiguration {
             num_channels: 2, // Stereo HAL.
@@ -1719,7 +1713,7 @@ mod test {
             receivers.insert(handle, MockCis::new());
         }
 
-        let mut handler = StreamHandler::<MockCis>::new_sink(
+        let mut handler = StreamHandler::new_sink(
             Arc::new(mock_hal_client),
             BTreeMap::new(),
             receivers,

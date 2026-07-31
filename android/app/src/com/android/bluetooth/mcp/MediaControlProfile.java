@@ -84,21 +84,45 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
 
     // Same base feature set as the player item features defined in `avrcp/get_foder_items.cc`
     private static final long BASE_PLAYER_ACTION_SET =
-            PlaybackState.ACTION_PLAY
-                    | PlaybackState.ACTION_STOP
-                    | PlaybackState.ACTION_PAUSE
+            PlaybackState.ACTION_STOP
                     | PlaybackState.ACTION_REWIND
                     | PlaybackState.ACTION_FAST_FORWARD
                     | PlaybackState.ACTION_SKIP_TO_NEXT
                     | PlaybackState.ACTION_SKIP_TO_PREVIOUS;
 
+    private static final long PLAY_PAUSE_PLAYER_ACTION_SET =
+            PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE;
+
+    private static final long FULL_FALLBACK_ACTION_SET =
+            BASE_PLAYER_ACTION_SET | PLAY_PAUSE_PLAYER_ACTION_SET;
+
     @VisibleForTesting
     long getCurrentPlayerSupportedActions() {
-        // Notice: Stay compatible with the currently hard-codded AVRCP supported player features
+        long currentSupportedActions = 0;
+
         if (mCurrentData != null && mCurrentData.state != null) {
-            return Long.valueOf(mCurrentData.state.getActions() | BASE_PLAYER_ACTION_SET);
+            currentSupportedActions = mCurrentData.state.getActions();
+        } else {
+            Log.w(TAG, "getCurrentPlayerSupportedActions, can't get current supported actions");
         }
-        return Long.valueOf(BASE_PLAYER_ACTION_SET);
+
+        if (!doesPlayerSupportBasicActions(currentSupportedActions)) {
+            long missingBaseActions = FULL_FALLBACK_ACTION_SET & ~currentSupportedActions;
+
+            mEventLogger.loge(
+                    TAG,
+                    "onCurrentPlayerStateUpdated: base actions not supported, player"
+                            + " actions= 0x"
+                            + Long.toHexString(currentSupportedActions)
+                            + ", adding missing base actions for fallback compatibility: 0x"
+                            + Long.toHexString(missingBaseActions));
+
+            // Notice: Stay compatible with the currently hard-codded AVRCP supported player
+            // features
+            currentSupportedActions |= FULL_FALLBACK_ACTION_SET;
+        }
+
+        return currentSupportedActions;
     }
 
     public class ListCallback implements MediaPlayerList.MediaUpdateCallback {
@@ -154,6 +178,15 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
         if (mCurrentData.queue == null) return;
     }
 
+    private static boolean doesPlayerSupportBasicActions(long playerActions) {
+        if ((playerActions & BASE_PLAYER_ACTION_SET) != BASE_PLAYER_ACTION_SET) {
+            return false;
+        }
+
+        return (playerActions & PLAY_PAUSE_PLAYER_ACTION_SET) == PLAY_PAUSE_PLAYER_ACTION_SET
+                || (playerActions & PlaybackState.ACTION_PLAY_PAUSE) != 0;
+    }
+
     @VisibleForTesting
     void onCurrentPlayerStateUpdated(boolean stateChanged, boolean metadataChanged) {
         Map<PlayerStateField, Object> state_map = new HashMap<>();
@@ -171,17 +204,6 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
                 MediaState playback_state = playerState2McsState(mCurrentData.state.getState());
                 Log.v(TAG, "onCurrentPlayerStateUpdated: media state is " + playback_state);
                 state_map.put(PlayerStateField.PLAYBACK_STATE, playback_state);
-
-                if ((mCurrentData.state.getActions() & BASE_PLAYER_ACTION_SET)
-                        != BASE_PLAYER_ACTION_SET) {
-                    mEventLogger.loge(
-                            TAG,
-                            "onCurrentPlayerStateUpdated: base actions not supported, player"
-                                    + " actions= "
-                                    + Long.toHexString(mCurrentData.state.getActions())
-                                    + ", expected at least= "
-                                    + Long.toHexString(BASE_PLAYER_ACTION_SET));
-                }
 
                 int opcodes = playerActions2McsSupportedOpcodes(getCurrentPlayerSupportedActions());
                 state_map.put(PlayerStateField.OPCODES_SUPPORTED, opcodes);
@@ -868,6 +890,19 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
 
                 mServiceMap.remove(appToken);
             }
+        }
+    }
+
+    /**
+     * Callback to inform about device authorization removal.
+     *
+     * @param device The device whose authorization has been removed.
+     */
+    public void onDeviceAuthorizationRemoved(BluetoothDevice device) {
+        mEventLogger.logd(TAG, "onDeviceAuthorizationRemoved: device= " + device);
+        // Notify all service instances
+        for (MediaControlGattServiceInterface svc : mServiceMap.values()) {
+            svc.onDeviceAuthorizationRemoved(device);
         }
     }
 

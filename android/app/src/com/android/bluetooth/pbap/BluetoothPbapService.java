@@ -532,10 +532,11 @@ public class BluetoothPbapService extends ConnectableProfile implements IObexCon
             switch (msg.what) {
                 case START_LISTENER -> {
                     mServerSockets =
-                            ObexServerSockets.create(
-                                    getAdapterService(), BluetoothPbapService.this);
+                            new ObexServerSockets.Builder(
+                                            getAdapterService(), BluetoothPbapService.this)
+                                    .build();
                     if (mServerSockets == null) {
-                        Log.w(TAG, "ObexServerSockets.create() returned null");
+                        Log.w(TAG, "ObexServerSockets.Builder.build() returned null");
                         break;
                     }
                     createSdpRecord();

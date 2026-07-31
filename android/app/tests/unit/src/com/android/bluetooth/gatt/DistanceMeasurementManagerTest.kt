@@ -20,6 +20,7 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.BondStatus
 import android.bluetooth.EncryptionStatus
+import android.bluetooth.TakStatus
 import android.bluetooth.le.ChannelSoundingParams
 import android.bluetooth.le.DistanceMeasurementMethod
 import android.bluetooth.le.DistanceMeasurementParams
@@ -31,6 +32,7 @@ import android.media.AudioManager
 import android.media.AudioPlaybackConfiguration
 import android.os.HandlerThread
 import android.os.TestLooperManager
+import android.platform.test.annotations.DisableFlags
 import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.filters.SmallTest
@@ -53,6 +55,7 @@ import org.junit.runner.RunWith
 import org.mockito.Mock
 import org.mockito.kotlin.after
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
@@ -560,7 +563,16 @@ class DistanceMeasurementManagerTest {
         distanceMeasurementManager.startDistanceMeasurement(uuid, APP_UID, params, callback)
 
         verify(nativeInterface, never())
-            .startDistanceMeasurement(any(), any(), any(), any(), any(), any(), any(), any())
+            .startDistanceMeasurement(
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+            )
         verify(callback).onStartFail(device, BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED)
     }
 
@@ -584,7 +596,16 @@ class DistanceMeasurementManagerTest {
         distanceMeasurementManager.startDistanceMeasurement(uuid, APP_UID, params, callback)
 
         verify(nativeInterface, never())
-            .startDistanceMeasurement(any(), any(), any(), any(), any(), any(), any(), any())
+            .startDistanceMeasurement(
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+            )
         verify(callback).onStartFail(device, BluetoothStatusCodes.ERROR_NO_LE_CONNECTION)
     }
 
@@ -611,7 +632,16 @@ class DistanceMeasurementManagerTest {
         distanceMeasurementManager.startDistanceMeasurement(uuid, APP_UID, params, callback)
 
         verify(nativeInterface, never())
-            .startDistanceMeasurement(any(), any(), any(), any(), any(), any(), any(), any())
+            .startDistanceMeasurement(
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+            )
         verify(callback).onStartFail(device, BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED)
     }
 
@@ -639,7 +669,16 @@ class DistanceMeasurementManagerTest {
         distanceMeasurementManager.startDistanceMeasurement(uuid, APP_UID, params, callback)
 
         verify(nativeInterface, never())
-            .startDistanceMeasurement(any(), any(), any(), any(), any(), any(), any(), any())
+            .startDistanceMeasurement(
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+            )
         verify(callback).onStartFail(device, BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED)
     }
 
@@ -667,7 +706,126 @@ class DistanceMeasurementManagerTest {
         distanceMeasurementManager.startDistanceMeasurement(uuid, APP_UID, params, callback)
 
         verify(nativeInterface)
-            .startDistanceMeasurement(any(), any(), any(), any(), any(), any(), any(), any())
+            .startDistanceMeasurement(
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+            )
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_ENFORCE_SECURITY_FOR_RANGING)
+    fun testCheckLinkRequirements_SecurityDisabled_NotConnected() {
+        doReturn(false).whenever(adapterService).isConnected(any<BluetoothDevice>())
+
+        val params =
+            DistanceMeasurementParams.Builder(device)
+                .setDurationSeconds(1000)
+                .setFrequency(DistanceMeasurementParams.REPORT_FREQUENCY_LOW)
+                .setMethodId(DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_RSSI)
+                .build()
+        distanceMeasurementManager.startDistanceMeasurement(uuid, APP_UID, params, callback)
+
+        verify(nativeInterface, never())
+            .startDistanceMeasurement(
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+            )
+        verify(callback).onStartFail(device, BluetoothStatusCodes.ERROR_NO_LE_CONNECTION)
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_ENFORCE_SECURITY_FOR_RANGING)
+    fun testCheckLinkRequirements_SecurityDisabled_Connected() {
+        doReturn(true).whenever(adapterService).isConnected(any<BluetoothDevice>())
+
+        val params =
+            DistanceMeasurementParams.Builder(device)
+                .setDurationSeconds(1000)
+                .setFrequency(DistanceMeasurementParams.REPORT_FREQUENCY_LOW)
+                .setMethodId(DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_RSSI)
+                .build()
+        distanceMeasurementManager.startDistanceMeasurement(uuid, APP_UID, params, callback)
+
+        verify(nativeInterface)
+            .startDistanceMeasurement(
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+            )
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENFORCE_SECURITY_FOR_RANGING)
+    fun testCheckLinkRequirements_TakEncrypted_Success() {
+        val takStatus = mock<TakStatus>()
+        doReturn(BluetoothDevice.TAK_STATE_ENCRYPTED).whenever(takStatus).state
+        doReturn(takStatus).whenever(adapterService).getTakStatus(any())
+        doReturn(BluetoothDevice.BOND_NONE).whenever(adapterService).getBondState(any())
+
+        val params =
+            DistanceMeasurementParams.Builder(device)
+                .setDurationSeconds(1000)
+                .setFrequency(DistanceMeasurementParams.REPORT_FREQUENCY_LOW)
+                .setMethodId(DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_RSSI)
+                .build()
+        distanceMeasurementManager.startDistanceMeasurement(uuid, APP_UID, params, callback)
+
+        verify(nativeInterface)
+            .startDistanceMeasurement(
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+            )
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENFORCE_SECURITY_FOR_RANGING)
+    fun testCheckLinkRequirements_NotBonded_Fail() {
+        doReturn(null).whenever(adapterService).getTakStatus(any())
+        doReturn(BluetoothDevice.BOND_NONE).whenever(adapterService).getBondState(any())
+
+        val params =
+            DistanceMeasurementParams.Builder(device)
+                .setDurationSeconds(1000)
+                .setFrequency(DistanceMeasurementParams.REPORT_FREQUENCY_LOW)
+                .setMethodId(DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_RSSI)
+                .build()
+        distanceMeasurementManager.startDistanceMeasurement(uuid, APP_UID, params, callback)
+
+        verify(nativeInterface, never())
+            .startDistanceMeasurement(
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+                anyOrNull(),
+            )
+        verify(callback).onStartFail(device, BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED)
     }
 
     @Test

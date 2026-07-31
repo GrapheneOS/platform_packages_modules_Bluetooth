@@ -323,6 +323,11 @@ TEST_F(BleConnectionManager, test_direct_and_background_connect) {
                                  bluetooth::hci::kPathLossThresholdNoFiltering,
                                  bluetooth::hci::kRssiThresholdNoFiltering))
           .Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address1_hci, false, false,
+                                 bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
+          .Times(1);
   EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
   EXPECT_CALL(*AlarmMock::Get(), AlarmNew(_)).Times(1);
   EXPECT_CALL(*AlarmMock::Get(), AlarmSetOnMloop(_, _, _, _)).Times(1);
@@ -349,6 +354,11 @@ TEST_F(BleConnectionManager, test_direct_and_background_connect__direct_timeouts
 
   EXPECT_CALL(*hci_test::mock_acl_manager_,
               CreateLeConnection(address1_hci, true, false,
+                                 bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
+          .Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address1_hci, false, false,
                                  bluetooth::hci::kPathLossThresholdNoFiltering,
                                  bluetooth::hci::kRssiThresholdNoFiltering))
           .Times(1);

@@ -237,7 +237,6 @@ void bta_gattc_clcb_dealloc(tBTA_GATTC_CLCB* p_clcb) {
   p_clcb->p_rcb = NULL;
   p_clcb->p_srcb = NULL;
   p_clcb->in_use = 0;
-  p_clcb->state = BTA_GATTC_CONN_ST;
   p_clcb->status = GATT_SUCCESS;
   p_clcb->reported_mtu = 0;
   // in bta_gattc_sm_execute(), p_clcb is accessed again so we dealloc clcb later.
@@ -436,17 +435,6 @@ void bta_gattc_continue(tBTA_GATTC_CLCB* p_clcb) {
   }
 }
 
-void bta_gattc_set_state(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_STATE state) {
-  if (!p_clcb || p_clcb->state == state) {
-    return;
-  }
-  auto in_state = p_clcb->state;
-  p_clcb->state = state;
-
-  log::verbose("{}: GATTC State Change: [{} ({:#x})] -> [{} ({:#x})]", p_clcb->bda,
-               bta_clcb_state_text(in_state), in_state, bta_clcb_state_text(p_clcb->state),
-               p_clcb->state);
-}
 /*******************************************************************************
  *
  * Function         bta_gattc_enqueue
@@ -802,8 +790,7 @@ void bta_gatt_client_dump(int fd) {
     entry_count++;
     stream << "  conn_id: " << loghex(p_clcb->bta_conn_id)
            << "  address: " << p_clcb->bda.ToRedactedStringForLogging()
-           << "  transport: " << bt_transport_text(p_clcb->transport)
-           << "  state: " << bta_clcb_state_text(p_clcb->state);
+           << "  transport: " << bt_transport_text(p_clcb->transport);
     stream << "\n";
   }
 
@@ -820,6 +807,7 @@ void bta_gatt_client_dump(int fd) {
            << "  mtu: " << p_known_server->mtu
            << "  num_clcb: " << +p_known_server->num_clcb
            << "  discovery_in_progress: " << p_known_server->discovery_in_progress
+           << "  state: " << bta_clcb_state_text(p_known_server->state)
            << "  connected: " << p_known_server->connected
            << "  srvc_disc_count: " << static_cast<int>(p_known_server->srvc_disc_count)
            << "  disc_blocked_waiting_on_version: "

@@ -92,6 +92,11 @@ public:
   void ConfirmStreamingRequest();
 
   /**
+   * Cancels a streaming request.
+   */
+  void CancelStreamingRequest();
+
+  /**
    * Retrieves the list of streaming encode devices.
    *
    * @return A constant reference to a vector of RawAddress representing the
@@ -185,6 +190,11 @@ public:
    * Confirms a streaming request.
    */
   void ConfirmStreamingRequest();
+
+  /**
+   * Cancels a streaming request.
+   */
+  void CancelStreamingRequest();
 
   /**
    * Retrieves the list of streaming encode devices.

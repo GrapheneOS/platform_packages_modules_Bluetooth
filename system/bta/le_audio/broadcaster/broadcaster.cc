@@ -690,7 +690,7 @@ public:
       log::assert_that(result, "Could not update session in codec manager");
     }
 
-    auto config = CodecManager::GetInstance()->GetBroadcastConfig(requirements);
+    auto config = CodecManager::GetInstance()->GetBroadcastSourceConfig(requirements);
     if (!config) {
       log::error("No valid broadcast offload config");
       callbacks_->OnBroadcastCreated(bluetooth::le_audio::kBroadcastIdInvalid, false);

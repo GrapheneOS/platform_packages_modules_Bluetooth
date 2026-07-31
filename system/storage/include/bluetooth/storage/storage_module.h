@@ -45,7 +45,7 @@ public:
   virtual Device GetDeviceByLegacyKey(hci::Address legacy_key_address) = 0;
   virtual Device GetDeviceByClassicMacAddress(hci::Address classic_address) = 0;
   virtual Device GetDeviceByLeIdentityAddress(hci::Address le_identity_address) = 0;
-  virtual std::vector<Device> GetBondedDevices() = 0;
+  virtual bool IsBonded(const hci::Address& target_address) = 0;
 
   virtual void SetProperty(std::string section, std::string property, std::string value) = 0;
 

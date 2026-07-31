@@ -264,6 +264,7 @@ public:
     kFlagPendingReconfigure = 0x10,  // Reconfig pending, waiting for START process to finished
     kFlagReconfiguring = 0x20,       // Reconfiguring is active, stack is waiting for response
     kFlagPendingStart = 0x40,        // START pending, waiting for Reconfig process to finish
+    kFlagPendingOffloadStart = 0x80, // Offload START in progress
   };
   static constexpr uint64_t kTimeoutAvOpenOnRcMs = 2 * 1000;  // 2s
 
@@ -2285,7 +2286,8 @@ void BtifAvStateMachine::StateOpened::OnEnter() {
   log::info("state=Opened peer={}", peer_.PeerAddress());
 
   peer_.ClearFlags(BtifAvPeer::kFlagSuspending | BtifAvPeer::kFlagStarting |
-                   BtifAvPeer::kFlagStopping | BtifAvPeer::kFlagPendingStart);
+                   BtifAvPeer::kFlagStopping | BtifAvPeer::kFlagPendingStart |
+                   BtifAvPeer::kFlagPendingOffloadStart);
 
   // Set the active peer if the first connected device.
   // NOTE: This should be done only if we are A2DP Sink, because the A2DP Sink
@@ -2656,7 +2658,16 @@ void BtifAvStateMachine::StateStarted::OnEnter() {
 }
 
 void BtifAvStateMachine::StateStarted::OnExit() {
-  log::info("state=Started peer={}", peer_.PeerAddress());
+  log::info("state=Started peer={}, flags={}", peer_.PeerAddress(), peer_.FlagsToString());
+  if (com_android_bluetooth_flags_a2dp_ack_start_failure_during_suspend() &&
+      peer_.CheckFlags(BtifAvPeer::kFlagPendingOffloadStart)) {
+    log::warn("Peer {} : bailing out pending offload start on Started state exit",
+              peer_.PeerAddress());
+    peer_.ClearFlags(BtifAvPeer::kFlagPendingOffloadStart);
+    bluetooth::audio::a2dp::ack_stream_started(bluetooth::audio::a2dp::Status::FAILURE);
+  } else {
+    peer_.ClearFlags(BtifAvPeer::kFlagPendingOffloadStart);
+  }
 }
 
 bool BtifAvStateMachine::StateStarted::ProcessEvent(tBTA_AV_EVT event, void* p_data) {
@@ -2843,6 +2854,7 @@ bool BtifAvStateMachine::StateStarted::ProcessEvent(tBTA_AV_EVT event, void* p_d
         bluetooth::audio::a2dp::ack_stream_started(bluetooth::audio::a2dp::Status::FAILURE);
         break;
       }
+      peer_.SetFlags(BtifAvPeer::kFlagPendingOffloadStart);
       BTA_AvOffloadStart(peer_.BtaHandle());
       break;
 
@@ -2862,6 +2874,7 @@ bool BtifAvStateMachine::StateStarted::ProcessEvent(tBTA_AV_EVT event, void* p_d
         log::error("peer {} offload start failed", peer_.PeerAddress());
         btif_av_stream_stop(peer_.PeerAddress());
       }
+      peer_.ClearFlags(BtifAvPeer::kFlagPendingOffloadStart);
       bluetooth::audio::a2dp::ack_stream_started(status);
       break;
     }

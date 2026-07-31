@@ -251,7 +251,7 @@ public class BluetoothMapMasInstance implements IObexConnectionHandler {
         if (mServerSockets != null) {
             mAcceptNewConnections = true;
         } else {
-            mServerSockets = ObexServerSockets.create(mAdapterService, this);
+            mServerSockets = new ObexServerSockets.Builder(mAdapterService, this).build();
             mAcceptNewConnections = true;
 
             if (mServerSockets == null) {

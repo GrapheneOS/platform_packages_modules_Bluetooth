@@ -22,6 +22,15 @@ flag {
     bug: "331478849"
 }
 
+flag {
+    name: "map_client_loosen_canonicalization"
+    namespace: "bluetooth"
+    description: "Loosen our canonicalization scheme for phone numbers to fix issues with alpha-numeric address and thread ID creation"
+    bug: "540923604"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
 
 flag {
     name: "map_fix_memory_leak_in_content_observer"

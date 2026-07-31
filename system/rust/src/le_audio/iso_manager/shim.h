@@ -30,7 +30,7 @@ struct IsoCigCallbacks;
 struct IsoBigCallbacks;
 }  // namespace ffi
 
-class CigCallbacksShim : public ::bluetooth::hci::iso_manager::CigCallbacks {
+class CigCallbacksShim : public CigCallbacks {
 public:
   explicit CigCallbacksShim(rust::Box<::bluetooth::hci::iso_manager::ffi::IsoCigCallbacks> cb);
   ~CigCallbacksShim() override = default;
@@ -49,7 +49,7 @@ private:
   rust::Box<::bluetooth::hci::iso_manager::ffi::IsoCigCallbacks> callbacks_;
 };
 
-class BigCallbacksShim : public ::bluetooth::hci::iso_manager::BigCallbacks {
+class BigCallbacksShim : public BigCallbacks {
 public:
   explicit BigCallbacksShim(rust::Box<::bluetooth::hci::iso_manager::ffi::IsoBigCallbacks> cb);
   ~BigCallbacksShim() override = default;
@@ -124,7 +124,7 @@ private:
   ::bluetooth::hci::IsoManager* iso_manager_;
   std::unique_ptr<CigCallbacksShim> cig_callbacks_shim_;
   std::unique_ptr<BigCallbacksShim> big_callbacks_shim_;
-  ::bluetooth::hci::iso_manager::IsoClientHandle client_handle_;
+  IsoClientHandle client_handle_;
 };
 
 std::unique_ptr<IsoManagerShim> GetIsoManagerShim();

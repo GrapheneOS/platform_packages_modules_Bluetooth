@@ -66,6 +66,13 @@
 using namespace bluetooth::legacy::stack::sdp;
 using namespace bluetooth;
 
+namespace {
+// Offset to the Parameter Length field in the AVRCP metadata header
+constexpr size_t kAvrcpMetaParamLenOffset = 2;
+// AVRCP Metadata Header: PDU ID (1), Packet Type (1), Param Len (2)
+constexpr size_t kAvrcpMetaHeaderLen = 4;
+}  // namespace
+
 /*****************************************************************************
  *  Constants
  ****************************************************************************/
@@ -840,74 +847,86 @@ void bta_av_rc_free_browse_msg(tBTA_AV_CB* /* p_cb */, tBTA_AV_DATA* p_data) {
   }
 }
 
-/*******************************************************************************
+/**
+ * Check if the Event ID in the incoming AVRCP Register Notification command
+ * is supported by the current configuration.
  *
- * Function         bta_av_chk_notif_evt_id
- *
- * Description      make sure the requested player id is valid.
- *
- * Returns          AVRC_STS_NO_RSP, if no error
- *
- ******************************************************************************/
-static tAVRC_STS bta_av_chk_notif_evt_id(tAVRC_MSG_VENDOR* p_vendor) {
-  tAVRC_STS status = AVRC_STS_NO_RSP;
-  uint8_t xx;
-  uint16_t u16;
-  uint8_t* p = p_vendor->p_vendor_data + 2;
+ * @param vendor The incoming AVRCP vendor-specific message.
+ * @return AVRC_STS_NO_RSP if the event ID is supported and valid.
+ *         AVRC_STS_INTERNAL_ERR if the packet length or format is invalid.
+ *         AVRC_STS_BAD_PARAM if the event ID is not supported.
+ */
+static tAVRC_STS bta_av_chk_notif_evt_id(const tAVRC_MSG_VENDOR& vendor) {
+  // Register Notification Param: Event ID (1) + Interval (4)
+  constexpr size_t kRegisterNotificationParamLen = sizeof(uint8_t) + sizeof(uint32_t);
+  constexpr size_t kRegisterNotificationTotalLen =
+          kAvrcpMetaHeaderLen + kRegisterNotificationParamLen;
 
-  BE_STREAM_TO_UINT16(u16, p);
-  /* double check the fixed length */
-  if ((u16 != 5) || (p_vendor->vendor_len != 9)) {
-    status = AVRC_STS_INTERNAL_ERR;
-  } else {
-    if (btif_av_both_enable()) {
-      for (xx = 0; xx < get_bta_av_cfg()->num_evt_ids; xx++) {
-        if (*p == get_bta_av_cfg()->p_meta_evt_ids[xx]) {
-          return status;
-        }
+  // Packet has incomplete header
+  if (vendor.vendor_len < kAvrcpMetaHeaderLen) {
+    return AVRC_STS_INTERNAL_ERR;
+  }
+
+  const uint8_t* p = vendor.p_vendor_data + kAvrcpMetaParamLenOffset;
+
+  uint16_t param_len;
+  BE_STREAM_TO_UINT16(param_len, p);
+  // Double check the packet fixed length
+  if ((param_len != kRegisterNotificationParamLen) ||
+      (vendor.vendor_len != kRegisterNotificationTotalLen)) {
+    return AVRC_STS_INTERNAL_ERR;
+  }
+
+  // Validate the event ID against the active configurations.
+  if (btif_av_both_enable()) {
+    // In coexistence mode, check both Source and Sink configurations.
+    for (uint8_t i = 0; i < get_bta_av_cfg()->num_evt_ids; i++) {
+      if (*p == get_bta_av_cfg()->p_meta_evt_ids[i]) {
+        return AVRC_STS_NO_RSP;
       }
-      for (xx = 0; xx < get_bta_avk_cfg()->num_evt_ids; xx++) {
-        if (*p == get_bta_avk_cfg()->p_meta_evt_ids[xx]) {
-          return status;
-        }
-      }
-      return AVRC_STS_BAD_PARAM;
     }
-    /* make sure the player_id is valid */
-    for (xx = 0; xx < p_bta_av_cfg->num_evt_ids; xx++) {
-      if (*p == p_bta_av_cfg->p_meta_evt_ids[xx]) {
-        break;
+    for (uint8_t i = 0; i < get_bta_avk_cfg()->num_evt_ids; i++) {
+      if (*p == get_bta_avk_cfg()->p_meta_evt_ids[i]) {
+        return AVRC_STS_NO_RSP;
       }
     }
-    if (xx == p_bta_av_cfg->num_evt_ids) {
-      status = AVRC_STS_BAD_PARAM;
+    return AVRC_STS_BAD_PARAM;
+  }
+
+  // Otherwise, check only the active profile's configuration.
+  for (uint8_t i = 0; i < p_bta_av_cfg->num_evt_ids; i++) {
+    if (*p == p_bta_av_cfg->p_meta_evt_ids[i]) {
+      return AVRC_STS_NO_RSP;
     }
   }
 
-  return status;
+  return AVRC_STS_BAD_PARAM;
 }
 
-static void bta_av_proc_rsp(tAVRC_RESPONSE* p_rc_rsp) {
-  uint16_t rc_ver = 0x105;
-  const tBTA_AV_CFG* p_src_cfg = NULL;
-  if (rc_ver != 0x103) {
-    p_src_cfg = get_bta_av_cfg();
-  } else {
-    p_src_cfg = get_bta_av_cfg_compatibility();
-  }
-  p_rc_rsp->get_caps.count = p_src_cfg->num_evt_ids;
-  memcpy(p_rc_rsp->get_caps.param.event_id, p_src_cfg->p_meta_evt_ids, p_src_cfg->num_evt_ids);
-  log::debug("ver: 0x{:x}", rc_ver);
-  /* if it's not 1.3, then there should be a absolute volume */
-  if (rc_ver != 0x103) {
-    uint8_t evt_cnt = p_rc_rsp->get_caps.count;
-    p_rc_rsp->get_caps.count += get_bta_avk_cfg()->num_evt_ids;
-    if (evt_cnt < AVRC_CAP_MAX_NUM_EVT_ID) {
-      uint32_t i = 0;
-      for (i = 0; i < get_bta_avk_cfg()->num_evt_ids && i + evt_cnt < AVRC_CAP_MAX_NUM_EVT_ID;
-           i++) {
-        p_rc_rsp->get_caps.param.event_id[evt_cnt + i] = get_bta_avk_cfg()->p_meta_evt_ids[i];
-      }
+/**
+ * Process and populate the GetCapabilities response in coexistence mode.
+ *
+ * Merges the supported metadata event IDs from both A2DP Source and A2DP Sink
+ * configurations into a single response. This is used when both roles are
+ * active simultaneously, presenting a unified capabilities list to the peer.
+ *
+ * @param rc_rsp Output reference for the AVRCP response to be populated
+ */
+static void bta_av_proc_rsp(tAVRC_RESPONSE& rc_rsp) {
+  // Coexistence mode assumes AVRCP 1.5+ support.
+  const tBTA_AV_CFG* p_src_cfg = get_bta_av_cfg();
+
+  rc_rsp.get_caps.count = p_src_cfg->num_evt_ids;
+  memcpy(rc_rsp.get_caps.param.event_id, p_src_cfg->p_meta_evt_ids, p_src_cfg->num_evt_ids);
+  log::debug("ver: 0x{:x}", AVRC_REV_1_5);
+
+  // Add absolute volume support (required for AVRCP 1.4+)
+  uint8_t evt_cnt = rc_rsp.get_caps.count;
+  rc_rsp.get_caps.count += get_bta_avk_cfg()->num_evt_ids;
+  if (evt_cnt < AVRC_CAP_MAX_NUM_EVT_ID) {
+    for (uint32_t i = 0;
+         i < get_bta_avk_cfg()->num_evt_ids && i + evt_cnt < AVRC_CAP_MAX_NUM_EVT_ID; i++) {
+      rc_rsp.get_caps.param.event_id[evt_cnt + i] = get_bta_avk_cfg()->p_meta_evt_ids[i];
     }
   }
 }
@@ -915,99 +934,102 @@ static void bta_av_proc_rsp(tAVRC_RESPONSE* p_rc_rsp) {
 /**
  * Process an AVRCP metadata command from the peer.
  *
- * @param p_rc_rsp Output parameter for the AVRCP response
- * @param p_msg    Input parameter for received AVRCP message
- * @param p_ctype  Output parameter for the response type
- * @return         The event to be processed by the state machine
- *                 tBTA_AV_EVT::META_MSG to report to the application,
- *                 or tBTA_AV_EVT::INVALID otherwise indicating
- *                 to reject this packet.
+ * @param vendor   Input parameter for received AVRCP vendor message
+ * @param rc_rsp   Output reference for the AVRCP response
+ * @param ctype    Output reference for the response type
+ * @return         true if the command was parsed successfully and should be
+ *                 reported to the application as a META_MSG event,
+ *                 false otherwise (e.g. if handled internally or invalid).
  */
-static tBTA_AV_EVT bta_av_proc_meta_cmd(tAVRC_RESPONSE* p_rc_rsp, tBTA_AV_RC_MSG* p_msg,
-                                        uint8_t* p_ctype) {
-  tBTA_AV_EVT evt = tBTA_AV_EVT::META_MSG;
-  uint8_t u8, pdu, *p;
-  uint16_t u16;
-  tAVRC_MSG_VENDOR* p_vendor = &p_msg->msg.vendor;
+static bool bta_av_proc_meta_cmd(const tAVRC_MSG_VENDOR& vendor, tAVRC_RESPONSE& rc_rsp,
+                                 uint8_t& ctype) {
+  if (vendor.vendor_len == 0) {
+    rc_rsp.rsp.status = AVRC_STS_BAD_PARAM;
+    log::debug("vendor.vendor_len == 0");
+    return false;
+  }
+  log::assert_that(vendor.p_vendor_data != nullptr, "vendor.p_vendor_data must not be null");
 
-  if (p_vendor->vendor_len == 0) {
-    p_rc_rsp->rsp.status = AVRC_STS_BAD_PARAM;
-    log::debug("p_vendor->vendor_len == 0");
-    return tBTA_AV_EVT::INVALID;
+  uint8_t pdu = *(vendor.p_vendor_data);
+  rc_rsp.pdu = pdu;
+  ctype = AVRC_RSP_REJ;
+
+  // Ensure the metadata packet size does not exceed the buffer limit.
+  if ((AVRC_MIN_META_CMD_LEN + vendor.vendor_len) > AVRC_META_CMD_BUF_SIZE) {
+    rc_rsp.rsp.status = AVRC_STS_BAD_PARAM;
+    log::error("Invalid meta-command length: {}", vendor.vendor_len);
+    return false;
   }
 
-  pdu = *(p_vendor->p_vendor_data);
-  p_rc_rsp->pdu = pdu;
-  *p_ctype = AVRC_RSP_REJ;
-
-  /* Check to ensure a valid minimum meta data length */
-  if ((AVRC_MIN_META_CMD_LEN + p_vendor->vendor_len) > AVRC_META_CMD_BUF_SIZE) {
-    p_rc_rsp->rsp.status = AVRC_STS_BAD_PARAM;
-    log::error("Invalid meta-command length: {}", p_vendor->vendor_len);
-    return tBTA_AV_EVT::INVALID;
-  }
-
-  /* Metadata messages only use PANEL sub-unit type */
-  if (p_vendor->hdr.subunit_type != AVRC_SUB_PANEL) {
+  // AVRCP Metadata commands must target the PANEL subunit.
+  if (vendor.hdr.subunit_type != AVRC_SUB_PANEL) {
     log::debug("SUBUNIT must be PANEL");
-    evt = tBTA_AV_EVT::INVALID;
-    p_vendor->hdr.ctype = AVRC_RSP_NOT_IMPL;
-    p_vendor->vendor_len = 0;
-    p_rc_rsp->rsp.status = AVRC_STS_BAD_PARAM;
-  } else if (!AVRC_IsValidAvcType(pdu, p_vendor->hdr.ctype)) {
-    log::debug("Invalid pdu/ctype: 0x{:x}, {}", pdu, p_vendor->hdr.ctype);
-    evt = tBTA_AV_EVT::INVALID;
-    p_rc_rsp->rsp.status = AVRC_STS_BAD_CMD;
-  } else {
-    switch (pdu) {
-      case AVRC_PDU_GET_CAPABILITIES:
-        /* process GetCapabilities command without reporting the event to app */
-        evt = tBTA_AV_EVT::INVALID;
-        if (p_vendor->vendor_len != 5) {
-          p_rc_rsp->get_caps.status = AVRC_STS_INTERNAL_ERR;
-          break;
-        }
-        u8 = *(p_vendor->p_vendor_data + 4);
-        p = p_vendor->p_vendor_data + 2;
-        p_rc_rsp->get_caps.capability_id = u8;
-        BE_STREAM_TO_UINT16(u16, p);
-        if (u16 != 1) {
-          p_rc_rsp->get_caps.status = AVRC_STS_INTERNAL_ERR;
-        } else {
-          p_rc_rsp->get_caps.status = AVRC_STS_NO_ERROR;
-          if (u8 == AVRC_CAP_COMPANY_ID) {
-            *p_ctype = AVRC_RSP_IMPL_STBL;
-            p_rc_rsp->get_caps.count = p_bta_av_cfg->num_co_ids;
-            memcpy(p_rc_rsp->get_caps.param.company_id, p_bta_av_cfg->p_meta_co_ids,
-                   (p_bta_av_cfg->num_co_ids << 2));
-          } else if (u8 == AVRC_CAP_EVENTS_SUPPORTED) {
-            *p_ctype = AVRC_RSP_IMPL_STBL;
-            if (btif_av_src_sink_coexist_enabled() && btif_av_both_enable()) {
-              bta_av_proc_rsp(p_rc_rsp);
-              break;
-            }
-            p_rc_rsp->get_caps.count = p_bta_av_cfg->num_evt_ids;
-            memcpy(p_rc_rsp->get_caps.param.event_id, p_bta_av_cfg->p_meta_evt_ids,
-                   p_bta_av_cfg->num_evt_ids);
-          } else {
-            log::debug("Invalid capability ID: 0x{:x}", u8);
-            /* reject - unknown capability ID */
-            p_rc_rsp->get_caps.status = AVRC_STS_BAD_PARAM;
-          }
-        }
-        break;
-
-      case AVRC_PDU_REGISTER_NOTIFICATION:
-        /* make sure the event_id is implemented */
-        p_rc_rsp->rsp.status = bta_av_chk_notif_evt_id(p_vendor);
-        if (p_rc_rsp->rsp.status != AVRC_STS_NO_RSP) {
-          evt = tBTA_AV_EVT::INVALID;
-        }
-        break;
-    }
+    rc_rsp.rsp.status = AVRC_STS_BAD_PARAM;
+    return false;
   }
 
-  return evt;
+  if (!AVRC_IsValidAvcType(pdu, vendor.hdr.ctype)) {
+    log::debug("Invalid pdu/ctype: 0x{:x}, {}", pdu, vendor.hdr.ctype);
+    rc_rsp.rsp.status = AVRC_STS_BAD_CMD;
+    return false;
+  }
+
+  switch (pdu) {
+    case AVRC_PDU_GET_CAPABILITIES: {
+      constexpr size_t kGetCapsParamLen = 1;
+      constexpr size_t kGetCapsTotalLen = kAvrcpMetaHeaderLen + kGetCapsParamLen;
+
+      // Process GetCapabilities command internally without notifying the application.
+      if (vendor.vendor_len != kGetCapsTotalLen) {
+        rc_rsp.get_caps.status = AVRC_STS_INTERNAL_ERR;
+        return false;
+      }
+      const uint8_t* p = vendor.p_vendor_data + kAvrcpMetaParamLenOffset;
+      uint16_t param_len;
+      BE_STREAM_TO_UINT16(param_len, p);
+      if (param_len != kGetCapsParamLen) {
+        rc_rsp.get_caps.status = AVRC_STS_INTERNAL_ERR;
+        return false;
+      }
+      uint8_t capability_id = *p;
+      rc_rsp.get_caps.capability_id = capability_id;
+
+      // Populate the GetCapabilities response with supported Company IDs or
+      // Event IDs (handling coexistence if active).
+      if (capability_id == AVRC_CAP_COMPANY_ID) {
+        rc_rsp.get_caps.status = AVRC_STS_NO_ERROR;
+        rc_rsp.get_caps.count = p_bta_av_cfg->num_co_ids;
+        ctype = AVRC_RSP_IMPL_STBL;
+        memcpy(rc_rsp.get_caps.param.company_id, p_bta_av_cfg->p_meta_co_ids,
+               (p_bta_av_cfg->num_co_ids << 2));
+      } else if (capability_id == AVRC_CAP_EVENTS_SUPPORTED) {
+        rc_rsp.get_caps.status = AVRC_STS_NO_ERROR;
+        ctype = AVRC_RSP_IMPL_STBL;
+        if (btif_av_src_sink_coexist_enabled() && btif_av_both_enable()) {
+          bta_av_proc_rsp(rc_rsp);
+          return false;
+        }
+        rc_rsp.get_caps.count = p_bta_av_cfg->num_evt_ids;
+        memcpy(rc_rsp.get_caps.param.event_id, p_bta_av_cfg->p_meta_evt_ids,
+               p_bta_av_cfg->num_evt_ids);
+      } else {
+        log::debug("Invalid capability ID: 0x{:x}", capability_id);
+        // Reject command due to unsupported capability ID.
+        rc_rsp.get_caps.status = AVRC_STS_BAD_PARAM;
+      }
+      return false;
+    }
+
+    case AVRC_PDU_REGISTER_NOTIFICATION:
+      // Verify if the event notification ID is supported by the active configuration.
+      rc_rsp.rsp.status = bta_av_chk_notif_evt_id(vendor);
+      return (rc_rsp.rsp.status == AVRC_STS_NO_RSP);
+
+    default:
+      break;
+  }
+
+  return true;
 }
 
 /*******************************************************************************
@@ -1027,9 +1049,12 @@ void bta_av_rc_msg(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
   bool is_inquiry = ((p_data->rc_msg.msg.hdr.ctype == AVRC_CMD_SPEC_INQ) ||
                      p_data->rc_msg.msg.hdr.ctype == AVRC_CMD_GEN_INQ);
   uint8_t ctype = 0;
-  tAVRC_RESPONSE rc_rsp;
-
-  rc_rsp.rsp.status = AVRC_STS_NO_RSP;
+  tAVRC_RESPONSE rc_rsp = {
+          .rsp =
+                  {
+                          .status = AVRC_STS_NO_RSP,
+                  },
+  };
 
   if (NULL == p_data) {
     log::error("Message from peer with no data");
@@ -1125,8 +1150,8 @@ void bta_av_rc_msg(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
     if ((p_cb->features & BTA_AV_FEAT_VENDOR) && p_data->rc_msg.msg.hdr.ctype <= AVRC_CMD_GEN_INQ) {
       if ((p_cb->features & BTA_AV_FEAT_METADATA) && (p_vendor->company_id == AVRC_CO_METADATA)) {
         rc_rsp.rsp.status = AVRC_STS_NO_RSP;
-        evt = bta_av_proc_meta_cmd(&rc_rsp, &p_data->rc_msg, &ctype);
-        if (evt == tBTA_AV_EVT::META_MSG) {
+        if (bta_av_proc_meta_cmd(*p_vendor, rc_rsp, ctype)) {
+          evt = tBTA_AV_EVT::META_MSG;
           av.meta_msg = {
                   .rc_handle = p_data->rc_msg.handle,
                   .len = p_vendor->vendor_len,

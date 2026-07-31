@@ -910,7 +910,7 @@ mod test {
         );
         callbacks.on_periodic_advertising_sync_created(
             i32::from(TEST_REG_ID),
-            crate::pdl::hci::HciStatus::Success.into(),
+            HciStatus::Success.into(),
             TEST_SYNC_HANDLE_1.into(),
             TEST_ADVERTISING_SID.into(),
             AddressType::PublicDeviceAddress.into(),

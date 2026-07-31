@@ -1070,13 +1070,21 @@ public class MediaPlayerList {
             return;
         }
 
+        /* Force a "PLAYING" state for peripherals (like car head units) that won't
+         * output certain audio streams (nav, ringtones, system speech) unless
+         * they receive an AVRCP play signal.
+         *
+         * This builder handles cases where AudioManager confirms active playback,
+         * but the source app lacks a MediaController to report its own state.
+         */
         if (mAudioPlaybackIsActive) {
             PlaybackState.Builder builder =
                     new PlaybackState.Builder()
                             .setState(
                                     PlaybackState.STATE_PLAYING,
                                     currState == null ? 0 : currState.getPosition(),
-                                    1.0f);
+                                    currState == null ? 1.0f : currState.getPlaybackSpeed())
+                            .setActions(currState == null ? 0 : currState.getActions());
             currMediaData.state = builder.build();
         }
         mAudioPlaybackStateLogger.logd(

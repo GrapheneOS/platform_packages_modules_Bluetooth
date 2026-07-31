@@ -76,7 +76,7 @@ public:
   MOCK_METHOD((bool), CheckCodecConfigIsDualBiDirSwb,
               (const bluetooth::le_audio::types::AudioSetConfiguration& config), (const));
   MOCK_METHOD((std::unique_ptr<bluetooth::le_audio::broadcaster::BroadcastConfiguration>),
-              GetBroadcastConfig,
+              GetBroadcastSourceConfig,
               (const bluetooth::le_audio::CodecManager::BroadcastConfigurationRequirements&),
               (const));
   MOCK_METHOD((std::vector<bluetooth::le_audio::btle_audio_codec_config_t>),

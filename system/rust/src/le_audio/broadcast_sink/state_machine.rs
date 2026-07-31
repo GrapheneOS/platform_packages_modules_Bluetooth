@@ -603,9 +603,10 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         }
 
         metadata.base.subgroups.iter().position(|subgroup| {
-            let subgroup_mask = lea_types::BisIndexMask::from_indices(
-                &subgroup.bis_configs.iter().map(|bis| bis.bis_index).collect::<Vec<_>>(),
-            );
+            let subgroup_mask = subgroup
+                .bis_configs
+                .iter()
+                .fold(lea_types::BisIndexMask::default(), |acc, bis| acc.with_index(bis.bis_index));
             (subgroup_mask.bits() & bis_indices.bits()) == bis_indices.bits()
         })
     }
@@ -1116,13 +1117,8 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             return Err(error);
         }
 
-        let big_sync_data = BigSyncData::<Backend> {
-            big_sync,
-            bis_connections,
-            config,
-            broadcast_code,
-            subgroup_index,
-        };
+        let big_sync_data =
+            BigSyncData { big_sync, bis_connections, config, broadcast_code, subgroup_index };
 
         Ok(big_sync_data)
     }

@@ -167,6 +167,20 @@ public class BluetoothPbapCallLogComposerTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_PBAP_OMIT_UNKNOWN_NUMBER_FROM_TEL)
+    public void testCreateOneEntry_restrictedPresentation() {
+        mComposer.init(CALL_LOG_URI, SELECTION, SELECTION_ARGS, SORT_ORDER);
+        doReturn(Calls.PRESENTATION_RESTRICTED)
+                .when(mMockCursor)
+                .getInt(6); // NUMBER_PRESENTATION_COLUMN_INDEX
+
+        String entry = mComposer.createOneEntry(true);
+        assertThat(entry).contains("FN:");
+        assertThat(entry).doesNotContain("TEL;");
+        assertThat(mComposer.getErrorReason()).isEqualTo(NO_ERROR);
+    }
+
+    @Test
     public void testCreateOneEntry_failWhenNotInitialized() {
         assertThat(mComposer.createOneEntry(true)).isNull();
         assertThat(mComposer.getErrorReason()).isEqualTo(FAILURE_REASON_NOT_INITIALIZED);

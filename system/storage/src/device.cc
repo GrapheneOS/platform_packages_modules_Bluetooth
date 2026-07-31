@@ -72,10 +72,7 @@ const std::unordered_set<std::string_view> Device::kLinkKeyProperties = {
 
 Device::Device(ConfigCache* config, const hci::Address& key_address,
                ConfigKeyAddressType key_address_type)
-    : Device(config, GetConfigSection(config, key_address, key_address_type)) {}
-
-Device::Device(ConfigCache* config, std::string section)
-    : config_(config), section_(std::move(section)) {}
+    : config_(config), section_(GetConfigSection(config, key_address, key_address_type)) {}
 
 LeDevice Device::Le() {
   auto device_type = GetDeviceType();
@@ -92,13 +89,5 @@ void Device::SetDeviceTypeAndAddressType(hci::DeviceType device_type,
   SetDeviceType(device_type);
   Le().SetAddressType(address_type);
 }
-
-hci::Address Device::GetAddress() const {
-  // section name of a device is its address
-  auto addr = hci::Address::FromString(section_);
-  log::assert_that(addr.has_value(), "assert failed: addr.has_value()");
-  return addr.value();
-}
-
 }  // namespace storage
 }  // namespace bluetooth

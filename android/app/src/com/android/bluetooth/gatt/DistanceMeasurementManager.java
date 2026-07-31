@@ -25,9 +25,11 @@ import static android.content.pm.PackageManager.FEATURE_BLUETOOTH_LE_CHANNEL_SOU
 import static java.util.Objects.requireNonNullElseGet;
 
 import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothDevice.TakState;
 import android.bluetooth.BluetoothStatusCodes;
 import android.bluetooth.BondStatus;
 import android.bluetooth.EncryptionStatus;
+import android.bluetooth.TakStatus;
 import android.bluetooth.le.ChannelSoundingParams;
 import android.bluetooth.le.DistanceMeasurementMethod;
 import android.bluetooth.le.DistanceMeasurementParams;
@@ -298,6 +300,12 @@ public class DistanceMeasurementManager {
                 Log.e(TAG, "checkLinkRequirements(): Device " + device + " is not connected");
                 return BluetoothStatusCodes.ERROR_NO_LE_CONNECTION;
             }
+            return BluetoothStatusCodes.SUCCESS;
+        }
+
+        TakStatus takStatus = mAdapterService.getTakStatus(device);
+        if (takStatus != null && takStatus.getState() == BluetoothDevice.TAK_STATE_ENCRYPTED) {
+            Log.i(TAG, "checkLinkRequirements(): " + device + " encrypted with TAK");
             return BluetoothStatusCodes.SUCCESS;
         }
 

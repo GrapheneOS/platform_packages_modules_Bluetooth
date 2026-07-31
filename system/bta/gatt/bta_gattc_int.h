@@ -149,6 +149,7 @@ typedef struct {
   bool connected;
 
   bool discovery_in_progress;
+  tBTA_GATTC_STATE state;
 
   gatt::Database gatt_database;
   uint8_t update_count; /* indication received */
@@ -210,7 +211,6 @@ typedef struct {
   std::optional<tBTA_GATTC_DATA> p_q_cmd; /* command in queue waiting for execution */
   std::deque<tBTA_GATTC_DATA> p_q_cmd_queue;
   bool in_use;
-  tBTA_GATTC_STATE state;
   tGATT_STATUS status;
   int reported_mtu;
 } tBTA_GATTC_CLCB;
@@ -335,7 +335,6 @@ enum BtaEnqueuedResult_t {
   ENQUEUED_FOR_LATER,
 };
 
-void bta_gattc_set_state(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_STATE state);
 BtaEnqueuedResult_t bta_gattc_enqueue(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 void bta_gattc_continue(tBTA_GATTC_CLCB* p_clcb);
 void bta_gattc_send_mtu_response(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA& data,

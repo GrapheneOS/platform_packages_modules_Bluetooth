@@ -163,7 +163,7 @@ public:
           const ::bluetooth::le_audio::types::AudioSetConfiguration& config) const;
   virtual bool CheckCodecConfigIsDualBiDirSwb(
           const ::bluetooth::le_audio::types::AudioSetConfiguration& config) const;
-  virtual std::unique_ptr<broadcaster::BroadcastConfiguration> GetBroadcastConfig(
+  virtual std::unique_ptr<broadcaster::BroadcastConfiguration> GetBroadcastSourceConfig(
           const BroadcastConfigurationRequirements& requirements) const;
 
   virtual void UpdateBroadcastConnHandle(

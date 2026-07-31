@@ -373,6 +373,31 @@ struct AseManager::manager_impl : public hci::iso_manager::CigCallbacks,
   void OnSetupIsoDataPath(uint8_t status, uint16_t conn_handle, uint8_t cig_id) override {
     log::debug("CIG: {}, conn_hdl: {}, status: {}", cig_id, conn_handle,
                hci_status_code_text((tHCI_STATUS)(status)));
+
+    if (status == HCI_SUCCESS) {
+      for (auto* sm : GetStateMachinesFiltered(
+                   AseManager::AseFilters::CisConnHandle(conn_handle) |
+                   AseManager::AseFilters::Sink() |
+                   AseManager::AseFilters::StateId(AscsAseStateMachine::StateId::ENABLING))) {
+        if (app_callbacks_->IsDecodingSessionReady()) {
+          if (!sm->ProcessEvent(AscsAseStateMachine::Events::RECEIVER_START_READY, nullptr)) {
+            log::warn("Invalid Sink state machine state transition for {}", sm->GetPeer());
+          }
+        }
+      }
+    } else {
+      log::error(
+              "Data path setup failed with status: {}. Releasing state machines for conn_hdl: {}",
+              hci_status_code_text(static_cast<tHCI_STATUS>(status)), conn_handle);
+      // Invalidate the potential cause of failure (suboptimal configuration)
+      bool use_caching = false;
+      for (auto* sm :
+           GetStateMachinesFiltered(AseManager::AseFilters::CisConnHandle(conn_handle))) {
+        if (!sm->ProcessEvent(AscsAseStateMachine::Events::RELEASE, &use_caching)) {
+          log::warn("Invalid state machine state transition for {}", sm->GetPeer());
+        }
+      }
+    }
   }
 
   void OnRemoveIsoDataPath(uint8_t status, uint16_t conn_handle, uint8_t cig_id) override {
@@ -484,6 +509,7 @@ struct AseManager::manager_impl : public hci::iso_manager::CigCallbacks,
     auto has_incoming_data = (evt->max_pdu_c_to_p != 0);
     for (auto* sm : resuming_ase_state_machines) {
       if (has_incoming_data && sm->IsSinkAse() && app_callbacks_->IsDecodingSessionReady()) {
+        log::debug("Triggering RECEIVER_START_READY for ASE ID: {}", sm->GetAseId());
         if (!sm->ProcessEvent(AscsAseStateMachine::Events::RECEIVER_START_READY, nullptr)) {
           log::warn("Invalid Sink state machine state transition for {}", sm->GetPeer());
         }

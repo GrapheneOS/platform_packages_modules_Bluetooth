@@ -171,22 +171,29 @@ public class BluetoothPbapCallLogComposer implements AutoCloseable {
             name = "";
         }
         if (numberPresentation != Calls.PRESENTATION_ALLOWED) {
-            // setting name to "" as FN/N must be empty fields in this case.
-            name = "";
-            // TODO: there are really 3 possible strings that could be set here:
-            // "unknown", "private", and "payphone".
-            number = mContext.getString(R.string.unknownNumber);
+            if (Flags.pbapOmitUnknownNumberFromTel()) {
+                name = mContext.getString(R.string.unknownNumber);
+                number = "";
+            } else {
+                // setting name to "" as FN/N must be empty fields in this case.
+                name = "";
+                // TODO: there are really 3 possible strings that could be set here:
+                // "unknown", "private", and "payphone".
+                number = mContext.getString(R.string.unknownNumber);
+            }
         }
         final boolean needCharset = !(VCardUtils.containsOnlyPrintableAscii(name));
         builder.appendLine(VCardConstants.PROPERTY_FN, name, needCharset, false);
         builder.appendLine(VCardConstants.PROPERTY_N, name, needCharset, false);
 
-        final int type = mCursor.getInt(CALLER_NUMBERTYPE_COLUMN_INDEX);
-        String label = mCursor.getString(CALLER_NUMBERLABEL_COLUMN_INDEX);
-        if (TextUtils.isEmpty(label)) {
-            label = Integer.toString(type);
+        if (!Flags.pbapOmitUnknownNumberFromTel() || !TextUtils.isEmpty(number)) {
+            final int type = mCursor.getInt(CALLER_NUMBERTYPE_COLUMN_INDEX);
+            String label = mCursor.getString(CALLER_NUMBERLABEL_COLUMN_INDEX);
+            if (TextUtils.isEmpty(label)) {
+                label = Integer.toString(type);
+            }
+            builder.appendTelLine(type, label, number, false);
         }
-        builder.appendTelLine(type, label, number, false);
         tryAppendCallHistoryTimeStampField(builder);
 
         return builder.toString();

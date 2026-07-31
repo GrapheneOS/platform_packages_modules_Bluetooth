@@ -20,7 +20,9 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothLeAudio.CONTEXT_TYPE_CONVERSATIONAL
 import android.bluetooth.BluetoothLeAudio.CONTEXT_TYPE_GAME
 import android.bluetooth.BluetoothLeAudio.CONTEXT_TYPE_MEDIA
+import android.bluetooth.BluetoothLeAudio.CONTEXT_TYPE_RINGTONE
 import android.bluetooth.BluetoothLeAudioPeripheral
+import android.media.AudioAttributes
 import android.os.Handler
 import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
@@ -498,5 +500,172 @@ class PeripheralPolicyManagerTest {
         Assert.assertNotNull(updatedStream)
         Assert.assertEquals(CONTEXT_TYPE_GAME, updatedStream?.audioContextType) // Unchanged
         verify(service, never()).notifyStreamTypesChanged(any(), any())
+    }
+
+    @Test
+    fun testGetUsageForContext_mapsCorrectly() {
+        Assert.assertEquals(
+            AudioAttributes.USAGE_MEDIA,
+            PeripheralPolicyManager.getUsageForContext(CONTEXT_TYPE_MEDIA),
+        )
+        Assert.assertEquals(
+            AudioAttributes.USAGE_VOICE_COMMUNICATION,
+            PeripheralPolicyManager.getUsageForContext(CONTEXT_TYPE_CONVERSATIONAL),
+        )
+        Assert.assertEquals(
+            AudioAttributes.USAGE_GAME,
+            PeripheralPolicyManager.getUsageForContext(CONTEXT_TYPE_GAME),
+        )
+        Assert.assertEquals(
+            AudioAttributes.USAGE_UNKNOWN,
+            PeripheralPolicyManager.getUsageForContext(0x0000),
+        )
+    }
+
+    @Test
+    fun testGetUsageForPendingActivationSinkStreamContext_returnsCorrectUsage() {
+        Assert.assertNull(policyManager.activeSinkDevice)
+        Assert.assertEquals(
+            AudioAttributes.USAGE_UNKNOWN,
+            policyManager.getUsageForPendingActivationSinkStreamContext(),
+        )
+
+        val requests =
+            listOf(
+                StreamStartRequestInfo(
+                    streamId = 1,
+                    direction = StreamDirection.SINK,
+                    audioContextType = CONTEXT_TYPE_MEDIA,
+                    codecId = CodecId(0, 0, 0),
+                    sampleRate = 48000,
+                )
+            )
+        policyManager.onStreamEnableRequest(device1, requests)
+        Assert.assertEquals(
+            AudioAttributes.USAGE_MEDIA,
+            policyManager.getUsageForPendingActivationSinkStreamContext(),
+        )
+        policyManager.onStreamStarted(device1, 1, CONTEXT_TYPE_MEDIA)
+        testLooper.dispatchAll()
+
+        Assert.assertEquals(device1, policyManager.activeSinkDevice)
+        Assert.assertEquals(
+            AudioAttributes.USAGE_UNKNOWN,
+            policyManager.getUsageForPendingActivationSinkStreamContext(),
+        )
+    }
+
+    @Test
+    fun testGetUsageForPendingActivationSourceStreamContext_returnsCorrectUsage() {
+        Assert.assertNull(policyManager.activeSourceDevice)
+        Assert.assertEquals(
+            AudioAttributes.USAGE_UNKNOWN,
+            policyManager.getUsageForPendingActivationSourceStreamContext(),
+        )
+
+        val requests =
+            listOf(
+                StreamStartRequestInfo(
+                    streamId = 1,
+                    direction = StreamDirection.SOURCE,
+                    audioContextType = CONTEXT_TYPE_CONVERSATIONAL,
+                    codecId = CodecId(0, 0, 0),
+                    sampleRate = 16000,
+                )
+            )
+        policyManager.onStreamEnableRequest(device1, requests)
+        Assert.assertEquals(
+            AudioAttributes.USAGE_VOICE_COMMUNICATION,
+            policyManager.getUsageForPendingActivationSourceStreamContext(),
+        )
+        policyManager.onStreamStarted(device1, 1, CONTEXT_TYPE_CONVERSATIONAL)
+        testLooper.dispatchAll()
+
+        Assert.assertEquals(device1, policyManager.activeSourceDevice)
+        Assert.assertEquals(
+            AudioAttributes.USAGE_UNKNOWN,
+            policyManager.getUsageForPendingActivationSourceStreamContext(),
+        )
+    }
+
+    @Test
+    fun testGetUsageForActiveSinkSourceStreamMultipleContext_returnsCorrectUsage() {
+        Assert.assertNull(policyManager.activeSourceDevice)
+        Assert.assertEquals(
+            AudioAttributes.USAGE_UNKNOWN,
+            policyManager.getUsageForPendingActivationSourceStreamContext(),
+        )
+
+        val requests =
+            listOf(
+                StreamStartRequestInfo(
+                    streamId = 1,
+                    direction = StreamDirection.SOURCE,
+                    audioContextType = CONTEXT_TYPE_CONVERSATIONAL,
+                    codecId = CodecId(0, 0, 0),
+                    sampleRate = 16000,
+                ),
+                StreamStartRequestInfo(
+                    streamId = 2,
+                    direction = StreamDirection.SINK,
+                    audioContextType = (CONTEXT_TYPE_CONVERSATIONAL or CONTEXT_TYPE_RINGTONE),
+                    codecId = CodecId(0, 0, 0),
+                    sampleRate = 16000,
+                ),
+                StreamStartRequestInfo(
+                    streamId = 3,
+                    direction = StreamDirection.SINK,
+                    audioContextType = CONTEXT_TYPE_MEDIA,
+                    codecId = CodecId(0, 0, 0),
+                    sampleRate = 16000,
+                ),
+            )
+        policyManager.onStreamEnableRequest(device1, requests)
+        Assert.assertEquals(
+            AudioAttributes.USAGE_VOICE_COMMUNICATION,
+            policyManager.getUsageForPendingActivationSourceStreamContext(),
+        )
+        Assert.assertEquals(
+            AudioAttributes.USAGE_VOICE_COMMUNICATION,
+            policyManager.getUsageForPendingActivationSinkStreamContext(),
+        )
+        policyManager.onStreamStarted(device1, 1, CONTEXT_TYPE_CONVERSATIONAL)
+        testLooper.dispatchAll()
+
+        Assert.assertEquals(device1, policyManager.activeSourceDevice)
+    }
+
+    @Test
+    fun testGetUsageForActiveSinkSourceStreamDifferentContext_returnsCorrectUsage() {
+        Assert.assertNull(policyManager.activeSourceDevice)
+        Assert.assertNull(policyManager.activeSinkDevice)
+
+        val requests =
+            listOf(
+                StreamStartRequestInfo(
+                    streamId = 1,
+                    direction = StreamDirection.SOURCE,
+                    audioContextType = CONTEXT_TYPE_CONVERSATIONAL,
+                    codecId = CodecId(0, 0, 0),
+                    sampleRate = 16000,
+                ),
+                StreamStartRequestInfo(
+                    streamId = 2,
+                    direction = StreamDirection.SINK,
+                    audioContextType = CONTEXT_TYPE_MEDIA,
+                    codecId = CodecId(0, 0, 0),
+                    sampleRate = 16000,
+                ),
+            )
+        policyManager.onStreamEnableRequest(device1, requests)
+
+        Assert.assertEquals(
+            AudioAttributes.USAGE_VOICE_COMMUNICATION,
+            policyManager.getUsageForPendingActivationSourceStreamContext(),
+        )
+        Assert.assertEquals(
+            AudioAttributes.USAGE_VOICE_COMMUNICATION,
+            policyManager.getUsageForPendingActivationSinkStreamContext(),
+        )
     }
 }

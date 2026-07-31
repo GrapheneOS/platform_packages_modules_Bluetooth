@@ -1269,11 +1269,13 @@ void gatt_clcb_invalidate(tGATT_TCB* p_tcb, const tGATT_CLCB* p_clcb) {
   }
 
   if (com_android_bluetooth_flags_fix_gatt_cmd_dequeue()) {
+    osi_free(iter->p_cmd);
     cl_cmd_q_p->erase(iter);
     log::warn("Removing clcb ({}) for conn_id=0x{:04x}", std::format_ptr(p_clcb), p_clcb->conn_id);
   } else {
     if (iter->to_send) {
       /* If command was not send, just remove the entire element */
+      osi_free(iter->p_cmd);
       cl_cmd_q_p->erase(iter);
       log::warn("Removing scheduled clcb ({}) for conn_id=0x{:04x}", std::format_ptr(p_clcb),
                 p_clcb->conn_id);
@@ -1800,6 +1802,9 @@ void gatt_cleanup_upon_disc(const RawAddress& bda, tGATT_DISCONN_REASON reason,
   }
 
   /* Remove the outstanding ATT commnads if any */
+  for (auto& cmd : p_tcb->cl_cmd_q) {
+    osi_free(cmd.p_cmd);
+  }
   p_tcb->cl_cmd_q.clear();
 
   alarm_free(p_tcb->ind_ack_timer);

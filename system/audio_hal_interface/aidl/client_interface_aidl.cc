@@ -158,7 +158,11 @@ void BluetoothAudioClientInterface::FetchAudioProvider() {
     }
 
     if (transport_->GetSessionType() ==
-                SessionType::LE_AUDIO_BROADCAST_HARDWARE_OFFLOAD_DECODING_DATAPATH) {
+                SessionType::LE_AUDIO_BROADCAST_HARDWARE_OFFLOAD_DECODING_DATAPATH ||
+        transport_->GetSessionType() ==
+                SessionType::LE_AUDIO_PERIPHERAL_OFFLOAD_ENCODING_DATAPATH ||
+        transport_->GetSessionType() ==
+                SessionType::LE_AUDIO_PERIPHERAL_OFFLOAD_DECODING_DATAPATH) {
       provider_info_ = std::nullopt;
       auto aidl_retval =
           provider_factory->getProviderInfo(transport_->GetSessionType(), &provider_info_);
@@ -280,7 +284,11 @@ bool BluetoothAudioClientInterface::UpdateAudioConfig(const AudioConfiguration& 
           (transport_->GetSessionType() ==
                    SessionType::LE_AUDIO_HARDWARE_OFFLOAD_ENCODING_DATAPATH ||
            transport_->GetSessionType() ==
-                   SessionType::LE_AUDIO_HARDWARE_OFFLOAD_DECODING_DATAPATH);
+                   SessionType::LE_AUDIO_HARDWARE_OFFLOAD_DECODING_DATAPATH ||
+           transport_->GetSessionType() ==
+                   SessionType::LE_AUDIO_PERIPHERAL_OFFLOAD_ENCODING_DATAPATH ||
+           transport_->GetSessionType() ==
+                   SessionType::LE_AUDIO_PERIPHERAL_OFFLOAD_DECODING_DATAPATH);
   bool is_leaudio_broadcast_offload_session =
           (transport_->GetSessionType() ==
            SessionType::LE_AUDIO_BROADCAST_HARDWARE_OFFLOAD_ENCODING_DATAPATH ||
@@ -409,6 +417,10 @@ int BluetoothAudioClientInterface::StartSession() {
              transport_->GetSessionType() ==
                      SessionType::LE_AUDIO_HARDWARE_OFFLOAD_ENCODING_DATAPATH ||
              transport_->GetSessionType() ==
+                     SessionType::LE_AUDIO_PERIPHERAL_OFFLOAD_DECODING_DATAPATH ||
+             transport_->GetSessionType() ==
+                     SessionType::LE_AUDIO_PERIPHERAL_OFFLOAD_ENCODING_DATAPATH ||
+             transport_->GetSessionType() ==
                      SessionType::LE_AUDIO_BROADCAST_HARDWARE_OFFLOAD_ENCODING_DATAPATH ||
              transport_->GetSessionType() ==
                      SessionType::LE_AUDIO_BROADCAST_HARDWARE_OFFLOAD_DECODING_DATAPATH ||
@@ -496,6 +508,8 @@ int BluetoothAudioClientInterface::EndSession() {
 void BluetoothAudioClientInterface::FlushAudioData() {
   if (transport_->GetSessionType() == SessionType::LE_AUDIO_HARDWARE_OFFLOAD_ENCODING_DATAPATH ||
       transport_->GetSessionType() == SessionType::LE_AUDIO_HARDWARE_OFFLOAD_DECODING_DATAPATH ||
+      transport_->GetSessionType() == SessionType::LE_AUDIO_PERIPHERAL_OFFLOAD_ENCODING_DATAPATH ||
+      transport_->GetSessionType() == SessionType::LE_AUDIO_PERIPHERAL_OFFLOAD_DECODING_DATAPATH ||
       transport_->GetSessionType() ==
               SessionType::LE_AUDIO_BROADCAST_HARDWARE_OFFLOAD_ENCODING_DATAPATH ||
       transport_->GetSessionType() ==
@@ -695,6 +709,42 @@ BluetoothAudioClientInterface::getLeAudioAseQosConfiguration(
                aidl_retval.getDescription());
   }
   return qos_configuration;
+}
+
+std::optional<::aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::
+                      LeAudioAseCodecConfiguredResponse>
+BluetoothAudioClientInterface::getLeAudioAseCodecConfiguredParameters(
+        const std::vector<::aidl::android::hardware::bluetooth::audio::LeAudioAseConfiguration>&
+                in_sinkAseConfiguration,
+        const std::vector<::aidl::android::hardware::bluetooth::audio::LeAudioAseConfiguration>&
+                in_sourceAseConfiguration) const {
+  log::assert_that(provider_ != nullptr, "assert failed: provider_ != nullptr");
+
+  using ::aidl::android::hardware::bluetooth::audio::LeAudioAseConfiguration;
+
+  std::optional<std::vector<std::optional<LeAudioAseConfiguration>>> sinkAseConfiguration;
+  if (!in_sinkAseConfiguration.empty()) {
+    sinkAseConfiguration = std::vector<std::optional<LeAudioAseConfiguration>>(
+            in_sinkAseConfiguration.begin(), in_sinkAseConfiguration.end());
+  }
+
+  std::optional<std::vector<std::optional<LeAudioAseConfiguration>>> sourceAseConfiguration;
+  if (!in_sourceAseConfiguration.empty()) {
+    sourceAseConfiguration = std::vector<std::optional<LeAudioAseConfiguration>>(
+            in_sourceAseConfiguration.begin(), in_sourceAseConfiguration.end());
+  }
+
+  std::optional<::aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::
+                        LeAudioAseCodecConfiguredResponse>
+          response;
+  auto aidl_retval = provider_->getLeAudioAseCodecConfiguredParameters(
+          sinkAseConfiguration, sourceAseConfiguration, &response);
+
+  if (!aidl_retval.isOk()) {
+    log::error("BluetoothAudioHal::getLeAudioAseCodecConfiguredParameters failure: {}",
+               aidl_retval.getDescription());
+  }
+  return response;
 }
 
 void BluetoothAudioClientInterface::onSinkAseMetadataChanged(

@@ -23,6 +23,7 @@
 #include <deque>
 #include <memory>
 
+#include "osi/include/allocator.h"
 #include "stack/gatt/gatt_int.h"
 
 #define EATT_MIN_MTU_MPS (64)
@@ -80,6 +81,11 @@ public:
     if (ind_confirmation_timer_ != NULL) {
       alarm_free(ind_confirmation_timer_);
     }
+
+    for (auto& cmd : cl_cmd_q_) {
+      osi_free(cmd.p_cmd);
+    }
+    cl_cmd_q_.clear();
   }
 
   void EattChannelSetState(EattChannelState state) {

@@ -431,13 +431,8 @@ void bta_gattc_get_gatt_db(tCONN_ID conn_id, uint16_t start_handle, uint16_t end
     return;
   }
 
-  if (p_clcb->state != BTA_GATTC_CONN_ST) {
-    log::error("server cache not available, CLCB state={}", p_clcb->state);
-    return;
-  }
-
-  if (!p_clcb->p_srcb || p_clcb->p_srcb->pending_discovery.InProgress() ||
-      p_clcb->p_srcb->gatt_database.IsEmpty()) {
+  if (!p_clcb->p_srcb || p_clcb->p_srcb->state != BTA_GATTC_CONN_ST ||
+      p_clcb->p_srcb->pending_discovery.InProgress() || p_clcb->p_srcb->gatt_database.IsEmpty()) {
     log::error("No server cache available");
     return;
   }

@@ -18,6 +18,7 @@ package com.android.bluetooth.le_audio
 
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothLeAudioPeripheral
+import android.media.AudioAttributes
 import android.os.Handler
 import android.util.Log
 import com.android.bluetooth.btservice.AdapterService
@@ -226,7 +227,7 @@ class PeripheralPolicyManager(
                         TAG,
                         "onStreamEnableRequest: Request for new SINK device $device. Current active is $activeDevice. Checking priority.",
                     )
-                    val activeStreamPriority = getActiveStreamContext(activeDevice)
+                    val activeStreamPriority = getDeviceActiveStreamContextPriority(activeDevice)
                     if (requestPriority > activeStreamPriority) {
                         Log.d(TAG, "onStreamEnableRequest: Preempting active SINK device.")
                         preemptActiveStream(activeDevice)
@@ -255,7 +256,7 @@ class PeripheralPolicyManager(
                         TAG,
                         "onStreamEnableRequest: Request for new SOURCE device $device. Current active is $activeDevice. Checking priority.",
                     )
-                    val activeStreamPriority = getActiveStreamContext(activeDevice)
+                    val activeStreamPriority = getDeviceActiveStreamContextPriority(activeDevice)
                     if (requestPriority > activeStreamPriority) {
                         Log.d(TAG, "onStreamEnableRequest: Preempting active SOURCE device.")
                         preemptActiveStream(activeDevice)
@@ -351,6 +352,25 @@ class PeripheralPolicyManager(
         return activeTypes
     }
 
+    fun getUsageForPendingActivationSinkStreamContext(): Int {
+        return activeSinkDevice?.let { device ->
+            getUsageForContext(
+                getDevicePendingActiveStreamHighestPriorityContextType(device, StreamDirection.SINK)
+            )
+        } ?: AudioAttributes.USAGE_UNKNOWN
+    }
+
+    fun getUsageForPendingActivationSourceStreamContext(): Int {
+        return activeSourceDevice?.let { device ->
+            getUsageForContext(
+                getDevicePendingActiveStreamHighestPriorityContextType(
+                    device,
+                    StreamDirection.SOURCE,
+                )
+            )
+        } ?: AudioAttributes.USAGE_UNKNOWN
+    }
+
     private fun notifyActiveStreamTypes(device: BluetoothDevice) {
         service.notifyStreamTypesChanged(device, getActiveStreamTypes(device))
     }
@@ -400,12 +420,26 @@ class PeripheralPolicyManager(
         return highestPriority
     }
 
-    private fun getActiveStreamContext(device: BluetoothDevice): Int {
+    private fun getDeviceActiveStreamContextPriority(device: BluetoothDevice): Int {
         val sessions = peerStreams[device] ?: return 0
         return sessions.values
             .filter { it.currentState == LeAudioStream.State.ACTIVE }
             .map { getContextPriority(it.audioContextType) }
             .maxOrNull() ?: 0
+    }
+
+    private fun getDevicePendingActiveStreamHighestPriorityContextType(
+        device: BluetoothDevice,
+        direction: StreamDirection,
+    ): Int {
+        val sessions = peerStreams[device] ?: return 0
+        return sessions.values
+            .filter {
+                it.currentState == LeAudioStream.State.PENDING_ACTIVATION &&
+                    it.direction == direction
+            }
+            .maxByOrNull { getContextPriority(it.audioContextType) }
+            ?.audioContextType ?: CONTEXT_TYPE_UNSPECIFIED
     }
 
     private fun preemptActiveStream(device: BluetoothDevice) {
@@ -494,6 +528,26 @@ class PeripheralPolicyManager(
             }
             return streamTypes
         }
+
+        fun getUsageForContext(contextType: Int): Int =
+            when (contextType) {
+                CONTEXT_TYPE_MEDIA,
+                CONTEXT_TYPE_INSTRUCTIONAL,
+                CONTEXT_TYPE_SOUND_EFFECTS,
+                CONTEXT_TYPE_NOTIFICATIONS,
+                CONTEXT_TYPE_ALERTS,
+                CONTEXT_TYPE_EMERGENCY_ALARM -> AudioAttributes.USAGE_MEDIA
+
+                CONTEXT_TYPE_CONVERSATIONAL,
+                CONTEXT_TYPE_RINGTONE,
+                CONTEXT_TYPE_LIVE -> AudioAttributes.USAGE_VOICE_COMMUNICATION
+
+                CONTEXT_TYPE_GAME -> AudioAttributes.USAGE_GAME
+
+                CONTEXT_TYPE_VOICE_ASSISTANTS -> AudioAttributes.USAGE_ASSISTANT
+
+                else -> AudioAttributes.USAGE_UNKNOWN
+            }
     }
 }
 

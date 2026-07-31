@@ -24,6 +24,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyFloat;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
@@ -334,20 +335,30 @@ public class MediaControlProfileTest {
 
     @Test
     public void testAvrcpCompatibleActionSet() {
-        long actions = PlaybackState.ACTION_SET_RATING;
-        mMediaData.state = new PlaybackState.Builder().setActions(actions).build();
+        long actions = 0;
 
-        // Same base feature set as the player item features defined in `avrcp/get_foder_items.cc`
-        final long baseFeatures =
+        final long fallbackActions =
                 PlaybackState.ACTION_PLAY
-                        | PlaybackState.ACTION_STOP
                         | PlaybackState.ACTION_PAUSE
+                        | PlaybackState.ACTION_STOP
                         | PlaybackState.ACTION_REWIND
                         | PlaybackState.ACTION_FAST_FORWARD
                         | PlaybackState.ACTION_SKIP_TO_NEXT
                         | PlaybackState.ACTION_SKIP_TO_PREVIOUS;
-        assertThat(mMediaControlProfile.getCurrentPlayerSupportedActions())
-                .isEqualTo(actions | baseFeatures);
+
+        mMediaData.state = new PlaybackState.Builder().setActions(actions).build();
+
+        int expectedOpcodes =
+                MediaControlProfile.playerActions2McsSupportedOpcodes(actions | fallbackActions);
+
+        mMediaControlProfile.onCurrentPlayerStateUpdated(true, false);
+
+        verify(mGMcsService, timeout(100).atLeastOnce())
+                .updatePlayerState(stateMapCaptor.capture());
+        HashMap stateMap = stateMapCaptor.getValue();
+
+        assertThat(stateMap).containsKey(PlayerStateField.OPCODES_SUPPORTED);
+        assertThat(stateMap.get(PlayerStateField.OPCODES_SUPPORTED)).isEqualTo(expectedOpcodes);
     }
 
     @Test
@@ -475,5 +486,14 @@ public class MediaControlProfileTest {
     @Test
     public void testDumpDoesNotCrash() {
         mMediaControlProfile.dump(new StringBuilder());
+    }
+
+    @Test
+    public void testOnDeviceAuthorizationRemoved() {
+        BluetoothDevice device = getTestDevice(0);
+
+        mMediaControlProfile.onDeviceAuthorizationRemoved(device);
+
+        verify(mGMcsService).onDeviceAuthorizationRemoved(eq(device));
     }
 }

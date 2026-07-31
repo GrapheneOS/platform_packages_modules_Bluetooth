@@ -24,6 +24,7 @@
 #include "bta/le_audio/broadcaster/broadcaster_types.h"
 #include "bta/le_audio/codec_manager.h"
 #include "bta/le_audio/le_audio_types.h"
+#include "le_audio_peripheral.h"
 
 namespace bluetooth {
 namespace audio {
@@ -68,6 +69,10 @@ GetAidlLeAudioDeviceCapabilitiesFromStackFormat(
 
 ::aidl::android::hardware::bluetooth::audio::LeAudioAseConfiguration
 GetAidlLeAudioAseConfigurationFromStackFormat(
+        const ::bluetooth::audio::le_audio::endpoint_config_req& config_req);
+
+::aidl::android::hardware::bluetooth::audio::LeAudioAseConfiguration
+GetAidlLeAudioAseConfigurationFromStackFormat(
         const ::bluetooth::le_audio::types::CodecConfigSetting& codec_config,
         uint8_t target_latency, uint8_t target_phy,
         const ::bluetooth::le_audio::types::LeAudioLtvMap& metadata);
@@ -107,6 +112,10 @@ std::optional<bluetooth::le_audio::ProviderInfo> GetStackProviderInfoFromAidl(
                               ProviderInfo> const& encoding_provider_info,
         std::optional<::aidl::android::hardware::bluetooth::audio::IBluetoothAudioProviderFactory::
                               ProviderInfo> const& decoding_provider_info);
+
+::bluetooth::le_audio::types::LeAudioLtvMap GetLeAudioLtvMapFromAidlPeripheralCodecCapabilities(
+        const ::aidl::android::hardware::bluetooth::audio::LeAudioPeripheralCapabilities::
+                CodecCapabilities& aidl_cap);
 
 uint8_t GetStackPhyBitmaskFromAidl(
         const std::vector<::aidl::android::hardware::bluetooth::audio::Phy>& phy_array);

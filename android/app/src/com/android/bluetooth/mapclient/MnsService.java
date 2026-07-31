@@ -53,7 +53,7 @@ public class MnsService {
         Log.v(TAG, "MnsService()");
         mAdapterService = requireNonNull(adapterService);
         mMapClientService = service;
-        mServerSockets = ObexServerSockets.create(mAdapterService, mAcceptThread);
+        mServerSockets = new ObexServerSockets.Builder(mAdapterService, mAcceptThread).build();
         final var nativeInterface = mAdapterService.getSdpManagerNativeInterface();
         if (nativeInterface.isEmpty()) {
             Log.e(TAG, "SdpManagerNativeInterface is not available");

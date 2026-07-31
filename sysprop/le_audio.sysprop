@@ -40,7 +40,7 @@ prop {
 prop {
     api_name: "auracast_rssi_poor_threshold"
     type: Integer
-    default_value: "-70"
+    default_value: "-80"
     scope: Internal
     access: Readonly
     prop_name: "bluetooth.le_audio.auracast_rssi_poor_threshold"

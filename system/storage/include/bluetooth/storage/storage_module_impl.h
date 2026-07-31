@@ -98,8 +98,7 @@ public:
   // GetDeviceByBrEdrMacAddress() interchangeably
   Device GetDeviceByLeIdentityAddress(hci::Address le_identity_address) override;
 
-  // Get a list of bonded devices from config
-  std::vector<Device> GetBondedDevices() override;
+  bool IsBonded(const hci::Address& target_address) override;
 
   void SetProperty(std::string section, std::string property, std::string value) override;
 

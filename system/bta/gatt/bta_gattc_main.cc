@@ -35,61 +35,6 @@
 using namespace bluetooth;
 
 /*****************************************************************************
- * Constants and types
- ****************************************************************************/
-
-/* state machine action enumeration list */
-enum {
-  BTA_GATTC_Q_CMD,
-  BTA_GATTC_READ,
-  BTA_GATTC_WRITE,
-  BTA_GATTC_SEARCH,
-  BTA_GATTC_EXEC,
-  BTA_GATTC_CFG_MTU,
-};
-/* type for action functions */
-typedef void (*tBTA_GATTC_ACTION)(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
-
-/* action function list */
-const tBTA_GATTC_ACTION bta_gattc_action[] = {
-        bta_gattc_q_cmd,   /* BTA_GATTC_Q_CMD */
-        bta_gattc_read,    /* BTA_GATTC_READ */
-        bta_gattc_write,   /* BTA_GATTC_WRITE */
-        bta_gattc_search,  /* BTA_GATTC_SEARCH */
-        bta_gattc_execute, /* BTA_GATTC_EXEC */
-        bta_gattc_cfg_mtu  /* BTA_GATTC_CFG_MTU */
-};
-
-/* state table for open state */
-static const uint8_t bta_gattc_st_connected[] = {
-        /* Event                            Action 1 */
-        /* BTA_GATTC_API_READ_EVT           */ BTA_GATTC_READ,
-        /* BTA_GATTC_API_WRITE_EVT          */ BTA_GATTC_WRITE,
-        /* BTA_GATTC_API_EXEC_EVT           */ BTA_GATTC_EXEC,
-        /* BTA_GATTC_API_CFG_MTU_EVT        */ BTA_GATTC_CFG_MTU,
-        /* BTA_GATTC_API_SEARCH_EVT         */ BTA_GATTC_SEARCH,
-};
-
-/* state table for discover state */
-static const uint8_t bta_gattc_st_discover[] = {
-        /* Event                            Action 1 */
-        /* BTA_GATTC_API_READ_EVT           */ BTA_GATTC_Q_CMD,
-        /* BTA_GATTC_API_WRITE_EVT          */ BTA_GATTC_Q_CMD,
-        /* BTA_GATTC_API_EXEC_EVT           */ BTA_GATTC_Q_CMD,
-        /* BTA_GATTC_API_CFG_MTU_EVT        */ BTA_GATTC_Q_CMD,
-        /* BTA_GATTC_API_SEARCH_EVT         */ BTA_GATTC_Q_CMD,
-};
-
-/* type for state table */
-typedef const uint8_t* tBTA_GATTC_ST_TBL;
-
-/* state table */
-const tBTA_GATTC_ST_TBL bta_gattc_st_tbl[] = {
-        bta_gattc_st_connected, /* BTA_GATTC_CONN_ST */
-        bta_gattc_st_discover   /* BTA_GATTC_DISCOVER_ST */
-};
-
-/*****************************************************************************
  * Global data
  ****************************************************************************/
 
@@ -98,18 +43,35 @@ tBTA_GATTC_CB bta_gattc_cb;
 
 /* State machine event handling function for GATTC */
 void bta_gattc_sm_execute(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
-  tBTA_GATTC_STATE in_state = p_clcb->state;
+  tBTA_GATTC_STATE in_state = p_clcb->p_srcb->state;
   uint16_t event = data.event;
 
   log::verbose("State {:#x} [{}], Event {:#x}[{}], Addr {}", in_state,
                bta_clcb_state_text(in_state), event, bta_gattc_evt_code_text(event), p_clcb->bda);
 
-  /* look up the state table for the current state */
-  tBTA_GATTC_ST_TBL state_table = bta_gattc_st_tbl[p_clcb->state];
-  event &= 0x00FF;
+  /* if service discovery is in progress, queue commands, don't send them */
+  if (in_state == BTA_GATTC_DISCOVER_ST) {
+    bta_gattc_q_cmd(p_clcb, std::move(data));
+    return;
+  }
 
-  uint8_t action = state_table[event];
-  (*bta_gattc_action[action])(p_clcb, std::move(data));
+  switch (event) {
+    case BTA_GATTC_API_READ_EVT:
+      bta_gattc_read(p_clcb, std::move(data));
+      break;
+    case BTA_GATTC_API_WRITE_EVT:
+      bta_gattc_write(p_clcb, std::move(data));
+      break;
+    case BTA_GATTC_API_EXEC_EVT:
+      bta_gattc_execute(p_clcb, std::move(data));
+      break;
+    case BTA_GATTC_API_CFG_MTU_EVT:
+      bta_gattc_cfg_mtu(p_clcb, std::move(data));
+      break;
+    case BTA_GATTC_API_SEARCH_EVT:
+      bta_gattc_search(p_clcb, std::move(data));
+      break;
+  }
 }
 
 /* GATT client main event handling function. */

@@ -167,10 +167,8 @@ public:
               (override));
   MOCK_METHOD((void), UpdateBroadcastAudioConfigToHal,
               (const ::bluetooth::le_audio::broadcast_offload_config&), (override));
-  MOCK_METHOD((void), NotifyNonSuspendedReconfigInitiated, (),
-              (override));
-  MOCK_METHOD((void), NotifyNonSuspendedReconfigComplete, (),
-              (override));
+  MOCK_METHOD((void), NotifyNonSuspendedReconfigInitiated, (), (override));
+  MOCK_METHOD((void), NotifyNonSuspendedReconfigComplete, (), (override));
   MOCK_METHOD((void), SuspendedForReconfiguration, (), (override));
   MOCK_METHOD((void), ReconfigurationComplete, (), (override));
 
@@ -206,10 +204,8 @@ public:
               (override));
   MOCK_METHOD((void), UpdateBroadcastAudioConfigToHal,
               (const ::bluetooth::le_audio::broadcast_offload_config&), (override));
-  MOCK_METHOD((void), NotifyNonSuspendedReconfigInitiated, (),
-              (override));
-  MOCK_METHOD((void), NotifyNonSuspendedReconfigComplete, (),
-              (override));
+  MOCK_METHOD((void), NotifyNonSuspendedReconfigInitiated, (), (override));
+  MOCK_METHOD((void), NotifyNonSuspendedReconfigComplete, (), (override));
   MOCK_METHOD((void), SuspendedForReconfiguration, (), (override));
   MOCK_METHOD((void), ReconfigurationComplete, (), (override));
 
@@ -1145,7 +1141,7 @@ TEST_P(CodecManagerTest, test_broadcast_config) {
 
   CodecManager::BroadcastConfigurationRequirements requirements = {
           .subgroup_quality = {{types::LeAudioContextType::MEDIA, 1}}};
-  auto cfg = codec_manager->GetBroadcastConfig(requirements);
+  auto cfg = codec_manager->GetBroadcastSourceConfig(requirements);
   ASSERT_EQ(2, cfg->GetNumBisTotal());
   ASSERT_EQ(2, cfg->GetNumChannelsMax());
   ASSERT_EQ(48000u, cfg->GetSamplingFrequencyHzMax());
@@ -1198,7 +1194,7 @@ TEST_P(CodecManagerTest, test_broadcast_config_with_source_capability) {
 
   CodecManager::BroadcastConfigurationRequirements requirements = {
           .subgroup_quality = {{types::LeAudioContextType::MEDIA, 1}}};
-  auto cfg = codec_manager->GetBroadcastConfig(requirements);
+  auto cfg = codec_manager->GetBroadcastSourceConfig(requirements);
 
   // Verify that the configuration was processed correctly
   ASSERT_NE(nullptr, cfg);
@@ -1250,7 +1246,7 @@ TEST_P(CodecManagerTest, test_update_broadcast_offloader) {
 
   CodecManager::BroadcastConfigurationRequirements requirements = {
           .subgroup_quality = {{types::LeAudioContextType::MEDIA, 1}}};
-  codec_manager->GetBroadcastConfig(requirements);
+  codec_manager->GetBroadcastSourceConfig(requirements);
 
   bool was_called = false;
   bluetooth::le_audio::broadcast_offload_config bcast_config;

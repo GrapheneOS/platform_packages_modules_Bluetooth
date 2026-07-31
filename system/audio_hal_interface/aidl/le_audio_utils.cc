@@ -32,6 +32,7 @@ namespace bluetooth {
 namespace audio {
 namespace aidl {
 
+using ::aidl::android::hardware::bluetooth::audio::ChannelMode;
 using ::aidl::android::hardware::bluetooth::audio::CodecInfo;
 using ::aidl::android::hardware::bluetooth::audio::ConfigurationFlags;
 using ::aidl::android::hardware::bluetooth::audio::IBluetoothAudioProviderFactory;
@@ -294,6 +295,34 @@ GetAidlLeAudioDeviceCapabilitiesFromStackFormat(
                       : std::optional<std::vector<std::optional<
                                 ::aidl::android::hardware::bluetooth::audio::
                                         IBluetoothAudioProvider::LeAudioDeviceCapabilities>>>(caps);
+}
+
+::aidl::android::hardware::bluetooth::audio::LeAudioAseConfiguration
+GetAidlLeAudioAseConfigurationFromStackFormat(
+        const ::bluetooth::audio::le_audio::endpoint_config_req& config_req) {
+  ::aidl::android::hardware::bluetooth::audio::LeAudioAseConfiguration ase_config;
+
+  ase_config.targetLatency =
+          ::aidl::android::hardware::bluetooth::audio::LeAudioAseConfiguration::TargetLatency(
+                  config_req.codec_configuration.target_latency);
+  ase_config.targetPhy = static_cast<::aidl::android::hardware::bluetooth::audio::Phy>(
+          config_req.codec_configuration.target_phy);
+  ase_config.codecId = GetAidlCodecIdFromStackFormat(config_req.codec_configuration.codec_id);
+
+  // For LC3 we can populate the LTV map
+  if (config_req.codec_configuration.codec_id.coding_format == 0x06) {
+    ::bluetooth::le_audio::types::LeAudioLtvMap ltv_map;
+    if (ltv_map.Parse(config_req.codec_configuration.codec_spec_conf.data(),
+                      config_req.codec_configuration.codec_spec_conf.size())) {
+      ase_config.codecConfiguration = GetAidlCodecSpecificConfigurationFromStack(ltv_map);
+    }
+  } else {
+    ase_config.vendorCodecConfiguration = config_req.codec_configuration.codec_spec_conf;
+  }
+
+  // Note: .metadata field is not used by the BAP peripheral role since metadata is known
+  //       at ASE Enable request, not at ASE codec configure request.
+  return ase_config;
 }
 
 ::aidl::android::hardware::bluetooth::audio::LeAudioAseConfiguration
@@ -606,9 +635,11 @@ static std::string GenerateNameForConfig(
           auto current_codec_no_channels = current_codec;
           auto last_codec_no_channels = last_equal_config->codec;
           current_codec_no_channels.params.Add(
-                  le_audio::codec_spec_conf::kLeAudioLtvTypeAudioChannelAllocation, (uint32_t)0);
+                  ::bluetooth::le_audio::codec_spec_conf::kLeAudioLtvTypeAudioChannelAllocation,
+                  (uint32_t)0);
           last_codec_no_channels.params.Add(
-                  le_audio::codec_spec_conf::kLeAudioLtvTypeAudioChannelAllocation, (uint32_t)0);
+                  ::bluetooth::le_audio::codec_spec_conf::kLeAudioLtvTypeAudioChannelAllocation,
+                  (uint32_t)0);
 
           if (current_codec_no_channels != last_codec_no_channels) {
             break;
@@ -744,9 +775,9 @@ GetStackUnicastConfigurationFromAidlFormat(
 static void fillStackProviderInfoDetails(
         IBluetoothAudioProviderFactory::ProviderInfo const& hal_provider_info,
         bluetooth::le_audio::ProviderInfo& stack_provider_info, bool decoding) {
-  std::map<le_audio::types::LeAudioCodecId, uint16_t> freq;
-  std::map<le_audio::types::LeAudioCodecId, uint8_t> frame_dur;
-  std::map<le_audio::types::LeAudioCodecId, uint8_t> chan_counts;
+  std::map<::bluetooth::le_audio::types::LeAudioCodecId, uint16_t> freq;
+  std::map<::bluetooth::le_audio::types::LeAudioCodecId, uint8_t> frame_dur;
+  std::map<::bluetooth::le_audio::types::LeAudioCodecId, uint8_t> chan_counts;
 
   /* This function translates AUDIO HAL types to LE AUDIO CAPABILITIES (not conifiguration)*/
   for (auto& hal_codec_info : hal_provider_info.codecInfos) {
@@ -779,9 +810,11 @@ static void fillStackProviderInfoDetails(
     for (auto& freq : le_codec_info.samplingFrequencyHz) {
       for (auto& dur : le_codec_info.frameDurationUs) {
         for (auto& channel : le_codec_info.channelMode) {
-          uint8_t chan_count = le_audio::codec_spec_caps::kLeAudioCodecChannelCountSingleChannel;
+          uint8_t chan_count =
+                  ::bluetooth::le_audio::codec_spec_caps::kLeAudioCodecChannelCountSingleChannel;
           if (channel == ::aidl::android::hardware::bluetooth::audio::ChannelMode::STEREO) {
-            chan_count = le_audio::codec_spec_caps::kLeAudioCodecChannelCountTwoChannel;
+            chan_count =
+                    ::bluetooth::le_audio::codec_spec_caps::kLeAudioCodecChannelCountTwoChannel;
           }
           for (auto& bitdepth : le_codec_info.bitdepth) {
             configs.push_back({freq, dur, chan_count, bitdepth});
@@ -832,10 +865,10 @@ std::optional<bluetooth::le_audio::ProviderInfo> GetStackProviderInfoFromAidl(
     // Note: Currently there is no equivalent of this in the stack data format
     req.bisNumPerSubgroup = 2;
 
-    if (quality == le_audio::QUALITY_STANDARD) {
+    if (quality == ::bluetooth::le_audio::QUALITY_STANDARD) {
       req.quality = ::aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::
               BroadcastQuality::STANDARD;
-    } else if (quality == le_audio::QUALITY_HIGH) {
+    } else if (quality == ::bluetooth::le_audio::QUALITY_HIGH) {
       req.quality = ::aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::
               BroadcastQuality::HIGH;
     }
@@ -930,6 +963,117 @@ std::optional<bluetooth::le_audio::ProviderInfo> GetStackProviderInfoFromAidl(
   }
 
   return aidl_reqs;
+}
+
+::bluetooth::le_audio::types::LeAudioLtvMap GetLeAudioLtvMapFromAidlPeripheralCodecCapabilities(
+        const ::aidl::android::hardware::bluetooth::audio::LeAudioPeripheralCapabilities::
+                CodecCapabilities& aidl_cap) {
+  // This is a helper map to convert sample rate in hertz to a BAP-defined enum
+  static const std::map<uint32_t, uint16_t> sample_rate_map = {
+          {8000, ::bluetooth::le_audio::codec_spec_caps::kLeAudioSamplingFreq8000Hz},
+          {11025, ::bluetooth::le_audio::codec_spec_caps::kLeAudioSamplingFreq11025Hz},
+          {16000, ::bluetooth::le_audio::codec_spec_caps::kLeAudioSamplingFreq16000Hz},
+          {22050, ::bluetooth::le_audio::codec_spec_caps::kLeAudioSamplingFreq22050Hz},
+          {24000, ::bluetooth::le_audio::codec_spec_caps::kLeAudioSamplingFreq24000Hz},
+          {32000, ::bluetooth::le_audio::codec_spec_caps::kLeAudioSamplingFreq32000Hz},
+          {44100, ::bluetooth::le_audio::codec_spec_caps::kLeAudioSamplingFreq44100Hz},
+          {48000, ::bluetooth::le_audio::codec_spec_caps::kLeAudioSamplingFreq48000Hz},
+          {88200, ::bluetooth::le_audio::codec_spec_caps::kLeAudioSamplingFreq88200Hz},
+          {96000, ::bluetooth::le_audio::codec_spec_caps::kLeAudioSamplingFreq96000Hz},
+          {176400, ::bluetooth::le_audio::codec_spec_caps::kLeAudioSamplingFreq176400Hz},
+          {192000, ::bluetooth::le_audio::codec_spec_caps::kLeAudioSamplingFreq192000Hz},
+          {384000, ::bluetooth::le_audio::codec_spec_caps::kLeAudioSamplingFreq384000Hz},
+  };
+
+  // This is a helper map to convert frame duration in us to a BAP-defined enum
+  static const std::map<uint32_t, uint8_t> frame_duration_map = {
+          {7500, ::bluetooth::le_audio::codec_spec_caps::kLeAudioCodecFrameDur7500us},
+          {10000, ::bluetooth::le_audio::codec_spec_caps::kLeAudioCodecFrameDur10000us},
+  };
+
+  static const std::map<ChannelMode, uint8_t> channel_counts_map = {
+          {ChannelMode::UNKNOWN, 0b00000001},   // one channel
+          {ChannelMode::MONO, 0b00000001},      // one channel
+          {ChannelMode::STEREO, 0b00000010},    // two channels
+          {ChannelMode::DUALMONO, 0b00000001},  // one channel
+  };
+
+  ::bluetooth::le_audio::types::LeAudioLtvMap map;
+
+  // Add the sampling frequencies
+  uint16_t sample_freq_bitmap = 0x0000;
+  for (auto const& freq : aidl_cap.samplingFrequencyHz) {
+    if (sample_rate_map.contains(freq)) {
+      sample_freq_bitmap |= sample_rate_map.at(freq);
+    }
+  }
+  if (sample_freq_bitmap) {
+    map.Add(::bluetooth::le_audio::codec_spec_caps::kLeAudioLtvTypeSupportedSamplingFrequencies,
+            sample_freq_bitmap);
+  }
+
+  // Add the frame durations
+  uint8_t frame_duration_bitmap = 0x00;
+  for (auto const& dur : aidl_cap.frameDurationUs) {
+    if (frame_duration_map.contains(dur)) {
+      frame_duration_bitmap |= frame_duration_map.at(dur);
+    }
+  }
+  if (frame_duration_bitmap) {
+    map.Add(::bluetooth::le_audio::codec_spec_caps::kLeAudioLtvTypeSupportedFrameDurations,
+            frame_duration_bitmap);
+  }
+
+  // Add the minimum of the minimum octets per frame?
+  uint16_t min_oct_per_frame = 0xFFFF;
+  for (auto const& oct : aidl_cap.minOctectsPerFrame) {
+    if (min_oct_per_frame > oct) {
+      min_oct_per_frame = oct;
+    }
+  }
+
+  // ...and the maximum of the maximum octets per frame?
+  uint16_t max_oct_per_frame = 0x0000;
+  for (auto const& oct : aidl_cap.maxOctectsPerFrame) {
+    if (max_oct_per_frame < oct) {
+      max_oct_per_frame = oct;
+    }
+  }
+
+  if ((min_oct_per_frame != 0xFFFF) && (max_oct_per_frame != 0x0000)) {
+    map.Add(::bluetooth::le_audio::codec_spec_caps::kLeAudioLtvTypeSupportedOctetsPerCodecFrame,
+            std::vector<uint8_t>{static_cast<uint8_t>(min_oct_per_frame >> 0),
+                                 static_cast<uint8_t>(min_oct_per_frame >> 8),
+                                 static_cast<uint8_t>(max_oct_per_frame >> 0),
+                                 static_cast<uint8_t>(max_oct_per_frame >> 8)});
+  }
+
+  // Add the channel counts
+  uint8_t channel_counts = 0x00;
+  for (auto const& mode : aidl_cap.channelMode) {
+    if (channel_counts_map.contains(mode)) {
+      channel_counts |= channel_counts_map.at(mode);
+    }
+  }
+  if (channel_counts != 0x00) {
+    map.Add(::bluetooth::le_audio::codec_spec_caps::kLeAudioLtvTypeSupportedAudioChannelCounts,
+            channel_counts);
+  }
+
+  // Add the maximum of the max blocks per SDU as max codec frames per SDU
+  uint8_t max_codec_frames_per_sdu = 0x00;
+  for (auto const& count : aidl_cap.blocksPerSdu) {
+    if (max_codec_frames_per_sdu < count) {
+      max_codec_frames_per_sdu = count;
+    }
+  }
+  if (max_codec_frames_per_sdu != 0x00) {
+    map.Add(::bluetooth::le_audio::codec_spec_caps::kLeAudioLtvTypeSupportedMaxCodecFramesPerSdu,
+            max_codec_frames_per_sdu);
+  }
+
+  // Note: pcmBitDepth, and description are ignored
+  return map;
 }
 
 }  // namespace aidl

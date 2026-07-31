@@ -31,6 +31,7 @@ public:
   static bool SupportsLeAudioBroadcast();
   static bool SupportsStreamActiveApi();
   static bool SupportsIsoParameterUpdate();
+  static bool SupportsLeAudioPeripheral();
 };
 
 typedef bool(LeAudioIsoDataCallback)(const RawAddress& address, uint16_t cis_conn_hdl,

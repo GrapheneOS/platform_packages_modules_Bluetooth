@@ -123,7 +123,7 @@ pub extern "system" fn Java_com_android_bluetooth_le_1scan_PeriodicAdvertisingSy
 ) {
     env.with_env(|env| -> Result<()> {
         let address_str: String = env.get_string(&advertiser_addr)?.into();
-        let Ok(address) = address_str.parse::<Address>() else {
+        let Ok(address) = address_str.parse() else {
             env.throw((
                 jni_str!("java/lang/IllegalArgumentException"),
                 jni_str!("Failed to parse address"),
@@ -227,7 +227,7 @@ pub extern "system" fn Java_com_android_bluetooth_le_1scan_PeriodicAdvertisingSy
 ) {
     env.with_env(|env| -> Result<()> {
         let address_str: String = env.get_string(&advertiser_addr)?.into();
-        let Ok(address) = address_str.parse::<Address>() else {
+        let Ok(address) = address_str.parse() else {
             env.throw((
                 jni_str!("java/lang/IllegalArgumentException"),
                 jni_str!("Failed to parse address"),
@@ -286,7 +286,7 @@ pub extern "system" fn Java_com_android_bluetooth_le_1scan_PeriodicAdvertisingSy
 ) {
     env.with_env(|env| -> Result<()> {
         let address_str: String = env.get_string(&advertiser_addr)?.into();
-        let Ok(address) = address_str.parse::<Address>() else {
+        let Ok(address) = address_str.parse() else {
             env.throw((
                 jni_str!("java/lang/IllegalArgumentException"),
                 jni_str!("Failed to parse address"),
@@ -337,7 +337,7 @@ pub extern "system" fn Java_com_android_bluetooth_le_1scan_PeriodicAdvertisingSy
 ) {
     env.with_env(|env| -> Result<()> {
         let address_str: String = env.get_string(&advertiser_addr)?.into();
-        let Ok(address) = address_str.parse::<Address>() else {
+        let Ok(address) = address_str.parse() else {
             env.throw((
                 jni_str!("java/lang/IllegalArgumentException"),
                 jni_str!("Failed to parse address"),

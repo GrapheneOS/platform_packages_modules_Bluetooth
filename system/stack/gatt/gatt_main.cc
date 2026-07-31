@@ -32,6 +32,7 @@
 #include "device/include/interop.h"
 #include "internal_include/bt_target.h"
 #include "stack/btm/btm_dev.h"
+#include "osi/include/allocator.h"
 #include "stack/connection_manager/connection_manager.h"
 #include "stack/eatt/eatt.h"
 #include "stack/gatt/gatt_int.h"
@@ -128,6 +129,11 @@ void gatt_free(void) {
 
     gatt_cb.tcb[i].pending_ind_q.clear();
     gatt_cb.tcb[i].pending_notif_q.clear();
+
+    for (auto& cmd : gatt_cb.tcb[i].cl_cmd_q) {
+      osi_free(cmd.p_cmd);
+    }
+    gatt_cb.tcb[i].cl_cmd_q.clear();
 
     alarm_free(gatt_cb.tcb[i].conf_timer);
     gatt_cb.tcb[i].conf_timer = NULL;

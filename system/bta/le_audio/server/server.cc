@@ -22,6 +22,7 @@
 #include <bluetooth/types/address.h>
 #include <com_android_bluetooth_flags.h>
 
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -423,8 +424,8 @@ public:
     log::fatal("Software encoding in BT stack is not implemented - prefer software offloading");
   }
 
-  bool is_decoding_session_started_ = false;
-  bool is_decoding_session_resumed_ = false;
+  std::atomic<bool> is_decoding_session_started_ = false;
+  std::atomic<bool> is_decoding_session_resumed_ = false;
 
   void StartDecodingAudioSession() {
     log::debug("");
@@ -436,28 +437,57 @@ public:
     event_tracker_->OnEvent(EVT_LOG_AUDIO_TAG, LeAudioEventTracker::EventType::START,
                             "Acquire DecodingAudioSession");
 
-    auto weak_this = weak_ptr_factory_.GetWeakPtr();
+    auto resume_task = base::BindRepeating(
+            [](base::WeakPtr<LeAudioServerImpl> weak_server) {
+              if (weak_server) {
+                weak_server->OnDecodingAudioSessionResume();
+              }
+            },
+            weak_ptr_factory_.GetWeakPtr());
+    auto suspend_task = base::BindRepeating(
+            [](base::WeakPtr<LeAudioServerImpl> weak_server) {
+              if (weak_server) {
+                weak_server->OnDecodingAudioSessionSuspend();
+              }
+            },
+            weak_ptr_factory_.GetWeakPtr());
+    auto metadata_task = base::BindRepeating(
+            [](base::WeakPtr<LeAudioServerImpl> weak_server, const source_metadata_v7_t& metadata) {
+              if (weak_server) {
+                weak_server->OnDecodingAudioSessionMetadataUpdate(metadata);
+              }
+            },
+            weak_ptr_factory_.GetWeakPtr());
+
     audio::le_audio::PeripheralStreamCallbacks callbacks = {
             .OnStartRequest =
-                    [weak_this]() {
-                      if (!weak_this.get()) {
-                        return;
+                    [this, resume_task, message_loop = message_loop_]() {
+                      if (this->is_decoding_session_resumed_) {
+                        return ::bluetooth::audio::le_audio::BluetoothAudioStatus::SUCCESS;
                       }
-                      weak_this->OnDecodingAudioSessionResume();
+                      message_loop->DoInThread(base::BindOnce(
+                              [](base::RepeatingClosure c) { c.Run(); }, resume_task));
+                      return ::bluetooth::audio::le_audio::BluetoothAudioStatus::SUCCESS;
                     },
             .OnSuspendRequest =
-                    [weak_this]() {
-                      if (!weak_this.get()) {
-                        return;
-                      }
-                      weak_this->OnDecodingAudioSessionSuspend();
+                    [suspend_task, message_loop = message_loop_]() {
+                      message_loop->DoInThread(base::BindOnce(
+                              [](base::RepeatingClosure c) { c.Run(); }, suspend_task));
+                      return ::bluetooth::audio::le_audio::BluetoothAudioStatus::SUCCESS;
                     },
             .OnPlaybackMetadataUpdate =
-                    [weak_this](const source_metadata_v7_t& metadata) {
-                      if (!weak_this.get()) {
-                        return;
-                      }
-                      weak_this->OnDecodingAudioSessionMetadataUpdate(metadata);
+                    [metadata_task,
+                     message_loop = message_loop_](const source_metadata_v7_t& metadata) {
+                      // Prevent capturing dangling pointers by clearing the tracks pointer.
+                      // Only track_count is currently used by the callback anyway.
+                      source_metadata_v7_t safe_metadata = {};
+                      safe_metadata.track_count = metadata.track_count;
+                      safe_metadata.tracks = nullptr;
+
+                      message_loop->DoInThread(base::BindOnce(
+                              [](base::RepeatingCallback<void(const source_metadata_v7_t&)> c,
+                                 source_metadata_v7_t m) { c.Run(m); },
+                              metadata_task, safe_metadata));
                     },
     };
 
@@ -491,8 +521,8 @@ public:
     return is_decoding_session_resumed_;
   }
 
-  bool is_encoding_session_started_ = false;
-  bool is_encoding_session_resumed_ = false;
+  std::atomic<bool> is_encoding_session_started_ = false;
+  std::atomic<bool> is_encoding_session_resumed_ = false;
 
   bool IsEncodingSessionReady() const override {
     log::debug("{}", is_encoding_session_started_);
@@ -509,28 +539,56 @@ public:
     event_tracker_->OnEvent(EVT_LOG_AUDIO_TAG, LeAudioEventTracker::EventType::START,
                             "Acquire EncodingAudioSession");
 
-    auto weak_this = weak_ptr_factory_.GetWeakPtr();
+    auto resume_task = base::BindRepeating(
+            [](base::WeakPtr<LeAudioServerImpl> weak_server) {
+              if (weak_server) {
+                weak_server->OnEncodingAudioSessionResume();
+              }
+            },
+            weak_ptr_factory_.GetWeakPtr());
+    auto suspend_task = base::BindRepeating(
+            [](base::WeakPtr<LeAudioServerImpl> weak_server) {
+              if (weak_server) {
+                weak_server->OnEncodingAudioSessionSuspend();
+              }
+            },
+            weak_ptr_factory_.GetWeakPtr());
+    auto metadata_task = base::BindRepeating(
+            [](base::WeakPtr<LeAudioServerImpl> weak_server, const sink_metadata_v7_t& metadata) {
+              if (weak_server) {
+                weak_server->OnEncodingAudioSessionMetadataUpdate(metadata, DsaMode::DISABLED);
+              }
+            },
+            weak_ptr_factory_.GetWeakPtr());
+
     audio::le_audio::PeripheralStreamCallbacks callbacks = {
             .OnStartRequest =
-                    [weak_this]() {
-                      if (!weak_this.get()) {
-                        return;
+                    [this, resume_task, message_loop = message_loop_]() {
+                      if (this->is_encoding_session_resumed_) {
+                        return ::bluetooth::audio::le_audio::BluetoothAudioStatus::SUCCESS;
                       }
-                      weak_this->OnEncodingAudioSessionResume();
+                      message_loop->DoInThread(base::BindOnce(
+                              [](base::RepeatingClosure c) { c.Run(); }, resume_task));
+                      return ::bluetooth::audio::le_audio::BluetoothAudioStatus::SUCCESS;
                     },
             .OnSuspendRequest =
-                    [weak_this]() {
-                      if (!weak_this.get()) {
-                        return;
-                      }
-                      weak_this->OnEncodingAudioSessionSuspend();
+                    [suspend_task, message_loop = message_loop_]() {
+                      message_loop->DoInThread(base::BindOnce(
+                              [](base::RepeatingClosure c) { c.Run(); }, suspend_task));
+                      return ::bluetooth::audio::le_audio::BluetoothAudioStatus::SUCCESS;
                     },
             .OnRecordingMetadataUpdate =
-                    [weak_this](const sink_metadata_v7_t& metadata) {
-                      if (!weak_this.get()) {
-                        return;
-                      }
-                      weak_this->OnEncodingAudioSessionMetadataUpdate(metadata, DsaMode::DISABLED);
+                    [metadata_task,
+                     message_loop = message_loop_](const sink_metadata_v7_t& metadata) {
+                      // Prevent capturing dangling pointers by clearing the tracks pointer.
+                      sink_metadata_v7_t safe_metadata = {};
+                      safe_metadata.track_count = metadata.track_count;
+                      safe_metadata.tracks = nullptr;
+
+                      message_loop->DoInThread(base::BindOnce(
+                              [](base::RepeatingCallback<void(const sink_metadata_v7_t&)> c,
+                                 sink_metadata_v7_t m) { c.Run(m); },
+                              metadata_task, safe_metadata));
                     },
     };
 
@@ -715,30 +773,34 @@ public:
     StopEncodingAudioSession();
   }
 
-  void OnDecodingAudioSessionSuspend() {
+  ::bluetooth::audio::le_audio::BluetoothAudioStatus OnDecodingAudioSessionSuspend() {
     log::debug("");
+    if (!is_decoding_session_resumed_) {
+      return ::bluetooth::audio::le_audio::BluetoothAudioStatus::SUCCESS;
+    }
     is_decoding_session_resumed_ = false;
     event_tracker_->OnEvent(EVT_LOG_AUDIO_TAG, LeAudioEventTracker::EventType::CALLBACK,
                             "Decoding: OnAudioSessionSuspend");
+    return ::bluetooth::audio::le_audio::BluetoothAudioStatus::SUCCESS;
   }
 
-  void OnDecodingAudioSessionResume() {
+  ::bluetooth::audio::le_audio::BluetoothAudioStatus OnDecodingAudioSessionResume() {
     log::debug("");
     event_tracker_->OnEvent(EVT_LOG_AUDIO_TAG, LeAudioEventTracker::EventType::CALLBACK,
                             "OnDecodingAudioSessionResume");
+    if (is_decoding_session_resumed_) {
+      return ::bluetooth::audio::le_audio::BluetoothAudioStatus::SUCCESS;
+    }
     is_decoding_session_resumed_ = true;
 
     if (decoding_session_) {
-      event_tracker_->OnEvent(EVT_LOG_AUDIO_TAG, LeAudioEventTracker::EventType::POINT,
-                              "Decoding: ConfirmStreamingRequest");
-      decoding_session_->ConfirmStreamingRequest();
-
       // Notify the AseManager that we are ready to decode the incoming audio streams
       auto remote_streaming_devices = decoding_session_->GetStreamingDevices();
       for (auto const& address : remote_streaming_devices) {
         ase_manager_->OnDecodingSessionReady(address);
       }
     }
+    return ::bluetooth::audio::le_audio::BluetoothAudioStatus::SUCCESS;
   }
 
   void OnDecodingAudioSessionMetadataUpdate(const source_metadata_v7_t& metadata) {
@@ -754,30 +816,34 @@ public:
     log::warn("Non-offloaded audio data path not supported!");
   }
 
-  void OnEncodingAudioSessionSuspend(void) {
+  ::bluetooth::audio::le_audio::BluetoothAudioStatus OnEncodingAudioSessionSuspend(void) {
     log::debug("");
+    if (!is_encoding_session_resumed_) {
+      return ::bluetooth::audio::le_audio::BluetoothAudioStatus::SUCCESS;
+    }
     is_encoding_session_resumed_ = false;
     event_tracker_->OnEvent(EVT_LOG_AUDIO_TAG, LeAudioEventTracker::EventType::CALLBACK,
                             "Encoding: OnAudioSessionSuspend");
+    return ::bluetooth::audio::le_audio::BluetoothAudioStatus::SUCCESS;
   }
 
-  void OnEncodingAudioSessionResume(void) {
+  ::bluetooth::audio::le_audio::BluetoothAudioStatus OnEncodingAudioSessionResume(void) {
     log::debug("");
     event_tracker_->OnEvent(EVT_LOG_AUDIO_TAG, LeAudioEventTracker::EventType::CALLBACK,
                             "OnEncodingAudioSessionResume");
+    if (is_encoding_session_resumed_) {
+      return ::bluetooth::audio::le_audio::BluetoothAudioStatus::SUCCESS;
+    }
     is_encoding_session_resumed_ = true;
 
     if (encoding_session_) {
-      event_tracker_->OnEvent(EVT_LOG_AUDIO_TAG, LeAudioEventTracker::EventType::POINT,
-                              "Encoding: ConfirmStreamingRequest");
-      encoding_session_->ConfirmStreamingRequest();
-
       // Notify the AseManager that we are ready to encode the incoming audio streams
       auto remote_streaming_devices = encoding_session_->GetStreamingDevices();
       for (auto const& address : remote_streaming_devices) {
         ase_manager_->OnEncodingSessionReady(address);
       }
     }
+    return ::bluetooth::audio::le_audio::BluetoothAudioStatus::SUCCESS;
   }
 
   void OnEncodingAudioSessionMetadataUpdate(const sink_metadata_v7_t& /*source_metadata*/,

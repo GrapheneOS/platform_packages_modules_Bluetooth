@@ -176,7 +176,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                     let (sender, receiver) = mpsc::channel(MPSC_CHANNEL_BUFFER_SIZE);
                     let backend = self.backend.clone();
                     let state_machine_event_sender = self.state_machine_event_sender.clone();
-                    tokio::spawn(StateMachine::<Backend>::run(
+                    tokio::spawn(StateMachine::run(
                         sender.clone(),
                         receiver,
                         state_machine_event_sender,
@@ -335,9 +335,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                 let (new_streams_sender, new_streams_receiver) =
                     mpsc::channel(MPSC_CHANNEL_BUFFER_SIZE);
 
-                let mut handler = StreamHandler::<
-                    <<Backend::IsoManager as IsoManager>::BigSync as BigSync>::Bis,
-                >::new_sink(
+                let mut handler = StreamHandler::new_sink(
                     hal_client,
                     BTreeMap::new(),
                     bis_objects,
@@ -397,6 +395,7 @@ mod test {
     use std::time::Duration;
     use tokio::time;
 
+    use crate::Address;
     use crate::le_audio::broadcast_sink::traits::{
         MockBroadcastSinkBackend, MockLeAudioBroadcastSinkCallbacks,
     };
@@ -406,6 +405,7 @@ mod test {
     use crate::le_audio::periodic_advertising_sync::traits::{
         MockPeriodicAdvertisingSyncManager, PeriodicAdvertiser,
     };
+    use crate::pdl::hci::AddressType;
 
     const TEST_TIMEOUT: Duration = Duration::from_millis(100);
     const CHANNEL_CAPACITY: usize = 1;
@@ -415,8 +415,8 @@ mod test {
         PeriodicAdvertisingCreateSyncParameters {
             advertiser: PeriodicAdvertiser {
                 advertising_sid: Default::default(),
-                advertiser_addr_type: crate::pdl::hci::AddressType::PublicDeviceAddress,
-                advertiser_addr: crate::Address::default(),
+                advertiser_addr_type: AddressType::PublicDeviceAddress,
+                advertiser_addr: Address::default(),
             },
             skip: 0,
             sync_timeout: Duration::from_secs(1),

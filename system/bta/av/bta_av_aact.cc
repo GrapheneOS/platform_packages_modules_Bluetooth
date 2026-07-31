@@ -3068,13 +3068,18 @@ void bta_av_open_at_inc(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
 static void offload_vendor_callback(tBTM_VSC_CMPL* param) {
   tBTA_AV value{0};
   uint8_t sub_opcode = 0;
-  if (param->param_len) {
-    log::debug("param_len = {} status = {}", param->param_len, param->p_param_buf[0]);
+
+  if (param->param_len >= 2) {
     value.status = static_cast<tBTA_AV_STATUS>(param->p_param_buf[0]);
-  }
-  if (value.status == 0) {
     sub_opcode = param->p_param_buf[1];
-    log::debug("subopcode = {}", sub_opcode);
+    log::debug("param_len={} status={} sub_opcode={}", param->param_len, value.status,
+               sub_opcode);
+  } else {
+    log::warn("Invalid VSC param_len={}, defaulting to error status", param->param_len);
+    value.status = BTA_AV_FAIL;
+  }
+
+  if (value.status == BTA_AV_SUCCESS) {
     switch (sub_opcode) {
       case VS_HCI_A2DP_OFFLOAD_STOP:
       case VS_HCI_A2DP_OFFLOAD_STOP_V2:
@@ -3095,10 +3100,20 @@ static void offload_vendor_callback(tBTM_VSC_CMPL* param) {
         break;
     }
   } else {
-    log::debug("Offload failed for subopcode= {}", sub_opcode);
-    if (param->opcode != VS_HCI_A2DP_OFFLOAD_STOP && param->opcode != VS_HCI_A2DP_OFFLOAD_STOP_V2) {
-      bta_av_cb.offload_start_pending_hndl = BTA_AV_INVALID_HANDLE;
-      (*bta_av_cb.p_cback)(tBTA_AV_EVT::OFFLOAD_START_RSP, &value);
+    log::error("Offload failed for subopcode= {}, offload_start_pending_hndl={}", sub_opcode,
+               bta_av_cb.offload_start_pending_hndl);
+    if (com_android_bluetooth_flags_a2dp_ack_start_failure_during_suspend()) {
+      if (sub_opcode == VS_HCI_A2DP_OFFLOAD_START || sub_opcode == VS_HCI_A2DP_OFFLOAD_START_V2 ||
+          (sub_opcode == 0 && bta_av_cb.offload_start_pending_hndl != BTA_AV_INVALID_HANDLE)) {
+        bta_av_cb.offload_start_pending_hndl = BTA_AV_INVALID_HANDLE;
+        (*bta_av_cb.p_cback)(tBTA_AV_EVT::OFFLOAD_START_RSP, &value);
+      }
+    } else {
+      if (param->opcode != VS_HCI_A2DP_OFFLOAD_STOP &&
+          param->opcode != VS_HCI_A2DP_OFFLOAD_STOP_V2) {
+        bta_av_cb.offload_start_pending_hndl = BTA_AV_INVALID_HANDLE;
+        (*bta_av_cb.p_cback)(tBTA_AV_EVT::OFFLOAD_START_RSP, &value);
+      }
     }
   }
 }

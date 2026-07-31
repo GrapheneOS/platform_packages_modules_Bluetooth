@@ -673,11 +673,11 @@ public:
       }
 
       log::debug("broadcast_config sampling_rate: {}, {}", broadcast_config.sampling_rate,
-                broadcast_config.stream_map.size() == 1 ? "MONO" : "STEREO");
+                 broadcast_config.stream_map.size() == 1 ? "MONO" : "STEREO");
     }
   }
 
-  const broadcast_offload_config* GetBroadcastOffloadConfig(uint8_t preferred_quality) {
+  const broadcast_offload_config* GetBroadcastSourceOffloadConfig(uint8_t preferred_quality) {
     if (supported_broadcast_config.empty()) {
       log::error("There is no valid broadcast offload config");
       return nullptr;
@@ -690,18 +690,18 @@ public:
      * If the preferred_quality is STANDARD, the configs ranking is
      * 24_2(sink mandatory) > 16_2(source & sink mandatory)
      */
-    broadcast_target_config = -1;
+    broadcast_source_target_config = -1;
     for (int i = 0; i < (int)supported_broadcast_config.size(); i++) {
       if (preferred_quality == bluetooth::le_audio::QUALITY_STANDARD) {
         if (supported_broadcast_config[i].sampling_rate == 24000u &&
             supported_broadcast_config[i].octets_per_frame == 60) {  // 24_2
-          broadcast_target_config = i;
+          broadcast_source_target_config = i;
           break;
         }
 
         if (supported_broadcast_config[i].sampling_rate == 16000u &&
             supported_broadcast_config[i].octets_per_frame == 40) {  // 16_2
-          broadcast_target_config = i;
+          broadcast_source_target_config = i;
         }
 
         continue;
@@ -710,7 +710,7 @@ public:
       // perferred_quality = bluetooth::le_audio::QUALITY_HIGH
       if (supported_broadcast_config[i].sampling_rate == 48000u &&
           supported_broadcast_config[i].octets_per_frame == 120) {  // 48_4
-        broadcast_target_config = i;
+        broadcast_source_target_config = i;
         break;
       }
 
@@ -720,15 +720,15 @@ public:
            supported_broadcast_config[i].octets_per_frame == 60) ||  // 24_2
           (supported_broadcast_config[i].sampling_rate == 16000u &&
            supported_broadcast_config[i].octets_per_frame == 40)) {  // 16_2
-        if (broadcast_target_config == -1 ||
+        if (broadcast_source_target_config == -1 ||
             (supported_broadcast_config[i].sampling_rate >
-             supported_broadcast_config[broadcast_target_config].sampling_rate)) {
-          broadcast_target_config = i;
+             supported_broadcast_config[broadcast_source_target_config].sampling_rate)) {
+          broadcast_source_target_config = i;
         }
       }
     }
 
-    if (broadcast_target_config == -1) {
+    if (broadcast_source_target_config == -1) {
       log::error("There is no valid broadcast offload config with preferred_quality");
       return nullptr;
     }
@@ -737,26 +737,26 @@ public:
             "stream_map.size(): {}, sampling_rate: {}, frame_duration(us): {}, "
             "octets_per_frame: {}, blocks_per_sdu {}, retransmission_number: {}, "
             "max_transport_latency: {}",
-            supported_broadcast_config[broadcast_target_config].stream_map.size(),
-            supported_broadcast_config[broadcast_target_config].sampling_rate,
-            supported_broadcast_config[broadcast_target_config].frame_duration,
-            supported_broadcast_config[broadcast_target_config].octets_per_frame,
-            (int)supported_broadcast_config[broadcast_target_config].blocks_per_sdu,
-            (int)supported_broadcast_config[broadcast_target_config].retransmission_number,
-            supported_broadcast_config[broadcast_target_config].max_transport_latency);
+            supported_broadcast_config[broadcast_source_target_config].stream_map.size(),
+            supported_broadcast_config[broadcast_source_target_config].sampling_rate,
+            supported_broadcast_config[broadcast_source_target_config].frame_duration,
+            supported_broadcast_config[broadcast_source_target_config].octets_per_frame,
+            (int)supported_broadcast_config[broadcast_source_target_config].blocks_per_sdu,
+            (int)supported_broadcast_config[broadcast_source_target_config].retransmission_number,
+            supported_broadcast_config[broadcast_source_target_config].max_transport_latency);
 
-    return &supported_broadcast_config[broadcast_target_config];
+    return &supported_broadcast_config[broadcast_source_target_config];
   }
 
-  void UpdateBroadcastOffloadConfig(const broadcaster::BroadcastConfiguration& config) {
+  void UpdateBroadcastSourceOffloadConfig(const broadcaster::BroadcastConfiguration& config) {
     if (config.subgroups.empty()) {
-      broadcast_target_config = -1;
+      broadcast_source_target_config = -1;
       return;
     }
 
     // Use the first configuration slot
-    broadcast_target_config = 0;
-    auto& offload_cfg = supported_broadcast_config[broadcast_target_config];
+    broadcast_source_target_config = 0;
+    auto& offload_cfg = supported_broadcast_config[broadcast_source_target_config];
 
     // Note: Currently only a single subgroup offloading is supported
     auto const& subgroup = config.subgroups.at(0);
@@ -772,16 +772,16 @@ public:
             "stream_map.size(): {}, sampling_rate: {}, frame_duration(us): {}, "
             "octets_per_frame: {}, blocks_per_sdu {}, retransmission_number: {}, "
             "max_transport_latency: {}",
-            supported_broadcast_config[broadcast_target_config].stream_map.size(),
-            supported_broadcast_config[broadcast_target_config].sampling_rate,
-            supported_broadcast_config[broadcast_target_config].frame_duration,
-            supported_broadcast_config[broadcast_target_config].octets_per_frame,
-            (int)supported_broadcast_config[broadcast_target_config].blocks_per_sdu,
-            (int)supported_broadcast_config[broadcast_target_config].retransmission_number,
-            supported_broadcast_config[broadcast_target_config].max_transport_latency);
+            supported_broadcast_config[broadcast_source_target_config].stream_map.size(),
+            supported_broadcast_config[broadcast_source_target_config].sampling_rate,
+            supported_broadcast_config[broadcast_source_target_config].frame_duration,
+            supported_broadcast_config[broadcast_source_target_config].octets_per_frame,
+            (int)supported_broadcast_config[broadcast_source_target_config].blocks_per_sdu,
+            (int)supported_broadcast_config[broadcast_source_target_config].retransmission_number,
+            supported_broadcast_config[broadcast_source_target_config].max_transport_latency);
   }
 
-  std::unique_ptr<broadcaster::BroadcastConfiguration> GetBroadcastConfig(
+  std::unique_ptr<broadcaster::BroadcastConfiguration> GetBroadcastSourceConfig(
           const CodecManager::BroadcastConfigurationRequirements& requirements) {
     if (GetCodecLocation() != types::CodecLocation::ADSP) {
       // Get the software supported broadcast configuration
@@ -807,14 +807,14 @@ public:
       auto hal_config = broadcast_local_source_hal_client->GetBroadcastConfig(
               requirements.subgroup_quality, requirements.sink_pacs);
       if (hal_config.has_value()) {
-        UpdateBroadcastOffloadConfig(hal_config.value());
+        UpdateBroadcastSourceOffloadConfig(hal_config.value());
         return std::make_unique<broadcaster::BroadcastConfiguration>(hal_config.value());
       }
 
       log::debug("No configuration received from AIDL, fall back to static configuration.");
     }
 
-    auto offload_config = GetBroadcastOffloadConfig(BIG_audio_quality);
+    auto offload_config = GetBroadcastSourceOffloadConfig(BIG_audio_quality);
     if (offload_config == nullptr) {
       log::error("No Offload configuration supported for quality index: {}.", BIG_audio_quality);
       return nullptr;
@@ -891,13 +891,13 @@ public:
       return;
     }
 
-    if (broadcast_target_config == -1 ||
-        broadcast_target_config >= (int)supported_broadcast_config.size()) {
+    if (broadcast_source_target_config == -1 ||
+        broadcast_source_target_config >= (int)supported_broadcast_config.size()) {
       log::error("There is no valid broadcast offload config");
       return;
     }
 
-    auto broadcast_config = supported_broadcast_config[broadcast_target_config];
+    auto broadcast_config = supported_broadcast_config[broadcast_source_target_config];
     log::assert_that(conn_handle.size() == broadcast_config.stream_map.size(),
                      "assert failed: conn_handle.size() == broadcast_config.stream_map.size()");
 
@@ -1460,7 +1460,7 @@ private:
 
   std::vector<btle_audio_codec_config_t> codec_input_capa = {};
   std::vector<btle_audio_codec_config_t> codec_output_capa = {};
-  int broadcast_target_config = -1;
+  int broadcast_source_target_config = -1;
 
   LeAudioSourceAudioHalClient* unicast_local_source_hal_client = nullptr;
   LeAudioSinkAudioHalClient* unicast_local_sink_hal_client = nullptr;
@@ -1684,10 +1684,10 @@ bool CodecManager::CheckCodecConfigIsDualBiDirSwb(
   return false;
 }
 
-std::unique_ptr<broadcaster::BroadcastConfiguration> CodecManager::GetBroadcastConfig(
+std::unique_ptr<broadcaster::BroadcastConfiguration> CodecManager::GetBroadcastSourceConfig(
         const CodecManager::BroadcastConfigurationRequirements& requirements) const {
   if (pimpl_->IsRunning()) {
-    return pimpl_->codec_manager_impl_->GetBroadcastConfig(requirements);
+    return pimpl_->codec_manager_impl_->GetBroadcastSourceConfig(requirements);
   }
 
   return nullptr;

@@ -578,13 +578,7 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, tGATTC_OPTYPE op, tGATT_STATUS s
   if (status == GATT_DATABASE_OUT_OF_SYNC) {
     // Mark all clients as in BTA_GATTC_DISCOVER_ST state to not send any new requests. Service
     // discovery will be scheduled when "service changed" indication is received.
-    for (auto& loop_clcb : bta_gattc_cb.clcb_set) {
-      if (!loop_clcb->in_use || loop_clcb->p_srcb != p_clcb->p_srcb) {
-        continue;
-      }
-
-      loop_clcb->state = BTA_GATTC_DISCOVER_ST;
-    }
+    p_clcb->p_srcb->state = BTA_GATTC_DISCOVER_ST;
 
     if (stack_config_get_interface()->get_pts_gatt_use_db_out_of_sync_instead_of_service_changed()) {
       // TODO: As per BT spec 6.3 Vol 3, Part G 2.5.2.1 we should wait until there is no outstanding
@@ -617,7 +611,6 @@ void bta_gattc_search(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
             "callback yet",
             p_clcb->bta_conn_id, p_clcb->p_srcb->server_bda);
     bta_gattc_enqueue(p_clcb, std::move(data));
-    bta_gattc_set_state(p_clcb, BTA_GATTC_DISCOVER_ST);
     return;
   }
 
@@ -797,7 +790,6 @@ static void bta_gattc_process_indicate(tCONN_ID conn_id, tGATTC_OPTYPE op,
 
       p_clcb->bta_conn_id = conn_id;
       p_clcb->transport = transport;
-      p_clcb->state = BTA_GATTC_CONN_ST;
       bta_gattc_conn(p_clcb);
     }
 

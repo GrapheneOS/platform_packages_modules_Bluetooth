@@ -432,9 +432,7 @@ TEST_F(BtaAgScoTest, codec_negotiate__aptx_disabled) {
   bta_ag_deregister(p_scb, tBTA_AG_DATA::kEmpty);
 }
 
-TEST_F_WITH_FLAGS(BtaAgScoTest, ag_sco_shutdown,
-                  REQUIRES_FLAGS_ENABLED(ACONFIG_FLAG(TEST_BT,
-                                                        sco_state_machine_cleanup))) {
+TEST_F(BtaAgScoTest, ag_sco_shutdown) {
   tBTA_AG_SCB* p_scb = &bta_ag_cb.scb[0];
   bta_ag_cb.sco.state = BTA_AG_SCO_OPENING_ST;
   bta_ag_cb.sco.p_curr_scb = p_scb;
