@@ -375,56 +375,19 @@ tBTA_GATTC_SERV* bta_gattc_srcb_alloc(const RawAddress& bda) {
   return p_srcb;
 }
 
-void bta_gattc_send_mtu_response(tBTA_GATTC_CLCB* p_clcb, uint16_t current_mtu) {
-  p_clcb->status = GATT_SUCCESS;
-  if (p_clcb->p_rcb && p_clcb->p_rcb->cback.p_cfg_mtu_cb) {
-    p_clcb->p_rcb->cback.p_cfg_mtu_cb(p_clcb->bta_conn_id, GATT_SUCCESS, current_mtu);
-  }
-}
-
 void bta_gattc_continue(tBTA_GATTC_CLCB* p_clcb) {
   if (p_clcb->p_q_cmd.has_value()) {
     log::info("Already scheduled another request for conn_id = 0x{:04x}", p_clcb->bta_conn_id);
     return;
   }
 
-  while (!p_clcb->p_q_cmd_queue.empty()) {
-    const tBTA_GATTC_DATA& peek_q_cmd = p_clcb->p_q_cmd_queue.front();
-    if (peek_q_cmd.event != BTA_GATTC_API_CFG_MTU_EVT) {
-      tBTA_GATTC_DATA q_cmd = std::move(p_clcb->p_q_cmd_queue.front());
-      p_clcb->p_q_cmd_queue.pop_front();
-      bta_gattc_sm_execute(p_clcb, std::move(q_cmd));
-      return;
-    }
-
-    /* The q_cmd is the MTU Request event. */
-    uint16_t current_mtu = 0;
-    auto result =
-            GATTC_TryMtuRequest(p_clcb->bda, p_clcb->transport, p_clcb->bta_conn_id, &current_mtu);
-    switch (result) {
-      case MTU_EXCHANGE_DEVICE_DISCONNECTED:
-        bta_gattc_op_cmpl(p_clcb, GATTC_OPTYPE_CONFIG, GATT_NO_RESOURCES, nullptr);
-        p_clcb->p_q_cmd_queue.pop_front();
-        break;
-      case MTU_EXCHANGE_NOT_ALLOWED:
-        bta_gattc_op_cmpl(p_clcb, GATTC_OPTYPE_CONFIG, GATT_ERR_UNLIKELY, nullptr);
-        p_clcb->p_q_cmd_queue.pop_front();
-        break;
-      case MTU_EXCHANGE_ALREADY_DONE:
-        bta_gattc_send_mtu_response(p_clcb, current_mtu);
-        p_clcb->p_q_cmd_queue.pop_front();
-        break;
-      case MTU_EXCHANGE_IN_PROGRESS:
-        log::warn("Waiting p_clcb {}", std::format_ptr(p_clcb));
-        return;
-      case MTU_EXCHANGE_NOT_DONE_YET: {
-        tBTA_GATTC_DATA q_cmd = std::move(p_clcb->p_q_cmd_queue.front());
-        p_clcb->p_q_cmd_queue.pop_front();
-        bta_gattc_sm_execute(p_clcb, std::move(q_cmd));
-        return;
-      }
-    }
+  if (p_clcb->p_q_cmd_queue.empty()) {
+    return;
   }
+
+  tBTA_GATTC_DATA q_cmd = std::move(p_clcb->p_q_cmd_queue.front());
+  p_clcb->p_q_cmd_queue.pop_front();
+  bta_gattc_sm_execute(p_clcb, std::move(q_cmd));
 }
 
 /*******************************************************************************
