@@ -49,6 +49,11 @@ void bta_gattc_sm_execute(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   log::verbose("State {}, Event {:#x}[{}], Addr {}", bta_clcb_state_text(state), event,
                bta_gattc_evt_code_text(event), p_clcb->bda);
 
+  if (event == BTA_GATTC_API_CFG_MTU_EVT) {
+    bta_gattc_cfg_mtu(p_clcb, std::move(data));
+    return;
+  }
+
   /* if service discovery is in progress, queue commands, don't send them */
   if (state == BTA_GATTC_DISCOVER_ST) {
     bta_gattc_q_cmd(p_clcb, std::move(data));
@@ -64,9 +69,6 @@ void bta_gattc_sm_execute(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
       break;
     case BTA_GATTC_API_EXEC_EVT:
       bta_gattc_execute(p_clcb, std::move(data));
-      break;
-    case BTA_GATTC_API_CFG_MTU_EVT:
-      bta_gattc_cfg_mtu(p_clcb, std::move(data));
       break;
     case BTA_GATTC_API_SEARCH_EVT:
       bta_gattc_search(p_clcb, std::move(data));
