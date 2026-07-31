@@ -280,7 +280,7 @@
     <!-- Toast message shown when the active audio stream is silenced due to poor RSSI [CHAR LIMIT=80] -->
     <string name="auracast_poor_quality_toast">Audio stream disconnected due to low signal strength</string>
     <!-- Toast message shown when poor RSSI is detected under Phase 2 without disconnecting the stream [CHAR LIMIT=80] -->
-    <string name="auracast_poor_quality_warning_toast">Audio stream might be unstable due to low signal strength</string>
+    <string name="auracast_poor_quality_warning_toast">Audio stream may be unstable due to low signal strength</string>
     <!-- Fallback name for an Auracast stream when the actual name is unknown [CHAR LIMIT=30] -->
     <string name="auracast_default_stream_name">Nearby</string>
     <!-- Fallback name for an Auracast stream name when it is null [CHAR LIMIT=30] -->
