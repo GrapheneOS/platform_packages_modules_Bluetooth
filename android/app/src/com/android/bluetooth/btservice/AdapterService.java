@@ -143,6 +143,7 @@ import com.android.bluetooth.btservice.RemoteDevices.DeviceProperties.TakSession
 import com.android.bluetooth.btservice.bluetoothkeystore.BluetoothKeystoreNativeInterface;
 import com.android.bluetooth.btservice.bluetoothkeystore.BluetoothKeystoreService;
 import com.android.bluetooth.call_audio.sink.CallAudioServer;
+import com.android.bluetooth.ccp.CcpClientService;
 import com.android.bluetooth.csip.CsipSetCoordinatorService;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.gatt.AdvertiseManagerNativeInterface;
@@ -938,6 +939,10 @@ public class AdapterService extends Service {
         return getStartedProfile(BluetoothProfile.LE_CALL_CONTROL, TbsService.class);
     }
 
+    public Optional<CcpClientService> getCcpClientService() {
+        return getStartedProfile(BluetoothProfile.CCP_CLIENT, CcpClientService.class);
+    }
+
     public Optional<BluetoothMapService> getMapService() {
         return getStartedProfile(BluetoothProfile.MAP, BluetoothMapService.class)
                 .filter(ProfileService::isAvailable);
@@ -1400,6 +1405,7 @@ public class AdapterService extends Service {
                     new BluetoothPbapService(this, getSystemService(NotificationManager.class));
             case BluetoothProfile.SAP -> new SapService(this);
             case BluetoothProfile.VAP_SERVER -> new VapServerService(this);
+            case BluetoothProfile.CCP_CLIENT -> new CcpClientService(this);
             case BluetoothProfile.VOLUME_CONTROL -> new VolumeControlService(this);
             case BluetoothProfile.LE_AUDIO_PERIPHERAL -> new LeAudioPeripheralService(this);
             case BluetoothProfile.TMAP_SERVER -> new LeAudioTmapService(this);
@@ -2010,6 +2016,7 @@ public class AdapterService extends Service {
         connectEnabledProfile(BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT, device);
         connectEnabledProfile(BluetoothProfile.BATTERY, device);
         connectEnabledProfile(BluetoothProfile.MCP_CLIENT, device);
+        connectEnabledProfile(BluetoothProfile.CCP_CLIENT, device);
         return BluetoothStatusCodes.SUCCESS;
     }
 
@@ -3869,6 +3876,9 @@ public class AdapterService extends Service {
         if (connectIfProfileSupported(BluetoothProfile.MCP_CLIENT, device)) {
             numProfilesConnected++;
         }
+        if (connectIfProfileSupported(BluetoothProfile.CCP_CLIENT, device)) {
+            numProfilesConnected++;
+        }
 
         Log.i(TAG, "connectAllSupportedProfiles: # of Profiles Connected: " + numProfilesConnected);
     }
@@ -3925,6 +3935,7 @@ public class AdapterService extends Service {
         disconnectEnabledProfile(BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT, device);
         disconnectEnabledProfile(BluetoothProfile.BATTERY, device);
         disconnectEnabledProfile(BluetoothProfile.MCP_CLIENT, device);
+        disconnectEnabledProfile(BluetoothProfile.CCP_CLIENT, device);
         return BluetoothStatusCodes.SUCCESS;
     }
 
@@ -4601,6 +4612,7 @@ public class AdapterService extends Service {
         handleBondStateChange(
                 BluetoothProfile.CSIP_SET_COORDINATOR, device, fromState, toState, transport);
         handleBondStateChange(BluetoothProfile.MCP_CLIENT, device, fromState, toState, transport);
+        handleBondStateChange(BluetoothProfile.CCP_CLIENT, device, fromState, toState, transport);
 
         mStorage.onBondStateChanged(device, fromState, toState);
 

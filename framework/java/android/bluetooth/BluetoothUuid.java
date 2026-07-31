@@ -226,6 +226,16 @@ public final class BluetoothUuid {
     public static final ParcelUuid VAP =
             ParcelUuid.fromString("0000185F-0000-1000-8000-00805F9B34FB");
 
+    /** UUID corresponding to the Telephony Bearer Service (TBS). */
+    @Hide @NonNull
+    public static final ParcelUuid TELEPHONY_BEARER_SERVICE =
+            ParcelUuid.fromString("0000184B-0000-1000-8000-00805F9B34FB");
+
+    /** UUID corresponding to the Generic Telephony Bearer Service (GTBS). */
+    @Hide @NonNull
+    public static final ParcelUuid GENERIC_TELEPHONY_BEARER_SERVICE =
+            ParcelUuid.fromString("0000184C-0000-1000-8000-00805F9B34FB");
+
     @Hide @NonNull @SystemApi
     public static final ParcelUuid BASE_UUID =
             ParcelUuid.fromString("00000000-0000-1000-8000-00805F9B34FB");

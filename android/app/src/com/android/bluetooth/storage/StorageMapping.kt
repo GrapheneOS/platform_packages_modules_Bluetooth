@@ -238,6 +238,8 @@ private val policyAccessorMap =
             ProfilePolicyAccessor({ it.vcp }, { b, status -> b.setVcp(status) }),
         BluetoothProfile.MCP_CLIENT to
             ProfilePolicyAccessor({ it.mcpClient }, { b, status -> b.setMcpClient(status) }),
+        BluetoothProfile.CCP_CLIENT to
+            ProfilePolicyAccessor({ it.ccpClient }, { b, status -> b.setCcpClient(status) }),
     )
 
 /** Return accessor to the proto field for ProfileConnectionPolicies. */

@@ -46,6 +46,7 @@ import android.util.Log;
 
 import com.android.bluetooth.R;
 import com.android.bluetooth.Util;
+import com.android.bluetooth.ccp.CcpClientService;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.hid.HidHostService;
 import com.android.bluetooth.metrics.MetricsLogger;
@@ -262,6 +263,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         final var pan = mAdapterService.getPanService();
         final var volumeControl = mAdapterService.getVolumeControlService();
         final var mcpClient = mAdapterService.getMcpClientService();
+        final var ccpClient = mAdapterService.getCcpClientService();
 
         final boolean isBypassLeAudioAllowlist =
                 SystemProperties.getBoolean(BYPASS_LE_AUDIO_ALLOWLIST_PROPERTY, false);
@@ -498,6 +500,19 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
             } else {
                 mAdapterService.setProfileConnectionPolicy(
                         device, BluetoothProfile.MCP_CLIENT, CONNECTION_POLICY_ALLOWED);
+            }
+        }
+
+        if (ccpClient.isPresent()
+                && CcpClientService.isEnabled()
+                && Util.arrayContains(uuids, BluetoothUuid.GENERIC_TELEPHONY_BEARER_SERVICE)
+                && (ccpClient.get().getConnectionPolicy(device) == CONNECTION_POLICY_UNKNOWN)) {
+            Log.d(TAG, log + "Setting CCP_CLIENT priority");
+            if (mAutoConnectProfilesSupported) {
+                ccpClient.get().setConnectionPolicy(device, CONNECTION_POLICY_ALLOWED);
+            } else {
+                mAdapterService.setProfileConnectionPolicy(
+                        device, BluetoothProfile.CCP_CLIENT, CONNECTION_POLICY_ALLOWED);
             }
         }
     }

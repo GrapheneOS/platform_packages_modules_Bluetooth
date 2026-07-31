@@ -125,6 +125,7 @@ message ProfileConnectionPolicies {
   Policy sap = 18;
   Policy vcp = 19;
   Policy mcp_client = 20;
+  Policy ccp_client = 21;
 }
 
 message AccessPermission {

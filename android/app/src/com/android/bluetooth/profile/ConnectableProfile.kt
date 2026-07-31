@@ -22,6 +22,7 @@ import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothProfile.A2DP
 import android.bluetooth.BluetoothProfile.A2DP_SINK
 import android.bluetooth.BluetoothProfile.BATTERY
+import android.bluetooth.BluetoothProfile.CCP_CLIENT
 import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED
 import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN
 import android.bluetooth.BluetoothProfile.CSIP_SET_COORDINATOR
@@ -205,6 +206,8 @@ constructor(
                     localDeviceUuids.arrayContains(BluetoothUuid.MNS) &&
                         remoteDeviceUuids.arrayContains(BluetoothUuid.MAS)
                 MCP_CLIENT -> remoteDeviceUuids.arrayContains(BluetoothUuid.GENERIC_MEDIA_CONTROL)
+                CCP_CLIENT ->
+                    remoteDeviceUuids.arrayContains(BluetoothUuid.GENERIC_TELEPHONY_BEARER_SERVICE)
                 PAN -> remoteDeviceUuids.arrayContains(BluetoothUuid.NAP)
                 PBAP_CLIENT ->
                     localDeviceUuids.arrayContains(BluetoothUuid.PBAP_PCE) &&

@@ -209,6 +209,9 @@ public interface BluetoothProfile {
     @SystemApi
     int LE_AUDIO_BROADCAST_SINK = 37;
 
+    /** Call Control Profile (CCP) Client */
+    @Hide int CCP_CLIENT = 38;
+
     /**
      * Gets the maximum profile ID.
      *
@@ -219,6 +222,10 @@ public interface BluetoothProfile {
     @Hide
     static int getMaxProfileId() {
         /* Return value dependent on feature flags */
+        if (Flags.leaudioCcpIntegration()) {
+            return CCP_CLIENT;
+        }
+
         if (Flags.leaudioBroadcastSinkFeature()) {
             return LE_AUDIO_BROADCAST_SINK;
         }
@@ -442,6 +449,7 @@ public interface BluetoothProfile {
             case TMAP_SERVER -> "TMAP_SERVER";
             case MCP_CLIENT -> "MCP_CLIENT";
             case VCP_RENDERER -> "VCP_RENDERER";
+            case CCP_CLIENT -> "CCP_CLIENT";
             default -> "UNKNOWN_PROFILE (" + profile + ")";
         };
     }
