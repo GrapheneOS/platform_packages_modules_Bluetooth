@@ -248,14 +248,14 @@ void bta_gattc_cfg_mtu(tBTA_GATTC_CLCB* p_clcb, uint16_t mtu) {
         p_clcb->p_rcb->cback.p_cfg_mtu_cb(p_clcb->bta_conn_id, GATT_NO_RESOURCES,
                                           p_clcb->p_srcb->mtu);
       }
-      return;
+      break;
     case MTU_EXCHANGE_NOT_ALLOWED:
       log::info("Not allowed for BR/EDR devices {}", p_clcb->bda);
       if (p_clcb->p_rcb && p_clcb->p_rcb->cback.p_cfg_mtu_cb) {
         p_clcb->p_rcb->cback.p_cfg_mtu_cb(p_clcb->bta_conn_id, GATT_ERR_UNLIKELY,
                                           p_clcb->p_srcb->mtu);
       }
-      return;
+      break;
     case MTU_EXCHANGE_ALREADY_DONE:
       /* Check if MTU is not already set, if so, just report it back to the user
        * and continue with other requests.
@@ -264,23 +264,22 @@ void bta_gattc_cfg_mtu(tBTA_GATTC_CLCB* p_clcb, uint16_t mtu) {
       if (p_clcb->p_rcb && p_clcb->p_rcb->cback.p_cfg_mtu_cb) {
         p_clcb->p_rcb->cback.p_cfg_mtu_cb(p_clcb->bta_conn_id, GATT_SUCCESS, current_mtu);
       }
-      return;
+      break;
     case MTU_EXCHANGE_IN_PROGRESS:
       // Some other client already requested MTU exchange. When we get response, we will send it to
       // all clients interested in this device
       log::info("Already waiting for response: {}", p_clcb->p_rcb->app_id);
-      return;
+      break;
 
     case MTU_EXCHANGE_NOT_DONE_YET:
       /* OK to proceed */
+      tGATT_STATUS status = GATTC_ConfigureMTU(p_clcb->bta_conn_id, mtu);
+      if (status != GATT_SUCCESS && status != GATT_CMD_STARTED) {
+        if (p_clcb->p_rcb && p_clcb->p_rcb->cback.p_cfg_mtu_cb) {
+          p_clcb->p_rcb->cback.p_cfg_mtu_cb(p_clcb->bta_conn_id, status, p_clcb->p_srcb->mtu);
+        }
+      }
       break;
-  }
-
-  tGATT_STATUS status = GATTC_ConfigureMTU(p_clcb->bta_conn_id, mtu);
-  if (status != GATT_SUCCESS && status != GATT_CMD_STARTED) {
-    if (p_clcb->p_rcb && p_clcb->p_rcb->cback.p_cfg_mtu_cb) {
-      p_clcb->p_rcb->cback.p_cfg_mtu_cb(p_clcb->bta_conn_id, status, p_clcb->p_srcb->mtu);
-    }
   }
 }
 
