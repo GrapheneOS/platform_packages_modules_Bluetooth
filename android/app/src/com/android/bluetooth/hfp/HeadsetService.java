@@ -2509,7 +2509,11 @@ public class HeadsetService extends ConnectableProfile {
             return false;
         }
         if (!mSystemInterface.isScoManagedByAudioEnabled()) {
-            return false;
+            /* When isScoManagedByAudioEnabled() is disabled, HeadsetService is not handling
+             * AudioManager add/remove events. However, we should return true here, because
+             * the change was successful.
+             */
+            return true;
         }
         synchronized (mStateMachines) {
             /* Don't expose already exposed active device */
