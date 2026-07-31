@@ -42,7 +42,16 @@ private:
   void injectScoData(std::vector<uint8_t> data);
   void injectIsoData(std::vector<uint8_t> data);
 
-  HciHalCallbacks* callbacks_;
+  class NullCallbacks : public HciHalCallbacks {
+  public:
+    void hciEventReceived(HciPacket) override {}
+    void aclDataReceived(HciPacket) override {}
+    void scoDataReceived(HciPacket) override {}
+    void isoDataReceived(HciPacket) override {}
+  };
+
+  NullCallbacks null_callbacks_;
+  HciHalCallbacks* callbacks_ = &null_callbacks_;
   hci::OpCode waiting_opcode_{};
   bool waiting_for_complete_{};
   bool waiting_for_status_{};
