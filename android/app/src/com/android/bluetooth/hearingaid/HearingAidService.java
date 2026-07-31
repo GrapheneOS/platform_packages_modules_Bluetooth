@@ -549,7 +549,7 @@ public class HearingAidService extends ConnectableProfile {
                 TAG,
                 ("Device available: device=" + device)
                         + (" capabilities=" + capabilities)
-                        + (" hiSyncId=" + hiSyncId));
+                        + (" hiSyncId=" + Long.toHexString(hiSyncId)));
         mDeviceCapabilitiesMap.put(device, capabilities);
         mDeviceHiSyncIdMap.put(device, hiSyncId);
     }
