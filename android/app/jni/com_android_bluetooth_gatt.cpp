@@ -1601,6 +1601,7 @@ static void startAdvertisingSetNative(JNIEnv* env, jobject /* object */, jobject
 }
 
 static void stopAdvertisingSetNative(JNIEnv* /* env */, jobject /* object */, jint advertiser_id) {
+  std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   if (!sGattIf) {
     return;
   }
