@@ -119,8 +119,7 @@ bool is_common_criteria_mode(void);
  ******************************************************************************/
 int get_common_criteria_config_compare_result(void);
 
-
-bt_property_t* property_deep_copy(const bt_property_t* prop);
+bt_property_t* property_deep_copy(const bt_property_t& prop);
 
 /*******************************************************************************
  *

@@ -49,6 +49,7 @@
 #include "include/hardware/bluetooth_headset_interface.h"
 #include "include/hardware/bt_av.h"
 #include "osi/fake/fake_osi.h"
+#include "osi/include/allocator.h"
 #include "osi/mock/mock_osi_thread.h"
 #include "packet/base_packet_builder.h"
 #include "packet/bit_inserter.h"
@@ -1002,4 +1003,64 @@ TEST_F(BtifCoreSocketTest, CreateManyRfcommServerSockets) {
                       app_uuid, data_path, "TestSocket", hub_id, endpoint_id, max_rx_packet_size));
     ASSERT_EQ(0, close(socket_number));
   }
+}
+
+TEST(property_deep_copy_validation, test_zero_length) {
+  uint8_t val = 0;
+  bt_property_t prop = {
+          BT_PROPERTY_BDNAME,
+          static_cast<decltype(bt_property_t::len)>(0),
+          &val,
+  };
+  bt_property_t* copy = property_deep_copy(prop);
+  ASSERT_NE(copy, nullptr);
+  EXPECT_EQ(copy->type, prop.type);
+  EXPECT_EQ(copy->len, static_cast<decltype(copy->len)>(0));
+  EXPECT_EQ(copy->val, nullptr);
+  osi_free(copy);
+}
+
+TEST(property_deep_copy_validation, test_valid_copy) {
+  uint8_t val[] = {1, 2, 3, 4, 5};
+  bt_property_t prop = {
+          BT_PROPERTY_BDNAME,
+          static_cast<decltype(bt_property_t::len)>(sizeof(val)),
+          val,
+  };
+  bt_property_t* copy = property_deep_copy(prop);
+  ASSERT_NE(copy, nullptr);
+  EXPECT_EQ(copy->type, prop.type);
+  EXPECT_EQ(copy->len, prop.len);
+  EXPECT_NE(copy->val, prop.val);
+  EXPECT_EQ(memcmp(copy->val, prop.val, prop.len), 0);
+  osi_free(copy);
+}
+
+TEST(property_deep_copy_validation_DeathTest, test_null_value) {
+  bt_property_t prop = {
+          BT_PROPERTY_BDNAME,
+          static_cast<decltype(bt_property_t::len)>(10),
+          nullptr,
+  };
+  EXPECT_DEATH(property_deep_copy(prop), "Invalid property");
+}
+
+TEST(property_deep_copy_validation_DeathTest, test_negative_length) {
+  uint8_t val = 0;
+  bt_property_t prop = {
+          BT_PROPERTY_BDNAME,
+          static_cast<decltype(bt_property_t::len)>(-1),
+          &val,
+  };
+  EXPECT_DEATH(property_deep_copy(prop), "Invalid property");
+}
+
+TEST(property_deep_copy_validation_DeathTest, test_exceed_max_length) {
+  uint8_t val = 0;
+  bt_property_t prop = {
+          BT_PROPERTY_BDNAME,
+          static_cast<decltype(bt_property_t::len)>(65536),
+          &val,
+  };
+  EXPECT_DEATH(property_deep_copy(prop), "Invalid property");
 }

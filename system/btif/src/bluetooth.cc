@@ -208,7 +208,6 @@ struct ConfigInterfaceImpl : bluetooth::core::ConfigInterface {
 
     return a2dp_offload_enabled;
   }
-
 };
 
 // TODO(aryarahul): remove unnecessary indirection through hfp_msbc_*.cc
@@ -552,7 +551,7 @@ static int set_adapter_property(const bt_property_t* property) {
             btif_set_adapter_property(property);
             osi_free(property);
           },
-          property_deep_copy(property)));
+          property_deep_copy(*property)));
   return BT_STATUS_SUCCESS;
 }
 
@@ -584,7 +583,7 @@ static int set_remote_device_property(RawAddress remote_addr, const bt_property_
             btif_set_remote_device_property(remote_addr, property);
             osi_free(property);
           },
-          remote_addr, property_deep_copy(property)));
+          remote_addr, property_deep_copy(*property)));
   return BT_STATUS_SUCCESS;
 }
 

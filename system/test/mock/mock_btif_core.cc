@@ -30,7 +30,7 @@
 #include "include/hardware/bluetooth.h"
 #include "test/common/mock_functions.h"
 
-bt_property_t* property_deep_copy(const bt_property_t* /* prop */) {
+bt_property_t* property_deep_copy(const bt_property_t& /* prop */) {
   inc_func_call_count(__func__);
   return nullptr;
 }

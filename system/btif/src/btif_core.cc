@@ -40,6 +40,7 @@
 #include <com_android_bluetooth_flags.h>
 #include <sys/types.h>
 
+#include <algorithm>
 #include <cstdint>
 
 #include "btif/include/btif_api.h"
@@ -405,12 +406,20 @@ void btif_get_adapter_property(bt_property_type_t type) {
   GetInterfaceToProfiles()->events->invoke_adapter_properties_cb(status, 1, &prop);
 }
 
-bt_property_t* property_deep_copy(const bt_property_t* prop) {
-  bt_property_t* copy = (bt_property_t*)osi_calloc(sizeof(bt_property_t) + prop->len);
-  copy->type = prop->type;
-  copy->len = prop->len;
-  copy->val = (uint8_t*)(copy + 1);
-  memcpy(copy->val, prop->val, prop->len);
+bt_property_t* property_deep_copy(const bt_property_t& prop) {
+  if (static_cast<intmax_t>(prop.len) < 0 || prop.len > 65535 ||
+      (prop.len > 0 && prop.val == nullptr)) {
+    log::fatal("Invalid property: len={}, val={}", prop.len, std::format_ptr(prop.val));
+  }
+  bt_property_t* copy = (bt_property_t*)osi_calloc(sizeof(bt_property_t) + prop.len);
+  copy->type = prop.type;
+  copy->len = prop.len;
+  if (prop.len > 0) {
+    copy->val = (uint8_t*)(copy + 1);
+    std::copy_n(static_cast<const uint8_t*>(prop.val), prop.len, static_cast<uint8_t*>(copy->val));
+  } else {
+    copy->val = nullptr;
+  }
   return copy;
 }
 
