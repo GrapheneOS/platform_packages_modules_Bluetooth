@@ -78,7 +78,7 @@ void BTA_GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
               return;
             }
 
-            bta_gattc_cfg_mtu(p_clcb, mtu);
+            GATTC_ConfigureMTU(conn_id, mtu);
           },
           conn_id, mtu));
 }

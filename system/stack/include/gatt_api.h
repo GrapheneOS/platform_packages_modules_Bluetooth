@@ -184,14 +184,6 @@ typedef enum : uint8_t {
   GATT_OP_CODE_MAX = (GATT_HANDLE_MULTI_VALUE_NOTIF + 1),
 } tGATT_OP_CODE;
 
-typedef enum : uint8_t {
-  MTU_EXCHANGE_DEVICE_DISCONNECTED = 0x00,
-  MTU_EXCHANGE_NOT_ALLOWED,
-  MTU_EXCHANGE_NOT_DONE_YET,
-  MTU_EXCHANGE_IN_PROGRESS,
-  MTU_EXCHANGE_ALREADY_DONE,
-} tGATTC_TryMtuRequestResult;
-
 inline std::string gatt_op_code_text(const tGATT_OP_CODE& op_code) {
   switch (op_code) {
     case GATT_RSP_ERROR:
@@ -901,7 +893,7 @@ std::optional<bluetooth::Uuid> GATTS_LookupServiceUuidByStartHandle(uint16_t sta
  * Returns          GATT_SUCCESS if command started successfully.
  *
  ******************************************************************************/
-[[nodiscard]] tGATT_STATUS GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu);
+void GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu);
 
 /*******************************************************************************
  * Function         GATTC_UpdateUserAttMtuIfNeeded
@@ -918,37 +910,6 @@ std::optional<bluetooth::Uuid> GATTS_LookupServiceUuidByStartHandle(uint16_t sta
  ******************************************************************************/
 void GATTC_UpdateUserAttMtuIfNeeded(const RawAddress& remote_bda, tBT_TRANSPORT transport,
                                     uint16_t user_mtu);
-
-/******************************************************************************
- *
- * Function         GATTC_TryMtuRequest
- *
- * Description      This function shall be called before calling
- *                  GATTC_ConfigureMTU in order to check if operation is
- *                  available to do.
- *
- * Parameters        remote_bda : peer device address. (input)
- *                   transport  : physical transport of the GATT connection
- *                                 (BR/EDR or LE) (input)
- *                   conn_id    : connection id  (input)
- *                   current_mtu: current mtu on the link (output)
- *
- * Returns          tGATTC_TryMtuRequestResult:
- *                  - MTU_EXCHANGE_NOT_DONE_YET: There was no MTU Exchange
- *                      procedure on the link. User can call GATTC_ConfigureMTU
- *                      now.
- *                  - MTU_EXCHANGE_NOT_ALLOWED : Not allowed for BR/EDR or if
- *                      link does not exist
- *                  - MTU_EXCHANGE_ALREADY_DONE: MTU Exchange is done. MTU
- *                      should be taken from current_mtu
- *                  - MTU_EXCHANGE_IN_PROGRESS : Other use is doing MTU
- *                      Exchange. Conn_id is stored for result.
- *
- ******************************************************************************/
-[[nodiscard]] tGATTC_TryMtuRequestResult GATTC_TryMtuRequest(const RawAddress& remote_bda,
-                                                             tBT_TRANSPORT transport,
-                                                             tCONN_ID conn_id,
-                                                             uint16_t* current_mtu);
 
 [[nodiscard]] std::list<tCONN_ID> GATTC_GetAndRemoveListOfConnIdsWaitingForMtuRequest(
         const RawAddress& remote_bda);
