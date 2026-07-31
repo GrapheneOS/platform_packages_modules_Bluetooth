@@ -387,6 +387,32 @@ static void process_l2cap_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
         }
         STREAM_TO_UINT16(con_info.psm, p);
         STREAM_TO_UINT16(rcid, p);
+
+        if (com_android_bluetooth_flags_l2cap_br_edr_collision_mitigation()) {
+          bool is_collision = false;
+          if (con_info.psm == BT_PSM_ATT || con_info.psm == BT_PSM_EATT) {
+            for (tL2C_CCB* p_ccb_iter = p_lcb->ccb_queue.p_first_ccb; p_ccb_iter;
+                 p_ccb_iter = p_ccb_iter->p_next_ccb) {
+              if (p_ccb_iter->in_use && p_ccb_iter->connection_initiator == L2CAP_INITIATOR_LOCAL &&
+                  (p_ccb_iter->chnl_state == CST_W4_L2CAP_CONNECT_RSP ||
+                   p_ccb_iter->chnl_state == CST_ORIG_W4_SEC_COMP) &&
+                  p_ccb_iter->p_rcb && p_ccb_iter->p_rcb->psm == con_info.psm) {
+                is_collision = true;
+                break;
+              }
+            }
+          }
+
+          if (is_collision) {
+            log::warn(
+                    "L2CAP Collision detected for PSM 0x{:04x} on link! Refusing incoming request "
+                    "with NO_RESOURCES",
+                    con_info.psm);
+            l2cu_reject_connection(p_lcb, rcid, id, tL2CAP_CONN::NO_RESOURCES);
+            break;
+          }
+        }
+
         p_rcb = l2cu_find_rcb_by_psm(con_info.psm);
         if (!p_rcb) {
           log::warn("Rcvd conn req for unknown PSM: {}", con_info.psm);

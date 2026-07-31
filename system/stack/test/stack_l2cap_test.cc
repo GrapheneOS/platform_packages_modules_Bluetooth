@@ -99,6 +99,8 @@ protected:
   }
 
   void TearDown() override {
+    com_android_bluetooth_flags_reset_flags();
+
     for (auto lcb : configured_lcbs_) {
       l2cu_release_lcb(lcb);
     }
@@ -110,6 +112,69 @@ protected:
     bluetooth::hci::testing::mock_controller_.reset();
     test::mock::stack_acl::SetInstance(nullptr);
   }
+  uint16_t RegisterAttServer() {
+    return L2CA_Register(
+            BT_PSM_ATT,
+            {
+                    .pL2CA_ConnectInd_Cb = [](const RawAddress&, uint16_t, uint16_t, uint8_t) {},
+                    .pL2CA_ConnectCfm_Cb = [](uint16_t, tL2CAP_CONN) {},
+                    .pL2CA_ConfigInd_Cb = [](uint16_t, tL2CAP_CFG_INFO*) {},
+                    .pL2CA_ConfigCfm_Cb = [](uint16_t, uint16_t, tL2CAP_CFG_INFO*) {},
+                    .pL2CA_DisconnectInd_Cb = [](uint16_t, bool) {},
+                    .pL2CA_DisconnectCfm_Cb = [](uint16_t, tL2CAP_CONN) {},
+                    .pL2CA_DataInd_Cb = [](uint16_t, BT_HDR*) {},
+                    .pL2CA_CongestionStatus_Cb = [](uint16_t, bool) {},
+                    .pL2CA_TxComplete_Cb = [](uint16_t, uint16_t) {},
+                    .pL2CA_Error_Cb = [](uint16_t, tL2CAP_CONN) {},
+                    .pL2CA_CreditBasedConnectInd_Cb = nullptr,
+                    .pL2CA_CreditBasedConnectCfm_Cb = nullptr,
+                    .pL2CA_CreditBasedReconfigCompleted_Cb = nullptr,
+                    .pL2CA_CreditBasedCollisionInd_Cb = nullptr,
+            },
+            false, nullptr, 0, 0, 0);
+  }
+
+  BT_HDR* BuildAttConnReqPacket(uint16_t handle = 0x0123, uint8_t id = 0x01,
+                                uint16_t scid = 0x0040) {
+    uint8_t req_pkt[] = {
+            static_cast<uint8_t>(handle & 0xff),
+            static_cast<uint8_t>((handle >> 8) & 0xff),  // ACL handle
+            0x0c,
+            0x00,  // HCI length (12)
+            0x08,
+            0x00,  // L2CAP length (8)
+            0x01,
+            0x00,  // L2CAP_SIGNALLING_CID (1)
+            L2CAP_CMD_CONN_REQ,
+            id,  // Command ID
+            0x04,
+            0x00,  // Command length (4)
+            static_cast<uint8_t>(BT_PSM_ATT & 0xff),
+            static_cast<uint8_t>((BT_PSM_ATT >> 8) & 0xff),  // BT_PSM_ATT (0x001F)
+            static_cast<uint8_t>(scid & 0xff),
+            static_cast<uint8_t>((scid >> 8) & 0xff)  // SCID
+    };
+
+    BT_HDR* p_buf = reinterpret_cast<BT_HDR*>(osi_malloc(sizeof(BT_HDR) + sizeof(req_pkt)));
+    p_buf->len = sizeof(req_pkt);
+    p_buf->offset = 0;
+    std::copy(req_pkt, req_pkt + sizeof(req_pkt), reinterpret_cast<uint8_t*>(p_buf + 1));
+    return p_buf;
+  }
+
+  void CleanupLcbAndCcbs(tL2C_LCB* p_lcb) {
+    if (!p_lcb) {
+      return;
+    }
+    while (p_lcb->ccb_queue.p_first_ccb) {
+      tL2C_CCB* p_ccb = p_lcb->ccb_queue.p_first_ccb;
+      l2cu_dequeue_ccb(p_ccb);
+      p_ccb->p_lcb = nullptr;
+      l2cu_release_ccb(p_ccb);
+    }
+    l2cu_release_lcb(p_lcb);
+  }
+
   test::mock::stack_acl::MockStackAcl mock_stack_acl_;
 
   std::vector<tL2C_LCB*> configured_lcbs_;
@@ -1897,4 +1962,186 @@ TEST_F(StackL2capTest, TestL2cTimeout_Classic) {
   test::mock::stack_btm_sec::btm_sec_abort_access_req.body = [](const RawAddress& /* bd_addr */) {};
 
   l2cu_release_lcb(p_lcb);
+}
+
+TEST_F(StackL2capTest, AttConnReq_LocalOutgoingPending_RejectsWithNoResources) {
+  set_com_android_bluetooth_flags_l2cap_br_edr_collision_mitigation(true);
+
+  ASSERT_EQ(RegisterAttServer(), BT_PSM_ATT);
+  l2c_link_init(kAclBufferCountClassic);
+
+  RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  uint16_t acl_connection_handle = 0x0123;
+  tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_BR_EDR);
+  ASSERT_NE(p_lcb, nullptr);
+  l2cu_set_lcb_handle(*p_lcb, acl_connection_handle);
+  p_lcb->link_state = LST_CONNECTED;
+
+  // In-flight local outgoing connection request in CST_W4_L2CAP_CONNECT_RSP state
+  tL2C_CCB* p_ccb = l2cu_allocate_ccb(p_lcb, 0);
+  ASSERT_NE(p_ccb, nullptr);
+  p_ccb->in_use = true;
+  p_ccb->connection_initiator = L2CAP_INITIATOR_LOCAL;
+  p_ccb->chnl_state = CST_W4_L2CAP_CONNECT_RSP;
+  p_ccb->p_rcb = l2cu_find_rcb_by_psm(BT_PSM_ATT);
+
+  bool conn_rsp_verified = false;
+  EXPECT_CALL(mock_stack_acl_, acl_send_data_packet_br_edr(_, _))
+          .WillOnce([&conn_rsp_verified](const RawAddress&, BT_HDR* p_buf) {
+            uint8_t* p = reinterpret_cast<uint8_t*>(p_buf + 1) + p_buf->offset;
+            p += 8;  // Skip HCI and L2CAP signalling headers
+            uint8_t cmd_code = *p++;
+            EXPECT_EQ(cmd_code, L2CAP_CMD_CONN_RSP);
+            p += 7;  // Skip ID(1), Len(2), LCID(2), RCID(2)
+            uint16_t result;
+            STREAM_TO_UINT16(result, p);
+            EXPECT_EQ(static_cast<tL2CAP_CONN>(result), tL2CAP_CONN::NO_RESOURCES);
+            conn_rsp_verified = true;
+            osi_free(p_buf);
+            return 1;
+          });
+
+  l2c_rcv_acl_data(BuildAttConnReqPacket(acl_connection_handle, 0x01, 0x0040));
+  EXPECT_TRUE(conn_rsp_verified);
+
+  CleanupLcbAndCcbs(p_lcb);
+  L2CA_Deregister(BT_PSM_ATT);
+}
+
+TEST_F(StackL2capTest, AttConnReq_LocalOutgoingSecCompPending_RejectsWithNoResources) {
+  set_com_android_bluetooth_flags_l2cap_br_edr_collision_mitigation(true);
+
+  ASSERT_EQ(RegisterAttServer(), BT_PSM_ATT);
+  l2c_link_init(kAclBufferCountClassic);
+
+  RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  uint16_t acl_connection_handle = 0x0123;
+  tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_BR_EDR);
+  ASSERT_NE(p_lcb, nullptr);
+  l2cu_set_lcb_handle(*p_lcb, acl_connection_handle);
+  p_lcb->link_state = LST_CONNECTED;
+
+  // In-flight local outgoing connection request in CST_ORIG_W4_SEC_COMP state
+  tL2C_CCB* p_ccb = l2cu_allocate_ccb(p_lcb, 0);
+  ASSERT_NE(p_ccb, nullptr);
+  p_ccb->in_use = true;
+  p_ccb->connection_initiator = L2CAP_INITIATOR_LOCAL;
+  p_ccb->chnl_state = CST_ORIG_W4_SEC_COMP;
+  p_ccb->p_rcb = l2cu_find_rcb_by_psm(BT_PSM_ATT);
+
+  bool conn_rsp_verified = false;
+  EXPECT_CALL(mock_stack_acl_, acl_send_data_packet_br_edr(_, _))
+          .WillOnce([&conn_rsp_verified](const RawAddress&, BT_HDR* p_buf) {
+            uint8_t* p = reinterpret_cast<uint8_t*>(p_buf + 1) + p_buf->offset;
+            p += 8;  // Skip HCI and L2CAP signalling headers
+            uint8_t cmd_code = *p++;
+            EXPECT_EQ(cmd_code, L2CAP_CMD_CONN_RSP);
+            p += 7;  // Skip ID(1), Len(2), LCID(2), RCID(2)
+            uint16_t result;
+            STREAM_TO_UINT16(result, p);
+            EXPECT_EQ(static_cast<tL2CAP_CONN>(result), tL2CAP_CONN::NO_RESOURCES);
+            conn_rsp_verified = true;
+            osi_free(p_buf);
+            return 1;
+          });
+
+  l2c_rcv_acl_data(BuildAttConnReqPacket(acl_connection_handle, 0x01, 0x0040));
+  EXPECT_TRUE(conn_rsp_verified);
+
+  CleanupLcbAndCcbs(p_lcb);
+  L2CA_Deregister(BT_PSM_ATT);
+}
+
+TEST_F(StackL2capTest, AttConnReq_NoLocalOutgoingPending_AcceptsConnection) {
+  set_com_android_bluetooth_flags_l2cap_br_edr_collision_mitigation(true);
+
+  ASSERT_EQ(RegisterAttServer(), BT_PSM_ATT);
+  l2c_link_init(kAclBufferCountClassic);
+
+  RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  uint16_t acl_connection_handle = 0x0123;
+  tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_BR_EDR);
+  ASSERT_NE(p_lcb, nullptr);
+  l2cu_set_lcb_handle(*p_lcb, acl_connection_handle);
+  p_lcb->link_state = LST_CONNECTED;
+
+  bool conn_rsp_verified = false;
+  bool config_req_verified = false;
+  EXPECT_CALL(mock_stack_acl_, acl_send_data_packet_br_edr(_, _))
+          .Times(2)
+          .WillRepeatedly(
+                  [&conn_rsp_verified, &config_req_verified](const RawAddress&, BT_HDR* p_buf) {
+                    uint8_t* p = reinterpret_cast<uint8_t*>(p_buf + 1) + p_buf->offset;
+                    p += 8;  // Skip HCI and L2CAP signalling headers
+                    uint8_t cmd_code = *p++;
+                    if (cmd_code == L2CAP_CMD_CONN_RSP) {
+                      p += 7;  // Skip ID(1), Len(2), LCID(2), RCID(2)
+                      uint16_t result;
+                      STREAM_TO_UINT16(result, p);
+                      EXPECT_EQ(static_cast<tL2CAP_CONN>(result), tL2CAP_CONN::OK);
+                      conn_rsp_verified = true;
+                    } else if (cmd_code == L2CAP_CMD_CONFIG_REQ) {
+                      config_req_verified = true;
+                    }
+                    osi_free(p_buf);
+                    return 1;
+                  });
+
+  l2c_rcv_acl_data(BuildAttConnReqPacket(acl_connection_handle, 0x01, 0x0040));
+  EXPECT_TRUE(conn_rsp_verified);
+  EXPECT_TRUE(config_req_verified);
+
+  CleanupLcbAndCcbs(p_lcb);
+  L2CA_Deregister(BT_PSM_ATT);
+}
+
+TEST_F(StackL2capTest, AttConnReq_FlagDisabledWithLocalOutgoingPending_AcceptsConnection) {
+  set_com_android_bluetooth_flags_l2cap_br_edr_collision_mitigation(false);
+
+  ASSERT_EQ(RegisterAttServer(), BT_PSM_ATT);
+  l2c_link_init(kAclBufferCountClassic);
+
+  RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  uint16_t acl_connection_handle = 0x0123;
+  tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_BR_EDR);
+  ASSERT_NE(p_lcb, nullptr);
+  l2cu_set_lcb_handle(*p_lcb, acl_connection_handle);
+  p_lcb->link_state = LST_CONNECTED;
+
+  // In-flight local outgoing connection request in CST_W4_L2CAP_CONNECT_RSP state
+  tL2C_CCB* p_ccb_local = l2cu_allocate_ccb(p_lcb, 0);
+  ASSERT_NE(p_ccb_local, nullptr);
+  p_ccb_local->in_use = true;
+  p_ccb_local->connection_initiator = L2CAP_INITIATOR_LOCAL;
+  p_ccb_local->chnl_state = CST_W4_L2CAP_CONNECT_RSP;
+  p_ccb_local->p_rcb = l2cu_find_rcb_by_psm(BT_PSM_ATT);
+
+  bool conn_rsp_verified = false;
+  bool config_req_verified = false;
+  EXPECT_CALL(mock_stack_acl_, acl_send_data_packet_br_edr(_, _))
+          .Times(2)
+          .WillRepeatedly(
+                  [&conn_rsp_verified, &config_req_verified](const RawAddress&, BT_HDR* p_buf) {
+                    uint8_t* p = reinterpret_cast<uint8_t*>(p_buf + 1) + p_buf->offset;
+                    p += 8;  // Skip HCI and L2CAP signalling headers
+                    uint8_t cmd_code = *p++;
+                    if (cmd_code == L2CAP_CMD_CONN_RSP) {
+                      p += 7;  // Skip ID(1), Len(2), LCID(2), RCID(2)
+                      uint16_t result;
+                      STREAM_TO_UINT16(result, p);
+                      EXPECT_EQ(static_cast<tL2CAP_CONN>(result), tL2CAP_CONN::OK);
+                      conn_rsp_verified = true;
+                    } else if (cmd_code == L2CAP_CMD_CONFIG_REQ) {
+                      config_req_verified = true;
+                    }
+                    osi_free(p_buf);
+                    return 1;
+                  });
+
+  l2c_rcv_acl_data(BuildAttConnReqPacket(acl_connection_handle, 0x01, 0x0040));
+  EXPECT_TRUE(conn_rsp_verified);
+  EXPECT_TRUE(config_req_verified);
+
+  CleanupLcbAndCcbs(p_lcb);
+  L2CA_Deregister(BT_PSM_ATT);
 }
