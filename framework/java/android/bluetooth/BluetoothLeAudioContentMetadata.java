@@ -260,7 +260,7 @@ public final class BluetoothLeAudioContentMetadata implements Parcelable {
         public @NonNull BluetoothLeAudioContentMetadata build() {
             List<TypeValueEntry> entries = new ArrayList<>();
             if (mRawMetadata != null) {
-                entries = BluetoothUtils.parseLengthTypeValueBytes(mRawMetadata);
+                entries.addAll(BluetoothUtils.parseLengthTypeValueBytes(mRawMetadata));
                 if (mRawMetadata.length > 0 && mRawMetadata[0] > 0 && entries.isEmpty()) {
                     throw new IllegalArgumentException(
                             "No LTV entries are found from rawBytes of"
