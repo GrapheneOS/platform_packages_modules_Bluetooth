@@ -679,7 +679,11 @@ void bta_jv_enable(tBTA_JV_DM_CBACK* p_cback) {
   }
   memset(bta_jv_cb.free_psm_list, 0, sizeof(bta_jv_cb.free_psm_list));
   memset(bta_jv_cb.scn_in_use, 0, sizeof(bta_jv_cb.scn_in_use));
-  bta_jv_cb.scn_search_index = 1;
+  if (com_android_bluetooth_flags_rfcomm_allow_scn_1_allocation()) {
+    bta_jv_cb.scn_search_index = 0;
+  } else {
+    bta_jv_cb.scn_search_index = 1;
+  }
 }
 
 /** Disables the BT device manager free the resources used by java */

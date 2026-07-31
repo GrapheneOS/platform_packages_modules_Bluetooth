@@ -56,8 +56,8 @@ uint8_t BTA_AllocateSCN(void) {
   bta_jv_cb.scn_search_index = std::min(bta_jv_cb.scn_search_index, (uint8_t)(RFCOMM_MAX_SCN));
 
   // If there's no empty SCN from scn_search_index to RFCOMM_MAX_SCN
-  // Start from index 1 because index 0 (scn 1) is reserved for HFP
-  for (uint8_t i = 1; i < bta_jv_cb.scn_search_index; ++i) {
+  uint8_t start_index = com_android_bluetooth_flags_rfcomm_allow_scn_1_allocation() ? 0 : 1;
+  for (uint8_t i = start_index; i < bta_jv_cb.scn_search_index; ++i) {
     if (!bta_jv_cb.scn_in_use[i]) {
       bta_jv_cb.scn_in_use[i] = true;
       bta_jv_cb.scn_search_index = (i + 1);
@@ -81,10 +81,17 @@ uint8_t BTA_AllocateSCN(void) {
 
 bool BTA_TryAllocateSCN(uint8_t scn) {
   /* Make sure we don't exceed max scn range.
-   * Stack reserves scn 1 for HFP and HSP
    */
-  if ((scn > RFCOMM_MAX_SCN) || (scn == 1) || (scn == 0)) {
-    return false;
+  if (com_android_bluetooth_flags_rfcomm_allow_scn_1_allocation()) {
+    if ((scn > RFCOMM_MAX_SCN) || (scn == 0)) {
+      return false;
+    }
+  } else {
+    /* Stack reserves scn 1 for HFP and HSP
+     */
+    if ((scn > RFCOMM_MAX_SCN) || (scn == 1) || (scn == 0)) {
+      return false;
+    }
   }
 
   /* check if this scn is available */
@@ -108,10 +115,10 @@ bool BTA_TryAllocateSCN(uint8_t scn) {
  ******************************************************************************/
 bool BTA_FreeSCN(uint8_t scn) {
   /* Since this isn't used by HFP, this function will only free valid SCNs
-   * that aren't reserved for HFP, which is range [2, RFCOMM_MAX_SCN].
+   * which is range [1, RFCOMM_MAX_SCN].
    */
-
-  if (scn <= RFCOMM_MAX_SCN && scn > 1) {
+  uint8_t min_scn = com_android_bluetooth_flags_rfcomm_allow_scn_1_allocation() ? 0 : 1;
+  if (scn <= RFCOMM_MAX_SCN && scn > min_scn) {
     bta_jv_cb.scn_in_use[scn - 1] = false;
     log::debug("Freed SCN: {}", scn);
     return true;

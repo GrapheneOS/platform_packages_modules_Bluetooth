@@ -16,6 +16,7 @@
 
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/uuid.h>
+#include <com_android_bluetooth_flags.h>
 #include <gtest/gtest.h>
 
 #include <memory>
@@ -380,3 +381,20 @@ TEST_F(BtaJvTest, bta_jv_rfcomm_start_server__persist_cfg) {
   RFCOMM_CreateConnectionWithSecurity_Fn = {};
   PORT_GetSecurityMask_Fn = {};
 }
+
+TEST_F(BtaJvTest, bta_jv_enable__scn_search_index_flag_enabled) {
+  // Verifies that when the rfcomm_allow_scn_1_allocation flag is enabled,
+  // bta_jv_enable initializes scn_search_index to 0, allowing SCN 1 to be dynamically allocated.
+  set_com_android_bluetooth_flags_rfcomm_allow_scn_1_allocation(true);
+  bta_jv_enable(nullptr);
+  EXPECT_EQ(0, bta_jv_cb.scn_search_index);
+}
+
+TEST_F(BtaJvTest, bta_jv_enable__scn_search_index_flag_disabled) {
+  // Verifies that when the rfcomm_allow_scn_1_allocation flag is disabled,
+  // bta_jv_enable initializes scn_search_index to 1 (reserving SCN 1).
+  set_com_android_bluetooth_flags_rfcomm_allow_scn_1_allocation(false);
+  bta_jv_enable(nullptr);
+  EXPECT_EQ(1, bta_jv_cb.scn_search_index);
+}
+
