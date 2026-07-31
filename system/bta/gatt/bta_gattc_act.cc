@@ -261,7 +261,7 @@ void bta_gattc_cfg_mtu(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
        * and continue with other requests.
        */
       GATTC_UpdateUserAttMtuIfNeeded(p_clcb->bda, p_clcb->transport, mtu);
-      bta_gattc_send_mtu_response(p_clcb, data, current_mtu);
+      bta_gattc_send_mtu_response(p_clcb, current_mtu);
       return;
     case MTU_EXCHANGE_IN_PROGRESS:
       log::info("Enqueue MTU Request  - waiting for response on p_clcb {}",
@@ -451,19 +451,7 @@ static void bta_gattc_cfg_mtu_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_OP_
   p_clcb->status = p_data->status;
   if (p_clcb->p_q_cmd.has_value() &&
       std::holds_alternative<tBTA_GATTC_API_CFG_MTU>(p_clcb->p_q_cmd->data)) {
-    const auto& api_mtu = std::get<tBTA_GATTC_API_CFG_MTU>(p_clcb->p_q_cmd->data);
-    GATT_CONFIGURE_MTU_OP_CB cb = api_mtu.mtu_cb;
-    void* my_cb_data = api_mtu.mtu_cb_data;
-
     p_clcb->p_q_cmd.reset();
-
-    if (p_data->cmpl && p_data->status == GATT_SUCCESS) {
-      p_clcb->p_srcb->mtu = p_data->cmpl->mtu;
-    }
-
-    if (cb) {
-      cb(p_clcb->bta_conn_id, p_data->status, my_cb_data);
-    }
   }
 
   if (p_data->cmpl && p_data->status == GATT_SUCCESS) {

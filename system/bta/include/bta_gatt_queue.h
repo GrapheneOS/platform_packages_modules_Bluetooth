@@ -43,7 +43,6 @@ public:
                                   tGATT_WRITE_TYPE write_type, GATT_WRITE_OP_CB cb, void* cb_data);
   static void WriteDescriptor(tCONN_ID conn_id, uint16_t handle, std::vector<uint8_t> value,
                               tGATT_WRITE_TYPE write_type, GATT_WRITE_OP_CB cb, void* cb_data);
-  static void ConfigureMtu(tCONN_ID conn_id, uint16_t mtu);
   /* This method queues "Read Multiple Variable Length Characteristic Values".
    * Remote must support this method when it supports EATT.
    * Returns true when remote supports EATT and operation was successfully queued.
@@ -62,8 +61,6 @@ public:
     void* read_cb_data;
     GATT_WRITE_OP_CB write_cb;
     void* write_cb_data;
-    GATT_CONFIGURE_MTU_OP_CB mtu_cb;
-    void* mtu_cb_data;
 
     /* write-specific fields */
     tGATT_WRITE_TYPE write_type;
@@ -77,7 +74,6 @@ private:
                                     uint16_t len, uint8_t* value, void* data);
   static void gatt_write_op_finished(tCONN_ID conn_id, tGATT_STATUS status, uint16_t handle,
                                      uint16_t len, const uint8_t* value, void* data);
-  static void gatt_configure_mtu_op_finished(tCONN_ID conn_id, tGATT_STATUS status, void* data);
   static void gatt_read_multi_op_finished(tCONN_ID conn_id, tGATT_STATUS status,
                                           tBTA_GATTC_MULTI& handle, uint16_t len, uint8_t* value,
                                           void* data);

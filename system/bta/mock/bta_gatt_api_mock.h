@@ -74,8 +74,6 @@ public:
   virtual tGATT_STATUS DeregisterForNotifications(AppId app_id, const RawAddress& remote_bda,
                                                   uint16_t handle) = 0;
   virtual void ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) = 0;
-  virtual void ConfigureMTU(tCONN_ID conn_id, uint16_t mtu, GATT_CONFIGURE_MTU_OP_CB callback,
-                            void* cb_data) = 0;
   virtual void Refresh(AppId app_id, const RawAddress& remote_bda) = 0;
   virtual void GetGattDb(tCONN_ID conn_id, uint16_t start_handle, uint16_t end_handle,
                          btgatt_db_element_t** db, int* count) = 0;
@@ -159,9 +157,6 @@ public:
   MOCK_METHOD((tGATT_STATUS), DeregisterForNotifications,
               (AppId app_id, const RawAddress& remote_bda, uint16_t handle), (override));
   MOCK_METHOD((void), ConfigureMTU, (tCONN_ID conn_id, uint16_t mtu), (override));
-  MOCK_METHOD((void), ConfigureMTU,
-              (tCONN_ID conn_id, uint16_t mtu, GATT_CONFIGURE_MTU_OP_CB callback, void* cb_data),
-              (override));
   MOCK_METHOD(void, Refresh, (AppId app_id, const RawAddress& remote_bda), (override));
   MOCK_METHOD(void, GetGattDb,
               (tCONN_ID conn_id, uint16_t start_handle, uint16_t end_handle,

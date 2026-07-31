@@ -375,15 +375,7 @@ tBTA_GATTC_SERV* bta_gattc_srcb_alloc(const RawAddress& bda) {
   return p_srcb;
 }
 
-void bta_gattc_send_mtu_response(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA& data,
-                                 uint16_t current_mtu) {
-  const auto& api_mtu = std::get<tBTA_GATTC_API_CFG_MTU>(data.data);
-  GATT_CONFIGURE_MTU_OP_CB cb = api_mtu.mtu_cb;
-  if (cb) {
-    void* my_cb_data = api_mtu.mtu_cb_data;
-    cb(p_clcb->bta_conn_id, GATT_SUCCESS, my_cb_data);
-  }
-
+void bta_gattc_send_mtu_response(tBTA_GATTC_CLCB* p_clcb, uint16_t current_mtu) {
   p_clcb->status = GATT_SUCCESS;
   if (p_clcb->p_rcb && p_clcb->p_rcb->cback.p_cfg_mtu_cb) {
     p_clcb->p_rcb->cback.p_cfg_mtu_cb(p_clcb->bta_conn_id, GATT_SUCCESS, current_mtu);
@@ -419,7 +411,7 @@ void bta_gattc_continue(tBTA_GATTC_CLCB* p_clcb) {
         p_clcb->p_q_cmd_queue.pop_front();
         break;
       case MTU_EXCHANGE_ALREADY_DONE:
-        bta_gattc_send_mtu_response(p_clcb, peek_q_cmd, current_mtu);
+        bta_gattc_send_mtu_response(p_clcb, current_mtu);
         p_clcb->p_q_cmd_queue.pop_front();
         break;
       case MTU_EXCHANGE_IN_PROGRESS:
