@@ -1509,9 +1509,13 @@ public:
                                                        LeAudioContextType::RINGTONE);
         in_call_metadata_context_types_.source.unset_all(LeAudioContextType::CONVERSATIONAL |
                                                          LeAudioContextType::RINGTONE);
-        if (in_call_metadata_context_types_.sink.none() &&
-            in_call_metadata_context_types_.source.none()) {
-          log::debug("No metadata, set default Media");
+        auto other_sources = in_call_metadata_context_types_.source;
+        other_sources.unset_all(LeAudioContextType::SOUNDEFFECTS |
+                                LeAudioContextType::NOTIFICATIONS);
+        if (other_sources.none() && in_call_metadata_context_types_.sink.none()) {
+          log::debug(
+                  "No metadata or only sfx & notifications metadata, let's add Media which will "
+                  "force reconfiguration");
           in_call_metadata_context_types_.source.set(LeAudioContextType::MEDIA);
         }
         local_metadata_context_types_ = in_call_metadata_context_types_;
