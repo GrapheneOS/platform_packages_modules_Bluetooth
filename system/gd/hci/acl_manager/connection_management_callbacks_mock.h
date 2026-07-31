@@ -54,7 +54,7 @@ public:
   MOCK_METHOD(void, OnRoleDiscoveryComplete, (Role current_role), (override));
   MOCK_METHOD(void, OnReadLinkPolicySettingsComplete, (uint16_t link_policy_settings), (override));
   MOCK_METHOD(void, OnReadAutomaticFlushTimeoutComplete, (uint16_t flush_timeout), (override));
-  MOCK_METHOD(void, OnReadTransmitPowerLevelComplete, (uint8_t transmit_power_level), (override));
+  MOCK_METHOD(void, OnReadTransmitPowerLevelComplete, (int8_t transmit_power_level), (override));
   MOCK_METHOD(void, OnReadLinkSupervisionTimeoutComplete, (uint16_t link_supervision_timeout),
               (override));
   MOCK_METHOD(void, OnReadFailedContactCounterComplete, (uint16_t failed_contact_counter),
@@ -62,7 +62,7 @@ public:
   MOCK_METHOD(void, OnReadLinkQualityComplete, (uint8_t link_quality), (override));
   MOCK_METHOD(void, OnReadAfhChannelMapComplete,
               (AfhMode afh_mode, (std::array<uint8_t, 10>)afh_channel_map), (override));
-  MOCK_METHOD(void, OnReadRssiComplete, (uint8_t rssi), (override));
+  MOCK_METHOD(void, OnReadRssiComplete, (int8_t rssi), (override));
   MOCK_METHOD(void, OnReadClockComplete, (uint32_t clock, uint16_t accuracy), (override));
   MOCK_METHOD(void, OnCentralLinkKeyComplete, (KeyFlag flag), (override));
   MOCK_METHOD(void, OnRoleChange, (ErrorCode hci_status, Role new_role), (override));

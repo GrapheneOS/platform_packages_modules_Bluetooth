@@ -64,7 +64,7 @@ public:
   virtual void OnReadAutomaticFlushTimeoutComplete(uint16_t flush_timeout) = 0;
   // Invoked when controller sends Command Complete event for Read Transmit Power Level command with
   // Success error code
-  virtual void OnReadTransmitPowerLevelComplete(uint8_t transmit_power_level) = 0;
+  virtual void OnReadTransmitPowerLevelComplete(int8_t transmit_power_level) = 0;
   // Invoked when controller sends Command Complete event for Read Link Supervision Time out command
   // with Success error code
   virtual void OnReadLinkSupervisionTimeoutComplete(uint16_t link_supervision_timeout) = 0;
@@ -80,7 +80,7 @@ public:
                                            std::array<uint8_t, 10> afh_channel_map) = 0;
   // Invoked when controller sends Command Complete event for Read RSSI command with Success error
   // code
-  virtual void OnReadRssiComplete(uint8_t rssi) = 0;
+  virtual void OnReadRssiComplete(int8_t rssi) = 0;
   // Invoked when controller sends Command Complete event for Read Clock command with Success error
   // code
   virtual void OnReadClockComplete(uint32_t clock, uint16_t accuracy) = 0;

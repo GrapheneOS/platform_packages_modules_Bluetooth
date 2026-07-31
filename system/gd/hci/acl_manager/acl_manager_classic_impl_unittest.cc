@@ -288,13 +288,13 @@ protected:
     MOCK_METHOD1(OnRoleDiscoveryComplete, void(Role current_role));
     MOCK_METHOD1(OnReadLinkPolicySettingsComplete, void(uint16_t link_policy_settings));
     MOCK_METHOD1(OnReadAutomaticFlushTimeoutComplete, void(uint16_t flush_timeout));
-    MOCK_METHOD1(OnReadTransmitPowerLevelComplete, void(uint8_t transmit_power_level));
+    MOCK_METHOD1(OnReadTransmitPowerLevelComplete, void(int8_t transmit_power_level));
     MOCK_METHOD1(OnReadLinkSupervisionTimeoutComplete, void(uint16_t link_supervision_timeout));
     MOCK_METHOD1(OnReadFailedContactCounterComplete, void(uint16_t failed_contact_counter));
     MOCK_METHOD1(OnReadLinkQualityComplete, void(uint8_t link_quality));
     MOCK_METHOD2(OnReadAfhChannelMapComplete,
                  void(AfhMode afh_mode, std::array<uint8_t, 10> afh_channel_map));
-    MOCK_METHOD1(OnReadRssiComplete, void(uint8_t rssi));
+    MOCK_METHOD1(OnReadRssiComplete, void(int8_t rssi));
     MOCK_METHOD2(OnReadClockComplete, void(uint32_t clock, uint16_t accuracy));
     MOCK_METHOD1(OnCentralLinkKeyComplete, void(KeyFlag flag));
     MOCK_METHOD2(OnRoleChange, void(ErrorCode hci_status, Role new_role));

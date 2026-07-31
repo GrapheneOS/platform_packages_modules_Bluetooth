@@ -527,7 +527,7 @@ public:
     log::info("UNIMPLEMENTED");
   }
 
-  void OnReadTransmitPowerLevelComplete(uint8_t /* transmit_power_level */) override {
+  void OnReadTransmitPowerLevelComplete(int8_t /* transmit_power_level */) override {
     log::info("UNIMPLEMENTED");
   }
 
@@ -548,7 +548,7 @@ public:
     log::info("UNIMPLEMENTED");
   }
 
-  void OnReadRssiComplete(uint8_t /* rssi */) override { log::info("UNIMPLEMENTED"); }
+  void OnReadRssiComplete(int8_t /* rssi */) override { log::info("UNIMPLEMENTED"); }
 
   void OnReadClockComplete(uint32_t /* clock */, uint16_t /* accuracy */) override {
     log::info("UNIMPLEMENTED");

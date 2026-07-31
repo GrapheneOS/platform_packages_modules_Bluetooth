@@ -79,8 +79,8 @@ typedef struct {
                                                       uint8_t lmp_version,
                                                       uint16_t manufacturer_name,
                                                       uint16_t sub_version);
-  void (*on_read_rssi_complete)(uint8_t rssi);
-  void (*on_read_transmit_power_level_complete)(uint8_t transmit_power_level);
+  void (*on_read_rssi_complete)(int8_t rssi);
+  void (*on_read_transmit_power_level_complete)(int8_t transmit_power_level);
   void (*on_role_change)(tHCI_STATUS status, const RawAddress& bd_addr, tHCI_ROLE new_role);
   void (*on_role_discovery_complete)(tHCI_ROLE current_role);
 } acl_classic_link_interface_t;

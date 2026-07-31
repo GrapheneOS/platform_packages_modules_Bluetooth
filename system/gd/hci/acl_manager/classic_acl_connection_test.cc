@@ -214,13 +214,13 @@ public:
   void OnRoleDiscoveryComplete(hci::Role /* current_role */) override {}
   void OnReadLinkPolicySettingsComplete(uint16_t /* link_policy_settings */) override {}
   void OnReadAutomaticFlushTimeoutComplete(uint16_t /* flush_timeout */) override {}
-  void OnReadTransmitPowerLevelComplete(uint8_t /* transmit_power_level */) override {}
+  void OnReadTransmitPowerLevelComplete(int8_t /* transmit_power_level */) override {}
   void OnReadLinkSupervisionTimeoutComplete(uint16_t /* link_supervision_timeout */) override {}
   void OnReadFailedContactCounterComplete(uint16_t /* failed_contact_counter */) override {}
   void OnReadLinkQualityComplete(uint8_t /* link_quality */) override {}
   void OnReadAfhChannelMapComplete(hci::AfhMode /* afh_mode */,
                                    std::array<uint8_t, 10> /* afh_channel_map */) override {}
-  void OnReadRssiComplete(uint8_t /* rssi */) override {}
+  void OnReadRssiComplete(int8_t /* rssi */) override {}
   void OnReadClockComplete(uint32_t /* clock */, uint16_t /* accuracy */) override {}
   void OnCentralLinkKeyComplete(hci::KeyFlag /* key_flag */) override {}
   void OnRoleChange(hci::ErrorCode /* hci_status */, hci::Role /* new_role */) override {}

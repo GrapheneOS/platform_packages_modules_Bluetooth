@@ -876,7 +876,7 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
       return;
     }
 
-    config.tx_power = get_tx_power_after_calibration(static_cast<int8_t>(config.tx_power));
+    config.tx_power = get_tx_power_after_calibration(config.tx_power);
     advertising_sets_[advertiser_id].is_legacy = config.legacy_pdus;
     advertising_sets_[advertiser_id].connectable = config.connectable;
     advertising_sets_[advertiser_id].discoverable = config.discoverable;

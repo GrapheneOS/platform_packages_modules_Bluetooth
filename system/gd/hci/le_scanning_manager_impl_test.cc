@@ -1697,7 +1697,7 @@ TEST_F(LeScanningManagerTest, directed_advertising_report_test) {
   // This test ensures the event is correctly handled without crashing.
   Address address({0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc});
   Address direct_address({0x12, 0x34, 0x56, 0x78, 0x9a, 0xbd});
-  uint8_t rssi = -70;
+  int8_t rssi = -70;
   DirectAddressType address_type = DirectAddressType::RANDOM_DEVICE_ADDRESS;
   LeDirectedAdvertisingResponse response(DirectAdvertisingEventType::ADV_DIRECT_IND,
                                          DirectAdvertisingAddressType::PUBLIC_DEVICE_ADDRESS,

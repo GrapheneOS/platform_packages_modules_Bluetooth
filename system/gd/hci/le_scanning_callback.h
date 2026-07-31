@@ -39,7 +39,7 @@ public:
   AdvtInfoPresent advertiser_info_present;
   Address advertiser_address;
   uint8_t advertiser_address_type;
-  uint8_t tx_power;
+  int8_t tx_power;
   int8_t rssi;
   uint16_t time_stamp;
   std::vector<uint8_t> adv_packet;
