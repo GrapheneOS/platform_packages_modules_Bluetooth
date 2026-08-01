@@ -48,7 +48,7 @@
  *  Constants and data types
  ****************************************************************************/
 enum {
-  BTA_GATTC_API_READ_EVT = BTA_SYS_EVT_START(BTA_ID_GATTC),
+  BTA_GATTC_API_READ_EVT,
   BTA_GATTC_API_WRITE_EVT,
   BTA_GATTC_API_EXEC_EVT,
   BTA_GATTC_API_CFG_MTU_EVT,

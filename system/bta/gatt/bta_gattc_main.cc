@@ -43,14 +43,14 @@ tBTA_GATTC_CB bta_gattc_cb;
 
 /* State machine event handling function for GATTC */
 void bta_gattc_sm_execute(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
-  tBTA_GATTC_STATE in_state = p_clcb->p_srcb->state;
+  tBTA_GATTC_STATE state = p_clcb->p_srcb->state;
   uint16_t event = data.event;
 
-  log::verbose("State {:#x} [{}], Event {:#x}[{}], Addr {}", in_state,
-               bta_clcb_state_text(in_state), event, bta_gattc_evt_code_text(event), p_clcb->bda);
+  log::verbose("State {}, Event {:#x}[{}], Addr {}", bta_clcb_state_text(state), event,
+               bta_gattc_evt_code_text(event), p_clcb->bda);
 
   /* if service discovery is in progress, queue commands, don't send them */
-  if (in_state == BTA_GATTC_DISCOVER_ST) {
+  if (state == BTA_GATTC_DISCOVER_ST) {
     bta_gattc_q_cmd(p_clcb, std::move(data));
     return;
   }
@@ -74,30 +74,19 @@ void bta_gattc_sm_execute(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   }
 }
 
-/* GATT client main event handling function. */
-static void bta_gattc_hdl_event(tCONN_ID conn_id, tBTA_GATTC_DATA data) {
-  log::verbose("Event:{}, conn_id: {:#x} ", bta_gattc_evt_code_text(data.event), conn_id);
-  tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_conn_id(conn_id);
+static void bta_gatt_event(tCONN_ID conn_id, tBTA_GATTC_DATA data) {
+  if (bta_gattc_cb.state != BTA_GATTC_STATE_ENABLED) {
+    return;
+  }
 
-  if (p_clcb == nullptr) {
-    log::error("Ignore unknown conn ID: {}", conn_id);
+  tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_conn_id(conn_id);
+  if (!p_clcb) {
+    log::error("Ignore unknown conn_id: {}, for event {}", conn_id,
+               bta_gattc_evt_code_text(data.event));
     return;
   }
 
   bta_gattc_sm_execute(p_clcb, std::move(data));
-}
-
-static void bta_gatt_event(tCONN_ID conn_id, tBTA_GATTC_DATA data) {
-  log::verbose("Event 0x{:x}", data.event);
-  /* get subsystem id from event */
-  uint8_t id = (uint8_t)(data.event >> 8);
-
-  /* verify id and call subsystem event handler */
-  if (id == BTA_ID_GATTC && bta_gattc_cb.state == BTA_GATTC_STATE_ENABLED) {
-    bta_gattc_hdl_event(conn_id, std::move(data));
-  } else {
-    log::error("Ignoring receipt of unregistered event id:{}", id);
-  }
 }
 
 void bta_gatt_handle_msg(tCONN_ID conn_id, tBTA_GATTC_DATA data) {
