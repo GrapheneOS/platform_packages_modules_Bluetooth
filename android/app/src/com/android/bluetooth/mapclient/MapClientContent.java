@@ -37,10 +37,13 @@ import android.provider.Telephony.Threads;
 import android.telephony.SubscriptionInfo;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
+import android.text.TextUtils;
 import android.util.ArraySet;
 import android.util.Log;
+import android.util.Patterns;
 
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.map.BluetoothMapbMessageMime;
 import com.android.bluetooth.map.BluetoothMapbMessageMime.MimePart;
 import com.android.vcard.VCardConstants;
@@ -60,6 +63,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Matcher;
 
 class MapClientContent {
     private static final String TAG = MapClientContent.class.getSimpleName();
@@ -101,7 +105,7 @@ class MapClientContent {
     private final SubscriptionManager mSubscriptionManager;
     private final TelephonyManager mTelephonyManager;
 
-    String mPhoneNumber = null;
+    private String mPhoneNumber = null;
 
     private int mSubscriptionId = SubscriptionManager.INVALID_SUBSCRIPTION_ID;
 
@@ -216,8 +220,12 @@ class MapClientContent {
      * messages to be displayed/stitched correctly.
      */
     void setRemoteDeviceOwnNumber(String phoneNumber) {
-        mPhoneNumber = phoneNumber;
-        verbose("Remote device " + mDevice.getAddress() + " phone number set to: " + mPhoneNumber);
+        mPhoneNumber = canonicalizePhoneNumber(phoneNumber);
+        debug("Own phone number received, number=" + mPhoneNumber);
+    }
+
+    String getRemoteDeviceOwnNumber() {
+        return mPhoneNumber;
     }
 
     /**
@@ -504,35 +512,107 @@ class MapClientContent {
         }
     }
 
-    /** getThreadId utilize the originator and recipients to obtain the thread id */
+    /**
+     * Get or assign a Telephony Thread ID for the given message
+     *
+     * <p>Utilize the originator and recipients list to build a list of participants, and obtain a
+     * Thread ID from Telephony, via {@link Threads#getOrCreateThreadId}. This method finds the
+     * thread ID associated with the given list of participants, otherwise it will create a new
+     * thread.
+     *
+     * <p>Note that group threads typically do _not_ include ourselves as part of the participant
+     * list. Our own number being part of a message thread is typically implied. However, the MAP
+     * Client specification doesn't include a way to deterministically know the remote device's own
+     * number. The state machine logic, which owns this MapClientContent, tries to determine our own
+     * number, and passes it MapClientContent. This number, if available, is used in a
+     * pre-processing step before creating the thread ID.
+     *
+     * <p>Other pre-processing steps include canonicalizing phone numbers and removing duplicates.
+     *
+     * @param message the message to get the thread ID for
+     * @return Telephony thread ID, or {@link Telephony.Threads#COMMON_THREAD} if the thread ID
+     *     cannot be determined
+     */
     private long getThreadId(Bmessage message) {
-        Set<String> messageContacts = new ArraySet<>();
-        String originator = extractNetworkPortion(getOriginatorNumber(message));
+        // Build the participants list from the originator (sender) and recipients list (for groups)
+        Set<String> participants = new ArraySet<>();
+        String originator = getOriginatorNumber(message);
         if (originator != null) {
-            messageContacts.add(originator);
+            participants.add(originator);
         }
-        getRecipientsFromMessage(message, messageContacts);
-        // If there is only one contact don't remove it.
-        if (messageContacts.isEmpty()) {
+        getRecipientsFromMessage(message, participants);
+
+        // If we have no participants, use the common thread
+        if (participants.isEmpty()) {
+            debug("getThreadId(msg=" + message + "): threadId=COMMON_THREAD, contacts empty");
             return Telephony.Threads.COMMON_THREAD;
-        } else if (messageContacts.size() > 1) {
+        }
+
+        // For group messages, we remove our own number from the participant list if we know it.
+        // Note that its possible we don't know our own number.
+        if (participants.size() > 1) {
             if (mPhoneNumber == null) {
-                warn("getThreadId called, mPhoneNumber never found.");
+                warn("getThreadId(): Own phone number not known. Thread may include own number");
             }
             final String networkCountryIso = mTelephonyManager.getNetworkCountryIso();
-            messageContacts.removeIf(
+            participants.removeIf(
                     number -> areSamePhoneNumber(number, mPhoneNumber, networkCountryIso));
         }
 
-        verbose("Contacts = " + messageContacts.toString());
-        return Telephony.Threads.getOrCreateThreadId(mContext, messageContacts);
+        // Get or create the Thread ID from Telephony
+        long threadId = Telephony.Threads.getOrCreateThreadId(mContext, participants);
+        debug("getThreadId(msg=" + message + "): threadId=" + threadId);
+        return threadId;
+    }
+
+    private static boolean isPhoneNumber(String number) {
+        if (TextUtils.isEmpty(number)) {
+            return false;
+        }
+
+        Matcher match = Patterns.PHONE.matcher(number);
+        return match.matches();
+    }
+
+    /**
+     * Canonicalize a phone number by formatting it using the system's phone number utils.
+     *
+     * <p>This function reduces potentially differently formatted numbers to a consistent
+     * representation. For example, +1(555)123-4567, 555-123-4567, (555)1234567 etc. all become the
+     * same representation.
+     *
+     * <p>If a phone number appears to be alphanumeric in nature (i.e. a vanity number like
+     * "1-800-GOO-0G13" or special carrier number like "GOOGLE"), then we don't change it. If the
+     * core extractNetwotkPortion returns null or empty, we just use the input string
+     *
+     * <p>All this helps ensure that messages with the same person that use differently formatted
+     * phone numbers are grouped into the same thread. It ensures we generate threads for
+     * non-standard numbers or vanity numbers properly too.
+     *
+     * <p>Note: Telephony has a similar process, implemented in {@link
+     * MmsSmsProvider#getSingleAddressId}, which this is based on.
+     */
+    private static String canonicalizePhoneNumber(String number) {
+        if (!Flags.mapClientLoosenCanonicalization()) {
+            String canonical = extractNetworkPortion(number);
+            Log.v(TAG, "canonicalizePhoneNumber(number=" + number + "): out=" + canonical);
+            return canonical;
+        }
+
+        boolean isPhoneNumber = isPhoneNumber(number);
+        String canonical = isPhoneNumber ? extractNetworkPortion(number) : number;
+        if (TextUtils.isEmpty(canonical)) {
+            canonical = number;
+        }
+        Log.v(TAG, "canonicalizePhoneNumber(number=" + number + "): out=" + canonical);
+        return canonical;
     }
 
     private static void getRecipientsFromMessage(Bmessage message, Set<String> messageContacts) {
         message.getRecipients().stream()
                 .map(recipient -> recipient.getPhoneList())
                 .filter(phoneData -> phoneData != null && !phoneData.isEmpty())
-                .map(phoneData -> extractNetworkPortion(phoneData.get(0).getNumber()))
+                .map(phoneData -> canonicalizePhoneNumber(phoneData.get(0).getNumber()))
                 .forEach(messageContacts::add);
     }
 
@@ -547,7 +627,7 @@ class MapClientContent {
             return null;
         }
 
-        return extractNetworkPortion(phoneData.get(0).getNumber());
+        return canonicalizePhoneNumber(phoneData.get(0).getNumber());
     }
 
     private static String getFirstRecipientNumber(Bmessage message) {
@@ -570,28 +650,21 @@ class MapClientContent {
      */
     boolean addThreadContactsToEntries(Bmessage bmsg, String thread) {
         String threadId = Uri.parse(thread).getLastPathSegment();
+        Uri uri = Uri.withAppendedPath(MmsSms.CONTENT_CONVERSATIONS_URI, threadId + "/recipients");
 
-        debug("MATCHING THREAD" + threadId);
-        debug(MmsSms.CONTENT_CONVERSATIONS_URI + threadId + "/recipients");
+        debug(
+                ("addThreadContactsToEntries(thread=" + thread + "): ")
+                        + ("threadId=" + threadId)
+                        + (", uri=" + uri));
 
-        try (Cursor cursor =
-                mResolver.query(
-                        Uri.withAppendedPath(
-                                MmsSms.CONTENT_CONVERSATIONS_URI, threadId + "/recipients"),
-                        null,
-                        null,
-                        null,
-                        null)) {
+        try (Cursor cursor = mResolver.query(uri, null, null, null, null)) {
             if (cursor.moveToNext()) {
-                debug("Columns" + Arrays.toString(cursor.getColumnNames()));
-                verbose(
-                        "CONTACT LIST: "
-                                + cursor.getString(cursor.getColumnIndex("recipient_ids")));
-                addRecipientsToEntries(
-                        bmsg, cursor.getString(cursor.getColumnIndex("recipient_ids")).split(" "));
+                String recipients = cursor.getString(cursor.getColumnIndex("recipient_ids"));
+                verbose("addThreadContactsToEntries(thread=" + thread + "): ids=" + recipients);
+                addRecipientsToEntries(bmsg, recipients.split(" "));
                 return true;
             } else {
-                warn("Thread Not Found");
+                warn("addThreadContactsToEntries(thread=" + thread + "): Thread Not Found");
                 return false;
             }
         }

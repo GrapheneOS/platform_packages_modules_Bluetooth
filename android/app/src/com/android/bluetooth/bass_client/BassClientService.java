@@ -1581,6 +1581,10 @@ public class BassClientService extends ConnectableProfile {
     }
 
     private void updateMetadata(BluetoothLeBroadcastMetadata metadata) {
+        if (metadata == null) {
+            Log.e(TAG, "updateMetadata: metadata is null");
+            return;
+        }
         boolean isSinkWaitingForMetadataChanged = false;
         synchronized (mSinksWaitingForMetadata) {
             Iterator<Map.Entry<BluetoothDevice, Integer>> iterator =
@@ -3114,13 +3118,15 @@ public class BassClientService extends ConnectableProfile {
                 BluetoothLeBroadcastMetadata metaData =
                         getBroadcastMetadataFromBaseData(
                                 baseData, srcDevice, syncHandle, pbData.isEncrypted());
-                updateMetadata(metaData);
-                processPendingAddSourceByUri(metaData);
-                if (!result.isNotified()) {
-                    result.setNotified(true);
-                    Log.i(TAG, "Notify broadcast source found");
-                    if (mIsForegroundScan) {
-                        mCallbacks.notifySourceFound(metaData);
+                if (metaData != null) {
+                    updateMetadata(metaData);
+                    processPendingAddSourceByUri(metaData);
+                    if (!result.isNotified()) {
+                        result.setNotified(true);
+                        Log.i(TAG, "Notify broadcast source found");
+                        if (mIsForegroundScan) {
+                            mCallbacks.notifySourceFound(metaData);
+                        }
                     }
                 }
             }
@@ -3263,13 +3269,15 @@ public class BassClientService extends ConnectableProfile {
                 BluetoothLeBroadcastMetadata metaData =
                         getBroadcastMetadataFromBaseData(
                                 baseData, srcDevice, syncHandle, encrypted);
-                updateMetadata(metaData);
-                processPendingAddSourceByUri(metaData);
-                if (!result.isNotified()) {
-                    result.setNotified(true);
-                    Log.i(TAG, "Notify broadcast source found");
-                    if (mIsForegroundScan) {
-                        mCallbacks.notifySourceFound(metaData);
+                if (metaData != null) {
+                    updateMetadata(metaData);
+                    processPendingAddSourceByUri(metaData);
+                    if (!result.isNotified()) {
+                        result.setNotified(true);
+                        Log.i(TAG, "Notify broadcast source found");
+                        if (mIsForegroundScan) {
+                            mCallbacks.notifySourceFound(metaData);
+                        }
                     }
                 }
             }
@@ -3386,86 +3394,92 @@ public class BassClientService extends ConnectableProfile {
 
     private BluetoothLeBroadcastMetadata getBroadcastMetadataFromBaseData(
             BaseData baseData, BluetoothDevice device, int syncHandle, boolean encrypted) {
-        BluetoothLeBroadcastMetadata.Builder metaData = new BluetoothLeBroadcastMetadata.Builder();
-        for (BaseData.BaseSubgroup baseSubgroup : baseData.base().mSubgroups) {
-            BluetoothLeBroadcastSubgroup.Builder subGroup =
-                    new BluetoothLeBroadcastSubgroup.Builder();
-            for (BaseData.BaseBis bis : baseSubgroup.mBises) {
-                BluetoothLeBroadcastChannel.Builder channel =
-                        new BluetoothLeBroadcastChannel.Builder();
-                channel.setChannelIndex(bis.mIndex);
-                channel.setSelected(false);
+        try {
+            BluetoothLeBroadcastMetadata.Builder metaData =
+                    new BluetoothLeBroadcastMetadata.Builder();
+            for (BaseData.BaseSubgroup baseSubgroup : baseData.base().mSubgroups) {
+                BluetoothLeBroadcastSubgroup.Builder subGroup =
+                        new BluetoothLeBroadcastSubgroup.Builder();
+                for (BaseData.BaseBis bis : baseSubgroup.mBises) {
+                    BluetoothLeBroadcastChannel.Builder channel =
+                            new BluetoothLeBroadcastChannel.Builder();
+                    channel.setChannelIndex(bis.mIndex);
+                    channel.setSelected(false);
+                    try {
+                        channel.setCodecMetadata(
+                                BluetoothLeAudioCodecConfigMetadata.fromRawBytes(
+                                        bis.mCodecSpecificConfiguration));
+                    } catch (IllegalArgumentException e) {
+                        Log.w(TAG, "Invalid metadata, adding empty data. Error: " + e);
+                        channel.setCodecMetadata(
+                                BluetoothLeAudioCodecConfigMetadata.fromRawBytes(new byte[0]));
+                    }
+                    subGroup.addChannel(channel.build());
+                }
+                subGroup.setCodecId(baseSubgroup.mCodecId);
                 try {
-                    channel.setCodecMetadata(
+                    subGroup.setCodecSpecificConfig(
                             BluetoothLeAudioCodecConfigMetadata.fromRawBytes(
-                                    bis.mCodecSpecificConfiguration));
+                                    baseSubgroup.mCodecSpecificConfiguration));
                 } catch (IllegalArgumentException e) {
-                    Log.w(TAG, "Invalid metadata, adding empty data. Error: " + e);
-                    channel.setCodecMetadata(
+                    Log.w(TAG, "Invalid config, adding empty one. Error: " + e);
+                    subGroup.setCodecSpecificConfig(
                             BluetoothLeAudioCodecConfigMetadata.fromRawBytes(new byte[0]));
                 }
-                subGroup.addChannel(channel.build());
-            }
-            subGroup.setCodecId(baseSubgroup.mCodecId);
-            try {
-                subGroup.setCodecSpecificConfig(
-                        BluetoothLeAudioCodecConfigMetadata.fromRawBytes(
-                                baseSubgroup.mCodecSpecificConfiguration));
-            } catch (IllegalArgumentException e) {
-                Log.w(TAG, "Invalid config, adding empty one. Error: " + e);
-                subGroup.setCodecSpecificConfig(
-                        BluetoothLeAudioCodecConfigMetadata.fromRawBytes(new byte[0]));
-            }
 
-            try {
-                subGroup.setContentMetadata(
-                        BluetoothLeAudioContentMetadata.fromRawBytes(baseSubgroup.mMetadata));
-            } catch (IllegalArgumentException e) {
-                Log.w(TAG, "Invalid metadata, adding empty one. Error: " + e);
-                subGroup.setContentMetadata(
-                        BluetoothLeAudioContentMetadata.fromRawBytes(new byte[0]));
-            }
-
-            metaData.addSubgroup(subGroup.build());
-        }
-        metaData.setSourceDevice(device, device.getAddressType());
-        metaData.setPresentationDelayMicros(baseData.base().mPresentationDelay);
-        PeriodicAdvertisementResult result =
-                getPeriodicAdvertisementResult(device, getBroadcastIdForSyncHandle(syncHandle));
-        if (result != null) {
-            int broadcastId = result.getBroadcastId();
-            Log.v(TAG, "broadcast ID: " + broadcastId);
-            metaData.setBroadcastId(broadcastId);
-            metaData.setSourceAdvertisingSid(result.getAdvSid());
-            metaData.setPaSyncInterval(result.getAdvInterval());
-            int rssi = result.getRssi();
-            if (rssi < -127 || rssi > 126) {
-                metaData.setRssi(BluetoothLeBroadcastMetadata.RSSI_UNKNOWN);
-            } else {
-                metaData.setRssi(rssi);
-            }
-
-            PublicBroadcastData pbData = result.getPublicBroadcastData();
-            if (pbData != null) {
-                metaData.setPublicBroadcast(true);
-                metaData.setAudioConfigQuality(pbData.getAudioConfigQuality());
                 try {
-                    metaData.setPublicBroadcastMetadata(
-                            BluetoothLeAudioContentMetadata.fromRawBytes(pbData.getMetadata()));
+                    subGroup.setContentMetadata(
+                            BluetoothLeAudioContentMetadata.fromRawBytes(baseSubgroup.mMetadata));
                 } catch (IllegalArgumentException e) {
-                    Log.w(TAG, "Invalid public metadata, adding empty one. Error " + e);
-                    metaData.setPublicBroadcastMetadata(null);
+                    Log.w(TAG, "Invalid metadata, adding empty one. Error: " + e);
+                    subGroup.setContentMetadata(
+                            BluetoothLeAudioContentMetadata.fromRawBytes(new byte[0]));
+                }
+
+                metaData.addSubgroup(subGroup.build());
+            }
+            metaData.setSourceDevice(device, device.getAddressType());
+            metaData.setPresentationDelayMicros(baseData.base().mPresentationDelay);
+            PeriodicAdvertisementResult result =
+                    getPeriodicAdvertisementResult(device, getBroadcastIdForSyncHandle(syncHandle));
+            if (result != null) {
+                int broadcastId = result.getBroadcastId();
+                Log.v(TAG, "broadcast ID: " + broadcastId);
+                metaData.setBroadcastId(broadcastId);
+                metaData.setSourceAdvertisingSid(result.getAdvSid());
+                metaData.setPaSyncInterval(result.getAdvInterval());
+                int rssi = result.getRssi();
+                if (rssi < -127 || rssi > 126) {
+                    metaData.setRssi(BluetoothLeBroadcastMetadata.RSSI_UNKNOWN);
+                } else {
+                    metaData.setRssi(rssi);
+                }
+
+                PublicBroadcastData pbData = result.getPublicBroadcastData();
+                if (pbData != null) {
+                    metaData.setPublicBroadcast(true);
+                    metaData.setAudioConfigQuality(pbData.getAudioConfigQuality());
+                    try {
+                        metaData.setPublicBroadcastMetadata(
+                                BluetoothLeAudioContentMetadata.fromRawBytes(pbData.getMetadata()));
+                    } catch (IllegalArgumentException e) {
+                        Log.w(TAG, "Invalid public metadata, adding empty one. Error " + e);
+                        metaData.setPublicBroadcastMetadata(null);
+                    }
+                }
+
+                String broadcastName = result.getBroadcastName();
+                if (broadcastName != null) {
+                    metaData.setBroadcastName(broadcastName);
                 }
             }
+            metaData.setEncrypted(encrypted);
 
-            String broadcastName = result.getBroadcastName();
-            if (broadcastName != null) {
-                metaData.setBroadcastName(broadcastName);
-            }
+            return metaData.build();
+        } catch (IllegalArgumentException | NullPointerException e) {
+            Log.e(TAG, "getBroadcastMetadataFromBaseData: Failed to build metadata: ", e);
+            return null;
         }
-        metaData.setEncrypted(encrypted);
-
-        return metaData.build();
     }
 
     /**

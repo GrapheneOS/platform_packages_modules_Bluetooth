@@ -96,6 +96,18 @@ static constexpr uint16_t kEnableSecurityTimeoutMs = 10000;  // 10s
 static constexpr uint16_t kProcedureScheduleGuardMs = 1000;  // 1s
 static constexpr double kConnIntervalUnitMs = 1.25;          // 1.25 ms
 
+struct AntennaConfigCandidate {
+  uint8_t aci;
+  uint8_t paths;
+  uint8_t min_local_antennas;
+  uint8_t min_remote_antennas;
+};
+
+static constexpr AntennaConfigCandidate kAntennaConfigCandidates[] = {
+        {7, 4, 2, 2}, {3, 4, 4, 1}, {6, 4, 1, 4}, {2, 3, 3, 1},
+        {5, 3, 1, 3}, {1, 2, 2, 1}, {4, 2, 1, 2}, {0, 1, 1, 1},
+};
+
 struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback {
   struct CsProcedureData {
     CsProcedureData(uint16_t procedure_counter, uint8_t num_antenna_paths, uint8_t configuration_id,
@@ -988,13 +1000,24 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
    * supported maximum number of antenna paths and the number of antennas
    * available on the local and remote devices.
    *
-   * The logic prioritizes configurations that use more paths. It uses fallthrough
-   * to check for less capable configurations if a more capable one isn't supported
-   * by the available antennas.
+   * The logic prioritizes configurations that use more paths. It iterates through
+   * candidates in descending order of path count to check for less capable configurations
+   * if a more capable one isn't supported by the available antennas.
    */
-  uint8_t get_tone_antenna_config_selection(uint8_t remote_num_antennas_supported) {
-    return cs_tone_antenna_config_mapping_table_[num_antennas_supported_ - 1]
-                                                [remote_num_antennas_supported - 1];
+  uint8_t get_tone_antenna_config_selection(uint8_t remote_num_antennas_supported,
+                                            uint8_t max_antenna_paths_supported) {
+    if (!com_android_bluetooth_flags_channel_sounding_aci_selection_with_max_path()) {
+      return cs_tone_antenna_config_mapping_table_[num_antennas_supported_ - 1]
+                                                  [remote_num_antennas_supported - 1];
+    }
+    for (const auto& candidate : kAntennaConfigCandidates) {
+      if (candidate.paths <= max_antenna_paths_supported &&
+          num_antennas_supported_ >= candidate.min_local_antennas &&
+          remote_num_antennas_supported >= candidate.min_remote_antennas) {
+        return candidate.aci;
+      }
+    }
+    return 0;
   }
 
   void send_le_cs_set_procedure_parameters(uint16_t connection_handle, uint8_t config_id,
@@ -1002,8 +1025,8 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
                                            uint8_t remote_max_antenna_paths_supported) {
     uint8_t max_antenna_paths_supported =
             std::min(local_max_antenna_paths_supported_, remote_max_antenna_paths_supported);
-    uint8_t tone_antenna_config_selection =
-            get_tone_antenna_config_selection(remote_num_antennas_supported);
+    uint8_t tone_antenna_config_selection = get_tone_antenna_config_selection(
+            remote_num_antennas_supported, max_antenna_paths_supported);
     uint8_t preferred_peer_antenna_value =
             cs_preferred_peer_antenna_mapping_table_[tone_antenna_config_selection];
     log::info(

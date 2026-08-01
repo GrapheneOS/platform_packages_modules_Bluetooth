@@ -48,7 +48,10 @@
 #include "stack/include/btm_ble_api_types.h"
 #include "stack/include/hci_error_code.h"
 #include "stack/include/main_thread.h"
+#include "bta/gatt/bta_gattc_int.h"
+#include "gd/hci/controller_mock.h"
 #include "test/common/mock_functions.h"
+#include "test/mock/mock_btif_storage.h"
 
 #define TEST_BT com::android::bluetooth::flags
 
@@ -60,6 +63,12 @@ using namespace std::chrono_literals;
 namespace {
 const RawAddress kRawAddress("11:22:33:44:55:66");
 constexpr char kBdName[] = {'k', 'B', 'd', 'N', 'a', 'm', 'e', '\0'};
+
+RawAddress GetTestAddress(uint8_t index) {
+  RawAddress address = kRawAddress;
+  address.address[5] = index;
+  return address;
+}
 }  // namespace
 
 namespace {
@@ -133,9 +142,10 @@ TEST_F(BtifDmWithUidTest, bta_energy_info_cb__with_uid) {
   ASSERT_TRUE(invoke_energy_info_cb_entered);
 }
 
+static bluetooth::hci::Controller* g_controller_override = nullptr;
 bluetooth::os::Handler* bluetooth::shim::GetGdShimHandler() { return nullptr; }
 bluetooth::hci::LeAdvertisingManager* bluetooth::shim::GetAdvertising() { return nullptr; }
-bluetooth::hci::Controller* bluetooth::shim::GetController() { return nullptr; }
+bluetooth::hci::Controller* bluetooth::shim::GetController() { return g_controller_override; }
 bluetooth::hci::HciInterface* bluetooth::shim::GetHciLayer() { return nullptr; }
 bluetooth::hci::RemoteNameRequestModule* bluetooth::shim::GetRemoteNameRequest() { return nullptr; }
 bluetooth::hci::LeScanningManager* bluetooth::shim::GetScanning() { return nullptr; }
@@ -619,3 +629,94 @@ TEST_F(BtifDmWithStackTest, btif_on_name_read_appearance) {
   bluetooth::core::testing::mock_event_callbacks.invoke_device_found_cb =
           [](int /* num_properties */, bt_property_t* /* properties */) {};
 }
+
+struct SavedConfigKey {
+  std::string section;
+  std::string key;
+};
+static std::vector<SavedConfigKey>* g_saved_config_keys = nullptr;
+
+TEST_F(BtifDmTest, sequential_pairing_clears_stale_ble_keys) {
+  set_com_android_bluetooth_flags_pairing_decoupled(true);
+  bta_gattc_cb = {};
+
+  bluetooth::hci::testing::MockController mock_controller;
+  ON_CALL(mock_controller, SupportsBle()).WillByDefault(testing::Return(false));
+  g_controller_override = &mock_controller;
+
+  struct Resetter {
+    ~Resetter() {
+      g_controller_override = nullptr;
+      g_saved_config_keys = nullptr;
+      test::mock::btif_config::btif_config_set_bin.body =
+              [](const std::string&, const std::string&, const uint8_t*, size_t) { return false; };
+    }
+  } resetter;
+
+  std::vector<SavedConfigKey> saved_config_keys;
+  g_saved_config_keys = &saved_config_keys;
+
+  RawAddress dev_a = GetTestAddress(0);
+  RawAddress dev_b = GetTestAddress(1);
+
+  // 1. Device A receives a BLE PID key during bonding
+  tBTA_DM_BLE_KEY key_evt{};
+  key_evt.bd_addr = dev_a;
+  key_evt.key_type = BTM_LE_KEY_PID;
+  tBTM_LE_PID_KEYS pid_keys{};
+  pid_keys.identity_addr = dev_a;
+  tBTM_LE_KEY_VALUE key_value{};
+  key_value.pid_key = pid_keys;
+  key_evt.p_key_value = &key_value;
+
+  tBTA_DM_SEC sec_evt_a{};
+  sec_evt_a.ble_key = key_evt;
+  btif_dm_sec_evt(BTA_DM_BLE_KEY_EVT, &sec_evt_a);
+
+  // Device A completes authentication (entering post-bond window with gatt_over_le SCHEDULED)
+  tBTA_DM_SEC auth_cmpl_a{};
+  auth_cmpl_a.auth_cmpl.bd_addr = dev_a;
+  auth_cmpl_a.auth_cmpl.success = true;
+  btif_dm_sec_evt(BTA_DM_BLE_AUTH_CMPL_EVT, &auth_cmpl_a);
+
+  // 2. Device B starts bonding (via BTA_DM_BLE_CONSENT_REQ_EVT)
+  tBTA_DM_SEC sec_req_b{};
+  sec_req_b.ble_req.bd_addr = dev_b;
+  sec_req_b.ble_req.pairing_algorithm = PairingAlgorithm::NONE;
+  btif_dm_sec_evt(BTA_DM_BLE_CONSENT_REQ_EVT, &sec_req_b);
+
+  // 3. Track calls to btif_config_set_bin during Device B's auth completion
+  test::mock::btif_config::btif_config_set_bin.body =
+          [](const std::string& section, const std::string& key, const uint8_t* /* value */,
+             size_t /* length */) {
+            if (g_saved_config_keys) {
+              g_saved_config_keys->push_back({section, key});
+            }
+            return true;
+          };
+
+  // 4. Device B completes authentication with PENC key only (no PID key)
+  tBTA_DM_BLE_KEY penc_key_evt{};
+  penc_key_evt.bd_addr = dev_b;
+  penc_key_evt.key_type = BTM_LE_KEY_PENC;
+  tBTM_LE_PENC_KEYS penc_keys{};
+  tBTM_LE_KEY_VALUE penc_key_val{};
+  penc_key_val.penc_key = penc_keys;
+  penc_key_evt.p_key_value = &penc_key_val;
+
+  tBTA_DM_SEC sec_penc_b{};
+  sec_penc_b.ble_key = penc_key_evt;
+  btif_dm_sec_evt(BTA_DM_BLE_KEY_EVT, &sec_penc_b);
+
+  tBTA_DM_SEC auth_cmpl_b{};
+  auth_cmpl_b.auth_cmpl.bd_addr = dev_b;
+  auth_cmpl_b.auth_cmpl.success = true;
+  btif_dm_sec_evt(BTA_DM_BLE_AUTH_CMPL_EVT, &auth_cmpl_b);
+
+  // Verify that LE_KEY_PID was NOT saved for Device B
+  EXPECT_THAT(saved_config_keys,
+              testing::Not(testing::Contains(testing::AllOf(
+                      testing::Field(&SavedConfigKey::section, dev_b.ToString()),
+                      testing::Field(&SavedConfigKey::key, "LE_KEY_PID")))));
+}
+

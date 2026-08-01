@@ -215,7 +215,6 @@ typedef enum {
   PERIODIC_SYNC_LOST,
 } tBTM_BLE_PERIODIC_SYNC_STATE;
 
-static struct alarm_t* sync_timeout_alarm;
 typedef struct {
   uint8_t sid;
   RawAddress remote_bda;
@@ -1841,7 +1840,6 @@ void btm_ble_init(void) {
   btm_cb.ble_ctr_cb.addr_mgnt_cb.refresh_raddr_timer =
           alarm_new("btm_ble_addr.refresh_raddr_timer");
   btm_ble_pa_sync_cb = {};
-  sync_timeout_alarm = alarm_new("btm.sync_start_task");
   if (!android::sysprop::bluetooth::Ble::vnd_included()) {
     btm_ble_adv_filter_init();
   }

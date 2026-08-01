@@ -137,64 +137,46 @@ object HeadsetClientHalConstants {
     // AG features masks
     // match up with masks in bt_hf_client.h
     // Three-way calling
-    const val PEER_FEAT_3WAY = 0x00000001
-
+    const val PEER_FEAT_3WAY_CALLING = 0x00000001
     // Echo cancellation and/or noise reduction
-    const val PEER_FEAT_ECNR = 0x00000002
-
+    const val PEER_FEAT_ECHO_CANCELLATION_NOISE_REDUCTION = 0x00000002
     // Voice recognition
-    const val PEER_FEAT_VREC = 0x00000004
-
+    const val PEER_FEAT_VOICE_RECOGNITION = 0x00000004
     // In-band ring tone
     const val PEER_FEAT_INBAND = 0x00000008
-
     // Attach a phone number to a voice tag
-    const val PEER_FEAT_VTAG = 0x00000010
-
+    const val PEER_FEAT_VOICE_TAG = 0x00000010
     // Ability to reject incoming call
-    const val PEER_FEAT_REJECT = 0x00000020
-
+    const val PEER_FEAT_REJECT_CALL = 0x00000020
     // Enhanced Call Status
-    const val PEER_FEAT_ECS = 0x00000040
-
+    const val PEER_FEAT_ENHANCED_CALL_STATUS = 0x00000040
     // Enhanced Call Control
-    const val PEER_FEAT_ECC = 0x00000080
-
+    const val PEER_FEAT_ENHANCED_CALL_CONTROL = 0x00000080
     // Extended error codes
-    const val PEER_FEAT_EXTERR = 0x00000100
-
+    const val PEER_FEAT_EXTENDED_ERROR_CODES = 0x00000100
     // Codec Negotiation
-    const val PEER_FEAT_CODEC = 0x00000200
-
-    // HFP 1.7 features
+    const val PEER_FEAT_CODEC_NEGOTIATION = 0x00000200
     // HF Indicators
-    const val PEER_FEAT_HF_IND = 0x00000400
-
+    const val PEER_FEAT_HF_INDICATORS = 0x00000400
     // ESCO S4 link setting
     const val PEER_FEAT_ESCO_S4 = 0x00000800
 
     // AG's 3WC features masks
     // match up with masks in bt_hf_client.h
-    // 0  Release waiting call or held calls
-    const val CHLD_FEAT_REL = 0x00000001
-
-    // 1  Release active calls and accept other (waiting or held) cal
-    const val CHLD_FEAT_REL_ACC = 0x00000002
-
-    // 1x Release specified active call only
-    const val CHLD_FEAT_REL_X = 0x00000004
-
-    // 2  Active calls on hold and accept other (waiting or held) call
-    const val CHLD_FEAT_HOLD_ACC = 0x00000008
-
-    // 2x Request private mode with specified call (put the rest on hold)
-    const val CHLD_FEAT_PRIV_X = 0x00000010
-
-    // 3  Add held call to multiparty
+    // (CHLD=0)  Release waiting call or held calls
+    const val CHLD_FEAT_RELEASE_HELD_OR_WAITING_CALL = 0x00000001
+    // (CHLD=1)  Release active calls and accept other (waiting or held) call
+    const val CHLD_FEAT_RELEASE_AND_ACCEPT_CALL = 0x00000002
+    // (CHLD=1x) Release specified active call only
+    const val CHLD_FEAT_RELEASE_SPECIFIC_CALL = 0x00000004
+    // (CHLD=2)  Active calls on hold and accept other (waiting or held) call
+    const val CHLD_FEAT_HOLD_AND_ACCEPT_CALL = 0x00000008
+    // (CHLD=2x) Request private mode with specified call (put the rest on hold)
+    const val CHLD_FEAT_PRIVATE_CONSULTATION_MODE = 0x00000010
+    // (CHLD=3)  Add held call to multiparty
     const val CHLD_FEAT_MERGE = 0x00000020
-
-    // 4  Connect two calls and leave (disconnect from) multiparty
-    const val CHLD_FEAT_MERGE_DETACH = 0x00000040
+    // (CHLD=4)  Connect two calls and leave (disconnect from) multiparty
+    const val CHLD_FEAT_MERGE_AND_DETACH = 0x00000040
 
     // AT Commands
     // These Commands values must match with Constants defined in
@@ -204,7 +186,4 @@ object HeadsetClientHalConstants {
     const val HANDSFREECLIENT_AT_CMD_NREC = 15
     const val HANDSFREECLIENT_AT_CMD_VENDOR_SPECIFIC_CMD = 16
     const val HANDSFREECLIENT_AT_CMD_BIEV = 17
-
-    // Flag to check for local NREC support
-    const val HANDSFREECLIENT_NREC_SUPPORTED = true
 }

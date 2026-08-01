@@ -42,6 +42,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
@@ -371,6 +372,75 @@ public class MapClientStateMachineTest {
         mStateMachine.sendMapMessage(contacts, testMessage, null, null);
         mLooper.dispatchAll();
         verify(mMasClient).makeRequest(any(RequestPushMessage.class));
+    }
+
+    /** Test sending a message with an unresolvable thread URI aborts without sending. */
+    @Test
+    public void testSendMapMessage_unresolvableThreadUri_abortsSend() {
+        masConnected_whenConnecting_isConnected(); // transition to connected state
+
+        String testMessage = "Hello World!";
+        doReturn(false).when(mDatabase).addThreadContactsToEntries(any(), any());
+        Uri[] contacts = new Uri[] {Uri.parse("tel:/content://mms-sms/conversations/100")};
+
+        verify(mMasClient, never()).makeRequest(any(RequestPushMessage.class));
+        boolean result = mStateMachine.sendMapMessage(contacts, testMessage, null, null);
+        mLooper.dispatchAll();
+
+        assertThat(result).isFalse();
+        verify(mMasClient, never()).makeRequest(any(RequestPushMessage.class));
+    }
+
+    /** Test sending a message with a resolvable thread URI succeeds. */
+    @Test
+    public void testSendMapMessage_resolvableThreadUri_succeeds() {
+        masConnected_whenConnecting_isConnected(); // transition to connected state
+
+        // Stub mDatabase to populate a recipient for thread 100
+        doAnswer(
+                        invocation -> {
+                            Bmessage bmsg = invocation.getArgument(0);
+                            VCardEntry destEntry = new VCardEntry();
+                            VCardProperty destEntryPhone = new VCardProperty();
+                            destEntryPhone.setName(VCardConstants.PROPERTY_TEL);
+                            destEntryPhone.addValues("5551212");
+                            destEntry.addProperty(destEntryPhone);
+                            bmsg.addRecipient(destEntry);
+                            return true;
+                        })
+                .when(mDatabase)
+                .addThreadContactsToEntries(any(), any());
+
+        String testMessage = "Hello World!";
+        Uri[] contacts = new Uri[] {Uri.parse("tel:/content://mms-sms/conversations/100")};
+
+        verify(mMasClient, never()).makeRequest(any(RequestPushMessage.class));
+        boolean result = mStateMachine.sendMapMessage(contacts, testMessage, null, null);
+        mLooper.dispatchAll();
+
+        assertThat(result).isTrue();
+        verify(mMasClient).makeRequest(any(RequestPushMessage.class));
+    }
+
+    /** Test sending a message with a mix of an unresolvable thread and a valid tel URI aborts. */
+    @Test
+    public void testSendMapMessage_mixedContactsUri_oneUnresolvableOneDirectTel_abortsSend() {
+        masConnected_whenConnecting_isConnected(); // transition to connected state
+
+        String testMessage = "Hello World!";
+        Uri[] contacts =
+                new Uri[] {
+                    Uri.parse("tel:/content://mms-sms/conversations/100"), // Unresolvable
+                    Uri.parse("tel://5551212") // Valid direct number
+                };
+
+        doReturn(false).when(mDatabase).addThreadContactsToEntries(any(), any());
+        verify(mMasClient, never()).makeRequest(any(RequestPushMessage.class));
+        boolean result = mStateMachine.sendMapMessage(contacts, testMessage, null, null);
+        mLooper.dispatchAll();
+
+        assertThat(result).isFalse();
+        verify(mMasClient, never()).makeRequest(any(RequestPushMessage.class));
     }
 
     /** Test message sent successfully */

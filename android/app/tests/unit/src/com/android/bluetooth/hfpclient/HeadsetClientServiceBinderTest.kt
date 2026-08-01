@@ -16,13 +16,25 @@
 
 package com.android.bluetooth.hfpclient
 
+import android.bluetooth.BluetoothHeadsetClient.EXTRA_AG_FEATURE_ECC
+import android.bluetooth.BluetoothHeadsetClient.EXTRA_AG_FEATURE_VOICE_RECOGNITION
+import android.bluetooth.BluetoothHeadsetClient.EXTRA_BATTERY_LEVEL
+import android.bluetooth.BluetoothHeadsetClient.EXTRA_NETWORK_ROAMING
+import android.bluetooth.BluetoothHeadsetClient.EXTRA_NETWORK_SIGNAL_STRENGTH
+import android.bluetooth.BluetoothHeadsetClient.EXTRA_NETWORK_STATUS
+import android.bluetooth.BluetoothHeadsetClient.EXTRA_OPERATOR_NAME
+import android.bluetooth.BluetoothHeadsetClient.EXTRA_SUBSCRIBER_INFO
+import android.bluetooth.BluetoothHeadsetClient.NetworkServiceState
 import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED
 import android.bluetooth.BluetoothProfile.STATE_CONNECTED
 import android.content.AttributionSource
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.getTestDevice
+import com.android.bluetooth.hfpclient.HeadsetClientHalConstants.PEER_FEAT_ENHANCED_CALL_CONTROL
+import com.android.bluetooth.hfpclient.HeadsetClientHalConstants.PEER_FEAT_VOICE_RECOGNITION
 import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
+import com.google.common.truth.Truth.assertThat
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -215,10 +227,37 @@ class HeadsetClientServiceBinderTest {
     }
 
     @Test
-    fun getCurrentAgEvents_callsServiceMethod() {
-        binder.getCurrentAgEvents(device, source)
+    fun getCurrentAgEvents_deviceConnected_returnsEvents() {
+        val state = NetworkServiceState(device, true, "operator", 1, false)
+        doReturn(state).whenever(service).getNetworkServiceState(device)
+        doReturn("subscriber").whenever(service).getSubscriberInfo(device)
+        doReturn(5).whenever(service).getRemoteBatteryLevel(device)
 
-        verify(service).getCurrentAgEvents(device)
+        val events = binder.getCurrentAgEvents(device, source)
+
+        assertThat(events).isNotNull()
+        assertThat(events.getInt(EXTRA_BATTERY_LEVEL)).isEqualTo(5)
+        assertThat(events.getInt(EXTRA_NETWORK_ROAMING)).isEqualTo(0)
+        assertThat(events.getInt(EXTRA_NETWORK_SIGNAL_STRENGTH)).isEqualTo(1)
+        assertThat(events.getInt(EXTRA_NETWORK_STATUS)).isEqualTo(1)
+        assertThat(events.getString(EXTRA_OPERATOR_NAME)).isEqualTo("operator")
+        assertThat(events.getString(EXTRA_SUBSCRIBER_INFO)).isEqualTo("subscriber")
+    }
+
+    @Test
+    fun getCurrentAgEvents_deviceNotConnected_returnsNull() {
+        doReturn(null).whenever(service).getNetworkServiceState(device)
+        doReturn(null).whenever(service).getSubscriberInfo(device)
+        doReturn(0).whenever(service).getRemoteBatteryLevel(device)
+
+        assertThat(binder.getCurrentAgEvents(device, source)).isNull()
+    }
+
+    @Test
+    fun getNetworkServiceState_callsServiceMethod() {
+        binder.getNetworkServiceState(device, source)
+
+        verify(service).getNetworkServiceState(device)
     }
 
     @Test
@@ -233,9 +272,14 @@ class HeadsetClientServiceBinderTest {
 
     @Test
     fun getCurrentAgFeatures_callsServiceMethod() {
-        binder.getCurrentAgFeatures(device, source)
+        val featuresSet = setOf(PEER_FEAT_ENHANCED_CALL_CONTROL, PEER_FEAT_VOICE_RECOGNITION)
+        doReturn(featuresSet).whenever(service).getCurrentAgFeatures(device)
 
-        verify(service).getCurrentAgFeaturesBundle(device)
+        val features = binder.getCurrentAgFeatures(device, source)
+
+        assertThat(features).isNotNull()
+        assertThat(features.getBoolean(EXTRA_AG_FEATURE_VOICE_RECOGNITION)).isTrue()
+        assertThat(features.getBoolean(EXTRA_AG_FEATURE_ECC)).isTrue()
     }
 
     @Test

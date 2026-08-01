@@ -20,20 +20,23 @@ import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTING;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 
-import static com.android.bluetooth.TestUtils.getRealDevice;
-import static com.android.bluetooth.TestUtils.mockGetBluetoothManager;
+import static com.android.bluetooth.TestUtils.getTestDevice;
 import static com.android.bluetooth.TestUtils.mockGetSystemService;
 
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
+import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothManager;
 import android.content.ComponentName;
 import android.net.Uri;
 import android.os.Bundle;
@@ -89,14 +92,16 @@ public class BluetoothCallingConnectionServiceTest {
     @Mock private CallAudioServer mCallAudioServer;
     @Mock private HeadsetClientService mHeadsetClientService;
     @Mock private TelecomManager mTelecomManager;
+    @Mock private BluetoothAdapter mBluetoothAdapter;
+    @Mock private BluetoothManager mBluetoothManager;
 
     private static final String TEST_NUMBER = "000-111-2222";
     private static final String TEST_NUMBER_2 = "111-222-3333";
 
     private TestLooper mTestLooper;
 
-    private final BluetoothDevice mDevice = getRealDevice("01:23:45:67:89:AB");
-    private final BluetoothDevice mDevice2 = getRealDevice("01:23:45:67:89:AC");
+    private final BluetoothDevice mDevice = getTestDevice("01:23:45:67:89:AB");
+    private final BluetoothDevice mDevice2 = getTestDevice("01:23:45:67:89:AC");
 
     private BluetoothCallingConnectionService mConnectionService;
 
@@ -129,7 +134,22 @@ public class BluetoothCallingConnectionServiceTest {
         mockGetSystemService(mConnectionService, TelecomManager.class, mTelecomManager);
         doReturn(getPhoneAccount(mDevice)).when(mTelecomManager).getPhoneAccount(any());
 
-        mockGetBluetoothManager(mConnectionService);
+        mockGetSystemService(mConnectionService, BluetoothManager.class, mBluetoothManager);
+        doReturn(mBluetoothAdapter).when(mBluetoothManager).getAdapter();
+
+        // Mock getRemoteDevice() to return our test device instances directly
+        doAnswer(
+                        invocation -> {
+                            String address = invocation.getArgument(0);
+                            if (address.equals(mDevice.getAddress())) {
+                                return mDevice;
+                            } else if (address.equals(mDevice2.getAddress())) {
+                                return mDevice2;
+                            }
+                            return getTestDevice(address);
+                        })
+                .when(mBluetoothAdapter)
+                .getRemoteDevice(anyString());
     }
 
     @After
@@ -1096,6 +1116,26 @@ public class BluetoothCallingConnectionServiceTest {
         verify(mockCallingDevice).onConference(connection1, connection2);
     }
 
+    @Test
+    public void onConference_nonBluetoothConnection1_doesNotCallDevice() {
+        createService();
+        Connection connection1 = mock(Connection.class);
+        BluetoothConnection connection2 = mock(BluetoothConnection.class);
+        mConnectionService.onConference(connection1, connection2);
+        verify(mHeadsetClientService, never()).conference(any(), any(), any());
+        verify(mCallAudioServer, never()).conference(any(), any(), any());
+    }
+
+    @Test
+    public void onConference_nonBluetoothConnection2_doesNotCallDevice() {
+        createService();
+        BluetoothConnection connection1 = mock(BluetoothConnection.class);
+        Connection connection2 = mock(Connection.class);
+        mConnectionService.onConference(connection1, connection2);
+        verify(mHeadsetClientService, never()).conference(any(), any(), any());
+        verify(mCallAudioServer, never()).conference(any(), any(), any());
+    }
+
     // onConnectionAdded
 
     @Test
@@ -1209,6 +1249,24 @@ public class BluetoothCallingConnectionServiceTest {
         assertThat(connection.isAssociated()).isFalse();
         assertThat(mConnectionService.getCallingDevice(mDevice)).isNull();
         assertThat(mConnectionService.getAllConferences().size()).isEqualTo(0);
+    }
+
+    @Test
+    public void onConnectionAdded_nonBluetoothConnection_doesNotCrash() {
+        createService();
+
+        // Add non-Bluetooth connection
+        Connection connection = mock(Connection.class);
+        mConnectionService.onConnectionAdded(connection);
+
+        // Advance time and dispatch messages
+        mTestLooper.moveTimeForward(200);
+        mTestLooper.dispatchAll();
+
+        // The request should be dropped. There should be no cast to BluetoothConnection, which
+        // would ultimately cause a class cast exception. There's unfortunately nothing to verify
+        // here besides the fact that we don't crash, as no external state is changed and the
+        // function in question doesn't have a return value.
     }
 
     // ---------------------------------------------------------------------------------------------

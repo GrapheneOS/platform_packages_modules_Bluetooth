@@ -216,6 +216,8 @@ int register_com_android_bluetooth_le_audio_peripheral(JNIEnv* env);
 
 int register_com_android_bluetooth_mcp_client(JNIEnv* env);
 
+int register_com_android_bluetooth_ccp_client(JNIEnv* env);
+
 int register_com_android_bluetooth_vc(JNIEnv* env);
 
 int register_com_android_bluetooth_vcp_renderer(JNIEnv* env);

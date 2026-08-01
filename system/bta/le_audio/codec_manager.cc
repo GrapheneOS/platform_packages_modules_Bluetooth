@@ -166,10 +166,6 @@ public:
     dual_bidirection_swb_supported_ = bluetooth::os::GetSystemPropertyBool(
             "bluetooth.leaudio.dual_bidirection_swb.supported", false);
     bluetooth::le_audio::AudioSetConfigurationProvider::Initialize(GetCodecLocation());
-    if (!com_android_bluetooth_flags_leaudio_codec_id_support()) {
-      UpdateOffloadCapability(offloading_preference);
-    }
-
     if (IsUsingCodecExtensibility()) {
       codec_provider_info_ =
               audio::le_audio::LeAudioClientInterface::Get()->GetCodecConfigProviderInfo();
@@ -183,9 +179,7 @@ public:
       }
     }
 
-    if (com_android_bluetooth_flags_leaudio_codec_id_support()) {
-      UpdateOffloadCapability(offloading_preference);
-    }
+    UpdateOffloadCapability(offloading_preference);
   }
   ~codec_manager_impl() {
     if (GetCodecLocation() != CodecLocation::HOST) {
@@ -1406,8 +1400,7 @@ private:
     }
 
     auto adsp_capabilities = ::bluetooth::audio::le_audio::get_offload_capabilities();
-    if (IsUsingCodecExtensibility() && codec_provider_info_.has_value() &&
-        com_android_bluetooth_flags_leaudio_codec_id_support()) {
+    if (IsUsingCodecExtensibility() && codec_provider_info_.has_value()) {
       storeAdditionalCodecFromProviderInfo(codec_provider_info_.value());
     } else {
       /* Note, this API gives us only LC3 codec.  */

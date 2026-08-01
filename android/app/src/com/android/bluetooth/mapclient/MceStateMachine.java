@@ -81,6 +81,7 @@ import com.android.vcard.VCardProperty;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Calendar;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -344,7 +345,14 @@ class MceStateMachine extends StateMachine {
             String message,
             PendingIntent sentIntent,
             PendingIntent deliveredIntent) {
-        Log.d(TAG, mDevice + ": Send, message=" + message);
+        Log.d(
+                TAG,
+                "["
+                        + mDevice
+                        + "] sendMapMessage: message="
+                        + message
+                        + ", to="
+                        + Arrays.toString(contacts));
         if (contacts == null || contacts.length <= 0) {
             return false;
         }
@@ -356,11 +364,24 @@ class MceStateMachine extends StateMachine {
 
             for (Uri contact : contacts) {
                 // Who to send the message to.
-                Log.v(TAG, "Scheme " + contact.getScheme());
+                Log.v(
+                        TAG,
+                        ("[" + mDevice + "] sendMapMessage: ")
+                                + ("try scheme=" + contact.getScheme())
+                                + (" uri=" + contact));
                 if (PhoneAccount.SCHEME_TEL.equals(contact.getScheme())) {
                     String path = contact.getPath();
                     if (path != null && path.contains(Telephony.Threads.CONTENT_URI.toString())) {
-                        mDatabase.addThreadContactsToEntries(bmsg, contact.getLastPathSegment());
+                        boolean threadResolutionSucceeded =
+                                mDatabase.addThreadContactsToEntries(
+                                        bmsg, contact.getLastPathSegment());
+                        if (!threadResolutionSucceeded) {
+                            Log.w(
+                                    TAG,
+                                    ("[" + mDevice + "] sendMapMessage: ")
+                                            + "Could not resolve thread, abort");
+                            return false;
+                        }
                     } else {
                         VCardEntry destEntry = new VCardEntry();
                         VCardProperty destEntryPhone = new VCardProperty();
@@ -368,7 +389,10 @@ class MceStateMachine extends StateMachine {
                         destEntryPhone.addValues(contact.getSchemeSpecificPart());
                         destEntry.addProperty(destEntryPhone);
                         bmsg.addRecipient(destEntry);
-                        Log.v(TAG, "Sending to phone numbers " + destEntryPhone.getValueList());
+                        Log.v(
+                                TAG,
+                                ("[" + mDevice + "] sendMapMessage: ")
+                                        + ("Add number=" + destEntryPhone.getValueList()));
                     }
                 } else if (SCHEME_MAILTO.equals(contact.getScheme())) {
                     VCardEntry destEntry = new VCardEntry();
@@ -377,12 +401,27 @@ class MceStateMachine extends StateMachine {
                     destEntryContact.addValues(contact.getSchemeSpecificPart());
                     destEntry.addProperty(destEntryContact);
                     bmsg.addRecipient(destEntry);
-                    Log.d(TAG, "SPECIFIC: " + contact.getSchemeSpecificPart());
-                    Log.d(TAG, "Sending to emails " + destEntryContact.getValueList());
+                    Log.v(
+                            TAG,
+                            ("[" + mDevice + "] sendMapMessage: ")
+                                    + "Add email="
+                                    + destEntryContact.getValueList());
                 } else {
-                    Log.w(TAG, "Scheme " + contact.getScheme() + " not supported.");
+                    Log.w(
+                            TAG,
+                            ("[" + mDevice + "] sendMapMessage: ")
+                                    + ("Unknown scheme=" + contact.getScheme() + ", abort"));
                     return false;
                 }
+            }
+
+            // Check if any valid recipients were resolved and added to the message
+            if (bmsg.getRecipients().isEmpty()) {
+                Log.w(
+                        TAG,
+                        ("[" + mDevice + "] sendMapMessage: ")
+                                + "No valid recipients for contacts, abort");
+                return false;
             }
 
             // Message of the body.

@@ -22,16 +22,6 @@ flag {
 }
 
 flag {
-    name: "skip_excess_name_discovery"
-    namespace: "bluetooth"
-    description: "Skip name discovery during BR/EDR pairing if the name is already known"
-    bug: "434973460"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "reject_bond_request_during_bonding"
     namespace: "bluetooth"
     description: "Don't accept new bond request when bonding"

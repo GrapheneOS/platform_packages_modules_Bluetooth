@@ -115,7 +115,7 @@ class HfpClientCall(
     }
 
     override fun unhold() {
-        stateMachine.acceptCall(HeadsetClientHalConstants.CALL_ACCEPT_HOLD)
+        stateMachine.unholdCall()
     }
 
     override fun terminate() {

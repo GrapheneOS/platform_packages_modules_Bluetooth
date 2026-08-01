@@ -30,6 +30,7 @@ import com.android.bluetooth.avrcpcontroller.AvrcpControllerService;
 import com.android.bluetooth.bas.BatteryService;
 import com.android.bluetooth.bass_client.BassClientService;
 import com.android.bluetooth.broadcastsink.BroadcastSinkService;
+import com.android.bluetooth.ccp.CcpClientService;
 import com.android.bluetooth.csip.CsipSetCoordinatorService;
 import com.android.bluetooth.gatt.GattService;
 import com.android.bluetooth.hap.HapClientService;
@@ -95,7 +96,8 @@ public class Config {
     private static final int[] LE_AUDIO_UNICAST_PERIPHERAL_PROFILES = {
         BluetoothProfile.LE_AUDIO_PERIPHERAL,
         BluetoothProfile.MCP_CLIENT,
-        BluetoothProfile.VCP_RENDERER
+        BluetoothProfile.VCP_RENDERER,
+        BluetoothProfile.CCP_CLIENT
     };
 
     /**
@@ -158,6 +160,7 @@ public class Config {
                 new ProfileConfig(VcpRendererService.isEnabled(), BluetoothProfile.VCP_RENDERER),
                 new ProfileConfig(
                         BroadcastSinkService.isEnabled(), BluetoothProfile.LE_AUDIO_BROADCAST_SINK),
+                new ProfileConfig(CcpClientService.isEnabled(), BluetoothProfile.CCP_CLIENT),
             };
 
     private Config() {}

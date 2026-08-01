@@ -222,6 +222,10 @@ public class AdapterProperties {
         BluetoothSap.invalidateBluetoothGetConnectionStateCache();
     }
 
+    String getAddress() {
+        return Util.getAddressStringFromByte(mAddress);
+    }
+
     public ParcelUuid[] getUuids() {
         return mUuids;
     }

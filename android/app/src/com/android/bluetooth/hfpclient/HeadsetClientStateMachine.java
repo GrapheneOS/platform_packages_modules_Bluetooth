@@ -61,7 +61,6 @@ import android.content.Intent;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
-import android.os.Bundle;
 import android.os.Looper;
 import android.os.Message;
 import android.os.SystemClock;
@@ -120,10 +119,11 @@ public class HeadsetClientStateMachine extends StateMachine {
     private static final int ACCEPT_CALL = 12;
     private static final int REJECT_CALL = 13;
     private static final int HOLD_CALL = 14;
-    private static final int TERMINATE_CALL = 15;
-    private static final int ENTER_PRIVATE_MODE = 16;
-    private static final int SEND_DTMF = 17;
-    private static final int EXPLICIT_CALL_TRANSFER = 18;
+    private static final int UNHOLD_CALL = 15;
+    private static final int TERMINATE_CALL = 16;
+    private static final int ENTER_PRIVATE_MODE = 17;
+    private static final int SEND_DTMF = 18;
+    private static final int EXPLICIT_CALL_TRANSFER = 19;
     private static final int DISABLE_NREC = 20;
     private static final int SEND_VENDOR_AT_COMMAND = 21;
     private static final int SEND_BIEV = 22;
@@ -197,17 +197,14 @@ public class HeadsetClientStateMachine extends StateMachine {
     // mConference.
     private HfpClientConferenceCall mConferenceUpdate = null;
 
-    private int mIndicatorNetworkState;
-    private int mIndicatorNetworkType;
-    private int mIndicatorNetworkSignal;
+    private String mSubscriberInfo = null;
+    private NetworkServiceState mNetworkServiceState;
+
     private int mIndicatorBatteryLevel;
     private boolean mInBandRing;
 
     private int mCommandedSpeakerVolume = -1;
     private int mCommandedMicGain = -1;
-
-    private String mOperatorName;
-    private String mSubscriberInfo;
 
     // queue of send actions (pair action, action_data)
     private final ArrayDeque<Pair<Integer, Object>> mQueuedActions = new ArrayDeque<>();
@@ -233,8 +230,8 @@ public class HeadsetClientStateMachine extends StateMachine {
     private int mVoiceRecognitionActive;
 
     // general peer features and call handling features
-    private int mPeerFeatures;
-    private int mChldFeatures;
+    private final Set<Integer> mPeerFeatures = ConcurrentHashMap.newKeySet();
+    private final Set<Integer> mChldFeatures = ConcurrentHashMap.newKeySet();
 
     // This is returned when requesting focus from AudioManager
     private AudioFocusRequest mAudioFocusRequest;
@@ -260,7 +257,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         mAdapterService = requireNonNull(adapterService);
         mService = requireNonNull(headsetClientService);
         mNativeInterface = nativeInterface;
-        mAudioManager = mService.getAudioManager();
+        mAudioManager = adapterService.getSystemService(AudioManager.class);
         mHeadset = headset;
 
         if (Flags.callAudioServer()) {
@@ -278,13 +275,9 @@ public class HeadsetClientStateMachine extends StateMachine {
 
         mVoiceRecognitionActive = HeadsetClientHalConstants.VR_STATE_STOPPED;
 
-        mIndicatorNetworkState = HeadsetClientHalConstants.NETWORK_STATE_NOT_AVAILABLE;
-        mIndicatorNetworkType = HeadsetClientHalConstants.SERVICE_TYPE_HOME;
-        mIndicatorNetworkSignal = 0;
-        mIndicatorBatteryLevel = 0;
-
-        mOperatorName = null;
+        mNetworkServiceState = new NetworkServiceState(mDevice, false, null, 0, false);
         mSubscriberInfo = null;
+        mIndicatorBatteryLevel = 0;
 
         mAudioRoutePolicy = new HeadsetClientAudioRoutePolicy(mDevice, adapterService);
 
@@ -472,6 +465,10 @@ public class HeadsetClientStateMachine extends StateMachine {
         sendMessage(HOLD_CALL);
     }
 
+    public void unholdCall() {
+        sendMessage(UNHOLD_CALL);
+    }
+
     public void enterPrivateMode(int callIndex) {
         sendMessage(ENTER_PRIVATE_MODE, callIndex);
     }
@@ -492,107 +489,29 @@ public class HeadsetClientStateMachine extends StateMachine {
         return mConference;
     }
 
-    // AG Indicators, for network state and battery level
+    // AG Subscriber Info
+    public synchronized String getSubscriberInfo() {
+        return mSubscriberInfo;
+    }
 
-    public synchronized Bundle getCurrentAgEvents() {
-        Bundle b = new Bundle();
-        b.putInt(BluetoothHeadsetClient.EXTRA_NETWORK_STATUS, mIndicatorNetworkState);
-        b.putInt(BluetoothHeadsetClient.EXTRA_NETWORK_SIGNAL_STRENGTH, mIndicatorNetworkSignal);
-        b.putInt(BluetoothHeadsetClient.EXTRA_NETWORK_ROAMING, mIndicatorNetworkType);
-        b.putInt(BluetoothHeadsetClient.EXTRA_BATTERY_LEVEL, mIndicatorBatteryLevel);
-        b.putString(BluetoothHeadsetClient.EXTRA_OPERATOR_NAME, mOperatorName);
-        b.putString(BluetoothHeadsetClient.EXTRA_SUBSCRIBER_INFO, mSubscriberInfo);
-        return b;
+    // AG Battery Level
+    public synchronized int getRemoteBatteryLevel() {
+        return mIndicatorBatteryLevel;
+    }
+
+    // AG Network Service State
+    public synchronized NetworkServiceState getNetworkServiceState() {
+        return mNetworkServiceState;
     }
 
     // Supported Features
 
-    public synchronized Bundle getCurrentAgFeaturesBundle() {
-        Bundle b = new Bundle();
-        if ((mPeerFeatures & HeadsetClientHalConstants.PEER_FEAT_3WAY)
-                == HeadsetClientHalConstants.PEER_FEAT_3WAY) {
-            b.putBoolean(BluetoothHeadsetClient.EXTRA_AG_FEATURE_3WAY_CALLING, true);
-        }
-        if ((mPeerFeatures & HeadsetClientHalConstants.PEER_FEAT_VREC)
-                == HeadsetClientHalConstants.PEER_FEAT_VREC) {
-            b.putBoolean(BluetoothHeadsetClient.EXTRA_AG_FEATURE_VOICE_RECOGNITION, true);
-        }
-        if ((mPeerFeatures & HeadsetClientHalConstants.PEER_FEAT_REJECT)
-                == HeadsetClientHalConstants.PEER_FEAT_REJECT) {
-            b.putBoolean(BluetoothHeadsetClient.EXTRA_AG_FEATURE_REJECT_CALL, true);
-        }
-        if ((mPeerFeatures & HeadsetClientHalConstants.PEER_FEAT_ECC)
-                == HeadsetClientHalConstants.PEER_FEAT_ECC) {
-            b.putBoolean(BluetoothHeadsetClient.EXTRA_AG_FEATURE_ECC, true);
-        }
-
-        // add individual CHLD support extras
-        if ((mChldFeatures & HeadsetClientHalConstants.CHLD_FEAT_HOLD_ACC)
-                == HeadsetClientHalConstants.CHLD_FEAT_HOLD_ACC) {
-            b.putBoolean(BluetoothHeadsetClient.EXTRA_AG_FEATURE_ACCEPT_HELD_OR_WAITING_CALL, true);
-        }
-        if ((mChldFeatures & HeadsetClientHalConstants.CHLD_FEAT_REL)
-                == HeadsetClientHalConstants.CHLD_FEAT_REL) {
-            b.putBoolean(
-                    BluetoothHeadsetClient.EXTRA_AG_FEATURE_RELEASE_HELD_OR_WAITING_CALL, true);
-        }
-        if ((mChldFeatures & HeadsetClientHalConstants.CHLD_FEAT_REL_ACC)
-                == HeadsetClientHalConstants.CHLD_FEAT_REL_ACC) {
-            b.putBoolean(BluetoothHeadsetClient.EXTRA_AG_FEATURE_RELEASE_AND_ACCEPT, true);
-        }
-        if ((mChldFeatures & HeadsetClientHalConstants.CHLD_FEAT_MERGE)
-                == HeadsetClientHalConstants.CHLD_FEAT_MERGE) {
-            b.putBoolean(BluetoothHeadsetClient.EXTRA_AG_FEATURE_MERGE, true);
-        }
-        if ((mChldFeatures & HeadsetClientHalConstants.CHLD_FEAT_MERGE_DETACH)
-                == HeadsetClientHalConstants.CHLD_FEAT_MERGE_DETACH) {
-            b.putBoolean(BluetoothHeadsetClient.EXTRA_AG_FEATURE_MERGE_AND_DETACH, true);
-        }
-
-        return b;
-    }
-
     public synchronized Set<Integer> getCurrentAgFeatures() {
-        HashSet<Integer> features = new HashSet<>();
-
-        // TODO: Adding integers here is bad, as they occupy the same domain as each other and step
-        // on each other's values. Use strings instead if we must
-
-        if (isSupported(mPeerFeatures, HeadsetClientHalConstants.PEER_FEAT_3WAY)) {
-            features.add(HeadsetClientHalConstants.PEER_FEAT_3WAY);
-        }
-        if (isSupported(mPeerFeatures, HeadsetClientHalConstants.PEER_FEAT_VREC)) {
-            features.add(HeadsetClientHalConstants.PEER_FEAT_VREC);
-        }
-        if (isSupported(mPeerFeatures, HeadsetClientHalConstants.PEER_FEAT_REJECT)) {
-            features.add(HeadsetClientHalConstants.PEER_FEAT_REJECT);
-        }
-        if (isSupported(mPeerFeatures, HeadsetClientHalConstants.PEER_FEAT_ECC)) {
-            features.add(HeadsetClientHalConstants.PEER_FEAT_ECC);
-        }
-
-        // add individual CHLD support extras
-        if (isSupported(mChldFeatures, HeadsetClientHalConstants.CHLD_FEAT_HOLD_ACC)) {
-            features.add(HeadsetClientHalConstants.CHLD_FEAT_HOLD_ACC);
-        }
-        if (isSupported(mChldFeatures, HeadsetClientHalConstants.CHLD_FEAT_REL)) {
-            features.add(HeadsetClientHalConstants.CHLD_FEAT_REL);
-        }
-        if (isSupported(mChldFeatures, HeadsetClientHalConstants.CHLD_FEAT_REL_ACC)) {
-            features.add(HeadsetClientHalConstants.CHLD_FEAT_REL_ACC);
-        }
-        if (isSupported(mChldFeatures, HeadsetClientHalConstants.CHLD_FEAT_MERGE)) {
-            features.add(HeadsetClientHalConstants.CHLD_FEAT_MERGE);
-        }
-        if (isSupported(mChldFeatures, HeadsetClientHalConstants.CHLD_FEAT_MERGE_DETACH)) {
-            features.add(HeadsetClientHalConstants.CHLD_FEAT_MERGE_DETACH);
-        }
-
-        return features;
+        return Set.copyOf(mPeerFeatures);
     }
 
-    private static boolean isSupported(int bitfield, int mask) {
-        return (bitfield & mask) == mask;
+    public synchronized Set<Integer> getCurrentAgChldFeatures() {
+        return Set.copyOf(mChldFeatures);
     }
 
     // Vendor specific AT Commands
@@ -611,18 +530,12 @@ public class HeadsetClientStateMachine extends StateMachine {
             debug("Enter");
 
             // cleanup
-            mIndicatorNetworkState = HeadsetClientHalConstants.NETWORK_STATE_NOT_AVAILABLE;
-            mIndicatorNetworkType = HeadsetClientHalConstants.SERVICE_TYPE_HOME;
-            mIndicatorNetworkSignal = 0;
+            mNetworkServiceState = new NetworkServiceState(mDevice, false, null, 0, false);
+            mSubscriberInfo = null;
             mIndicatorBatteryLevel = 0;
             mInBandRing = false;
 
             mAudioCodec = HeadsetClientHalConstants.CODEC_NONE;
-
-            // will be set on connect
-
-            mOperatorName = null;
-            mSubscriberInfo = null;
 
             mQueuedActions.clear();
 
@@ -631,8 +544,8 @@ public class HeadsetClientStateMachine extends StateMachine {
             mConference = null;
             mConferenceUpdate = null;
 
-            mPeerFeatures = 0;
-            mChldFeatures = 0;
+            mPeerFeatures.clear();
+            mChldFeatures.clear();
 
             removeMessages(QUERY_CURRENT_CALLS);
 
@@ -818,20 +731,18 @@ public class HeadsetClientStateMachine extends StateMachine {
          * <p>There is no native DISCONNECTING state.
          */
         private void processConnectionEvent(int state, int peerFeat, int chldFeat) {
-            debug(
-                    ("Handle state=" + halConnectionStateToString(state))
-                            + (", peerFeatures=" + peerFeat)
-                            + (", chldFeatures=" + chldFeat));
+            debug("Handle state=" + halConnectionStateToString(state));
             switch (state) {
                 case HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED -> {
                     transitionTo(mDisconnected);
                 }
                 case HeadsetClientHalConstants.CONNECTION_STATE_SLC_CONNECTED -> {
-                    mPeerFeatures = peerFeat;
-                    mChldFeatures = chldFeat;
+                    // Process features returned from SLC handshake
+                    processFeatures(peerFeat, chldFeat);
 
                     // We do not support devices which do not support enhanced call status (ECS).
-                    if ((mPeerFeatures & HeadsetClientHalConstants.PEER_FEAT_ECS) == 0) {
+                    if (!mPeerFeatures.contains(
+                            HeadsetClientHalConstants.PEER_FEAT_ENHANCED_CALL_STATUS)) {
                         warn("Device does not support ECS. Disconnecting");
                         mNativeInterface.disconnect(mDevice);
                         return;
@@ -848,6 +759,76 @@ public class HeadsetClientStateMachine extends StateMachine {
                     debug("Checking for support for Android AT commands");
                 }
                 default -> {}
+            }
+        }
+
+        private synchronized void processFeatures(int peerFeat, int chldFeat) {
+            debug("processFeatures(peerFeatures=" + peerFeat + ", chldFeatures=" + chldFeat + ")");
+            mPeerFeatures.clear();
+            if (isSupported(peerFeat, HeadsetClientHalConstants.PEER_FEAT_3WAY_CALLING)) {
+                mPeerFeatures.add(HeadsetClientHalConstants.PEER_FEAT_3WAY_CALLING);
+            }
+            if (isSupported(
+                    peerFeat,
+                    HeadsetClientHalConstants.PEER_FEAT_ECHO_CANCELLATION_NOISE_REDUCTION)) {
+                mPeerFeatures.add(
+                        HeadsetClientHalConstants.PEER_FEAT_ECHO_CANCELLATION_NOISE_REDUCTION);
+            }
+            if (isSupported(peerFeat, HeadsetClientHalConstants.PEER_FEAT_VOICE_RECOGNITION)) {
+                mPeerFeatures.add(HeadsetClientHalConstants.PEER_FEAT_VOICE_RECOGNITION);
+            }
+            if (isSupported(peerFeat, HeadsetClientHalConstants.PEER_FEAT_INBAND)) {
+                mPeerFeatures.add(HeadsetClientHalConstants.PEER_FEAT_INBAND);
+            }
+            if (isSupported(peerFeat, HeadsetClientHalConstants.PEER_FEAT_VOICE_TAG)) {
+                mPeerFeatures.add(HeadsetClientHalConstants.PEER_FEAT_VOICE_TAG);
+            }
+            if (isSupported(peerFeat, HeadsetClientHalConstants.PEER_FEAT_REJECT_CALL)) {
+                mPeerFeatures.add(HeadsetClientHalConstants.PEER_FEAT_REJECT_CALL);
+            }
+            if (isSupported(peerFeat, HeadsetClientHalConstants.PEER_FEAT_ENHANCED_CALL_STATUS)) {
+                mPeerFeatures.add(HeadsetClientHalConstants.PEER_FEAT_ENHANCED_CALL_STATUS);
+            }
+            if (isSupported(peerFeat, HeadsetClientHalConstants.PEER_FEAT_ENHANCED_CALL_CONTROL)) {
+                mPeerFeatures.add(HeadsetClientHalConstants.PEER_FEAT_ENHANCED_CALL_CONTROL);
+            }
+            if (isSupported(peerFeat, HeadsetClientHalConstants.PEER_FEAT_EXTENDED_ERROR_CODES)) {
+                mPeerFeatures.add(HeadsetClientHalConstants.PEER_FEAT_EXTENDED_ERROR_CODES);
+            }
+            if (isSupported(peerFeat, HeadsetClientHalConstants.PEER_FEAT_CODEC_NEGOTIATION)) {
+                mPeerFeatures.add(HeadsetClientHalConstants.PEER_FEAT_CODEC_NEGOTIATION);
+            }
+            if (isSupported(peerFeat, HeadsetClientHalConstants.PEER_FEAT_HF_INDICATORS)) {
+                mPeerFeatures.add(HeadsetClientHalConstants.PEER_FEAT_HF_INDICATORS);
+            }
+            if (isSupported(peerFeat, HeadsetClientHalConstants.PEER_FEAT_ESCO_S4)) {
+                mPeerFeatures.add(HeadsetClientHalConstants.PEER_FEAT_ESCO_S4);
+            }
+
+            mChldFeatures.clear();
+            if (isSupported(
+                    chldFeat, HeadsetClientHalConstants.CHLD_FEAT_RELEASE_HELD_OR_WAITING_CALL)) {
+                mChldFeatures.add(HeadsetClientHalConstants.CHLD_FEAT_RELEASE_HELD_OR_WAITING_CALL);
+            }
+            if (isSupported(
+                    chldFeat, HeadsetClientHalConstants.CHLD_FEAT_RELEASE_AND_ACCEPT_CALL)) {
+                mChldFeatures.add(HeadsetClientHalConstants.CHLD_FEAT_RELEASE_AND_ACCEPT_CALL);
+            }
+            if (isSupported(chldFeat, HeadsetClientHalConstants.CHLD_FEAT_RELEASE_SPECIFIC_CALL)) {
+                mChldFeatures.add(HeadsetClientHalConstants.CHLD_FEAT_RELEASE_SPECIFIC_CALL);
+            }
+            if (isSupported(chldFeat, HeadsetClientHalConstants.CHLD_FEAT_HOLD_AND_ACCEPT_CALL)) {
+                mChldFeatures.add(HeadsetClientHalConstants.CHLD_FEAT_HOLD_AND_ACCEPT_CALL);
+            }
+            if (isSupported(
+                    chldFeat, HeadsetClientHalConstants.CHLD_FEAT_PRIVATE_CONSULTATION_MODE)) {
+                mChldFeatures.add(HeadsetClientHalConstants.CHLD_FEAT_PRIVATE_CONSULTATION_MODE);
+            }
+            if (isSupported(chldFeat, HeadsetClientHalConstants.CHLD_FEAT_MERGE)) {
+                mChldFeatures.add(HeadsetClientHalConstants.CHLD_FEAT_MERGE);
+            }
+            if (isSupported(chldFeat, HeadsetClientHalConstants.CHLD_FEAT_MERGE_AND_DETACH)) {
+                mChldFeatures.add(HeadsetClientHalConstants.CHLD_FEAT_MERGE_AND_DETACH);
             }
         }
 
@@ -882,10 +863,9 @@ public class HeadsetClientStateMachine extends StateMachine {
             mHeadset.ifPresent(headset -> headset.updateInbandRinging(mDevice, true));
             mService.updateBatteryLevel();
 
-            // Send AT+NREC to remote if supported by audio
-            if (HeadsetClientHalConstants.HANDSFREECLIENT_NREC_SUPPORTED
-                    && ((mPeerFeatures & HeadsetClientHalConstants.PEER_FEAT_ECNR)
-                            == HeadsetClientHalConstants.PEER_FEAT_ECNR)) {
+            // Send AT+NREC to remote if echo cancellation/noise reduction is supported
+            if (mPeerFeatures.contains(
+                    HeadsetClientHalConstants.PEER_FEAT_ECHO_CANCELLATION_NOISE_REDUCTION)) {
                 if (mNativeInterface.sendATCmd(
                         mDevice,
                         HeadsetClientHalConstants.HANDSFREECLIENT_AT_CMD_NREC,
@@ -954,6 +934,7 @@ public class HeadsetClientStateMachine extends StateMachine {
                 case ACCEPT_CALL -> requestAcceptCall(message.arg1);
                 case REJECT_CALL -> requestRejectCall();
                 case HOLD_CALL -> requestHoldCall();
+                case UNHOLD_CALL -> requestUnholdCall();
                 case TERMINATE_CALL -> requestTerminateCall((UUID) message.obj);
                 case ENTER_PRIVATE_MODE -> requestEnterPrivateMode(message.arg1);
                 case EXPLICIT_CALL_TRANSFER -> requestExplicitCallTransfer();
@@ -2210,6 +2191,11 @@ public class HeadsetClientStateMachine extends StateMachine {
         }
     }
 
+    private void requestUnholdCall() {
+        debug("unholdCall()");
+        requestAcceptCall(HeadsetClientHalConstants.CALL_ACCEPT_HOLD);
+    }
+
     private void requestTerminateCall(UUID uuid) {
         debug("terminateCall(uuid=" + uuid + ")");
 
@@ -2219,10 +2205,12 @@ public class HeadsetClientStateMachine extends StateMachine {
         HfpClientCall call = getCallByUuid(uuid);
 
         // Check if the Audio Gateway supports Enhanced Call Control (from BRSF)
-        boolean eccSupported = (mPeerFeatures & HeadsetClientHalConstants.PEER_FEAT_ECC) != 0;
+        boolean eccSupported =
+                mPeerFeatures.contains(HeadsetClientHalConstants.PEER_FEAT_ENHANCED_CALL_CONTROL);
 
         // Check if the AG explicitly reported '1x' support (from AT+CHLD=?)
-        boolean chld1xSupported = (mChldFeatures & HeadsetClientHalConstants.CHLD_FEAT_REL_X) != 0;
+        boolean chld1xSupported =
+                mChldFeatures.contains(HeadsetClientHalConstants.CHLD_FEAT_RELEASE_SPECIFIC_CALL);
 
         if (Flags.hfpClientTerminateSpecificCall()
                 && call != null
@@ -2314,8 +2302,7 @@ public class HeadsetClientStateMachine extends StateMachine {
     }
 
     private void requestSendBatteryLevelChanged(int level) {
-        if ((mPeerFeatures & HeadsetClientHalConstants.PEER_FEAT_HF_IND)
-                == HeadsetClientHalConstants.PEER_FEAT_HF_IND) {
+        if (mPeerFeatures.contains(HeadsetClientHalConstants.PEER_FEAT_HF_INDICATORS)) {
             mNativeInterface.sendATCmd(
                     mDevice,
                     HeadsetClientHalConstants.HANDSFREECLIENT_AT_CMD_BIEV,
@@ -2498,8 +2485,10 @@ public class HeadsetClientStateMachine extends StateMachine {
         intent.putExtra(BluetoothProfile.EXTRA_STATE, newState);
         intent.putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice);
 
-        if (newState == STATE_CONNECTED) {
-            if (getCurrentAgFeatures().contains(HeadsetClientHalConstants.PEER_FEAT_ECC)) {
+        // Wear OS uses the hidden feature constant by hardcoding the string in their forked version
+        // of the Connection Service. Do not remove the below extra without checking with them.
+        if (newState == STATE_CONNECTED && Util.isWatch(mAdapterService)) {
+            if (mPeerFeatures.contains(HeadsetClientHalConstants.PEER_FEAT_ENHANCED_CALL_CONTROL)) {
                 intent.putExtra(BluetoothHeadsetClient.EXTRA_AG_FEATURE_ECC, true);
             }
         }
@@ -2717,74 +2706,68 @@ public class HeadsetClientStateMachine extends StateMachine {
     }
 
     private void onNetworkStatusChanged(int newValue) {
-        if (mIndicatorNetworkState == newValue) {
-            return;
-        }
-
-        debug("Network status changed, old=" + mIndicatorNetworkState + ", new=" + newValue);
-
-        mIndicatorNetworkState = newValue;
-
-        if (mIndicatorNetworkState == HeadsetClientHalConstants.NETWORK_STATE_AVAILABLE) {
-            debug("Network available, querying operator name");
-            sendMessage(QUERY_OPERATOR_NAME);
-        } else if (mIndicatorNetworkState
-                == HeadsetClientHalConstants.NETWORK_STATE_NOT_AVAILABLE) {
-            debug("Network state not available, set operator=null");
-            mOperatorName = null;
-        }
-
-        sendNetworkServiceStateChangedIntent();
+        onNetworkServiceStateChanged(
+                newValue == HeadsetClientHalConstants.NETWORK_STATE_AVAILABLE,
+                mNetworkServiceState.getNetworkOperatorName(),
+                mNetworkServiceState.getSignalStrength(),
+                mNetworkServiceState.isRoaming());
     }
 
     private void onOperatorNameChanged(String newValue) {
-        if (Objects.equals(mOperatorName, newValue)) {
-            return;
-        }
-
-        debug("Operator name changed, old=" + mOperatorName + ", new=" + newValue);
-
-        mOperatorName = newValue;
-
-        sendNetworkServiceStateChangedIntent();
+        onNetworkServiceStateChanged(
+                mNetworkServiceState.isServiceAvailable(),
+                newValue,
+                mNetworkServiceState.getSignalStrength(),
+                mNetworkServiceState.isRoaming());
     }
 
     private void onNetworkSignalChanged(int newValue) {
-        if (mIndicatorNetworkSignal == newValue) {
-            return;
-        }
-
-        debug("Network signal changed, old=" + mIndicatorNetworkSignal + ", new=" + newValue);
-
-        mIndicatorNetworkSignal = newValue;
-
-        sendNetworkServiceStateChangedIntent();
+        onNetworkServiceStateChanged(
+                mNetworkServiceState.isServiceAvailable(),
+                mNetworkServiceState.getNetworkOperatorName(),
+                newValue,
+                mNetworkServiceState.isRoaming());
     }
 
     private void onNetworkTypeChanged(int newValue) {
-        if (mIndicatorNetworkType == newValue) {
+        onNetworkServiceStateChanged(
+                mNetworkServiceState.isServiceAvailable(),
+                mNetworkServiceState.getNetworkOperatorName(),
+                mNetworkServiceState.getSignalStrength(),
+                newValue == HeadsetClientHalConstants.SERVICE_TYPE_ROAMING);
+    }
+
+    private void onNetworkServiceStateChanged(
+            boolean isServiceAvailable,
+            String operatorName,
+            int signalStrength,
+            boolean isRoaming) {
+        if (isServiceAvailable == mNetworkServiceState.isServiceAvailable()
+                && Objects.equals(operatorName, mNetworkServiceState.getNetworkOperatorName())
+                && signalStrength == mNetworkServiceState.getSignalStrength()
+                && isRoaming == mNetworkServiceState.isRoaming()) {
             return;
         }
 
-        debug("Network type changed, old=" + mIndicatorNetworkType + ", new=" + newValue);
+        if (isServiceAvailable && !mNetworkServiceState.isServiceAvailable()) {
+            debug("onNetworkServiceStateChanged(): Service available, fetch operator name");
+            sendMessage(QUERY_OPERATOR_NAME);
+        } else if (!isServiceAvailable && mNetworkServiceState.isServiceAvailable()) {
+            debug("onNetworkServiceStateChanged(): No more service, set operator=null");
+            operatorName = null;
+        }
 
-        mIndicatorNetworkType = newValue;
-
-        sendNetworkServiceStateChangedIntent();
-    }
-
-    private void sendNetworkServiceStateChangedIntent() {
-        NetworkServiceState networkServiceState =
+        NetworkServiceState newValue =
                 new NetworkServiceState(
-                        mDevice,
-                        mIndicatorNetworkState == HeadsetClientHalConstants.NETWORK_STATE_AVAILABLE,
-                        mOperatorName,
-                        mIndicatorNetworkSignal,
-                        mIndicatorNetworkType == HeadsetClientHalConstants.SERVICE_TYPE_ROAMING);
+                        mDevice, isServiceAvailable, operatorName, signalStrength, isRoaming);
+
+        debug("Network service state changed, old=" + mNetworkServiceState + ", new=" + newValue);
+
+        mNetworkServiceState = newValue;
 
         Intent intent = new Intent(BluetoothHeadsetClient.ACTION_NETWORK_SERVICE_STATE_CHANGED);
         intent.putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice);
-        intent.putExtra(BluetoothHeadsetClient.EXTRA_NETWORK_SERVICE_STATE, networkServiceState);
+        intent.putExtra(BluetoothHeadsetClient.EXTRA_NETWORK_SERVICE_STATE, newValue);
 
         mService.sendBroadcastMultiplePermissions(
                 intent,
@@ -2863,6 +2846,10 @@ public class HeadsetClientStateMachine extends StateMachine {
     // UTILITIES                                                                                  //
     // -------------------------------------------------------------------------------------------//
 
+    private static boolean isSupported(int bitfield, int mask) {
+        return (bitfield & mask) == mask;
+    }
+
     private void verbose(String message) {
         IState state = getCurrentState();
         String stateStr = (state != null ? state.getName() : "None");
@@ -2913,20 +2900,39 @@ public class HeadsetClientStateMachine extends StateMachine {
                 : Call.AudioRoute.REMOTE;
     }
 
-    static String featureToString(int feature) {
+    static String peerFeatureToString(int feature) {
         return switch (feature) {
-            case HeadsetClientHalConstants.PEER_FEAT_3WAY -> "PEER_FEAT_3WAY";
-            case HeadsetClientHalConstants.PEER_FEAT_ECNR -> "PEER_FEAT_ECNR";
-            case HeadsetClientHalConstants.PEER_FEAT_VREC -> "PEER_FEAT_VREC";
-            case HeadsetClientHalConstants.PEER_FEAT_INBAND -> "PEER_FEAT_INBAND";
-            case HeadsetClientHalConstants.PEER_FEAT_VTAG -> "PEER_FEAT_VTAG";
-            case HeadsetClientHalConstants.PEER_FEAT_REJECT -> "PEER_FEAT_REJECT";
-            case HeadsetClientHalConstants.PEER_FEAT_ECS -> "PEER_FEAT_ECS";
-            case HeadsetClientHalConstants.PEER_FEAT_ECC -> "PEER_FEAT_ECC";
-            case HeadsetClientHalConstants.PEER_FEAT_EXTERR -> "PEER_FEAT_EXTERR";
-            case HeadsetClientHalConstants.PEER_FEAT_CODEC -> "PEER_FEAT_CODEC";
-            case HeadsetClientHalConstants.PEER_FEAT_HF_IND -> "PEER_FEAT_HF_IND";
-            case HeadsetClientHalConstants.PEER_FEAT_ESCO_S4 -> "PEER_FEAT_ESCO_S4";
+            case HeadsetClientHalConstants.PEER_FEAT_3WAY_CALLING -> "3WAY_CALLING";
+            case HeadsetClientHalConstants.PEER_FEAT_ECHO_CANCELLATION_NOISE_REDUCTION ->
+                    "ECHO_CANCELLATION_NOISE_REDUCTION";
+            case HeadsetClientHalConstants.PEER_FEAT_VOICE_RECOGNITION -> "VOICE_RECOGNITION";
+            case HeadsetClientHalConstants.PEER_FEAT_INBAND -> "INBAND";
+            case HeadsetClientHalConstants.PEER_FEAT_VOICE_TAG -> "VOICE_TAG";
+            case HeadsetClientHalConstants.PEER_FEAT_REJECT_CALL -> "REJECT_CALL";
+            case HeadsetClientHalConstants.PEER_FEAT_ENHANCED_CALL_STATUS -> "ENHANCED_CALL_STATUS";
+            case HeadsetClientHalConstants.PEER_FEAT_ENHANCED_CALL_CONTROL ->
+                    "ENHANCED_CALL_CONTROL";
+            case HeadsetClientHalConstants.PEER_FEAT_EXTENDED_ERROR_CODES -> "EXTENDED_ERROR_CODES";
+            case HeadsetClientHalConstants.PEER_FEAT_CODEC_NEGOTIATION -> "CODEC_NEGOTIATION";
+            case HeadsetClientHalConstants.PEER_FEAT_HF_INDICATORS -> "HF_INDICATORS";
+            case HeadsetClientHalConstants.PEER_FEAT_ESCO_S4 -> "ESCO_S4";
+            default -> "UNKNOWN(" + feature + ")";
+        };
+    }
+
+    static String chldFeatureToString(int feature) {
+        return switch (feature) {
+            case HeadsetClientHalConstants.CHLD_FEAT_RELEASE_HELD_OR_WAITING_CALL ->
+                    "RELEASE_HELD_OR_WAITING_CALL";
+            case HeadsetClientHalConstants.CHLD_FEAT_RELEASE_AND_ACCEPT_CALL ->
+                    "RELEASE_AND_ACCEPT_CALL";
+            case HeadsetClientHalConstants.CHLD_FEAT_RELEASE_SPECIFIC_CALL ->
+                    "RELEASE_SPECIFIC_CALL";
+            case HeadsetClientHalConstants.CHLD_FEAT_HOLD_AND_ACCEPT_CALL -> "HOLD_AND_ACCEPT_CALL";
+            case HeadsetClientHalConstants.CHLD_FEAT_PRIVATE_CONSULTATION_MODE ->
+                    "PRIVATE_CONSULTATION_MODE";
+            case HeadsetClientHalConstants.CHLD_FEAT_MERGE -> "MERGE";
+            case HeadsetClientHalConstants.CHLD_FEAT_MERGE_AND_DETACH -> "MERGE_AND_DETACH";
             default -> "UNKNOWN(" + feature + ")";
         };
     }
@@ -3012,6 +3018,7 @@ public class HeadsetClientStateMachine extends StateMachine {
             case ACCEPT_CALL -> "ACCEPT_CALL";
             case REJECT_CALL -> "REJECT_CALL";
             case HOLD_CALL -> "HOLD_CALL";
+            case UNHOLD_CALL -> "UNHOLD_CALL";
             case TERMINATE_CALL -> "TERMINATE_CALL";
             case ENTER_PRIVATE_MODE -> "ENTER_PRIVATE_MODE";
             case SEND_DTMF -> "SEND_DTMF";
@@ -3051,13 +3058,26 @@ public class HeadsetClientStateMachine extends StateMachine {
                         + mAdapterService.getRemoteName(mDevice)
                         + ") ====");
         ProfileService.println(sb, "  " + this.toString());
+
+        ProfileService.println(sb, "  Peer Features:");
+        for (int feature : mPeerFeatures) {
+            ProfileService.println(sb, "    " + peerFeatureToString(feature));
+        }
+
+        ProfileService.println(sb, "  CHLD Features:");
+        for (int feature : mChldFeatures) {
+            ProfileService.println(sb, "    " + chldFeatureToString(feature));
+        }
+
         ProfileService.println(sb, "  mAudioState: " + halAudioStateToString(mAudioState));
         ProfileService.println(sb, "  mAudioCodec: " + codecToString(mAudioCodec));
-        ProfileService.println(sb, "  mIndicatorNetworkState: " + mIndicatorNetworkState);
-        ProfileService.println(sb, "  mIndicatorNetworkType: " + mIndicatorNetworkType);
-        ProfileService.println(sb, "  mIndicatorNetworkSignal: " + mIndicatorNetworkSignal);
-        ProfileService.println(sb, "  mIndicatorBatteryLevel: " + mIndicatorBatteryLevel);
-        ProfileService.println(sb, "  mOperatorName: " + mOperatorName);
+        ProfileService.println(
+                sb, "  Network Available: " + mNetworkServiceState.isServiceAvailable());
+        ProfileService.println(sb, "  Operator: " + mNetworkServiceState.getNetworkOperatorName());
+        ProfileService.println(
+                sb, "  Signal Strength: " + mNetworkServiceState.getSignalStrength());
+        ProfileService.println(sb, "  Roaming: " + mNetworkServiceState.isRoaming());
+        ProfileService.println(sb, "  IndicatorBatteryLevel: " + mIndicatorBatteryLevel);
         ProfileService.println(sb, "  mSubscriberInfo: " + mSubscriberInfo);
         ProfileService.println(
                 sb,

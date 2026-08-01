@@ -4137,6 +4137,48 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         }
     }
 
+    /**
+     * Test verifies that a REQUESTED fallback group is not overridden by default selection as long
+     * as it is connected, but falls back to DEFAULT once disconnected.
+     */
+    @Test
+    @EnableFlags(Flags.FLAG_PROTECT_LE_FALLBACK_GROUP_OVERRIDE)
+    public void testFallbackGroupOriginRequestedVsDefault() {
+        Set<BluetoothDevice> broadcastReceivers = new HashSet<>();
+
+        // Ensure getLeastRecentlyConnectedDeviceInList returns mLeftDevice for default selection
+        doReturn(mLeftDevice).when(mStorage).getLeastRecentlyConnectedDeviceInList(any());
+
+        // Connect two devices in different groups
+        connectTestDevice(mLeftDevice, TEST_GROUP_ID);
+        connectTestDevice(mRightDevice, TEST_GROUP_ID2);
+
+        broadcastReceivers.add(mLeftDevice);
+        broadcastReceivers.add(mRightDevice);
+
+        // 1. Initial default selection should pick mLeftDevice (TEST_GROUP_ID) and origin is
+        // DEFAULT
+        mService.selectDefaultBroadcastToUnicastFallbackGroup(broadcastReceivers);
+        assertThat(mService.getBroadcastToUnicastFallbackGroup()).isEqualTo(TEST_GROUP_ID);
+
+        // 2. Explicitly request TEST_GROUP_ID2 (origin becomes REQUESTED)
+        mService.setBroadcastToUnicastFallbackGroup(TEST_GROUP_ID2);
+        assertThat(mService.getBroadcastToUnicastFallbackGroup()).isEqualTo(TEST_GROUP_ID2);
+
+        // 3. Since TEST_GROUP_ID2 is connected and explicitly REQUESTED, a new default selection
+        // should NOT overwrite it, even if storage returns mLeftDevice as least recently connected.
+        mService.selectDefaultBroadcastToUnicastFallbackGroup(broadcastReceivers);
+        assertThat(mService.getBroadcastToUnicastFallbackGroup()).isEqualTo(TEST_GROUP_ID2);
+
+        // 4. Disconnect TEST_GROUP_ID2. The REQUESTED group is no longer connected.
+        injectAndVerifyDeviceDisconnected(mRightDevice);
+
+        // 5. Now default selection should correctly overwrite it with DEFAULT origin
+        // (TEST_GROUP_ID)
+        mService.selectDefaultBroadcastToUnicastFallbackGroup(broadcastReceivers);
+        assertThat(mService.getBroadcastToUnicastFallbackGroup()).isEqualTo(TEST_GROUP_ID);
+    }
+
     @SafeVarargs
     private void verifyIntentSent(Matcher<Intent>... matchers) {
         mInOrder.verify(mAdapterService)

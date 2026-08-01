@@ -384,7 +384,7 @@ public class HfpClientCallTest {
 
         call.unhold();
 
-        verify(mStateMachine).acceptCall(HeadsetClientHalConstants.CALL_ACCEPT_HOLD);
+        verify(mStateMachine).unholdCall();
     }
 
     @Test

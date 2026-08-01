@@ -37,6 +37,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothHeadsetClient.NetworkServiceState;
 import android.bluetooth.BluetoothSinkAudioPolicy;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -273,6 +274,64 @@ public class HeadsetClientServiceTest {
         verify(mAdapterService, never()).startService(any(Intent.class));
 
         service.cleanup();
+    }
+
+    @Test
+    public void getNetworkServiceState_deviceExists_returnsState() {
+        startService();
+        BluetoothDevice device = getTestDevice(0);
+        HeadsetClientStateMachine sm = Mockito.mock(HeadsetClientStateMachine.class);
+        NetworkServiceState state = new NetworkServiceState(device, true, "operator", 4, false);
+        doReturn(state).when(sm).getNetworkServiceState();
+        mService.getStateMachineMap().put(device, sm);
+
+        assertThat(mService.getNetworkServiceState(device)).isEqualTo(state);
+    }
+
+    @Test
+    public void getNetworkServiceState_deviceDoesNotExist_returnsNull() {
+        startService();
+        BluetoothDevice device = getTestDevice(0);
+
+        assertThat(mService.getNetworkServiceState(device)).isNull();
+    }
+
+    @Test
+    public void getSubscriberInfo_deviceExists_returnsInfo() {
+        startService();
+        BluetoothDevice device = getTestDevice(0);
+        HeadsetClientStateMachine sm = Mockito.mock(HeadsetClientStateMachine.class);
+        doReturn("1234567890").when(sm).getSubscriberInfo();
+        mService.getStateMachineMap().put(device, sm);
+
+        assertThat(mService.getSubscriberInfo(device)).isEqualTo("1234567890");
+    }
+
+    @Test
+    public void getSubscriberInfo_deviceDoesNotExist_returnsNull() {
+        startService();
+        BluetoothDevice device = getTestDevice(0);
+
+        assertThat(mService.getSubscriberInfo(device)).isNull();
+    }
+
+    @Test
+    public void getRemoteBatteryLevel_deviceExists_returnsLevel() {
+        startService();
+        BluetoothDevice device = getTestDevice(0);
+        HeadsetClientStateMachine sm = Mockito.mock(HeadsetClientStateMachine.class);
+        doReturn(5).when(sm).getRemoteBatteryLevel();
+        mService.getStateMachineMap().put(device, sm);
+
+        assertThat(mService.getRemoteBatteryLevel(device)).isEqualTo(5);
+    }
+
+    @Test
+    public void getRemoteBatteryLevel_deviceDoesNotExist_returnsZero() {
+        startService();
+        BluetoothDevice device = getTestDevice(0);
+
+        assertThat(mService.getRemoteBatteryLevel(device)).isEqualTo(0);
     }
 
     /**

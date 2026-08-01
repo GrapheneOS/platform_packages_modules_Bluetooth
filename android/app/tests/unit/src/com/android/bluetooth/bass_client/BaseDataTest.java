@@ -80,11 +80,11 @@ public class BaseDataTest {
         BaseData data = BaseData.parseBaseData(serviceData);
         BaseData.Base base = data.base();
         assertThat(base.mPresentationDelay).isEqualTo(197121);
-        assertThat(base.mSubgroups.size()).isEqualTo(1);
+        assertThat(base.mSubgroups).hasSize(1);
 
         BaseData.BaseSubgroup subgroup = base.mSubgroups.get(0);
 
-        assertThat(subgroup.mBises.size()).isEqualTo(1);
+        assertThat(subgroup.mBises).hasSize(1);
         assertThat(subgroup.mCodecId).isEqualTo(0);
         assertThat(subgroup.mCodecSpecificConfiguration.length).isEqualTo(2);
         assertThat(subgroup.mMetadata.length).isEqualTo(7);
@@ -723,5 +723,60 @@ public class BaseDataTest {
 
         // Verifies that parsing fails and returns null when there are unconsumed bytes
         assertThat(BaseData.parseBaseData(serviceData)).isNull();
+    }
+
+    @Test
+    public void parseBaseData_zeroBisSubgroup_returnsNull() {
+        byte[] serviceData =
+                new byte[] {
+                    // LEVEL 1
+                    (byte) 0x01,
+                    (byte) 0x02,
+                    (byte) 0x03, // mPresentationDelay
+                    (byte) 0x01, // mNumSubGroups
+                    // LEVEL 2
+                    (byte) 0x00, // numBis = 0 (invalid)
+                    (byte) 0x06,
+                    (byte) 0x00,
+                    (byte) 0x00,
+                    (byte) 0x00,
+                    (byte) 0x00, // LC3
+                    (byte) 0x00, // mCodecConfigLength
+                    (byte) 0x00, // mMetaDataLength
+                };
+
+        assertThat(BaseData.parseBaseData(serviceData)).isNull();
+    }
+
+    @Test
+    public void parseBaseData_unsignedBisIndex() {
+        byte[] serviceData =
+                new byte[] {
+                    // LEVEL 1
+                    (byte) 0x01,
+                    (byte) 0x02,
+                    (byte) 0x03, // mPresentationDelay
+                    (byte) 0x01, // mNumSubGroups
+                    // LEVEL 2
+                    (byte) 0x01, // numBIS
+                    (byte) 0x06,
+                    (byte) 0x00,
+                    (byte) 0x00,
+                    (byte) 0x00,
+                    (byte) 0x00, // LC3
+                    (byte) 0x00, // mCodecConfigLength
+                    (byte) 0x00, // mMetaDataLength
+                    // LEVEL 3
+                    (byte) 0xFF, // mIndex (0xFF)
+                    (byte) 0x00, // mCodecConfigLength
+                };
+
+        BaseData data = BaseData.parseBaseData(serviceData);
+        BaseData.Base base = data.base();
+        assertThat(base.mSubgroups).hasSize(1);
+        BaseData.BaseSubgroup subgroup = base.mSubgroups.get(0);
+        assertThat(subgroup.mBises).hasSize(1);
+        BaseData.BaseBis bis = subgroup.mBises.get(0);
+        assertThat(bis.mIndex).isEqualTo(0xFF);
     }
 }

@@ -203,7 +203,55 @@ public class LeAudioService extends ConnectableProfile {
 
     LeAudioTmapGattServer mTmapGattServer;
     int mUnicastGroupIdDeactivatedForBroadcastTransition = LE_AUDIO_GROUP_ID_INVALID;
-    int mBroadcastToUnicastFallbackGroup = LE_AUDIO_GROUP_ID_INVALID;
+
+    public enum GroupOrigin {
+        DEFAULT,
+        REQUESTED
+    }
+
+    /**
+     * Information about the group used as a fallback from broadcast transmissions. This class
+     * allows distinguishing between a group selected by default logic and one explicitly requested
+     * by the upper layer.
+     */
+    private static class FallbackGroupInfo {
+        private final int mGroupId;
+        private final GroupOrigin mOrigin;
+
+        FallbackGroupInfo(int groupId, GroupOrigin origin) {
+            this.mGroupId = groupId;
+            this.mOrigin = origin;
+        }
+
+        int getGroupId() {
+            return mGroupId;
+        }
+
+        GroupOrigin getOrigin() {
+            return mOrigin;
+        }
+
+        boolean hasOrigin(GroupOrigin expectedOrigin) {
+            return this.mOrigin == expectedOrigin;
+        }
+
+        boolean matches(int expectedGroupId) {
+            return this.mGroupId == expectedGroupId;
+        }
+
+        boolean matches(int expectedGroupId, GroupOrigin expectedOrigin) {
+            return this.mGroupId == expectedGroupId && this.mOrigin == expectedOrigin;
+        }
+
+        @Override
+        public String toString() {
+            return "id: " + mGroupId + ", origin: " + mOrigin;
+        }
+    }
+
+    volatile FallbackGroupInfo mBroadcastToUnicastFallbackGroup =
+            new FallbackGroupInfo(LE_AUDIO_GROUP_ID_INVALID, GroupOrigin.DEFAULT);
+
     int mCurrentAudioMode = AudioManager.MODE_NORMAL;
 
     @VisibleForTesting
@@ -1115,7 +1163,8 @@ public class LeAudioService extends ConnectableProfile {
                 getStorage().getLeastRecentlyConnectedDeviceInList(availableDevices);
         LeAudioDeviceDescriptor descriptor = getDeviceDescriptor(device);
         int targetGroupId = descriptor != null ? descriptor.mGroupId : LE_AUDIO_GROUP_ID_INVALID;
-        updateFallbackUnicastGroupIdForBroadcast(targetGroupId);
+
+        updateFallbackUnicastGroupIdForBroadcast(targetGroupId, GroupOrigin.DEFAULT);
     }
 
     @Override
@@ -1900,7 +1949,7 @@ public class LeAudioService extends ConnectableProfile {
             return false;
         }
 
-        return (descriptor.mGroupId == mBroadcastToUnicastFallbackGroup)
+        return (mBroadcastToUnicastFallbackGroup.matches(descriptor.mGroupId))
                 || device.equals(mActiveAudioInDevice)
                 || device.equals(mActiveAudioOutDevice);
     }
@@ -1925,7 +1974,7 @@ public class LeAudioService extends ConnectableProfile {
 
         return descriptor.isActive()
                 || descriptor.isGettingActive()
-                || (groupId == mBroadcastToUnicastFallbackGroup);
+                || mBroadcastToUnicastFallbackGroup.matches(groupId);
     }
 
     /** Get local broadcast receiving devices */
@@ -1948,6 +1997,21 @@ public class LeAudioService extends ConnectableProfile {
         return deviceList;
     }
 
+    private boolean shouldUpdateDefaultFallbackGroup() {
+        FallbackGroupInfo fallbackGroup = mBroadcastToUnicastFallbackGroup;
+        if (fallbackGroup.hasOrigin(GroupOrigin.DEFAULT)) {
+            return true;
+        }
+        mGroupReadLock.lock();
+        try {
+            LeAudioGroupDescriptor currentGroupDescriptor =
+                    getGroupDescriptor(fallbackGroup.getGroupId());
+            return currentGroupDescriptor == null || !currentGroupDescriptor.mIsConnected;
+        } finally {
+            mGroupReadLock.unlock();
+        }
+    }
+
     /**
      * Selects the default Bluetooth device for the unicast fallback group from a list of
      * candidates.
@@ -1955,7 +2019,13 @@ public class LeAudioService extends ConnectableProfile {
     public void selectDefaultBroadcastToUnicastFallbackGroup(Set<BluetoothDevice> devices) {
         mBroadcastReceivers = devices;
 
-        setDefaultBroadcastToUnicastFallbackGroup();
+        if (Flags.protectLeFallbackGroupOverride()) {
+            if (shouldUpdateDefaultFallbackGroup()) {
+                setDefaultBroadcastToUnicastFallbackGroup();
+            }
+        } else {
+            setDefaultBroadcastToUnicastFallbackGroup();
+        }
     }
 
     private boolean areBroadcastsAllStopped() {
@@ -3354,7 +3424,7 @@ public class LeAudioService extends ConnectableProfile {
                 /* After group de-activation a deactivated unicast device would be potential
                  * ringtone streaming device.
                  */
-                updateInbandRingtoneForTheGroup(mBroadcastToUnicastFallbackGroup);
+                updateInbandRingtoneForTheGroup(mBroadcastToUnicastFallbackGroup.getGroupId());
             }
 
             updateActiveDevices(
@@ -3562,7 +3632,7 @@ public class LeAudioService extends ConnectableProfile {
      */
     boolean isFallbackUnicastGroupDuringBroadcast(int groupId) {
         return (groupId != IBluetoothLeAudio.LE_AUDIO_GROUP_ID_INVALID)
-                && (groupId == mBroadcastToUnicastFallbackGroup
+                && (mBroadcastToUnicastFallbackGroup.matches(groupId)
                         || groupId == mUnicastGroupIdDeactivatedForBroadcastTransition)
                 && isBroadcastStarted();
     }
@@ -3783,7 +3853,7 @@ public class LeAudioService extends ConnectableProfile {
     }
 
     void transitionFromBroadcastToUnicast() {
-        int groupIdToActivate = mBroadcastToUnicastFallbackGroup;
+        int groupIdToActivate = mBroadcastToUnicastFallbackGroup.getGroupId();
 
         /* If there were no set fallback group prior, pick deactivated group as backup.
          * This may happen if broadcast is not started properly e.g. create broadcast failed
@@ -4898,7 +4968,7 @@ public class LeAudioService extends ConnectableProfile {
         }
 
         /* Set by default earliest connected device */
-        if (mBroadcastToUnicastFallbackGroup == LE_AUDIO_GROUP_ID_INVALID) {
+        if (mBroadcastToUnicastFallbackGroup.matches(LE_AUDIO_GROUP_ID_INVALID)) {
             setDefaultBroadcastToUnicastFallbackGroup();
         }
 
@@ -4968,14 +5038,14 @@ public class LeAudioService extends ConnectableProfile {
                             hasFallbackDevice,
                             false);
                     /* Set by default earliest connected device */
-                    if (mBroadcastToUnicastFallbackGroup == groupId) {
+                    if (mBroadcastToUnicastFallbackGroup.matches(groupId)) {
                         setDefaultBroadcastToUnicastFallbackGroup();
                     }
                     return;
                 }
 
                 /* Set by default earliest connected device */
-                if (mBroadcastToUnicastFallbackGroup == groupId) {
+                if (mBroadcastToUnicastFallbackGroup.matches(groupId)) {
                     setDefaultBroadcastToUnicastFallbackGroup();
                 }
             }
@@ -5528,7 +5598,7 @@ public class LeAudioService extends ConnectableProfile {
                 Log.w(TAG, "Setting volume when no active or broadcast primary group");
                 return;
             }
-            groupForVolume = mBroadcastToUnicastFallbackGroup;
+            groupForVolume = mBroadcastToUnicastFallbackGroup.getGroupId();
             Log.d(TAG, "Setting volume for broadcast sink primary group: " + groupForVolume);
         } else {
             groupForVolume = currentlyActiveGroupId;
@@ -5741,7 +5811,7 @@ public class LeAudioService extends ConnectableProfile {
         }
 
         /* Set by default earliest connected device */
-        if (mBroadcastToUnicastFallbackGroup == LE_AUDIO_GROUP_ID_INVALID) {
+        if (mBroadcastToUnicastFallbackGroup.matches(LE_AUDIO_GROUP_ID_INVALID)) {
             setDefaultBroadcastToUnicastFallbackGroup();
         }
 
@@ -5810,7 +5880,7 @@ public class LeAudioService extends ConnectableProfile {
                     handleGroupTransitToInactive(groupId);
                 }
 
-                if (mBroadcastToUnicastFallbackGroup == groupId) {
+                if (mBroadcastToUnicastFallbackGroup.matches(groupId)) {
                     setDefaultBroadcastToUnicastFallbackGroup();
                 }
             }
@@ -5996,20 +6066,49 @@ public class LeAudioService extends ConnectableProfile {
      * group id in Settings store.
      *
      * @param groupId group id to update
+     * @param origin group origin to update
      */
-    private void updateFallbackUnicastGroupIdForBroadcast(int groupId) {
-        if (mBroadcastToUnicastFallbackGroup == groupId) {
-            Log.d(TAG, "Skip mBroadcastToUnicastFallbackGroup, already is primary");
-            return;
+    private void updateFallbackUnicastGroupIdForBroadcast(int groupId, GroupOrigin origin) {
+        if (Flags.protectLeFallbackGroupOverride()) {
+            if (mBroadcastToUnicastFallbackGroup.matches(groupId, origin)) {
+                Log.d(
+                        TAG,
+                        "Skip mBroadcastToUnicastFallbackGroup, already is primary with same"
+                                + " origin");
+                return;
+            }
+        } else {
+            if (mBroadcastToUnicastFallbackGroup.getGroupId() == groupId) {
+                Log.d(TAG, "Skip mBroadcastToUnicastFallbackGroup, already is primary");
+                return;
+            }
         }
+
         Log.i(
                 TAG,
-                "Update unicast fallback active group from: "
+                "Update unicast fallback active group from: ["
                         + mBroadcastToUnicastFallbackGroup
-                        + " to : "
-                        + groupId);
-        int oldBroadcastToUnicastFallbackGroup = mBroadcastToUnicastFallbackGroup;
-        mBroadcastToUnicastFallbackGroup = groupId;
+                        + "] to : [id: "
+                        + groupId
+                        + ", origin: "
+                        + origin
+                        + "]");
+
+        if (Flags.protectLeFallbackGroupOverride()) {
+            if (mBroadcastToUnicastFallbackGroup.getGroupId() == groupId) {
+                Log.d(
+                        TAG,
+                        "Updated mBroadcastToUnicastFallbackGroup origin: "
+                                + mBroadcastToUnicastFallbackGroup.getOrigin()
+                                + " -> "
+                                + origin);
+                mBroadcastToUnicastFallbackGroup = new FallbackGroupInfo(groupId, origin);
+                return;
+            }
+        }
+
+        int oldBroadcastToUnicastFallbackGroup = mBroadcastToUnicastFallbackGroup.getGroupId();
+        mBroadcastToUnicastFallbackGroup = new FallbackGroupInfo(groupId, origin);
 
         // Revise inband ringtone support for old and new Fallback Unicast group
         if (isBroadcastStarted()) {
@@ -6227,22 +6326,24 @@ public class LeAudioService extends ConnectableProfile {
     void setBroadcastToUnicastFallbackGroup(int groupId) {
         Log.v(TAG, "setBroadcastToUnicastFallbackGroup(" + groupId + ")");
 
-        if (mBroadcastToUnicastFallbackGroup == groupId) {
-            Log.d(TAG, "Requested Broadcast to Unicast fallback group is already set");
+        if (mBroadcastToUnicastFallbackGroup.matches(groupId, GroupOrigin.REQUESTED)) {
+            Log.d(
+                    TAG,
+                    "Requested Broadcast to Unicast fallback group is already set and REQUESTED");
             return;
         }
 
         mGroupReadLock.lock();
         try {
             LeAudioGroupDescriptor oldFallbackGroupDescriptor =
-                    getGroupDescriptor(mBroadcastToUnicastFallbackGroup);
+                    getGroupDescriptor(mBroadcastToUnicastFallbackGroup.getGroupId());
             LeAudioGroupDescriptor newFallbackGroupDescriptor = getGroupDescriptor(groupId);
             if (oldFallbackGroupDescriptor == null && newFallbackGroupDescriptor == null) {
                 Log.w(
                         TAG,
                         "Failed to set Broadcast to Unicast Fallback group "
                                 + "(lack of new and old group descriptors): "
-                                + mBroadcastToUnicastFallbackGroup
+                                + mBroadcastToUnicastFallbackGroup.getGroupId()
                                 + " -> "
                                 + groupId);
                 return;
@@ -6257,7 +6358,7 @@ public class LeAudioService extends ConnectableProfile {
                 Log.w(
                         TAG,
                         "Failed to set Broadcast to Unicast Fallback group (invalid new group): "
-                                + mBroadcastToUnicastFallbackGroup
+                                + mBroadcastToUnicastFallbackGroup.getGroupId()
                                 + " -> "
                                 + groupId);
                 return;
@@ -6266,16 +6367,11 @@ public class LeAudioService extends ConnectableProfile {
             mGroupReadLock.unlock();
         }
 
-        updateFallbackUnicastGroupIdForBroadcast(groupId);
+        updateFallbackUnicastGroupIdForBroadcast(groupId, GroupOrigin.REQUESTED);
     }
 
     int getBroadcastToUnicastFallbackGroup() {
-        Log.v(
-                TAG,
-                "getBroadcastToUnicastFallbackGroup(), group id:"
-                        + mBroadcastToUnicastFallbackGroup);
-
-        return mBroadcastToUnicastFallbackGroup;
+        return mBroadcastToUnicastFallbackGroup.getGroupId();
     }
 
     /**
@@ -6583,7 +6679,8 @@ public class LeAudioService extends ConnectableProfile {
         ProfileService.println(sb, "  mActiveAudioOutDevice: " + mActiveAudioOutDevice);
         ProfileService.println(sb, "  mActiveAudioInDevice: " + mActiveAudioInDevice);
         ProfileService.println(
-                sb, "  mBroadcastToUnicastFallbackGroup: " + mBroadcastToUnicastFallbackGroup);
+                sb,
+                "  mBroadcastToUnicastFallbackGroup: [" + mBroadcastToUnicastFallbackGroup + "]");
         ProfileService.println(
                 sb,
                 "  mUnicastGroupIdDeactivatedForBroadcastTransition: "
