@@ -164,7 +164,6 @@ typedef struct {
   bool srvc_hdl_chg;       /* service handle change indication pending */
   bool force_full_discovery; /* skip reading hash, do full discovery */
   uint8_t srvc_disc_count; /* current discovery retry count */
-  uint16_t attr_index;     /* cache NV saving/loading attribute index */
 
   uint16_t mtu;
 
