@@ -1019,15 +1019,22 @@ TEST_F(StackL2capTest, l2cble_incoming_credit_based_conn_req_invalid_params_does
 
   // Payload: PSM=0x0099, MTU=0, MPS=0 (invalid params!), Credits=10, 2 remote CIDs: 0x0040, 0x0041
   uint8_t packet[] = {
-      L2CAP_CMD_CREDIT_BASED_CONN_REQ, // cmd_code (1 byte)
-      0x01,                             // id (1 byte)
-      0x0c, 0x00,                      // cmd_len = 12 (2 bytes)
-      0x99, 0x00,                      // con_info.psm = 0x0099 (2 bytes)
-      0x00, 0x00,                      // mtu = 0 (2 - invalid!)
-      0x00, 0x00,                      // mps = 0 (2 - invalid!)
-      0x0a, 0x00,                      // initial_credits = 10 (2 bytes)
-      0x40, 0x00,                      // remote CID 1 = 0x0040 (2 bytes)
-      0x41, 0x00                       // remote CID 2 = 0x0041 (2 bytes)
+          L2CAP_CMD_CREDIT_BASED_CONN_REQ,  // cmd_code (1 byte)
+          0x01,                             // id (1 byte)
+          0x0c,
+          0x00,  // cmd_len = 12 (2 bytes)
+          0x99,
+          0x00,  // con_info.psm = 0x0099 (2 bytes)
+          0x00,
+          0x00,  // mtu = 0 (2 - invalid!)
+          0x00,
+          0x00,  // mps = 0 (2 - invalid!)
+          0x0a,
+          0x00,  // initial_credits = 10 (2 bytes)
+          0x40,
+          0x00,  // remote CID 1 = 0x0040 (2 bytes)
+          0x41,
+          0x00  // remote CID 2 = 0x0041 (2 bytes)
   };
 
   l2cble_process_sig_cmd(p_lcb, packet, sizeof(packet));
@@ -1040,4 +1047,105 @@ TEST_F(StackL2capTest, l2cble_incoming_credit_based_conn_req_invalid_params_does
   l2cu_release_lcb(p_lcb);
 }
 
+TEST_F(StackL2capTest, l2c_csm_term_w4_sec_comp_acl_disconnect_on_sec_failure_flag_enabled) {
+  set_com_android_bluetooth_flags_trigger_sec_proc_on_inc_access_req(true);
 
+  // Initialize Classic and BLE buffers to prevent hangs in check_send_pkts
+  l2c_link_init(kAclBufferCountClassic);
+  l2c_link_process_ble_num_bufs(1);
+
+  RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_BR_EDR);
+  ASSERT_NE(p_lcb, nullptr);
+  p_lcb->link_state = LST_CONNECTED;
+  p_lcb->in_use = true;
+  uint16_t handle = 0x0123;
+  l2cu_set_lcb_handle(*p_lcb, handle);
+
+  tL2C_CCB* p_ccb = l2cu_allocate_ccb(p_lcb, 0);
+  ASSERT_NE(p_ccb, nullptr);
+  tL2C_RCB rcb = {.psm = BT_PSM_SDP};
+  p_ccb->p_rcb = &rcb;
+  p_ccb->chnl_state = CST_TERM_W4_SEC_COMP;
+
+  EXPECT_CALL(mock_stack_acl_, acl_send_data_packet_br_edr(_, _))
+          .Times(testing::AnyNumber())
+          .WillRepeatedly([](const RawAddress&, BT_HDR* p_buf) { osi_free(p_buf); });
+  EXPECT_CALL(mock_stack_acl_, acl_disconnect_from_handle(handle, HCI_ERR_AUTH_FAILURE, _))
+          .Times(1);
+
+  tL2C_CONN_INFO conn_info = {.bd_addr = bd_addr, .hci_status = HCI_ERR_AUTH_FAILURE};
+  l2c_csm_execute(p_ccb, L2CEVT_SEC_COMP_NEG, &conn_info);
+
+  l2cu_release_lcb(p_lcb);
+  com_android_bluetooth_flags_reset_flags();
+}
+
+TEST_F(StackL2capTest, l2c_csm_term_w4_sec_comp_no_acl_disconnect_when_flag_disabled) {
+  set_com_android_bluetooth_flags_trigger_sec_proc_on_inc_access_req(false);
+
+  l2c_link_init(kAclBufferCountClassic);
+  l2c_link_process_ble_num_bufs(1);
+
+  RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_BR_EDR);
+  ASSERT_NE(p_lcb, nullptr);
+  p_lcb->link_state = LST_CONNECTED;
+  p_lcb->in_use = true;
+  uint16_t handle = 0x0123;
+  l2cu_set_lcb_handle(*p_lcb, handle);
+
+  tL2C_CCB* p_ccb = l2cu_allocate_ccb(p_lcb, 0);
+  ASSERT_NE(p_ccb, nullptr);
+  tL2C_RCB rcb = {.psm = BT_PSM_SDP};
+  p_ccb->p_rcb = &rcb;
+  p_ccb->chnl_state = CST_TERM_W4_SEC_COMP;
+
+  EXPECT_CALL(mock_stack_acl_, acl_send_data_packet_br_edr(_, _))
+          .Times(testing::AnyNumber())
+          .WillRepeatedly([](const RawAddress&, BT_HDR* p_buf) { osi_free(p_buf); });
+  EXPECT_CALL(mock_stack_acl_, acl_disconnect_from_handle(_, _, _)).Times(0);
+
+  tL2C_CONN_INFO conn_info = {.bd_addr = bd_addr, .hci_status = HCI_ERR_AUTH_FAILURE};
+  l2c_csm_execute(p_ccb, L2CEVT_SEC_COMP_NEG, &conn_info);
+
+  l2cu_release_lcb(p_lcb);
+  com_android_bluetooth_flags_reset_flags();
+}
+
+TEST_F(StackL2capTest, l2c_csm_term_w4_sec_comp_no_acl_disconnect_when_not_last_channel) {
+  set_com_android_bluetooth_flags_trigger_sec_proc_on_inc_access_req(true);
+
+  l2c_link_init(kAclBufferCountClassic);
+  l2c_link_process_ble_num_bufs(1);
+
+  RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_BR_EDR);
+  ASSERT_NE(p_lcb, nullptr);
+  p_lcb->link_state = LST_CONNECTED;
+  p_lcb->in_use = true;
+  uint16_t handle = 0x0123;
+  l2cu_set_lcb_handle(*p_lcb, handle);
+
+  tL2C_CCB* p_ccb1 = l2cu_allocate_ccb(p_lcb, 0);
+  tL2C_CCB* p_ccb2 = l2cu_allocate_ccb(p_lcb, 0);
+  ASSERT_NE(p_ccb1, nullptr);
+  ASSERT_NE(p_ccb2, nullptr);
+  tL2C_RCB rcb = {.psm = BT_PSM_SDP};
+  p_ccb1->p_rcb = &rcb;
+  p_ccb2->p_rcb = &rcb;
+  p_ccb1->chnl_state = CST_TERM_W4_SEC_COMP;
+  p_ccb2->chnl_state = CST_OPEN;
+
+  EXPECT_CALL(mock_stack_acl_, acl_send_data_packet_br_edr(_, _))
+          .Times(testing::AnyNumber())
+          .WillRepeatedly([](const RawAddress&, BT_HDR* p_buf) { osi_free(p_buf); });
+  EXPECT_CALL(mock_stack_acl_, acl_disconnect_from_handle(_, _, _)).Times(0);
+
+  tL2C_CONN_INFO conn_info = {.bd_addr = bd_addr, .hci_status = HCI_ERR_AUTH_FAILURE};
+  l2c_csm_execute(p_ccb1, L2CEVT_SEC_COMP_NEG, &conn_info);
+
+  l2cu_release_ccb(p_ccb2);
+  l2cu_release_lcb(p_lcb);
+  com_android_bluetooth_flags_reset_flags();
+}

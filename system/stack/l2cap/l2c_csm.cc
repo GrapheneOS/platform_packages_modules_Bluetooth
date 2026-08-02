@@ -683,6 +683,15 @@ static void l2c_csm_term_w4_sec_comp(tL2C_CCB* p_ccb, tL2CEVT event, void* p_dat
         } else {
           l2cu_send_peer_connect_rsp(p_ccb, tL2CAP_CONN::SECURITY_BLOCK, 0);
         }
+        tL2C_LCB* p_lcb = p_ccb->p_lcb;
+        bool is_last_channel = p_lcb &&
+                (p_ccb == p_lcb->ccb_queue.p_first_ccb && p_ccb == p_lcb->ccb_queue.p_last_ccb);
+        if (com_android_bluetooth_flags_trigger_sec_proc_on_inc_access_req() && is_last_channel &&
+            p_lcb->transport == BT_TRANSPORT_BR_EDR) {
+          acl_disconnect_from_handle(
+                  p_lcb->Handle(), HCI_ERR_AUTH_FAILURE,
+                  "stack::l2cap::l2c_csm::l2c_csm_term_w4_sec_comp Security clearance failed");
+        }
         l2cu_release_ccb(p_ccb);
       }
       break;
