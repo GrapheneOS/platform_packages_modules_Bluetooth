@@ -67,9 +67,7 @@ constructor(
         )
     }
 
-    override fun initBinder(): IProfileServiceBinder? {
-        return null
-    }
+    override fun initBinder() = null
 
     override fun cleanup() {
         Log.i(TAG, "Cleanup VapServer Service")

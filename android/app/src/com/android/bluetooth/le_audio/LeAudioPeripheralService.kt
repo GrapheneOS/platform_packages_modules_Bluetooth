@@ -31,7 +31,6 @@ import com.android.bluetooth.Util
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.profile.ProfileService
-import com.android.bluetooth.profile.ProfileService.IProfileServiceBinder
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
@@ -89,9 +88,7 @@ constructor(
         nativeInterface.cleanup()
     }
 
-    override fun initBinder(): IProfileServiceBinder {
-        return LeAudioPeripheralServiceBinder(this)
-    }
+    override fun initBinder() = LeAudioPeripheralServiceBinder(this)
 
     fun post(consumer: (LeAudioPeripheralService) -> Unit) {
         handler.post {

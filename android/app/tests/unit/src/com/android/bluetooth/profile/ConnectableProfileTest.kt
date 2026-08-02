@@ -50,9 +50,7 @@ class ConnectableProfileTest {
     private inner class TestConnectableProfile(id: Int, adapterService: AdapterService) :
         ConnectableProfile(id, adapterService) {
 
-        override fun initBinder(): IProfileServiceBinder {
-            return mockBinder
-        }
+        override fun initBinder() = mockBinder
 
         // Nothing to do for test
         override fun cleanup() = Unit

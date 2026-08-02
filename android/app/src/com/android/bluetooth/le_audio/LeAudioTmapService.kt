@@ -22,7 +22,6 @@ import com.android.bluetooth.Util
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.profile.ProfileService
-import com.android.bluetooth.profile.ProfileService.IProfileServiceBinder
 
 class LeAudioTmapService(adapterService: AdapterService) :
     ProfileService(BluetoothProfile.TMAP_SERVER, adapterService) {
@@ -33,9 +32,7 @@ class LeAudioTmapService(adapterService: AdapterService) :
         gattServer = LeAudioTmapGattServer(LeAudioTmapGattServer.BluetoothGattServerProxy(this))
     }
 
-    override fun initBinder(): IProfileServiceBinder? {
-        return null
-    }
+    override fun initBinder() = null
 
     override fun cleanup() {
         Log.i(TAG, "Cleanup LeAudioTmapService Service")
