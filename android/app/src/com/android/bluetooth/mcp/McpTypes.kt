@@ -103,3 +103,10 @@ enum class McpOpcode(val value: Int, val supportedOpcodeBit: Int) {
     LAST_GROUP(0x43, 19),
     GOTO_GROUP(0x44, 20),
 }
+
+enum class ServiceStatus {
+    OK,
+    INVALID_FEATURE_FLAGS,
+    SERVICE_UNAVAILABLE,
+    UNKNOWN_ERROR,
+}
