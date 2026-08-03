@@ -145,9 +145,9 @@ public:
     }
   }
 
-  static void OnGattMtuChangedStatic(tCONN_ID conn_id, uint16_t mtu) {
+  static void OnGattMtuChangedStatic(tCONN_ID conn_id, uint16_t mtu, tGATT_STATUS status) {
     if (instance) {
-      instance->OnGattMtuChanged(conn_id, mtu);
+      instance->OnGattMtuChanged(conn_id, mtu, status);
     }
   }
 
@@ -397,7 +397,7 @@ public:
     callbacks_->OnRasServerConnected(identity_address);
   }
 
-  void OnGattMtuChanged(tCONN_ID conn_id, uint16_t mtu) {
+  void OnGattMtuChanged(tCONN_ID conn_id, uint16_t mtu, tGATT_STATUS) {
     log::info("mtu is changed as {}", mtu);
     auto it = std::find_if(trackers_.begin(), trackers_.end(),
                            [conn_id](const auto& pair) { return pair.second.conn_id_ == conn_id; });

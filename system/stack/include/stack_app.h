@@ -58,8 +58,10 @@ struct tGATT_REQ_CBACK {
   template <typename... Args>
   static void do_nothing(Args...) noexcept {}
 };
-/* Define a callback function when MTU is changed. */
-typedef void(tGATT_MTU_CHANGED_CBACK)(tCONN_ID conn_id, uint16_t mtu);
+/* Define a callback function when MTU is changed.
+ * status is only set to some error code for a client that triggered MTU change that can't be
+ * performed, i.e. bad transport, disconnected device etc. */
+typedef void(tGATT_MTU_CHANGED_CBACK)(tCONN_ID conn_id, uint16_t mtu, tGATT_STATUS status);
 /* channel congestion/uncongestion callback */
 typedef void(tGATT_CONGESTION_CBACK)(tCONN_ID conn_id, bool congested);
 /* Define a callback function when encryption is established. */

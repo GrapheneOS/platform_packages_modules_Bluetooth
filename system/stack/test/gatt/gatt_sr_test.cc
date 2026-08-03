@@ -152,9 +152,9 @@ static void ApplicationExecWriteCallback(tCONN_ID conn_id, uint32_t trans_id,
   mock_exec_write_cb.Call(conn_id, trans_id, remote_bda, exec_write);
 }
 
-MockFunction<void(tCONN_ID, uint16_t)> mock_mtu_changed_cb;
-static void ApplicationMtuChangedCallback(tCONN_ID conn_id, uint16_t mtu) {
-  mock_mtu_changed_cb.Call(conn_id, mtu);
+MockFunction<void(tCONN_ID, uint16_t, tGATT_STATUS)> mock_mtu_changed_cb;
+static void ApplicationMtuChangedCallback(tCONN_ID conn_id, uint16_t mtu, tGATT_STATUS status) {
+  mock_mtu_changed_cb.Call(conn_id, mtu, status);
 }
 
 MockFunction<void(tCONN_ID, uint32_t, const RawAddress&)> mock_conf_cb;

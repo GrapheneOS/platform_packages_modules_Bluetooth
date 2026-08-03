@@ -145,9 +145,9 @@ public:
     }
   }
 
-  static void OnGattMtuChangedStatic(tCONN_ID conn_id, uint16_t mtu) {
+  static void OnGattMtuChangedStatic(tCONN_ID conn_id, uint16_t mtu, tGATT_STATUS status) {
     if (instance) {
-      instance->OnGattMtuChanged(conn_id, mtu);
+      instance->OnGattMtuChanged(conn_id, mtu, status);
     }
   }
 
@@ -1038,7 +1038,7 @@ public:
      }
    }
 
-   void OnGattMtuChanged(tCONN_ID conn_id, uint16_t mtu) {
+   void OnGattMtuChanged(tCONN_ID conn_id, uint16_t mtu, tGATT_STATUS) {
      log::info("mtu is changed as {}", mtu);
      auto it =
              std::find_if(remote_clients_.begin(), remote_clients_.end(),
