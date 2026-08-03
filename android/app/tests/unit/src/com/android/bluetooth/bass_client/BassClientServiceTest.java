@@ -78,6 +78,7 @@ import android.bluetooth.le.PeriodicAdvertisingReport;
 import android.bluetooth.le.ScanFilter;
 import android.bluetooth.le.ScanRecord;
 import android.bluetooth.le.ScanResult;
+import android.bluetooth.le.ScanSettings;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -615,9 +616,18 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
 
         assertThat(mBassClientService.isSearchInProgress()).isFalse();
         mBassClientService.startSearchingForSources(scanFilters);
+        ArgumentCaptor<ScanSettings> settingsCaptor = ArgumentCaptor.forClass(ScanSettings.class);
         mInOrderScanController
                 .verify(mScanController)
-                .registerAndStartScanInternal(anyInt(), anyInt(), anyString(), any(), any(), any());
+                .registerAndStartScanInternal(
+                        anyInt(),
+                        anyInt(),
+                        anyString(),
+                        any(),
+                        settingsCaptor.capture(),
+                        any());
+        ScanSettings settings = settingsCaptor.getValue();
+        assertThat(settings.getScanType()).isEqualTo(ScanSettings.SCAN_TYPE_PASSIVE);
         assertThat(mBassClientService.isSearchInProgress()).isTrue();
         for (BassClientStateMachine sm : mStateMachines.values()) {
             verify(sm).sendMessage(BassClientStateMachine.START_SCAN_OFFLOAD);
