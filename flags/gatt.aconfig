@@ -186,11 +186,12 @@ flag {
 }
 
 flag {
-    name: "fix_gatt_read_by_type_cont"
+    name: "restrict_conn_param_update"
     namespace: "bluetooth"
-    description: "Fix GATT Read By Type continuation request handling"
-    bug: "542338184"
+    description: "Restrict LE connection parameter updates to companion device manager associated applications or system apps"
+    bug: "542214640"
     metadata {
         purpose: PURPOSE_BUGFIX
     }
 }
+
