@@ -68,7 +68,7 @@ static void bta_gattc_service_changed_cb(const RawAddress& remote_bda, tCONN_ID 
   bta_gattc_sys_on_service_changed(conn_id, remote_bda.ToUint64());
 }
 
-static void bta_gattc_cfg_mtu_cb(tCONN_ID conn_id, tGATT_STATUS status, uint16_t mtu) {
+static void bta_gattc_cfg_mtu_cb(tCONN_ID conn_id, uint16_t mtu, tGATT_STATUS status) {
   bta_gattc_sys_on_configure_mtu(conn_id, status, mtu);
 }
 

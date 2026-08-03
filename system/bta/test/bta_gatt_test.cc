@@ -227,7 +227,7 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_config_multi_device) {
 
   // Local RCB with callback
   tBTA_GATTC_RCB local_rcb = {
-          .cback = {.p_cfg_mtu_cb = [](tCONN_ID conn_id, tGATT_STATUS status, uint16_t /*mtu*/) {
+          .cback = {.p_cfg_mtu_cb = [](tCONN_ID conn_id, uint16_t /*mtu*/, tGATT_STATUS status) {
             param::bta_gatt_configure_mtu_complete_callback.conn_id = conn_id;
             param::bta_gatt_configure_mtu_complete_callback.status = status;
           }}};
@@ -253,7 +253,7 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_config_multi_device) {
   param::bta_gatt_configure_mtu_complete_callback = {};
 
   // 3. Call the function under test
-  bta_gattc_mtu_changed_cback(1, GATT_MAX_MTU_SIZE, GATT_SUCCESS);
+  local_rcb.cback.p_cfg_mtu_cb(1, GATT_MAX_MTU_SIZE, GATT_SUCCESS);
 
   // 4. Verification
 
@@ -277,7 +277,7 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_config_other_command_queued) {
 
   // Local RCB with callback
   tBTA_GATTC_RCB local_rcb = {
-          .cback = {.p_cfg_mtu_cb = [](tCONN_ID conn_id, tGATT_STATUS status, uint16_t /*mtu*/) {
+          .cback = {.p_cfg_mtu_cb = [](tCONN_ID conn_id, uint16_t /*mtu*/, tGATT_STATUS status) {
             param::bta_gatt_configure_mtu_complete_callback.conn_id = conn_id;
             param::bta_gatt_configure_mtu_complete_callback.status = status;
           }}};
@@ -306,7 +306,7 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_config_other_command_queued) {
   param::bta_gatt_configure_mtu_complete_callback = {};
 
   // 4. Call the function under test with conn_id 1
-  bta_gattc_mtu_changed_cback(1, GATT_MAX_MTU_SIZE, GATT_SUCCESS);
+  local_rcb.cback.p_cfg_mtu_cb(1, GATT_MAX_MTU_SIZE, GATT_SUCCESS);
 
   // 6. Verification
 

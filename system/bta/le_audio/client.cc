@@ -7834,7 +7834,7 @@ const tBTA_GATTC_CBACK le_audio_gattc_callbacks = {
                   }
                 },
         .p_cfg_mtu_cb =
-                [](tCONN_ID conn_id, tGATT_STATUS /*status*/, uint16_t mtu) {
+                [](tCONN_ID conn_id, uint16_t mtu, tGATT_STATUS /*status*/) {
                   if (instance) {
                     instance->OnMtuChanged(conn_id, mtu);
                   }
