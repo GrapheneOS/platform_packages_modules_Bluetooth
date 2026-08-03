@@ -195,13 +195,21 @@ public class MediaControlProfileTest {
 
         long updateTime = SystemClock.elapsedRealtime() - 2000L;
 
-        // STATE_PLAYING: position should drift based on elapsed time
+        // STATE_PLAYING: position should drift based on elapsed time and speed
         PlaybackState playingState =
                 new PlaybackState.Builder()
                         .setState(PlaybackState.STATE_PLAYING, position, 1.0f, updateTime)
                         .build();
         assertThat(mMediaControlProfile.getDriftCorrectedTrackPosition(playingState))
                 .isAtLeast(position + 2000L);
+
+        // STATE_PLAYING with 1.5x speed: drift scaled by playback speed
+        PlaybackState playingSpeedState =
+                new PlaybackState.Builder()
+                        .setState(PlaybackState.STATE_PLAYING, position, 1.5f, updateTime)
+                        .build();
+        assertThat(mMediaControlProfile.getDriftCorrectedTrackPosition(playingSpeedState))
+                .isAtLeast(position + 3000L);
 
         // STATE_BUFFERING: position should NOT drift (remains unchanged)
         PlaybackState bufferingState =

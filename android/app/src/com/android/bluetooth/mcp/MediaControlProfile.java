@@ -554,7 +554,8 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
     long getDriftCorrectedTrackPosition(PlaybackState state) {
         long position = state.getPosition();
         if (state.getState() == PlaybackState.STATE_PLAYING) {
-            position = position + SystemClock.elapsedRealtime() - state.getLastPositionUpdateTime();
+            long timeDelta = SystemClock.elapsedRealtime() - state.getLastPositionUpdateTime();
+            position += (long) (timeDelta * state.getPlaybackSpeed());
         }
 
         // Limit the possible position to valid track positions
