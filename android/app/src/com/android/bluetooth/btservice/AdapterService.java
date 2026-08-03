@@ -45,7 +45,9 @@ import static java.util.Objects.requireNonNullElseGet;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.RequiresPermission;
+import android.app.Activity;
 import android.app.AppOpsManager;
+import android.app.BroadcastOptions;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.app.admin.DevicePolicyManager;
@@ -91,6 +93,7 @@ import android.bluetooth.TakStatus;
 import android.bluetooth.UidTraffic;
 import android.companion.CompanionDeviceManager;
 import android.content.AttributionSource;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -2533,6 +2536,14 @@ public class AdapterService extends Service {
 
     public int getNameLengthForAdvertise() {
         return mLocalName.length();
+    }
+
+    record CallingPackage(String packageName, UserHandle user) {
+        @NonNull
+        public static CallingPackage fromAttributionSource(AttributionSource s) {
+            return new CallingPackage(s.getPackageName(),
+                    UserHandle.of(UserHandle.getUserId(s.getUid())));
+        }
     }
 
     boolean startDiscovery(AttributionSource source) {
@@ -5094,5 +5105,56 @@ public class AdapterService extends Service {
 
         TakSession session = prop.getLeTakSession();
         return (session != null) ? session.getTakStatus() : null;
+    }
+
+    @Override
+    public void sendBroadcast(Intent intent, @Nullable String receiverPermission) {
+        for (UserHandle user : mUserManager.getEnabledProfiles()) {
+            sendBroadcastAsUser(intent, user, receiverPermission);
+        }
+    }
+
+    @Override
+    public void sendBroadcastMultiplePermissions(@NonNull Intent intent, @NonNull String[] receiverPermissions, @Nullable BroadcastOptions options) {
+        for (UserHandle user : mUserManager.getEnabledProfiles()) {
+            sendBroadcastAsUserMultiplePermissions(intent, user, receiverPermissions, options);
+        }
+    }
+
+    @Override
+    public void sendBroadcast(@NonNull Intent intent, @Nullable String receiverPermission, @Nullable Bundle options) {
+        for (UserHandle user : mUserManager.getEnabledProfiles()) {
+            sendBroadcastAsUser(intent, user, receiverPermission, options);
+        }
+    }
+
+    @Override
+    public void sendOrderedBroadcast(Intent intent, @Nullable String receiverPermission) {
+        for (UserHandle user : mUserManager.getEnabledProfiles()) {
+            sendOrderedBroadcastAsUser(intent, user, receiverPermission, AppOpsManager.OP_NONE, null, null, null, Activity.RESULT_OK, null, null);
+        }
+    }
+
+    @Override
+    public void sendOrderedBroadcast(@NonNull Intent intent, @Nullable String receiverPermission, @Nullable Bundle options) {
+        for (UserHandle user : mUserManager.getEnabledProfiles()) {
+            sendOrderedBroadcastAsUser(intent, user, receiverPermission, AppOpsManager.OP_NONE, options, null, null, Activity.RESULT_OK, null, null);
+        }
+    }
+
+    @Override
+    public void sendOrderedBroadcast(Intent intent, @Nullable String receiverPermission, @Nullable BroadcastReceiver resultReceiver, @Nullable Handler scheduler, int initialCode, @Nullable String initialData, @Nullable Bundle initialExtras) {
+        for (UserHandle user : mUserManager.getEnabledProfiles()) {
+            sendOrderedBroadcastAsUser(intent, user, receiverPermission, AppOpsManager.OP_NONE, null, resultReceiver, scheduler,
+                    initialCode, initialData, initialExtras);
+        }
+    }
+
+    @Override
+    public void sendOrderedBroadcast(@NonNull Intent intent, @Nullable String receiverPermission, @Nullable Bundle options, @Nullable BroadcastReceiver resultReceiver, @Nullable Handler scheduler, int initialCode, @Nullable String initialData, @Nullable Bundle initialExtras) {
+        for (UserHandle user : mUserManager.getEnabledProfiles()) {
+            sendOrderedBroadcastAsUser(intent, user, receiverPermission, AppOpsManager.OP_NONE, options,
+                    resultReceiver, scheduler, initialCode, initialData, initialExtras);
+        }
     }
 }

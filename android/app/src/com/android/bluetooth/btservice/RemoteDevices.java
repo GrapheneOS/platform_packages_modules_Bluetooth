@@ -1066,7 +1066,7 @@ public class RemoteDevices {
                         mAdapterService.getString(R.string.pairing_ui_package)));
 
         Log.i(TAG, "sendPairingCancelIntent: device=" + device);
-        mAdapterService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
+        mAdapterService.sendBroadcastAsUser(intent, mAdapterService.getUser(), BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
     }
 
     // TODO (b/515404631): Remove this method when the flag device_property_cleanup is shipped

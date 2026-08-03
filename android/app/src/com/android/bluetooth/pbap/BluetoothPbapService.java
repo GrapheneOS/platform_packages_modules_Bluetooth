@@ -562,8 +562,8 @@ public class BluetoothPbapService extends ConnectableProfile implements IObexCon
                     intent.putExtra(
                             BluetoothDevice.EXTRA_ACCESS_REQUEST_TYPE,
                             BluetoothDevice.REQUEST_TYPE_PHONEBOOK_ACCESS);
-                    BluetoothPbapService.this.sendBroadcast(
-                            intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
+                    BluetoothPbapService.this.sendBroadcastAsUser(
+                            intent, getUser(), BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
                     if (Flags.pbapOmitDuplicatePermissionBroadcast()) {
                         synchronized (mPbapStateMachineMap) {
                             PbapStateMachine activeSm = mPbapStateMachineMap.get(device);
@@ -825,9 +825,11 @@ public class BluetoothPbapService extends ConnectableProfile implements IObexCon
                         BluetoothDevice.REQUEST_TYPE_PHONEBOOK_ACCESS);
                 intent.putExtra(BluetoothDevice.EXTRA_DEVICE, device);
                 intent.putExtra(BluetoothDevice.EXTRA_PACKAGE_NAME, this.getPackageName());
-                sendOrderedBroadcast(
+                sendOrderedBroadcastAsUser(
                         intent,
+                        getUser(),
                         BLUETOOTH_CONNECT,
+                        android.app.AppOpsManager.OP_NONE,
                         Util.getTempBroadcastBundle(),
                         null /* resultReceiver */,
                         null /* scheduler */,

@@ -273,8 +273,11 @@ public class BluetoothManagerService {
                 new Intent(ACTION_LOCAL_NAME_CHANGED)
                         .putExtra(EXTRA_LOCAL_NAME, name)
                         .addFlags(Intent.FLAG_RECEIVER_REGISTERED_ONLY_BEFORE_BOOT);
-        mContext.sendBroadcastAsUser(
-                intent, mUser, BLUETOOTH_CONNECT, getTempAllowlistBroadcastOptions());
+        var userManager = mUserContext.getSystemService(android.os.UserManager.class);
+        for (UserHandle user : userManager.getEnabledProfiles()) {
+            mContext.sendBroadcastAsUser(intent, user,
+                    BLUETOOTH_CONNECT, getTempAllowlistBroadcastOptions());
+        }
     }
 
     private void storeAddress(String address) {
