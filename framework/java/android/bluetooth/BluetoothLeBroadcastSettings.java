@@ -19,7 +19,6 @@ package android.bluetooth;
 import static java.util.Objects.requireNonNull;
 
 import android.annotation.FlaggedApi;
-import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.RequiresNoPermission;
@@ -36,7 +35,6 @@ import java.util.List;
 import java.util.Objects;
 
 /** This class contains the broadcast group settings information for this Broadcast Group. */
-@Hide
 @SystemApi
 public final class BluetoothLeBroadcastSettings implements Parcelable {
     private final boolean mIsPublicBroadcast;
@@ -90,7 +88,6 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
      * Return {@code true} if this Broadcast Group is set to broadcast Public Broadcast Announcement
      * otherwise return {@code false}.
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public boolean isPublicBroadcast() {
@@ -102,7 +99,6 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
      *
      * @return Broadcast name for this Broadcast Group, null if no name provided
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @Nullable String getBroadcastName() {
@@ -122,7 +118,6 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
      * @return Broadcast Code currently set for this broadcast group, null if code is not required
      *     or code is currently unknown
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @Nullable byte[] getBroadcastCode() {
@@ -134,7 +129,6 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
      *
      * @return public broadcast metadata for this Broadcast Group, null if no public metadata exists
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @Nullable BluetoothLeAudioContentMetadata getPublicBroadcastMetadata() {
@@ -148,7 +142,6 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
      * @return audio session ID of the audio recording stream, or {@link
      *     AudioManager#AUDIO_SESSION_ID_GENERATE} if not explicitly set
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     @FlaggedApi(Flags.FLAG_LEAUDIO_AURACAST_LIVE_MIC_FEATURE)
@@ -161,7 +154,6 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
      *
      * @return list of subgroup settings in the broadcast group
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @NonNull List<BluetoothLeBroadcastSubgroupSettings> getSubgroupSettings() {
@@ -184,7 +176,7 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
     }
 
     /** A {@link Parcelable.Creator} to create {@link BluetoothLeBroadcastSettings} from parcel. */
-    @Hide @SystemApi @NonNull
+    @SystemApi @NonNull
     public static final Creator<BluetoothLeBroadcastSettings> CREATOR =
             new Creator<>() {
                 public @NonNull BluetoothLeBroadcastSettings createFromParcel(@NonNull Parcel in) {
@@ -215,7 +207,6 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
             };
 
     /** Builder for {@link BluetoothLeBroadcastSettings}. */
-    @Hide
     @SystemApi
     public static final class Builder {
         private boolean mIsPublicBroadcast = false;
@@ -226,7 +217,6 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
         private int mAudioRecordingSessionId = AudioManager.AUDIO_SESSION_ID_GENERATE;
 
         /** Create an empty builder. */
-        @Hide
         @SystemApi
         public Builder() {}
 
@@ -235,7 +225,6 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
          *
          * @param original original object
          */
-        @Hide
         @SystemApi
         public Builder(@NonNull BluetoothLeBroadcastSettings original) {
             mIsPublicBroadcast = original.isPublicBroadcast();
@@ -252,7 +241,6 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
          * @param isPublicBroadcast whether the Public Broadcast is enabled
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setPublicBroadcast(boolean isPublicBroadcast) {
@@ -272,7 +260,6 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
          *     characters or greater than 32 characters
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setBroadcastName(@Nullable String broadcastName) {
@@ -298,7 +285,6 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
          *     characters or greater than 16 characters
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setBroadcastCode(@Nullable byte[] broadcastCode) {
@@ -318,7 +304,6 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
          *     if no public meta data provided
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setPublicBroadcastMetadata(
@@ -333,7 +318,6 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
          * @param subgroupSettings contains subgroup's setting data
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder addSubgroupSettings(
@@ -348,7 +332,6 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
          *
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder clearSubgroupSettings() {
@@ -373,7 +356,6 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
          * @throws IllegalArgumentException if the provided {@code sessionId} is not greater than 0
          *     or {@link AudioManager#AUDIO_SESSION_ID_GENERATE}
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         @FlaggedApi(Flags.FLAG_LEAUDIO_AURACAST_LIVE_MIC_FEATURE)
@@ -392,7 +374,6 @@ public final class BluetoothLeBroadcastSettings implements Parcelable {
          * @return {@link BluetoothLeBroadcastSettings}
          * @throws IllegalArgumentException if the object cannot be built
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull BluetoothLeBroadcastSettings build() {
