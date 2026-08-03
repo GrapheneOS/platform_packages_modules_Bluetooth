@@ -25,6 +25,7 @@ import android.bluetooth.BluetoothManager
 import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.AudioManager
 import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -70,6 +71,7 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
     @Mock private lateinit var mockBassClientService: BassClientService
     private lateinit var mockContext: AdapterService
     @Mock private lateinit var mockNotificationManager: NotificationManager
+    @Mock private lateinit var mockAudioManager: AudioManager
 
     private lateinit var looper: TestLooper
     private lateinit var manager: AuracastDiscoveryManager
@@ -79,6 +81,8 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
     fun setUp() {
         mockContext = adapterService
         mockContext.mockGetSystemService(mockNotificationManager)
+        mockContext.mockGetSystemService(mockAudioManager)
+        doReturn(AudioManager.MODE_NORMAL).whenever(mockAudioManager).mode
         val targetContext = InstrumentationRegistry.getInstrumentation().targetContext
         doReturn(targetContext.packageName).whenever(mockContext).packageName
         doReturn(targetContext.resources).whenever(mockContext).resources
@@ -1049,5 +1053,80 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
 
         // Verify notification count is still 1 (no new notification for Unlock 2)
         verify(mockNotificationManager, times(1)).notify(any(), any())
+    }
+
+    @Test
+    fun screenUnlocked_inCall_doesNotStartScan() {
+        doReturn(AudioManager.MODE_IN_CALL).whenever(mockAudioManager).mode
+        manager.start()
+
+        val receiverCaptor = argumentCaptor<BroadcastReceiver>()
+        verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), any<Int>())
+        val screenStateReceiver = receiverCaptor.allValues[0]
+
+        screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
+
+        verify(mockBassClientService, times(0)).startLowPowerSearchingForSources(any())
+    }
+
+    @Test
+    fun screenUnlocked_inCommunication_doesNotStartScan() {
+        doReturn(AudioManager.MODE_IN_COMMUNICATION).whenever(mockAudioManager).mode
+        manager.start()
+
+        val receiverCaptor = argumentCaptor<BroadcastReceiver>()
+        verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), any<Int>())
+        val screenStateReceiver = receiverCaptor.allValues[0]
+
+        screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
+
+        verify(mockBassClientService, times(0)).startLowPowerSearchingForSources(any())
+    }
+
+    @Test
+    fun screenUnlocked_inRingtone_doesNotStartScan() {
+        doReturn(AudioManager.MODE_RINGTONE).whenever(mockAudioManager).mode
+        manager.start()
+
+        val receiverCaptor = argumentCaptor<BroadcastReceiver>()
+        verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), any<Int>())
+        val screenStateReceiver = receiverCaptor.allValues[0]
+
+        screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
+
+        verify(mockBassClientService, times(0)).startLowPowerSearchingForSources(any())
+    }
+
+    @Test
+    fun notifySourceUpdate_inCall_suppressesNotification() {
+        manager.start()
+
+        val receiverCaptor = argumentCaptor<BroadcastReceiver>()
+        verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), any<Int>())
+        val screenStateReceiver = receiverCaptor.allValues[0]
+        screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
+
+        val callbackCaptor = argumentCaptor<BassClientScanCallback>()
+        verify(mockBassClientService).registerInternalScanCallback(callbackCaptor.capture())
+        val scanCallback = callbackCaptor.firstValue
+
+        val mockTarget = BassClientService.AuracastReceiverGroup(emptyList(), "MockDevice")
+        doReturn(mockTarget).whenever(mockBassClientService).findTargetGroupDevicesForAuracastJoin()
+
+        val mockDevice = mock<BluetoothDevice>()
+        val mockMetadata = mock<BluetoothLeBroadcastMetadata>()
+        doReturn(42).whenever(mockMetadata).broadcastId
+        doReturn(false).whenever(mockMetadata).isEncrypted
+        doReturn("TestStream").whenever(mockMetadata).broadcastName
+
+        // Set state to IN_CALL before notification delay expires
+        doReturn(AudioManager.MODE_IN_CALL).whenever(mockAudioManager).mode
+
+        scanCallback.onSourceFound(mockDevice, mockMetadata)
+        looper.dispatchAll()
+        looper.moveTimeForward(30000)
+        looper.dispatchAll()
+
+        verify(mockNotificationManager, times(0)).notify(any(), any())
     }
 }

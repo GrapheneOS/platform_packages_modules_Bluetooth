@@ -26,6 +26,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -370,8 +371,20 @@ constructor(
         }
     }
 
+    private fun isInCall(): Boolean {
+        val audioManager = context.getSystemService(AudioManager::class.java) ?: return false
+        val mode = audioManager.mode
+        return mode == AudioManager.MODE_IN_CALL ||
+            mode == AudioManager.MODE_IN_COMMUNICATION ||
+            mode == AudioManager.MODE_RINGTONE
+    }
+
     private fun startScan() {
         if (isScanRequested) {
+            return
+        }
+        if (isInCall()) {
+            Log.d(TAG, "Suppressing Auracast scan during call/ringtone")
             return
         }
         Log.d(TAG, "Requesting BassClientService to start low power scan.")
@@ -460,6 +473,11 @@ constructor(
     ) {
         // Only show a notification for newly found sources.
         if (resultType != RESULT_TYPE_FOUND) {
+            return
+        }
+
+        if (isInCall()) {
+            Log.d(TAG, "Suppressing Auracast notification during call/ringtone")
             return
         }
 
