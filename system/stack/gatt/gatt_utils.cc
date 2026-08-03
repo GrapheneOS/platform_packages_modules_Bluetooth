@@ -538,15 +538,6 @@ tGATT_TCB* gatt_allocate_tcb_by_bdaddr(const RawAddress& bda, tBT_TRANSPORT tran
   return NULL;
 }
 
-uint16_t gatt_get_mtu(const RawAddress& bda, tBT_TRANSPORT transport) {
-  tGATT_TCB* p_tcb = gatt_find_tcb_by_addr(bda, transport);
-  if (!p_tcb) {
-    return 0;
-  }
-
-  return p_tcb->payload_size;
-}
-
 bool gatt_is_pending_mtu_exchange(tGATT_TCB* p_tcb) {
   return p_tcb->pending_user_mtu_exchange_value != 0;
 }
@@ -1746,11 +1737,12 @@ void gatt_notify_mtu_changed(tGATT_TCB* p_tcb, tGATT_STATUS status) {
       continue;
     }
 
-    if (!p_tcb->app_hold_link.contains(app_id)) {
+    auto it = p_tcb->reported_mtu.find(app_id);
+    // Notify apps that expressed interest in link, or which subscribed to be reported earlier.
+    if (!p_tcb->app_hold_link.contains(app_id) && it == p_tcb->reported_mtu.end()) {
       continue;
     }
 
-    auto it = p_tcb->reported_mtu.find(app_id);
     if (status == GATT_SUCCESS && it != p_tcb->reported_mtu.end() && it->second == mtu) {
       log::debug("reported_mtu is same as before app_id:{}, reported_mtu:{}", app_id, mtu);
       continue;

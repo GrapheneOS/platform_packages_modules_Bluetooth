@@ -880,6 +880,7 @@ std::optional<bluetooth::Uuid> GATTS_LookupServiceUuidByStartHandle(uint16_t sta
 /* GATT Profile Client Functions */
 /******************************************************************************/
 
+uint16_t GATT_GetMtu(const RawAddress& bda, tBT_TRANSPORT transport);
 /*******************************************************************************
  *
  * Function         GATTC_ConfigureMTU
@@ -894,6 +895,10 @@ std::optional<bluetooth::Uuid> GATTS_LookupServiceUuidByStartHandle(uint16_t sta
  *
  ******************************************************************************/
 void GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu);
+
+// Notify the MTU value to app if different than GATT_DEF_BLE_MTU_SIZE.
+// If MTU == GATT_DEF_BLE_MTU_SIZE, subscribes this app to be notified when MTU is changed in future
+void GATTC_SendMtuChangedTo(uint16_t conn_id);
 
 [[nodiscard]] std::list<tCONN_ID> GATTC_GetAndRemoveListOfConnIdsWaitingForMtuRequest(
         const RawAddress& remote_bda);

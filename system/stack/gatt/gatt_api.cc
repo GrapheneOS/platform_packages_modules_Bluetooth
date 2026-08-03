@@ -804,7 +804,7 @@ void GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
     return;
   }
 
-  uint16_t current_mtu = gatt_get_mtu(p_tcb->peer_bda, p_tcb->transport);
+  uint16_t current_mtu = GATT_GetMtu(p_tcb->peer_bda, p_tcb->transport);
   if (current_mtu != GATT_DEF_BLE_MTU_SIZE && current_mtu != 0) {
     log::debug("MTU already done for {}", p_tcb->peer_bda);
     GATTC_UpdateUserAttMtuIfNeeded(p_tcb, mtu);
@@ -837,6 +837,29 @@ void GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
     if (p_reg->app_cb.p_mtu_changed_cb) {
       (*p_reg->app_cb.p_mtu_changed_cb)(conn_id, current_mtu, result);
     }
+  }
+}
+
+void GATTC_SendMtuChangedTo(uint16_t conn_id) {
+  AppId app_id = gatt_get_app_id(conn_id);
+  uint8_t tcb_idx = gatt_get_tcb_idx(conn_id);
+  tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(tcb_idx);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
+
+  if (p_tcb == nullptr || p_reg == nullptr) {
+    return;
+  }
+
+  uint16_t mtu = p_tcb->payload_size;
+  log::info("peer:{} mtu:{}", p_tcb->peer_bda, mtu);
+
+  // Remember what value was reported.
+  // For opportunistic BTA clients, this will also ensure they receive future update about MTU
+  // change.
+  p_tcb->reported_mtu[app_id] = mtu;
+
+  if (mtu != GATT_DEF_BLE_MTU_SIZE && p_reg->app_cb.p_mtu_changed_cb) {
+    (*p_reg->app_cb.p_mtu_changed_cb)(conn_id, mtu, GATT_SUCCESS);
   }
 }
 
@@ -1188,6 +1211,15 @@ tGATT_STATUS GATT_Disconnect(tCONN_ID conn_id) {
                                                        false /* is_direct */);
   }
   return GATT_SUCCESS;
+}
+
+uint16_t GATT_GetMtu(const RawAddress& bda, tBT_TRANSPORT transport) {
+  tGATT_TCB* p_tcb = gatt_find_tcb_by_addr(bda, transport);
+  if (!p_tcb) {
+    return 0;
+  }
+
+  return p_tcb->payload_size;
 }
 
 bool GATT_GetConnectionInfor(tCONN_ID conn_id, AppId* p_app_id, RawAddress& bd_addr,

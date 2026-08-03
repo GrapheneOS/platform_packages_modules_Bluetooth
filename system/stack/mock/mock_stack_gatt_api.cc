@@ -39,6 +39,7 @@ namespace stack_gatt_api {
 // Function state capture and return values, if needed
 struct GATTC_GetAndRemoveListOfConnIdsWaitingForMtuRequest
         GATTC_GetAndRemoveListOfConnIdsWaitingForMtuRequest;
+struct GATTC_SendMtuChangedTo GATTC_SendMtuChangedTo;
 struct GATTC_ConfigureMTU GATTC_ConfigureMTU;
 struct GATTC_Discover GATTC_Discover;
 struct GATTC_ExecuteWrite GATTC_ExecuteWrite;
@@ -64,6 +65,7 @@ struct GATT_BR_Connect GATT_BR_Connect;
 struct GATT_Disconnect GATT_Disconnect;
 struct GATT_GetConnIdIfConnected GATT_GetConnIdIfConnected;
 struct GATT_GetConnectionInfor GATT_GetConnectionInfor;
+struct GATT_GetMtu GATT_GetMtu;
 
 }  // namespace stack_gatt_api
 }  // namespace mock
@@ -92,6 +94,7 @@ bool GATT_BR_Connect::return_value = false;
 tGATT_STATUS GATT_Disconnect::return_value = GATT_SUCCESS;
 bool GATT_GetConnIdIfConnected::return_value = false;
 bool GATT_GetConnectionInfor::return_value = false;
+uint16_t GATT_GetMtu::return_value = 0;
 
 }  // namespace stack_gatt_api
 }  // namespace mock
@@ -103,6 +106,10 @@ std::list<uint16_t> GATTC_GetAndRemoveListOfConnIdsWaitingForMtuRequest(
   inc_func_call_count(__func__);
   return test::mock::stack_gatt_api::GATTC_GetAndRemoveListOfConnIdsWaitingForMtuRequest(
           remote_bda);
+}
+void GATTC_SendMtuChangedTo(uint16_t conn_id) {
+  inc_func_call_count(__func__);
+  test::mock::stack_gatt_api::GATTC_SendMtuChangedTo(conn_id);
 }
 void GATTC_ConfigureMTU(uint16_t conn_id, uint16_t mtu) {
   inc_func_call_count(__func__);
@@ -182,6 +189,10 @@ bool GATT_GetConnectionInfor(uint16_t conn_id, AppId* p_app_id, RawAddress& bd_a
   inc_func_call_count(__func__);
   return test::mock::stack_gatt_api::GATT_GetConnectionInfor(conn_id, p_app_id, bd_addr,
                                                              p_transport);
+}
+uint16_t GATT_GetMtu(const RawAddress& bda, tBT_TRANSPORT transport) {
+  inc_func_call_count(__func__);
+  return test::mock::stack_gatt_api::GATT_GetMtu(bda, transport);
 }
 void GATTC_OffloadCharacteristics(tCONN_ID conn_id, btgatt_db_element_t* service,
                                   size_t elements_count, uint64_t endpoint_id, uint64_t hub_id,

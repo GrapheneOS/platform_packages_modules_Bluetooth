@@ -128,9 +128,7 @@ protected:
                   },
   };
 
-  tBTA_GATTC_SERV service_control_block = {
-          .mtu = 456,
-  };
+  tBTA_GATTC_SERV service_control_block = {};
 
   tBTA_GATTC_CLCB client_channel_control_block = {
           .bta_conn_id = 456,

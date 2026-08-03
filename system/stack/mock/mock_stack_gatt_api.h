@@ -57,6 +57,16 @@ extern struct GATTC_GetAndRemoveListOfConnIdsWaitingForMtuRequest
         GATTC_GetAndRemoveListOfConnIdsWaitingForMtuRequest;
 
 // Shared state between mocked functions and tests
+// Name: GATTC_SendMtuChangedTo
+// Params: uint16_t conn_id
+// Return: void
+struct GATTC_SendMtuChangedTo {
+  std::function<void(uint16_t conn_id)> body{[](uint16_t /* conn_id */) {}};
+  void operator()(uint16_t conn_id) { body(conn_id); }
+};
+extern struct GATTC_SendMtuChangedTo GATTC_SendMtuChangedTo;
+
+// Shared state between mocked functions and tests
 // Name: GATTC_ConfigureMTU
 // Params: uint16_t conn_id, uint16_t mtu
 // Return: void
@@ -298,6 +308,19 @@ struct GATT_GetConnectionInfor {
   }
 };
 extern struct GATT_GetConnectionInfor GATT_GetConnectionInfor;
+
+// Name: GATT_GetMtu
+// Params: const RawAddress& bda, tBT_TRANSPORT transport
+// Return: uint16_t
+struct GATT_GetMtu {
+  static uint16_t return_value;
+  std::function<uint16_t(const RawAddress& bda, tBT_TRANSPORT transport)> body{
+          [](const RawAddress& /* bda */, tBT_TRANSPORT /* transport */) { return return_value; }};
+  uint16_t operator()(const RawAddress& bda, tBT_TRANSPORT transport) {
+    return body(bda, transport);
+  }
+};
+extern struct GATT_GetMtu GATT_GetMtu;
 
 // Name: GATTC_OffloadCharacteristics
 // Params: tCONN_ID conn_id, btgatt_db_element_t* service, size_t elements_count, uint64_t
