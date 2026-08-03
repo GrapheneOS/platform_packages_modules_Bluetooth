@@ -33,6 +33,7 @@ import static com.android.bluetooth.TestUtils.mockGetSystemService;
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.hamcrest.core.IsNot.not;
+import static org.junit.Assume.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -79,6 +80,7 @@ import com.android.bluetooth.hid.HidHostService;
 import com.android.bluetooth.le_audio.LeAudioService;
 import com.android.bluetooth.pbapclient.PbapClientService;
 import com.android.bluetooth.vc.VolumeControlService;
+import com.android.modules.utils.build.SdkLevel;
 import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.FlagsWrapper;
 import com.android.tests.bluetooth.MockitoRule;
@@ -1490,5 +1492,60 @@ public class BondStateMachineTest {
 
         // Verify that native createBond is called with LE transport
         verify(mNativeInterface).createBond(eq(mDevice), eq(BluetoothDevice.TRANSPORT_LE));
+    }
+
+    @Test
+    public void handleBondStateChanged_whenRepairing_skipsBondStateUpdateAndUUID() {
+        assumeTrue(SdkLevel.isAtLeastC());
+        // Setup device as repairing (isBondLost returns true)
+        resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
+        doReturn(true).when(mAdapterService).isBondLost(mDevice);
+        mDeviceProperties.mBondState = BOND_BONDING;
+
+        // Handle bond state change to BOND_BONDED while repairing
+        mStateMachine.handleBondStateChanged(
+                mDevice,
+                BluetoothDevice.TRANSPORT_BREDR,
+                BOND_BONDED,
+                0,
+                0,
+                AbstractionLayer.BT_PAIRING_INITIATOR_REPAIRING,
+                TEST_BOND_REASON,
+                0);
+
+        // Verify service discovery UUID wait is skipped (no MESSAGE_SERVICE_DISCOVERY_TIMEOUT
+        // scheduled)
+        assertThat(mStateMachine.hasMessage(mStateMachine.MESSAGE_SERVICE_DISCOVERY_TIMEOUT))
+                .isFalse();
+
+        // Verify bond state change intent is not broadcast
+        verify(mAdapterService, never())
+                .sendBroadcastAsUser(any(Intent.class), any(), anyString(), any(Bundle.class));
+    }
+
+    @Test
+    public void handleBondStateChanged_whenNotRepairing_waitsForUuidsAndBroadcasts() {
+        // Setup device as not repairing (isBondLost returns false)
+        resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
+        doReturn(false).when(mAdapterService).isBondLost(mDevice);
+        mDeviceProperties.mBondState = BOND_BONDING;
+
+        // Handle bond state change to BOND_BONDED when not repairing and missing UUIDs
+        mStateMachine.handleBondStateChanged(
+                mDevice,
+                BluetoothDevice.TRANSPORT_BREDR,
+                BOND_BONDED,
+                0,
+                0,
+                AbstractionLayer.BT_PAIRING_INITIATOR_APP,
+                TEST_BOND_REASON,
+                0);
+
+        // Verify service discovery UUID wait is initiated
+        assertThat(mStateMachine.hasMessage(mStateMachine.MESSAGE_SERVICE_DISCOVERY_TIMEOUT))
+                .isTrue();
+
+        // Clean up message from looper
+        mStateMachine.removeMessage(mStateMachine.MESSAGE_SERVICE_DISCOVERY_TIMEOUT);
     }
 }

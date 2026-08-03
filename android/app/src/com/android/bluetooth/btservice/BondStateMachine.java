@@ -636,6 +636,7 @@ public final class BondStateMachine extends StateMachine {
         // Retrieve the previous state.
         DeviceProperties devProp = mRemoteDevices.getDeviceProperties(device);
         int oldState = devProp != null ? devProp.getBondState() : BluetoothDevice.BOND_NONE;
+        boolean repairing = SdkLevel.isAtLeastC() && mAdapterService.isBondLost(device);
 
         logD(
                 "handleBondStateChanged: "
@@ -645,11 +646,13 @@ public final class BondStateMachine extends StateMachine {
                         + " => "
                         + bondStateToString(newState)
                         + " transport: "
-                        + Util.transportToString(transport));
+                        + Util.transportToString(transport)
+                        + " repairing: "
+                        + repairing);
 
         // Skip updating the bond state to RemoteDevices to protect updating the bonded devices
         // list.
-        if (!(SdkLevel.isAtLeastC() && mAdapterService.isBondLost(device))) {
+        if (!repairing) {
             // Internal bond state update.
             mRemoteDevices.onBondStateChange(
                     device, transport, newState, pairingAlgorithm, pairingVariant);
@@ -667,6 +670,7 @@ public final class BondStateMachine extends StateMachine {
             // in Java, as the 2nd transport (if bonded) will not go through the same flow.
             // Keeping 1 bond-lost state for both transports works for both CTKD and non-CTKD cases.
             mAdapterService.updateKeyMissingCount(device, false);
+            repairing = false;
         }
 
         // If the device is waiting for UUIDs the last state was bonded.
@@ -723,7 +727,8 @@ public final class BondStateMachine extends StateMachine {
         if (newState == BluetoothDevice.BOND_BONDED
                 && devProp != null
                 && devProp.getUuids() == null
-                && !skipWaitingForServiceUUIDs) {
+                && !skipWaitingForServiceUUIDs
+                && !repairing) {
             logD(
                     "handleBondStateChanged: "
                             + device
@@ -753,7 +758,7 @@ public final class BondStateMachine extends StateMachine {
         }
 
         // Skip broadcasting the bond state changed if the device is in bond-loss state.
-        if (!(SdkLevel.isAtLeastC() && mAdapterService.isBondLost(device))) {
+        if (!repairing) {
             broadcastBondStateChangeIntent(
                     device, oldState, newState, reason, pairingInitiator, transport);
         }
