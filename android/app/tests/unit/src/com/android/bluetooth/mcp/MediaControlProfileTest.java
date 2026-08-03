@@ -341,8 +341,6 @@ public class MediaControlProfileTest {
                 PlaybackState.ACTION_PLAY
                         | PlaybackState.ACTION_PAUSE
                         | PlaybackState.ACTION_STOP
-                        | PlaybackState.ACTION_REWIND
-                        | PlaybackState.ACTION_FAST_FORWARD
                         | PlaybackState.ACTION_SKIP_TO_NEXT
                         | PlaybackState.ACTION_SKIP_TO_PREVIOUS;
 
@@ -359,6 +357,32 @@ public class MediaControlProfileTest {
 
         assertThat(stateMap).containsKey(PlayerStateField.OPCODES_SUPPORTED);
         assertThat(stateMap.get(PlayerStateField.OPCODES_SUPPORTED)).isEqualTo(expectedOpcodes);
+    }
+
+    @Test
+    public void testPlayerActionsWithoutFastForwardAndRewind() {
+        long actions =
+                PlaybackState.ACTION_PLAY_PAUSE
+                        | PlaybackState.ACTION_STOP
+                        | PlaybackState.ACTION_SKIP_TO_PREVIOUS
+                        | PlaybackState.ACTION_SKIP_TO_NEXT
+                        | PlaybackState.ACTION_SEEK_TO;
+
+        mMediaData.state = new PlaybackState.Builder().setActions(actions).build();
+
+        int expectedOpcodes = MediaControlProfile.playerActions2McsSupportedOpcodes(actions);
+
+        mMediaControlProfile.onCurrentPlayerStateUpdated(true, false);
+
+        verify(mGMcsService, timeout(100).atLeastOnce())
+                .updatePlayerState(stateMapCaptor.capture());
+        HashMap stateMap = stateMapCaptor.getValue();
+
+        assertThat(stateMap).containsKey(PlayerStateField.OPCODES_SUPPORTED);
+        int opcodes = (int) stateMap.get(PlayerStateField.OPCODES_SUPPORTED);
+        assertThat(opcodes).isEqualTo(expectedOpcodes);
+        assertThat((opcodes & Request.SupportedOpcodes.FAST_REWIND)).isEqualTo(0);
+        assertThat((opcodes & Request.SupportedOpcodes.FAST_FORWARD)).isEqualTo(0);
     }
 
     @Test
