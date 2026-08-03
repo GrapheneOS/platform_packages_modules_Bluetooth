@@ -27,6 +27,7 @@ import static java.util.Objects.requireNonNullElseGet;
 
 import android.annotation.Nullable;
 import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothHeadsetClient;
 import android.bluetooth.BluetoothHeadsetClient.NetworkServiceState;
 import android.bluetooth.BluetoothProfile;
 import android.bluetooth.BluetoothSinkAudioPolicy;
@@ -366,7 +367,7 @@ public class HeadsetClientService extends ConnectableProfile {
         HeadsetClientStateMachine sm = getStateMachine(device);
         if (sm == null) {
             Log.e(TAG, "SM does not exist for device " + device);
-            return -1;
+            return BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED;
         }
 
         return sm.getAudioState();
@@ -380,10 +381,10 @@ public class HeadsetClientService extends ConnectableProfile {
             return false;
         }
 
-        if (!sm.isConnected()) {
+        if (sm.getConnectionState() != STATE_CONNECTED) {
             return false;
         }
-        if (sm.isAudioOn()) {
+        if (sm.getAudioState() == BluetoothHeadsetClient.STATE_AUDIO_CONNECTED) {
             return false;
         }
         sm.connectAudio();
@@ -397,7 +398,7 @@ public class HeadsetClientService extends ConnectableProfile {
             return false;
         }
 
-        if (!sm.isAudioOn()) {
+        if (sm.getAudioState() != BluetoothHeadsetClient.STATE_AUDIO_CONNECTED) {
             return false;
         }
         sm.disconnectAudio();
@@ -411,7 +412,7 @@ public class HeadsetClientService extends ConnectableProfile {
                     mStateMachineMap.entrySet()) {
                 if (entry.getValue() != null) {
                     int audioState = entry.getValue().getAudioState();
-                    if (audioState == HeadsetClientHalConstants.AUDIO_STATE_CONNECTED) {
+                    if (audioState == BluetoothHeadsetClient.STATE_AUDIO_CONNECTED) {
                         Log.d(
                                 TAG,
                                 "Device "

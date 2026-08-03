@@ -337,10 +337,6 @@ public class HeadsetClientStateMachine extends StateMachine {
 
     // Connection State
 
-    public synchronized boolean isConnected() {
-        return getConnectionState() == STATE_CONNECTED;
-    }
-
     public synchronized int getConnectionState() {
         return mMostRecentState;
     }
@@ -382,10 +378,6 @@ public class HeadsetClientStateMachine extends StateMachine {
     }
 
     // Audio State
-
-    public synchronized boolean isAudioOn() {
-        return getAudioState() == BluetoothHeadsetClient.STATE_AUDIO_CONNECTED;
-    }
 
     public synchronized int getAudioState() {
         return mAudioState;
