@@ -88,7 +88,6 @@ static stack::tGATT_REQ_CBACK gatt_profile_req_cback = {
         .write_characteristic_cb = gatt_write_characteristic_or_descriptor_cback,
         .write_descriptor_cb = gatt_write_characteristic_or_descriptor_cback,
         .exec_write_cb = gatt_exec_write_cback,
-        .mtu_changed_cb = gatt_mtu_changed_cback,
         .conf_cb = gatt_conf_cback,
 };
 
@@ -122,6 +121,7 @@ static stack::AppCallbacks gatt_profile_cback = {
         .p_disc_res_cb = gatt_disc_res_cback,
         .p_disc_cmpl_cb = gatt_disc_cmpl_cback,
         .p_req_cb = &gatt_profile_req_cback,
+        .p_mtu_changed_cb = gatt_mtu_changed_cback,
         .p_enc_cmpl_cb = nullptr,
         .p_congestion_cb = nullptr,
         .p_phy_update_cb = nullptr,

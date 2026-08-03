@@ -52,13 +52,14 @@ struct tGATT_REQ_CBACK {
                               uint8_t* value, uint16_t len);
   void (&exec_write_cb)(tCONN_ID conn_id, uint32_t trans_id, const RawAddress& remote_bda,
                         tGATT_EXEC_FLAG exec_write);
-  void (&mtu_changed_cb)(tCONN_ID conn_id, const RawAddress& remote_bda, uint16_t mtu);
   void (&conf_cb)(tCONN_ID conn_id, uint32_t trans_id, const RawAddress& remote_bda);
 
   /* in case your server implementation needs to do nothing... */
   template <typename... Args>
   static void do_nothing(Args...) noexcept {}
 };
+/* Define a callback function when MTU is changed. */
+typedef void(tGATT_MTU_CHANGED_CBACK)(tCONN_ID conn_id, const RawAddress& remote_bda, uint16_t mtu);
 /* channel congestion/uncongestion callback */
 typedef void(tGATT_CONGESTION_CBACK)(tCONN_ID conn_id, bool congested);
 /* Define a callback function when encryption is established. */
@@ -90,6 +91,7 @@ typedef struct {
   tGATT_DISC_RES_CB* p_disc_res_cb{nullptr};
   tGATT_DISC_CMPL_CB* p_disc_cmpl_cb{nullptr};
   tGATT_REQ_CBACK* p_req_cb{nullptr};
+  tGATT_MTU_CHANGED_CBACK* p_mtu_changed_cb{nullptr};
   tGATT_ENC_CMPL_CB* p_enc_cmpl_cb{nullptr};
   tGATT_CONGESTION_CBACK* p_congestion_cb{nullptr};
   tGATT_PHY_UPDATE_CB* p_phy_update_cb{nullptr};

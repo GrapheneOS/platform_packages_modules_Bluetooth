@@ -89,7 +89,6 @@ static stack::tGATT_REQ_CBACK gap_req_cback = {
         .write_characteristic_cb = gap_write_characteristic_or_descriptor_cback,
         .write_descriptor_cb = gap_write_characteristic_or_descriptor_cback,
         .exec_write_cb = gap_exec_write_cback,
-        .mtu_changed_cb = gap_mtu_changed_cback,
         .conf_cb = gap_conf_cback,
 };
 
@@ -99,6 +98,7 @@ stack::AppCallbacks gap_cback = {
         .p_disc_res_cb = nullptr,
         .p_disc_cmpl_cb = nullptr,
         .p_req_cb = &gap_req_cback,
+        .p_mtu_changed_cb = gap_mtu_changed_cback,
         .p_enc_cmpl_cb = nullptr,
         .p_congestion_cb = nullptr,
         .p_phy_update_cb = nullptr,

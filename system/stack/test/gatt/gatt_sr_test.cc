@@ -170,7 +170,6 @@ static stack::tGATT_REQ_CBACK ApplicationRequestCallback = {
         .write_characteristic_cb = ApplicationWriteCharacteristicCallback,
         .write_descriptor_cb = ApplicationWriteDescriptorCallback,
         .exec_write_cb = ApplicationExecWriteCallback,
-        .mtu_changed_cb = ApplicationMtuChangedCallback,
         .conf_cb = ApplicationConfCallback,
 };
 
@@ -204,6 +203,7 @@ protected:
     p_reg->in_use = true;
     p_reg->app_id = el_.app_id;
     p_reg->app_cb.p_req_cb = &ApplicationRequestCallback;
+    p_reg->app_cb.p_mtu_changed_cb = ApplicationMtuChangedCallback;
 
     test_state_ = TestMutables();
   }

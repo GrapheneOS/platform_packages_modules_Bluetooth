@@ -287,13 +287,13 @@ static bluetooth::stack::tGATT_REQ_CBACK p_req_cb = {
         .write_characteristic_cb = btapp_gatts_write_characteristic_cback,
         .write_descriptor_cb = btapp_gatts_write_descriptor_cback,
         .exec_write_cb = btapp_gatts_exec_write_cback,
-        .mtu_changed_cb = btapp_gatts_mtu_changed_cback,
         .conf_cb = btapp_gatts_conf_cback,
 };
 
 static const stack::AppCallbacks btapp_gatts_callbacks = {
         .p_conn_cb = btapp_gatts_conn_cback,
         .p_req_cb = &p_req_cb,
+        .p_mtu_changed_cb = btapp_gatts_mtu_changed_cback,
         .p_congestion_cb = btapp_gatts_congestion_cback,
         .p_phy_update_cb = btapp_gatts_phy_update_cback,
         .p_conn_update_cb = btapp_gatts_conn_update_cback,

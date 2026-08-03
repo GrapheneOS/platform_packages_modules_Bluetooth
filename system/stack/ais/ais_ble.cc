@@ -76,12 +76,12 @@ static tGATT_REQ_CBACK ais_req_cback = {
         .write_characteristic_cb = ais_write_characteristic_or_descriptor_cback,
         .write_descriptor_cb = ais_write_characteristic_or_descriptor_cback,
         .exec_write_cb = ais_exec_write_cback,
-        .mtu_changed_cb = ais_mtu_changed_cback,
         .conf_cb = ais_conf_cback,
 };
 
 static stack::AppCallbacks ais_cback = {
         .p_req_cb = &ais_req_cback,
+        .p_mtu_changed_cb = ais_mtu_changed_cback,
 };
 
 static void ais_read_characteristic_cback(tCONN_ID conn_id, uint32_t trans_id,

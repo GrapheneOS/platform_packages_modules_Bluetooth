@@ -167,13 +167,13 @@ public:
             .write_characteristic_cb = OnGattWriteCharacteristicStatic,
             .write_descriptor_cb = OnGattWriteDescriptorStatic,
             .exec_write_cb = tGATT_REQ_CBACK::do_nothing,
-            .mtu_changed_cb = OnGattMtuChangedStatic,
             .conf_cb = tGATT_REQ_CBACK::do_nothing,
     };
 
     static const stack::AppCallbacks ras_ops = {
             .p_conn_cb = OnGattConnStatic,
             .p_req_cb = &ras_p_req_cb,
+            .p_mtu_changed_cb = OnGattMtuChangedStatic,
     };
 
     server_if_ = BTA_GATTS_AppRegister(app_uuid_, "RasServer", &ras_ops, false);
