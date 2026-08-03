@@ -56,7 +56,7 @@ void bta_gattc_sm_execute(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
 
   /* if service discovery is in progress, queue commands, don't send them */
   if (state == BTA_GATTC_DISCOVER_ST) {
-    bta_gattc_q_cmd(p_clcb, std::move(data));
+    bta_gattc_enqueue(p_clcb, std::move(data));
     return;
   }
 

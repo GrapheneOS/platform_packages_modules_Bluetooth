@@ -608,12 +608,6 @@ void bta_gattc_search(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   }
 }
 
-/** enqueue a command into control block, usually because discovery operation is
- * busy */
-void bta_gattc_q_cmd(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
-  bta_gattc_enqueue(p_clcb, std::move(data));
-}
-
 /** process service change indication */
 static bool bta_gattc_process_srvc_chg_ind(tCONN_ID conn_id, tBTA_GATTC_RCB* p_clrcb,
                                            tBTA_GATTC_SERV* p_srcb, tBT_TRANSPORT transport,
