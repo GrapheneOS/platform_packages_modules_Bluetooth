@@ -145,9 +145,9 @@ public:
     }
   }
 
-  static void OnGattMtuChangedStatic(tCONN_ID conn_id, const RawAddress& remote_bda, uint16_t mtu) {
+  static void OnGattMtuChangedStatic(tCONN_ID conn_id, uint16_t mtu) {
     if (instance) {
-      instance->OnGattMtuChanged(conn_id, remote_bda, mtu);
+      instance->OnGattMtuChanged(conn_id, mtu);
     }
   }
 
@@ -397,13 +397,14 @@ public:
     callbacks_->OnRasServerConnected(identity_address);
   }
 
-  void OnGattMtuChanged(tCONN_ID /*conn_id*/, const RawAddress& remote_bda, uint16_t mtu) {
+  void OnGattMtuChanged(tCONN_ID conn_id, uint16_t mtu) {
     log::info("mtu is changed as {}", mtu);
-    auto it = trackers_.find(remote_bda);
+    auto it = std::find_if(trackers_.begin(), trackers_.end(),
+                           [conn_id](const auto& pair) { return pair.second.conn_id_ == conn_id; });
     if (it != trackers_.end()) {
       it->second.mtu = mtu;
 
-      RawAddress address = remote_bda;
+      RawAddress address = it->first;
       tBLE_ADDR_TYPE address_type = BLE_ADDR_PUBLIC_ID;
       btm_random_pseudo_to_identity_addr(&address, &address_type);
       callbacks_->OnMtuChangedFromServer(address, it->second.mtu);

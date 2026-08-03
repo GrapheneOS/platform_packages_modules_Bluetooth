@@ -59,7 +59,7 @@ struct tGATT_REQ_CBACK {
   static void do_nothing(Args...) noexcept {}
 };
 /* Define a callback function when MTU is changed. */
-typedef void(tGATT_MTU_CHANGED_CBACK)(tCONN_ID conn_id, const RawAddress& remote_bda, uint16_t mtu);
+typedef void(tGATT_MTU_CHANGED_CBACK)(tCONN_ID conn_id, uint16_t mtu);
 /* channel congestion/uncongestion callback */
 typedef void(tGATT_CONGESTION_CBACK)(tCONN_ID conn_id, bool congested);
 /* Define a callback function when encryption is established. */

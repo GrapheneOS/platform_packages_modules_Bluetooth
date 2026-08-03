@@ -145,9 +145,9 @@ public:
     }
   }
 
-  static void OnGattMtuChangedStatic(tCONN_ID conn_id, const RawAddress& remote_bda, uint16_t mtu) {
+  static void OnGattMtuChangedStatic(tCONN_ID conn_id, uint16_t mtu) {
     if (instance) {
-      instance->OnGattMtuChanged(conn_id, remote_bda, mtu);
+      instance->OnGattMtuChanged(conn_id, mtu);
     }
   }
 
@@ -1038,9 +1038,11 @@ public:
      }
    }
 
-   void OnGattMtuChanged(tCONN_ID /*conn_id*/, const RawAddress& remote_bda, uint16_t mtu) {
+   void OnGattMtuChanged(tCONN_ID conn_id, uint16_t mtu) {
      log::info("mtu is changed as {}", mtu);
-     auto it = remote_clients_.find(remote_bda);
+     auto it =
+             std::find_if(remote_clients_.begin(), remote_clients_.end(),
+                          [conn_id](const auto& pair) { return pair.second.conn_id_ == conn_id; });
      if (it != remote_clients_.end()) {
        it->second.mtu_ = mtu;
      }
