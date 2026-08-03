@@ -102,159 +102,18 @@ public class HeadsetClientServiceTest {
         doReturn(mPackageManager).when(mAdapterService).getPackageManager();
     }
 
+    // ---------------------------------------------------------------------------------------------
+    // Service Lifecycle & Initialization
+    // ---------------------------------------------------------------------------------------------
+
     @Test
-    public void testInitialize() {
+    public void initialize_registersReceiver() {
         startService();
-    }
-
-    @Test
-    public void testOnBatteryLevelChanged_stateMachineNotified() {
-        startService();
-
-        // Put mock state machine
-        BluetoothDevice device = getTestDevice(3);
-        mService.getStateMachineMap().put(device, mStateMachine);
-
-        // Send battery changed intent
-        sendBatteryChangedIntent(50);
-
-        // Expect send battery level changed event to state machine
-        verify(mStateMachine).onBatteryLevelChanged(eq(50));
-    }
-
-    @Test
-    public void testOnBatteryLevelChanged_toSameValue_stateMachineNotNotified() {
-        testOnBatteryLevelChanged_stateMachineNotified();
-
-        // Send battery changed intent for same value
-        sendBatteryChangedIntent(50);
-
-        // Expect send battery level changed event to state machine only once for the first change
-        verify(mStateMachine).onBatteryLevelChanged(eq(50));
-    }
-
-    @Test
-    public void testUpdateBatteryLevel_stateMachineNotified() {
-        startService();
-
-        // Mock battery level for update
-        setBatteryLevel(50);
-
-        // Put mock state machine
-        BluetoothDevice device = getTestDevice(3);
-        mService.getStateMachineMap().put(device, mStateMachine);
-
-        mService.updateBatteryLevel();
-
-        // Expect send BIEV to state machine
-        verify(mStateMachine).onBatteryLevelChanged(eq(50));
-    }
-
-    @Test
-    public void testOnVolumeChanged_forStreamTypeCall_stateMachineNotified() {
-        startService();
-
-        // Put mock state machine
-        BluetoothDevice device = getTestDevice(3);
-        mService.getStateMachineMap().put(device, mStateMachine);
-
-        // Send volume changed intent
-        sendVolumeChangedIntent(AudioManager.STREAM_VOICE_CALL, 5);
-
-        // Expect send volume changed event to state machine
-        verify(mStateMachine).onVolumeChanged(eq(5));
-    }
-
-    @Test
-    public void testOnVolumeChanged_forStreamTypeNotCall_stateMachineNotNotified() {
-        startService();
-
-        // Put mock state machine
-        BluetoothDevice device = getTestDevice(3);
-        mService.getStateMachineMap().put(device, mStateMachine);
-
-        // Send volume changed intent
-        sendVolumeChangedIntent(AudioManager.STREAM_MUSIC, 5);
-
-        // Expect not send volume changed event to state machine
-        verify(mStateMachine, never()).onVolumeChanged(anyInt());
-    }
-
-    @Test
-    public void testMicrophoneMuteStateChanged_toMuted_stateMachineNotified() {
-        startService();
-
-        // Put mock state machine
-        BluetoothDevice device = getTestDevice(3);
-        mService.getStateMachineMap().put(device, mStateMachine);
-
-        // Send microphone mute changed intent
-        sendMicrophoneMuteChangedIntent(true);
-
-        // Expect send microphone mute changed event to state machine
-        verify(mStateMachine).onMicrophoneMuteChanged(true);
-    }
-
-    @Test
-    public void testMicrophoneMuteStateChanged_toUnmuted_stateMachineNotified() {
-        startService();
-
-        // Put mock state machine
-        BluetoothDevice device = getTestDevice(3);
-        mService.getStateMachineMap().put(device, mStateMachine);
-
-        // Send microphone mute changed intent
-        sendMicrophoneMuteChangedIntent(false);
-
-        // Expect send microphone mute changed event to state machine
-        verify(mStateMachine).onMicrophoneMuteChanged(false);
-    }
-
-    @Test
-    public void testOnMessageFromNative_stateMachineNotified() {
-        startService();
-
-        // Put mock state machine
-        BluetoothDevice device = getTestDevice(3);
-        mService.getStateMachineMap().put(device, mStateMachine);
-
-        // Send message from native with an arbitrary type
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
-        event.device = device;
-        mService.messageFromNative(event);
-
-        // Expect the event to be sent to the state machine
-        verify(mStateMachine).onStackEvent(event);
-    }
-
-    @Test
-    public void testSetCallAudioPolicy() {
-        startService();
-
-        // Put mock state machine
-        BluetoothDevice device = getTestDevice(3);
-        mService.getStateMachineMap().put(device, mStateMachine);
-
-        BluetoothSinkAudioPolicy policy = new BluetoothSinkAudioPolicy.Builder().build();
-        mService.setAudioPolicy(device, policy);
-
-        verify(mStateMachine).setAudioPolicy(eq(policy));
-    }
-
-    @Test
-    public void testDumpDoesNotCrash() {
-        startService();
-
-        // Put mock state machine
-        BluetoothDevice device = getTestDevice(3);
-        mService.getStateMachineMap().put(device, mStateMachine);
-
-        mService.dump(new StringBuilder());
     }
 
     @Test
     @DisableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
-    public void legacyTestInitialize_notWatch_connectionServiceStarted() {
+    public void initialize_whenNotWatch_startsConnectionService() {
         doReturn(false).when(mPackageManager).hasSystemFeature(FEATURE_WATCH);
 
         HeadsetClientService service = new HeadsetClientService(mAdapterService, mNativeInterface);
@@ -266,7 +125,7 @@ public class HeadsetClientServiceTest {
 
     @Test
     @DisableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
-    public void testInitialize_isWatch_connectionServiceNotStarted() {
+    public void initialize_whenIsWatch_doesNotStartConnectionService() {
         doReturn(true).when(mPackageManager).hasSystemFeature(FEATURE_WATCH);
 
         HeadsetClientService service = new HeadsetClientService(mAdapterService, mNativeInterface);
@@ -276,8 +135,151 @@ public class HeadsetClientServiceTest {
         service.cleanup();
     }
 
+    // ---------------------------------------------------------------------------------------------
+    // Device Connection Management (Connect, Disconnect, getConnectedDevices, etc.)
+    // ---------------------------------------------------------------------------------------------
+
     @Test
-    public void getNetworkServiceState_deviceExists_returnsState() {
+    public void getConnectedDevices_whenNoDevices_returnsEmptyList() {
+        startService();
+        assertThat(mService.getConnectedDevices()).isEmpty();
+    }
+
+    @Test
+    public void getConnectedDevices_whenOneConnectedDevice_returnsDevice() {
+        startService();
+        BluetoothDevice device = getTestDevice(0);
+        HeadsetClientStateMachine sm = Mockito.mock(HeadsetClientStateMachine.class);
+        doReturn(STATE_CONNECTED).when(sm).getConnectionState();
+        mService.getStateMachineMap().put(device, sm);
+
+        List<BluetoothDevice> devices = mService.getConnectedDevices();
+        assertThat(devices).containsExactly(device);
+    }
+
+    @Test
+    public void getConnectedDevices_whenOneDisconnectedDevice_returnsEmptyList() {
+        startService();
+        BluetoothDevice device = getTestDevice(0);
+        HeadsetClientStateMachine sm = Mockito.mock(HeadsetClientStateMachine.class);
+        doReturn(STATE_DISCONNECTED).when(sm).getConnectionState();
+        mService.getStateMachineMap().put(device, sm);
+
+        List<BluetoothDevice> devices = mService.getConnectedDevices();
+        assertThat(devices).isEmpty();
+    }
+
+    @Test
+    public void getConnectedDevices_whenMultipleDevices_returnsOnlyConnectedDevices() {
+        startService();
+        BluetoothDevice connectedDevice1 = getTestDevice(0);
+        HeadsetClientStateMachine sm1 = Mockito.mock(HeadsetClientStateMachine.class);
+        doReturn(STATE_CONNECTED).when(sm1).getConnectionState();
+        mService.getStateMachineMap().put(connectedDevice1, sm1);
+
+        BluetoothDevice connectingDevice = getTestDevice(1);
+        HeadsetClientStateMachine sm2 = Mockito.mock(HeadsetClientStateMachine.class);
+        doReturn(STATE_CONNECTING).when(sm2).getConnectionState();
+        mService.getStateMachineMap().put(connectingDevice, sm2);
+
+        BluetoothDevice disconnectedDevice = getTestDevice(2);
+        HeadsetClientStateMachine sm3 = Mockito.mock(HeadsetClientStateMachine.class);
+        doReturn(STATE_DISCONNECTED).when(sm3).getConnectionState();
+        mService.getStateMachineMap().put(disconnectedDevice, sm3);
+
+        BluetoothDevice connectedDevice2 = getTestDevice(3);
+        HeadsetClientStateMachine sm4 = Mockito.mock(HeadsetClientStateMachine.class);
+        doReturn(STATE_CONNECTED).when(sm4).getConnectionState();
+        mService.getStateMachineMap().put(connectedDevice2, sm4);
+
+        List<BluetoothDevice> devices = mService.getConnectedDevices();
+        assertThat(devices).containsExactly(connectedDevice1, connectedDevice2);
+    }
+
+    @Test
+    public void getDevicesMatchingConnectionStates_whenNoDevices_returnsEmptyList() {
+        startService();
+        int[] states = {STATE_CONNECTED, STATE_CONNECTING};
+        assertThat(mService.getDevicesMatchingConnectionStates(states)).isEmpty();
+    }
+
+    @Test
+    public void getDevicesMatchingConnectionStates_whenEmptyStates_returnsEmptyList() {
+        startService();
+        BluetoothDevice device = getTestDevice(0);
+        HeadsetClientStateMachine sm = Mockito.mock(HeadsetClientStateMachine.class);
+        doReturn(STATE_CONNECTED).when(sm).getConnectionState();
+        mService.getStateMachineMap().put(device, sm);
+
+        int[] states = {};
+        assertThat(mService.getDevicesMatchingConnectionStates(states)).isEmpty();
+    }
+
+    @Test
+    public void getDevicesMatchingConnectionStates_withSingleStateMatch_returnsMatchingDevice() {
+        startService();
+        BluetoothDevice connectedDevice = getTestDevice(0);
+        HeadsetClientStateMachine sm1 = Mockito.mock(HeadsetClientStateMachine.class);
+        doReturn(STATE_CONNECTED).when(sm1).getConnectionState();
+        mService.getStateMachineMap().put(connectedDevice, sm1);
+
+        BluetoothDevice connectingDevice = getTestDevice(1);
+        HeadsetClientStateMachine sm2 = Mockito.mock(HeadsetClientStateMachine.class);
+        doReturn(STATE_CONNECTING).when(sm2).getConnectionState();
+        mService.getStateMachineMap().put(connectingDevice, sm2);
+
+        int[] states = {STATE_CONNECTED};
+        List<BluetoothDevice> devices = mService.getDevicesMatchingConnectionStates(states);
+        assertThat(devices).containsExactly(connectedDevice);
+    }
+
+    @Test
+    public void getDevicesMatchingConnectionStates_withMultipleStateMatch_returnsMatchingDevices() {
+        startService();
+        BluetoothDevice connectedDevice = getTestDevice(0);
+        HeadsetClientStateMachine sm1 = Mockito.mock(HeadsetClientStateMachine.class);
+        doReturn(STATE_CONNECTED).when(sm1).getConnectionState();
+        mService.getStateMachineMap().put(connectedDevice, sm1);
+
+        BluetoothDevice connectingDevice = getTestDevice(1);
+        HeadsetClientStateMachine sm2 = Mockito.mock(HeadsetClientStateMachine.class);
+        doReturn(STATE_CONNECTING).when(sm2).getConnectionState();
+        mService.getStateMachineMap().put(connectingDevice, sm2);
+
+        BluetoothDevice disconnectedDevice = getTestDevice(2);
+        HeadsetClientStateMachine sm3 = Mockito.mock(HeadsetClientStateMachine.class);
+        doReturn(STATE_DISCONNECTED).when(sm3).getConnectionState();
+        mService.getStateMachineMap().put(disconnectedDevice, sm3);
+
+        int[] states = {STATE_CONNECTED, STATE_CONNECTING};
+        List<BluetoothDevice> devices = mService.getDevicesMatchingConnectionStates(states);
+        assertThat(devices).containsExactly(connectedDevice, connectingDevice);
+    }
+
+    @Test
+    public void getDevicesMatchingConnectionStates_whenNoMatch_returnsEmptyList() {
+        startService();
+        BluetoothDevice connectedDevice = getTestDevice(0);
+        HeadsetClientStateMachine sm1 = Mockito.mock(HeadsetClientStateMachine.class);
+        doReturn(STATE_CONNECTED).when(sm1).getConnectionState();
+        mService.getStateMachineMap().put(connectedDevice, sm1);
+
+        BluetoothDevice connectingDevice = getTestDevice(1);
+        HeadsetClientStateMachine sm2 = Mockito.mock(HeadsetClientStateMachine.class);
+        doReturn(STATE_CONNECTING).when(sm2).getConnectionState();
+        mService.getStateMachineMap().put(connectingDevice, sm2);
+
+        int[] states = {STATE_DISCONNECTED, STATE_DISCONNECTING};
+        List<BluetoothDevice> devices = mService.getDevicesMatchingConnectionStates(states);
+        assertThat(devices).isEmpty();
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Device State Queries
+    // ---------------------------------------------------------------------------------------------
+
+    @Test
+    public void getNetworkServiceState_whenDeviceExists_returnsState() {
         startService();
         BluetoothDevice device = getTestDevice(0);
         HeadsetClientStateMachine sm = Mockito.mock(HeadsetClientStateMachine.class);
@@ -334,13 +336,219 @@ public class HeadsetClientServiceTest {
         assertThat(mService.getRemoteBatteryLevel(device)).isEqualTo(0);
     }
 
+    // ---------------------------------------------------------------------------------------------
+    // SCO Audio Route Management (connectAudio, disconnectAudio, Policy)
+    // ---------------------------------------------------------------------------------------------
+
+    @Test
+    public void setAudioPolicy_setsPolicyOnStateMachine() {
+        startService();
+
+        BluetoothDevice device = getTestDevice(3);
+        mService.getStateMachineMap().put(device, mStateMachine);
+
+        BluetoothSinkAudioPolicy policy = new BluetoothSinkAudioPolicy.Builder().build();
+        mService.setAudioPolicy(device, policy);
+
+        verify(mStateMachine).setAudioPolicy(eq(policy));
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Call & Conference Operations
+    // ---------------------------------------------------------------------------------------------
+
+    @Test
+    public void conference_whenDeviceExists_requestsConference() {
+        startService();
+
+        BluetoothDevice device = getTestDevice(0);
+        HeadsetClientStateMachine stateMachine = Mockito.mock(HeadsetClientStateMachine.class);
+        mService.getStateMachineMap().put(device, stateMachine);
+
+        UUID uuid1 = UUID.randomUUID();
+        UUID uuid2 = UUID.randomUUID();
+        boolean retVal = mService.conference(device, uuid1, uuid2);
+
+        verify(stateMachine).conference(uuid1, uuid2);
+        assertThat(retVal).isTrue();
+    }
+
+    @Test
+    public void conference_whenDeviceDoesNotExist_returnsFalse() {
+        startService();
+
+        BluetoothDevice device = getTestDevice(0);
+
+        UUID uuid1 = UUID.randomUUID();
+        UUID uuid2 = UUID.randomUUID();
+        boolean retVal = mService.conference(device, uuid1, uuid2);
+
+        assertThat(retVal).isFalse();
+    }
+
+    @Test
+    public void conference_whenDeviceIsNull_returnsFalse() {
+        startService();
+
+        UUID uuid1 = UUID.randomUUID();
+        UUID uuid2 = UUID.randomUUID();
+        boolean retVal = mService.conference(null, uuid1, uuid2);
+
+        assertThat(retVal).isFalse();
+    }
+
+    @Test
+    public void conference_whenUuidOneIsNull_returnsFalse() {
+        startService();
+
+        BluetoothDevice device = getTestDevice(0);
+
+        UUID uuid2 = UUID.randomUUID();
+        boolean retVal = mService.conference(device, null, uuid2);
+
+        assertThat(retVal).isFalse();
+    }
+
+    @Test
+    public void conference_whenUuidTwoIsNull_returnsFalse() {
+        startService();
+
+        BluetoothDevice device = getTestDevice(0);
+
+        UUID uuid1 = UUID.randomUUID();
+        boolean retVal = mService.conference(device, uuid1, null);
+
+        assertThat(retVal).isFalse();
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Native Message Routing
+    // ---------------------------------------------------------------------------------------------
+
+    @Test
+    public void messageFromNative_notifiesStateMachine() {
+        startService();
+
+        BluetoothDevice device = getTestDevice(3);
+        mService.getStateMachineMap().put(device, mStateMachine);
+
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
+        event.device = device;
+        mService.messageFromNative(event);
+
+        verify(mStateMachine).onStackEvent(event);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Local Battery Level Changes
+    // ---------------------------------------------------------------------------------------------
+
+    @Test
+    public void onBatteryLevelChanged_whenLevelChanges_notifiesStateMachine() {
+        startService();
+
+        BluetoothDevice device = getTestDevice(3);
+        mService.getStateMachineMap().put(device, mStateMachine);
+
+        sendBatteryChangedIntent(50);
+
+        verify(mStateMachine).onBatteryLevelChanged(eq(50));
+    }
+
+    @Test
+    public void onBatteryLevelChanged_whenLevelUnchanged_doesNotNotifyStateMachine() {
+        startService();
+
+        BluetoothDevice device = getTestDevice(3);
+        mService.getStateMachineMap().put(device, mStateMachine);
+
+        sendBatteryChangedIntent(50);
+        sendBatteryChangedIntent(50);
+
+        verify(mStateMachine).onBatteryLevelChanged(eq(50));
+    }
+
+    @Test
+    public void updateBatteryLevel_notifiesStateMachine() {
+        startService();
+
+        setBatteryLevel(50);
+
+        BluetoothDevice device = getTestDevice(3);
+        mService.getStateMachineMap().put(device, mStateMachine);
+
+        mService.updateBatteryLevel();
+
+        verify(mStateMachine).onBatteryLevelChanged(eq(50));
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Local Volume Level Changes
+    // ---------------------------------------------------------------------------------------------
+
+    @Test
+    public void onVolumeChanged_forStreamTypeCall_notifiesStateMachine() {
+        startService();
+
+        BluetoothDevice device = getTestDevice(3);
+        mService.getStateMachineMap().put(device, mStateMachine);
+
+        sendVolumeChangedIntent(AudioManager.STREAM_VOICE_CALL, 5);
+
+        verify(mStateMachine).onVolumeChanged(eq(5));
+    }
+
+    @Test
+    public void onVolumeChanged_forStreamTypeNotCall_doesNotNotifyStateMachine() {
+        startService();
+
+        BluetoothDevice device = getTestDevice(3);
+        mService.getStateMachineMap().put(device, mStateMachine);
+
+        sendVolumeChangedIntent(AudioManager.STREAM_MUSIC, 5);
+
+        verify(mStateMachine, never()).onVolumeChanged(anyInt());
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Local Microphone Mute State Changes
+    // ---------------------------------------------------------------------------------------------
+
+    @Test
+    public void microphoneMuteStateChanged_toMuted_notifiesStateMachine() {
+        startService();
+
+        BluetoothDevice device = getTestDevice(3);
+        mService.getStateMachineMap().put(device, mStateMachine);
+
+        sendMicrophoneMuteChangedIntent(true);
+
+        verify(mStateMachine).onMicrophoneMuteChanged(true);
+    }
+
+    @Test
+    public void microphoneMuteStateChanged_toUnmuted_notifiesStateMachine() {
+        startService();
+
+        BluetoothDevice device = getTestDevice(3);
+        mService.getStateMachineMap().put(device, mStateMachine);
+
+        sendMicrophoneMuteChangedIntent(false);
+
+        verify(mStateMachine).onMicrophoneMuteChanged(false);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Utilities and Debug
+    // ---------------------------------------------------------------------------------------------
+
     /**
      * Test AM to HF volume symmetric. The test takes the AM volume range 1-10 and HF 1-15. All the
      * AM values are mapped with corresponding HF values. After all collected, the test converts
      * back HF values and checks if they match AM. This proves that the conversion is symmetric.
      */
     @Test
-    public void testAmHfVolumeSymmetric_AmLowerRange() {
+    public void amToHfVol_andHfToAmVol_withAmLowerRange_isSymmetric() {
         int amMin = 1;
         int amMax = 10;
         Map<Integer, Integer> amToHfMap = new HashMap<>();
@@ -369,7 +577,7 @@ public class HeadsetClientServiceTest {
      * back AM values and checks if they match HF. This proves that the conversion is symmetric.
      */
     @Test
-    public void testAmHfVolumeSymmetric_HfLowerRange() {
+    public void amToHfVol_andHfToAmVol_withHfLowerRange_isSymmetric() {
         int amMin = 1;
         int amMax = 20;
         Map<Integer, Integer> hfToAmMap = new HashMap<>();
@@ -392,243 +600,19 @@ public class HeadsetClientServiceTest {
         }
     }
 
-    /**
-     * Test that {@link HeadsetClientService#getConnectedDevices()} returns an empty list when no
-     * devices are being managed.
-     */
     @Test
-    public void getConnectedDevices_noDevices() {
-        startService();
-        // No devices added to the state machine map
-        assertThat(mService.getConnectedDevices()).isEmpty();
-    }
-
-    /**
-     * Test that {@link HeadsetClientService#getConnectedDevices()} returns only the device that is
-     * in the CONNECTED state.
-     */
-    @Test
-    public void getConnectedDevices_oneConnectedDevice() {
-        startService();
-        BluetoothDevice device = getTestDevice(0);
-        HeadsetClientStateMachine sm = Mockito.mock(HeadsetClientStateMachine.class);
-        doReturn(STATE_CONNECTED).when(sm).getConnectionState();
-        mService.getStateMachineMap().put(device, sm);
-
-        List<BluetoothDevice> devices = mService.getConnectedDevices();
-        assertThat(devices).containsExactly(device);
-    }
-
-    /**
-     * Test that {@link HeadsetClientService#getConnectedDevices()} returns an empty list when a
-     * device is not in the CONNECTED state.
-     */
-    @Test
-    public void getConnectedDevices_oneDisconnectedDevice() {
-        startService();
-        BluetoothDevice device = getTestDevice(0);
-        HeadsetClientStateMachine sm = Mockito.mock(HeadsetClientStateMachine.class);
-        doReturn(STATE_DISCONNECTED).when(sm).getConnectionState();
-        mService.getStateMachineMap().put(device, sm);
-
-        List<BluetoothDevice> devices = mService.getConnectedDevices();
-        assertThat(devices).isEmpty();
-    }
-
-    /**
-     * Test that {@link HeadsetClientService#getConnectedDevices()} returns only the devices that
-     * are in the CONNECTED state from a list of devices in various states.
-     */
-    @Test
-    public void getConnectedDevices_multipleDevices_mixedStates() {
-        startService();
-        BluetoothDevice connectedDevice1 = getTestDevice(0);
-        HeadsetClientStateMachine sm1 = Mockito.mock(HeadsetClientStateMachine.class);
-        doReturn(STATE_CONNECTED).when(sm1).getConnectionState();
-        mService.getStateMachineMap().put(connectedDevice1, sm1);
-
-        BluetoothDevice connectingDevice = getTestDevice(1);
-        HeadsetClientStateMachine sm2 = Mockito.mock(HeadsetClientStateMachine.class);
-        doReturn(STATE_CONNECTING).when(sm2).getConnectionState();
-        mService.getStateMachineMap().put(connectingDevice, sm2);
-
-        BluetoothDevice disconnectedDevice = getTestDevice(2);
-        HeadsetClientStateMachine sm3 = Mockito.mock(HeadsetClientStateMachine.class);
-        doReturn(STATE_DISCONNECTED).when(sm3).getConnectionState();
-        mService.getStateMachineMap().put(disconnectedDevice, sm3);
-
-        BluetoothDevice connectedDevice2 = getTestDevice(3);
-        HeadsetClientStateMachine sm4 = Mockito.mock(HeadsetClientStateMachine.class);
-        doReturn(STATE_CONNECTED).when(sm4).getConnectionState();
-        mService.getStateMachineMap().put(connectedDevice2, sm4);
-
-        List<BluetoothDevice> devices = mService.getConnectedDevices();
-        assertThat(devices).containsExactly(connectedDevice1, connectedDevice2);
-    }
-
-    /**
-     * Test that {@link HeadsetClientService#getDevicesMatchingConnectionStates(int[])} returns an
-     * empty list when no devices are managed.
-     */
-    @Test
-    public void getDevicesMatchingConnectionStates_noDevices() {
-        startService();
-        int[] states = {STATE_CONNECTED, STATE_CONNECTING};
-        assertThat(mService.getDevicesMatchingConnectionStates(states)).isEmpty();
-    }
-
-    /**
-     * Test that {@link HeadsetClientService#getDevicesMatchingConnectionStates(int[])} returns an
-     * empty list when the desired states array is empty.
-     */
-    @Test
-    public void getDevicesMatchingConnectionStates_emptyStates() {
-        startService();
-        BluetoothDevice device = getTestDevice(0);
-        HeadsetClientStateMachine sm = Mockito.mock(HeadsetClientStateMachine.class);
-        doReturn(STATE_CONNECTED).when(sm).getConnectionState();
-        mService.getStateMachineMap().put(device, sm);
-
-        int[] states = {};
-        assertThat(mService.getDevicesMatchingConnectionStates(states)).isEmpty();
-    }
-
-    /**
-     * Test that {@link HeadsetClientService#getDevicesMatchingConnectionStates(int[])} returns
-     * devices that match a single desired state.
-     */
-    @Test
-    public void getDevicesMatchingConnectionStates_singleStateMatch() {
-        startService();
-        BluetoothDevice connectedDevice = getTestDevice(0);
-        HeadsetClientStateMachine sm1 = Mockito.mock(HeadsetClientStateMachine.class);
-        doReturn(STATE_CONNECTED).when(sm1).getConnectionState();
-        mService.getStateMachineMap().put(connectedDevice, sm1);
-
-        BluetoothDevice connectingDevice = getTestDevice(1);
-        HeadsetClientStateMachine sm2 = Mockito.mock(HeadsetClientStateMachine.class);
-        doReturn(STATE_CONNECTING).when(sm2).getConnectionState();
-        mService.getStateMachineMap().put(connectingDevice, sm2);
-
-        int[] states = {STATE_CONNECTED};
-        List<BluetoothDevice> devices = mService.getDevicesMatchingConnectionStates(states);
-        assertThat(devices).containsExactly(connectedDevice);
-    }
-
-    /**
-     * Test that {@link HeadsetClientService#getDevicesMatchingConnectionStates(int[])} returns all
-     * devices that match any of the multiple desired states.
-     */
-    @Test
-    public void getDevicesMatchingConnectionStates_multipleStatesMatch() {
-        startService();
-        BluetoothDevice connectedDevice = getTestDevice(0);
-        HeadsetClientStateMachine sm1 = Mockito.mock(HeadsetClientStateMachine.class);
-        doReturn(STATE_CONNECTED).when(sm1).getConnectionState();
-        mService.getStateMachineMap().put(connectedDevice, sm1);
-
-        BluetoothDevice connectingDevice = getTestDevice(1);
-        HeadsetClientStateMachine sm2 = Mockito.mock(HeadsetClientStateMachine.class);
-        doReturn(STATE_CONNECTING).when(sm2).getConnectionState();
-        mService.getStateMachineMap().put(connectingDevice, sm2);
-
-        BluetoothDevice disconnectedDevice = getTestDevice(2);
-        HeadsetClientStateMachine sm3 = Mockito.mock(HeadsetClientStateMachine.class);
-        doReturn(STATE_DISCONNECTED).when(sm3).getConnectionState();
-        mService.getStateMachineMap().put(disconnectedDevice, sm3);
-
-        int[] states = {STATE_CONNECTED, STATE_CONNECTING};
-        List<BluetoothDevice> devices = mService.getDevicesMatchingConnectionStates(states);
-        assertThat(devices).containsExactly(connectedDevice, connectingDevice);
-    }
-
-    /**
-     * Test that {@link HeadsetClientService#getDevicesMatchingConnectionStates(int[])} returns an
-     * empty list when no devices match the desired states.
-     */
-    @Test
-    public void getDevicesMatchingConnectionStates_noMatch() {
-        startService();
-        BluetoothDevice connectedDevice = getTestDevice(0);
-        HeadsetClientStateMachine sm1 = Mockito.mock(HeadsetClientStateMachine.class);
-        doReturn(STATE_CONNECTED).when(sm1).getConnectionState();
-        mService.getStateMachineMap().put(connectedDevice, sm1);
-
-        BluetoothDevice connectingDevice = getTestDevice(1);
-        HeadsetClientStateMachine sm2 = Mockito.mock(HeadsetClientStateMachine.class);
-        doReturn(STATE_CONNECTING).when(sm2).getConnectionState();
-        mService.getStateMachineMap().put(connectingDevice, sm2);
-
-        int[] states = {STATE_DISCONNECTED, STATE_DISCONNECTING};
-        List<BluetoothDevice> devices = mService.getDevicesMatchingConnectionStates(states);
-        assertThat(devices).isEmpty();
-    }
-
-    // conference
-
-    @Test
-    public void testConference_deviceExists_conferenceRequested() {
+    public void dump_withStateMachine_doesNotCrash() {
         startService();
 
-        BluetoothDevice device = getTestDevice(0);
-        HeadsetClientStateMachine stateMachine = Mockito.mock(HeadsetClientStateMachine.class);
-        mService.getStateMachineMap().put(device, stateMachine);
+        BluetoothDevice device = getTestDevice(3);
+        mService.getStateMachineMap().put(device, mStateMachine);
 
-        UUID uuid1 = UUID.randomUUID();
-        UUID uuid2 = UUID.randomUUID();
-        boolean retVal = mService.conference(device, uuid1, uuid2);
-
-        verify(stateMachine).conference(uuid1, uuid2);
-        assertThat(retVal).isTrue();
+        mService.dump(new StringBuilder());
     }
 
-    @Test
-    public void testConference_deviceDoesNotExist_requestDropped() {
-        startService();
-
-        BluetoothDevice device = getTestDevice(0);
-
-        UUID uuid1 = UUID.randomUUID();
-        UUID uuid2 = UUID.randomUUID();
-        boolean retVal = mService.conference(device, uuid1, uuid2);
-
-        assertThat(retVal).isFalse();
-    }
-
-    @Test
-    public void testConference_deviceNull_requestDropped() {
-        startService();
-
-        UUID uuid1 = UUID.randomUUID();
-        UUID uuid2 = UUID.randomUUID();
-        boolean retVal = mService.conference(null, uuid1, uuid2);
-
-        assertThat(retVal).isFalse();
-    }
-
-    @Test
-    public void testConference_uuidOneIsNull_requestDropped() {
-        startService();
-
-        BluetoothDevice device = getTestDevice(0);
-
-        UUID uuid2 = UUID.randomUUID();
-        boolean retVal = mService.conference(device, null, uuid2);
-
-        assertThat(retVal).isFalse();
-    }
-
-    @Test
-    public void testConference_uuidTwoIsNull_requestDropped() {
-        startService();
-
-        BluetoothDevice device = getTestDevice(0);
-
-        UUID uuid1 = UUID.randomUUID();
-        boolean retVal = mService.conference(device, uuid1, null);
-
-        assertThat(retVal).isFalse();
-    }
+    // ---------------------------------------------------------------------------------------------
+    // Test Utilities
+    // ---------------------------------------------------------------------------------------------
 
     private void startService() {
         mService = new HeadsetClientService(mAdapterService, mNativeInterface);
