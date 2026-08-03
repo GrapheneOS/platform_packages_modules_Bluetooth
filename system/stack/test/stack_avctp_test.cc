@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <base/functional/bind.h>
 #include <bluetooth/log.h>
 #include <gtest/gtest.h>
 #include <unistd.h>
@@ -25,11 +26,12 @@
 #include "osi/include/allocator.h"
 #include "stack/avct/avct_defs.h"
 #include "stack/include/avct_api.h"
-#include "stack/include/avrc_api.h"
 #include "stack/include/bt_psm_types.h"
 #include "stack/include/bt_types.h"
 #include "stack/mock/mock_stack_l2cap_interface.h"
 #include "stack/mock/mock_stack_l2cap_utils.h"
+
+using namespace bluetooth;
 
 using ::testing::_;
 using ::testing::Args;
@@ -43,7 +45,7 @@ constexpr uint16_t kRemoteCid = 0x0123;
 constexpr uint16_t kRemoteBrowseCid = 0x0456;
 constexpr uint16_t kControlCid = 0x1234;
 constexpr uint16_t kBrowseCid = 0x5678;
-const RawAddress kRawAddress = RawAddress("11:22:33:44:55:66");
+const RawAddress kRawAddress = RawAddress::FromString("11:22:33:44:55:66").value();
 constexpr uint16_t kProfileId = 0x2468;
 StackAvctpTest* g_active_test = nullptr;
 
@@ -404,7 +406,10 @@ TEST_F(StackAvctpInitiatorTest, AVCT_BrowseMsgReq_Browse_BadHandle) {
 TEST_F(StackAvctpInitiatorBrowseTest, AVCT_BrowseMsgReq_Browse_Success) {
   // Verifies that sending a browse message on an open browse channel succeeds
   EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_DataWrite(kBrowseCid, _))
-          .WillOnce(::testing::Return(tL2CAP_DW_RESULT::SUCCESS));
+          .WillOnce([](uint16_t, BT_HDR* p_buf) {
+            osi_free(p_buf);
+            return tL2CAP_DW_RESULT::SUCCESS;
+          });
 
   BT_HDR* p_msg = (BT_HDR*)osi_malloc(sizeof(BT_HDR) + AVCT_BROWSE_OFFSET + 10);
   p_msg->len = 10;
@@ -416,7 +421,10 @@ TEST_F(StackAvctpInitiatorBrowseTest, AVCT_BrowseMsgReq_Browse_Success) {
 TEST_F(StackAvctpInitiatorTest, AVCT_ControlMsgReq_Control_Success) {
   // Verifies that sending a control message on an open control channel succeeds
   EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_DataWrite(kControlCid, _))
-          .WillOnce(::testing::Return(tL2CAP_DW_RESULT::SUCCESS));
+          .WillOnce([](uint16_t, BT_HDR* p_buf) {
+            osi_free(p_buf);
+            return tL2CAP_DW_RESULT::SUCCESS;
+          });
 
   BT_HDR* p_msg = (BT_HDR*)osi_malloc(sizeof(BT_HDR) + AVCT_MSG_OFFSET + 10);
   p_msg->len = 10;
