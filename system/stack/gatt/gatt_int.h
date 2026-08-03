@@ -347,6 +347,7 @@ typedef struct {
   std::list<tCONN_ID> conn_ids_waiting_for_mtu_exchange;
   /* Used to set proper TX DATA LEN on the controller*/
   uint16_t max_user_mtu;
+  std::unordered_map<AppId, uint16_t> reported_mtu;
 } tGATT_TCB;
 
 /* logic channel */
@@ -694,6 +695,7 @@ tTCB_IDX gatt_get_tcb_idx(tCONN_ID conn_id);
 AppId gatt_get_app_id(tCONN_ID conn_id);
 uint16_t gatt_get_acl_handle_by_tcb(tGATT_TCB* p_tcb);
 tGATT_TCB* gatt_find_tcb_by_acl_handle(uint16_t acl_handle);
+void gatt_notify_mtu_changed(tGATT_TCB* p_tcb, tGATT_STATUS status);
 
 /* reserved handle list */
 std::list<tGATT_HDL_LIST_ELEM>::iterator gatt_find_hdl_buffer_by_app_id(AppId app_id,

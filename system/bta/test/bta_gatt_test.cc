@@ -240,14 +240,12 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_config_multi_device) {
   clcb1->bta_conn_id = 1;  // Unique connection ID
   clcb1->p_rcb = &local_rcb;
   clcb1->p_srcb = &srcb1;                       // Associated with device 1
-  clcb1->reported_mtu = GATT_DEF_BLE_MTU_SIZE;  // Default MTU
 
   auto clcb2 = std::make_unique<tBTA_GATTC_CLCB>();
   clcb2->in_use = true;
   clcb2->bta_conn_id = 2;  // Unique connection ID
   clcb2->p_rcb = &local_rcb;
   clcb2->p_srcb = &srcb2;  // Associated with device 2 (different device)
-  clcb2->reported_mtu = GATT_DEF_BLE_MTU_SIZE;
 
   // Add them to the global set
   bta_gattc_cb.clcb_set.emplace(std::move(clcb1));
@@ -264,13 +262,6 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_config_multi_device) {
   // Verify that client 1 (conn_id 1) was notified
   ASSERT_EQ(1, param::bta_gatt_configure_mtu_complete_callback.conn_id);
   ASSERT_EQ(GATT_SUCCESS, param::bta_gatt_configure_mtu_complete_callback.status);
-
-  // Verify that client 2 (conn_id 2) was NOT notified and its reported_mtu is unchanged
-  for (const auto& clcb : bta_gattc_cb.clcb_set) {
-    if (clcb->bta_conn_id == 2) {
-      ASSERT_EQ(GATT_DEF_BLE_MTU_SIZE, clcb->reported_mtu);  // Should remain default
-    }
-  }
 
   // Cleanup
   bta_gattc_cb.clcb_set.clear();
@@ -299,8 +290,6 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_config_other_command_queued) {
   clcb_with_read->bta_conn_id = 1;
   clcb_with_read->p_rcb = &local_rcb;
   clcb_with_read->p_srcb = &srcb1;
-  // Set the MTU for this CLCB to something different than the completion MTU
-  clcb_with_read->reported_mtu = GATT_DEF_BLE_MTU_SIZE;
   clcb_with_read->p_q_cmd =
           tBTA_GATTC_DATA{.event = BTA_GATTC_API_READ_EVT, .data = tBTA_GATTC_API_READ{}};
 
@@ -318,8 +307,8 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_config_other_command_queued) {
   // Clear callback parameter recording
   param::bta_gatt_configure_mtu_complete_callback = {};
 
-  // 4. Call the function under test with the triggering CLCB conn_id
-  bta_gattc_mtu_changed_cback(2, GATT_MAX_MTU_SIZE, GATT_SUCCESS);
+  // 4. Call the function under test with conn_id 1
+  bta_gattc_mtu_changed_cback(1, GATT_MAX_MTU_SIZE, GATT_SUCCESS);
 
   // 6. Verification
 

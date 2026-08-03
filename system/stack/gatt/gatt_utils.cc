@@ -1718,17 +1718,47 @@ void gatt_end_operation(tGATT_CLCB* p_clcb, tGATT_STATUS status, void* p_data) {
   conn_id = p_clcb->conn_id;
   gatt_stop_rsp_timer(p_clcb);
 
+  tGATT_TCB* p_tcb = p_clcb->p_tcb;
   gatt_clcb_dealloc(p_clcb);
 
   if (p_disc_cmpl_cb && (op == GATTC_OPTYPE_DISCOVERY)) {
     (*p_disc_cmpl_cb)(conn_id, disc_type, status);
-  } else if (p_mtu_changed_cb && (op == GATTC_OPTYPE_CONFIG)) {
-    (*p_mtu_changed_cb)(conn_id, cb_data.mtu, status);
+  } else if (op == GATTC_OPTYPE_CONFIG) {
+    gatt_notify_mtu_changed(p_tcb, status);
   } else if (p_cmpl_cb && op) {
     (*p_cmpl_cb)(conn_id, op, status, &cb_data);
   } else {
     log::warn("not sent out op={} p_disc_cmpl_cb:{} p_cmpl_cb:{}", operation,
               std::format_ptr(p_disc_cmpl_cb), std::format_ptr(p_cmpl_cb));
+  }
+}
+
+void gatt_notify_mtu_changed(tGATT_TCB* p_tcb, tGATT_STATUS status) {
+  if (!p_tcb) {
+    return;
+  }
+
+  uint16_t mtu = p_tcb->payload_size;
+  log::info("Notify MTU changed peer:{} mtu:{} status:{}", p_tcb->peer_bda, mtu, status);
+
+  for (auto& [app_id, p_reg] : gatt_cb.cl_rcb_map) {
+    if (!p_reg || !p_reg->in_use || !p_reg->app_cb.p_mtu_changed_cb) {
+      continue;
+    }
+
+    if (!p_tcb->app_hold_link.contains(app_id)) {
+      continue;
+    }
+
+    auto it = p_tcb->reported_mtu.find(app_id);
+    if (status == GATT_SUCCESS && it != p_tcb->reported_mtu.end() && it->second == mtu) {
+      log::debug("reported_mtu is same as before app_id:{}, reported_mtu:{}", app_id, mtu);
+      continue;
+    }
+
+    p_tcb->reported_mtu[app_id] = mtu;
+    tCONN_ID conn_id = gatt_create_conn_id(p_tcb->tcb_idx, app_id);
+    (*p_reg->app_cb.p_mtu_changed_cb)(conn_id, mtu, status);
   }
 }
 

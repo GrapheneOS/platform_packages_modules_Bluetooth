@@ -203,7 +203,6 @@ typedef struct {
   std::deque<tBTA_GATTC_DATA> p_q_cmd_queue;
   bool in_use;
   tGATT_STATUS status;
-  int reported_mtu;
 } tBTA_GATTC_CLCB;
 
 /* back ground connection tracking information */

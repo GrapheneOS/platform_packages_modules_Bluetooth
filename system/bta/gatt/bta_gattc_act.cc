@@ -395,39 +395,14 @@ void bta_gattc_mtu_changed_cback(tCONN_ID conn_id, uint16_t mtu, tGATT_STATUS st
   }
 
   if (status != GATT_SUCCESS) {
-    // As per spec, we can configure MTU just once. If it fails, there is no good recovery, and we
-    // will probably soon get disconnected (it's a transaction timeout, or duplicated request,
-    // malformed PDU)
-    log::error("{} MTU configuration failed, status:{}", p_clcb->p_srcb->server_bda, status);
-
-    // MTU config failures, push it to only to the client which requested
-    // Most likely this is due to invalid value of MTU as input
-    // TODO: check & remove once BluetoothGatt#requestMtu(int) gets deprecated
-    if (p_clcb->p_rcb && p_clcb->p_rcb->cback.p_cfg_mtu_cb) {
-      p_clcb->p_rcb->cback.p_cfg_mtu_cb(p_clcb->bta_conn_id, status, p_clcb->p_srcb->mtu);
-    }
-    return;
+    log::error("{} MTU configuration failed, status:{}",
+               p_clcb->p_srcb ? p_clcb->p_srcb->server_bda : RawAddress::kEmpty, status);
+  } else if (p_clcb->p_srcb) {
+    p_clcb->p_srcb->mtu = mtu;
   }
 
-  p_clcb->p_srcb->mtu = mtu;
-
-  log::info("Push callbacks to clients which are not notified before");
-  for (auto& clcb : bta_gattc_cb.clcb_set) {
-    if (!clcb->in_use || clcb->p_srcb != p_clcb->p_srcb) {
-      continue;
-    }
-
-    // Always notify the exact client that initiated this MTU request, even if unchanged
-    if (clcb.get() != p_clcb && mtu == clcb->reported_mtu) {
-      log::debug("reported_mtu is same as before app_id : {}, reported_mtu: {}",
-                 clcb->p_rcb->app_id, mtu);
-      continue;
-    }
-
-    if (clcb->p_rcb && clcb->p_rcb->cback.p_cfg_mtu_cb) {
-      clcb->p_rcb->cback.p_cfg_mtu_cb(clcb->bta_conn_id, status, mtu);
-    }
-    clcb->reported_mtu = mtu;
+  if (p_clcb->p_rcb && p_clcb->p_rcb->cback.p_cfg_mtu_cb) {
+    p_clcb->p_rcb->cback.p_cfg_mtu_cb(p_clcb->bta_conn_id, status, mtu);
   }
 }
 
