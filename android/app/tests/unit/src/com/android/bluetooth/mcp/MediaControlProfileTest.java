@@ -147,7 +147,7 @@ public class MediaControlProfileTest {
         assertThat(mMediaControlProfile.playerState2McsState(PlaybackState.STATE_NONE))
                 .isEqualTo(MediaState.INACTIVE);
         assertThat(mMediaControlProfile.playerState2McsState(PlaybackState.STATE_STOPPED))
-                .isEqualTo(MediaState.PAUSED);
+                .isEqualTo(MediaState.INACTIVE);
         assertThat(mMediaControlProfile.playerState2McsState(PlaybackState.STATE_PAUSED))
                 .isEqualTo(MediaState.PAUSED);
         assertThat(mMediaControlProfile.playerState2McsState(PlaybackState.STATE_PLAYING))
@@ -285,6 +285,44 @@ public class MediaControlProfileTest {
         assertThat(stateMap).containsKey(PlayerStateField.SEEKING_SPEED);
         assertThat(stateMap).containsKey(PlayerStateField.PLAYBACK_SPEED);
         assertThat(stateMap).containsKey(PlayerStateField.TRACK_POSITION);
+
+        // metadata changed
+        assertThat(stateMap).containsKey(PlayerStateField.TRACK_DURATION);
+        assertThat(stateMap).containsKey(PlayerStateField.TRACK_TITLE);
+    }
+
+    @Test
+    public void testOnCurrentPlayerStateUpdate_whenStopped() {
+        HashMap stateMap;
+        int state = PlaybackState.STATE_STOPPED;
+        long position = 0;
+        float playback_speed = 1.0f;
+        long update_time = 77;
+        long duration = 10;
+        String title = "TestTrackTitle";
+
+        mMetadata.duration = Long.toString(duration);
+        mMetadata.title = title;
+
+        mMediaData.state =
+                new PlaybackState.Builder(mMediaData.state)
+                        .setState(state, position, playback_speed, update_time)
+                        .build();
+
+        mMediaControlProfile.onCurrentPlayerStateUpdated(true, true);
+        verify(mGMcsService, timeout(100).times(2)).updatePlayerState(stateMapCaptor.capture());
+        stateMap = stateMapCaptor.getValue();
+
+        assertThat(stateMap).containsKey(PlayerStateField.PLAYER_NAME);
+
+        // state changed
+        assertThat(stateMap).containsKey(PlayerStateField.PLAYBACK_STATE);
+        assertThat(stateMap.get(PlayerStateField.PLAYBACK_STATE)).isEqualTo(MediaState.INACTIVE);
+        assertThat(stateMap).containsKey(PlayerStateField.OPCODES_SUPPORTED);
+        assertThat(stateMap).containsKey(PlayerStateField.SEEKING_SPEED);
+        assertThat(stateMap).containsKey(PlayerStateField.PLAYBACK_SPEED);
+        assertThat(stateMap).containsKey(PlayerStateField.TRACK_POSITION);
+        assertThat(stateMap.get(PlayerStateField.TRACK_POSITION)).isEqualTo(position);
 
         // metadata changed
         assertThat(stateMap).containsKey(PlayerStateField.TRACK_DURATION);

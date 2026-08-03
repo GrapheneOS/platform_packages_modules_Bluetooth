@@ -205,15 +205,13 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
                 int opcodes = playerActions2McsSupportedOpcodes(getCurrentPlayerSupportedActions());
                 state_map.put(PlayerStateField.OPCODES_SUPPORTED, opcodes);
 
-                if (playback_state != MediaState.INACTIVE) {
-                    state_map.put(
-                            PlayerStateField.SEEKING_SPEED, mCurrentData.state.getPlaybackSpeed());
-                    state_map.put(
-                            PlayerStateField.PLAYBACK_SPEED, mCurrentData.state.getPlaybackSpeed());
-                    state_map.put(
-                            PlayerStateField.TRACK_POSITION,
-                            getDriftCorrectedTrackPosition(mCurrentData.state));
-                }
+                state_map.put(
+                        PlayerStateField.SEEKING_SPEED, mCurrentData.state.getPlaybackSpeed());
+                state_map.put(
+                        PlayerStateField.PLAYBACK_SPEED, mCurrentData.state.getPlaybackSpeed());
+                state_map.put(
+                        PlayerStateField.TRACK_POSITION,
+                        getDriftCorrectedTrackPosition(mCurrentData.state));
 
                 mEventLogger.logd(
                         TAG,
@@ -840,7 +838,7 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
     private static final Map<Integer, MediaState> sPlayerState2McsStateMap =
             Map.ofEntries(
                     entry(PlaybackState.STATE_NONE, MediaState.INACTIVE),
-                    entry(PlaybackState.STATE_STOPPED, MediaState.PAUSED),
+                    entry(PlaybackState.STATE_STOPPED, MediaState.INACTIVE),
                     entry(PlaybackState.STATE_PAUSED, MediaState.PAUSED),
                     entry(PlaybackState.STATE_PLAYING, MediaState.PLAYING),
                     entry(PlaybackState.STATE_FAST_FORWARDING, MediaState.SEEKING),
