@@ -340,6 +340,7 @@ void bta_gattc_invalidate_requests_in_range(tBTA_GATTC_SERV* p_srcb, uint16_t s_
 tBTA_GATTC_SERV* bta_gattc_find_srvr_cache(const RawAddress& bda);
 
 /* discovery functions */
+void bta_gattc_mtu_changed_cback(tCONN_ID conn_id, uint16_t mtu, tGATT_STATUS status);
 const std::list<gatt::Service>* bta_gattc_get_services(tCONN_ID conn_id);
 const gatt::Service* bta_gattc_get_service_for_handle(tCONN_ID conn_id, uint16_t handle);
 const gatt::Characteristic* bta_gattc_get_characteristic_srcb(tBTA_GATTC_SERV* p_srcb,

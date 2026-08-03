@@ -752,8 +752,8 @@ void GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
   tGATT_REG* p_reg = gatt_get_regcb(app_id);
 
   if (p_tcb == NULL) {
-    if (p_reg && p_reg->app_cb.p_cmpl_cb) {
-      (*p_reg->app_cb.p_cmpl_cb)(conn_id, GATTC_OPTYPE_CONFIG, GATT_NO_RESOURCES, NULL);
+    if (p_reg && p_reg->app_cb.p_mtu_changed_cb) {
+      (*p_reg->app_cb.p_mtu_changed_cb)(conn_id, 0, GATT_NO_RESOURCES);
     }
     return;
   }
@@ -761,8 +761,8 @@ void GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
   if (p_reg == NULL || mtu < GATT_DEF_BLE_MTU_SIZE || mtu > GATT_MAX_MTU_SIZE) {
     log::warn("Unable to configure ATT mtu size illegal parameter conn_id:{} mtu:{} reg:{}",
               conn_id, mtu, (p_reg == nullptr) ? "BAD" : "ok");
-    if (p_reg && p_reg->app_cb.p_cmpl_cb) {
-      (*p_reg->app_cb.p_cmpl_cb)(conn_id, GATTC_OPTYPE_CONFIG, GATT_ILLEGAL_PARAMETER, NULL);
+    if (p_reg && p_reg->app_cb.p_mtu_changed_cb) {
+      (*p_reg->app_cb.p_mtu_changed_cb)(conn_id, 0, GATT_ILLEGAL_PARAMETER);
     }
     return;
   }
@@ -770,8 +770,8 @@ void GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
   /* Validate that the link is BLE, not BR/EDR */
   if (p_tcb->transport != BT_TRANSPORT_LE) {
     log::info("Not allowed for BR/EDR devices {}", p_tcb->peer_bda);
-    if (p_reg->app_cb.p_cmpl_cb) {
-      (*p_reg->app_cb.p_cmpl_cb)(conn_id, GATTC_OPTYPE_CONFIG, GATT_ERR_UNLIKELY, NULL);
+    if (p_reg->app_cb.p_mtu_changed_cb) {
+      (*p_reg->app_cb.p_mtu_changed_cb)(conn_id, 0, GATT_ERR_UNLIKELY);
     }
     return;
   }
@@ -789,9 +789,8 @@ void GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
   if (current_mtu != GATT_DEF_BLE_MTU_SIZE && current_mtu != 0) {
     log::debug("MTU already done for {}", p_tcb->peer_bda);
     GATTC_UpdateUserAttMtuIfNeeded(p_tcb->peer_bda, p_tcb->transport, mtu);
-    if (p_reg->app_cb.p_cmpl_cb) {
-      tGATT_CL_COMPLETE complete{.mtu = current_mtu};
-      (*p_reg->app_cb.p_cmpl_cb)(conn_id, GATTC_OPTYPE_CONFIG, GATT_SUCCESS, &complete);
+    if (p_reg->app_cb.p_mtu_changed_cb) {
+      (*p_reg->app_cb.p_mtu_changed_cb)(conn_id, current_mtu, GATT_SUCCESS);
     }
     return;
   }
@@ -816,8 +815,8 @@ void GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
   if (result == GATT_SUCCESS || result == GATT_CMD_STARTED) {
     clcb.p_tcb->pending_user_mtu_exchange_value = mtu;
   } else {
-    if (p_reg->app_cb.p_cmpl_cb) {
-      (*p_reg->app_cb.p_cmpl_cb)(conn_id, GATTC_OPTYPE_CONFIG, result, NULL);
+    if (p_reg->app_cb.p_mtu_changed_cb) {
+      (*p_reg->app_cb.p_mtu_changed_cb)(conn_id, current_mtu, result);
     }
   }
 }

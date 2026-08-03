@@ -1665,7 +1665,9 @@ void gatt_end_operation(tGATT_CLCB* p_clcb, tGATT_STATUS status, void* p_data) {
   stack::tGATT_CMPL_CBACK* p_cmpl_cb =
           ((p_clcb->p_reg == p_reg) && p_reg) ? p_reg->app_cb.p_cmpl_cb : NULL;
   stack::tGATT_DISC_CMPL_CB* p_disc_cmpl_cb =
-          ((p_clcb->p_reg == p_reg) && p_reg) ? p_clcb->p_reg->app_cb.p_disc_cmpl_cb : NULL;
+          ((p_clcb->p_reg == p_reg) && p_reg) ? p_reg->app_cb.p_disc_cmpl_cb : NULL;
+  stack::tGATT_MTU_CHANGED_CBACK* p_mtu_changed_cb =
+          ((p_clcb->p_reg == p_reg) && p_reg) ? p_reg->app_cb.p_mtu_changed_cb : NULL;
   tGATTC_OPTYPE op = p_clcb->operation;
   tGATT_DISC_TYPE disc_type = GATT_DISC_MAX;
   tCONN_ID conn_id;
@@ -1674,7 +1676,7 @@ void gatt_end_operation(tGATT_CLCB* p_clcb, tGATT_STATUS status, void* p_data) {
   log::verbose("status={} op={} subtype={}", status, p_clcb->operation, p_clcb->op_subtype);
   memset(&cb_data.att_value, 0, sizeof(tGATT_VALUE));
 
-  if (p_cmpl_cb != NULL && p_clcb->operation != 0) {
+  if ((p_cmpl_cb != NULL || p_mtu_changed_cb != NULL) && p_clcb->operation != 0) {
     if (p_clcb->operation == GATTC_OPTYPE_READ) {
       cb_data.att_value.handle = p_clcb->s_handle;
       cb_data.att_value.len = p_clcb->counter;
@@ -1720,6 +1722,8 @@ void gatt_end_operation(tGATT_CLCB* p_clcb, tGATT_STATUS status, void* p_data) {
 
   if (p_disc_cmpl_cb && (op == GATTC_OPTYPE_DISCOVERY)) {
     (*p_disc_cmpl_cb)(conn_id, disc_type, status);
+  } else if (p_mtu_changed_cb && (op == GATTC_OPTYPE_CONFIG)) {
+    (*p_mtu_changed_cb)(conn_id, cb_data.mtu, status);
   } else if (p_cmpl_cb && op) {
     (*p_cmpl_cb)(conn_id, op, status, &cb_data);
   } else {
