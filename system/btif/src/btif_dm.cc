@@ -4435,6 +4435,8 @@ static void btif_dm_save_ble_keys(const RawAddress& bd_addr) {
     uint8_t empty[] = {};
     btif_storage_add_ble_keys(bd_addr, empty, BTM_LE_KEY_LID, 0);
   }
+
+  pairing_cb.ble_keys = {};  // Clear the keys as they are transferred to persistent storage
 }
 
 static void btif_dm_remove_ble_bonding_keys(void) {
@@ -5033,6 +5035,10 @@ void bta_energy_info_cb(tBTM_BLE_TX_TIME_MS tx_time, tBTM_BLE_RX_TIME_MS rx_time
 void btif_on_name_read(const RawAddress& bd_addr, tHCI_ERROR_CODE hci_status,
                        const BD_NAME& bd_name, bool during_device_search) {
   ::btif_on_name_read(bd_addr, hci_status, bd_name, during_device_search);
+}
+
+void set_pairing_cb_gatt_over_le_scheduled() {
+  pairing_cb.gatt_over_le = btif_dm_pairing_cb_t::ServiceDiscoveryState::SCHEDULED;
 }
 
 }  // namespace testing
