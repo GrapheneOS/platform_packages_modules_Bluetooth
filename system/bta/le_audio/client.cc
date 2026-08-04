@@ -3103,7 +3103,7 @@ public:
        * default ATT MTU anyways. We also know that GATT will use this
        * kBapMinimumAttMtu as an input for Data Length Update procedure in the controller.
        */
-      BtaGattQueue::ConfigureMtu(leAudioDevice->conn_id_, kBapMinimumAttMtu);
+      BTA_GATTC_ConfigureMTU(leAudioDevice->conn_id_, kBapMinimumAttMtu);
     }
   }
 

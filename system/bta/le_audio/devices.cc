@@ -740,6 +740,13 @@ void LeAudioDevice::RegisterPACs(std::vector<struct types::acs_ac_record>* pac_d
   pac_db->insert(pac_db->begin(), pac_recs->begin(), pac_recs->end());
 }
 
+struct ase* LeAudioDevice::GetAseById(uint8_t ase_id) {
+  auto iter = std::find_if(ases_.begin(), ases_.end(),
+                           [ase_id](const auto& ase) { return ase.id == ase_id; });
+
+  return (iter == ases_.end()) ? nullptr : &(*iter);
+}
+
 struct ase* LeAudioDevice::GetAseByValHandle(uint16_t val_hdl) {
   auto iter = std::find_if(ases_.begin(), ases_.end(),
                            [&val_hdl](const auto& ase) { return ase.hdls.val_hdl == val_hdl; });

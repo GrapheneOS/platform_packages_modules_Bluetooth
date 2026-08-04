@@ -1261,7 +1261,7 @@ static void btm_process_inq_results_rssi(EventView event) {
   uint8_t page_scan_rep_mode = 0;
   uint8_t page_scan_per_mode = 0;
   uint8_t page_scan_mode = 0;
-  uint8_t rssi = 0;
+  int8_t rssi = 0;
   DEV_CLASS dc;
   uint16_t clock_offset;
   const uint8_t* p_eir_data = NULL;
@@ -1293,14 +1293,14 @@ static void btm_process_inq_results_rssi(EventView event) {
     dc[2] = response.class_of_device_.cod[0];
 
     clock_offset = response.clock_offset_;
-    rssi = response.rssi_;
+    rssi = static_cast<int8_t>(response.rssi_);
 
     p_i = btm_inq_db_find(bda);
 
     /* Check if this address has already been processed for this inquiry */
     if (btm_inq_find_bdaddr(bda)) {
       /* By default suppose no update needed */
-      i_rssi = (int8_t)rssi;
+      i_rssi = rssi;
 
       /* If this new RSSI is higher than the last one */
       if ((rssi != 0) && p_i &&
@@ -1335,7 +1335,7 @@ static void btm_process_inq_results_rssi(EventView event) {
     }
 
     /* keep updating RSSI to have latest value */
-    p_i->inq_info.results.rssi = (int8_t)rssi;
+    p_i->inq_info.results.rssi = rssi;
 
     p_cur = &p_i->inq_info.results;
 
@@ -1409,7 +1409,7 @@ static void btm_process_inq_results_extended(EventView event) {
   uint8_t page_scan_rep_mode = 0;
   uint8_t page_scan_per_mode = 0;
   uint8_t page_scan_mode = 0;
-  uint8_t rssi = 0;
+  int8_t rssi = 0;
   DEV_CLASS dc;
   uint16_t clock_offset;
 
@@ -1437,14 +1437,14 @@ static void btm_process_inq_results_extended(EventView event) {
     dc[1] = extended_view.GetClassOfDevice().cod[1];
     dc[2] = extended_view.GetClassOfDevice().cod[0];
     clock_offset = extended_view.GetClockOffset();
-    rssi = extended_view.GetRssi();
+    rssi = static_cast<int8_t>(extended_view.GetRssi());
 
     p_i = btm_inq_db_find(bda);
 
     /* Check if this address has already been processed for this inquiry */
     if (btm_inq_find_bdaddr(bda)) {
       /* By default suppose no update needed */
-      i_rssi = (int8_t)rssi;
+      i_rssi = rssi;
 
       /* If this new RSSI is higher than the last one */
       if ((rssi != 0) && p_i &&
@@ -1489,7 +1489,7 @@ static void btm_process_inq_results_extended(EventView event) {
     }
 
     /* keep updating RSSI to have latest value */
-    p_i->inq_info.results.rssi = (int8_t)rssi;
+    p_i->inq_info.results.rssi = rssi;
 
     p_cur = &p_i->inq_info.results;
 

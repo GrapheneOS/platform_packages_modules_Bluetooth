@@ -53,6 +53,7 @@ import com.android.internal.annotations.VisibleForTesting;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -185,12 +186,23 @@ public class HearingAidService extends ConnectableProfile {
 
         long hiSyncId =
                 mDeviceHiSyncIdMap.getOrDefault(device, BluetoothHearingAid.HI_SYNC_ID_INVALID);
-
-        if (hiSyncId != mActiveDeviceHiSyncId
-                && hiSyncId != BluetoothHearingAid.HI_SYNC_ID_INVALID
-                && mActiveDeviceHiSyncId != BluetoothHearingAid.HI_SYNC_ID_INVALID) {
+        if (hiSyncId != BluetoothHearingAid.HI_SYNC_ID_INVALID) {
+            final HashSet<Long> processedHiSyncIds = new HashSet<>();
             for (BluetoothDevice connectedDevice : getConnectedDevices()) {
-                disconnect(connectedDevice);
+                final long connectedHiSyncId = getHiSyncId(connectedDevice);
+                if (hiSyncId != connectedHiSyncId
+                        && (connectedHiSyncId == BluetoothHearingAid.HI_SYNC_ID_INVALID
+                                || processedHiSyncIds.add(connectedHiSyncId))) {
+                    Log.d(
+                            TAG,
+                            "disconnect: "
+                                    + connectedDevice
+                                    + " with hiSyncId: "
+                                    + Long.toHexString(connectedHiSyncId)
+                                    + " new device hiSyncId: "
+                                    + Long.toHexString(hiSyncId));
+                    disconnect(connectedDevice);
+                }
             }
         }
 
@@ -537,7 +549,7 @@ public class HearingAidService extends ConnectableProfile {
                 TAG,
                 ("Device available: device=" + device)
                         + (" capabilities=" + capabilities)
-                        + (" hiSyncId=" + hiSyncId));
+                        + (" hiSyncId=" + Long.toHexString(hiSyncId)));
         mDeviceCapabilitiesMap.put(device, capabilities);
         mDeviceHiSyncIdMap.put(device, hiSyncId);
     }

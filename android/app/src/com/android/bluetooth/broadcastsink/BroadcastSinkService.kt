@@ -59,7 +59,6 @@ import com.android.bluetooth.le_audio.LeAudioConstants
 import com.android.bluetooth.le_audio.LeAudioUtils
 import com.android.bluetooth.le_scan.ScanController
 import com.android.bluetooth.profile.ProfileService
-import com.android.bluetooth.profile.ProfileService.IProfileServiceBinder
 import com.android.internal.annotations.GuardedBy
 import com.android.internal.annotations.VisibleForTesting
 import java.util.ArrayDeque
@@ -196,9 +195,7 @@ class BroadcastSinkService(
         audioManager.registerAudioDeviceCallback(audioManagerAudioDeviceCallback, handler)
     }
 
-    override fun initBinder(): IProfileServiceBinder? {
-        return BroadcastSinkServiceBinder(this)
-    }
+    override fun initBinder() = BroadcastSinkServiceBinder(this)
 
     override fun cleanup() {
         Log.d(TAG, "cleanup()")

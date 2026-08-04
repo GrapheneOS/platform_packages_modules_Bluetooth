@@ -78,9 +78,7 @@ constructor(
         nativeInterface.cleanup()
     }
 
-    override fun initBinder(): IProfileServiceBinder? {
-        return null
-    }
+    override fun initBinder() = null
 
     fun post(consumer: (VcpRendererService) -> Unit) {
         handler.post {

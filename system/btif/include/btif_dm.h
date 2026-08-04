@@ -124,18 +124,18 @@ void BTIF_dm_enable(const std::string local_name);
 void BTIF_dm_report_inquiry_status_change(tBTM_INQUIRY_STATE inquiry_state);
 
 typedef struct {
-  bool is_penc_key_rcvd;
-  tBTM_LE_PENC_KEYS penc_key; /* received peer encryption key */
-  bool is_pcsrk_key_rcvd;
-  tBTM_LE_PCSRK_KEYS pcsrk_key; /* received peer device SRK */
-  bool is_pid_key_rcvd;
-  tBTM_LE_PID_KEYS pid_key; /* peer device ID key */
-  bool is_lenc_key_rcvd;
-  tBTM_LE_LENC_KEYS lenc_key; /* local encryption reproduction keys LTK = = d1(ER,DIV,0)*/
-  bool is_lcsrk_key_rcvd;
-  tBTM_LE_LCSRK_KEYS lcsrk_key; /* local device CSRK = d1(ER,DIV,1)*/
-  bool is_lidk_key_rcvd;        /* local identity key received */
-} btif_dm_ble_cb_t;
+  std::optional<tBTM_LE_PENC_KEYS> penc_key;    // Peer encryption key
+  std::optional<tBTM_LE_PCSRK_KEYS> pcsrk_key;  // Peer CSRK
+  std::optional<tBTM_LE_PID_KEYS> pid_key;      // Peer IRK and Identity Address
+
+  bool local_identity_shared;  // Local identity shared
+
+  /* Only applicable for LE legacy pairing. */
+  std::optional<tBTM_LE_LENC_KEYS>
+          lenc_key;  // Local encryption reproduction keys LTK == d1(ER,DIV,0)
+  std::optional<tBTM_LE_LCSRK_KEYS> lcsrk_key;  // Local CSRK = d1(ER,DIV,1)
+
+} BtifDmBleKeys;
 
 #define BTIF_DM_LE_LOCAL_KEY_IR (1 << 0)
 #define BTIF_DM_LE_LOCAL_KEY_IRK (1 << 1)
@@ -165,4 +165,5 @@ void bta_energy_info_cb(tBTM_BLE_TX_TIME_MS tx_time, tBTM_BLE_RX_TIME_MS rx_time
                         tBTM_CONTRL_STATE ctrl_state, tBTA_STATUS status);
 void btif_on_name_read(const RawAddress& bd_addr, tHCI_ERROR_CODE hci_status,
                        const BD_NAME& bd_name, bool during_device_search);
+void set_pairing_cb_gatt_over_le_scheduled();
 }  // namespace bluetooth::legacy::testing

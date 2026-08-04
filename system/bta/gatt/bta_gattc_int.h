@@ -48,7 +48,7 @@
  *  Constants and data types
  ****************************************************************************/
 enum {
-  BTA_GATTC_API_READ_EVT = BTA_SYS_EVT_START(BTA_ID_GATTC),
+  BTA_GATTC_API_READ_EVT,
   BTA_GATTC_API_WRITE_EVT,
   BTA_GATTC_API_EXEC_EVT,
   BTA_GATTC_API_CFG_MTU_EVT,
@@ -116,8 +116,6 @@ typedef struct {
 
 typedef struct {
   uint16_t mtu;
-  GATT_CONFIGURE_MTU_OP_CB mtu_cb;
-  void* mtu_cb_data;
 } tBTA_GATTC_API_CFG_MTU;
 
 typedef struct {
@@ -164,7 +162,6 @@ typedef struct {
   bool srvc_hdl_chg;       /* service handle change indication pending */
   bool force_full_discovery; /* skip reading hash, do full discovery */
   uint8_t srvc_disc_count; /* current discovery retry count */
-  uint16_t attr_index;     /* cache NV saving/loading attribute index */
 
   uint16_t mtu;
 
@@ -337,8 +334,7 @@ enum BtaEnqueuedResult_t {
 
 BtaEnqueuedResult_t bta_gattc_enqueue(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 void bta_gattc_continue(tBTA_GATTC_CLCB* p_clcb);
-void bta_gattc_send_mtu_response(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA& data,
-                                 uint16_t current_mtu);
+void bta_gattc_send_mtu_response(tBTA_GATTC_CLCB* p_clcb, uint16_t current_mtu);
 
 bool bta_gattc_check_notif_registry(tBTA_GATTC_RCB* p_clreg, tBTA_GATTC_SERV* p_srcb,
                                     tBTA_GATTC_NOTIFY* p_notify);

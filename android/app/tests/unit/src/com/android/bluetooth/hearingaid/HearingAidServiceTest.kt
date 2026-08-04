@@ -267,6 +267,28 @@ class HearingAidServiceTest {
     }
 
     @Test
+    fun connect_whenOtherDeviceWithDifferentHiSyncIdIsConnected_disconnectsIt() {
+        getHiSyncIdFromNative()
+
+        // Connect a device and wait for it to be connected
+        assertThat(service.connect(singleDevice)).isTrue()
+        looper.dispatchAll()
+        generateConnectionMessageFromNative(singleDevice, STATE_CONNECTED, STATE_CONNECTING)
+        assertThat(service.connectedDevices).containsExactly(singleDevice)
+
+        // Connect another device with a different HiSyncId
+        assertThat(service.connect(leftDevice)).isTrue()
+        looper.dispatchAll()
+
+        // Verify that the first device is disconnected and the new one is connecting
+        verifyConnectionStateIntent(singleDevice, STATE_DISCONNECTING, STATE_CONNECTED)
+        verifyConnectionStateIntent(leftDevice, STATE_CONNECTING, STATE_DISCONNECTED)
+        assertThat(service.getConnectionState(singleDevice)).isEqualTo(STATE_DISCONNECTING)
+        assertThat(service.getConnectionState(leftDevice)).isEqualTo(STATE_CONNECTING)
+        assertThat(service.connectedDevices).isEmpty()
+    }
+
+    @Test
     fun disconnect_whenAudioRoutedToHa_audioIsPaused() {
         getHiSyncIdFromNative()
 
@@ -563,7 +585,7 @@ class HearingAidServiceTest {
 
         generateConnectionMessageFromNative(leftDevice, STATE_CONNECTED, STATE_CONNECTING)
 
-        getHiSyncIdFromNative()
+        getHiSyncIdFromNative(true, true, false)
 
         assertThat(service.connect(rightDevice)).isTrue()
         looper.dispatchAll()
@@ -669,12 +691,22 @@ class HearingAidServiceTest {
     }
 
     // Emulate hiSyncId map update from native stack
-    private fun getHiSyncIdFromNative() {
-        service.onDeviceAvailableFromNative(leftDevice, 0x02, 0x0101)
-        looper.dispatchAll()
-        service.onDeviceAvailableFromNative(rightDevice, 0x03, 0x0101)
-        looper.dispatchAll()
-        service.onDeviceAvailableFromNative(singleDevice, 0x00, 0x0102)
-        looper.dispatchAll()
+    private fun getHiSyncIdFromNative(
+        left: Boolean = true,
+        right: Boolean = true,
+        single: Boolean = true,
+    ) {
+        if (left) {
+            service.onDeviceAvailableFromNative(leftDevice, 0x02, 0x0101)
+            looper.dispatchAll()
+        }
+        if (right) {
+            service.onDeviceAvailableFromNative(rightDevice, 0x03, 0x0101)
+            looper.dispatchAll()
+        }
+        if (single) {
+            service.onDeviceAvailableFromNative(singleDevice, 0x00, 0x0102)
+            looper.dispatchAll()
+        }
     }
 }

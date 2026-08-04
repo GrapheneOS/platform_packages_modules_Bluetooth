@@ -67,9 +67,7 @@ constructor(
         }
     }
 
-    override fun initBinder(): IProfileServiceBinder? {
-        return null
-    }
+    override fun initBinder() = null
 
     override fun connect(device: BluetoothDevice): Boolean {
         Log.d(TAG, "connect(): $device")

@@ -89,6 +89,8 @@ service Host {
   rpc SetDiscoverabilityMode(SetDiscoverabilityModeRequest) returns (google.protobuf.Empty);
   // Set BR/EDR connectability mode.
   rpc SetConnectabilityMode(SetConnectabilityModeRequest) returns (google.protobuf.Empty);
+  // Set the local Bluetooth device name.
+  rpc SetLocalName(SetLocalNameRequest) returns (google.protobuf.Empty);
 }
 
 // Bluetooth device own address type.
@@ -201,6 +203,11 @@ message DataTypes {
 message ReadLocalAddressResponse {
   // Local Bluetooth device address as array of 6 bytes.
   bytes address = 1;
+}
+
+// Request of the `SetLocalName` method.
+message SetLocalNameRequest {
+  string name = 1;
 }
 
 // Request of the `Connect` method.

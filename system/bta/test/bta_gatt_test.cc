@@ -83,13 +83,6 @@ struct {
 } bta_gatt_configure_mtu_complete_callback;
 }  // namespace param
 
-static void bta_gatt_configure_mtu_complete_callback(uint16_t conn_id, tGATT_STATUS status,
-                                                     void* data) {
-  param::bta_gatt_configure_mtu_complete_callback.conn_id = conn_id;
-  param::bta_gatt_configure_mtu_complete_callback.status = status;
-  param::bta_gatt_configure_mtu_complete_callback.data = data;
-}
-
 namespace param {
 struct {
   bool event_is_p_exec_cb;
@@ -182,22 +175,6 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_write) {
   ASSERT_EQ(2, param::bta_gatt_write_complete_callback.handle);
   ASSERT_EQ(GATT_OUT_OF_RANGE, param::bta_gatt_write_complete_callback.status);
   ASSERT_EQ(this, param::bta_gatt_write_complete_callback.data);
-}
-
-TEST_F(BtaGattTest, bta_gattc_op_cmpl_config) {
-  client_channel_control_block.p_q_cmd =
-          tBTA_GATTC_DATA{.event = BTA_GATTC_API_CFG_MTU_EVT,
-                          .data = tBTA_GATTC_API_CFG_MTU{
-                                  .mtu_cb = bta_gatt_configure_mtu_complete_callback,
-                                  .mtu_cb_data = static_cast<void*>(this),
-                          }};
-
-  bta_gattc_op_cmpl(&client_channel_control_block, GATTC_OPTYPE_CONFIG, GATT_PRC_IN_PROGRESS,
-                    nullptr);
-  ASSERT_EQ(456, param::bta_gatt_configure_mtu_complete_callback.conn_id);
-
-  ASSERT_EQ(GATT_PRC_IN_PROGRESS, param::bta_gatt_configure_mtu_complete_callback.status);
-  ASSERT_EQ(this, param::bta_gatt_configure_mtu_complete_callback.data);
 }
 
 TEST_F(BtaGattTest, bta_gattc_op_cmpl_execute) {

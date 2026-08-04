@@ -656,36 +656,6 @@ TEST_F(BtifDmTest, sequential_pairing_clears_stale_ble_keys) {
   std::vector<SavedConfigKey> saved_config_keys;
   g_saved_config_keys = &saved_config_keys;
 
-  RawAddress dev_a = GetTestAddress(0);
-  RawAddress dev_b = GetTestAddress(1);
-
-  // 1. Device A receives a BLE PID key during bonding
-  tBTA_DM_BLE_KEY key_evt{};
-  key_evt.bd_addr = dev_a;
-  key_evt.key_type = BTM_LE_KEY_PID;
-  tBTM_LE_PID_KEYS pid_keys{};
-  pid_keys.identity_addr = dev_a;
-  tBTM_LE_KEY_VALUE key_value{};
-  key_value.pid_key = pid_keys;
-  key_evt.p_key_value = &key_value;
-
-  tBTA_DM_SEC sec_evt_a{};
-  sec_evt_a.ble_key = key_evt;
-  btif_dm_sec_evt(BTA_DM_BLE_KEY_EVT, &sec_evt_a);
-
-  // Device A completes authentication (entering post-bond window with gatt_over_le SCHEDULED)
-  tBTA_DM_SEC auth_cmpl_a{};
-  auth_cmpl_a.auth_cmpl.bd_addr = dev_a;
-  auth_cmpl_a.auth_cmpl.success = true;
-  btif_dm_sec_evt(BTA_DM_BLE_AUTH_CMPL_EVT, &auth_cmpl_a);
-
-  // 2. Device B starts bonding (via BTA_DM_BLE_CONSENT_REQ_EVT)
-  tBTA_DM_SEC sec_req_b{};
-  sec_req_b.ble_req.bd_addr = dev_b;
-  sec_req_b.ble_req.pairing_algorithm = PairingAlgorithm::NONE;
-  btif_dm_sec_evt(BTA_DM_BLE_CONSENT_REQ_EVT, &sec_req_b);
-
-  // 3. Track calls to btif_config_set_bin during Device B's auth completion
   test::mock::btif_config::btif_config_set_bin.body =
           [](const std::string& section, const std::string& key, const uint8_t* /* value */,
              size_t /* length */) {
@@ -695,7 +665,91 @@ TEST_F(BtifDmTest, sequential_pairing_clears_stale_ble_keys) {
             return true;
           };
 
-  // 4. Device B completes authentication with PENC key only (no PID key)
+  RawAddress dev_a = GetTestAddress(0);
+  RawAddress dev_b = GetTestAddress(1);
+
+  // 1. Device A receives all BLE keys during bonding (PID, PCSRK, LENC, LCSRK, LID)
+  tBTA_DM_BLE_KEY pid_key_evt{};
+  pid_key_evt.bd_addr = dev_a;
+  pid_key_evt.key_type = BTM_LE_KEY_PID;
+  tBTM_LE_PID_KEYS pid_keys{};
+  pid_keys.identity_addr = dev_a;
+  tBTM_LE_KEY_VALUE pid_key_value{};
+  pid_key_value.pid_key = pid_keys;
+  pid_key_evt.p_key_value = &pid_key_value;
+
+  tBTA_DM_SEC sec_evt_a{};
+  sec_evt_a.ble_key = pid_key_evt;
+  btif_dm_sec_evt(BTA_DM_BLE_KEY_EVT, &sec_evt_a);
+
+  tBTA_DM_BLE_KEY pcsrk_key_evt{};
+  pcsrk_key_evt.bd_addr = dev_a;
+  pcsrk_key_evt.key_type = BTM_LE_KEY_PCSRK;
+  tBTM_LE_PCSRK_KEYS pcsrk_keys{};
+  tBTM_LE_KEY_VALUE pcsrk_key_value{};
+  pcsrk_key_value.pcsrk_key = pcsrk_keys;
+  pcsrk_key_evt.p_key_value = &pcsrk_key_value;
+
+  tBTA_DM_SEC sec_evt_pcsrk_a{};
+  sec_evt_pcsrk_a.ble_key = pcsrk_key_evt;
+  btif_dm_sec_evt(BTA_DM_BLE_KEY_EVT, &sec_evt_pcsrk_a);
+
+  tBTA_DM_BLE_KEY lenc_key_evt{};
+  lenc_key_evt.bd_addr = dev_a;
+  lenc_key_evt.key_type = BTM_LE_KEY_LENC;
+  tBTM_LE_LENC_KEYS lenc_keys{};
+  tBTM_LE_KEY_VALUE lenc_key_value{};
+  lenc_key_value.lenc_key = lenc_keys;
+  lenc_key_evt.p_key_value = &lenc_key_value;
+
+  tBTA_DM_SEC sec_evt_lenc_a{};
+  sec_evt_lenc_a.ble_key = lenc_key_evt;
+  btif_dm_sec_evt(BTA_DM_BLE_KEY_EVT, &sec_evt_lenc_a);
+
+  tBTA_DM_BLE_KEY lcsrk_key_evt{};
+  lcsrk_key_evt.bd_addr = dev_a;
+  lcsrk_key_evt.key_type = BTM_LE_KEY_LCSRK;
+  tBTM_LE_LCSRK_KEYS lcsrk_keys{};
+  tBTM_LE_KEY_VALUE lcsrk_key_value{};
+  lcsrk_key_value.lcsrk_key = lcsrk_keys;
+  lcsrk_key_evt.p_key_value = &lcsrk_key_value;
+
+  tBTA_DM_SEC sec_evt_lcsrk_a{};
+  sec_evt_lcsrk_a.ble_key = lcsrk_key_evt;
+  btif_dm_sec_evt(BTA_DM_BLE_KEY_EVT, &sec_evt_lcsrk_a);
+
+  tBTA_DM_BLE_KEY lid_key_evt{};
+  lid_key_evt.bd_addr = dev_a;
+  lid_key_evt.key_type = BTM_LE_KEY_LID;
+  tBTM_LE_KEY_VALUE lid_key_value{};
+  lid_key_evt.p_key_value = &lid_key_value;
+
+  tBTA_DM_SEC sec_evt_lid_a{};
+  sec_evt_lid_a.ble_key = lid_key_evt;
+  btif_dm_sec_evt(BTA_DM_BLE_KEY_EVT, &sec_evt_lid_a);
+
+  // Device A completes authentication
+  tBTA_DM_SEC auth_cmpl_a{};
+  auth_cmpl_a.auth_cmpl.bd_addr = dev_a;
+  auth_cmpl_a.auth_cmpl.success = true;
+  btif_dm_sec_evt(BTA_DM_BLE_AUTH_CMPL_EVT, &auth_cmpl_a);
+
+  // Verify Device A's keys were saved in Device A's config record
+  for (const std::string& key :
+       {"LE_KEY_PID", "LE_KEY_PCSRK", "LE_KEY_LENC", "LE_KEY_LCSRK", "LE_KEY_LID"}) {
+    EXPECT_THAT(saved_config_keys,
+                testing::Contains(testing::AllOf(
+                        testing::Field(&SavedConfigKey::section, dev_a.ToString()),
+                        testing::Field(&SavedConfigKey::key, key))));
+  }
+
+  // 2. Device B starts bonding (via BTA_DM_BLE_CONSENT_REQ_EVT)
+  tBTA_DM_SEC sec_req_b{};
+  sec_req_b.ble_req.bd_addr = dev_b;
+  sec_req_b.ble_req.pairing_algorithm = PairingAlgorithm::NONE;
+  btif_dm_sec_evt(BTA_DM_BLE_CONSENT_REQ_EVT, &sec_req_b);
+
+  // 3. Device B completes authentication with PENC key only (no PID/PCSRK/LENC/LCSRK/LID key)
   tBTA_DM_BLE_KEY penc_key_evt{};
   penc_key_evt.bd_addr = dev_b;
   penc_key_evt.key_type = BTM_LE_KEY_PENC;
@@ -713,10 +767,171 @@ TEST_F(BtifDmTest, sequential_pairing_clears_stale_ble_keys) {
   auth_cmpl_b.auth_cmpl.success = true;
   btif_dm_sec_evt(BTA_DM_BLE_AUTH_CMPL_EVT, &auth_cmpl_b);
 
-  // Verify that LE_KEY_PID was NOT saved for Device B
+  // Verify Device B's PENC key was saved in Device B's config record
   EXPECT_THAT(saved_config_keys,
-              testing::Not(testing::Contains(testing::AllOf(
+              testing::Contains(testing::AllOf(
                       testing::Field(&SavedConfigKey::section, dev_b.ToString()),
-                      testing::Field(&SavedConfigKey::key, "LE_KEY_PID")))));
+                      testing::Field(&SavedConfigKey::key, "LE_KEY_PENC"))));
+
+  // Verify that none of Device A's BLE keys leaked into Device B's config record
+  for (const std::string& key :
+       {"LE_KEY_PID", "LE_KEY_PCSRK", "LE_KEY_LENC", "LE_KEY_LCSRK", "LE_KEY_LID"}) {
+    EXPECT_THAT(saved_config_keys,
+                testing::Not(testing::Contains(testing::AllOf(
+                        testing::Field(&SavedConfigKey::section, dev_b.ToString()),
+                        testing::Field(&SavedConfigKey::key, key)))));
+  }
+}
+
+TEST_F(BtifDmTest, sequential_pairing_non_decoupled_service_discovery_clears_stale_ble_keys) {
+  set_com_android_bluetooth_flags_pairing_decoupled(false);
+  bta_gattc_cb = {};
+
+  bluetooth::hci::testing::MockController mock_controller;
+  ON_CALL(mock_controller, SupportsBle()).WillByDefault(testing::Return(false));
+  g_controller_override = &mock_controller;
+
+  struct Resetter {
+    ~Resetter() {
+      g_controller_override = nullptr;
+      g_saved_config_keys = nullptr;
+      test::mock::btif_config::btif_config_set_bin.body =
+              [](const std::string&, const std::string&, const uint8_t*, size_t) { return false; };
+    }
+  } resetter;
+
+  std::vector<SavedConfigKey> saved_config_keys;
+  g_saved_config_keys = &saved_config_keys;
+
+  test::mock::btif_config::btif_config_set_bin.body =
+          [](const std::string& section, const std::string& key, const uint8_t* /* value */,
+             size_t /* length */) {
+            if (g_saved_config_keys) {
+              g_saved_config_keys->push_back({section, key});
+            }
+            return true;
+          };
+
+  RawAddress dev_a = GetTestAddress(0);
+  RawAddress dev_b = GetTestAddress(1);
+
+  // 1. Device A receives all BLE keys during bonding (PID, PCSRK, LENC, LCSRK, LID)
+  tBTA_DM_BLE_KEY pid_key_evt{};
+  pid_key_evt.bd_addr = dev_a;
+  pid_key_evt.key_type = BTM_LE_KEY_PID;
+  tBTM_LE_PID_KEYS pid_keys{};
+  pid_keys.identity_addr = dev_a;
+  tBTM_LE_KEY_VALUE pid_key_value{};
+  pid_key_value.pid_key = pid_keys;
+  pid_key_evt.p_key_value = &pid_key_value;
+
+  tBTA_DM_SEC sec_evt_a{};
+  sec_evt_a.ble_key = pid_key_evt;
+  btif_dm_sec_evt(BTA_DM_BLE_KEY_EVT, &sec_evt_a);
+
+  tBTA_DM_BLE_KEY pcsrk_key_evt{};
+  pcsrk_key_evt.bd_addr = dev_a;
+  pcsrk_key_evt.key_type = BTM_LE_KEY_PCSRK;
+  tBTM_LE_PCSRK_KEYS pcsrk_keys{};
+  tBTM_LE_KEY_VALUE pcsrk_key_value{};
+  pcsrk_key_value.pcsrk_key = pcsrk_keys;
+  pcsrk_key_evt.p_key_value = &pcsrk_key_value;
+
+  tBTA_DM_SEC sec_evt_pcsrk_a{};
+  sec_evt_pcsrk_a.ble_key = pcsrk_key_evt;
+  btif_dm_sec_evt(BTA_DM_BLE_KEY_EVT, &sec_evt_pcsrk_a);
+
+  tBTA_DM_BLE_KEY lenc_key_evt{};
+  lenc_key_evt.bd_addr = dev_a;
+  lenc_key_evt.key_type = BTM_LE_KEY_LENC;
+  tBTM_LE_LENC_KEYS lenc_keys{};
+  tBTM_LE_KEY_VALUE lenc_key_value{};
+  lenc_key_value.lenc_key = lenc_keys;
+  lenc_key_evt.p_key_value = &lenc_key_value;
+
+  tBTA_DM_SEC sec_evt_lenc_a{};
+  sec_evt_lenc_a.ble_key = lenc_key_evt;
+  btif_dm_sec_evt(BTA_DM_BLE_KEY_EVT, &sec_evt_lenc_a);
+
+  tBTA_DM_BLE_KEY lcsrk_key_evt{};
+  lcsrk_key_evt.bd_addr = dev_a;
+  lcsrk_key_evt.key_type = BTM_LE_KEY_LCSRK;
+  tBTM_LE_LCSRK_KEYS lcsrk_keys{};
+  tBTM_LE_KEY_VALUE lcsrk_key_value{};
+  lcsrk_key_value.lcsrk_key = lcsrk_keys;
+  lcsrk_key_evt.p_key_value = &lcsrk_key_value;
+
+  tBTA_DM_SEC sec_evt_lcsrk_a{};
+  sec_evt_lcsrk_a.ble_key = lcsrk_key_evt;
+  btif_dm_sec_evt(BTA_DM_BLE_KEY_EVT, &sec_evt_lcsrk_a);
+
+  tBTA_DM_BLE_KEY lid_key_evt{};
+  lid_key_evt.bd_addr = dev_a;
+  lid_key_evt.key_type = BTM_LE_KEY_LID;
+  tBTM_LE_KEY_VALUE lid_key_value{};
+  lid_key_evt.p_key_value = &lid_key_value;
+
+  tBTA_DM_SEC sec_evt_lid_a{};
+  sec_evt_lid_a.ble_key = lid_key_evt;
+  btif_dm_sec_evt(BTA_DM_BLE_KEY_EVT, &sec_evt_lid_a);
+
+  // Pre-set gatt_over_le to SCHEDULED to simulate active service discovery when
+  // pairing_decoupled=false. This bypasses calling btif_dm_get_remote_services while preventing
+  // clear_pairing_cb() from being called.
+  bluetooth::legacy::testing::set_pairing_cb_gatt_over_le_scheduled();
+
+  // Device A completes authentication
+  tBTA_DM_SEC auth_cmpl_a{};
+  auth_cmpl_a.auth_cmpl.bd_addr = dev_a;
+  auth_cmpl_a.auth_cmpl.success = true;
+  btif_dm_sec_evt(BTA_DM_BLE_AUTH_CMPL_EVT, &auth_cmpl_a);
+
+  // Verify Device A's keys were saved in Device A's config record
+  for (const std::string& key :
+       {"LE_KEY_PID", "LE_KEY_PCSRK", "LE_KEY_LENC", "LE_KEY_LCSRK", "LE_KEY_LID"}) {
+    EXPECT_THAT(saved_config_keys,
+                testing::Contains(testing::AllOf(
+                        testing::Field(&SavedConfigKey::section, dev_a.ToString()),
+                        testing::Field(&SavedConfigKey::key, key))));
+  }
+
+  // 2. Device B starts bonding (via BTA_DM_BLE_CONSENT_REQ_EVT)
+  tBTA_DM_SEC sec_req_b{};
+  sec_req_b.ble_req.bd_addr = dev_b;
+  sec_req_b.ble_req.pairing_algorithm = PairingAlgorithm::NONE;
+  btif_dm_sec_evt(BTA_DM_BLE_CONSENT_REQ_EVT, &sec_req_b);
+
+  // 3. Device B completes authentication with PENC key only (fewer keys than Device A)
+  tBTA_DM_BLE_KEY penc_key_evt{};
+  penc_key_evt.bd_addr = dev_b;
+  penc_key_evt.key_type = BTM_LE_KEY_PENC;
+  tBTM_LE_PENC_KEYS penc_keys{};
+  tBTM_LE_KEY_VALUE penc_key_val{};
+  penc_key_val.penc_key = penc_keys;
+  penc_key_evt.p_key_value = &penc_key_val;
+
+  tBTA_DM_SEC sec_penc_b{};
+  sec_penc_b.ble_key = penc_key_evt;
+  btif_dm_sec_evt(BTA_DM_BLE_KEY_EVT, &sec_penc_b);
+
+  tBTA_DM_SEC auth_cmpl_b{};
+  auth_cmpl_b.auth_cmpl.bd_addr = dev_b;
+  auth_cmpl_b.auth_cmpl.success = true;
+  btif_dm_sec_evt(BTA_DM_BLE_AUTH_CMPL_EVT, &auth_cmpl_b);
+
+  // Verify Device B's PENC key was saved in Device B's config record
+  EXPECT_THAT(saved_config_keys,
+              testing::Contains(testing::AllOf(
+                      testing::Field(&SavedConfigKey::section, dev_b.ToString()),
+                      testing::Field(&SavedConfigKey::key, "LE_KEY_PENC"))));
+
+  // Verify that none of Device A's leftover BLE keys leaked into Device B's config record
+  for (const std::string& key :
+       {"LE_KEY_PID", "LE_KEY_PCSRK", "LE_KEY_LENC", "LE_KEY_LCSRK", "LE_KEY_LID"}) {
+    EXPECT_THAT(saved_config_keys,
+                testing::Not(testing::Contains(testing::AllOf(
+                        testing::Field(&SavedConfigKey::section, dev_b.ToString()),
+                        testing::Field(&SavedConfigKey::key, key)))));
+  }
 }
 

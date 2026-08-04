@@ -44,9 +44,7 @@ constructor(
     private val stateMachines = ConcurrentHashMap<BluetoothDevice, CcpClientStateMachine>()
 
     // --- Service Teardown & Lifecycle ---
-    override fun initBinder(): IProfileServiceBinder? {
-        return null
-    }
+    override fun initBinder() = null
 
     init {
         Log.d(TAG, "init()")

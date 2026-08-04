@@ -70,14 +70,8 @@ void BTA_GATTC_AppDeregister(AppId app_id) {
 }
 
 void BTA_GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
-  BTA_GATTC_ConfigureMTU(conn_id, mtu, NULL, NULL);
-}
-
-void BTA_GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu, GATT_CONFIGURE_MTU_OP_CB callback,
-                            void* cb_data) {
-  tBTA_GATTC_DATA data{
-          .event = BTA_GATTC_API_CFG_MTU_EVT,
-          .data = tBTA_GATTC_API_CFG_MTU{.mtu = mtu, .mtu_cb = callback, .mtu_cb_data = cb_data}};
+  tBTA_GATTC_DATA data{.event = BTA_GATTC_API_CFG_MTU_EVT,
+                       .data = tBTA_GATTC_API_CFG_MTU{.mtu = mtu}};
 
   bta_gatt_handle_msg(conn_id, std::move(data));
 }

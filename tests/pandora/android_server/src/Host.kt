@@ -239,6 +239,17 @@ class Host(
         }
     }
 
+    override fun setLocalName(
+        request: SetLocalNameRequest,
+        responseObserver: StreamObserver<Empty>,
+    ) {
+        grpcUnary<Empty>(scope, responseObserver) {
+            Log.i(TAG, "setLocalName(${request.name})")
+            bluetoothAdapter.name = request.name
+            Empty.getDefaultInstance()
+        }
+    }
+
     private fun restartSettingsApp() {
         // Restart settings and system UI after ACL connection to avoid auto profile connection
         // which leads test failure
@@ -571,10 +582,13 @@ class Host(
                             dataTypesRequest.includeShortenedLocalName
                     )
                     .setIncludeTxPowerLevel(dataTypesRequest.includeTxPowerLevel)
-                    .addManufacturerData(
+
+                if (!dataTypesRequest.manufacturerSpecificData.isEmpty) {
+                    advertisingDataBuilder.addManufacturerData(
                         BluetoothAssignedNumbers.GOOGLE,
                         dataTypesRequest.manufacturerSpecificData.toByteArray(),
                     )
+                }
                 val advertisingData = advertisingDataBuilder.build()
 
                 val ownAddressType =

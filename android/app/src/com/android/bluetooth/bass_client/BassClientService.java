@@ -467,6 +467,7 @@ public class BassClientService extends ConnectableProfile {
                     new ScanSettings.Builder()
                             .setCallbackType(ScanSettings.CALLBACK_TYPE_ALL_MATCHES)
                             .setScanMode(scanMode)
+                            .setScanType(ScanSettings.SCAN_TYPE_PASSIVE)
                             .setLegacy(false)
                             .build();
             runOnScanThread(

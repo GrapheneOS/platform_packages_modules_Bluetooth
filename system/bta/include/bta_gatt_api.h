@@ -312,7 +312,6 @@ typedef void (*GATT_READ_OP_CB)(tCONN_ID conn_id, tGATT_STATUS status, uint16_t 
                                 uint16_t len, uint8_t* value, void* data);
 typedef void (*GATT_WRITE_OP_CB)(tCONN_ID conn_id, tGATT_STATUS status, uint16_t handle,
                                  uint16_t len, const uint8_t* value, void* data);
-typedef void (*GATT_CONFIGURE_MTU_OP_CB)(tCONN_ID conn_id, tGATT_STATUS status, void* data);
 typedef void (*GATT_READ_MULTI_OP_CB)(tCONN_ID conn_id, tGATT_STATUS status,
                                       tBTA_GATTC_MULTI& handles, uint16_t len, uint8_t* value,
                                       void* data);
@@ -516,8 +515,6 @@ void BTA_GATTC_Refresh(AppId app_id, const RawAddress& remote_bda);
  *
  ******************************************************************************/
 void BTA_GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu);
-void BTA_GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu, GATT_CONFIGURE_MTU_OP_CB callback,
-                            void* cb_data);
 
 /*******************************************************************************
  *

@@ -169,7 +169,7 @@ struct btif_dm_pairing_cb_t {
   uint8_t sdp_attempts;
   bool is_le_only;
   bool is_le_nc; /* LE Numeric comparison */
-  btif_dm_ble_cb_t ble;
+  BtifDmBleKeys ble_keys;
   uint8_t fail_reason;
   bool is_ctkd;
   bool is_le_to_bredr_ctkd;  // This is a temp field, will be merged into is_ctkd later.
@@ -283,6 +283,7 @@ static size_t btif_events_end_index = 0;
 /******************************************************************************
  *  Static functions
  *****************************************************************************/
+static void btif_dm_ble_key_evt(const tBTA_DM_BLE_KEY& ble_key);
 static void btif_dm_ble_sec_req_evt(tBTA_DM_BLE_SEC_REQ* p_ble_req, bool consent);
 static void btif_dm_remove_ble_bonding_keys(void);
 static void btif_dm_save_ble_keys(const RawAddress& bd_addr);
@@ -783,7 +784,7 @@ static void bond_state_changed(bt_status_t status, const RawAddress& bd_addr,
 
   if (state == BT_BOND_STATE_BONDING && bd_addr != pairing_cb.bd_addr &&
       bd_addr != pairing_cb.static_bdaddr) {
-    pairing_cb.ble = {};
+    pairing_cb.ble_keys = {};
     pairing_cb.static_bdaddr = {};
   }
 
@@ -1420,7 +1421,7 @@ static void btif_dm_auth_cmpl_evt(tBTA_DM_AUTH_CMPL* p_auth_cmpl) {
     // derivation to allow bond state change notification for the BR/EDR
     // transport so that the subsequent BR/EDR connections to the remote can use
     // the derived link key.
-    if (p_auth_cmpl->bd_addr != pairing_cb.bd_addr && (!pairing_cb.ble.is_penc_key_rcvd)) {
+    if (p_auth_cmpl->bd_addr != pairing_cb.bd_addr && (!pairing_cb.ble_keys.penc_key.has_value())) {
       log::warn("skipping SDP for unknown device {}", p_auth_cmpl->bd_addr);
       return;
     }
@@ -3009,63 +3010,7 @@ void btif_dm_sec_evt(tBTA_DM_SEC_EVT event, tBTA_DM_SEC* p_data) {
       break;
 
     case BTA_DM_BLE_KEY_EVT:
-      log::verbose("BTA_DM_BLE_KEY_EVT key_type=0x{:02x}", p_data->ble_key.key_type);
-
-      /* If this pairing is by-product of local initiated GATT client Read or
-      Write,
-      BTA would not have sent BTA_DM_BLE_SEC_REQ_EVT event and Bond state would
-      not
-      have setup properly. Setup pairing_cb and notify App about Bonding state
-      now*/
-      if (pairing_cb.state != BT_BOND_STATE_BONDING) {
-        log::verbose("Bond state not sent to App so far.Notify the app now");
-        bond_state_changed(BT_STATUS_SUCCESS, p_data->ble_key.bd_addr, BT_TRANSPORT_LE,
-                           BT_BOND_STATE_BONDING);
-      } else if (pairing_cb.bd_addr != p_data->ble_key.bd_addr) {
-        log::error("BD mismatch discard BLE key_type={}", p_data->ble_key.key_type);
-        break;
-      }
-
-      switch (p_data->ble_key.key_type) {
-        case BTM_LE_KEY_PENC:
-          log::verbose("Rcv BTM_LE_KEY_PENC");
-          pairing_cb.ble.is_penc_key_rcvd = true;
-          pairing_cb.ble.penc_key = p_data->ble_key.p_key_value->penc_key;
-          break;
-
-        case BTM_LE_KEY_PID:
-          log::verbose("Rcv BTM_LE_KEY_PID");
-          pairing_cb.ble.is_pid_key_rcvd = true;
-          pairing_cb.ble.pid_key = p_data->ble_key.p_key_value->pid_key;
-          break;
-
-        case BTM_LE_KEY_PCSRK:
-          log::verbose("Rcv BTM_LE_KEY_PCSRK");
-          pairing_cb.ble.is_pcsrk_key_rcvd = true;
-          pairing_cb.ble.pcsrk_key = p_data->ble_key.p_key_value->pcsrk_key;
-          break;
-
-        case BTM_LE_KEY_LENC:
-          log::verbose("Rcv BTM_LE_KEY_LENC");
-          pairing_cb.ble.is_lenc_key_rcvd = true;
-          pairing_cb.ble.lenc_key = p_data->ble_key.p_key_value->lenc_key;
-          break;
-
-        case BTM_LE_KEY_LCSRK:
-          log::verbose("Rcv BTM_LE_KEY_LCSRK");
-          pairing_cb.ble.is_lcsrk_key_rcvd = true;
-          pairing_cb.ble.lcsrk_key = p_data->ble_key.p_key_value->lcsrk_key;
-          break;
-
-        case BTM_LE_KEY_LID:
-          log::verbose("Rcv BTM_LE_KEY_LID");
-          pairing_cb.ble.is_lidk_key_rcvd = true;
-          break;
-
-        default:
-          log::error("unknown BLE key type (0x{:02x})", p_data->ble_key.key_type);
-          break;
-      }
+      btif_dm_ble_key_evt(p_data->ble_key);
       break;
     case BTA_DM_BLE_CONSENT_REQ_EVT:
       log::verbose("BTA_DM_BLE_CONSENT_REQ_EVT");
@@ -4461,35 +4406,37 @@ static void btif_dm_save_ble_keys(const RawAddress& bd_addr) {
 
   btif_storage_set_ble_pairing_type(bd_addr, pairing_cb.pairing_type);
 
-  if (pairing_cb.ble.is_penc_key_rcvd) {
-    btif_storage_add_ble_keys(bd_addr, (uint8_t*)&pairing_cb.ble.penc_key, BTM_LE_KEY_PENC,
-                              sizeof(tBTM_LE_PENC_KEYS));
+  if (pairing_cb.ble_keys.penc_key.has_value()) {
+    btif_storage_add_ble_keys(bd_addr, (uint8_t*)&pairing_cb.ble_keys.penc_key.value(),
+                              BTM_LE_KEY_PENC, sizeof(tBTM_LE_PENC_KEYS));
   }
 
-  if (pairing_cb.ble.is_pid_key_rcvd) {
-    btif_storage_add_ble_keys(bd_addr, (uint8_t*)&pairing_cb.ble.pid_key, BTM_LE_KEY_PID,
-                              sizeof(tBTM_LE_PID_KEYS));
+  if (pairing_cb.ble_keys.pid_key.has_value()) {
+    btif_storage_add_ble_keys(bd_addr, (uint8_t*)&pairing_cb.ble_keys.pid_key.value(),
+                              BTM_LE_KEY_PID, sizeof(tBTM_LE_PID_KEYS));
   }
 
-  if (pairing_cb.ble.is_pcsrk_key_rcvd) {
-    btif_storage_add_ble_keys(bd_addr, (uint8_t*)&pairing_cb.ble.pcsrk_key, BTM_LE_KEY_PCSRK,
-                              sizeof(tBTM_LE_PCSRK_KEYS));
+  if (pairing_cb.ble_keys.pcsrk_key.has_value()) {
+    btif_storage_add_ble_keys(bd_addr, (uint8_t*)&pairing_cb.ble_keys.pcsrk_key.value(),
+                              BTM_LE_KEY_PCSRK, sizeof(tBTM_LE_PCSRK_KEYS));
   }
 
-  if (pairing_cb.ble.is_lenc_key_rcvd) {
-    btif_storage_add_ble_keys(bd_addr, (uint8_t*)&pairing_cb.ble.lenc_key, BTM_LE_KEY_LENC,
-                              sizeof(tBTM_LE_LENC_KEYS));
+  if (pairing_cb.ble_keys.lenc_key.has_value()) {
+    btif_storage_add_ble_keys(bd_addr, (uint8_t*)&pairing_cb.ble_keys.lenc_key.value(),
+                              BTM_LE_KEY_LENC, sizeof(tBTM_LE_LENC_KEYS));
   }
 
-  if (pairing_cb.ble.is_lcsrk_key_rcvd) {
-    btif_storage_add_ble_keys(bd_addr, (uint8_t*)&pairing_cb.ble.lcsrk_key, BTM_LE_KEY_LCSRK,
-                              sizeof(tBTM_LE_LCSRK_KEYS));
+  if (pairing_cb.ble_keys.lcsrk_key.has_value()) {
+    btif_storage_add_ble_keys(bd_addr, (uint8_t*)&pairing_cb.ble_keys.lcsrk_key.value(),
+                              BTM_LE_KEY_LCSRK, sizeof(tBTM_LE_LCSRK_KEYS));
   }
 
-  if (pairing_cb.ble.is_lidk_key_rcvd) {
+  if (pairing_cb.ble_keys.local_identity_shared) {
     uint8_t empty[] = {};
     btif_storage_add_ble_keys(bd_addr, empty, BTM_LE_KEY_LID, 0);
   }
+
+  pairing_cb.ble_keys = {};  // Clear the keys as they are transferred to persistent storage
 }
 
 static void btif_dm_remove_ble_bonding_keys(void) {
@@ -4497,6 +4444,66 @@ static void btif_dm_remove_ble_bonding_keys(void) {
 
   RawAddress bd_addr = pairing_cb.bd_addr;
   btif_storage_remove_ble_bonding_keys(bd_addr);
+}
+
+/*******************************************************************************
+ *
+ * Function         btif_dm_ble_key_evt
+ *
+ * Description      Caches the BLE keys received from BTA
+ *
+ * Returns          void
+ *
+ * ******************************************************************************/
+static void btif_dm_ble_key_evt(const tBTA_DM_BLE_KEY& ble_key) {
+  if (pairing_cb.state != BT_BOND_STATE_BONDING) {
+    // Device may not be in bonding state due to CTKD. LE to BR/EDR CTKD generated BR/EDR pairing
+    // complete event prior to this event. That may change the state to BONDED. Also, BR/EDR to LE
+    // CTKD would generate LE keys without the device being in bonding state.
+    log::info("LE key (0x{:02x}) received for {} but not in bonding state, change state to BONDING",
+              ble_key.key_type, ble_key.bd_addr);
+    bond_state_changed(BT_STATUS_SUCCESS, ble_key.bd_addr, BT_TRANSPORT_LE, BT_BOND_STATE_BONDING);
+  } else if (pairing_cb.bd_addr != ble_key.bd_addr) {
+    log::error("Key (0x{:02x}) received for {} while pairing with {}", ble_key.key_type,
+               ble_key.bd_addr, pairing_cb.bd_addr);
+    return;
+  }
+
+  switch (ble_key.key_type) {
+    case BTM_LE_KEY_PENC:
+      log::verbose("Rcv BTM_LE_KEY_PENC");
+      pairing_cb.ble_keys.penc_key = ble_key.p_key_value->penc_key;
+      break;
+
+    case BTM_LE_KEY_PID:
+      log::verbose("Rcv BTM_LE_KEY_PID");
+      pairing_cb.ble_keys.pid_key = ble_key.p_key_value->pid_key;
+      break;
+
+    case BTM_LE_KEY_PCSRK:
+      log::verbose("Rcv BTM_LE_KEY_PCSRK");
+      pairing_cb.ble_keys.pcsrk_key = ble_key.p_key_value->pcsrk_key;
+      break;
+
+    case BTM_LE_KEY_LENC:
+      log::verbose("Rcv BTM_LE_KEY_LENC");
+      pairing_cb.ble_keys.lenc_key = ble_key.p_key_value->lenc_key;
+      break;
+
+    case BTM_LE_KEY_LCSRK:
+      log::verbose("Rcv BTM_LE_KEY_LCSRK");
+      pairing_cb.ble_keys.lcsrk_key = ble_key.p_key_value->lcsrk_key;
+      break;
+
+    case BTM_LE_KEY_LID:
+      log::verbose("Rcv BTM_LE_KEY_LID");
+      pairing_cb.ble_keys.local_identity_shared = true;
+      break;
+
+    default:
+      log::error("unknown BLE key type (0x{:02x})", ble_key.key_type);
+      break;
+  }
 }
 
 /*******************************************************************************
@@ -5028,6 +5035,10 @@ void bta_energy_info_cb(tBTM_BLE_TX_TIME_MS tx_time, tBTM_BLE_RX_TIME_MS rx_time
 void btif_on_name_read(const RawAddress& bd_addr, tHCI_ERROR_CODE hci_status,
                        const BD_NAME& bd_name, bool during_device_search) {
   ::btif_on_name_read(bd_addr, hci_status, bd_name, during_device_search);
+}
+
+void set_pairing_cb_gatt_over_le_scheduled() {
+  pairing_cb.gatt_over_le = btif_dm_pairing_cb_t::ServiceDiscoveryState::SCHEDULED;
 }
 
 }  // namespace testing

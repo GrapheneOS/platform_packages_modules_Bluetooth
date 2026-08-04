@@ -184,3 +184,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "fix_gatt_read_by_type_cont"
+    namespace: "bluetooth"
+    description: "Fix GATT Read By Type continuation request handling"
+    bug: "542338184"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}

@@ -44,11 +44,6 @@ void BtaGattQueue::WriteDescriptor(uint16_t conn_id, uint16_t handle, std::vecto
   gatt_queue->WriteDescriptor(conn_id, handle, value, write_type, cb, cb_data);
 }
 
-void BtaGattQueue::ConfigureMtu(uint16_t conn_id, uint16_t mtu) {
-  bluetooth::log::assert_that(gatt_queue, "Mock GATT queue not set!");
-  gatt_queue->ConfigureMtu(conn_id, mtu);
-}
-
 bool BtaGattQueue::ReadMultiCharacteristic(uint16_t conn_id, tBTA_GATTC_MULTI& p_read_multi,
                                            GATT_READ_MULTI_OP_CB cb, void* cb_data) {
   bluetooth::log::assert_that(gatt_queue, "Mock GATT queue not set!");

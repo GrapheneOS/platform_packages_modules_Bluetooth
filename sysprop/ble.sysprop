@@ -449,3 +449,14 @@ prop {
     access: ReadWrite
     prop_name: "bluetooth.ble.gap.appearance"
 }
+
+# Maximum SDU Length (RX MTU) for LE CoC sockets
+prop {
+    api_name: "coc_rx_mtu"
+    type: Integer
+    default_value: "65535"
+    scope: Internal
+    access: Readonly
+    prop_name: "bluetooth.l2cap.le.coc_rx_mtu.value"
+}
+

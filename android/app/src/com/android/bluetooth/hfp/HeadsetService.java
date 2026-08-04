@@ -2509,7 +2509,11 @@ public class HeadsetService extends ConnectableProfile {
             return false;
         }
         if (!mSystemInterface.isScoManagedByAudioEnabled()) {
-            return false;
+            /* When isScoManagedByAudioEnabled() is disabled, HeadsetService is not handling
+             * AudioManager add/remove events. However, we should return true here, because
+             * the change was successful.
+             */
+            return true;
         }
         synchronized (mStateMachines) {
             /* Don't expose already exposed active device */
@@ -2841,8 +2845,17 @@ public class HeadsetService extends ConnectableProfile {
                 Log.i(TAG, "Active device doesn't match current device, defer SCO start");
                 mPendingScoConnectionDevice = device;
             } else {
-                Log.i(TAG, "processAtBcc for device " + device);
-                mSystemInterface.requestBluetoothAudio(device);
+                Log.i(
+                        TAG,
+                        "processAtBcc for device "
+                                + device
+                                + ", virtualCallStarted="
+                                + mVirtualCallStarted
+                                + ", voiceRecognitionStarted="
+                                + mVoiceRecognitionStarted);
+                if (!mVirtualCallStarted && !mVoiceRecognitionStarted) {
+                    mSystemInterface.requestBluetoothAudio(device);
+                }
             }
         }
     }

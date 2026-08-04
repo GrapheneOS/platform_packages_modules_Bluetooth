@@ -120,6 +120,10 @@ constructor(
             override fun onReceive(context: Context, intent: Intent) {
                 when (intent.action) {
                     Intent.ACTION_USER_PRESENT -> {
+                        if (!hasLeAudioPaired()) {
+                            Log.d(TAG, "No LE Audio device paired, skipping scan.")
+                            return
+                        }
                         // Power optimization: Skip starting a scan if the repeat delay is still
                         // active, as we won't notify the user anyway.
                         if (android.os.SystemClock.elapsedRealtime() < notificationRepeatTime) {
@@ -442,6 +446,13 @@ constructor(
     }
 
     @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
+    private fun hasLeAudioPaired(): Boolean {
+        return context.bondedDevices.any { device ->
+            device.uuids?.contains(android.bluetooth.BluetoothUuid.LE_AUDIO) == true
+        }
+    }
+
+    @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
     private fun notifySourceUpdate(
         sourceDevice: BluetoothDevice?,
         metadata: BluetoothLeBroadcastMetadata,
@@ -508,11 +519,7 @@ constructor(
             }
             addNotifiedSessionSources(unblocklistedSources)
         } else {
-            val bondedDevices = context.bondedDevices
-            val hasLeAudioPaired = bondedDevices.any { device ->
-                device.uuids?.contains(android.bluetooth.BluetoothUuid.LE_AUDIO) == true
-            }
-            if (!hasLeAudioPaired) {
+            if (!hasLeAudioPaired()) {
                 Log.d(TAG, "No LE Audio device paired, suppressing notification.")
                 dismissNotification()
                 return

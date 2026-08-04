@@ -138,7 +138,7 @@ protected:
                            uint8_t /*maxExtAdvEvents*/,
                            ::BleAdvertiserInterface::AdvertiserStatusCallback /*timeout_cb*/) {
                       static uint8_t advertiser_id = 1;
-                      uint8_t tx_power = 32;
+                      int8_t tx_power = 32;
                       uint8_t status = 0;
                       this->adv_callbacks_->OnAdvertisingSetStarted(
                               BroadcastStateMachine::kLeAudioBroadcastRegId, advertiser_id++,
@@ -441,7 +441,7 @@ TEST_F(StateMachineTest, CreateInstanceFailed) {
                            uint8_t /*maxExtAdvEvents*/,
                            ::BleAdvertiserInterface::AdvertiserStatusCallback /*timeout_cb*/) {
             uint8_t advertiser_id = 1;
-            uint8_t tx_power = 0;
+            int8_t tx_power = 0;
             uint8_t status = 1;
             this->adv_callbacks_->OnAdvertisingSetStarted(
                     BroadcastStateMachine::kLeAudioBroadcastRegId, advertiser_id, tx_power, status);
@@ -637,7 +637,7 @@ TEST_F(StateMachineTest, TruncateLongProgramInfoTest) {
                             uint8_t /*maxExtAdvEvents*/,
                             ::BleAdvertiserInterface::AdvertiserStatusCallback /*timeout_cb*/) {
             uint8_t advertiser_id = 1;
-            uint8_t tx_power = 0;
+            int8_t tx_power = 0;
             uint8_t status = 0;
             advertise_data = std::move(adv_data);
             periodic_data = std::move(p_data);
@@ -709,7 +709,7 @@ TEST_F(StateMachineTest, TruncateLongProgramInfoTest_FlagOff) {
                             uint8_t /*maxExtAdvEvents*/,
                             ::BleAdvertiserInterface::AdvertiserStatusCallback /*timeout_cb*/) {
             uint8_t advertiser_id = 1;
-            uint8_t tx_power = 0;
+            int8_t tx_power = 0;
             uint8_t status = 0;
             advertise_data = std::move(adv_data);
             periodic_data = std::move(p_data);
@@ -768,7 +768,7 @@ TEST_F(StateMachineTest, TruncateLongProgramInfoUtf8Test) {
                             uint8_t /*maxExtAdvEvents*/,
                             ::BleAdvertiserInterface::AdvertiserStatusCallback /*timeout_cb*/) {
             uint8_t advertiser_id = 1;
-            uint8_t tx_power = 0;
+            int8_t tx_power = 0;
             uint8_t status = 0;
             advertise_data = std::move(adv_data);
             periodic_data = std::move(p_data);
@@ -841,7 +841,7 @@ TEST_F(StateMachineTest, RemoveProgramInfoIfTooShortTest) {
                             uint8_t /*maxExtAdvEvents*/,
                             ::BleAdvertiserInterface::AdvertiserStatusCallback /*timeout_cb*/) {
             uint8_t advertiser_id = 1;
-            uint8_t tx_power = 0;
+            int8_t tx_power = 0;
             uint8_t status = 0;
             advertise_data = std::move(adv_data);
             periodic_data = std::move(p_data);
@@ -898,7 +898,7 @@ TEST_F(StateMachineTest, TruncatePublicProgramInfoForcesBasicProgramInfoTruncati
                             uint8_t /*maxExtAdvEvents*/,
                             ::BleAdvertiserInterface::AdvertiserStatusCallback /*timeout_cb*/) {
             uint8_t advertiser_id = 1;
-            uint8_t tx_power = 0;
+            int8_t tx_power = 0;
             uint8_t status = 0;
             advertise_data = std::move(adv_data);
             periodic_data = std::move(p_data);
@@ -1518,7 +1518,7 @@ TEST_F(StateMachineTest, AnnouncementTest) {
                             uint8_t /*maxExtAdvEvents*/,
                             ::BleAdvertiserInterface::AdvertiserStatusCallback /*timeout_cb*/) {
             uint8_t advertiser_id = 1;
-            uint8_t tx_power = 0;
+            int8_t tx_power = 0;
             uint8_t status = 0;
 
             // Since we are not using these buffers in this callback it is safe to
@@ -1579,7 +1579,7 @@ TEST_F(StateMachineTest, AnnouncementTest_FlagOff) {
                             uint8_t /*maxExtAdvEvents*/,
                             ::BleAdvertiserInterface::AdvertiserStatusCallback /*timeout_cb*/) {
             uint8_t advertiser_id = 1;
-            uint8_t tx_power = 0;
+            int8_t tx_power = 0;
             uint8_t status = 0;
 
             a_data = std::move(advertise_data);

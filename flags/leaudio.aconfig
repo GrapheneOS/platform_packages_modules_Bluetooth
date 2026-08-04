@@ -561,3 +561,11 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "leaudio_broadcast_sink_offload"
+    namespace: "bluetooth"
+    description: "Enable LE Audio Broadcast Sink Hardware Offload"
+    bug: "537549619"
+}
+

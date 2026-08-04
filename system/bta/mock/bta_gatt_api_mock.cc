@@ -171,12 +171,6 @@ void BTA_GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
   gatt_interface->ConfigureMTU(conn_id, mtu);
 }
 
-void BTA_GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu, GATT_CONFIGURE_MTU_OP_CB callback,
-                            void* cb_data) {
-  log::assert_that(gatt_interface != nullptr, "Mock GATT interface not set!");
-  gatt_interface->ConfigureMTU(conn_id, mtu, callback, cb_data);
-}
-
 void BTA_GATTC_Refresh(AppId app_id, const RawAddress& remote_bda) {
   log::assert_that(gatt_interface != nullptr, "Mock GATT interface not set!");
   gatt_interface->Refresh(app_id, remote_bda);

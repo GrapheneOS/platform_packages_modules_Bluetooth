@@ -371,7 +371,7 @@ struct CsModule {
 
   static std::vector<uint8_t> GetMode0Data(CsRole role) {
     uint8_t packet_quality = 0;  // no error
-    uint8_t packet_rssi = 0;     // -127 to 20 dBm
+    int8_t packet_rssi = 0;      // -127 to 20 dBm
     uint8_t packet_antenna = 1;  // 0x01 to 0x04
     if (role == CsRole::INITIATOR) {
       uint16_t measured_freq_offset = 0;
@@ -401,7 +401,7 @@ struct CsModule {
 
   static std::vector<uint8_t> GetMode1Data(CsRole cs_role, CsRttType rtt_type) {
     uint8_t packet_quality = 0;  // no error
-    uint8_t packet_rssi = 0;     // -127 to +20 dBm
+    int8_t packet_rssi = 0;      // -127 to +20 dBm
     uint8_t packet_antenna = 1;  // 0x01 to 0x04
     CsPacketNadm nadm = CsPacketNadm::ATTACK_IS_EXTREMELY_UNLIKELY;
     uint16_t toa_tod_initiator = 10;  // x*0.5 nanos
@@ -1868,7 +1868,7 @@ TEST_F(DistanceMeasurementManagerTest, get_rssi_result_success) {
                   /*num_hci_command_packets=*/128, ErrorCode::SUCCESS, params.connection_handle));
 
   cs_requester_.sync_client_handler();
-  uint8_t rssi = 10;  // dBm
+  int8_t rssi = 10;  // dBm
   ON_CALL(*cs_requester_.mock_acl_manager_, HACK_GetLeAddress(_))
           .WillByDefault(Return(params.responder_addr));
   auto future = cs_requester_.fake_timer_advance(params.interval);

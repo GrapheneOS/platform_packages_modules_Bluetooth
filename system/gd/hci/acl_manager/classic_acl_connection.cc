@@ -118,7 +118,7 @@ public:
   void OnReadAutomaticFlushTimeoutComplete(uint16_t flush_timeout) override {
     SAVE_OR_CALL(OnReadAutomaticFlushTimeoutComplete, flush_timeout)
   }
-  void OnReadTransmitPowerLevelComplete(uint8_t transmit_power_level) override {
+  void OnReadTransmitPowerLevelComplete(int8_t transmit_power_level) override {
     SAVE_OR_CALL(OnReadTransmitPowerLevelComplete, transmit_power_level)
   }
   void OnReadLinkSupervisionTimeoutComplete(uint16_t link_supervision_timeout) override {
@@ -134,7 +134,7 @@ public:
                                    std::array<uint8_t, 10> afh_channel_map) override {
     SAVE_OR_CALL(OnReadAfhChannelMapComplete, afh_mode, afh_channel_map)
   }
-  void OnReadRssiComplete(uint8_t rssi) override { SAVE_OR_CALL(OnReadRssiComplete, rssi); }
+  void OnReadRssiComplete(int8_t rssi) override { SAVE_OR_CALL(OnReadRssiComplete, rssi); }
   void OnReadClockComplete(uint32_t clock, uint16_t accuracy) override {
     SAVE_OR_CALL(OnReadClockComplete, clock, accuracy)
   }
@@ -218,7 +218,7 @@ public:
       log::error("Received on_read_transmit_power_level_complete with error code {}", error_code);
       return;
     }
-    OnReadTransmitPowerLevelComplete(complete_view.GetTransmitPowerLevel());
+    OnReadTransmitPowerLevelComplete(static_cast<int8_t>(complete_view.GetTransmitPowerLevel()));
   }
 
   void on_read_link_supervision_timeout_complete(const CommandCompleteView& view) {
@@ -289,7 +289,7 @@ public:
       log::error("Received on_read_rssi_complete with error code {}", error_code);
       return;
     }
-    OnReadRssiComplete(complete_view.GetRssi());
+    OnReadRssiComplete(static_cast<int8_t>(complete_view.GetRssi()));
   }
 
   void on_read_remote_version_information_status(const CommandStatusView& view) {

@@ -266,3 +266,12 @@ flag {
     }
 }
 
+flag {
+    name: "hfp_codec_negotiation_collision_fix"
+    namespace: "bluetooth"
+    description: "Resend codec negotiation command when receiving AT+BCC during ongoing negotiation to resolve collision deadlock."
+    bug: "541011231"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
