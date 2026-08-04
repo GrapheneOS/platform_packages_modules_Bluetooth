@@ -1481,6 +1481,73 @@ TEST_F(DistanceMeasurementManagerTest, duplicated_requesting_session) {
   cs_requester_.test_hci_layer_->AssertNoQueuedCommand();
 }
 
+TEST_F(DistanceMeasurementManagerTest, config_complete_after_stop_does_not_pollute_responder) {
+  StartMeasurementParameters params;
+  cs_requester_.StartMeasurementTillReadRemoteCaps(params);
+
+  // LE_CS_CREATE_CONFIG sent
+  cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_CREATE_CONFIG);
+  cs_requester_.test_hci_layer_->IncomingEvent(LeCsCreateConfigStatusBuilder::Create(
+          /*status=*/ErrorCode::SUCCESS,
+          /*num_hci_command_packets=*/0xFF));
+
+  // Stop the session while LE_CS_CREATE_CONFIG is in flight
+  cs_requester_.dm_manager_->StopDistanceMeasurement(
+          params.responder_addr, params.connection_handle, DistanceMeasurementMethod::METHOD_CS);
+
+  // Late LeCsConfigComplete event arrives for config_id = 0
+  CsConfigCompleteEvent cs_config_complete_event;
+  cs_config_complete_event.main_mode_type = params.main_mode_type;
+  cs_config_complete_event.rtt_type = params.rtt_type;
+  cs_requester_.test_hci_layer_->IncomingLeMetaEvent(
+          cs_requester_.GetConfigCompleteEvent(params.connection_handle, cs_config_complete_event));
+  cs_requester_.sync_client_handler();
+
+  // Start a new measurement session
+  cs_requester_.StartMeasurement(params);
+  cs_requester_.sync_client_handler();
+
+  // Process remote capabilities exchange for the new session
+  cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_READ_REMOTE_SUPPORTED_CAPABILITIES);
+  CsReadCapabilitiesCompleteEvent read_cs_complete_event;
+  cs_requester_.test_hci_layer_->IncomingEvent(
+          LeCsReadRemoteSupportedCapabilitiesStatusBuilder::Create(
+                  /*status=*/ErrorCode::SUCCESS,
+                  /*num_hci_command_packets=*/0xFF));
+  cs_requester_.test_hci_layer_->IncomingLeMetaEvent(
+          cs_requester_.GetRemoteSupportedCapabilitiesCompleteEvent(params.connection_handle,
+                                                                    read_cs_complete_event));
+  cs_requester_.sync_client_handler();
+
+  cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_SET_DEFAULT_SETTINGS);
+  cs_requester_.test_hci_layer_->IncomingEvent(LeCsSetDefaultSettingsCompleteBuilder::Create(
+          /*num_hci_command_packets=*/static_cast<uint8_t>(0xEE), ErrorCode::SUCCESS,
+          params.connection_handle));
+  cs_requester_.sync_client_handler();
+
+  // Verify that LE_CS_CREATE_CONFIG is sent for config_id = 0, NOT config_id = 1
+  CommandView create_config_command =
+          cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_CREATE_CONFIG);
+  auto create_config_view = LeCsCreateConfigView::Create(
+          DistanceMeasurementCommandView::Create(create_config_command));
+  EXPECT_TRUE(create_config_view.IsValid());
+  EXPECT_EQ(create_config_view.GetConfigId(), 0);
+
+  cs_requester_.test_hci_layer_->IncomingEvent(LeCsCreateConfigStatusBuilder::Create(
+          /*status=*/ErrorCode::SUCCESS,
+          /*num_hci_command_packets=*/0xFF));
+  cs_requester_.test_hci_layer_->IncomingLeMetaEvent(
+          cs_requester_.GetConfigCompleteEvent(params.connection_handle, cs_config_complete_event));
+  cs_requester_.sync_client_handler();
+
+  cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_SECURITY_ENABLE);
+
+  // Cleanly stop the session to reset tracker state and cancel guard alarms
+  cs_requester_.dm_manager_->StopDistanceMeasurement(
+          params.responder_addr, params.connection_handle, DistanceMeasurementMethod::METHOD_CS);
+  cs_requester_.sync_client_handler();
+}
+
 TEST_F(DistanceMeasurementManagerTest, b2b_conflict_before_requester_stop) {
   StartMeasurementParameters params;
   cs_requester_.StartMeasurementTillSetProcedureParameters(params);

@@ -1427,6 +1427,33 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
       on_cs_config_removed(connection_handle, config_id);
       return;
     }
+
+    auto req_it = cs_requester_trackers_.find(connection_handle);
+    if (req_it != cs_requester_trackers_.end()) {
+      auto& tracker = req_it->second;
+      if ((tracker.requesting_config_id == config_id || tracker.used_config_id == config_id) &&
+          tracker.role == event_view.GetRole()) {
+        if (tracker.state == CsTrackerState::STOPPED) {
+          log::info(
+                  "Updating used_config_id to {} for stopped requester tracker on "
+                  "connection_handle "
+                  "{}",
+                  config_id, connection_handle);
+          tracker.used_config_id = config_id;
+          tracker.role = event_view.GetRole();
+          tracker.main_mode_type = event_view.GetMainModeType();
+          tracker.sub_mode_type = event_view.GetSubModeType();
+          tracker.rtt_type = event_view.GetRttType();
+          if (tracker.local_start && is_hal_v2()) {
+            ranging_hal_->UpdateChannelSoundingConfig(
+                    connection_handle, event_view, local_supported_sw_time_,
+                    tracker.remote_supported_sw_time_, tracker.conn_interval_);
+          }
+          return;
+        }
+      }
+    }
+
     check_and_handle_conflict(connection_handle, config_id,
                               CsTrackerState::WAIT_FOR_CONFIG_COMPLETE);
     auto valid_requester_states = static_cast<uint8_t>(CsTrackerState::WAIT_FOR_CONFIG_COMPLETE);
