@@ -83,6 +83,9 @@ void VolumeControllerDevice::Disconnect(AppId app_id) {
   group_id = bluetooth::groups::kGroupUnknown;
   requests_initiated = false;
   handles_pending.clear();
+  if (com_android_bluetooth_flags_vcp_handle_redundant_disconnects()) {
+    connecting_actively = false;
+  }
 }
 
 /*
