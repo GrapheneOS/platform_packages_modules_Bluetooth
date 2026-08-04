@@ -705,9 +705,10 @@ public:
       if (alarm_is_scheduled(multi_read_quirk_timer_)) {
         return;
       }
-      log::info("Fire quirk check for group {}", leAudioDevice->group_id_);
+      log::info("Fire quirk check for group {} for {} ms", leAudioDevice->group_id_,
+                kAudioMultiReadQuirkTimeoutMs);
       alarm_set_on_mloop(
-              multi_read_quirk_timer_, kAudioReconfigurationTimeoutMs,
+              multi_read_quirk_timer_, kAudioMultiReadQuirkTimeoutMs,
               [](void* data) {
                 int group_id = PTR_TO_INT(data);
                 if (instance) {
@@ -7617,6 +7618,7 @@ private:
   static constexpr char kAudioSuspentKeepIsoAliveTimeoutMsProp[] =
           "persist.bluetooth.leaudio.audio.suspend.timeoutms";
   static constexpr uint64_t kAudioReconfigurationTimeoutMs = 1500;
+  static constexpr uint64_t kAudioMultiReadQuirkTimeoutMs = 5000;
   alarm_t* close_vbc_timeout_;
   alarm_t* suspend_timeout_;
 
