@@ -46,10 +46,13 @@ import static org.mockito.Mockito.verify;
 
 import android.bluetooth.BluetoothDevice;
 import android.content.Intent;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
 
 import androidx.test.filters.MediumTest;
 
 import com.android.bluetooth.TestLooper;
+import com.android.bluetooth.flags.Flags;
 import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
@@ -67,6 +70,7 @@ import org.mockito.hamcrest.MockitoHamcrest;
 @MediumTest
 @RunWith(BluetoothTestRunner.class)
 public class VolumeControlStateMachineTest {
+    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
     @Mock private VolumeControlService mService;
@@ -97,6 +101,36 @@ public class VolumeControlStateMachineTest {
     @Test
     public void initialState_isDisconnected() {
         assertThat(mStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTED);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_VCP_HANDLE_REDUNDANT_DISCONNECTS)
+    public void disconnectedState_whenDisconnectedEventReceived_isIgnored() {
+        VolumeControlStackEvent connStCh =
+                new VolumeControlStackEvent(
+                        VolumeControlStackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
+        connStCh.device = mDevice;
+        connStCh.valueInt1 = STATE_DISCONNECTED;
+        sendAndDispatchMessage(MESSAGE_STACK_EVENT, connStCh);
+
+        assertThat(mStateMachine.getCurrentState())
+                .isInstanceOf(VolumeControlStateMachine.Disconnected.class);
+        verify(mService, never()).sendBroadcast(any(Intent.class), anyString());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_VCP_HANDLE_REDUNDANT_DISCONNECTS)
+    public void disconnectedState_whenDisconnectingEventReceived_isIgnored() {
+        VolumeControlStackEvent connStCh =
+                new VolumeControlStackEvent(
+                        VolumeControlStackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
+        connStCh.device = mDevice;
+        connStCh.valueInt1 = STATE_DISCONNECTING;
+        sendAndDispatchMessage(MESSAGE_STACK_EVENT, connStCh);
+
+        assertThat(mStateMachine.getCurrentState())
+                .isInstanceOf(VolumeControlStateMachine.Disconnected.class);
+        verify(mService, never()).sendBroadcast(any(Intent.class), anyString());
     }
 
     @Test

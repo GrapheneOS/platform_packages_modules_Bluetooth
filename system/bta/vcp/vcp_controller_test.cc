@@ -948,6 +948,48 @@ TEST_F(VolumeControlTest, test_disconnect_connected) {
   TestAppUnregister();
 }
 
+TEST_F(VolumeControlTest, test_active_disconnect_followed_by_gatt_disconnected) {
+  const RawAddress test_address = GetTestAddress(0);
+  TestAppRegister();
+  TestConnect(test_address);
+  GetConnectedEvent(test_address, 1);
+
+  // Active disconnect notifies upper layer immediately
+  EXPECT_CALL(callbacks, OnConnectionState(ConnectionState::DISCONNECTED, test_address)).Times(1);
+  TestDisconnect(test_address, 1);
+  Mock::VerifyAndClearExpectations(&callbacks);
+
+  // Subsequent GATT disconnect event should be ignored for already disconnected device
+  EXPECT_CALL(callbacks, OnConnectionState(ConnectionState::DISCONNECTED, test_address)).Times(0);
+  GetDisconnectedEvent(test_address, 1);
+  Mock::VerifyAndClearExpectations(&callbacks);
+
+  TestAppUnregister();
+}
+
+TEST_F(VolumeControlTest, test_active_disconnect_reconnect_then_stale_gatt_disconnected) {
+  const RawAddress test_address = GetTestAddress(0);
+  TestAppRegister();
+  TestConnect(test_address);
+  GetConnectedEvent(test_address, 1);
+
+  // Active disconnect
+  EXPECT_CALL(callbacks, OnConnectionState(ConnectionState::DISCONNECTED, test_address)).Times(1);
+  TestDisconnect(test_address, 1);
+  Mock::VerifyAndClearExpectations(&callbacks);
+
+  // Reconnect before old GATT disconnect arrives
+  TestConnect(test_address);
+  GetConnectedEvent(test_address, 2);
+
+  // Stale GATT disconnect for conn_id = 1 should be ignored and not tear down active conn_id = 2
+  EXPECT_CALL(callbacks, OnConnectionState(ConnectionState::DISCONNECTED, test_address)).Times(0);
+  GetDisconnectedEvent(test_address, 1);
+  Mock::VerifyAndClearExpectations(&callbacks);
+
+  TestAppUnregister();
+}
+
 TEST_F(VolumeControlTest, test_disconnected) {
   const RawAddress test_address = GetTestAddress(0);
   TestAppRegister();
