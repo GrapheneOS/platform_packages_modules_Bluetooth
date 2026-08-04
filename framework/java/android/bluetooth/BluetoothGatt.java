@@ -2116,7 +2116,6 @@ public final class BluetoothGatt implements BluetoothProfile {
      * @throws IllegalArgumentException if the service or characteristics are not valid.
      * @throws IllegalStateException if GATT client offload is not supported.
      */
-    @Hide
     @SystemApi
     @FlaggedApi(Flags.FLAG_GATT_OFFLOAD_API)
     @RequiresBluetoothConnectPermission

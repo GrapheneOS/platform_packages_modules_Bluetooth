@@ -130,7 +130,6 @@ public final class BluetoothHeadset implements BluetoothProfile {
      *       is active.
      * </ul>
      */
-    @Hide
     @SystemApi
     @RequiresLegacyBluetoothPermission
     @RequiresBluetoothConnectPermission
@@ -469,7 +468,6 @@ public final class BluetoothHeadset implements BluetoothProfile {
      * @param device Remote Bluetooth Device
      * @return false on immediate error, true otherwise
      */
-    @Hide
     @SystemApi
     @RequiresLegacyBluetoothAdminPermission
     @RequiresBluetoothConnectPermission
@@ -516,7 +514,6 @@ public final class BluetoothHeadset implements BluetoothProfile {
      * @param device Remote Bluetooth Device
      * @return false on immediate error, true otherwise
      */
-    @Hide
     @SystemApi
     @RequiresLegacyBluetoothAdminPermission
     @RequiresBluetoothConnectPermission
@@ -616,7 +613,6 @@ public final class BluetoothHeadset implements BluetoothProfile {
      * @param connectionPolicy is the connection policy to set to for this profile
      * @return true if connectionPolicy is set, false on error
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(
@@ -653,7 +649,6 @@ public final class BluetoothHeadset implements BluetoothProfile {
      * @param device Bluetooth device
      * @return connection policy of the device
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -832,7 +827,6 @@ public final class BluetoothHeadset implements BluetoothProfile {
      * @return the audio state of the device or an error code
      * @throws NullPointerException if the device is null
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(
@@ -889,7 +883,6 @@ public final class BluetoothHeadset implements BluetoothProfile {
      * @return {@link BluetoothStatusCodes#SUCCESS} upon successful setting, otherwise an error
      *     code.
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(
@@ -922,7 +915,6 @@ public final class BluetoothHeadset implements BluetoothProfile {
      *     BluetoothStatusCodes#NOT_ALLOWED} if audio routing is not allowed, or an error code if an
      *     error occurs. see {@link #setAudioRouteAllowed(boolean)}.
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(
@@ -1273,7 +1265,6 @@ public final class BluetoothHeadset implements BluetoothProfile {
      *
      * @return true if in-band ringing is enabled, false if in-band ringing is disabled
      */
-    @Hide
     @SystemApi
     @RequiresLegacyBluetoothPermission
     @RequiresBluetoothConnectPermission

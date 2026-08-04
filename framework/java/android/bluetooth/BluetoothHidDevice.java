@@ -753,7 +753,6 @@ public final class BluetoothHidDevice implements BluetoothProfile {
      * automatically. Because of this limitation, this API has never worked and will always return
      * {@code false}
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})

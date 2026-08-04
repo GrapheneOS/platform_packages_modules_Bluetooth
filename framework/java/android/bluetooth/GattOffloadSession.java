@@ -162,7 +162,6 @@ public final class GattOffloadSession implements AutoCloseable {
      *
      * @return The offloaded session ID
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public int getSessionId() {
@@ -174,7 +173,6 @@ public final class GattOffloadSession implements AutoCloseable {
      *
      * @return The {@link BluetoothGattService} instance for this session
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @NonNull BluetoothGattService getGattService() {
@@ -186,7 +184,6 @@ public final class GattOffloadSession implements AutoCloseable {
      *
      * @return A list of the {@link BluetoothGattCharacteristic}s in this session.
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @NonNull List<BluetoothGattCharacteristic> getGattCharacteristics() {
@@ -198,7 +195,6 @@ public final class GattOffloadSession implements AutoCloseable {
      *
      * @return The ID of the endpoint
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public long getEndpointId() {
@@ -210,7 +206,6 @@ public final class GattOffloadSession implements AutoCloseable {
      *
      * @return The ID of the hub
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public long getHubId() {

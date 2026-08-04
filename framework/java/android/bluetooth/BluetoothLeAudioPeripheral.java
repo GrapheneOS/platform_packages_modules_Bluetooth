@@ -58,7 +58,6 @@ import java.util.function.Consumer;
  * device, such as a headset or speaker. This profile is defined by the Bluetooth Special Interest
  * Group (SIG) in the LE Audio specifications.
  */
-@Hide
 @SystemApi
 @FlaggedApi(Flags.FLAG_LEAUDIO_PERIPHERAL_FEATURE)
 public final class BluetoothLeAudioPeripheral implements BluetoothProfile, AutoCloseable {
@@ -71,7 +70,6 @@ public final class BluetoothLeAudioPeripheral implements BluetoothProfile, AutoC
     private IBluetoothLeAudioPeripheral mService;
 
     /** This interface provide callbacks invoked when a service state changes */
-    @Hide
     @SystemApi
     @FlaggedApi(Flags.FLAG_LEAUDIO_PERIPHERAL_FEATURE)
     public interface Callback {
@@ -243,7 +241,6 @@ public final class BluetoothLeAudioPeripheral implements BluetoothProfile, AutoC
      * @param callback User implementation of the {@link Callback}.
      * @throws IllegalArgumentException when such callback is already registered.
      */
-    @Hide
     @SystemApi
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
     public void registerCallback(
@@ -264,7 +261,6 @@ public final class BluetoothLeAudioPeripheral implements BluetoothProfile, AutoC
      * @param callback User implementation of the {@link Callback}.
      * @throws IllegalArgumentException when no such callback is registered.
      */
-    @Hide
     @SystemApi
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
     public void unregisterCallback(@NonNull Callback callback) {
@@ -279,22 +275,22 @@ public final class BluetoothLeAudioPeripheral implements BluetoothProfile, AutoC
      * <p>This is reported via {@link Callback#onStreamTypesChanged} when a peer device has no
      * active stream.
      */
-    @Hide @SystemApi public static final int STREAM_TYPE_NONE = 0;
+    @SystemApi public static final int STREAM_TYPE_NONE = 0;
 
     /** A stream type for a phone call. */
-    @Hide @SystemApi public static final int STREAM_TYPE_CALL = 1 << 0;
+    @SystemApi public static final int STREAM_TYPE_CALL = 1 << 0;
 
     /** A stream type for media playback. */
-    @Hide @SystemApi public static final int STREAM_TYPE_MEDIA = 1 << 1;
+    @SystemApi public static final int STREAM_TYPE_MEDIA = 1 << 1;
 
     /** A stream type for game audio. */
-    @Hide @SystemApi public static final int STREAM_TYPE_GAME = 1 << 2;
+    @SystemApi public static final int STREAM_TYPE_GAME = 1 << 2;
 
     /** A stream type for audio recording. */
-    @Hide @SystemApi public static final int STREAM_TYPE_RECORDING = 1 << 3;
+    @SystemApi public static final int STREAM_TYPE_RECORDING = 1 << 3;
 
     /** A stream type for a voice assistant. */
-    @Hide @SystemApi public static final int STREAM_TYPE_VOICE_ASSISTANT = 1 << 4;
+    @SystemApi public static final int STREAM_TYPE_VOICE_ASSISTANT = 1 << 4;
 
     @Hide
     @IntDef(
@@ -318,7 +314,6 @@ public final class BluetoothLeAudioPeripheral implements BluetoothProfile, AutoC
      * @param streamTypes a bitmask of types to modify.
      * @param enabled true to enable these types, false to disable them.
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -342,7 +337,6 @@ public final class BluetoothLeAudioPeripheral implements BluetoothProfile, AutoC
      * @param device A remote device.
      * @return A bitmask of stream types enabled for the remote device to establish.
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})

@@ -17,7 +17,6 @@
 package android.bluetooth;
 
 import android.annotation.FlaggedApi;
-import android.annotation.Hide;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -299,7 +298,6 @@ public abstract class BluetoothGattCallback {
      *     GattOffloadSession#STATUS_SUCCESS}.
      * @param status The result of the offload operation.
      */
-    @Hide
     @SystemApi
     @FlaggedApi(Flags.FLAG_GATT_OFFLOAD_API)
     public void onCharacteristicsOffloaded(
@@ -319,7 +317,6 @@ public abstract class BluetoothGattCallback {
      *     BluetoothGatt#offloadCharacteristics}.
      * @param status An status code indicating why the offload session was terminated.
      */
-    @Hide
     @SystemApi
     @FlaggedApi(Flags.FLAG_GATT_OFFLOAD_API)
     public void onCharacteristicsUnoffloaded(

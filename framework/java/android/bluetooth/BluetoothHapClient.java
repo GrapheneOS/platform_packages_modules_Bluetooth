@@ -56,7 +56,6 @@ import java.util.function.Consumer;
  * <p>BluetoothHapClient is a proxy object for controlling the Bluetooth HAP Service client via IPC.
  * Use {@link BluetoothAdapter#getProfileProxy} to get the BluetoothHapClient proxy object.
  */
-@Hide
 @SystemApi
 public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable {
     private static final String TAG = BluetoothHapClient.class.getSimpleName();
@@ -64,7 +63,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
     private final CloseGuard mCloseGuard;
 
     /** This class provides callbacks mechanism for the BluetoothHapClient profile. */
-    @Hide
     @SystemApi
     public interface Callback {
         @Hide
@@ -87,7 +85,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
          * @param presetIndex the currently active preset index.
          * @param reason reason for the selected preset change
          */
-        @Hide
         @SystemApi
         void onPresetSelected(
                 @NonNull BluetoothDevice device,
@@ -114,7 +111,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
          * @param device remote device,
          * @param reason failure reason.
          */
-        @Hide
         @SystemApi
         void onPresetSelectionFailed(
                 @NonNull BluetoothDevice device, @PresetSelectionFailureReason int reason);
@@ -143,7 +139,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
          * @param hapGroupId valid HAP group ID,
          * @param reason failure reason.
          */
-        @Hide
         @SystemApi
         void onPresetSelectionForGroupFailed(
                 int hapGroupId, @GroupPresetSelectionFailureReason int reason);
@@ -168,7 +163,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
          * @param presetInfoList a list of all preset information on the target device
          * @param reason reason for the preset list change
          */
-        @Hide
         @SystemApi
         void onPresetInfoChanged(
                 @NonNull BluetoothDevice device,
@@ -196,7 +190,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
          * @param device remote device
          * @param reason Failure reason code.
          */
-        @Hide
         @SystemApi
         void onSetPresetNameFailed(
                 @NonNull BluetoothDevice device, @PresetNameChangeFailureReason int reason);
@@ -225,7 +218,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
          * @param hapGroupId valid HAP group ID,
          * @param reason Failure reason code.
          */
-        @Hide
         @SystemApi
         void onSetPresetNameForGroupFailed(
                 int hapGroupId, @GroupPresetNameChangeFailureReason int reason);
@@ -293,7 +285,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
      * #STATE_DISCONNECTED}, {@link #STATE_CONNECTING}, {@link #STATE_CONNECTED}, {@link
      * #STATE_DISCONNECTING}.
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -328,7 +319,7 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
      * preset request for a device which is not connected. This value shouldn't be used in the API
      * calls.
      */
-    @Hide @SystemApi
+    @SystemApi
     public static final int PRESET_INDEX_UNAVAILABLE = IBluetoothHapClient.PRESET_INDEX_UNAVAILABLE;
 
     /**
@@ -337,24 +328,24 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
      * right ear and one for the left ear of the user. Typically used by a user with bilateral
      * hearing loss.
      */
-    @Hide @SystemApi public static final int TYPE_BINAURAL = 0b00;
+    @SystemApi public static final int TYPE_BINAURAL = 0b00;
 
     /**
      * Hearing aid type value. Indicates this Bluetooth device is a single hearing aid for the left
      * or the right ear. Typically used by a user with unilateral hearing loss.
      */
-    @Hide @SystemApi
+    @SystemApi
     public static final int TYPE_MONAURAL = 1 << IBluetoothHapClient.FEATURE_BIT_NUM_TYPE_MONAURAL;
 
     /**
      * Hearing aid type value. Indicates this Bluetooth device is two hearing aids with a connection
      * to one another that expose a single Bluetooth radio interface.
      */
-    @Hide @SystemApi
+    @SystemApi
     public static final int TYPE_BANDED = 1 << IBluetoothHapClient.FEATURE_BIT_NUM_TYPE_BANDED;
 
     /** Hearing aid type value. This value is reserved for future use. */
-    @Hide @SystemApi public static final int TYPE_RFU = TYPE_BANDED + 1;
+    @SystemApi public static final int TYPE_RFU = TYPE_BANDED + 1;
 
     @Hide
     @Retention(RetentionPolicy.SOURCE)
@@ -493,7 +484,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
      * @throws NullPointerException if a null executor, or callback is given, or
      *     IllegalArgumentException if the same <var>callback</var> is already registered.
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -514,7 +504,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
      * @throws NullPointerException when callback is null or IllegalArgumentException when no
      *     callback is registered
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -532,7 +521,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
      * @param connectionPolicy is the connection policy to set to for this profile
      * @return {@code true} if connectionPolicy is set, {@code false} on error
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -557,7 +545,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
      * @return connection policy of the device or {@link #CONNECTION_POLICY_FORBIDDEN} if device is
      *     null
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -574,7 +561,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
     }
 
     /** {@inheritDoc} */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -590,7 +576,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
     }
 
     /** {@inheritDoc} */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -608,7 +593,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
     }
 
     /** {@inheritDoc} */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -639,7 +623,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
      *
      * @return valid group identifier or -1
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -662,7 +645,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
      * @param device is the device for which we want to set the active preset
      * @return active preset index
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -686,7 +668,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
      * @return currently active preset info if selected, null if preset info is not available for
      *     the remote device
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -713,7 +694,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
      * @param device is the device for which we want to set the active preset
      * @param presetIndex is an index of one of the available presets
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -749,7 +729,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
      * @param groupId is the device group identifier for which want to set the active preset
      * @param presetIndex is an index of one of the available presets
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -768,7 +747,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
      *
      * @param device is the device for which we want to set the active preset
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -792,7 +770,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
      *
      * @param groupId is the device group identifier for which want to set the active preset
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -811,7 +788,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
      *
      * @param device is the device for which we want to set the active preset
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -837,7 +813,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
      *
      * @param groupId is the device group identifier for which want to set the active preset
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -855,7 +830,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
      * @param presetIndex is an index of an available presets
      * @return preset info
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -879,7 +853,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
      * @param device is the device for which we want to get all presets info
      * @return a list of all known preset info
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -924,7 +897,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
      * @param device is the device for which we want to get the hearing aid type
      * @return hearing aid type
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -939,7 +911,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
      * @param device is the device for which we want to know if it supports synchronized presets
      * @return {@code true} if the device supports synchronized presets, {@code false} otherwise
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -954,7 +925,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
      * @param device is the device for which we want to know if it supports independent presets
      * @return {@code true} if the device supports independent presets, {@code false} otherwise
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -969,7 +939,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
      * @param device is the device for which we want to know if it supports dynamic presets
      * @return {@code true} if the device supports dynamic presets, {@code false} otherwise
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -983,7 +952,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
      * @param device is the device for which we want to know if it supports writable presets
      * @return {@code true} if the device supports writable presets, {@code false} otherwise
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -1005,7 +973,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
      * @param presetIndex is an index of one of the available presets
      * @param name is a new name for a preset, maximum length is 40 characters
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -1035,7 +1002,6 @@ public final class BluetoothHapClient implements BluetoothProfile, AutoCloseable
      * @param presetIndex is an index of one of the available presets
      * @param name is a new name for a preset, maximum length is 40 characters
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})

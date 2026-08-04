@@ -77,7 +77,6 @@ public final class BluetoothLeAudio implements BluetoothProfile, AutoCloseable {
      * This class provides a callback that is invoked when audio codec config changes on the remote
      * device.
      */
-    @Hide
     @SystemApi
     public interface Callback {
         @Hide
@@ -105,7 +104,6 @@ public final class BluetoothLeAudio implements BluetoothProfile, AutoCloseable {
          * @param groupId the group id
          * @param status latest codec status for this group
          */
-        @Hide
         @SystemApi
         void onCodecConfigChanged(int groupId, @NonNull BluetoothLeAudioCodecStatus status);
 
@@ -116,7 +114,6 @@ public final class BluetoothLeAudio implements BluetoothProfile, AutoCloseable {
          * @param device the device which is added to the group
          * @param groupId the group id
          */
-        @Hide
         @SystemApi
         void onGroupNodeAdded(@NonNull BluetoothDevice device, int groupId);
 
@@ -127,7 +124,6 @@ public final class BluetoothLeAudio implements BluetoothProfile, AutoCloseable {
          * @param device the device which is removed from the group
          * @param groupId the group id
          */
-        @Hide
         @SystemApi
         void onGroupNodeRemoved(@NonNull BluetoothDevice device, int groupId);
 
@@ -137,7 +133,6 @@ public final class BluetoothLeAudio implements BluetoothProfile, AutoCloseable {
          * @param groupId the group id
          * @param groupStatus active or inactive state.
          */
-        @Hide
         @SystemApi
         void onGroupStatusChanged(int groupId, @GroupStatus int groupStatus);
 
@@ -147,7 +142,6 @@ public final class BluetoothLeAudio implements BluetoothProfile, AutoCloseable {
          * @param groupId the group id
          * @param groupStreamStatus streaming or idle state.
          */
-        @Hide
         @SystemApi
         default void onGroupStreamStatusChanged(
                 int groupId, @GroupStreamStatus int groupStreamStatus) {
@@ -165,7 +159,6 @@ public final class BluetoothLeAudio implements BluetoothProfile, AutoCloseable {
          *
          * @param groupId The ID of the new broadcast to unicast fallback group.
          */
-        @Hide
         @SystemApi
         default void onBroadcastToUnicastFallbackGroupChanged(int groupId) {
             if (DBG) {
@@ -251,7 +244,6 @@ public final class BluetoothLeAudio implements BluetoothProfile, AutoCloseable {
      *       is active.
      * </ul>
      */
-    @Hide
     @SystemApi
     @RequiresLegacyBluetoothPermission
     @RequiresBluetoothConnectPermission
@@ -346,99 +338,99 @@ public final class BluetoothLeAudio implements BluetoothProfile, AutoCloseable {
      * @deprecated As per Bluetooth Assigned Numbers, previously location invalid is now replaced
      *     with a meaning MONO.
      */
-    @Hide @Deprecated @SystemApi public static final int AUDIO_LOCATION_INVALID = 0;
+    @Deprecated @SystemApi public static final int AUDIO_LOCATION_INVALID = 0;
 
     /** This represents an Mono audio location. */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_MONO = 0;
+    @SystemApi public static final int AUDIO_LOCATION_MONO = 0;
 
     /**
      * This represents an Unknown audio location which will be returned only when Bluetooth is OFF.
      */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_UNKNOWN = 0x01 << 31;
+    @SystemApi public static final int AUDIO_LOCATION_UNKNOWN = 0x01 << 31;
 
     /** This represents an audio location front left. */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_FRONT_LEFT = 0x01 << 0;
+    @SystemApi public static final int AUDIO_LOCATION_FRONT_LEFT = 0x01 << 0;
 
     /** This represents an audio location front right. */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_FRONT_RIGHT = 0x01 << 1;
+    @SystemApi public static final int AUDIO_LOCATION_FRONT_RIGHT = 0x01 << 1;
 
     /** This represents an audio location front center. */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_FRONT_CENTER = 0x01 << 2;
+    @SystemApi public static final int AUDIO_LOCATION_FRONT_CENTER = 0x01 << 2;
 
     /** This represents an audio location low frequency effects 1. */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_LOW_FREQ_EFFECTS_ONE = 0x01 << 3;
+    @SystemApi public static final int AUDIO_LOCATION_LOW_FREQ_EFFECTS_ONE = 0x01 << 3;
 
     /** This represents an audio location back left. */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_BACK_LEFT = 0x01 << 4;
+    @SystemApi public static final int AUDIO_LOCATION_BACK_LEFT = 0x01 << 4;
 
     /** This represents an audio location back right. */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_BACK_RIGHT = 0x01 << 5;
+    @SystemApi public static final int AUDIO_LOCATION_BACK_RIGHT = 0x01 << 5;
 
     /** This represents an audio location front left of center. */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_FRONT_LEFT_OF_CENTER = 0x01 << 6;
+    @SystemApi public static final int AUDIO_LOCATION_FRONT_LEFT_OF_CENTER = 0x01 << 6;
 
     /** This represents an audio location front right of center. */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_FRONT_RIGHT_OF_CENTER = 0x01 << 7;
+    @SystemApi public static final int AUDIO_LOCATION_FRONT_RIGHT_OF_CENTER = 0x01 << 7;
 
     /** This represents an audio location back center. */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_BACK_CENTER = 0x01 << 8;
+    @SystemApi public static final int AUDIO_LOCATION_BACK_CENTER = 0x01 << 8;
 
     /** This represents an audio location low frequency effects 2. */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_LOW_FREQ_EFFECTS_TWO = 0x01 << 9;
+    @SystemApi public static final int AUDIO_LOCATION_LOW_FREQ_EFFECTS_TWO = 0x01 << 9;
 
     /** This represents an audio location side left. */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_SIDE_LEFT = 0x01 << 10;
+    @SystemApi public static final int AUDIO_LOCATION_SIDE_LEFT = 0x01 << 10;
 
     /** This represents an audio location side right. */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_SIDE_RIGHT = 0x01 << 11;
+    @SystemApi public static final int AUDIO_LOCATION_SIDE_RIGHT = 0x01 << 11;
 
     /** This represents an audio location top front left. */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_TOP_FRONT_LEFT = 0x01 << 12;
+    @SystemApi public static final int AUDIO_LOCATION_TOP_FRONT_LEFT = 0x01 << 12;
 
     /** This represents an audio location top front right. */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_TOP_FRONT_RIGHT = 0x01 << 13;
+    @SystemApi public static final int AUDIO_LOCATION_TOP_FRONT_RIGHT = 0x01 << 13;
 
     /** This represents an audio location top front center. */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_TOP_FRONT_CENTER = 0x01 << 14;
+    @SystemApi public static final int AUDIO_LOCATION_TOP_FRONT_CENTER = 0x01 << 14;
 
     /** This represents an audio location top center. */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_TOP_CENTER = 0x01 << 15;
+    @SystemApi public static final int AUDIO_LOCATION_TOP_CENTER = 0x01 << 15;
 
     /** This represents an audio location top back left. */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_TOP_BACK_LEFT = 0x01 << 16;
+    @SystemApi public static final int AUDIO_LOCATION_TOP_BACK_LEFT = 0x01 << 16;
 
     /** This represents an audio location top back right. */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_TOP_BACK_RIGHT = 0x01 << 17;
+    @SystemApi public static final int AUDIO_LOCATION_TOP_BACK_RIGHT = 0x01 << 17;
 
     /** This represents an audio location top side left. */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_TOP_SIDE_LEFT = 0x01 << 18;
+    @SystemApi public static final int AUDIO_LOCATION_TOP_SIDE_LEFT = 0x01 << 18;
 
     /** This represents an audio location top side right. */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_TOP_SIDE_RIGHT = 0x01 << 19;
+    @SystemApi public static final int AUDIO_LOCATION_TOP_SIDE_RIGHT = 0x01 << 19;
 
     /** This represents an audio location top back center. */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_TOP_BACK_CENTER = 0x01 << 20;
+    @SystemApi public static final int AUDIO_LOCATION_TOP_BACK_CENTER = 0x01 << 20;
 
     /** This represents an audio location bottom front center. */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_BOTTOM_FRONT_CENTER = 0x01 << 21;
+    @SystemApi public static final int AUDIO_LOCATION_BOTTOM_FRONT_CENTER = 0x01 << 21;
 
     /** This represents an audio location bottom front left. */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_BOTTOM_FRONT_LEFT = 0x01 << 22;
+    @SystemApi public static final int AUDIO_LOCATION_BOTTOM_FRONT_LEFT = 0x01 << 22;
 
     /** This represents an audio location bottom front right. */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_BOTTOM_FRONT_RIGHT = 0x01 << 23;
+    @SystemApi public static final int AUDIO_LOCATION_BOTTOM_FRONT_RIGHT = 0x01 << 23;
 
     /** This represents an audio location front left wide. */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_FRONT_LEFT_WIDE = 0x01 << 24;
+    @SystemApi public static final int AUDIO_LOCATION_FRONT_LEFT_WIDE = 0x01 << 24;
 
     /** This represents an audio location front right wide. */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_FRONT_RIGHT_WIDE = 0x01 << 25;
+    @SystemApi public static final int AUDIO_LOCATION_FRONT_RIGHT_WIDE = 0x01 << 25;
 
     /** This represents an audio location left surround. */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_LEFT_SURROUND = 0x01 << 26;
+    @SystemApi public static final int AUDIO_LOCATION_LEFT_SURROUND = 0x01 << 26;
 
     /** This represents an audio location right surround. */
-    @Hide @SystemApi public static final int AUDIO_LOCATION_RIGHT_SURROUND = 0x01 << 27;
+    @SystemApi public static final int AUDIO_LOCATION_RIGHT_SURROUND = 0x01 << 27;
 
     @Hide
     @SuppressLint("UniqueConstants")
@@ -482,7 +474,7 @@ public final class BluetoothLeAudio implements BluetoothProfile, AutoCloseable {
     public @interface AudioLocation {}
 
     /** Contains group id. */
-    @Hide @SystemApi
+    @SystemApi
     public static final String EXTRA_LE_AUDIO_GROUP_ID =
             "android.bluetooth.extra.LE_AUDIO_GROUP_ID";
 
@@ -517,11 +509,11 @@ public final class BluetoothLeAudio implements BluetoothProfile, AutoCloseable {
     @Hide public static final int GROUP_STATUS_INACTIVE = IBluetoothLeAudio.GROUP_STATUS_INACTIVE;
 
     /** Indicating that group stream is in IDLE (not streaming) */
-    @Hide @SystemApi
+    @SystemApi
     public static final int GROUP_STREAM_STATUS_IDLE = IBluetoothLeAudio.GROUP_STREAM_STATUS_IDLE;
 
     /** Indicating that group is STREAMING */
-    @Hide @SystemApi
+    @SystemApi
     public static final int GROUP_STREAM_STATUS_STREAMING =
             IBluetoothLeAudio.GROUP_STREAM_STATUS_STREAMING;
 
@@ -784,7 +776,6 @@ public final class BluetoothLeAudio implements BluetoothProfile, AutoCloseable {
      * @throws NullPointerException if a null executor or callback is given
      * @throws IllegalArgumentException the callback is already registered
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -806,7 +797,6 @@ public final class BluetoothLeAudio implements BluetoothProfile, AutoCloseable {
      * @throws NullPointerException when callback is null
      * @throws IllegalArgumentException when no callback is registered
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -908,7 +898,6 @@ public final class BluetoothLeAudio implements BluetoothProfile, AutoCloseable {
      *
      * @param volume volume to set
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -987,7 +976,6 @@ public final class BluetoothLeAudio implements BluetoothProfile, AutoCloseable {
      * @param device the bluetooth device
      * @return The bit field of audio location for the device.
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -1019,7 +1007,6 @@ public final class BluetoothLeAudio implements BluetoothProfile, AutoCloseable {
      * @param groupId LE Audio group id
      * @return {@code true} if inband ringtone is enabled, {@code false} otherwise
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -1054,7 +1041,6 @@ public final class BluetoothLeAudio implements BluetoothProfile, AutoCloseable {
      * @param connectionPolicy is the connection policy to set to for this profile
      * @return true if connectionPolicy is set, false on error
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -1086,7 +1072,6 @@ public final class BluetoothLeAudio implements BluetoothProfile, AutoCloseable {
      * @param device Bluetooth device
      * @return connection policy of the device
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -1123,7 +1108,6 @@ public final class BluetoothLeAudio implements BluetoothProfile, AutoCloseable {
      * @param groupId The group id
      * @return the current codec status
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -1156,7 +1140,6 @@ public final class BluetoothLeAudio implements BluetoothProfile, AutoCloseable {
      * @throws IllegalStateException if LE Audio Service is null
      * @throws NullPointerException if any of the configs is null
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -1200,7 +1183,6 @@ public final class BluetoothLeAudio implements BluetoothProfile, AutoCloseable {
      *     {@link #GROUP_ID_INVALID} when there should be no such fallback group.
      * @see BluetoothLeAudio#getGroupId()
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -1233,7 +1215,6 @@ public final class BluetoothLeAudio implements BluetoothProfile, AutoCloseable {
      * @return groupId the ID of the fallback group, {@link #GROUP_ID_INVALID} when adapter is
      *     disabled
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})

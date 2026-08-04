@@ -1162,7 +1162,6 @@ public final class BluetoothSocket implements Closeable {
      * @throws BluetoothSocketException If the socket is not connected or an error occurs while
      *     retrieving the socket ID.
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public long getSocketId() throws IOException {

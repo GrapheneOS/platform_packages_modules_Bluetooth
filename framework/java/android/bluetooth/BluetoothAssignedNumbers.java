@@ -16,7 +16,6 @@
 
 package android.bluetooth;
 
-import android.annotation.Hide;
 import android.annotation.SystemApi;
 
 /**
@@ -1175,7 +1174,6 @@ public class BluetoothAssignedNumbers {
      * Transport Discovery Service Organization IDs.
      * (https://www.bluetooth.com/specifications/assigned-numbers/)
      */
-    @Hide
     @SystemApi
     public static class OrganizationId {
         /*

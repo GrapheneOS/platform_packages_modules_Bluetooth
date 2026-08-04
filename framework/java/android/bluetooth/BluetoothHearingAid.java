@@ -74,7 +74,6 @@ public final class BluetoothHearingAid implements BluetoothProfile {
      * href=https://source.android.com/docs/core/connect/bluetooth/asha#advertisements-for-asha-gatt-service>
      * documentation can be found here</a>
      */
-    @Hide
     @SystemApi
     public static final class AdvertisementServiceData implements Parcelable {
         private static final String TAG = AdvertisementServiceData.class.getSimpleName();
@@ -96,7 +95,6 @@ public final class BluetoothHearingAid implements BluetoothProfile {
         }
 
         /** Get the mode of the device based on its advertisement data. */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @DeviceMode int getDeviceMode() {
@@ -110,7 +108,6 @@ public final class BluetoothHearingAid implements BluetoothProfile {
         }
 
         /** Get the side of the device based on its advertisement data. */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @DeviceSide int getDeviceSide() {
@@ -124,7 +121,6 @@ public final class BluetoothHearingAid implements BluetoothProfile {
          *
          * @return {@code true} when CSIP is supported, {@code false} otherwise
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public boolean isCsipSupported() {
@@ -133,7 +129,6 @@ public final class BluetoothHearingAid implements BluetoothProfile {
         }
 
         /** Get the truncated HiSyncId of the device based on its advertisement data. */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public int getTruncatedHiSyncId() {
@@ -149,7 +144,6 @@ public final class BluetoothHearingAid implements BluetoothProfile {
          * @param data another device's {@link AdvertisementServiceData}
          * @return {@code true} if the devices are a likely pair, {@code false} otherwise
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public boolean isInPairWith(@Nullable AdvertisementServiceData data) {
@@ -227,7 +221,6 @@ public final class BluetoothHearingAid implements BluetoothProfile {
      *       is active.
      * </ul>
      */
-    @Hide
     @SystemApi
     @RequiresLegacyBluetoothPermission
     @RequiresBluetoothConnectPermission
@@ -245,13 +238,13 @@ public final class BluetoothHearingAid implements BluetoothProfile {
     public @interface DeviceSide {}
 
     /** Indicates the device side could not be read. */
-    @Hide @SystemApi public static final int SIDE_UNKNOWN = -1;
+    @SystemApi public static final int SIDE_UNKNOWN = -1;
 
     /** This device represents Left Hearing Aid. */
-    @Hide @SystemApi public static final int SIDE_LEFT = IBluetoothHearingAid.SIDE_LEFT;
+    @SystemApi public static final int SIDE_LEFT = IBluetoothHearingAid.SIDE_LEFT;
 
     /** This device represents Right Hearing Aid. */
-    @Hide @SystemApi public static final int SIDE_RIGHT = IBluetoothHearingAid.SIDE_RIGHT;
+    @SystemApi public static final int SIDE_RIGHT = IBluetoothHearingAid.SIDE_RIGHT;
 
     @Hide
     @IntDef(
@@ -261,16 +254,16 @@ public final class BluetoothHearingAid implements BluetoothProfile {
     public @interface DeviceMode {}
 
     /** Indicates the device mode could not be read. */
-    @Hide @SystemApi public static final int MODE_UNKNOWN = -1;
+    @SystemApi public static final int MODE_UNKNOWN = -1;
 
     /** This device is Monaural. */
-    @Hide @SystemApi public static final int MODE_MONAURAL = IBluetoothHearingAid.MODE_MONAURAL;
+    @SystemApi public static final int MODE_MONAURAL = IBluetoothHearingAid.MODE_MONAURAL;
 
     /** This device is Binaural (should receive only left or right audio). */
-    @Hide @SystemApi public static final int MODE_BINAURAL = IBluetoothHearingAid.MODE_BINAURAL;
+    @SystemApi public static final int MODE_BINAURAL = IBluetoothHearingAid.MODE_BINAURAL;
 
     /** Indicates the HiSyncID could not be read and is unavailable. */
-    @Hide @SystemApi public static final long HI_SYNC_ID_INVALID = 0;
+    @SystemApi public static final long HI_SYNC_ID_INVALID = 0;
 
     private final BluetoothAdapter mAdapter;
     private final AttributionSource mAttributionSource;
@@ -518,7 +511,6 @@ public final class BluetoothHearingAid implements BluetoothProfile {
      * @param connectionPolicy is the connection policy to set to for this profile
      * @return true if connectionPolicy is set, false on error
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -551,7 +543,6 @@ public final class BluetoothHearingAid implements BluetoothProfile {
      * @param device Bluetooth device
      * @return connection policy of the device
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -577,7 +568,6 @@ public final class BluetoothHearingAid implements BluetoothProfile {
      *
      * @param volume Absolute volume to be set on remote
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -605,7 +595,6 @@ public final class BluetoothHearingAid implements BluetoothProfile {
      * @param device Bluetooth device
      * @return the HiSyncId of the device
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -633,7 +622,6 @@ public final class BluetoothHearingAid implements BluetoothProfile {
      * @return the {@code SIDE_LEFT}, {@code SIDE_RIGHT} of the device, or {@code SIDE_UNKNOWN} if
      *     one is not available.
      */
-    @Hide
     @SystemApi
     @RequiresLegacyBluetoothPermission
     @RequiresBluetoothConnectPermission
@@ -662,7 +650,6 @@ public final class BluetoothHearingAid implements BluetoothProfile {
      * @return the {@code MODE_MONAURAL}, {@code MODE_BINAURAL} of the device, or {@code
      *     MODE_UNKNOWN} if one is not available.
      */
-    @Hide
     @SystemApi
     @RequiresLegacyBluetoothPermission
     @RequiresBluetoothConnectPermission
@@ -691,7 +678,6 @@ public final class BluetoothHearingAid implements BluetoothProfile {
      * @param device discovered Bluetooth device
      * @return {@link AdvertisementServiceData}
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothScanPermission
     @RequiresPermission(allOf = {BLUETOOTH_SCAN, BLUETOOTH_PRIVILEGED})

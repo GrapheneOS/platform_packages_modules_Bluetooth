@@ -53,7 +53,6 @@ import java.util.Objects;
  * BluetoothStatusCodes#FEATURE_SUPPORTED} response from the API should the APIs related to this
  * feature be used.
  */
-@Hide
 @SystemApi
 public final class BluetoothSinkAudioPolicy implements Parcelable {
 
@@ -74,7 +73,7 @@ public final class BluetoothSinkAudioPolicy implements Parcelable {
      * <p>If a policy is set with this value, it means that the policy is not configured with a
      * value yet and should not be used to make any decision.
      */
-    @Hide @SystemApi public static final int POLICY_UNCONFIGURED = 0;
+    @SystemApi public static final int POLICY_UNCONFIGURED = 0;
 
     /**
      * Audio is preferred by HF device for the policy.
@@ -83,7 +82,7 @@ public final class BluetoothSinkAudioPolicy implements Parcelable {
      * policy use case. For example, if the Call Establish audio policy is set with this value, then
      * the HF will prefer the audio during making or picking up a call.
      */
-    @Hide @SystemApi public static final int POLICY_ALLOWED = 1;
+    @SystemApi public static final int POLICY_ALLOWED = 1;
 
     /**
      * Audio is not preferred by HF device for the policy.
@@ -92,7 +91,7 @@ public final class BluetoothSinkAudioPolicy implements Parcelable {
      * policy use case. For example, if the Call Establish audio policy is set with this value, then
      * the HF will not prefer the audio during making or picking up a call.
      */
-    @Hide @SystemApi public static final int POLICY_NOT_ALLOWED = 2;
+    @SystemApi public static final int POLICY_NOT_ALLOWED = 2;
 
     /** The feature ID used in the HFP AT command. */
     @Hide public static final String HFP_SET_SINK_AUDIO_POLICY_ID = "SINKAUDIOPOLICY";
@@ -117,7 +116,6 @@ public final class BluetoothSinkAudioPolicy implements Parcelable {
      *
      * @return the call pick up audio policy value
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @AudioPolicyValues int getCallEstablishPolicy() {
@@ -135,7 +133,6 @@ public final class BluetoothSinkAudioPolicy implements Parcelable {
      *
      * @return the during connection audio policy value
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @AudioPolicyValues int getActiveDevicePolicyAfterConnection() {
@@ -151,7 +148,6 @@ public final class BluetoothSinkAudioPolicy implements Parcelable {
      *
      * @return the in band ringtone audio policy value
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @AudioPolicyValues int getInBandRingtonePolicy() {
@@ -246,7 +242,6 @@ public final class BluetoothSinkAudioPolicy implements Parcelable {
          *
          * @return reference to the current object
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setCallEstablishPolicy(@AudioPolicyValues int callEstablishPolicy) {
@@ -270,7 +265,6 @@ public final class BluetoothSinkAudioPolicy implements Parcelable {
          *
          * @return reference to the current object
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setActiveDevicePolicyAfterConnection(
@@ -293,7 +287,6 @@ public final class BluetoothSinkAudioPolicy implements Parcelable {
          *
          * @return reference to the current object
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setInBandRingtonePolicy(
@@ -307,7 +300,6 @@ public final class BluetoothSinkAudioPolicy implements Parcelable {
          *
          * @return new BluetoothSinkAudioPolicy object
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull BluetoothSinkAudioPolicy build() {

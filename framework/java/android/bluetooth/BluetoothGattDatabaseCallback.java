@@ -17,14 +17,12 @@
 package android.bluetooth;
 
 import android.annotation.FlaggedApi;
-import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.SystemApi;
 
 import com.android.bluetooth.flags.Flags;
 
 /** Callback interface for {@link BluetoothAdapter#preloadGattDatabase}. */
-@Hide
 @SystemApi
 @FlaggedApi(Flags.FLAG_PRELOAD_GATT_DATABASE)
 public interface BluetoothGattDatabaseCallback {
@@ -34,7 +32,6 @@ public interface BluetoothGattDatabaseCallback {
      * @param hash The 16-byte hash of the preloaded GATT database, as defined in the Bluetooth Core
      *     Specification.
      */
-    @Hide
     @SystemApi
     void onGattDatabasePreloaded(@NonNull byte[] hash);
 
@@ -43,7 +40,6 @@ public interface BluetoothGattDatabaseCallback {
      *
      * @param status The GATT error status code, such as {@link BluetoothGatt#GATT_FAILURE}.
      */
-    @Hide
     @SystemApi
     void onError(@BluetoothGatt.GattStatus int status);
 }

@@ -39,7 +39,6 @@ import java.util.Objects;
  * the sink's current PA and BIG sync states, as well as BIS sync states to show which BIS are
  * currently active.
  */
-@Hide
 @SystemApi
 @FlaggedApi(Flags.FLAG_LEAUDIO_BROADCAST_SINK_FEATURE)
 public final class BluetoothLeBroadcastSinkSyncStatus {

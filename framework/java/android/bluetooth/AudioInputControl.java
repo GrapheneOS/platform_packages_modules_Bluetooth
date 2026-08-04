@@ -54,7 +54,6 @@ import java.util.stream.IntStream;
  *
  * @see BluetoothVolumeControl#getAudioInputControlServices
  */
-@Hide
 @SystemApi
 public class AudioInputControl {
     private static final String TAG = AudioInputControl.class.getSimpleName();

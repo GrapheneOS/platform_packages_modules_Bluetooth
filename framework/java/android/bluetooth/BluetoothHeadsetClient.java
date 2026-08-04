@@ -60,7 +60,6 @@ import java.util.List;
  * <p>BluetoothHeadsetClient is a proxy object for controlling the Bluetooth HFP Client Service via
  * IPC. Use {@link BluetoothAdapter#getProfileProxy} to get the BluetoothHeadsetClient proxy object.
  */
-@Hide
 @SystemApi
 public final class BluetoothHeadsetClient implements BluetoothProfile, AutoCloseable {
     private static final String TAG = BluetoothHeadsetClient.class.getSimpleName();
@@ -555,7 +554,6 @@ public final class BluetoothHeadsetClient implements BluetoothProfile, AutoClose
     }
 
     /** {@inheritDoc} */
-    @Hide
     @SystemApi
     @Override
     @RequiresBluetoothConnectPermission
@@ -578,7 +576,6 @@ public final class BluetoothHeadsetClient implements BluetoothProfile, AutoClose
     }
 
     /** {@inheritDoc} */
-    @Hide
     @SystemApi
     @Override
     @RequiresBluetoothConnectPermission
@@ -603,7 +600,6 @@ public final class BluetoothHeadsetClient implements BluetoothProfile, AutoClose
     }
 
     /** {@inheritDoc} */
-    @Hide
     @SystemApi
     @Override
     @RequiresBluetoothConnectPermission
@@ -634,7 +630,6 @@ public final class BluetoothHeadsetClient implements BluetoothProfile, AutoClose
      * @param connectionPolicy is the connection policy to set to for this profile
      * @return true if connectionPolicy is set, false on error
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -666,7 +661,6 @@ public final class BluetoothHeadsetClient implements BluetoothProfile, AutoClose
      * @param device Bluetooth device
      * @return connection policy of the device
      */
-    @Hide
     @SystemApi
     @RequiresLegacyBluetoothPermission
     @RequiresBluetoothConnectPermission
@@ -1223,7 +1217,6 @@ public final class BluetoothHeadsetClient implements BluetoothProfile, AutoClose
     }
 
     /** A class that contains the network service info provided by the HFP Client profile */
-    @Hide
     @SystemApi
     public static final class NetworkServiceState implements Parcelable {
         /** The device associated with this service state */
@@ -1270,7 +1263,6 @@ public final class BluetoothHeadsetClient implements BluetoothProfile, AutoClose
          *
          * @return a BluetoothDevice associated with this state
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull BluetoothDevice getDevice() {
@@ -1282,7 +1274,6 @@ public final class BluetoothHeadsetClient implements BluetoothProfile, AutoClose
          *
          * @return True if there is service available, False otherwise
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public boolean isServiceAvailable() {
@@ -1295,7 +1286,6 @@ public final class BluetoothHeadsetClient implements BluetoothProfile, AutoClose
          * @return A string representing the name of the operator the remote device is on, or null
          *     if unknown.
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @Nullable String getNetworkOperatorName() {
@@ -1316,7 +1306,6 @@ public final class BluetoothHeadsetClient implements BluetoothProfile, AutoClose
          *
          * @return the HFP Client defined signal strength, range [0, 5]
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @IntRange(from = 0, to = 5) int getSignalStrength() {
@@ -1328,7 +1317,6 @@ public final class BluetoothHeadsetClient implements BluetoothProfile, AutoClose
          *
          * <p>* @return True if we are network roaming, False otherwise
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public boolean isRoaming() {
@@ -1404,7 +1392,6 @@ public final class BluetoothHeadsetClient implements BluetoothProfile, AutoClose
      * @return A {@link NetworkServiceState} representing the network service state of the device,
      *     or {@code null} if the device is not connected
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})

@@ -55,7 +55,6 @@ import java.util.concurrent.Executor;
  * fails, the failure is reported through {@link
  * DistanceMeasurementSession.Callback#onStartFail(int)} with the failure reason.
  */
-@Hide
 @SystemApi
 public final class DistanceMeasurementSession {
     private static final String TAG = DistanceMeasurementSession.class.getSimpleName();
@@ -98,7 +97,6 @@ public final class DistanceMeasurementSession {
      *
      * @return whether successfully stop or not
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -136,7 +134,6 @@ public final class DistanceMeasurementSession {
     }
 
     /** Interface for receiving {@link DistanceMeasurementSession} events. */
-    @Hide
     @SystemApi
     public interface Callback {
         @Hide
@@ -162,7 +159,6 @@ public final class DistanceMeasurementSession {
          *
          * @param session the started {@link DistanceMeasurementSession}
          */
-        @Hide
         @SystemApi
         void onStarted(@NonNull DistanceMeasurementSession session);
 
@@ -172,7 +168,6 @@ public final class DistanceMeasurementSession {
          *
          * @param reason the failure reason
          */
-        @Hide
         @SystemApi
         void onStartFail(@Reason int reason);
 
@@ -181,7 +176,6 @@ public final class DistanceMeasurementSession {
          *
          * @param reason reason for the session stop
          */
-        @Hide
         @SystemApi
         void onStopped(@NonNull DistanceMeasurementSession session, @Reason int reason);
 
@@ -191,7 +185,6 @@ public final class DistanceMeasurementSession {
          * @param device remote device
          * @param result {@link DistanceMeasurementResult} for this device
          */
-        @Hide
         @SystemApi
         void onResult(@NonNull BluetoothDevice device, @NonNull DistanceMeasurementResult result);
     }

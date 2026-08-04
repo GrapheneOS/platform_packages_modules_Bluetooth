@@ -57,7 +57,6 @@ import java.util.stream.Collectors;
  * <p>Use {@link BluetoothAdapter#getDistanceMeasurementManager()} to get an instance of {@link
  * DistanceMeasurementManager}.
  */
-@Hide
 @SystemApi
 public final class DistanceMeasurementManager {
     private static final String TAG = DistanceMeasurementManager.class.getSimpleName();
@@ -83,7 +82,6 @@ public final class DistanceMeasurementManager {
      *
      * @return a list of {@link DistanceMeasurementMethod}
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -121,7 +119,6 @@ public final class DistanceMeasurementManager {
      * @throws NullPointerException if any input parameter is null
      * @throws IllegalStateException if the session is already registered
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -234,7 +231,6 @@ public final class DistanceMeasurementManager {
      *     android.content.pm.PackageManager#FEATURE_BLUETOOTH_LE_CHANNEL_SOUNDING} is not
      *     supported.
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})

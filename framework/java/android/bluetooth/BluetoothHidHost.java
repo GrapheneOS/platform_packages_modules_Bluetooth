@@ -53,7 +53,6 @@ import java.util.List;
  *
  * <p>Each method is protected with its appropriate permission.
  */
-@Hide
 @SystemApi
 public final class BluetoothHidHost implements BluetoothProfile {
     private static final String TAG = BluetoothHidHost.class.getSimpleName();
@@ -280,7 +279,6 @@ public final class BluetoothHidHost implements BluetoothProfile {
     }
 
     /** {@inheritDoc} */
-    @Hide
     @SystemApi
     @Override
     @RequiresBluetoothConnectPermission
@@ -323,7 +321,6 @@ public final class BluetoothHidHost implements BluetoothProfile {
     }
 
     /** {@inheritDoc} */
-    @Hide
     @SystemApi
     @Override
     @RequiresBluetoothConnectPermission
@@ -357,7 +354,6 @@ public final class BluetoothHidHost implements BluetoothProfile {
      * @param connectionPolicy is the connection policy to set to for this profile
      * @return true if connectionPolicy is set, false on error
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -394,7 +390,6 @@ public final class BluetoothHidHost implements BluetoothProfile {
      * @return true if preferred transport is set, false on error
      * @throws IllegalArgumentException if the {@code device} invalid.
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -438,7 +433,6 @@ public final class BluetoothHidHost implements BluetoothProfile {
      * @param device Bluetooth device
      * @return connection policy of the device
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -467,7 +461,6 @@ public final class BluetoothHidHost implements BluetoothProfile {
      * @return preferred transport for the device
      * @throws IllegalArgumentException if the {@code device} invalid.
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})

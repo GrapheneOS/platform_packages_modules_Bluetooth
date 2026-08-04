@@ -68,7 +68,7 @@ public final class ScanSettings implements Parcelable {
      * aggressive scan interval than balanced mode that provides a good trade-off between scan
      * latency and power consumption.
      */
-    @Hide @SystemApi public static final int SCAN_MODE_AMBIENT_DISCOVERY = 3;
+    @SystemApi public static final int SCAN_MODE_AMBIENT_DISCOVERY = 3;
 
     /**
      * Default Bluetooth LE scan mode when the screen is off. This mode has the low duty cycle and
@@ -148,7 +148,7 @@ public final class ScanSettings implements Parcelable {
      * Request full scan results which contain the device, rssi, advertising data, scan response as
      * well as the scan timestamp.
      */
-    @Hide @SystemApi public static final int SCAN_RESULT_TYPE_FULL = 0;
+    @SystemApi public static final int SCAN_RESULT_TYPE_FULL = 0;
 
     /**
      * Request abbreviated scan results which contain the device, rssi and scan timestamp.
@@ -156,7 +156,7 @@ public final class ScanSettings implements Parcelable {
      * <p><b>Note:</b> It is possible for an application to get more scan results than it asked for,
      * if there are multiple apps using this type.
      */
-    @Hide @SystemApi public static final int SCAN_RESULT_TYPE_ABBREVIATED = 1;
+    @SystemApi public static final int SCAN_RESULT_TYPE_ABBREVIATED = 1;
 
     /**
      * Use all supported PHYs for scanning. This will check the controller capabilities, and start
@@ -423,7 +423,6 @@ public final class ScanSettings implements Parcelable {
          *     ScanSettings#SCAN_RESULT_TYPE_ABBREVIATED}.
          * @throws IllegalArgumentException If the {@code scanResultType} is invalid.
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public Builder setScanResultType(int scanResultType) {

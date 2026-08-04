@@ -64,7 +64,6 @@ public final class GattOffloadCapabilities {
      *
      * @return {@code true} if GATT client offload is supported, {@code false} otherwise
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public boolean isClientOffloadSupported() {
@@ -76,7 +75,6 @@ public final class GattOffloadCapabilities {
      *
      * @return {@code true} if GATT server offload is supported, {@code false} otherwise
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public boolean isServerOffloadSupported() {
@@ -88,7 +86,6 @@ public final class GattOffloadCapabilities {
      *
      * @return supported GATT client properties
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @Properties int getSupportedClientProperties() {
@@ -100,7 +97,6 @@ public final class GattOffloadCapabilities {
      *
      * @return supported GATT server properties
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @Properties int getSupportedServerProperties() {

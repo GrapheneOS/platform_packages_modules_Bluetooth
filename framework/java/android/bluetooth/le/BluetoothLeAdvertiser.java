@@ -534,7 +534,6 @@ public final class BluetoothLeAdvertiser {
      *     maxExtendedAdvertisingEvents is used on a controller that doesn't support the LE Extended
      *     Advertising
      */
-    @Hide
     @SystemApi
     @SuppressLint("ExecutorRegistration")
     @RequiresBluetoothAdvertisePermission

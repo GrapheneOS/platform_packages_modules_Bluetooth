@@ -359,14 +359,12 @@ public final class ScanFilter implements Parcelable {
         return mDeviceAddress;
     }
 
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @AddressType int getAddressType() {
         return mAddressType;
     }
 
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @Nullable byte[] getIrk() {
@@ -407,7 +405,6 @@ public final class ScanFilter implements Parcelable {
     /**
      * Return filter information for a transport block in Transport Discovery Service advertisement.
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @Nullable TransportBlockFilter getTransportBlockFilter() {
@@ -765,7 +762,7 @@ public final class ScanFilter implements Parcelable {
     /** Builder class for {@link ScanFilter}. */
     public static final class Builder {
 
-        @Hide @SystemApi public static final int LEN_IRK_OCTETS = 16;
+        @SystemApi public static final int LEN_IRK_OCTETS = 16;
 
         private String mDeviceName;
         private String mDeviceAddress;
@@ -834,7 +831,6 @@ public final class ScanFilter implements Parcelable {
          *     BluetoothDevice#ADDRESS_TYPE_RANDOM}
          * @throws NullPointerException if {@code deviceAddress} is null
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setDeviceAddress(
@@ -876,7 +872,6 @@ public final class ScanFilter implements Parcelable {
          *     not PUBLIC or RANDOM STATIC
          * @throws NullPointerException if {@code deviceAddress} or {@code irk} is null
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setDeviceAddress(
@@ -1117,7 +1112,6 @@ public final class ScanFilter implements Parcelable {
          *     Service advertisement
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         @FlaggedApi(Flags.FLAG_REMOVE_SCAN_FILTER_BUILDER_EXCEPTION)

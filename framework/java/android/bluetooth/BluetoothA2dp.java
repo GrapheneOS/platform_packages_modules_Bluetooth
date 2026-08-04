@@ -129,7 +129,6 @@ public final class BluetoothA2dp implements BluetoothProfile {
      *       is active.
      * </ul>
      */
-    @Hide
     @SystemApi
     @RequiresLegacyBluetoothPermission
     @RequiresBluetoothConnectPermission
@@ -150,7 +149,6 @@ public final class BluetoothA2dp implements BluetoothProfile {
      *       connected, otherwise it is not included.
      * </ul>
      */
-    @Hide
     @SystemApi
     @RequiresLegacyBluetoothPermission
     @RequiresBluetoothConnectPermission
@@ -187,13 +185,13 @@ public final class BluetoothA2dp implements BluetoothProfile {
      * We don't have a stored preference for whether or not the given A2DP sink device supports
      * optional codecs.
      */
-    @Hide @SystemApi public static final int OPTIONAL_CODECS_SUPPORT_UNKNOWN = -1;
+    @SystemApi public static final int OPTIONAL_CODECS_SUPPORT_UNKNOWN = -1;
 
     /** The given A2DP sink device does not support optional codecs. */
-    @Hide @SystemApi public static final int OPTIONAL_CODECS_NOT_SUPPORTED = 0;
+    @SystemApi public static final int OPTIONAL_CODECS_NOT_SUPPORTED = 0;
 
     /** The given A2DP sink device does support optional codecs. */
-    @Hide @SystemApi public static final int OPTIONAL_CODECS_SUPPORTED = 1;
+    @SystemApi public static final int OPTIONAL_CODECS_SUPPORTED = 1;
 
     @Hide
     @IntDef(
@@ -210,13 +208,13 @@ public final class BluetoothA2dp implements BluetoothProfile {
      * We don't have a stored preference for whether optional codecs should be enabled or disabled
      * for the given A2DP device.
      */
-    @Hide @SystemApi public static final int OPTIONAL_CODECS_PREF_UNKNOWN = -1;
+    @SystemApi public static final int OPTIONAL_CODECS_PREF_UNKNOWN = -1;
 
     /** Optional codecs should be disabled for the given A2DP device. */
-    @Hide @SystemApi public static final int OPTIONAL_CODECS_PREF_DISABLED = 0;
+    @SystemApi public static final int OPTIONAL_CODECS_PREF_DISABLED = 0;
 
     /** Optional codecs should be enabled for the given A2DP device. */
-    @Hide @SystemApi public static final int OPTIONAL_CODECS_PREF_ENABLED = 1;
+    @SystemApi public static final int OPTIONAL_CODECS_PREF_ENABLED = 1;
 
     @Hide
     @IntDef(
@@ -230,13 +228,13 @@ public final class BluetoothA2dp implements BluetoothProfile {
     public @interface Type {}
 
     /** Indicates the supported type of Dynamic Audio Buffer is not supported. */
-    @Hide @SystemApi public static final int DYNAMIC_BUFFER_SUPPORT_NONE = 0;
+    @SystemApi public static final int DYNAMIC_BUFFER_SUPPORT_NONE = 0;
 
     /** Indicates the supported type of Dynamic Audio Buffer is A2DP offload. */
-    @Hide @SystemApi public static final int DYNAMIC_BUFFER_SUPPORT_A2DP_OFFLOAD = 1;
+    @SystemApi public static final int DYNAMIC_BUFFER_SUPPORT_A2DP_OFFLOAD = 1;
 
     /** Indicates the supported type of Dynamic Audio Buffer is A2DP software encoding. */
-    @Hide @SystemApi public static final int DYNAMIC_BUFFER_SUPPORT_A2DP_SOFTWARE_ENCODING = 2;
+    @SystemApi public static final int DYNAMIC_BUFFER_SUPPORT_A2DP_SOFTWARE_ENCODING = 2;
 
     /**
      * Used as an int extra field in {@link BluetoothA2dp#ACTION_CONNECTION_STATE_CHANGED} intents
@@ -515,7 +513,6 @@ public final class BluetoothA2dp implements BluetoothProfile {
      * @param connectionPolicy is the connection policy to set to for this profile
      * @return true if connectionPolicy is set, false on error
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(
@@ -551,7 +548,6 @@ public final class BluetoothA2dp implements BluetoothProfile {
      * @param device Bluetooth device
      * @return connection policy of the device
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -576,7 +572,6 @@ public final class BluetoothA2dp implements BluetoothProfile {
      *
      * @param volume Absolute volume to be set on AVRCP side
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(
@@ -683,7 +678,6 @@ public final class BluetoothA2dp implements BluetoothProfile {
      * @param device the remote Bluetooth device.
      * @return the current codec status
      */
-    @Hide
     @SystemApi
     @RequiresLegacyBluetoothPermission
     @RequiresBluetoothConnectPermission
@@ -719,7 +713,6 @@ public final class BluetoothA2dp implements BluetoothProfile {
      * @param device the remote Bluetooth device.
      * @param codecConfig the codec configuration preference
      */
-    @Hide
     @SystemApi
     @RequiresLegacyBluetoothPermission
     @RequiresBluetoothConnectPermission
@@ -760,7 +753,6 @@ public final class BluetoothA2dp implements BluetoothProfile {
      *
      * @param device the remote Bluetooth device
      */
-    @Hide
     @SystemApi
     @RequiresLegacyBluetoothPermission
     @RequiresBluetoothConnectPermission
@@ -789,7 +781,6 @@ public final class BluetoothA2dp implements BluetoothProfile {
      *
      * @param device the remote Bluetooth device
      */
-    @Hide
     @SystemApi
     @RequiresLegacyBluetoothPermission
     @RequiresBluetoothConnectPermission
@@ -840,7 +831,6 @@ public final class BluetoothA2dp implements BluetoothProfile {
      * @return whether the optional codecs are supported or not, or {@link
      *     #OPTIONAL_CODECS_SUPPORT_UNKNOWN} if the state can't be retrieved.
      */
-    @Hide
     @SystemApi
     @RequiresLegacyBluetoothAdminPermission
     @RequiresBluetoothConnectPermission
@@ -874,7 +864,6 @@ public final class BluetoothA2dp implements BluetoothProfile {
      * @return whether the optional codecs are enabled or not, or {@link
      *     #OPTIONAL_CODECS_PREF_UNKNOWN} if the state can't be retrieved.
      */
-    @Hide
     @SystemApi
     @RequiresLegacyBluetoothAdminPermission
     @RequiresBluetoothConnectPermission
@@ -909,7 +898,6 @@ public final class BluetoothA2dp implements BluetoothProfile {
      * @param device the remote Bluetooth device
      * @param value whether the optional codecs should be enabled for this device
      */
-    @Hide
     @SystemApi
     @RequiresLegacyBluetoothAdminPermission
     @RequiresBluetoothConnectPermission
@@ -950,7 +938,6 @@ public final class BluetoothA2dp implements BluetoothProfile {
      *
      * @return supported type of Dynamic Audio Buffer feature
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(
@@ -982,7 +969,6 @@ public final class BluetoothA2dp implements BluetoothProfile {
      * @return a record with {@link BufferConstraints} or null if report is unavailable or
      *     unsupported
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(
@@ -1013,7 +999,6 @@ public final class BluetoothA2dp implements BluetoothProfile {
      * @param value buffer millis
      * @return true to indicate success, or false on immediate error
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(

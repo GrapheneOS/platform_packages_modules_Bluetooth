@@ -315,15 +315,15 @@ public final class BluetoothClass implements Parcelable {
 
     public static final int PROFILE_A2DP = 1;
 
-    @Hide @SystemApi public static final int PROFILE_OPP = 2;
+    @SystemApi public static final int PROFILE_OPP = 2;
 
     public static final int PROFILE_HID = 3;
 
-    @Hide @SystemApi public static final int PROFILE_PANU = 4;
+    @SystemApi public static final int PROFILE_PANU = 4;
 
-    @Hide @SystemApi public static final int PROFILE_NAP = 5;
+    @SystemApi public static final int PROFILE_NAP = 5;
 
-    @Hide @SystemApi public static final int PROFILE_A2DP_SINK = 6;
+    @SystemApi public static final int PROFILE_A2DP_SINK = 6;
 
     /**
      * Check class bits for possible bluetooth profile support. This is a simple heuristic that

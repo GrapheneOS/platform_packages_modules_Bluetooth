@@ -31,7 +31,6 @@ import java.lang.annotation.RetentionPolicy;
 import java.util.List;
 
 /** Result of distance measurement. */
-@Hide
 @SystemApi
 public final class DistanceMeasurementResult implements Parcelable {
 
@@ -56,36 +55,36 @@ public final class DistanceMeasurementResult implements Parcelable {
     @interface Nadm {}
 
     /** Attack is extremely unlikely. */
-    @Hide @SystemApi public static final int NADM_ATTACK_IS_EXTREMELY_UNLIKELY = 0;
+    @SystemApi public static final int NADM_ATTACK_IS_EXTREMELY_UNLIKELY = 0;
 
     /** Attack is very unlikely. */
-    @Hide @SystemApi public static final int NADM_ATTACK_IS_VERY_UNLIKELY = 1;
+    @SystemApi public static final int NADM_ATTACK_IS_VERY_UNLIKELY = 1;
 
     /** Attack is unlikely. */
-    @Hide @SystemApi public static final int NADM_ATTACK_IS_UNLIKELY = 2;
+    @SystemApi public static final int NADM_ATTACK_IS_UNLIKELY = 2;
 
     /** Attack is possible. */
-    @Hide @SystemApi public static final int NADM_ATTACK_IS_POSSIBLE = 3;
+    @SystemApi public static final int NADM_ATTACK_IS_POSSIBLE = 3;
 
     /** Attack is likely. */
-    @Hide @SystemApi public static final int NADM_ATTACK_IS_LIKELY = 4;
+    @SystemApi public static final int NADM_ATTACK_IS_LIKELY = 4;
 
     /** Attack is very likely. */
-    @Hide @SystemApi public static final int NADM_ATTACK_IS_VERY_LIKELY = 5;
+    @SystemApi public static final int NADM_ATTACK_IS_VERY_LIKELY = 5;
 
     /** Attack is extremely likely. */
-    @Hide @SystemApi public static final int NADM_ATTACK_IS_EXTREMELY_LIKELY = 6;
+    @SystemApi public static final int NADM_ATTACK_IS_EXTREMELY_LIKELY = 6;
 
     /** Unknown NADM, if a device is unable to determine a NADM value, then it shall report this. */
-    @Hide @SystemApi public static final int NADM_UNKNOWN = 0xFF;
+    @SystemApi public static final int NADM_UNKNOWN = 0xFF;
 
     /** Value for invalid TX Power */
-    @Hide @SystemApi
+    @SystemApi
     // sync with system/gd/hci/DistanceMeasurementManager
     public static final int INVALID_TX_POWER_DBM = 127;
 
     /** Value for invalid RSSI */
-    @Hide @SystemApi
+    @SystemApi
     // sync with system/gd/hci/DistanceMeasurementManager
     public static final int INVALID_RSSI_DBM = 127;
 
@@ -137,7 +136,6 @@ public final class DistanceMeasurementResult implements Parcelable {
      *
      * @return distance in meters
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public double getResultMeters() {
@@ -151,7 +149,6 @@ public final class DistanceMeasurementResult implements Parcelable {
      *
      * @return error of distance measurement in meters
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @FloatRange(from = 0.0) double getErrorMeters() {
@@ -176,7 +173,6 @@ public final class DistanceMeasurementResult implements Parcelable {
      *
      * @return azimuth angle in degrees or Double.NaN if not available
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @FloatRange(from = 0.0, to = 360.0) double getAzimuthAngle() {
@@ -190,7 +186,6 @@ public final class DistanceMeasurementResult implements Parcelable {
      *
      * @return azimuth angle measurement error in degrees or Double.NaN if not available
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public double getErrorAzimuthAngle() {
@@ -208,7 +203,6 @@ public final class DistanceMeasurementResult implements Parcelable {
      *
      * @return altitude angle in degrees or Double.NaN if not available
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @FloatRange(from = -90.0, to = 90.0) double getAltitudeAngle() {
@@ -222,7 +216,6 @@ public final class DistanceMeasurementResult implements Parcelable {
      *
      * @return altitude angle measurement error in degrees or Double.NaN if not available
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public double getErrorAltitudeAngle() {
@@ -235,7 +228,6 @@ public final class DistanceMeasurementResult implements Parcelable {
      *
      * @return delay spread in meters in degrees or Double.NaN if not available
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public double getDelaySpreadMeters() {
@@ -248,7 +240,6 @@ public final class DistanceMeasurementResult implements Parcelable {
      *
      * @return confidence of estimated distance or Double.NaN if not available
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @FloatRange(from = 0.0, to = 1.0) double getConfidenceLevel() {
@@ -260,7 +251,6 @@ public final class DistanceMeasurementResult implements Parcelable {
      *
      * @return Nadm that represents the chance of being attacked for the measurement.
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @Nadm int getDetectedAttackLevel() {
@@ -274,7 +264,6 @@ public final class DistanceMeasurementResult implements Parcelable {
      * @return Estimated velocity, in the direction of line between two devices, of the moving
      *     object in meters/sec.
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public double getVelocityMetersPerSecond() {
@@ -287,7 +276,6 @@ public final class DistanceMeasurementResult implements Parcelable {
      *
      * @return timestamp of ranging measurement in nanoseconds
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public long getMeasurementTimestampNanos() {
@@ -299,7 +287,6 @@ public final class DistanceMeasurementResult implements Parcelable {
      *
      * @return remote TX power in dBm or {@link #INVALID_TX_POWER_DBM} if it does not exist.
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public int getRemoteTxPowerDbm() {
@@ -318,7 +305,6 @@ public final class DistanceMeasurementResult implements Parcelable {
      *
      * @return RSSI in dBm or {@link #INVALID_RSSI_DBM} if it does not exist.
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public int getRssiDbm() {
@@ -392,7 +378,6 @@ public final class DistanceMeasurementResult implements Parcelable {
             };
 
     /** Builder for {@link DistanceMeasurementResult}. */
-    @Hide
     @SystemApi
     public static final class Builder {
         private double mMeters = Double.NaN;
@@ -436,7 +421,6 @@ public final class DistanceMeasurementResult implements Parcelable {
          * @param angle azimuth angle in degrees
          * @throws IllegalArgumentException if value is invalid
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setAzimuthAngle(@FloatRange(from = 0.0, to = 360.0) double angle) {
@@ -454,7 +438,6 @@ public final class DistanceMeasurementResult implements Parcelable {
          * @param angle azimuth angle error in degrees
          * @throws IllegalArgumentException if value is invalid
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setErrorAzimuthAngle(
@@ -473,7 +456,6 @@ public final class DistanceMeasurementResult implements Parcelable {
          * @param angle altitude angle in degrees
          * @throws IllegalArgumentException if value is invalid
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setAltitudeAngle(
@@ -492,7 +474,6 @@ public final class DistanceMeasurementResult implements Parcelable {
          * @param angle altitude angle error in degrees
          * @throws IllegalArgumentException if value is invalid
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setErrorAltitudeAngle(
@@ -511,7 +492,6 @@ public final class DistanceMeasurementResult implements Parcelable {
          * @param delaySpreadMeters estimated delay spread in meters
          * @throws IllegalArgumentException if value is invalid
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setDelaySpreadMeters(double delaySpreadMeters) {
@@ -529,7 +509,6 @@ public final class DistanceMeasurementResult implements Parcelable {
          *     confidence) representing the confidence of estimated distance
          * @throws IllegalArgumentException if value is invalid
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setConfidenceLevel(
@@ -550,7 +529,6 @@ public final class DistanceMeasurementResult implements Parcelable {
          *     measurement.
          * @throws IllegalArgumentException if value is invalid
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setDetectedAttackLevel(@Nadm int detectedAttackLevel) {
@@ -577,7 +555,6 @@ public final class DistanceMeasurementResult implements Parcelable {
          *
          * @param velocityMetersPerSecond estimated velocity in meters/sec.
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setVelocityMetersPerSecond(double velocityMetersPerSecond) {
@@ -590,7 +567,6 @@ public final class DistanceMeasurementResult implements Parcelable {
          *
          * @param measurementTimestampNanos time the distance measurement occurred
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setMeasurementTimestampNanos(long measurementTimestampNanos) {
@@ -603,7 +579,6 @@ public final class DistanceMeasurementResult implements Parcelable {
          *
          * @param remoteTxPowerDbm remote TX power
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setRemoteTxPowerDbm(
@@ -617,7 +592,6 @@ public final class DistanceMeasurementResult implements Parcelable {
          *
          * @param rssiDbm RSSI in dBm
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setRssiDbm(@IntRange(from = -127, to = 127) int rssiDbm) {
@@ -630,7 +604,6 @@ public final class DistanceMeasurementResult implements Parcelable {
          *
          * @throws IllegalStateException if meters, error, or confidence are not set
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull DistanceMeasurementResult build() {

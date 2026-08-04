@@ -36,7 +36,6 @@ import java.util.Objects;
  *
  * @see ScanFilter
  */
-@Hide
 @SystemApi
 public final class TransportBlockFilter implements Parcelable {
 
@@ -48,7 +47,7 @@ public final class TransportBlockFilter implements Parcelable {
     private final byte[] mWifiNanHash;
 
     /** Length of a Wi-FI NAN hash in bytes/ */
-    @Hide @SystemApi public static final int WIFI_NAN_HASH_LENGTH_BYTES = 8;
+    @SystemApi public static final int WIFI_NAN_HASH_LENGTH_BYTES = 8;
 
     private TransportBlockFilter(
             int orgId,
@@ -100,7 +99,6 @@ public final class TransportBlockFilter implements Parcelable {
      * href="https://www.bluetooth.com/specifications/assigned-numbers/">Bluetooth Assigned
      * Numbers</a>
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public int getOrgId() {
@@ -108,7 +106,6 @@ public final class TransportBlockFilter implements Parcelable {
     }
 
     /** Get Transport Discovery Service (TDS) flags to filter Transport Discovery Blocks */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public int getTdsFlags() {
@@ -121,7 +118,6 @@ public final class TransportBlockFilter implements Parcelable {
      * @return a bitmask to select which bits in {@code tdsFlag} to match. 0 means no bit in
      *     tdsFlags will be used for matching
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public int getTdsFlagsMask() {
@@ -136,7 +132,6 @@ public final class TransportBlockFilter implements Parcelable {
      *
      * @return Data to filter Transport Discovery Blocks, null if not used
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @Nullable byte[] getTransportData() {
@@ -152,7 +147,6 @@ public final class TransportBlockFilter implements Parcelable {
      * @return a byte array with matching length to {@code transportData} to select which bit to use
      *     in filter, null is not used
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @Nullable byte[] getTransportDataMask() {
@@ -169,7 +163,6 @@ public final class TransportBlockFilter implements Parcelable {
      *
      * @return 8 octets Wi-Fi NAN defined bloom filter hash, null if not used
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @Nullable byte[] getWifiNanHash() {
@@ -226,7 +219,6 @@ public final class TransportBlockFilter implements Parcelable {
     }
 
     /** {@inheritDoc} */
-    @Hide
     @SystemApi
     @Override
     public void writeToParcel(@NonNull Parcel dest, int flags) {
@@ -290,7 +282,7 @@ public final class TransportBlockFilter implements Parcelable {
     }
 
     /** Creator for {@link TransportBlockFilter} so that we can create it from {@link Parcel}. */
-    @Hide @SystemApi @NonNull
+    @SystemApi @NonNull
     public static final Creator<TransportBlockFilter> CREATOR =
             new Creator<>() {
                 @Override
@@ -326,7 +318,6 @@ public final class TransportBlockFilter implements Parcelable {
             };
 
     /** Builder class for {@link TransportBlockFilter}. */
-    @Hide
     @SystemApi
     public static final class Builder {
 
@@ -347,7 +338,6 @@ public final class TransportBlockFilter implements Parcelable {
          * @throws IllegalArgumentException If the {@code orgId} is invalid
          * @see OrganizationId
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public Builder(int orgId) {
@@ -370,7 +360,6 @@ public final class TransportBlockFilter implements Parcelable {
          *     invalid.
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setTdsFlags(int tdsFlags, int tdsFlagsMask) {
@@ -405,7 +394,6 @@ public final class TransportBlockFilter implements Parcelable {
          *     transportDataMask} do not match
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setTransportData(
@@ -449,7 +437,6 @@ public final class TransportBlockFilter implements Parcelable {
          * @throws NullPointerException when {@code wifiNanHash} is null
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setWifiNanHash(@NonNull byte[] wifiNanHash) {
@@ -472,7 +459,6 @@ public final class TransportBlockFilter implements Parcelable {
          * @return {@link TransportBlockFilter}
          * @throws IllegalStateException if the filter cannot be built @Hide
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull TransportBlockFilter build() {

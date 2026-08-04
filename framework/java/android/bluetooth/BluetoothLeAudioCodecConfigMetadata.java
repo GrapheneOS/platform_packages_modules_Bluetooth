@@ -36,7 +36,6 @@ import static android.bluetooth.BluetoothLeAudioCodecConfig.SAMPLE_RATE_96000;
 import static android.bluetooth.BluetoothLeAudioCodecConfig.SAMPLE_RATE_NONE;
 import static android.bluetooth.BluetoothLeAudioCodecConfig.SampleRate;
 
-import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.RequiresNoPermission;
@@ -57,7 +56,6 @@ import java.util.Objects;
  * A class representing the codec specific config metadata information defined in the Basic Audio
  * Profile.
  */
-@Hide
 @SystemApi
 public final class BluetoothLeAudioCodecConfigMetadata implements Parcelable {
     private static final int SAMPLING_FREQUENCY_TYPE = 0x01;
@@ -145,7 +143,6 @@ public final class BluetoothLeAudioCodecConfigMetadata implements Parcelable {
      *
      * @return configured audio location, -1 if this metadata does not exist
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public long getAudioLocation() {
@@ -161,7 +158,6 @@ public final class BluetoothLeAudioCodecConfigMetadata implements Parcelable {
      * @return configured sample rate from meta data, {@link
      *     BluetoothLeAudioCodecConfig#SAMPLE_RATE_NONE} if this metadata does not exist
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @SampleRate int getSampleRate() {
@@ -177,7 +173,6 @@ public final class BluetoothLeAudioCodecConfigMetadata implements Parcelable {
      * @return configured frame duration from meta data, {@link
      *     BluetoothLeAudioCodecConfig#FRAME_DURATION_NONE} if this metadata does not exist
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @FrameDuration int getFrameDuration() {
@@ -190,7 +185,6 @@ public final class BluetoothLeAudioCodecConfigMetadata implements Parcelable {
      *
      * @return configured octets per frame from meta data 0 if this metadata does not exist
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public int getOctetsPerFrame() {
@@ -206,7 +200,6 @@ public final class BluetoothLeAudioCodecConfigMetadata implements Parcelable {
      *
      * @return raw bytes of stream metadata in Bluetooth LTV format
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @NonNull byte[] getRawMetadata() {
@@ -231,7 +224,7 @@ public final class BluetoothLeAudioCodecConfigMetadata implements Parcelable {
      * A {@link Parcelable.Creator} to create {@link BluetoothLeAudioCodecConfigMetadata} from
      * parcel.
      */
-    @Hide @SystemApi @NonNull
+    @SystemApi @NonNull
     public static final Creator<BluetoothLeAudioCodecConfigMetadata> CREATOR =
             new Creator<>() {
                 public @NonNull BluetoothLeAudioCodecConfigMetadata createFromParcel(
@@ -266,7 +259,6 @@ public final class BluetoothLeAudioCodecConfigMetadata implements Parcelable {
      * @throws IllegalArgumentException if <var>rawBytes</var> is null or when the raw bytes cannot
      *     be parsed to build the object
      */
-    @Hide
     @SystemApi
     @NonNull
     @RequiresNoPermission
@@ -315,7 +307,6 @@ public final class BluetoothLeAudioCodecConfigMetadata implements Parcelable {
     }
 
     /** Builder for {@link BluetoothLeAudioCodecConfigMetadata}. */
-    @Hide
     @SystemApi
     public static final class Builder {
         private long mAudioLocation = 0;
@@ -325,7 +316,6 @@ public final class BluetoothLeAudioCodecConfigMetadata implements Parcelable {
         private byte[] mRawMetadata = null;
 
         /** Create an empty builder. */
-        @Hide
         @SystemApi
         public Builder() {}
 
@@ -334,7 +324,6 @@ public final class BluetoothLeAudioCodecConfigMetadata implements Parcelable {
          *
          * @param original original object
          */
-        @Hide
         @SystemApi
         public Builder(@NonNull BluetoothLeAudioCodecConfigMetadata original) {
             mAudioLocation = original.getAudioLocation();
@@ -351,7 +340,6 @@ public final class BluetoothLeAudioCodecConfigMetadata implements Parcelable {
          * @param audioLocation configured audio location, -1 if does not exist
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setAudioLocation(long audioLocation) {
@@ -369,7 +357,6 @@ public final class BluetoothLeAudioCodecConfigMetadata implements Parcelable {
          * @return this builder
          * @throws IllegalArgumentException if sample rate is invalid value
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setSampleRate(@SampleRate int sampleRate) {
@@ -403,7 +390,6 @@ public final class BluetoothLeAudioCodecConfigMetadata implements Parcelable {
          * @return this builder
          * @throws IllegalArgumentException if frameDuration is invalid value
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setFrameDuration(@FrameDuration int frameDuration) {
@@ -424,7 +410,6 @@ public final class BluetoothLeAudioCodecConfigMetadata implements Parcelable {
          * @return this builder
          * @throws IllegalArgumentException if octetsPerFrame is invalid value
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setOctetsPerFrame(int octetsPerFrame) {
@@ -441,7 +426,6 @@ public final class BluetoothLeAudioCodecConfigMetadata implements Parcelable {
          * @return constructed {@link BluetoothLeAudioCodecConfigMetadata}
          * @throws IllegalArgumentException if the object cannot be built
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull BluetoothLeAudioCodecConfigMetadata build() {

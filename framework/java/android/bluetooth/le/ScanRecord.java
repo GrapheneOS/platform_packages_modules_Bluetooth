@@ -469,7 +469,6 @@ public final class ScanRecord {
     }
 
     /** Returns Transport Discovery data, {@code null} if Transport Discovery data is not found. */
-    @Hide
     @SystemApi
     @RequiresNoPermission // Framework record can't enforce permission
     public @Nullable TransportDiscoveryData getTransportDiscoveryData() {
