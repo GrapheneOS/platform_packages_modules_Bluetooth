@@ -20,3 +20,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "vcp_handle_redundant_disconnects"
+    namespace: "bluetooth"
+    description: "Handle redundant disconnects in Volume Control"
+    bug: "542385539"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
