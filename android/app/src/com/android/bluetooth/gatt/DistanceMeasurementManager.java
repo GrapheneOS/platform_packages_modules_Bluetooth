@@ -283,8 +283,20 @@ public class DistanceMeasurementManager {
                     invokeStartFail(callback, device, BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
                     return;
                 }
-                if (mAdapterService.getBondState(device) != BluetoothDevice.BOND_BONDED) {
-                    Log.e(TAG, "startDistanceMeasurement(): Target device is not bonded");
+
+                boolean bonded =
+                        mAdapterService.getBondState(device) == BluetoothDevice.BOND_BONDED;
+
+                TakStatus takStatus = mAdapterService.getTakStatus(device);
+                boolean takEncrypted =
+                        takStatus != null
+                                && takStatus.getState() == BluetoothDevice.TAK_STATE_ENCRYPTED;
+
+                if (!bonded && !takEncrypted) {
+                    Log.e(
+                            TAG,
+                            "startDistanceMeasurement(): Target device is neither bonded nor"
+                                    + " encrypted with TAK");
                     invokeStartFail(callback, device, BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED);
                     return;
                 }

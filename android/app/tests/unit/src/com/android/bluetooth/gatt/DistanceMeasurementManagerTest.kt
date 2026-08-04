@@ -270,6 +270,63 @@ class DistanceMeasurementManagerTest {
     }
 
     @Test
+    fun testCsStartSuccessForTakEncryptedDevice() {
+        doReturn(BluetoothDevice.BOND_NONE).whenever(adapterService).getBondState(any())
+        val takStatus = mock<TakStatus>()
+        doReturn(BluetoothDevice.TAK_STATE_ENCRYPTED).whenever(takStatus).state
+        doReturn(takStatus).whenever(adapterService).getTakStatus(any())
+
+        val params =
+            DistanceMeasurementParams.Builder(device)
+                .setDurationSeconds(1000)
+                .setFrequency(DistanceMeasurementParams.REPORT_FREQUENCY_LOW)
+                .setMethodId(DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING)
+                .build()
+        distanceMeasurementManager.startDistanceMeasurement(uuid, APP_UID, params, callback)
+
+        verify(nativeInterface)
+            .startDistanceMeasurement(
+                APP_UID,
+                device.address,
+                CS_FREQUENCY_LOW,
+                DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING,
+                ChannelSoundingParams.SIGHT_TYPE_UNKNOWN,
+                ChannelSoundingParams.LOCATION_TYPE_UNKNOWN,
+                ChannelSoundingParams.ROLE_INITIATOR,
+                false,
+            )
+    }
+
+    @Test
+    fun testCsStartFailForTakNotEncryptedDevice() {
+        doReturn(BluetoothDevice.BOND_NONE).whenever(adapterService).getBondState(any())
+        val takStatus = mock<TakStatus>()
+        doReturn(BluetoothDevice.TAK_STATE_NONE).whenever(takStatus).state
+        doReturn(takStatus).whenever(adapterService).getTakStatus(any())
+
+        val params =
+            DistanceMeasurementParams.Builder(device)
+                .setDurationSeconds(1000)
+                .setFrequency(DistanceMeasurementParams.REPORT_FREQUENCY_LOW)
+                .setMethodId(DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING)
+                .build()
+        distanceMeasurementManager.startDistanceMeasurement(uuid, APP_UID, params, callback)
+
+        verify(nativeInterface, never())
+            .startDistanceMeasurement(
+                APP_UID,
+                device.address,
+                CS_FREQUENCY_LOW,
+                DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING,
+                ChannelSoundingParams.SIGHT_TYPE_UNKNOWN,
+                ChannelSoundingParams.LOCATION_TYPE_UNKNOWN,
+                ChannelSoundingParams.ROLE_INITIATOR,
+                false,
+            )
+        verify(callback).onStartFail(device, BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED)
+    }
+
+    @Test
     fun testCsStartSuccessForBondedBLE() {
         doReturn(BluetoothDevice.BOND_BONDED).whenever(adapterService).getBondState(any())
         val params =
