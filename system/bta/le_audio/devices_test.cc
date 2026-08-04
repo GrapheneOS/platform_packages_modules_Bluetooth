@@ -23,6 +23,7 @@
 #include <gtest/gtest.h>
 #include <log/log.h>
 
+#include "audio_context_type_manager.h"
 #include "bta/mock/bta_gatt_api_mock.h"
 #include "btif_storage_mock.h"
 #include "btm_api_mock.h"
@@ -149,7 +150,29 @@ protected:
   bluetooth::storage::MockBtifStorageInterface mock_btif_storage_;
 };
 
-class LeAudioDeviceGroupTest : public LeAudioDevicesTest {};
+class LeAudioDeviceGroupTest : public LeAudioDevicesTest {
+protected:
+  void SetUp() override {
+    LeAudioDevicesTest::SetUp();
+    AudioContextTypeManager::Cleanup();
+  }
+
+  void TearDown() override {
+    AudioContextTypeManager::Cleanup();
+    LeAudioDevicesTest::TearDown();
+  }
+
+  std::shared_ptr<LeAudioDevice> AddDeviceWithGameSupport(LeAudioDeviceGroup* group,
+                                                          const RawAddress& addr) {
+    auto device = std::make_shared<LeAudioDevice>(addr, DeviceConnectState::CONNECTED);
+    types::BidirectionalPair<types::AudioContexts> contexts = {
+            types::AudioContexts(types::LeAudioContextType::GAME), types::AudioContexts()};
+    device->SetSupportedContexts(contexts);
+    device->SetAvailableContexts(contexts);
+    group->AddNode(device);
+    return device;
+  }
+};
 
 TEST_F(LeAudioDevicesTest, test_add) {
   RawAddress test_address_0 = GetTestAddress(0);
@@ -3311,6 +3334,100 @@ TEST_F(LeAudioDeviceGroupTest, test_TWS_TimeoutAndReconnectSingle) {
 INSTANTIATE_TEST_CASE_P(Test, LeAudioAseConfigurationTest,
                         ::testing::Values(kLeAudioCodingFormatLC3,
                                           kLeAudioCodingFormatVendorSpecific));
+
+TEST_F(LeAudioDeviceGroupTest, GetAudioContexts_GameBackground_IpuSupported) {
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsCisParameterUpdate())
+          .WillByDefault(Return(true));
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsCisTransportLatencyChange())
+          .WillByDefault(Return(true));
+  ON_CALL(btm_interface, AclPeerSupportsCisParameterUpdate)
+          .WillByDefault(Return(std::optional<bool>(true)));
+  ON_CALL(btm_interface, AclPeerSupportsCisTransportLatencyChange)
+          .WillByDefault(Return(std::optional<bool>(true)));
+
+  LeAudioDeviceGroup group(1);
+  auto device = AddDeviceWithGameSupport(&group, GetTestAddress(0));
+
+  ASSERT_TRUE(group.IsIsoParameterUpdateSupported());
+
+  auto manager = AudioContextTypeManager::Get();
+
+  // Assert initial state: GAME context should not be active initially
+  auto [initial_config_context, initial_remote_contexts] =
+          manager->GetAudioContextsForTheGroup(&group);
+  EXPECT_EQ(initial_config_context, LeAudioContextType::UNSPECIFIED);
+  EXPECT_FALSE(initial_remote_contexts.sink.test(LeAudioContextType::GAME));
+
+  manager->SetInGame(true, true);  // in_game=true, is_background=true
+
+  auto [config_context, remote_contexts] = manager->GetAudioContextsForTheGroup(&group);
+
+  EXPECT_EQ(config_context, LeAudioContextType::UNSPECIFIED);
+  EXPECT_FALSE(remote_contexts.sink.test(LeAudioContextType::GAME));
+  EXPECT_FALSE(remote_contexts.source.test(LeAudioContextType::GAME));
+}
+
+TEST_F(LeAudioDeviceGroupTest, GetAudioContexts_GameBackground_IpuNotSupported) {
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsCisParameterUpdate())
+          .WillByDefault(Return(false));
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsCisTransportLatencyChange())
+          .WillByDefault(Return(false));
+  ON_CALL(btm_interface, AclPeerSupportsCisParameterUpdate)
+          .WillByDefault(Return(std::optional<bool>(false)));
+  ON_CALL(btm_interface, AclPeerSupportsCisTransportLatencyChange)
+          .WillByDefault(Return(std::optional<bool>(false)));
+
+  LeAudioDeviceGroup group(1);
+  auto device = AddDeviceWithGameSupport(&group, GetTestAddress(0));
+
+  ASSERT_FALSE(group.IsIsoParameterUpdateSupported());
+
+  auto manager = AudioContextTypeManager::Get();
+
+  // Assert initial state: GAME context should not be active initially
+  auto [initial_config_context, initial_remote_contexts] =
+          manager->GetAudioContextsForTheGroup(&group);
+  EXPECT_EQ(initial_config_context, LeAudioContextType::UNSPECIFIED);
+  EXPECT_FALSE(initial_remote_contexts.sink.test(LeAudioContextType::GAME));
+
+  manager->SetInGame(true, true);  // in_game=true, is_background=true
+
+  auto [config_context, remote_contexts] = manager->GetAudioContextsForTheGroup(&group);
+
+  EXPECT_EQ(config_context, LeAudioContextType::GAME);
+  EXPECT_TRUE(remote_contexts.sink.test(LeAudioContextType::GAME));
+}
+
+TEST_F(LeAudioDeviceGroupTest, GetAudioContexts_GameForeground_IpuSupported) {
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsCisParameterUpdate())
+          .WillByDefault(Return(true));
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsCisTransportLatencyChange())
+          .WillByDefault(Return(true));
+  ON_CALL(btm_interface, AclPeerSupportsCisParameterUpdate)
+          .WillByDefault(Return(std::optional<bool>(true)));
+  ON_CALL(btm_interface, AclPeerSupportsCisTransportLatencyChange)
+          .WillByDefault(Return(std::optional<bool>(true)));
+
+  LeAudioDeviceGroup group(1);
+  auto device = AddDeviceWithGameSupport(&group, GetTestAddress(0));
+
+  ASSERT_TRUE(group.IsIsoParameterUpdateSupported());
+
+  auto manager = AudioContextTypeManager::Get();
+
+  // Assert initial state: GAME context should not be active initially
+  auto [initial_config_context, initial_remote_contexts] =
+          manager->GetAudioContextsForTheGroup(&group);
+  EXPECT_EQ(initial_config_context, LeAudioContextType::UNSPECIFIED);
+  EXPECT_FALSE(initial_remote_contexts.sink.test(LeAudioContextType::GAME));
+
+  manager->SetInGame(true, false);  // in_game=true, is_background=false
+
+  auto [config_context, remote_contexts] = manager->GetAudioContextsForTheGroup(&group);
+
+  EXPECT_EQ(config_context, LeAudioContextType::GAME);
+  EXPECT_TRUE(remote_contexts.sink.test(LeAudioContextType::GAME));
+}
 
 }  // namespace
 }  // namespace internal
