@@ -249,6 +249,7 @@ class BroadcastSinkServiceTest {
         // Check default settings
         val settings = scanSettingsCaptor.lastValue
         assertThat(settings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_LATENCY)
+        assertThat(settings.scanType).isEqualTo(ScanSettings.SCAN_TYPE_PASSIVE)
 
         // Check that BAAS filter was added
         val filters = scanFilterListCaptor.lastValue
@@ -305,6 +306,7 @@ class BroadcastSinkServiceTest {
         // Check custom settings were used
         val settings = scanSettingsCaptor.lastValue
         assertThat(settings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_BALANCED)
+        assertThat(settings.scanType).isEqualTo(ScanSettings.SCAN_TYPE_PASSIVE)
     }
 
     @Test
@@ -421,6 +423,7 @@ class BroadcastSinkServiceTest {
             )
         assertThat(scanSettingsCaptor.lastValue.scanMode)
             .isEqualTo(ScanSettings.SCAN_MODE_LOW_POWER)
+        assertThat(scanSettingsCaptor.lastValue.scanType).isEqualTo(ScanSettings.SCAN_TYPE_PASSIVE)
         val backgroundCallback = scannerCallbackCaptor.lastValue
         clearInvocations(scanController)
 
@@ -444,6 +447,7 @@ class BroadcastSinkServiceTest {
             )
         assertThat(scanSettingsCaptor.lastValue.scanMode)
             .isEqualTo(ScanSettings.SCAN_MODE_LOW_LATENCY)
+        assertThat(scanSettingsCaptor.lastValue.scanType).isEqualTo(ScanSettings.SCAN_TYPE_PASSIVE)
     }
 
     @Test
@@ -463,6 +467,7 @@ class BroadcastSinkServiceTest {
             )
         assertThat(scanSettingsCaptor.lastValue.scanMode)
             .isEqualTo(ScanSettings.SCAN_MODE_LOW_LATENCY)
+        assertThat(scanSettingsCaptor.lastValue.scanType).isEqualTo(ScanSettings.SCAN_TYPE_PASSIVE)
         clearInvocations(scanController)
 
         // When a background scan request is triggered (default to low-power)
@@ -551,6 +556,7 @@ class BroadcastSinkServiceTest {
             )
         val settings = scanSettingsCaptor.lastValue
         assertThat(settings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_POWER)
+        assertThat(settings.scanType).isEqualTo(ScanSettings.SCAN_TYPE_PASSIVE)
     }
 
     @Test

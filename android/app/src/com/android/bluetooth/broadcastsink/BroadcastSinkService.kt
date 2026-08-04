@@ -58,6 +58,7 @@ import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.le_audio.LeAudioConstants
 import com.android.bluetooth.le_audio.LeAudioUtils
 import com.android.bluetooth.le_scan.ScanController
+import com.android.bluetooth.le_scan.ScanUtil.toBuilder
 import com.android.bluetooth.profile.ProfileService
 import com.android.internal.annotations.GuardedBy
 import com.android.internal.annotations.VisibleForTesting
@@ -416,17 +417,25 @@ class BroadcastSinkService(
 
             // 4. Start physical scanner
             val settings =
-                preferredScanSettings
+                preferredScanSettings?.let { makeScanSettingsPassive(it) }
                     ?: ScanSettings.Builder()
                         .setScanMode(
                             if (foreground) ScanSettings.SCAN_MODE_LOW_LATENCY
                             else ScanSettings.SCAN_MODE_LOW_POWER
                         )
                         .setLegacy(false)
+                        .setScanType(ScanSettings.SCAN_TYPE_PASSIVE)
                         .build()
             sinkScanCallback.start(filters, settings)
         }
         return BluetoothStatusCodes.SUCCESS
+    }
+
+    private fun makeScanSettingsPassive(settings: ScanSettings): ScanSettings {
+        if (settings.scanType == ScanSettings.SCAN_TYPE_PASSIVE) {
+            return settings
+        }
+        return settings.toBuilder().setScanType(ScanSettings.SCAN_TYPE_PASSIVE).build()
     }
 
     /**
@@ -488,6 +497,7 @@ class BroadcastSinkService(
                         ScanSettings.Builder()
                             .setScanMode(ScanSettings.SCAN_MODE_LOW_POWER)
                             .setLegacy(false)
+                            .setScanType(ScanSettings.SCAN_TYPE_PASSIVE)
                             .build()
                     sinkScanCallback.start(emptyList(), lowPowerSettings)
                 } else {
