@@ -138,7 +138,7 @@ protected:
                            uint8_t /*maxExtAdvEvents*/,
                            ::BleAdvertiserInterface::AdvertiserStatusCallback /*timeout_cb*/) {
                       static uint8_t advertiser_id = 1;
-                      int8_t tx_power = 32;
+                      int8_t tx_power = 20;
                       uint8_t status = 0;
                       this->adv_callbacks_->OnAdvertisingSetStarted(
                               BroadcastStateMachine::kLeAudioBroadcastRegId, advertiser_id++,
