@@ -101,8 +101,8 @@ class AdapterPropertiesTest(flags: FlagsWrapper) {
     @Test
     fun testCleanupPrevBondRecordsFor() {
         remoteDevices.reset()
-        remoteDevices.addDeviceProperties(TEST_BT_ADDR_BYTES).deviceType = DEVICE_TYPE_LE
-        remoteDevices.addDeviceProperties(TEST_BT_ADDR_BYTES_2).deviceType = DEVICE_TYPE_LE
+        remoteDevices.addDeviceProperties(TEST_BT_ADDR_BYTES).setDeviceType(DEVICE_TYPE_LE)
+        remoteDevices.addDeviceProperties(TEST_BT_ADDR_BYTES_2).setDeviceType(DEVICE_TYPE_LE)
         val device1 = remoteDevices.getDevice(TEST_BT_ADDR_BYTES)
         val device2 = remoteDevices.getDevice(TEST_BT_ADDR_BYTES_2)
 

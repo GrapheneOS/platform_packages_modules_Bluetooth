@@ -49,7 +49,7 @@ import android.util.Pair;
 import androidx.annotation.VisibleForTesting;
 
 import com.android.bluetooth.Util;
-import com.android.bluetooth.btservice.RemoteDevices.DeviceProperties;
+import com.android.bluetooth.btservice.DeviceProperties;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.metrics.MetricsLogger;
 

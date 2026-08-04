@@ -143,7 +143,7 @@ public class BondStateMachineTest {
     private RemoteDevices mRemoteDevices;
     private BondStateMachine mStateMachine;
     private TestLooper mLooper;
-    private RemoteDevices.DeviceProperties mDeviceProperties;
+    private DeviceProperties mDeviceProperties;
     private InOrder mInOrder;
 
     @Parameters(name = "{0}")
@@ -195,14 +195,14 @@ public class BondStateMachineTest {
     @Test
     public void testCreateBondAfterRemoveBond() {
         // Set up two devices already bonded.
-        RemoteDevices.DeviceProperties deviceProperties1, deviceProperties2;
+        DeviceProperties deviceProperties1, deviceProperties2;
         deviceProperties1 = mRemoteDevices.addDeviceProperties(TEST_BT_ADDR_BYTES);
         deviceProperties2 = mRemoteDevices.addDeviceProperties(TEST_BT_ADDR_BYTES_2);
         BluetoothDevice device1, device2;
         device1 = mRemoteDevices.getDevice(TEST_BT_ADDR_BYTES);
         device2 = mRemoteDevices.getDevice(TEST_BT_ADDR_BYTES_2);
-        deviceProperties1.mBondState = BOND_BONDED;
-        deviceProperties2.mBondState = BOND_BONDED;
+        deviceProperties1.setBondState(BOND_BONDED);
+        deviceProperties2.setBondState(BOND_BONDED);
 
         doReturn(AbstractionLayer.BT_STATUS_SUCCESS).when(mNativeInterface).removeBond(any());
         doReturn(true).when(mNativeInterface).createBond(any(), anyInt());
@@ -270,7 +270,7 @@ public class BondStateMachineTest {
         mRemoteDevices.reset();
         mStateMachine.mDevicesWaitingForUuids.clear();
 
-        RemoteDevices.DeviceProperties pendingDeviceProperties =
+        DeviceProperties pendingDeviceProperties =
                 mRemoteDevices.addDeviceProperties(TEST_BT_ADDR_BYTES_2);
         BluetoothDevice pendingDevice = pendingDeviceProperties.getDevice();
         assertThat(pendingDevice).isNotNull();
@@ -284,9 +284,9 @@ public class BondStateMachineTest {
                 TEST_BOND_REASON,
                 0);
 
-        RemoteDevices.DeviceProperties testDeviceProperties =
+        DeviceProperties testDeviceProperties =
                 mRemoteDevices.addDeviceProperties(TEST_BT_ADDR_BYTES);
-        testDeviceProperties.mUuidsBrEdr = TEST_UUIDS;
+        testDeviceProperties.setUuidsBrEdr(TEST_UUIDS);
         BluetoothDevice testDevice = testDeviceProperties.getDevice();
         assertThat(testDevice).isNotNull();
 
@@ -296,7 +296,7 @@ public class BondStateMachineTest {
                 AbstractionLayer.BT_STATUS_RMT_DEV_DOWN,
                 testDevice);
 
-        pendingDeviceProperties.mUuidsBrEdr = TEST_UUIDS;
+        pendingDeviceProperties.setUuidsBrEdr(TEST_UUIDS);
         syncHandler(BondStateMachine.MESSAGE_BOND_STATE_CHANGE); // message was deferred
 
         sendAndDispatchMessage(BondStateMachine.MESSAGE_UUID_UPDATE, pendingDevice);
@@ -318,7 +318,7 @@ public class BondStateMachineTest {
         mDeviceProperties = mRemoteDevices.addDeviceProperties(TEST_BT_ADDR_BYTES);
         mDevice = mDeviceProperties.getDevice();
         assertThat(mDevice).isNotNull();
-        mDeviceProperties.mDeviceType = deviceType;
+        mDeviceProperties.setDeviceType(deviceType);
         mStateMachine.mDevicesWaitingForUuids.clear();
     }
 
@@ -622,7 +622,7 @@ public class BondStateMachineTest {
         // Set up a device and set its initial state to BONDING
         mDeviceProperties = mRemoteDevices.addDeviceProperties(TEST_BT_ADDR_BYTES);
         mDevice = mDeviceProperties.getDevice();
-        mDeviceProperties.mBondState = BOND_BONDING;
+        mDeviceProperties.setBondState(BOND_BONDING);
 
         // Trigger the state change from BONDING to NONE
         mStateMachine.handleBondStateChanged(
@@ -648,7 +648,7 @@ public class BondStateMachineTest {
         // Set up a device and set its initial state to BONDING
         mDeviceProperties = mRemoteDevices.addDeviceProperties(TEST_BT_ADDR_BYTES);
         mDevice = mDeviceProperties.getDevice();
-        mDeviceProperties.mBondState = BOND_BONDING;
+        mDeviceProperties.setBondState(BOND_BONDING);
 
         // Trigger the state change from BONDING to NONE
         mStateMachine.handleBondStateChanged(
@@ -671,7 +671,7 @@ public class BondStateMachineTest {
     public void
             handleBondStateChanged_fromBondingToNone_withTransportBonded_resetsKeyMissingCount() {
         resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
-        mDeviceProperties.mBondState = BOND_BONDING;
+        mDeviceProperties.setBondState(BOND_BONDING);
 
         // Simulate the device being bonded on LE transport
         mDeviceProperties.setBondStatus(
@@ -701,7 +701,7 @@ public class BondStateMachineTest {
     @EnableFlags({Flags.FLAG_MANAGE_BONDS_BY_TRANSPORT, Flags.FLAG_PAIRING_DECOUPLED})
     public void handleBondStateChanged_withTransportBonded_flagsEnabled_resetBondLostCount() {
         resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
-        mDeviceProperties.mBondState = BOND_BONDING;
+        mDeviceProperties.setBondState(BOND_BONDING);
 
         // Simulate the device being bonded on LE transport
         mDeviceProperties.setBondStatus(
@@ -773,9 +773,14 @@ public class BondStateMachineTest {
             boolean shouldBroadcast,
             int broadcastOldState,
             int broadcastNewState,
-            boolean shouldDelayMessageExist) {
+            boolean shouldDelayMessageExist,
+            ParcelUuid[] uuids) {
         // Setup old state before start test.
-        mDeviceProperties.mBondState = oldState;
+        mDeviceProperties.setBondStateForTesting(oldState);
+        if (uuids != null) {
+            // Add dummy UUID for the device.
+            mDeviceProperties.setUuidsBrEdr(uuids);
+        }
 
         try {
             if (uuidUpdate) {
@@ -858,10 +863,6 @@ public class BondStateMachineTest {
             if (pendingBondedDevice != null) {
                 mStateMachine.mDevicesWaitingForUuids.add(mDevice);
             }
-            if (uuids != null) {
-                // Add dummy UUID for the device.
-                mDeviceProperties.mUuidsBrEdr = TEST_UUIDS;
-            }
             testSendIntentCase(
                     oldState,
                     newState,
@@ -870,7 +871,8 @@ public class BondStateMachineTest {
                     shouldBroadcast,
                     broadcastOldState,
                     broadcastNewState,
-                    shouldDelayMessageExist);
+                    shouldDelayMessageExist,
+                    uuids);
         }
     }
 
@@ -979,15 +981,14 @@ public class BondStateMachineTest {
     @EnableFlags(Flags.FLAG_REMOVE_BOND_IN_IDLE_STATE)
     public void testRemoveBondInIdleState_concurrentRequests() {
         // Set up two devices that are bonded
-        RemoteDevices.DeviceProperties deviceProperties1 =
-                mRemoteDevices.addDeviceProperties(TEST_BT_ADDR_BYTES);
+        DeviceProperties deviceProperties1 = mRemoteDevices.addDeviceProperties(TEST_BT_ADDR_BYTES);
         BluetoothDevice device1 = mRemoteDevices.getDevice(TEST_BT_ADDR_BYTES);
-        deviceProperties1.mBondState = BOND_BONDED;
+        deviceProperties1.setBondState(BOND_BONDED);
 
-        RemoteDevices.DeviceProperties deviceProperties2 =
+        DeviceProperties deviceProperties2 =
                 mRemoteDevices.addDeviceProperties(TEST_BT_ADDR_BYTES_2);
         BluetoothDevice device2 = mRemoteDevices.getDevice(TEST_BT_ADDR_BYTES_2);
-        deviceProperties2.mBondState = BOND_BONDED;
+        deviceProperties2.setBondState(BOND_BONDED);
 
         doReturn(AbstractionLayer.BT_STATUS_SUCCESS).when(mNativeInterface).removeBond(any());
 
@@ -1042,10 +1043,9 @@ public class BondStateMachineTest {
     @EnableFlags(Flags.FLAG_REMOVE_BOND_IN_IDLE_STATE)
     public void testBondStateChangeInIdleState_clearsPermissionsAndSetsReason() {
         // Set up a device that is bonded
-        RemoteDevices.DeviceProperties deviceProperties =
-                mRemoteDevices.addDeviceProperties(TEST_BT_ADDR_BYTES);
+        DeviceProperties deviceProperties = mRemoteDevices.addDeviceProperties(TEST_BT_ADDR_BYTES);
         BluetoothDevice device = mRemoteDevices.getDevice(TEST_BT_ADDR_BYTES);
-        deviceProperties.mBondState = BOND_BONDED;
+        deviceProperties.setBondState(BOND_BONDED);
 
         // Mock profile services to be present
         doReturn(Optional.of(mHidHostService)).when(mAdapterService).getHidHostService();
@@ -1111,10 +1111,9 @@ public class BondStateMachineTest {
     @EnableFlags(Flags.FLAG_REMOVE_BOND_IN_IDLE_STATE)
     public void testDuplicateRemoveBondRequests_doesNotBlockCreateBond() {
         // Set up a device that is bonded
-        RemoteDevices.DeviceProperties deviceProperties =
-                mRemoteDevices.addDeviceProperties(TEST_BT_ADDR_BYTES);
+        DeviceProperties deviceProperties = mRemoteDevices.addDeviceProperties(TEST_BT_ADDR_BYTES);
         BluetoothDevice device = mRemoteDevices.getDevice(TEST_BT_ADDR_BYTES);
-        deviceProperties.mBondState = BOND_BONDED;
+        deviceProperties.setBondState(BOND_BONDED);
 
         doReturn(AbstractionLayer.BT_STATUS_SUCCESS).when(mNativeInterface).removeBond(any());
         doReturn(true).when(mNativeInterface).createBond(any(), anyInt());
@@ -1133,7 +1132,7 @@ public class BondStateMachineTest {
         // Now send create bond for another device.
         // We do NOT simulate a bond state change callback for the remove operations.
         // This simulates the "native stack does not respond" scenario.
-        RemoteDevices.DeviceProperties deviceProperties2 =
+        DeviceProperties deviceProperties2 =
                 mRemoteDevices.addDeviceProperties(TEST_BT_ADDR_BYTES_2);
         BluetoothDevice device2 = deviceProperties2.getDevice();
 
@@ -1266,7 +1265,7 @@ public class BondStateMachineTest {
     @RequiresFlagsEnabled(Flags.FLAG_MANAGE_BONDS_BY_TRANSPORT)
     public void testBroadcastIntentWithTransport_Bredr() {
         resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
-        mDeviceProperties.mBondState = BOND_NONE;
+        mDeviceProperties.setBondState(BOND_NONE);
 
         mStateMachine.handleBondStateChanged(
                 mDevice,
@@ -1287,7 +1286,7 @@ public class BondStateMachineTest {
     @RequiresFlagsEnabled(Flags.FLAG_MANAGE_BONDS_BY_TRANSPORT)
     public void testBroadcastIntentWithTransport_Le() {
         resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
-        mDeviceProperties.mBondState = BOND_NONE;
+        mDeviceProperties.setBondState(BOND_NONE);
 
         mStateMachine.handleBondStateChanged(
                 mDevice,
@@ -1308,7 +1307,7 @@ public class BondStateMachineTest {
     @RequiresFlagsEnabled(Flags.FLAG_MANAGE_BONDS_BY_TRANSPORT)
     public void testBroadcastIntentWithTransport_Auto() {
         resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
-        mDeviceProperties.mBondState = BOND_NONE;
+        mDeviceProperties.setBondState(BOND_NONE);
 
         mStateMachine.handleBondStateChanged(
                 mDevice,
@@ -1329,7 +1328,7 @@ public class BondStateMachineTest {
     @RequiresFlagsDisabled(Flags.FLAG_MANAGE_BONDS_BY_TRANSPORT)
     public void testBroadcastIntentWithTransport_FlagsDisabled() {
         resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
-        mDeviceProperties.mBondState = BOND_NONE;
+        mDeviceProperties.setBondState(BOND_NONE);
 
         mStateMachine.handleBondStateChanged(
                 mDevice,
@@ -1351,7 +1350,7 @@ public class BondStateMachineTest {
     public void testBondRecordRetention_UnbondOneTransport() {
         // Setup device as bonded on both LE and BREDR
         resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
-        mDeviceProperties.mBondState = BOND_NONE;
+        mDeviceProperties.setBondState(BOND_NONE);
 
         // Simulate bonding on both transports
         mDeviceProperties.setBondStatus(
@@ -1399,7 +1398,7 @@ public class BondStateMachineTest {
 
         // Verify device properties are either removed or set to BOND_NONE in RemoteDevices
         // (RemoteDevices may retain non-bonded devices in cache)
-        RemoteDevices.DeviceProperties finalProp = mRemoteDevices.getDeviceProperties(mDevice);
+        DeviceProperties finalProp = mRemoteDevices.getDeviceProperties(mDevice);
         if (finalProp != null) {
             assertThat(finalProp.getBondState()).isEqualTo(BOND_NONE);
         }
@@ -1409,7 +1408,7 @@ public class BondStateMachineTest {
     @EnableFlags({Flags.FLAG_MANAGE_BONDS_BY_TRANSPORT})
     public void testClearPermissionsAndPolicies_LeTransport() {
         resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
-        mDeviceProperties.mBondState = BOND_NONE;
+        mDeviceProperties.setBondState(BOND_NONE);
 
         doReturn(Optional.of(mA2dpService)).when(mAdapterService).getA2dpService();
         doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
@@ -1432,7 +1431,7 @@ public class BondStateMachineTest {
     @EnableFlags({Flags.FLAG_MANAGE_BONDS_BY_TRANSPORT})
     public void testClearPermissionsAndPolicies_BredrTransport() {
         resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
-        mDeviceProperties.mBondState = BOND_NONE;
+        mDeviceProperties.setBondState(BOND_NONE);
 
         doReturn(Optional.of(mA2dpService)).when(mAdapterService).getA2dpService();
         doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
@@ -1456,7 +1455,7 @@ public class BondStateMachineTest {
     public void testCreateBond_OnLostTransport_WhileOtherTransportIsBonded() {
         // Setup device as bonded on both LE and BREDR
         resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
-        mDeviceProperties.mBondState = BOND_NONE;
+        mDeviceProperties.setBondState(BOND_NONE);
 
         mDeviceProperties.setBondStatus(
                 BluetoothDevice.TRANSPORT_LE,
@@ -1500,7 +1499,7 @@ public class BondStateMachineTest {
         // Setup device as repairing (isBondLost returns true)
         resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
         doReturn(true).when(mAdapterService).isBondLost(mDevice);
-        mDeviceProperties.mBondState = BOND_BONDING;
+        mDeviceProperties.setBondState(BOND_BONDING);
 
         // Handle bond state change to BOND_BONDED while repairing
         mStateMachine.handleBondStateChanged(
@@ -1528,7 +1527,7 @@ public class BondStateMachineTest {
         // Setup device as not repairing (isBondLost returns false)
         resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
         doReturn(false).when(mAdapterService).isBondLost(mDevice);
-        mDeviceProperties.mBondState = BOND_BONDING;
+        mDeviceProperties.setBondState(BOND_BONDING);
 
         // Handle bond state change to BOND_BONDED when not repairing and missing UUIDs
         mStateMachine.handleBondStateChanged(
