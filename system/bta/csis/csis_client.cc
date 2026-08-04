@@ -320,6 +320,7 @@ public:
        */
       mode = BTM_BLE_OPPORTUNISTIC;
       device->connecting_actively = true;
+      device->is_autoconnect_allowed = true;
     }
     BTA_GATTC_Open(app_id_, address, mode);
   }
@@ -333,6 +334,8 @@ public:
       callbacks_->OnConnectionState(addr, ConnectionState::DISCONNECTED);
       return;
     }
+
+    device->is_autoconnect_allowed = false;
 
     /* Removes all active connections or registrations for connection */
     if (device->IsConnected()) {
@@ -2057,7 +2060,9 @@ public:
         callbacks_->OnConnectionState(remote_bda, ConnectionState::DISCONNECTED);
       }
       DoDisconnectCleanUp(device);
-      StartOpportunisticConnect(remote_bda);
+      if (device->is_autoconnect_allowed && isCsisServerSafe(device)) {
+        StartOpportunisticConnect(remote_bda);
+      }
       return;
     }
 
@@ -2118,8 +2123,8 @@ public:
 
     DoDisconnectCleanUp(device);
 
-    if (isCsisServerSafe(device)) {
-      StartOpportunisticConnect(device->addr);
+    if (device->is_autoconnect_allowed && isCsisServerSafe(device)) {
+      StartOpportunisticConnect(remote_bda);
     }
   }
 
