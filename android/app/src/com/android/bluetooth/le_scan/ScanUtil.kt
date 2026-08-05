@@ -30,7 +30,9 @@ import android.bluetooth.le.ScanSettings.SCAN_MODE_LOW_POWER
 import android.bluetooth.le.ScanSettings.SCAN_MODE_OPPORTUNISTIC
 import android.bluetooth.le.ScanSettings.SCAN_MODE_SCREEN_OFF
 import android.bluetooth.le.ScanSettings.SCAN_MODE_SCREEN_OFF_BALANCED
+import android.companion.CompanionDeviceManager
 import android.content.AttributionSource
+import android.os.Binder
 import android.os.SystemProperties
 import android.provider.Settings
 import android.util.Log
@@ -370,6 +372,32 @@ object ScanUtil {
         client.settings.phy == ScanSettings.PHY_LE_ALL_SUPPORTED ||
             client.settings.phy ==
                 if (use1mPhy) BluetoothDevice.PHY_LE_1M else BluetoothDevice.PHY_LE_CODED
+
+    fun fetchCompanionAssociatedDevices(
+        companionDeviceManager: CompanionDeviceManager,
+        callingPackage: String,
+    ): List<String> {
+        val identity = Binder.clearCallingIdentity()
+        return try {
+            companionDeviceManager.allAssociations
+                .stream()
+                .filter { info ->
+                    info.packageName == callingPackage &&
+                        !info.isSelfManaged &&
+                        info.deviceMacAddress != null
+                }
+                .map { info -> info.deviceMacAddress.toString() }
+                .toList()
+        } catch (se: SecurityException) {
+            // Not an app with associated devices
+            listOf()
+        } catch (e: Exception) {
+            Log.e(TAG, "Cannot check device associations for $callingPackage", e)
+            listOf()
+        } finally {
+            Binder.restoreCallingIdentity(identity)
+        }
+    }
 
     fun shouldUpdateScan(newScanSetting: Int, oldScanSetting: Int) =
         newScanSetting != Int.MIN_VALUE &&
