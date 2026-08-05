@@ -596,7 +596,6 @@ typedef union {
 /* GATT client operation type, used in client callback function
  */
 typedef enum : uint8_t {
-  GATTC_OPTYPE_NONE = 0,
   GATTC_OPTYPE_DISCOVERY = 1,
   GATTC_OPTYPE_READ = 2,
   GATTC_OPTYPE_WRITE = 3,

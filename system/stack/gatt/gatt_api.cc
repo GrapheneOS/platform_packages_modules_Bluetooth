@@ -764,11 +764,10 @@ tGATT_STATUS GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
     return GATT_REQ_NOT_SUPPORTED;
   }
 
-  tGATT_CLCB& clcb = gatt_clcb_alloc(conn_id);
+  tGATT_CLCB& clcb = gatt_clcb_alloc(conn_id, GATTC_OPTYPE_CONFIG);
 
   /* For this request only ATT CID is valid */
   clcb.cid = L2CAP_ATT_CID;
-  clcb.operation = GATTC_OPTYPE_CONFIG;
   tGATT_CL_MSG gatt_cl_msg;
 
   bluetooth::shim::arbiter::GetArbiter().OnOutgoingMtuReq(tcb_idx);
@@ -885,9 +884,8 @@ tGATT_STATUS GATTC_Discover(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, uint16_
     return GATT_ILLEGAL_PARAMETER;
   }
 
-  tGATT_CLCB& clcb = gatt_clcb_alloc(conn_id);
+  tGATT_CLCB& clcb = gatt_clcb_alloc(conn_id, GATTC_OPTYPE_DISCOVERY);
 
-  clcb.operation = GATTC_OPTYPE_DISCOVERY;
   clcb.op_subtype = disc_type;
   clcb.s_handle = start_handle;
   clcb.e_handle = end_handle;
@@ -923,9 +921,8 @@ tGATT_STATUS GATTC_Read(tCONN_ID conn_id, tGATT_READ_TYPE type, tGATT_READ_PARAM
     return GATT_ILLEGAL_PARAMETER;
   }
 
-  tGATT_CLCB& clcb = gatt_clcb_alloc(conn_id);
+  tGATT_CLCB& clcb = gatt_clcb_alloc(conn_id, GATTC_OPTYPE_READ);
 
-  clcb.operation = GATTC_OPTYPE_READ;
   clcb.op_subtype = type;
   clcb.auth_req = p_read->by_handle.auth_req;
   clcb.counter = 0;
@@ -1011,9 +1008,8 @@ tGATT_STATUS GATTC_Write(tCONN_ID conn_id, tGATT_WRITE_TYPE type, tGATT_VALUE* p
     return GATT_ILLEGAL_PARAMETER;
   }
 
-  tGATT_CLCB& clcb = gatt_clcb_alloc(conn_id);
+  tGATT_CLCB& clcb = gatt_clcb_alloc(conn_id, GATTC_OPTYPE_WRITE);
 
-  clcb.operation = GATTC_OPTYPE_WRITE;
   clcb.op_subtype = type;
   clcb.auth_req = p_write->auth_req;
 
@@ -1045,9 +1041,8 @@ tGATT_STATUS GATTC_ExecuteWrite(tCONN_ID conn_id, bool is_execute) {
     return GATT_ILLEGAL_PARAMETER;
   }
 
-  tGATT_CLCB& clcb = gatt_clcb_alloc(conn_id);
+  tGATT_CLCB& clcb = gatt_clcb_alloc(conn_id, GATTC_OPTYPE_EXE_WRITE);
 
-  clcb.operation = GATTC_OPTYPE_EXE_WRITE;
   tGATT_EXEC_FLAG flag = is_execute ? GATT_PREP_WRITE_EXEC : GATT_PREP_WRITE_CANCEL;
   gatt_send_queue_write_cancel(*clcb.p_tcb, &clcb, flag);
   return GATT_SUCCESS;

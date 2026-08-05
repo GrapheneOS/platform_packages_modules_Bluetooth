@@ -393,12 +393,8 @@ TEST_F(GattClTest, test_gatt_cl_send_next_cmd_inq_l2cap_failure) {
   gatt_cb.cl_rcb_map.emplace(app_id, std::move(p_reg));
 
   // Set up clcb
-  tGATT_CLCB clcb{};
-  clcb.conn_id = gatt_create_conn_id(0, app_id);
-  clcb.cid = L2CAP_ATT_CID;
-  clcb.operation = GATTC_OPTYPE_WRITE;
-  clcb.p_tcb = &tcb;
-  clcb.p_reg = gatt_cb.cl_rcb_map[app_id].get();
+  tGATT_CLCB clcb(gatt_create_conn_id(0, app_id), GATTC_OPTYPE_WRITE, &tcb,
+                  gatt_cb.cl_rcb_map[app_id].get(), L2CAP_ATT_CID);
 
   // Set up command queue
   tGATT_CMD_Q cmd{};

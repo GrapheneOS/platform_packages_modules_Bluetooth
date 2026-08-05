@@ -65,7 +65,6 @@ static void bta_gattc_offloaded_service_chg_cback(tCONN_ID conn_id);
 
 /* opcode(tGATTC_OPTYPE) order has to be comply with internal event order */
 static uint16_t bta_gattc_opcode_to_int_evt[] = {
-        /* Skip: GATTC_OPTYPE_NONE */
         /* Skip: GATTC_OPTYPE_DISCOVERY */
         BTA_GATTC_API_READ_EVT,  /* GATTC_OPTYPE_READ */
         BTA_GATTC_API_WRITE_EVT, /* GATTC_OPTYPE_WRITE */
@@ -73,7 +72,7 @@ static uint16_t bta_gattc_opcode_to_int_evt[] = {
 };
 
 static const char* bta_gattc_op_code_name[] = {
-        "Unknown",      /* GATTC_OPTYPE_NONE */
+        "Unknown",      /* Index 0 (Unused) */
         "Discovery",    /* GATTC_OPTYPE_DISCOVERY */
         "Read",         /* GATTC_OPTYPE_READ */
         "Write",        /* GATTC_OPTYPE_WRITE */
@@ -502,7 +501,6 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, tGATTC_OPTYPE op, tGATT_STATUS s
     case GATTC_OPTYPE_EXE_WRITE:
       break;
 
-    case GATTC_OPTYPE_NONE:
     case GATTC_OPTYPE_DISCOVERY:
     case GATTC_OPTYPE_NOTIFICATION:
     case GATTC_OPTYPE_INDICATION:
