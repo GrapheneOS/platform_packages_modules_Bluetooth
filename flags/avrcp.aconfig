@@ -94,3 +94,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "avrcp_timer_leak_fix"
+    namespace: "bluetooth"
+    description: "Fix memory leak of tle timer when AVRCP connection attempt fails"
+    bug: "543084070"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
