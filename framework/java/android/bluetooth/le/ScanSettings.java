@@ -363,6 +363,30 @@ public final class ScanSettings implements Parcelable {
             }
         }
 
+        /** Create an empty builder. */
+        @RequiresNoPermission
+        public Builder() {}
+
+        /**
+         * Create a builder with copies of information from original object.
+         *
+         * @param original original object
+         */
+        @Hide
+        @RequiresNoPermission
+        public Builder(@NonNull ScanSettings original) {
+            mScanMode = original.getScanMode();
+            mCallbackType = original.getCallbackType();
+            mScanResultType = original.getScanResultType();
+            mReportDelayMillis = original.getReportDelayMillis();
+            mMatchMode = original.getMatchMode();
+            mNumOfMatchesPerFilter = original.getNumOfMatches();
+            mLegacy = original.getLegacy();
+            mPhy = original.getPhy();
+            mRssiThreshold = original.getRssiThreshold();
+            mScanType = original.getScanType();
+        }
+
         /**
          * Set scan mode for Bluetooth LE scan.
          *

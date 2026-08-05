@@ -472,19 +472,6 @@ object ScanUtil {
         return true
     }
 
-    fun ScanSettings.toBuilder() =
-        ScanSettings.Builder()
-            .setScanMode(scanMode)
-            .setCallbackType(callbackType)
-            .setScanResultType(scanResultType)
-            .setReportDelay(reportDelayMillis)
-            .setMatchMode(matchMode)
-            .setNumOfMatches(numOfMatches)
-            .setLegacy(legacy)
-            .setPhy(phy)
-            .setRssiThreshold(rssiThreshold)
-            .setScanType(scanType)
-
     fun AttributionSource.toStringShort() = "Source(uid=$uid, $packageName, tag=$attributionTag)"
 
     fun ScanSettings.toStringShort() =
