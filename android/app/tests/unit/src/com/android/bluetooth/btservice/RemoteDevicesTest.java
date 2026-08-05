@@ -85,7 +85,7 @@ import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.TestUtils;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.bas.BatteryService;
-import com.android.bluetooth.btservice.RemoteDevices.DeviceProperties;
+import com.android.bluetooth.btservice.DeviceProperties;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.hfp.HeadsetHalConstants;
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
@@ -607,57 +607,6 @@ public class RemoteDevicesTest {
         assertThat(prop1).isEqualTo(prop2);
     }
 
-    @Test
-    public void testSetGetHfAudioPolicyForRemoteAg() {
-        // Verify that device property is null initially
-        assertThat(mRemoteDevices.getDeviceProperties(mDevice)).isNull();
-
-        mRemoteDevices.addDeviceProperties(Util.getBytesFromAddress(mDevice.getAddress()));
-
-        DeviceProperties deviceProp = mRemoteDevices.getDeviceProperties(mDevice);
-        BluetoothSinkAudioPolicy policies =
-                new BluetoothSinkAudioPolicy.Builder()
-                        .setCallEstablishPolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
-                        .setActiveDevicePolicyAfterConnection(
-                                BluetoothSinkAudioPolicy.POLICY_ALLOWED)
-                        .setInBandRingtonePolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
-                        .build();
-        deviceProp.setHfAudioPolicyForRemoteAg(policies);
-
-        // Verify that the audio policy properties are set and get properly
-        assertThat(mRemoteDevices.getDeviceProperties(mDevice).getHfAudioPolicyForRemoteAg())
-                .isEqualTo(policies);
-    }
-
-    @Test
-    public void testIsCoordinatedSetMemberAsLeAudioEnabled() {
-        ExtendedMockito.doReturn(true)
-                .when(() -> Config.isProfileSupported(BluetoothProfile.CSIP_SET_COORDINATOR));
-
-        // Verify that device property is null initially
-        assertThat(mRemoteDevices.getDeviceProperties(mDevice)).isNull();
-        mRemoteDevices.addDeviceProperties(Util.getBytesFromAddress(mDevice.getAddress()));
-
-        DeviceProperties deviceProp = mRemoteDevices.getDeviceProperties(mDevice);
-        deviceProp.setIsCoordinatedSetMember(true);
-
-        assertThat(deviceProp.isCoordinatedSetMember()).isTrue();
-    }
-
-    @Test
-    public void testIsCoordinatedSetMemberAsLeAudioDisabled() {
-        ExtendedMockito.doReturn(false)
-                .when(() -> Config.isProfileSupported(BluetoothProfile.CSIP_SET_COORDINATOR));
-
-        // Verify that device property is null initially
-        assertThat(mRemoteDevices.getDeviceProperties(mDevice)).isNull();
-        mRemoteDevices.addDeviceProperties(Util.getBytesFromAddress(mDevice.getAddress()));
-
-        DeviceProperties deviceProp = mRemoteDevices.getDeviceProperties(mDevice);
-        deviceProp.setIsCoordinatedSetMember(true);
-
-        assertThat(deviceProp.isCoordinatedSetMember()).isFalse();
-    }
 
     @Test
     public void testIsDeviceNull() {
@@ -1450,8 +1399,8 @@ public class RemoteDevicesTest {
                         new ParcelUuid(UUID.randomUUID()),
                         BluetoothDevice.TAK_STATE_NONE,
                         BluetoothStatusCodes.SUCCESS);
-        RemoteDevices.DeviceProperties.TakSession session =
-                new RemoteDevices.DeviceProperties.TakSession(
+        DeviceProperties.TakSession session =
+                new DeviceProperties.TakSession(
                         status, mock(IBluetoothTakCallback.class));
         deviceProp.setLeTakSession(session);
 
@@ -1488,8 +1437,8 @@ public class RemoteDevicesTest {
                         new ParcelUuid(UUID.randomUUID()),
                         BluetoothDevice.TAK_STATE_NONE,
                         BluetoothStatusCodes.SUCCESS);
-        RemoteDevices.DeviceProperties.TakSession session =
-                new RemoteDevices.DeviceProperties.TakSession(status, mockCallback);
+        DeviceProperties.TakSession session =
+                new DeviceProperties.TakSession(status, mockCallback);
         deviceProp.setLeTakSession(session);
 
         mRemoteDevices.takSessionStatusChangeCallback(
@@ -1516,8 +1465,8 @@ public class RemoteDevicesTest {
                         new ParcelUuid(UUID.randomUUID()),
                         BluetoothDevice.TAK_STATE_NONE,
                         BluetoothStatusCodes.SUCCESS);
-        RemoteDevices.DeviceProperties.TakSession session =
-                new RemoteDevices.DeviceProperties.TakSession(
+        DeviceProperties.TakSession session =
+                new DeviceProperties.TakSession(
                         status, mock(IBluetoothTakCallback.class));
         deviceProp.setLeTakSession(session);
         assertThat(deviceProp.getLeTakSession()).isNull();
@@ -1543,8 +1492,8 @@ public class RemoteDevicesTest {
                         BluetoothDevice.TAK_STATE_NONE,
                         BluetoothStatusCodes.SUCCESS);
         IBluetoothTakCallback mockCallback = mock(IBluetoothTakCallback.class);
-        RemoteDevices.DeviceProperties.TakSession session =
-                new RemoteDevices.DeviceProperties.TakSession(status, mockCallback);
+        DeviceProperties.TakSession session =
+                new DeviceProperties.TakSession(status, mockCallback);
         deviceProp.setLeTakSession(session);
 
         mRemoteDevices.takSessionStatusChangeCallback(
@@ -1589,8 +1538,8 @@ public class RemoteDevicesTest {
                         BluetoothDevice.TAK_STATE_NONE,
                         BluetoothStatusCodes.SUCCESS);
         IBluetoothTakCallback mockCallback = mock(IBluetoothTakCallback.class);
-        RemoteDevices.DeviceProperties.TakSession session =
-                new RemoteDevices.DeviceProperties.TakSession(status, mockCallback);
+        DeviceProperties.TakSession session =
+                new DeviceProperties.TakSession(status, mockCallback);
         deviceProp.setLeTakSession(session);
 
         mRemoteDevices.takSessionStatusChangeCallback(
@@ -1637,8 +1586,8 @@ public class RemoteDevicesTest {
                         BluetoothDevice.TAK_STATE_NONE,
                         BluetoothStatusCodes.SUCCESS);
         IBluetoothTakCallback mockCallback = mock(IBluetoothTakCallback.class);
-        RemoteDevices.DeviceProperties.TakSession session =
-                new RemoteDevices.DeviceProperties.TakSession(status, mockCallback);
+        DeviceProperties.TakSession session =
+                new DeviceProperties.TakSession(status, mockCallback);
         deviceProp.setLeTakSession(session);
 
         mRemoteDevices.takSessionStatusChangeCallback(

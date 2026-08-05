@@ -26,7 +26,6 @@ import android.os.BluetoothServiceManager;
 import java.util.function.Consumer;
 
 /** Class for performing registration for Bluetooth service. */
-@Hide
 @SystemApi(client = SystemApi.Client.MODULE_LIBRARIES)
 public class BluetoothFrameworkInitializer {
     private BluetoothFrameworkInitializer() {}

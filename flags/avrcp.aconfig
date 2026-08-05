@@ -84,3 +84,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "avrcp_use_independent_browse_timer"
+    namespace: "bluetooth"
+    description: "Provide independent browse and control response timers"
+    bug: "542682389"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}

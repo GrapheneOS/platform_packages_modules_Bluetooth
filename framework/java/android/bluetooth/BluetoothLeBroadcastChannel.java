@@ -18,7 +18,6 @@ package android.bluetooth;
 
 import static java.util.Objects.requireNonNull;
 
-import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.RequiresNoPermission;
@@ -32,7 +31,6 @@ import java.util.Objects;
  * This class contains the Broadcast Isochronous Channel level information as defined in the BASE
  * structure of the Basic Audio Profile.
  */
-@Hide
 @SystemApi
 public final class BluetoothLeBroadcastChannel implements Parcelable {
     private static final int UNKNOWN_VALUE_PLACEHOLDER = -1;
@@ -80,7 +78,6 @@ public final class BluetoothLeBroadcastChannel implements Parcelable {
      *
      * @return true if the channel is selected by Broadcast Assistant for the Broadcast Sink
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public boolean isSelected() {
@@ -92,7 +89,6 @@ public final class BluetoothLeBroadcastChannel implements Parcelable {
      *
      * @return Broadcast Isochronous Channel index
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public int getChannelIndex() {
@@ -104,7 +100,6 @@ public final class BluetoothLeBroadcastChannel implements Parcelable {
      *
      * @return codec specific configuration for this Broadcast Channel
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @NonNull BluetoothLeAudioCodecConfigMetadata getCodecMetadata() {
@@ -124,7 +119,7 @@ public final class BluetoothLeBroadcastChannel implements Parcelable {
     }
 
     /** A {@link Parcelable.Creator} to create {@link BluetoothLeBroadcastChannel} from parcel. */
-    @Hide @SystemApi @NonNull
+    @SystemApi @NonNull
     public static final Creator<BluetoothLeBroadcastChannel> CREATOR =
             new Creator<>() {
                 public @NonNull BluetoothLeBroadcastChannel createFromParcel(@NonNull Parcel in) {
@@ -143,7 +138,6 @@ public final class BluetoothLeBroadcastChannel implements Parcelable {
             };
 
     /** Builder for {@link BluetoothLeBroadcastChannel}. */
-    @Hide
     @SystemApi
     public static final class Builder {
         private boolean mIsSelected = false;
@@ -151,7 +145,6 @@ public final class BluetoothLeBroadcastChannel implements Parcelable {
         private BluetoothLeAudioCodecConfigMetadata mCodecMetadata = null;
 
         /** Create an empty builder. */
-        @Hide
         @SystemApi
         public Builder() {}
 
@@ -160,7 +153,6 @@ public final class BluetoothLeBroadcastChannel implements Parcelable {
          *
          * @param original original object
          */
-        @Hide
         @SystemApi
         public Builder(@NonNull BluetoothLeBroadcastChannel original) {
             mIsSelected = original.isSelected();
@@ -177,7 +169,6 @@ public final class BluetoothLeBroadcastChannel implements Parcelable {
          *     Broadcast Sink
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setSelected(boolean isSelected) {
@@ -192,7 +183,6 @@ public final class BluetoothLeBroadcastChannel implements Parcelable {
          * @throws IllegalArgumentException if the input argument is not valid
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setChannelIndex(int channelIndex) {
@@ -211,7 +201,6 @@ public final class BluetoothLeBroadcastChannel implements Parcelable {
          * @throws NullPointerException if codecMetadata is null
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setCodecMetadata(
@@ -228,7 +217,6 @@ public final class BluetoothLeBroadcastChannel implements Parcelable {
          * @throws NullPointerException if {@link NonNull} items are null
          * @throws IllegalArgumentException if the object cannot be built
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull BluetoothLeBroadcastChannel build() {

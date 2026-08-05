@@ -43,7 +43,6 @@ import java.util.List;
  * detected that the BIS is encrypted, whether the server requires a Broadcast_Code, and whether the
  * server is decrypting the BIS.
  */
-@Hide
 @SystemApi
 public final class BluetoothLeBroadcastReceiveState implements Parcelable {
     /**
@@ -70,7 +69,7 @@ public final class BluetoothLeBroadcastReceiveState implements Parcelable {
     /**
      * Indicates that the Broadcast Sink is not synchronized with the Periodic Advertisements (PA)
      */
-    @Hide @SystemApi public static final int PA_SYNC_STATE_IDLE = 0;
+    @SystemApi public static final int PA_SYNC_STATE_IDLE = 0;
 
     /**
      * Indicates that the Broadcast Sink requested the Broadcast Assistant to synchronize with the
@@ -78,22 +77,22 @@ public final class BluetoothLeBroadcastReceiveState implements Parcelable {
      *
      * <p>This is also known as scan delegation or scan offloading.
      */
-    @Hide @SystemApi public static final int PA_SYNC_STATE_SYNCINFO_REQUEST = 1;
+    @SystemApi public static final int PA_SYNC_STATE_SYNCINFO_REQUEST = 1;
 
     /** Indicates that the Broadcast Sink is synchronized with the Periodic Advertisements (PA). */
-    @Hide @SystemApi public static final int PA_SYNC_STATE_SYNCHRONIZED = 2;
+    @SystemApi public static final int PA_SYNC_STATE_SYNCHRONIZED = 2;
 
     /**
      * Indicates that the Broadcast Sink was unable to synchronize with the Periodic Advertisements
      * (PA).
      */
-    @Hide @SystemApi public static final int PA_SYNC_STATE_FAILED_TO_SYNCHRONIZE = 3;
+    @SystemApi public static final int PA_SYNC_STATE_FAILED_TO_SYNCHRONIZE = 3;
 
     /**
      * Indicates that the Broadcast Sink should be synchronized with the Periodic Advertisements
      * (PA) using the Periodic Advertisements Synchronization Transfer (PAST) procedure.
      */
-    @Hide @SystemApi public static final int PA_SYNC_STATE_NO_PAST = 4;
+    @SystemApi public static final int PA_SYNC_STATE_NO_PAST = 4;
 
     /** Indicates that the Broadcast Sink synchronization state is invalid. */
     @Hide public static final int PA_SYNC_STATE_INVALID = 0xFFFF;
@@ -114,26 +113,26 @@ public final class BluetoothLeBroadcastReceiveState implements Parcelable {
      * Indicates that the Broadcast Sink is synchronized with an unencrypted audio stream from a
      * Broadcast Source
      */
-    @Hide @SystemApi public static final int BIG_ENCRYPTION_STATE_NOT_ENCRYPTED = 0;
+    @SystemApi public static final int BIG_ENCRYPTION_STATE_NOT_ENCRYPTED = 0;
 
     /**
      * Indicates that the Broadcast Sink needs a Broadcast Code to synchronize with an audio stream
      * from a Broadcast Source, which was not provided when the audio stream from the Broadcast
      * Source was added.
      */
-    @Hide @SystemApi public static final int BIG_ENCRYPTION_STATE_CODE_REQUIRED = 1;
+    @SystemApi public static final int BIG_ENCRYPTION_STATE_CODE_REQUIRED = 1;
 
     /**
      * Indicates that the Broadcast Sink is synchronized with an encrypted audio stream from a
      * Broadcast Source.
      */
-    @Hide @SystemApi public static final int BIG_ENCRYPTION_STATE_DECRYPTING = 2;
+    @SystemApi public static final int BIG_ENCRYPTION_STATE_DECRYPTING = 2;
 
     /**
      * Indicates that the Broadcast Sink is unable to decrypt an audio stream from a Broadcast
      * Source due to an incorrect Broadcast Code.
      */
-    @Hide @SystemApi public static final int BIG_ENCRYPTION_STATE_BAD_CODE = 3;
+    @SystemApi public static final int BIG_ENCRYPTION_STATE_BAD_CODE = 3;
 
     /** Indicates that the Broadcast Sink encryption state is invalid. */
     @Hide public static final int BIG_ENCRYPTION_STATE_INVALID = 0xFFFF;
@@ -280,7 +279,6 @@ public final class BluetoothLeBroadcastReceiveState implements Parcelable {
      *
      * @return source ID assigned by the BASS server
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @IntRange(from = 0x00, to = 0xFF) int getSourceId() {
@@ -295,7 +293,6 @@ public final class BluetoothLeBroadcastReceiveState implements Parcelable {
      *
      * @return address type of the Broadcast Source
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @BluetoothDevice.AddressType int getSourceAddressType() {
@@ -308,7 +305,6 @@ public final class BluetoothLeBroadcastReceiveState implements Parcelable {
      *
      * @return MAC address of the Broadcast Source
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @NonNull BluetoothDevice getSourceDevice() {
@@ -322,7 +318,6 @@ public final class BluetoothLeBroadcastReceiveState implements Parcelable {
      *
      * @return 1-byte long Advertising_SID of the Broadcast Source
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public int getSourceAdvertisingSid() {
@@ -334,7 +329,6 @@ public final class BluetoothLeBroadcastReceiveState implements Parcelable {
      *
      * @return 3-byte long Broadcast_ID of the Broadcast Source
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public int getBroadcastId() {
@@ -351,7 +345,6 @@ public final class BluetoothLeBroadcastReceiveState implements Parcelable {
      *
      * @return Periodic Advertisement synchronization state
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @PaSyncState int getPaSyncState() {
@@ -367,7 +360,6 @@ public final class BluetoothLeBroadcastReceiveState implements Parcelable {
      *
      * @return encryption state of a Broadcast Isochronous Group (BIG)
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @BigEncryptionState int getBigEncryptionState() {
@@ -382,7 +374,6 @@ public final class BluetoothLeBroadcastReceiveState implements Parcelable {
      * @return 16-octet Broadcast Code, or null if {@link #getBigEncryptionState()} does not return
      *     {@link #BIG_ENCRYPTION_STATE_BAD_CODE}
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @Nullable byte[] getBadCode() {
@@ -416,7 +407,6 @@ public final class BluetoothLeBroadcastReceiveState implements Parcelable {
      * @return a list of bitfield on whether a Broadcast Isochronous Stream (BIS) is synchronized
      *     between the sink and source
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @NonNull List<Long> getBisSyncState() {
@@ -430,7 +420,6 @@ public final class BluetoothLeBroadcastReceiveState implements Parcelable {
      *
      * @return metadata for every subgroup added to this Broadcast Sink
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @NonNull List<BluetoothLeAudioContentMetadata> getSubgroupMetadata() {
@@ -493,7 +482,7 @@ public final class BluetoothLeBroadcastReceiveState implements Parcelable {
     /**
      * A {@link Parcelable.Creator} to create {@link BluetoothLeBroadcastReceiveState} from parcel.
      */
-    @Hide @SystemApi @NonNull
+    @SystemApi @NonNull
     public static final Creator<BluetoothLeBroadcastReceiveState> CREATOR =
             new Creator<>() {
                 public @NonNull BluetoothLeBroadcastReceiveState createFromParcel(

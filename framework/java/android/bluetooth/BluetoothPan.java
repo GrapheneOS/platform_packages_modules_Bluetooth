@@ -62,7 +62,6 @@ import java.util.concurrent.Executor;
  *
  * <p>Each method is protected with its appropriate permission.
  */
-@Hide
 @SystemApi
 public final class BluetoothPan implements BluetoothProfile {
     private static final String TAG = BluetoothPan.class.getSimpleName();
@@ -345,7 +344,6 @@ public final class BluetoothPan implements BluetoothProfile {
      * @param connectionPolicy is the connection policy to set to for this profile
      * @return true if connectionPolicy is set, false on error
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -369,7 +367,6 @@ public final class BluetoothPan implements BluetoothProfile {
     }
 
     /** {@inheritDoc} */
-    @Hide
     @SystemApi
     @Override
     @RequiresBluetoothConnectPermission
@@ -415,7 +412,6 @@ public final class BluetoothPan implements BluetoothProfile {
     }
 
     /** {@inheritDoc} */
-    @Hide
     @SystemApi
     @Override
     @RequiresBluetoothConnectPermission
@@ -443,7 +439,6 @@ public final class BluetoothPan implements BluetoothProfile {
      * @deprecated Use {@link #requestTetheredInterface} with {@link TetheredInterfaceCallback}
      *     instead.
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED, TETHER_PRIVILEGED})
@@ -481,7 +476,6 @@ public final class BluetoothPan implements BluetoothProfile {
      * @return new instance of {@link TetheredInterfaceRequest} which can be used to turn off
      *     Bluetooth tethering or {@code null} if service is not enabled
      */
-    @Hide
     @SystemApi(client = MODULE_LIBRARIES)
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED, TETHER_PRIVILEGED})
@@ -526,7 +520,6 @@ public final class BluetoothPan implements BluetoothProfile {
      *
      * @return true if tethering is on, false if not or some error occurred
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(BLUETOOTH_CONNECT)

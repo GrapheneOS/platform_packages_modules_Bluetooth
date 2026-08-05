@@ -445,13 +445,10 @@ public:
       max_ce_len = overwrite_max_ce_len;
     }
 
-    log::info("L2CA_UpdateBleConnParams for device {} min_ce_len:{} max_ce_len:{}", address,
-              min_ce_len, max_ce_len);
-    if (!stack::l2cap::get_interface().L2CA_UpdateBleConnParams(
-                address, connection_interval, connection_interval, 0x000A, 0x0064 /*1s*/,
-                min_ce_len, max_ce_len)) {
-      log::warn("Unable to update L2CAP ble connection parameters peer:{}", address);
-    }
+    log::info("leConnectionUpdate for device {} min_ce_len:{} max_ce_len:{}", address, min_ce_len,
+              max_ce_len);
+    stack::leConnectionUpdate(address, connection_interval, connection_interval, 0x000A,
+                              0x0064 /*1s*/, min_ce_len, max_ce_len);
     return connection_interval;
   }
 

@@ -34,7 +34,6 @@ import java.util.List;
  * Record of energy and activity information from controller and underlying bt stack state.Timestamp
  * the record with system time.
  */
-@Hide
 @SystemApi(client = SystemApi.Client.PRIVILEGED_APPS)
 public final class BluetoothActivityEnergyInfo implements Parcelable {
     private final long mTimestamp;

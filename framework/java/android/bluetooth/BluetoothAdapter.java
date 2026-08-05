@@ -236,7 +236,7 @@ public final class BluetoothAdapter {
     @Hide public static final int STATE_BLE_TURNING_ON = State.BLE_TURNING_ON;
 
     /** Indicates the local Bluetooth adapter is in LE only mode. */
-    @Hide @SystemApi public static final int STATE_BLE_ON = State.BLE_ON;
+    @SystemApi public static final int STATE_BLE_ON = State.BLE_ON;
 
     /** Indicates the local Bluetooth adapter is turning off LE only mode. */
     @Hide public static final int STATE_BLE_TURNING_OFF = State.BLE_TURNING_OFF;
@@ -247,7 +247,6 @@ public final class BluetoothAdapter {
      * registers multiple RFCOMM listeners, and needs a way to determine which service record the
      * incoming {@link BluetoothSocket} is using.
      */
-    @Hide
     @SystemApi
     @SuppressLint("ActionValue")
     public static final String EXTRA_RFCOMM_LISTENER_ID =
@@ -270,7 +269,6 @@ public final class BluetoothAdapter {
     public @interface RfcommListenerResult {}
 
     /** Human-readable string helper for Adapter state */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public static @NonNull String nameForState(@InternalAdapterState int state) {
@@ -363,7 +361,6 @@ public final class BluetoothAdapter {
      * <p>Applications can also listen for {@link #ACTION_STATE_CHANGED} for global notification
      * whenever Bluetooth is turned on or off.
      */
-    @Hide
     @SystemApi
     @RequiresLegacyBluetoothPermission
     @RequiresBluetoothConnectPermission
@@ -383,7 +380,6 @@ public final class BluetoothAdapter {
      * android.app.Activity#RESULT_CANCELED} if the user has rejected the request or an error
      * occurred.
      */
-    @Hide
     @SystemApi
     @SdkConstant(SdkConstantType.ACTIVITY_INTENT_ACTION)
     public static final String ACTION_REQUEST_BLE_SCAN_ALWAYS_AVAILABLE =
@@ -458,7 +454,7 @@ public final class BluetoothAdapter {
      * Used as parameter for {@link #setBluetoothHciSnoopLoggingMode}, indicates that the Bluetooth
      * HCI snoop logging should be disabled.
      */
-    @Hide @SystemApi
+    @SystemApi
     public static final int BT_SNOOP_LOG_MODE_DISABLED =
             IBluetoothManager.BT_SNOOP_LOG_MODE_DISABLED;
 
@@ -469,7 +465,7 @@ public final class BluetoothAdapter {
      *
      * <p>See {@link #BT_SNOOP_LOG_MODE_FULL} to enable logging of all information available.
      */
-    @Hide @SystemApi
+    @SystemApi
     public static final int BT_SNOOP_LOG_MODE_FILTERED =
             IBluetoothManager.BT_SNOOP_LOG_MODE_FILTERED;
 
@@ -479,7 +475,7 @@ public final class BluetoothAdapter {
      *
      * <p>See {@link #BT_SNOOP_LOG_MODE_FILTERED} to enable logging with filtered information.
      */
-    @Hide @SystemApi
+    @SystemApi
     public static final int BT_SNOOP_LOG_MODE_FULL = IBluetoothManager.BT_SNOOP_LOG_MODE_FULL;
 
     @Hide
@@ -509,13 +505,13 @@ public final class BluetoothAdapter {
     public @interface ActiveDeviceUse {}
 
     /** Use the specified device for audio (a2dp and hearing aid profile) */
-    @Hide @SystemApi public static final int ACTIVE_DEVICE_AUDIO = 0;
+    @SystemApi public static final int ACTIVE_DEVICE_AUDIO = 0;
 
     /** Use the specified device for phone calls (headset profile and hearing aid profile) */
-    @Hide @SystemApi public static final int ACTIVE_DEVICE_PHONE_CALL = 1;
+    @SystemApi public static final int ACTIVE_DEVICE_PHONE_CALL = 1;
 
     /** Use the specified device for a2dp, hearing aid profile, and headset profile */
-    @Hide @SystemApi public static final int ACTIVE_DEVICE_ALL = 2;
+    @SystemApi public static final int ACTIVE_DEVICE_ALL = 2;
 
     @Hide
     @IntDef({
@@ -714,7 +710,6 @@ public final class BluetoothAdapter {
      *
      * <p>Always contains the extra fields {@link #EXTRA_AUTO_ON_STATE}
      */
-    @Hide
     @SystemApi
     @RequiresPermission(BLUETOOTH_PRIVILEGED)
     @SdkConstant(SdkConstantType.BROADCAST_INTENT_ACTION)
@@ -727,22 +722,22 @@ public final class BluetoothAdapter {
      *
      * <p>Possible values are: {@link #AUTO_ON_STATE_DISABLED}, {@link #AUTO_ON_STATE_ENABLED}
      */
-    @Hide @SystemApi
+    @SystemApi
     public static final String EXTRA_AUTO_ON_STATE = IBluetoothManager.EXTRA_AUTO_ON_STATE;
 
     /** Indicates the AutoOn feature is OFF. */
-    @Hide @SystemApi
+    @SystemApi
     public static final int AUTO_ON_STATE_DISABLED = IBluetoothManager.AUTO_ON_STATE_DISABLED;
 
     /** Indicates the AutoOn feature is ON. */
-    @Hide @SystemApi
+    @SystemApi
     public static final int AUTO_ON_STATE_ENABLED = IBluetoothManager.AUTO_ON_STATE_ENABLED;
 
     /** Audio mode representing output only. */
-    @Hide @SystemApi public static final String AUDIO_MODE_OUTPUT_ONLY = "audio_mode_output_only";
+    @SystemApi public static final String AUDIO_MODE_OUTPUT_ONLY = "audio_mode_output_only";
 
     /** Audio mode representing both output and microphone input. */
-    @Hide @SystemApi public static final String AUDIO_MODE_DUPLEX = "audio_mode_duplex";
+    @SystemApi public static final String AUDIO_MODE_DUPLEX = "audio_mode_duplex";
 
     private final IBinder mToken = new Binder(DESCRIPTOR);
 
@@ -910,7 +905,6 @@ public final class BluetoothAdapter {
      * Interface for Bluetooth activity energy info callback. Should be implemented by applications
      * and set when calling {@link #requestControllerActivityEnergyInfo}.
      */
-    @Hide
     @SystemApi
     public interface OnBluetoothActivityEnergyInfoCallback {
         /**
@@ -1200,7 +1194,6 @@ public final class BluetoothAdapter {
      *     turned off
      * @throws UnsupportedOperationException if distance measurement is not supported on this device
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -1242,7 +1235,6 @@ public final class BluetoothAdapter {
      *
      * @return true if the local Bluetooth LE adapter is turned on
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public boolean isLeEnabled() {
@@ -1274,7 +1266,6 @@ public final class BluetoothAdapter {
      *
      * @return true to indicate success, or false on immediate error
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(BLUETOOTH_CONNECT)
@@ -1314,7 +1305,6 @@ public final class BluetoothAdapter {
      *
      * @return true to indicate Bluetooth LE will be available, or false on immediate error
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(BLUETOOTH_CONNECT)
@@ -1535,7 +1525,6 @@ public final class BluetoothAdapter {
      * @param persist Indicate whether the off state should be persisted following the next reboot
      * @return true to indicate adapter shutdown has begun, or false on immediate error
      */
-    @Hide
     @SystemApi
     @RequiresLegacyBluetoothAdminPermission
     @RequiresBluetoothConnectPermission
@@ -1598,7 +1587,6 @@ public final class BluetoothAdapter {
      *
      * @return true to indicate that the config file was successfully cleared
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -1643,7 +1631,6 @@ public final class BluetoothAdapter {
      *
      * @return a list of the UUIDs supported by the local Bluetooth Adapter.
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(BLUETOOTH_CONNECT)
@@ -1733,7 +1720,6 @@ public final class BluetoothAdapter {
      * @return status code indicating whether the scan mode was successfully set
      * @throws IllegalArgumentException if the mode is not a valid scan mode
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothScanPermission
     @RequiresPermission(allOf = {BLUETOOTH_SCAN, BLUETOOTH_PRIVILEGED})
@@ -1783,7 +1769,6 @@ public final class BluetoothAdapter {
      * @throws IllegalArgumentException if {@code timeout} duration in seconds is more than {@link
      *     Integer#MAX_VALUE}
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothScanPermission
     @RequiresPermission(allOf = {BLUETOOTH_SCAN, BLUETOOTH_PRIVILEGED})
@@ -1807,7 +1792,6 @@ public final class BluetoothAdapter {
      *     milliseconds since the epoch. This time can be in the future if {@link #startDiscovery()}
      *     has been called recently.
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -1920,7 +1904,6 @@ public final class BluetoothAdapter {
      * @throws IllegalArgumentException if device is null or profiles is not one of {@link
      *     ActiveDeviceUse}
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED, MODIFY_PHONE_STATE})
@@ -1957,7 +1940,6 @@ public final class BluetoothAdapter {
      * @throws IllegalArgumentException if device is null or profiles is not one of {@link
      *     ActiveDeviceUse}
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED, MODIFY_PHONE_STATE})
@@ -1994,7 +1976,6 @@ public final class BluetoothAdapter {
      * @return A list of active bluetooth devices
      * @throws IllegalArgumentException If profile is not one of {@link ActiveDeviceProfile}
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -2054,7 +2035,6 @@ public final class BluetoothAdapter {
      *
      * <p>To change this setting, use {@link #ACTION_REQUEST_BLE_SCAN_ALWAYS_AVAILABLE}.
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public boolean isBleScanAlwaysAvailable() {
@@ -2290,7 +2270,6 @@ public final class BluetoothAdapter {
      *
      * @return whether the Bluetooth distance measurement is supported
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -2368,7 +2347,6 @@ public final class BluetoothAdapter {
      * @param callback the callback that will be called with either the {@link
      *     BluetoothActivityEnergyInfo} object, or the error code if an error has occurred
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -2405,7 +2383,6 @@ public final class BluetoothAdapter {
      * @return {@link List} of bonded {@link BluetoothDevice} ordered by how recently they were
      *     connected
      */
-    @Hide
     @SystemApi
     @RequiresLegacyBluetoothAdminPermission
     @RequiresBluetoothConnectPermission
@@ -2456,7 +2433,6 @@ public final class BluetoothAdapter {
      * @return a list of integers indicating the ids of supported profiles as defined in {@link
      *     BluetoothProfile}.
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -2525,7 +2501,6 @@ public final class BluetoothAdapter {
      *
      * @return the connection state
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @ConnectionState int getConnectionState() {
@@ -2749,7 +2724,6 @@ public final class BluetoothAdapter {
      * @throws IllegalArgumentException if {@code pendingIntent} is not created with the {@link
      *     PendingIntent#FLAG_IMMUTABLE} flag.
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -2773,7 +2747,6 @@ public final class BluetoothAdapter {
      * @param uuid uuid for SDP record
      * @return a status code from {@link BluetoothStatusCodes}
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -2796,7 +2769,6 @@ public final class BluetoothAdapter {
      * @throws IllegalStateException if the socket could not be retrieved because the application is
      *     trying to obtain a socket for a listener it did not register (incorrect {@code uuid}).
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -3382,7 +3354,6 @@ public final class BluetoothAdapter {
      *
      * <p>This API should only be used by NFC
      */
-    @Hide
     @SystemApi
     @RequiresLegacyBluetoothAdminPermission
     @RequiresBluetoothConnectPermission
@@ -3414,7 +3385,6 @@ public final class BluetoothAdapter {
      * error interface in order to allow the caller to determine next steps based on the {@code
      * ErrorCode}.
      */
-    @Hide
     @SystemApi
     public interface OobDataCallback {
         /**
@@ -3488,7 +3458,6 @@ public final class BluetoothAdapter {
      * @throws NullPointerException if callback is null.
      * @throws IllegalArgumentException if the transport is not valid.
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -4116,7 +4085,6 @@ public final class BluetoothAdapter {
      * @throws IllegalArgumentException The same {@link OnMetadataChangedListener} and {@link
      *     BluetoothDevice} are registered twice.
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -4192,7 +4160,6 @@ public final class BluetoothAdapter {
      * @throws NullPointerException If {@code listener} or {@code device} is null.
      * @throws IllegalArgumentException If {@code device} has not been registered before.
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -4224,7 +4191,6 @@ public final class BluetoothAdapter {
     }
 
     /** This interface is used to implement {@link BluetoothAdapter} metadata listener. */
-    @Hide
     @SystemApi
     public interface OnMetadataChangedListener {
         /**
@@ -4289,7 +4255,6 @@ public final class BluetoothAdapter {
      * @return true if the callback was registered successfully, false otherwise
      * @throws IllegalArgumentException if the callback is already registered
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -4315,7 +4280,6 @@ public final class BluetoothAdapter {
      * @param callback is the connection callback you wish to unregister
      * @return true if the callback was unregistered successfully, false otherwise
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -4337,7 +4301,6 @@ public final class BluetoothAdapter {
      * This abstract class is used to implement callbacks for when a bluetooth classic or Bluetooth
      * Low Energy (BLE) device is either connected or disconnected.
      */
-    @Hide
     @SystemApi
     public abstract static class BluetoothConnectionCallback {
         /**
@@ -4460,7 +4423,6 @@ public final class BluetoothAdapter {
      * @throws IllegalArgumentException if this BluetoothDevice object has an invalid address or the
      *     Bundle doesn't conform to its requirements
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -4531,7 +4493,6 @@ public final class BluetoothAdapter {
      * @throws IllegalArgumentException if this BluetoothDevice object has an invalid address or the
      *     Bundle doesn't conform to its requirements
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -4574,7 +4535,6 @@ public final class BluetoothAdapter {
      * @throws NullPointerException if device is null
      * @throws IllegalArgumentException if the device's address is invalid
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -4652,7 +4612,6 @@ public final class BluetoothAdapter {
      * @throws NullPointerException if executor or callback is null
      * @throws IllegalArgumentException if the callback is already registered
      */
-    @Hide
     @SystemApi
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
     @RegisterPreferredAudioProfilesCallbackReturnValues
@@ -4703,7 +4662,6 @@ public final class BluetoothAdapter {
      * @throws NullPointerException if the callback is null
      * @throws IllegalArgumentException if the callback has not been registered
      */
-    @Hide
     @SystemApi
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
     @UnRegisterPreferredAudioProfilesCallbackReturnValues
@@ -4725,7 +4683,6 @@ public final class BluetoothAdapter {
      * A callback for preferred audio profile changes that arise from calls to {@link
      * #setPreferredAudioProfiles(BluetoothDevice, Bundle)}.
      */
-    @Hide
     @SystemApi
     public interface PreferredAudioProfilesChangedCallback {
         /**
@@ -4751,7 +4708,6 @@ public final class BluetoothAdapter {
          * @param preferredAudioProfiles a Bundle mapping audio mode to its preferred audio profile
          * @param status whether the operation succeeded or timed out
          */
-        @Hide
         @SystemApi
         void onPreferredAudioProfilesChanged(
                 @NonNull BluetoothDevice device,
@@ -4816,7 +4772,6 @@ public final class BluetoothAdapter {
      * @throws NullPointerException if executor or callback is null
      * @throws IllegalArgumentException if the callback is already registered
      */
-    @Hide
     @SystemApi
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
     @RegisterBluetoothQualityReportReadyCallbackReturnValues
@@ -4856,7 +4811,6 @@ public final class BluetoothAdapter {
      * @throws NullPointerException if the callback is null
      * @throws IllegalArgumentException if the callback has not been registered
      */
-    @Hide
     @SystemApi
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
     @UnRegisterBluetoothQualityReportReadyCallbackReturnValues
@@ -4875,7 +4829,6 @@ public final class BluetoothAdapter {
     }
 
     /** A callback for Bluetooth Quality Report that arise from the controller. */
-    @Hide
     @SystemApi
     public interface BluetoothQualityReportReadyCallback {
         /**
@@ -4890,7 +4843,6 @@ public final class BluetoothAdapter {
          * @param bluetoothQualityReport a Parcel that contains info about Bluetooth Quality
          * @param status whether the operation succeeded or timed out
          */
-        @Hide
         @SystemApi
         void onBluetoothQualityReportReady(
                 @NonNull BluetoothDevice device,
@@ -4906,7 +4858,6 @@ public final class BluetoothAdapter {
      * @return status code indicating whether the logging mode was successfully set
      * @throws IllegalArgumentException if the mode is not a valid logging mode
      */
-    @Hide
     @SystemApi
     @RequiresPermission(BLUETOOTH_PRIVILEGED)
     @SetSnoopLogModeStatusCode
@@ -4929,7 +4880,6 @@ public final class BluetoothAdapter {
      *
      * @return the current HCI snoop logging mode applied at Bluetooth startup
      */
-    @Hide
     @SystemApi
     @RequiresPermission(BLUETOOTH_PRIVILEGED)
     @BluetoothSnoopLogMode
@@ -4947,7 +4897,6 @@ public final class BluetoothAdapter {
      * <p>Note: This will return false if there are user restriction that disallows Bluetooth. See
      * {@link android.os.UserManager#DISALLOW_BLUETOOTH}
      */
-    @Hide
     @SystemApi
     @RequiresPermission(BLUETOOTH_PRIVILEGED)
     public boolean isAutoOnSupported() {
@@ -4964,7 +4913,6 @@ public final class BluetoothAdapter {
      * @return true if the auto on feature is enabled for the current user
      * @throws IllegalStateException if feature is not supported
      */
-    @Hide
     @SystemApi
     @RequiresPermission(BLUETOOTH_PRIVILEGED)
     public boolean isAutoOnEnabled() {
@@ -4982,7 +4930,6 @@ public final class BluetoothAdapter {
      * @param status true if the feature is enabled
      * @throws IllegalStateException if feature is not supported
      */
-    @Hide
     @SystemApi
     @RequiresPermission(BLUETOOTH_PRIVILEGED)
     public void setAutoOnEnabled(boolean status) {
@@ -5011,7 +4958,6 @@ public final class BluetoothAdapter {
      * @return {@code BluetoothStatusCodes.FEATURE_SUPPORTED} if chipset supports on-chip tds filter
      *     scan
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothScanPermission
     @RequiresPermission(allOf = {BLUETOOTH_SCAN, BLUETOOTH_PRIVILEGED})
@@ -5029,7 +4975,6 @@ public final class BluetoothAdapter {
      * Callbacks for receiving response of HCI Vendor-Specific Commands and Vendor-Specific Events
      * that arise from the controller.
      */
-    @Hide
     @SystemApi
     public interface BluetoothHciVendorSpecificCallback {
         /**
@@ -5197,7 +5142,6 @@ public final class BluetoothAdapter {
      * @throws IllegalArgumentException if the callback is already registered, or event codes not in
      *     a valid range
      */
-    @Hide
     @SystemApi
     @RequiresPermission(BLUETOOTH_PRIVILEGED)
     public void registerBluetoothHciVendorSpecificCallback(
@@ -5247,7 +5191,6 @@ public final class BluetoothAdapter {
      * @throws IllegalArgumentException if the callback is already registered, or event codes not in
      *     a valid range
      */
-    @Hide
     @SystemApi
     @RequiresPermission(BLUETOOTH_PRIVILEGED)
     public void registerBluetoothHciVendorSpecificCallback(
@@ -5297,7 +5240,6 @@ public final class BluetoothAdapter {
      * @param callback user implementation of the {@link BluetoothHciVendorCallback}
      * @throws IllegalArgumentException if the callback has not been registered
      */
-    @Hide
     @SystemApi
     @RequiresPermission(BLUETOOTH_PRIVILEGED)
     public void unregisterBluetoothHciVendorSpecificCallback(
@@ -5331,7 +5273,6 @@ public final class BluetoothAdapter {
      * @throws IllegalArgumentException if the ocf is not in a valid range
      * @throws IllegalStateException when a callback has not been registered
      */
-    @Hide
     @SystemApi
     @RequiresPermission(BLUETOOTH_PRIVILEGED)
     public void sendBluetoothHciVendorSpecificCommand(
@@ -5394,7 +5335,6 @@ public final class BluetoothAdapter {
      *
      * @return {@code true} if LE CoC socket hardware offload is supported, {@code false} otherwise.
      */
-    @Hide
     @SystemApi
     @RequiresPermission(BLUETOOTH_PRIVILEGED)
     public boolean isLeCocSocketOffloadSupported() {
@@ -5431,7 +5371,6 @@ public final class BluetoothAdapter {
      *
      * @return {@code true} if RFCOMM socket hardware offload is supported, {@code false} otherwise.
      */
-    @Hide
     @SystemApi
     @RequiresPermission(BLUETOOTH_PRIVILEGED)
     public boolean isRfcommSocketOffloadSupported() {
@@ -5447,7 +5386,6 @@ public final class BluetoothAdapter {
      *
      * @return instance of {@link GattOffloadCapabilities} or null if an error has occurred
      */
-    @Hide
     @SystemApi
     @FlaggedApi(Flags.FLAG_GATT_OFFLOAD_API)
     @RequiresPermission(BLUETOOTH_PRIVILEGED)
@@ -5602,7 +5540,6 @@ public final class BluetoothAdapter {
      *     preloaded. The callback will provide the 16-byte Database Hash, as defined in the
      *     Bluetooth Core Specification, of the preloaded database.
      */
-    @Hide
     @SystemApi
     @FlaggedApi(Flags.FLAG_PRELOAD_GATT_DATABASE)
     @RequiresBluetoothConnectPermission

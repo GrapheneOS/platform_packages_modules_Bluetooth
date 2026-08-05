@@ -103,3 +103,25 @@ enum class McpOpcode(val value: Int, val supportedOpcodeBit: Int) {
     LAST_GROUP(0x43, 19),
     GOTO_GROUP(0x44, 20),
 }
+
+enum class ServiceStatus {
+    OK,
+    INVALID_FEATURE_FLAGS,
+    SERVICE_UNAVAILABLE,
+    UNKNOWN_ERROR,
+}
+
+enum class PlayerStateField {
+    PLAYBACK_STATE,
+    PLAYBACK_SPEED,
+    SEEKING_SPEED,
+    PLAYING_ORDER,
+    TRACK_POSITION,
+    PLAYER_NAME,
+    ICON_URL,
+    ICON_OBJ_ID,
+    PLAYING_ORDER_SUPPORTED,
+    OPCODES_SUPPORTED,
+    TRACK_TITLE,
+    TRACK_DURATION,
+}

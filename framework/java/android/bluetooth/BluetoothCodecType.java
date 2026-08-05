@@ -105,7 +105,6 @@ public final class BluetoothCodecType implements Parcelable {
      * @param codecId the unique codec id
      * @param codecName the codec name
      */
-    @Hide
     @SystemApi
     public BluetoothCodecType(int codecType, long codecId, @NonNull String codecName) {
         mNativeCodecType = codecType;
@@ -193,7 +192,6 @@ public final class BluetoothCodecType implements Parcelable {
      * @param codecType the static codec type
      * @return the codec type if valid
      */
-    @Hide
     @SystemApi
     public static @Nullable BluetoothCodecType createFromType(
             @BluetoothCodecConfig.SourceCodecType int codecType) {
@@ -222,7 +220,6 @@ public final class BluetoothCodecType implements Parcelable {
      * @param codecId the codec ID
      * @return the codec type if valid
      */
-    @Hide
     @SystemApi
     public static @Nullable BluetoothCodecType createFromId(@CodecId long codecId) {
         if (codecId == CODEC_ID_SBC) {

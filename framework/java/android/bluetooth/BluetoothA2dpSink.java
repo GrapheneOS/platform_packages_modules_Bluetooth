@@ -46,7 +46,6 @@ import java.util.List;
  * <p>BluetoothA2dpSink is a proxy object for controlling the Bluetooth A2DP Sink Service via IPC.
  * Use {@link BluetoothAdapter#getProfileProxy} to get the BluetoothA2dpSink proxy object.
  */
-@Hide
 @SystemApi
 public final class BluetoothA2dpSink implements BluetoothProfile {
     private static final String TAG = BluetoothA2dpSink.class.getSimpleName();
@@ -68,7 +67,6 @@ public final class BluetoothA2dpSink implements BluetoothProfile {
      * #STATE_DISCONNECTED}, {@link #STATE_CONNECTING}, {@link #STATE_CONNECTED}, {@link
      * #STATE_DISCONNECTING}.
      */
-    @Hide
     @SystemApi
     @SuppressLint("ActionValue")
     @RequiresBluetoothConnectPermission
@@ -193,7 +191,6 @@ public final class BluetoothA2dpSink implements BluetoothProfile {
      * @param connectionPolicy is the connection policy to set to for this profile
      * @return true if connectionPolicy is set, false on error
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -225,7 +222,6 @@ public final class BluetoothA2dpSink implements BluetoothProfile {
      * @param device Bluetooth device
      * @return connection policy of the device
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -251,7 +247,6 @@ public final class BluetoothA2dpSink implements BluetoothProfile {
      * @param device BluetoothDevice device
      * @return true if audio is playing (A2dp is streaming music), false otherwise
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})

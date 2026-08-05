@@ -43,7 +43,6 @@ import java.util.Objects;
  * of this class to synchronize with an LE Audio Broadcast group in order to listen to audio from
  * Broadcast subgroup using one or more Broadcast Channels.
  */
-@Hide
 @SystemApi
 public final class BluetoothLeBroadcastMetadata implements Parcelable {
     // Information needed for adding broadcast Source
@@ -82,21 +81,21 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
     public @interface AudioConfigQuality {}
 
     /** Audio config quality is none, default value used for audio config quality. */
-    @Hide @SystemApi public static final int AUDIO_CONFIG_QUALITY_NONE = 0;
+    @SystemApi public static final int AUDIO_CONFIG_QUALITY_NONE = 0;
 
     /**
      * Audio config quality is standard. This indicates the BIG shall include at least one broadcast
      * Audio Stream configuration defined as Mandatory for a Broadcast Sink in Basic Audio Profile,
      * Version 1 or later, table 6.4
      */
-    @Hide @SystemApi public static final int AUDIO_CONFIG_QUALITY_STANDARD = 0x1 << 0;
+    @SystemApi public static final int AUDIO_CONFIG_QUALITY_STANDARD = 0x1 << 0;
 
     /**
      * Audio config quality is standard. This indicates the BIG shall include at least one broadcast
      * Audio Stream configuration setting listed in Public Broadcast Profile, Version 1 or later,
      * table 4.2
      */
-    @Hide @SystemApi public static final int AUDIO_CONFIG_QUALITY_HIGH = 0x1 << 1;
+    @SystemApi public static final int AUDIO_CONFIG_QUALITY_HIGH = 0x1 << 1;
 
     // BASE structure
 
@@ -206,7 +205,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
      *
      * @return address type of the Broadcast Source
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @BluetoothDevice.AddressType int getSourceAddressType() {
@@ -219,7 +217,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
      *
      * @return MAC address of the Broadcast Source
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @NonNull BluetoothDevice getSourceDevice() {
@@ -233,7 +230,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
      *
      * @return 1-byte long Advertising_SID of the Broadcast Source
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public int getSourceAdvertisingSid() {
@@ -245,7 +241,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
      *
      * @return 3-byte long Broadcast_ID of the Broadcast Source
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public int getBroadcastId() {
@@ -253,7 +248,7 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
     }
 
     /** Indicated that Periodic Advertising Sync interval is unknown. */
-    @Hide @SystemApi public static final int PA_SYNC_INTERVAL_UNKNOWN = 0xFFFF;
+    @SystemApi public static final int PA_SYNC_INTERVAL_UNKNOWN = 0xFFFF;
 
     /**
      * Get Periodic Advertising Sync interval of the broadcast Source.
@@ -261,7 +256,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
      * @return Periodic Advertising Sync interval of the broadcast Source, {@link
      *     #PA_SYNC_INTERVAL_UNKNOWN} if unknown
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public int getPaSyncInterval() {
@@ -273,7 +267,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
      *
      * @return true if the Broadcast Source is encrypted
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public boolean isEncrypted() {
@@ -284,7 +277,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
      * Return {@code true} if this Broadcast Group is broadcasting Public Broadcast Announcement
      * otherwise return {@code false}.
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public boolean isPublicBroadcast() {
@@ -296,7 +288,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
      *
      * @return broadcast name or null for this Broadcast Group
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @Nullable String getBroadcastName() {
@@ -316,7 +307,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
      * @return Broadcast Code currently set for this Broadcast Source, {@code null} if code is not
      *     required or code is currently unknown
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @Nullable byte[] getBroadcastCode() {
@@ -330,7 +320,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
      *
      * @return presentation delay of this Broadcast Source in microseconds
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @IntRange(from = 0, to = 0xFFFFFF) int getPresentationDelayMicros() {
@@ -342,7 +331,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
      *
      * @return Broadcast audio config quality for this Broadcast Group
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @AudioConfigQuality int getAudioConfigQuality() {
@@ -350,7 +338,7 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
     }
 
     /** Indicated that rssi value is unknown. */
-    @Hide @SystemApi public static final int RSSI_UNKNOWN = 0x7F;
+    @SystemApi public static final int RSSI_UNKNOWN = 0x7F;
 
     /**
      * Get the Received Signal Strength Indication (RSSI) value of this Broadcast Source.
@@ -361,7 +349,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
      *
      * @return the RSSI {@link #RSSI_UNKNOWN} if unknown
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @IntRange(from = -127, to = 127) int getRssi() {
@@ -374,7 +361,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
      * @return public broadcast metadata for this Broadcast Group, {@code null} if no public
      *     metadata exists
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @Nullable BluetoothLeAudioContentMetadata getPublicBroadcastMetadata() {
@@ -387,7 +373,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
      * @return list of subgroups in this broadcast source, which should contain at least one
      *     subgroup for each Broadcast Source
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @NonNull List<BluetoothLeBroadcastSubgroup> getSubgroups() {
@@ -430,7 +415,7 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
     }
 
     /** A {@link Parcelable.Creator} to create {@link BluetoothLeBroadcastMetadata} from parcel. */
-    @Hide @SystemApi @NonNull
+    @SystemApi @NonNull
     public static final Creator<BluetoothLeBroadcastMetadata> CREATOR =
             new Creator<>() {
                 public @NonNull BluetoothLeBroadcastMetadata createFromParcel(@NonNull Parcel in) {
@@ -478,7 +463,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
     private static final int UNKNOWN_VALUE_PLACEHOLDER = -1;
 
     /** Builder for {@link BluetoothLeBroadcastMetadata}. */
-    @Hide
     @SystemApi
     public static final class Builder {
         private @BluetoothDevice.AddressType int mSourceAddressType =
@@ -498,7 +482,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
         private final List<BluetoothLeBroadcastSubgroup> mSubgroups = new ArrayList<>();
 
         /** Create an empty builder. */
-        @Hide
         @SystemApi
         public Builder() {}
 
@@ -507,7 +490,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
          *
          * @param original original object
          */
-        @Hide
         @SystemApi
         public Builder(@NonNull BluetoothLeBroadcastMetadata original) {
             mSourceAddressType = original.getSourceAddressType();
@@ -543,7 +525,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
          * @throws NullPointerException if sourceDevice is null
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setSourceDevice(
@@ -572,7 +553,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
          * @param sourceAdvertisingSid 1-byte long Advertising_SID of the Broadcast Source
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setSourceAdvertisingSid(int sourceAdvertisingSid) {
@@ -586,7 +566,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
          * @param broadcastId 3-byte long Broadcast_ID of the Broadcast Source
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setBroadcastId(int broadcastId) {
@@ -601,7 +580,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
          *     #PA_SYNC_INTERVAL_UNKNOWN} if unknown
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setPaSyncInterval(int paSyncInterval) {
@@ -619,7 +597,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
          * @param isEncrypted whether the Broadcast Source is encrypted
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setEncrypted(boolean isEncrypted) {
@@ -634,7 +611,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
          *     Announcement
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setPublicBroadcast(boolean isPublicBroadcast) {
@@ -649,7 +625,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
          *     provided
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setBroadcastName(@Nullable String broadcastName) {
@@ -671,7 +646,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
          *     not required
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setBroadcastCode(@Nullable byte[] broadcastCode) {
@@ -690,7 +664,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
          *     0xFFFFFF]
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setPresentationDelayMicros(
@@ -711,7 +684,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
          * @param audioConfigQuality broadcast audio config quality for this Broadcast Group
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setAudioConfigQuality(@AudioConfigQuality int audioConfigQuality) {
@@ -730,7 +702,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
          * @return this builder
          * @throws IllegalArgumentException if rssi is not in the range [-127, 127].
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setRssi(@IntRange(from = -127, to = 127) int rssi) {
@@ -749,7 +720,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
          *     null} if no public meta data provided
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setPublicBroadcastMetadata(
@@ -765,7 +735,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
          * @throws NullPointerException if subgroup is null
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder addSubgroup(@NonNull BluetoothLeBroadcastSubgroup subgroup) {
@@ -780,7 +749,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
          *
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder clearSubgroup() {
@@ -795,7 +763,6 @@ public final class BluetoothLeBroadcastMetadata implements Parcelable {
          * @throws IllegalArgumentException if the object cannot be built
          * @throws NullPointerException if {@link NonNull} items are null
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull BluetoothLeBroadcastMetadata build() {

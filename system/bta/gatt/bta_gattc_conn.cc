@@ -20,6 +20,7 @@
 
 #include <base/functional/bind.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <com_android_bluetooth_flags.h>
 
@@ -254,6 +255,12 @@ static void bta_gattc_conn_db_cache_init(tBTA_GATTC_CLCB* p_clcb) {
     return;
   }
   /* Database empty, and no service discovery in progress. Try loading cache. */
+
+  if (android::sysprop::bluetooth::Ble::debug_force_service_discovery().value_or(false)) {
+    log::warn("Service discovery is forced for {}", p_clcb->p_srcb->server_bda);
+    bta_gattc_initiate_discover_internal(p_clcb->p_srcb->server_bda, p_clcb->transport, true);
+    return;
+  }
 
   // Only load the cache for bonded devices, as per spec
   gatt::Database db = get_security_client_interface().BTM_IsBonded(p_clcb->bda, BT_TRANSPORT_AUTO)

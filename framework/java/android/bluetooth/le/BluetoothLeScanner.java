@@ -316,7 +316,6 @@ public final class BluetoothLeScanner {
      * @param callback Callback used to deliver scan results.
      */
     @FlaggedApi(Flags.FLAG_ENFORCE_NON_NULL_WORKSOURCE)
-    @Hide
     @SystemApi
     @RequiresLegacyBluetoothAdminPermission
     @RequiresBluetoothScanPermission
@@ -345,7 +344,6 @@ public final class BluetoothLeScanner {
      * @param callback Callback used to deliver scan results.
      */
     @FlaggedApi(Flags.FLAG_ENFORCE_NON_NULL_WORKSOURCE)
-    @Hide
     @SystemApi
     @RequiresLegacyBluetoothAdminPermission
     @RequiresBluetoothScanPermission

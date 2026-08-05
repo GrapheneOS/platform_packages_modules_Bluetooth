@@ -38,7 +38,6 @@ import java.util.List;
  * {@link DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING}. Use {@link ChannelSoundingParams.Builder}
  * to create an instance of this class.
  */
-@Hide
 @SystemApi
 public final class ChannelSoundingParams implements Parcelable {
 
@@ -90,22 +89,22 @@ public final class ChannelSoundingParams implements Parcelable {
     public static final int ROLE_REFLECTOR = 1;
 
     /** Sight type is unknown. */
-    @Hide @SystemApi public static final int SIGHT_TYPE_UNKNOWN = 0;
+    @SystemApi public static final int SIGHT_TYPE_UNKNOWN = 0;
 
     /** Remote device is in line of sight. */
-    @Hide @SystemApi public static final int SIGHT_TYPE_LINE_OF_SIGHT = 1;
+    @SystemApi public static final int SIGHT_TYPE_LINE_OF_SIGHT = 1;
 
     /** Remote device is not in line of sight. */
-    @Hide @SystemApi public static final int SIGHT_TYPE_NON_LINE_OF_SIGHT = 2;
+    @SystemApi public static final int SIGHT_TYPE_NON_LINE_OF_SIGHT = 2;
 
     /** Location type is unknown. */
-    @Hide @SystemApi public static final int LOCATION_TYPE_UNKNOWN = 0;
+    @SystemApi public static final int LOCATION_TYPE_UNKNOWN = 0;
 
     /** The location of the usecase is indoor. */
-    @Hide @SystemApi public static final int LOCATION_TYPE_INDOOR = 1;
+    @SystemApi public static final int LOCATION_TYPE_INDOOR = 1;
 
     /** The location of the usecase is outdoor. */
-    @Hide @SystemApi public static final int LOCATION_TYPE_OUTDOOR = 2;
+    @SystemApi public static final int LOCATION_TYPE_OUTDOOR = 2;
 
     /**
      * Return value for {@link
@@ -113,22 +112,22 @@ public final class ChannelSoundingParams implements Parcelable {
      * {@link DistanceMeasurementManager#getLocalChannelSoundingMaxSupportedSecurityLevel()} when
      * Channel Sounding is not supported, or encounters an internal error.
      */
-    @Hide @SystemApi public static final int CS_SECURITY_LEVEL_UNKNOWN = 0;
+    @SystemApi public static final int CS_SECURITY_LEVEL_UNKNOWN = 0;
 
     /** Either CS tone or CS RTT. */
-    @Hide @SystemApi public static final int CS_SECURITY_LEVEL_ONE = 1;
+    @SystemApi public static final int CS_SECURITY_LEVEL_ONE = 1;
 
     /** 150 ns CS RTT accuracy and CS tones. */
-    @Hide @SystemApi public static final int CS_SECURITY_LEVEL_TWO = 2;
+    @SystemApi public static final int CS_SECURITY_LEVEL_TWO = 2;
 
     /** 10 ns CS RTT accuracy and CS tones. */
-    @Hide @SystemApi public static final int CS_SECURITY_LEVEL_THREE = 3;
+    @SystemApi public static final int CS_SECURITY_LEVEL_THREE = 3;
 
     /**
      * Level 3 with the addition of CS RTT sounding sequence or random sequence payloads, and
      * support of the Normalized Attack Detector Metric requirements.
      */
-    @Hide @SystemApi public static final int CS_SECURITY_LEVEL_FOUR = 4;
+    @SystemApi public static final int CS_SECURITY_LEVEL_FOUR = 4;
 
     private final int mSightType;
     private final int mLocationType;
@@ -154,7 +153,6 @@ public final class ChannelSoundingParams implements Parcelable {
     }
 
     /** Returns sight type of this ChannelSoundingParams. */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @SightType int getSightType() {
@@ -162,7 +160,6 @@ public final class ChannelSoundingParams implements Parcelable {
     }
 
     /** Returns location type of this ChannelSoundingParams. */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @LocationType int getLocationType() {
@@ -170,7 +167,6 @@ public final class ChannelSoundingParams implements Parcelable {
     }
 
     /** Returns CS security level of this ChannelSoundingParams. */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @CsSecurityLevel int getCsSecurityLevel() {
@@ -247,7 +243,6 @@ public final class ChannelSoundingParams implements Parcelable {
             };
 
     /** Builder for {@link ChannelSoundingParams}. */
-    @Hide
     @SystemApi
     public static final class Builder {
         private int mSightType = SIGHT_TYPE_UNKNOWN;
@@ -263,7 +258,6 @@ public final class ChannelSoundingParams implements Parcelable {
          * @param sightType sight type of this ChannelSoundingParams
          * @return the same Builder instance
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setSightType(@SightType int sightType) {
@@ -281,7 +275,6 @@ public final class ChannelSoundingParams implements Parcelable {
          * @param locationType location type of this ChannelSoundingParams
          * @return the same Builder instance
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setLocationType(@LocationType int locationType) {
@@ -301,7 +294,6 @@ public final class ChannelSoundingParams implements Parcelable {
          * @param csSecurityLevel cs security level of this ChannelSoundingParams
          * @return the same Builder instance
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setCsSecurityLevel(@CsSecurityLevel int csSecurityLevel) {
@@ -378,7 +370,6 @@ public final class ChannelSoundingParams implements Parcelable {
         }
 
         /** Build the {@link ChannelSoundingParams} object. */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull ChannelSoundingParams build() {

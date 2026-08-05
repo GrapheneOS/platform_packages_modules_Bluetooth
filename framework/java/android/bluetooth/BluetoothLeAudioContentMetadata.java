@@ -16,7 +16,6 @@
 
 package android.bluetooth;
 
-import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.RequiresNoPermission;
@@ -33,7 +32,6 @@ import java.util.Locale;
 import java.util.Objects;
 
 /** A class representing the media metadata information defined in the Basic Audio Profile. */
-@Hide
 @SystemApi
 public final class BluetoothLeAudioContentMetadata implements Parcelable {
     // From Generic Audio assigned numbers
@@ -81,7 +79,6 @@ public final class BluetoothLeAudioContentMetadata implements Parcelable {
      * @return title and/or summary of Audio Stream content in UTF-8 format, null if this metadata
      *     does not exist
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @Nullable String getProgramInfo() {
@@ -93,7 +90,6 @@ public final class BluetoothLeAudioContentMetadata implements Parcelable {
      *
      * @return ISO 639-3 formatted language code, null if this metadata does not exist
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @Nullable String getLanguage() {
@@ -128,7 +124,7 @@ public final class BluetoothLeAudioContentMetadata implements Parcelable {
     /**
      * A {@link Parcelable.Creator} to create {@link BluetoothLeAudioContentMetadata} from parcel.
      */
-    @Hide @SystemApi @NonNull
+    @SystemApi @NonNull
     public static final Creator<BluetoothLeAudioContentMetadata> CREATOR =
             new Creator<>() {
                 public @NonNull BluetoothLeAudioContentMetadata createFromParcel(
@@ -157,7 +153,6 @@ public final class BluetoothLeAudioContentMetadata implements Parcelable {
      * @throws IllegalArgumentException if <var>rawBytes</var> is null or when the raw bytes cannot
      *     be parsed to build the object
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public static @NonNull BluetoothLeAudioContentMetadata fromRawBytes(@NonNull byte[] rawBytes) {
@@ -194,7 +189,6 @@ public final class BluetoothLeAudioContentMetadata implements Parcelable {
     }
 
     /** Builder for {@link BluetoothLeAudioContentMetadata}. */
-    @Hide
     @SystemApi
     public static final class Builder {
         private String mProgramInfo = null;
@@ -202,7 +196,6 @@ public final class BluetoothLeAudioContentMetadata implements Parcelable {
         private byte[] mRawMetadata = null;
 
         /** Create an empty builder */
-        @Hide
         @SystemApi
         public Builder() {}
 
@@ -211,7 +204,6 @@ public final class BluetoothLeAudioContentMetadata implements Parcelable {
          *
          * @param original original object
          */
-        @Hide
         @SystemApi
         public Builder(@NonNull BluetoothLeAudioContentMetadata original) {
             mProgramInfo = original.getProgramInfo();
@@ -226,7 +218,6 @@ public final class BluetoothLeAudioContentMetadata implements Parcelable {
          *     this metadata does not exist
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setProgramInfo(@Nullable String programInfo) {
@@ -240,7 +231,6 @@ public final class BluetoothLeAudioContentMetadata implements Parcelable {
          *
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setLanguage(@Nullable String language) {
@@ -254,7 +244,6 @@ public final class BluetoothLeAudioContentMetadata implements Parcelable {
          * @return constructed {@link BluetoothLeAudioContentMetadata}
          * @throws IllegalArgumentException if the object cannot be built
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull BluetoothLeAudioContentMetadata build() {

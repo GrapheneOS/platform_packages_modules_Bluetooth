@@ -88,6 +88,8 @@ public:
   uint16_t service_handle = GAP_INVALID_HANDLE;
   bool is_connecting_actively = false;
 
+  bool known_service_handles = false;
+
   uint8_t gatt_svc_validation_steps = 0xFE;
   bool isGattServiceValid() { return gatt_svc_validation_steps == 0; }
 
@@ -197,6 +199,7 @@ public:
   void ClearSvcData() {
     GattServiceDevice::service_handle = GAP_INVALID_HANDLE;
     GattServiceDevice::gatt_svc_validation_steps = 0xFE;
+    GattServiceDevice::known_service_handles = false;
 
     active_preset_handle = GAP_INVALID_HANDLE;
     active_preset_ccc_handle = GAP_INVALID_HANDLE;

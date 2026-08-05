@@ -82,7 +82,7 @@ import android.util.Log;
 import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.PermissionUtil;
 import com.android.bluetooth.Util;
-import com.android.bluetooth.btservice.RemoteDevices.DeviceProperties;
+import com.android.bluetooth.btservice.DeviceProperties;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.le_scan.ScanUtil;
 import com.android.bluetooth.metrics.MetricsLogger;

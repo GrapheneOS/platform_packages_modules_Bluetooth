@@ -52,7 +52,6 @@ import java.util.function.Consumer;
  * Service via IPC. Use {@link BluetoothAdapter#getProfileProxy} to get the BluetoothLeBroadcast
  * proxy object.
  */
-@Hide
 @SystemApi
 public final class BluetoothLeBroadcast implements AutoCloseable, BluetoothProfile {
     private static final String TAG = BluetoothLeBroadcast.class.getSimpleName();
@@ -121,7 +120,6 @@ public final class BluetoothLeBroadcast implements AutoCloseable, BluetoothProfi
     }
 
     /** Interface for receiving events related to Broadcast Source */
-    @Hide
     @SystemApi
     public interface Callback {
         @Hide
@@ -152,7 +150,6 @@ public final class BluetoothLeBroadcast implements AutoCloseable, BluetoothProfi
          * @param reason for broadcast start
          * @param broadcastId as defined by the Basic Audio Profile
          */
-        @Hide
         @SystemApi
         void onBroadcastStarted(@Reason int reason, int broadcastId);
 
@@ -161,7 +158,6 @@ public final class BluetoothLeBroadcast implements AutoCloseable, BluetoothProfi
          *
          * @param reason for broadcast start failure
          */
-        @Hide
         @SystemApi
         void onBroadcastStartFailed(@Reason int reason);
 
@@ -170,7 +166,6 @@ public final class BluetoothLeBroadcast implements AutoCloseable, BluetoothProfi
          *
          * @param reason for broadcast stop
          */
-        @Hide
         @SystemApi
         void onBroadcastStopped(@Reason int reason, int broadcastId);
 
@@ -179,7 +174,6 @@ public final class BluetoothLeBroadcast implements AutoCloseable, BluetoothProfi
          *
          * @param reason for broadcast stop failure
          */
-        @Hide
         @SystemApi
         void onBroadcastStopFailed(@Reason int reason);
 
@@ -189,7 +183,6 @@ public final class BluetoothLeBroadcast implements AutoCloseable, BluetoothProfi
          * @param reason for playback start
          * @param broadcastId as defined by the Basic Audio Profile
          */
-        @Hide
         @SystemApi
         void onPlaybackStarted(@Reason int reason, int broadcastId);
 
@@ -199,7 +192,6 @@ public final class BluetoothLeBroadcast implements AutoCloseable, BluetoothProfi
          * @param reason for playback stop
          * @param broadcastId as defined by the Basic Audio Profile
          */
-        @Hide
         @SystemApi
         void onPlaybackStopped(@Reason int reason, int broadcastId);
 
@@ -209,7 +201,6 @@ public final class BluetoothLeBroadcast implements AutoCloseable, BluetoothProfi
          * @param reason for encryption enable
          * @param broadcastId as defined by the Basic Audio Profile
          */
-        @Hide
         @SystemApi
         void onBroadcastUpdated(@Reason int reason, int broadcastId);
 
@@ -219,7 +210,6 @@ public final class BluetoothLeBroadcast implements AutoCloseable, BluetoothProfi
          * @param reason for update failure
          * @param broadcastId as defined by the Basic Audio Profile
          */
-        @Hide
         @SystemApi
         void onBroadcastUpdateFailed(int reason, int broadcastId);
 
@@ -229,7 +219,6 @@ public final class BluetoothLeBroadcast implements AutoCloseable, BluetoothProfi
          * @param metadata updated Broadcast Source metadata
          * @param broadcastId as defined by the Basic Audio Profile
          */
-        @Hide
         @SystemApi
         void onBroadcastMetadataChanged(
                 int broadcastId, @NonNull BluetoothLeBroadcastMetadata metadata);
@@ -314,7 +303,6 @@ public final class BluetoothLeBroadcast implements AutoCloseable, BluetoothProfi
      * @throws NullPointerException if a null executor, or callback is given, or
      *     IllegalArgumentException if the same <var>callback<var> is already registered.
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -339,7 +327,6 @@ public final class BluetoothLeBroadcast implements AutoCloseable, BluetoothProfi
      * @throws NullPointerException when callback is null or IllegalArgumentException when no
      *     callback is registered
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -388,7 +375,6 @@ public final class BluetoothLeBroadcast implements AutoCloseable, BluetoothProfi
      * @throws IllegalStateException if callback was not registered
      * @throws NullPointerException if <var>contentMetadata</var> is null
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -423,7 +409,6 @@ public final class BluetoothLeBroadcast implements AutoCloseable, BluetoothProfi
      * @throws IllegalStateException if callback was not registered
      * @throws NullPointerException if <var>broadcastSettings</var> is null
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -459,7 +444,6 @@ public final class BluetoothLeBroadcast implements AutoCloseable, BluetoothProfi
      * @throws IllegalStateException if callback was not registered
      * @throws NullPointerException if <var>contentMetadata</var> is null
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -499,7 +483,6 @@ public final class BluetoothLeBroadcast implements AutoCloseable, BluetoothProfi
      * @throws IllegalStateException if callback was not registered
      * @throws NullPointerException if <var>broadcastSettings</var> is null
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -534,7 +517,6 @@ public final class BluetoothLeBroadcast implements AutoCloseable, BluetoothProfi
      * @param broadcastId as defined by the Basic Audio Profile
      * @throws IllegalStateException if callback was not registered
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -564,7 +546,6 @@ public final class BluetoothLeBroadcast implements AutoCloseable, BluetoothProfi
      * @param broadcastId as defined in the Basic Audio Profile
      * @return true if audio is being broadcasted
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -589,7 +570,6 @@ public final class BluetoothLeBroadcast implements AutoCloseable, BluetoothProfi
      *
      * @return list of {@link BluetoothLeBroadcastMetadata}
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -613,7 +593,6 @@ public final class BluetoothLeBroadcast implements AutoCloseable, BluetoothProfi
      *
      * @return maximum number of Broadcast Isochronous Group supported on this device
      */
-    @Hide
     @SystemApi
     @RequiresPermission(BLUETOOTH_PRIVILEGED)
     public int getMaximumNumberOfBroadcasts() {
@@ -636,7 +615,6 @@ public final class BluetoothLeBroadcast implements AutoCloseable, BluetoothProfi
      *
      * @return maximum number of broadcast streams per broadcast group
      */
-    @Hide
     @SystemApi
     @RequiresPermission(BLUETOOTH_PRIVILEGED)
     public int getMaximumStreamsPerBroadcast() {
@@ -662,7 +640,6 @@ public final class BluetoothLeBroadcast implements AutoCloseable, BluetoothProfi
      *
      * @return maximum number of broadcast subgroups per broadcast group
      */
-    @Hide
     @SystemApi
     @RequiresPermission(BLUETOOTH_PRIVILEGED)
     public int getMaximumSubgroupsPerBroadcast() {

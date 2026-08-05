@@ -438,7 +438,11 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
         }
 
         if (mMediaPlayerList.getActivePlayer() == null || mCurrentData.state == null) {
-            Log.w(TAG, "no active MediaPlayer or mCurrentData is null");
+            if (mMediaPlayerList.getActivePlayer() == null) {
+                Log.w(TAG, "Player is not active");
+            } else {
+                Log.w(TAG, "Current MediaData state is null");
+            }
             if (mGMcsService != null) {
                 mGMcsService.setMediaControlRequestResult(request, status);
             } else {

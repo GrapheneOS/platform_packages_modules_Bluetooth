@@ -61,7 +61,7 @@ public final class BluetoothSocketSettings {
      * Non-offload data path where the application's socket data is processed by the main Bluetooth
      * stack.
      */
-    @Hide @SystemApi public static final int DATA_PATH_NO_OFFLOAD = 0;
+    @SystemApi public static final int DATA_PATH_NO_OFFLOAD = 0;
 
     /**
      * Hardware offload data path where the application's socket data is processed by a offloaded
@@ -70,7 +70,7 @@ public final class BluetoothSocketSettings {
      * <p>Using this data path requires the {@code BLUETOOTH_PRIVILEGED} permission, which will be
      * checked when a socket connection or channel is created.
      */
-    @Hide @SystemApi public static final int DATA_PATH_HARDWARE_OFFLOAD = 1;
+    @SystemApi public static final int DATA_PATH_HARDWARE_OFFLOAD = 1;
 
     /**
      * Maximum size (in bytes) of a data packet that can be received from the endpoint when using
@@ -225,7 +225,6 @@ public final class BluetoothSocketSettings {
      * <p>This API is part of the System API because {@link #DATA_PATH_HARDWARE_OFFLOAD} is only
      * available through the System API.
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @SocketDataPath int getDataPath() {
@@ -244,7 +243,6 @@ public final class BluetoothSocketSettings {
      * <p>This API is part of the System API because {@link #DATA_PATH_HARDWARE_OFFLOAD} is only
      * available through the System API.
      */
-    @Hide
     @SystemApi
     @NonNull
     @RequiresNoPermission
@@ -262,7 +260,6 @@ public final class BluetoothSocketSettings {
      * <p>This API is part of the System API because {@link #DATA_PATH_HARDWARE_OFFLOAD} is only
      * available through the System API.
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public long getHubId() {
@@ -283,7 +280,6 @@ public final class BluetoothSocketSettings {
      * <p>This API is part of the System API because {@link #DATA_PATH_HARDWARE_OFFLOAD} is only
      * available through the System API.
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public long getEndpointId() {
@@ -302,7 +298,6 @@ public final class BluetoothSocketSettings {
      * <p>This API is part of the System API because {@link #DATA_PATH_HARDWARE_OFFLOAD} is only
      * available through the System API.
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public int getRequestedMaximumPacketSize() {
@@ -521,7 +516,6 @@ public final class BluetoothSocketSettings {
          * @return This Builder object to allow for method chaining.
          * @throws IllegalArgumentException If {@code dataPath} is an invalid value.
          */
-        @Hide
         @SystemApi
         @NonNull
         @RequiresNoPermission
@@ -551,7 +545,6 @@ public final class BluetoothSocketSettings {
          * @throws IllegalArgumentException if the provided `socketName` exceeds {@link
          *     #HARDWARE_OFFLOAD_SOCKET_NAME_MAX_LENGTH} bytes when encoded in UTF-8.
          */
-        @Hide
         @SystemApi
         @NonNull
         @RequiresNoPermission
@@ -577,7 +570,6 @@ public final class BluetoothSocketSettings {
          * @param hubId The ID of the hub.
          * @return This Builder object to allow for method chaining.
          */
-        @Hide
         @SystemApi
         @NonNull
         @RequiresNoPermission
@@ -597,7 +589,6 @@ public final class BluetoothSocketSettings {
          * @param endpointId The ID of the endpoint within the hub.
          * @return This Builder object to allow for method chaining.
          */
-        @Hide
         @SystemApi
         @NonNull
         @RequiresNoPermission
@@ -621,7 +612,6 @@ public final class BluetoothSocketSettings {
          * @param maximumPacketSize The maximum packet size in bytes.
          * @return This Builder object to allow for method chaining.
          */
-        @Hide
         @SystemApi
         @NonNull
         @RequiresNoPermission

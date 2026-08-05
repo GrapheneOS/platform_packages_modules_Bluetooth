@@ -17,7 +17,6 @@
 package android.bluetooth;
 
 import android.annotation.FlaggedApi;
-import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.RequiresNoPermission;
 import android.annotation.SuppressLint;
@@ -40,7 +39,6 @@ import java.util.UUID;
  *
  * <p>See {@link BluetoothAdapter#preloadGattDatabase} and {@link BluetoothGattDatabaseCallback}.
  */
-@Hide
 @SystemApi
 @FlaggedApi(Flags.FLAG_PRELOAD_GATT_DATABASE)
 @SuppressLint("MissingGetterMatchingBuilder")
@@ -63,7 +61,6 @@ public final class BluetoothGattDatabase implements Parcelable {
      *
      * @return the list of database elements.
      */
-    @Hide
     @SystemApi
     @NonNull
     @RequiresNoPermission
@@ -114,7 +111,6 @@ public final class BluetoothGattDatabase implements Parcelable {
      *
      * <p>Allows inserting elements to the database.
      */
-    @Hide
     @SystemApi
     @SuppressLint("MissingGetterMatchingBuilder")
     @FlaggedApi(Flags.FLAG_PRELOAD_GATT_DATABASE)
@@ -122,7 +118,6 @@ public final class BluetoothGattDatabase implements Parcelable {
         private final List<BluetoothGattDbElement> mElements = new ArrayList<>();
 
         /** Creates a new Builder. */
-        @Hide
         @SystemApi
         public Builder() {}
 
@@ -134,7 +129,6 @@ public final class BluetoothGattDatabase implements Parcelable {
          * @param endHandle The end handle of the service.
          * @return This builder.
          */
-        @Hide
         @SystemApi
         @SuppressLint("MissingGetterMatchingBuilder")
         @NonNull
@@ -153,7 +147,6 @@ public final class BluetoothGattDatabase implements Parcelable {
          * @param endHandle The end handle of the service.
          * @return This builder.
          */
-        @Hide
         @SystemApi
         @SuppressLint("MissingGetterMatchingBuilder")
         @NonNull
@@ -176,7 +169,6 @@ public final class BluetoothGattDatabase implements Parcelable {
          * @param endHandle The end handle of the target service being included.
          * @return This builder.
          */
-        @Hide
         @SystemApi
         @SuppressLint("MissingGetterMatchingBuilder")
         @NonNull
@@ -199,7 +191,6 @@ public final class BluetoothGattDatabase implements Parcelable {
          * @param properties The properties of the characteristic.
          * @return This builder.
          */
-        @Hide
         @SystemApi
         @SuppressLint("MissingGetterMatchingBuilder")
         @NonNull
@@ -220,7 +211,6 @@ public final class BluetoothGattDatabase implements Parcelable {
          * @param handle The handle of the descriptor.
          * @return This builder.
          */
-        @Hide
         @SystemApi
         @SuppressLint("MissingGetterMatchingBuilder")
         @NonNull
@@ -239,7 +229,6 @@ public final class BluetoothGattDatabase implements Parcelable {
          * @param extendedProperties The extended properties value (for 0x2900).
          * @return This builder.
          */
-        @Hide
         @SystemApi
         @SuppressLint("MissingGetterMatchingBuilder")
         @NonNull
@@ -257,7 +246,6 @@ public final class BluetoothGattDatabase implements Parcelable {
          * @return the constructed database.
          * @throws IllegalArgumentException if the database structure is invalid.
          */
-        @Hide
         @SystemApi
         @NonNull
         @RequiresNoPermission

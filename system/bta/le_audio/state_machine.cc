@@ -1045,7 +1045,7 @@ public:
     /* Find ASE and later update state for the given cis.*/
     auto ase = leAudioDevice->GetAseWaitingForDataPathByConnHandle(conn_handle);
 
-    if (status) {
+    if (status != HCI_SUCCESS) {
       log::error("Failed to setup data path for {}, cis handle: {:#x}, error: {:#x}",
                  leAudioDevice->address_, conn_handle, status);
       if (ase) {
@@ -1066,11 +1066,9 @@ public:
     }
 
     if (!ase) {
-      log::error("Cannot find ase by handle {}", conn_handle);
-      if (ase) {
-        log::error("ASE: {}", ase->cis_conn_hdl);
-      }
       group->PrintDebugState();
+      log::error("Cannot find an ASE for group {}, connection handle: {:#x}", group->group_id_,
+                 conn_handle);
       return;
     }
 

@@ -42,7 +42,6 @@ import java.util.List;
  * The {@link DistanceMeasurementParams} provide a way to adjust distance measurement preferences.
  * Use {@link DistanceMeasurementParams.Builder} to create an instance of this class.
  */
-@Hide
 @SystemApi
 public final class DistanceMeasurementParams implements Parcelable {
 
@@ -55,19 +54,19 @@ public final class DistanceMeasurementParams implements Parcelable {
      * Perform distance measurement in low frequency. This is the default frequency as it consumes
      * the least power.
      */
-    @Hide @SystemApi public static final int REPORT_FREQUENCY_LOW = 0;
+    @SystemApi public static final int REPORT_FREQUENCY_LOW = 0;
 
     /**
      * Perform distance measurement in medium frequency. Provides a good trade-off between report
      * frequency and power consumption.
      */
-    @Hide @SystemApi public static final int REPORT_FREQUENCY_MEDIUM = 1;
+    @SystemApi public static final int REPORT_FREQUENCY_MEDIUM = 1;
 
     /**
      * Perform distance measurement in high frequency. It's recommended to only use this mode when
      * the application is running in the foreground.
      */
-    @Hide @SystemApi public static final int REPORT_FREQUENCY_HIGH = 2;
+    @SystemApi public static final int REPORT_FREQUENCY_HIGH = 2;
 
     private static final int REPORT_DURATION_MAX = Integer.MAX_VALUE;
     private static final int REPORT_DURATION_DEFAULT = REPORT_DURATION_MAX;
@@ -93,7 +92,6 @@ public final class DistanceMeasurementParams implements Parcelable {
     }
 
     /** Returns device of this DistanceMeasurementParams. */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @NonNull BluetoothDevice getDevice() {
@@ -106,7 +104,6 @@ public final class DistanceMeasurementParams implements Parcelable {
      * this time has been reached or the session is explicitly stopped with {@link
      * DistanceMeasurementSession#stopSession}
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @IntRange(from = 0) int getDurationSeconds() {
@@ -117,7 +114,6 @@ public final class DistanceMeasurementParams implements Parcelable {
      * Returns frequency of this DistanceMeasurementParams. The Bluetooth process uses this value to
      * determine report frequency of the measurement result.
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @ReportFrequency int getFrequency() {
@@ -125,7 +121,6 @@ public final class DistanceMeasurementParams implements Parcelable {
     }
 
     /** Returns method id of this DistanceMeasurementParams. */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @DistanceMeasurementMethodId int getMethodId() {
@@ -133,7 +128,6 @@ public final class DistanceMeasurementParams implements Parcelable {
     }
 
     /** Returns {@link ChannelSoundingParams} of this DistanceMeasurementParams. */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @Nullable ChannelSoundingParams getChannelSoundingParams() {
@@ -141,7 +135,6 @@ public final class DistanceMeasurementParams implements Parcelable {
     }
 
     /** Get the default duration in seconds of the parameter. */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public static int getDefaultDurationSeconds() {
@@ -149,7 +142,6 @@ public final class DistanceMeasurementParams implements Parcelable {
     }
 
     /** Get the maximum duration in seconds that can be set for the parameter. */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public static int getMaxDurationSeconds() {
@@ -197,7 +189,6 @@ public final class DistanceMeasurementParams implements Parcelable {
             };
 
     /** Builder for {@link DistanceMeasurementParams}. */
-    @Hide
     @SystemApi
     public static final class Builder {
         private BluetoothDevice mDevice = null;
@@ -226,7 +217,6 @@ public final class DistanceMeasurementParams implements Parcelable {
          * @throws IllegalArgumentException if duration greater than {@link
          *     DistanceMeasurementParams#getMaxDurationSeconds()} or less than zero.
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setDurationSeconds(@IntRange(from = 0) int duration) {
@@ -244,7 +234,6 @@ public final class DistanceMeasurementParams implements Parcelable {
          * @param frequency frequency of this DistanceMeasurementParams
          * @return the same Builder instance
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setFrequency(@ReportFrequency int frequency) {
@@ -262,7 +251,6 @@ public final class DistanceMeasurementParams implements Parcelable {
          * @param methodId method id of this DistanceMeasurementParams
          * @return the same Builder instance
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setMethodId(@DistanceMeasurementMethodId int methodId) {
@@ -283,7 +271,6 @@ public final class DistanceMeasurementParams implements Parcelable {
          * @param channelSoundingParams parameters for Channel Sounding
          * @return the same Builder instance
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setChannelSoundingParams(
@@ -293,7 +280,6 @@ public final class DistanceMeasurementParams implements Parcelable {
         }
 
         /** Build the {@link DistanceMeasurementParams} object. */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull DistanceMeasurementParams build() {

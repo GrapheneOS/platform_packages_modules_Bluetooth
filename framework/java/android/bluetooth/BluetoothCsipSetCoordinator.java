@@ -69,7 +69,6 @@ public final class BluetoothCsipSetCoordinator implements BluetoothProfile, Auto
 
     private final CloseGuard mCloseGuard;
 
-    @Hide
     @SystemApi
     public interface ClientLockCallback {
         @Hide
@@ -92,7 +91,6 @@ public final class BluetoothCsipSetCoordinator implements BluetoothProfile, Auto
          * @param opStatus status of lock operation
          * @param isLocked indicates if group is locked
          */
-        @Hide
         @SystemApi
         void onGroupLockSet(int groupId, @Status int opStatus, boolean isLocked);
     }
@@ -148,7 +146,6 @@ public final class BluetoothCsipSetCoordinator implements BluetoothProfile, Auto
      *   <li>{@link #EXTRA_CSIS_GROUP_TYPE_UUID} - Group type UUID.
      * </ul>
      */
-    @Hide
     @SystemApi
     @RequiresPermission(BLUETOOTH_PRIVILEGED)
     @SdkConstant(SdkConstantType.BROADCAST_INTENT_ACTION)
@@ -162,7 +159,7 @@ public final class BluetoothCsipSetCoordinator implements BluetoothProfile, Auto
      * <p>Possible Values: {@link GROUP_ID_INVALID} Invalid group identifier 0x01 - 0xEF Valid group
      * identifier
      */
-    @Hide @SystemApi
+    @SystemApi
     public static final String EXTRA_CSIS_GROUP_ID = "android.bluetooth.extra.CSIS_GROUP_ID";
 
     /** Group size as int extra field in {@link #ACTION_CSIS_DEVICE_AVAILABLE} intent. */
@@ -185,7 +182,6 @@ public final class BluetoothCsipSetCoordinator implements BluetoothProfile, Auto
      *   <li>{@link #EXTRA_CSIS_GROUP_ID} - Group identifier.
      * </ul>
      */
-    @Hide
     @SystemApi
     @RequiresPermission(BLUETOOTH_PRIVILEGED)
     @SdkConstant(SdkConstantType.BROADCAST_INTENT_ACTION)
@@ -193,7 +189,7 @@ public final class BluetoothCsipSetCoordinator implements BluetoothProfile, Auto
             "android.bluetooth.action.CSIS_SET_MEMBER_AVAILABLE";
 
     /** This represents an invalid group ID. */
-    @Hide @SystemApi
+    @SystemApi
     public static final int GROUP_ID_INVALID = IBluetoothCsipSetCoordinator.CSIS_GROUP_ID_INVALID;
 
     private final BluetoothAdapter mAdapter;
@@ -262,7 +258,6 @@ public final class BluetoothCsipSetCoordinator implements BluetoothProfile, Auto
      * @return unique lock identifier used for unlocking or null if lock has failed.
      * @throws IllegalArgumentException when executor or callback is null
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -297,7 +292,6 @@ public final class BluetoothCsipSetCoordinator implements BluetoothProfile, Auto
      * @return true if unlocked, false on error
      * @throws IllegalArgumentException when lockUuid is null
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -325,7 +319,6 @@ public final class BluetoothCsipSetCoordinator implements BluetoothProfile, Auto
      * @param device the active device
      * @return Map of groups ids and related UUIDs
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -351,7 +344,6 @@ public final class BluetoothCsipSetCoordinator implements BluetoothProfile, Auto
      *
      * @return list of group IDs
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -447,7 +439,6 @@ public final class BluetoothCsipSetCoordinator implements BluetoothProfile, Auto
      * @param connectionPolicy is the connection policy to set to for this profile
      * @return true if connectionPolicy is set, false on error
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -479,7 +470,6 @@ public final class BluetoothCsipSetCoordinator implements BluetoothProfile, Auto
      * @param device Bluetooth device
      * @return connection policy of the device
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})

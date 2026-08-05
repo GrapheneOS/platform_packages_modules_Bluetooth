@@ -34,7 +34,6 @@ import java.util.Objects;
  * DistanceMeasurementManager#getSupportedMethods()} to indicate the supported methods and their
  * capability about angle measurement.
  */
-@Hide
 @SystemApi
 public final class DistanceMeasurementMethod implements Parcelable {
 
@@ -56,13 +55,13 @@ public final class DistanceMeasurementMethod implements Parcelable {
      * Choose method automatically, Bluetooth will use the most accurate method that local device
      * supported to measurement distance.
      */
-    @Hide @SystemApi public static final int DISTANCE_MEASUREMENT_METHOD_AUTO = 0;
+    @SystemApi public static final int DISTANCE_MEASUREMENT_METHOD_AUTO = 0;
 
     /** Use remote RSSI and transmit power to measure the distance. */
-    @Hide @SystemApi public static final int DISTANCE_MEASUREMENT_METHOD_RSSI = 1;
+    @SystemApi public static final int DISTANCE_MEASUREMENT_METHOD_RSSI = 1;
 
     /** Use Channel Sounding to measure the distance. */
-    @Hide @SystemApi public static final int DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING = 2;
+    @SystemApi public static final int DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING = 2;
 
     private DistanceMeasurementMethod(
             int id, boolean isAzimuthAngleSupported, boolean isAltitudeAngleSupported) {
@@ -90,7 +89,6 @@ public final class DistanceMeasurementMethod implements Parcelable {
      *
      * @return ID of the measurement method
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @DistanceMeasurementMethodId int getMethodId() {
@@ -102,7 +100,6 @@ public final class DistanceMeasurementMethod implements Parcelable {
      *
      * @return true if azimuth angle is supported, false otherwise
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public boolean isAzimuthAngleSupported() {
@@ -114,7 +111,6 @@ public final class DistanceMeasurementMethod implements Parcelable {
      *
      * @return true if altitude angle is supported, false otherwise
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public boolean isAltitudeAngleSupported() {
@@ -178,7 +174,6 @@ public final class DistanceMeasurementMethod implements Parcelable {
             };
 
     /** Builder for {@link DistanceMeasurementMethod}. */
-    @Hide
     @SystemApi
     public static final class Builder {
         private final int mId;
@@ -206,7 +201,6 @@ public final class DistanceMeasurementMethod implements Parcelable {
          *
          * @param supported {@code true} if azimuth angle supported, {@code false} otherwise
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setAzimuthAngleSupported(boolean supported) {
@@ -219,7 +213,6 @@ public final class DistanceMeasurementMethod implements Parcelable {
          *
          * @param supported {@code true} if altitude angle supported, {@code false} otherwise
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setAltitudeAngleSupported(boolean supported) {
@@ -228,7 +221,6 @@ public final class DistanceMeasurementMethod implements Parcelable {
         }
 
         /** Builds the {@link DistanceMeasurementMethod} object. */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull DistanceMeasurementMethod build() {

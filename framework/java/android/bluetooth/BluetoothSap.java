@@ -56,7 +56,6 @@ import java.util.List;
  *
  * <p>Each method is protected with its appropriate permission.
  */
-@Hide
 @SystemApi
 public final class BluetoothSap implements BluetoothProfile, AutoCloseable {
     private static final String TAG = BluetoothSap.class.getSimpleName();
@@ -80,7 +79,6 @@ public final class BluetoothSap implements BluetoothProfile, AutoCloseable {
      * #STATE_DISCONNECTED}, {@link #STATE_CONNECTING}, {@link #STATE_CONNECTED}, {@link
      * #STATE_DISCONNECTING}.
      */
-    @Hide
     @SystemApi
     @RequiresLegacyBluetoothPermission
     @RequiresBluetoothConnectPermission
@@ -413,7 +411,6 @@ public final class BluetoothSap implements BluetoothProfile, AutoCloseable {
      * @return true if connectionPolicy is set, false on error
      * @throws NullPointerException if device is null
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -447,7 +444,6 @@ public final class BluetoothSap implements BluetoothProfile, AutoCloseable {
      * @return connection policy of the device
      * @throws NullPointerException if device is null
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})

@@ -32,7 +32,6 @@ import java.lang.annotation.RetentionPolicy;
 import java.util.Objects;
 
 /** This class contains the subgroup settings information for this Broadcast Subgroup. */
-@Hide
 @SystemApi
 public final class BluetoothLeBroadcastSubgroupSettings implements Parcelable {
     private final @Quality int mPreferredQuality;
@@ -54,10 +53,10 @@ public final class BluetoothLeBroadcastSubgroupSettings implements Parcelable {
     public @interface Quality {}
 
     /** Indicates standard quality for this subgroup audio configuration. */
-    @Hide @SystemApi public static final int QUALITY_STANDARD = 0;
+    @SystemApi public static final int QUALITY_STANDARD = 0;
 
     /** Indicates high quality for this subgroup audio configuration. */
-    @Hide @SystemApi public static final int QUALITY_HIGH = 1;
+    @SystemApi public static final int QUALITY_HIGH = 1;
 
     private BluetoothLeBroadcastSubgroupSettings(
             int preferredQuality, BluetoothLeAudioContentMetadata contentMetadata) {
@@ -85,7 +84,6 @@ public final class BluetoothLeBroadcastSubgroupSettings implements Parcelable {
      *
      * @return content metadata for this Broadcast Source subgroup
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @NonNull BluetoothLeAudioContentMetadata getContentMetadata() {
@@ -97,7 +95,6 @@ public final class BluetoothLeBroadcastSubgroupSettings implements Parcelable {
      *
      * @return preferred audio quality for this Broadcast Source subgroup
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @Quality int getPreferredQuality() {
@@ -119,7 +116,7 @@ public final class BluetoothLeBroadcastSubgroupSettings implements Parcelable {
      * A {@link Parcelable.Creator} to create {@link BluetoothLeBroadcastSubgroupSettings} from
      * parcel.
      */
-    @Hide @SystemApi @NonNull
+    @SystemApi @NonNull
     public static final Creator<BluetoothLeBroadcastSubgroupSettings> CREATOR =
             new Creator<>() {
                 public @NonNull BluetoothLeBroadcastSubgroupSettings createFromParcel(
@@ -137,14 +134,12 @@ public final class BluetoothLeBroadcastSubgroupSettings implements Parcelable {
             };
 
     /** Builder for {@link BluetoothLeBroadcastSubgroupSettings}. */
-    @Hide
     @SystemApi
     public static final class Builder {
         private BluetoothLeAudioContentMetadata mContentMetadata = null;
         private @Quality int mPreferredQuality = QUALITY_STANDARD;
 
         /** Create an empty constructor. */
-        @Hide
         @SystemApi
         public Builder() {}
 
@@ -153,7 +148,6 @@ public final class BluetoothLeBroadcastSubgroupSettings implements Parcelable {
          *
          * @param original original object
          */
-        @Hide
         @SystemApi
         public Builder(@NonNull BluetoothLeBroadcastSubgroupSettings original) {
             mPreferredQuality = original.getPreferredQuality();
@@ -166,7 +160,6 @@ public final class BluetoothLeBroadcastSubgroupSettings implements Parcelable {
          * @param preferredQuality audio quality for this Broadcast Source subgroup
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setPreferredQuality(@Quality int preferredQuality) {
@@ -181,7 +174,6 @@ public final class BluetoothLeBroadcastSubgroupSettings implements Parcelable {
          * @throws NullPointerException if contentMetadata is null
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setContentMetadata(
@@ -198,7 +190,6 @@ public final class BluetoothLeBroadcastSubgroupSettings implements Parcelable {
          * @throws NullPointerException if {@link NonNull} items are null
          * @throws IllegalArgumentException if the object cannot be built
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull BluetoothLeBroadcastSubgroupSettings build() {

@@ -61,7 +61,6 @@ import java.util.List;
  * <p>Android only supports one connected Bluetooth Pce at a time.
  */
 @SystemApi
-@Hide
 public class BluetoothPbap implements BluetoothProfile {
     private static final String TAG = BluetoothPbap.class.getSimpleName();
 
@@ -159,7 +158,6 @@ public class BluetoothPbap implements BluetoothProfile {
     }
 
     /** {@inheritDoc} */
-    @Hide
     @SystemApi
     @Override
     @RequiresBluetoothConnectPermission
@@ -214,7 +212,6 @@ public class BluetoothPbap implements BluetoothProfile {
      * @param connectionPolicy is the connection policy to set to for this profile
      * @return true if connectionPolicy is set, false on error
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(

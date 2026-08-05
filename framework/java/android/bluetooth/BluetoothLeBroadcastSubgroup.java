@@ -18,7 +18,6 @@ package android.bluetooth;
 
 import static java.util.Objects.requireNonNull;
 
-import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.RequiresNoPermission;
@@ -34,7 +33,6 @@ import java.util.Objects;
  * This class contains the subgroup level information as defined in the BASE structure of Basic
  * Audio profile.
  */
-@Hide
 @SystemApi
 public final class BluetoothLeBroadcastSubgroup implements Parcelable {
     private final long mCodecId;
@@ -88,7 +86,6 @@ public final class BluetoothLeBroadcastSubgroup implements Parcelable {
      *
      * @return 5-byte codec ID field in Java long format
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public long getCodecId() {
@@ -100,7 +97,6 @@ public final class BluetoothLeBroadcastSubgroup implements Parcelable {
      *
      * @return codec specific config metadata for this subgroup
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @NonNull BluetoothLeAudioCodecConfigMetadata getCodecSpecificConfig() {
@@ -112,7 +108,6 @@ public final class BluetoothLeBroadcastSubgroup implements Parcelable {
      *
      * @return content metadata for this Broadcast Source subgroup
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @NonNull BluetoothLeAudioContentMetadata getContentMetadata() {
@@ -127,7 +122,6 @@ public final class BluetoothLeBroadcastSubgroup implements Parcelable {
      * @return true if Broadcast Sink has at least one preferred Broadcast Channel (BIS) as
      *     indicated by {@link BluetoothLeBroadcastChannel#isSelected()}
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public boolean hasChannelPreference() {
@@ -143,7 +137,6 @@ public final class BluetoothLeBroadcastSubgroup implements Parcelable {
      *
      * @return list of Broadcast Channels included in this Broadcast subgroup
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public @NonNull List<BluetoothLeBroadcastChannel> getChannels() {
@@ -164,7 +157,7 @@ public final class BluetoothLeBroadcastSubgroup implements Parcelable {
     }
 
     /** A {@link Parcelable.Creator} to create {@link BluetoothLeBroadcastSubgroup} from parcel. */
-    @Hide @SystemApi @NonNull
+    @SystemApi @NonNull
     public static final Creator<BluetoothLeBroadcastSubgroup> CREATOR =
             new Creator<>() {
                 public @NonNull BluetoothLeBroadcastSubgroup createFromParcel(@NonNull Parcel in) {
@@ -190,7 +183,6 @@ public final class BluetoothLeBroadcastSubgroup implements Parcelable {
     private static final int UNKNOWN_VALUE_PLACEHOLDER = -1;
 
     /** Builder for {@link BluetoothLeBroadcastSubgroup}. */
-    @Hide
     @SystemApi
     public static final class Builder {
         private long mCodecId = UNKNOWN_VALUE_PLACEHOLDER;
@@ -199,7 +191,6 @@ public final class BluetoothLeBroadcastSubgroup implements Parcelable {
         private final List<BluetoothLeBroadcastChannel> mChannels = new ArrayList<>();
 
         /** Create an empty constructor. */
-        @Hide
         @SystemApi
         public Builder() {}
 
@@ -208,7 +199,6 @@ public final class BluetoothLeBroadcastSubgroup implements Parcelable {
          *
          * @param original original object
          */
-        @Hide
         @SystemApi
         public Builder(@NonNull BluetoothLeBroadcastSubgroup original) {
             mCodecId = original.getCodecId();
@@ -230,7 +220,6 @@ public final class BluetoothLeBroadcastSubgroup implements Parcelable {
          * @param codecId 5-byte codec ID field in Java long format
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setCodecId(long codecId) {
@@ -245,7 +234,6 @@ public final class BluetoothLeBroadcastSubgroup implements Parcelable {
          * @throws NullPointerException if codecSpecificConfig is null
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setCodecSpecificConfig(
@@ -262,7 +250,6 @@ public final class BluetoothLeBroadcastSubgroup implements Parcelable {
          * @throws NullPointerException if contentMetadata is null
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder setContentMetadata(
@@ -283,7 +270,6 @@ public final class BluetoothLeBroadcastSubgroup implements Parcelable {
          * @throws NullPointerException if channel is null
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder addChannel(@NonNull BluetoothLeBroadcastChannel channel) {
@@ -298,7 +284,6 @@ public final class BluetoothLeBroadcastSubgroup implements Parcelable {
          *
          * @return this builder
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull Builder clearChannel() {
@@ -313,7 +298,6 @@ public final class BluetoothLeBroadcastSubgroup implements Parcelable {
          * @throws NullPointerException if {@link NonNull} items are null
          * @throws IllegalArgumentException if the object cannot be built
          */
-        @Hide
         @SystemApi
         @RequiresNoPermission
         public @NonNull BluetoothLeBroadcastSubgroup build() {

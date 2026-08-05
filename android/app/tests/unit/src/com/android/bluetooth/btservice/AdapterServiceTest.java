@@ -98,7 +98,7 @@ import com.android.bluetooth.R;
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.TestUtils;
 import com.android.bluetooth.Util;
-import com.android.bluetooth.btservice.RemoteDevices.DeviceProperties;
+import com.android.bluetooth.btservice.DeviceProperties;
 import com.android.bluetooth.btservice.bluetoothkeystore.BluetoothKeystoreNativeInterface;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.gatt.AdvertiseManagerNativeInterface;
@@ -1820,8 +1820,8 @@ public class AdapterServiceTest {
         TakStatus status =
                 new TakStatus(
                         uuid, BluetoothDevice.TAK_STATE_ENCRYPTED, BluetoothStatusCodes.SUCCESS);
-        RemoteDevices.DeviceProperties.TakSession session =
-                new RemoteDevices.DeviceProperties.TakSession(status, callback);
+        DeviceProperties.TakSession session =
+                new DeviceProperties.TakSession(status, callback);
         deviceProp.setLeTakSession(session);
 
         assertThat(mAdapter.startTakSession(mDevice1, key, uuid, callback))

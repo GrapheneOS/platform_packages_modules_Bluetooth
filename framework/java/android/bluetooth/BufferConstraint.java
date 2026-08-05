@@ -16,7 +16,6 @@
 
 package android.bluetooth;
 
-import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.RequiresNoPermission;
 import android.annotation.SystemApi;
@@ -24,7 +23,6 @@ import android.os.Parcel;
 import android.os.Parcelable;
 
 /** Stores a codec's constraints on buffering length in milliseconds. */
-@Hide
 @SystemApi
 public final class BufferConstraint implements Parcelable {
     private static final String TAG = BufferConstraint.class.getSimpleName();
@@ -73,7 +71,6 @@ public final class BufferConstraint implements Parcelable {
      *
      * @return default buffer millis
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public int getDefaultMillis() {
@@ -85,7 +82,6 @@ public final class BufferConstraint implements Parcelable {
      *
      * @return maximum buffer millis
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public int getMaxMillis() {
@@ -97,7 +93,6 @@ public final class BufferConstraint implements Parcelable {
      *
      * @return minimum buffer millis
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public int getMinMillis() {

@@ -17,7 +17,6 @@
 package android.bluetooth;
 
 import android.annotation.FlaggedApi;
-import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.RequiresNoPermission;
 import android.annotation.SystemApi;
@@ -33,25 +32,24 @@ import java.util.UUID;
  * class is used to explicitly provide a GATT database structure with exact handles, which is
  * required for robust caching and discovery optimizations.
  */
-@Hide
 @SystemApi
 @FlaggedApi(Flags.FLAG_PRELOAD_GATT_DATABASE)
 public final class BluetoothGattDbElement implements Parcelable {
 
     /** GATT element type: Primary Service. */
-    @Hide @SystemApi public static final int TYPE_PRIMARY_SERVICE = 0;
+    @SystemApi public static final int TYPE_PRIMARY_SERVICE = 0;
 
     /** GATT element type: Secondary Service. */
-    @Hide @SystemApi public static final int TYPE_SECONDARY_SERVICE = 1;
+    @SystemApi public static final int TYPE_SECONDARY_SERVICE = 1;
 
     /** GATT element type: Included Service. */
-    @Hide @SystemApi public static final int TYPE_INCLUDED_SERVICE = 2;
+    @SystemApi public static final int TYPE_INCLUDED_SERVICE = 2;
 
     /** GATT element type: Characteristic. */
-    @Hide @SystemApi public static final int TYPE_CHARACTERISTIC = 3;
+    @SystemApi public static final int TYPE_CHARACTERISTIC = 3;
 
     /** GATT element type: Descriptor. */
-    @Hide @SystemApi public static final int TYPE_DESCRIPTOR = 4;
+    @SystemApi public static final int TYPE_DESCRIPTOR = 4;
 
     private final int mType;
     private final UUID mUuid;
@@ -184,7 +182,6 @@ public final class BluetoothGattDbElement implements Parcelable {
      *
      * @return The element type.
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public int getType() {
@@ -196,7 +193,6 @@ public final class BluetoothGattDbElement implements Parcelable {
      *
      * @return The element UUID.
      */
-    @Hide
     @SystemApi
     @NonNull
     @RequiresNoPermission
@@ -209,7 +205,6 @@ public final class BluetoothGattDbElement implements Parcelable {
      *
      * @return The attribute handle.
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public int getAttributeHandle() {
@@ -221,7 +216,6 @@ public final class BluetoothGattDbElement implements Parcelable {
      *
      * @return The start handle.
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public int getStartHandle() {
@@ -233,7 +227,6 @@ public final class BluetoothGattDbElement implements Parcelable {
      *
      * @return The end handle.
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public int getEndHandle() {
@@ -245,7 +238,6 @@ public final class BluetoothGattDbElement implements Parcelable {
      *
      * @return The characteristic properties.
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public int getProperties() {
@@ -257,14 +249,11 @@ public final class BluetoothGattDbElement implements Parcelable {
      *
      * @return The extended properties.
      */
-    @Hide
     @SystemApi
     @RequiresNoPermission
     public int getExtendedProperties() {
         return mExtendedProperties;
     }
-
-
 
     @Override
     @RequiresNoPermission

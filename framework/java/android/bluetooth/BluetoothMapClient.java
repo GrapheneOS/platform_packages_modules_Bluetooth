@@ -51,7 +51,6 @@ import java.util.Collections;
 import java.util.List;
 
 /** This class provides the APIs to control the Bluetooth MAP MCE Profile. */
-@Hide
 @SystemApi
 public final class BluetoothMapClient implements BluetoothProfile, AutoCloseable {
     private static final String TAG = BluetoothMapClient.class.getSimpleName();
@@ -76,7 +75,6 @@ public final class BluetoothMapClient implements BluetoothProfile, AutoCloseable
      * #STATE_DISCONNECTED}, {@link #STATE_CONNECTING}, {@link #STATE_CONNECTED}, {@link
      * #STATE_DISCONNECTING}.
      */
-    @Hide
     @SystemApi
     @SuppressLint("ActionValue")
     @RequiresBluetoothConnectPermission
@@ -292,7 +290,6 @@ public final class BluetoothMapClient implements BluetoothProfile, AutoCloseable
     }
 
     /** {@inheritDoc} */
-    @Hide
     @SystemApi
     @Override
     @RequiresBluetoothConnectPermission
@@ -315,7 +312,6 @@ public final class BluetoothMapClient implements BluetoothProfile, AutoCloseable
     }
 
     /** {@inheritDoc} */
-    @Hide
     @SystemApi
     @Override
     @RequiresBluetoothConnectPermission
@@ -340,7 +336,6 @@ public final class BluetoothMapClient implements BluetoothProfile, AutoCloseable
     }
 
     /** {@inheritDoc} */
-    @Hide
     @SystemApi
     @Override
     @RequiresBluetoothConnectPermission
@@ -372,7 +367,6 @@ public final class BluetoothMapClient implements BluetoothProfile, AutoCloseable
      * @param connectionPolicy is the connection policy to set to for this profile
      * @return true if connectionPolicy is set, false on error
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -404,7 +398,6 @@ public final class BluetoothMapClient implements BluetoothProfile, AutoCloseable
      * @param device Bluetooth device
      * @return connection policy of the device
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
@@ -437,7 +430,6 @@ public final class BluetoothMapClient implements BluetoothProfile, AutoCloseable
      * @param deliveredIntent intent issued when message is delivered
      * @return true if the message is enqueued, false on error
      */
-    @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, SEND_SMS})

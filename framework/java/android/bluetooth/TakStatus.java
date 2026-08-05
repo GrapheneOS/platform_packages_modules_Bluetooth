@@ -39,7 +39,6 @@ import java.util.Objects;
  * contains the UUID of the session, the state of the session, and the status code associated with
  * the state.
  */
-@Hide
 @SystemApi
 @FlaggedApi(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
 public final class TakStatus {
