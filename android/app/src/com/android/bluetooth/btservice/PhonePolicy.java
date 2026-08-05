@@ -18,7 +18,6 @@ package com.android.bluetooth.btservice;
 
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED;
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN;
-import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTING;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
@@ -32,24 +31,19 @@ import static com.android.bluetooth.btservice.BondStateMachine.bondStateToString
 import static java.util.Objects.requireNonNull;
 
 import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.BluetoothCsipSetCoordinator;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothProfile;
-import android.bluetooth.BluetoothProtoEnums;
 import android.bluetooth.BluetoothUuid;
 import android.bluetooth.State;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.ParcelUuid;
 import android.os.SystemProperties;
 import android.util.Log;
 
-import com.android.bluetooth.R;
 import com.android.bluetooth.Util;
-import com.android.bluetooth.ccp.CcpClientService;
 import com.android.bluetooth.flags.Flags;
-import com.android.bluetooth.hid.HidHostService;
-import com.android.bluetooth.metrics.MetricsLogger;
+import com.android.bluetooth.hap.HapClientService;
+import com.android.bluetooth.profile.ConnectableProfile;
 import com.android.bluetooth.sap.SapService;
 import com.android.bluetooth.storage.BluetoothStorageManager;
 import com.android.internal.annotations.VisibleForTesting;
@@ -78,13 +72,6 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
     private static final String AUTO_CONNECT_PROFILES_PROPERTY =
             "bluetooth.auto_connect_profiles.enabled";
 
-    private static final String LE_AUDIO_CONNECTION_BY_DEFAULT_PROPERTY =
-            "ro.bluetooth.leaudio.le_audio_connection_by_default";
-
-    @VisibleForTesting
-    static final String BYPASS_LE_AUDIO_ALLOWLIST_PROPERTY =
-            "persist.bluetooth.leaudio.bypass_allow_list";
-
     @VisibleForTesting static final Duration CONNECT_OTHER_PROFILES_TIMEOUT = Duration.ofSeconds(6);
 
     private final BluetoothStorageManager mStorage;
@@ -94,17 +81,14 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
     private final Set<BluetoothDevice> mA2dpRetrySet = new HashSet<>();
     private final Set<BluetoothDevice> mConnectOtherProfilesDeviceSet = new HashSet<>();
 
-    @VisibleForTesting boolean mAutoConnectProfilesSupported;
-    @VisibleForTesting boolean mLeAudioEnabledByDefault;
+    @VisibleForTesting boolean mAutoConnectProfilesEnabled;
 
     PhonePolicy(AdapterService adapterService, Looper looper, BluetoothStorageManager storage) {
         mAdapterService = adapterService;
         mStorage = requireNonNull(storage);
         mHandler = new Handler(looper);
-        mAutoConnectProfilesSupported =
+        mAutoConnectProfilesEnabled =
                 SystemProperties.getBoolean(AUTO_CONNECT_PROFILES_PROPERTY, false);
-        mLeAudioEnabledByDefault =
-                SystemProperties.getBoolean(LE_AUDIO_CONNECTION_BY_DEFAULT_PROPERTY, true);
         mAdapterService.registerBluetoothStateCallback(mHandler::post, this);
     }
 
@@ -143,378 +127,6 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
     public void cleanup() {
         mAdapterService.unregisterBluetoothStateCallback(this);
         resetStates();
-    }
-
-    boolean isLeAudioOnlyGroup(BluetoothDevice device) {
-        String log = "isLeAudioOnlyGroup(" + device + "): ";
-
-        final var csipSetCoordinator = mAdapterService.getProfileManager().getCsipSetCoordinator();
-        if (csipSetCoordinator.isEmpty()) {
-            Log.d(TAG, log + "csipSetCoordinatorService is null");
-            return false;
-        }
-
-        int groupId = csipSetCoordinator.get().getGroupId(device, BluetoothUuid.CAP);
-        if (groupId == BluetoothCsipSetCoordinator.GROUP_ID_INVALID) {
-            Log.d(TAG, log + "group id is INVALID");
-            return false;
-        }
-
-        int groupSize = csipSetCoordinator.get().getDesiredGroupSize(groupId);
-        List<BluetoothDevice> groupDevices =
-                csipSetCoordinator.get().getGroupDevicesOrdered(groupId);
-
-        if (groupDevices.size() != groupSize) {
-            Log.d(TAG, log + "incomplete group: " + groupDevices.size() + "!=" + groupSize + ")");
-            return false;
-        }
-
-        for (BluetoothDevice dev : groupDevices) {
-            int remoteType = mAdapterService.getRemoteType(dev);
-
-            if (remoteType != BluetoothDevice.DEVICE_TYPE_LE) {
-                Log.d(TAG, log + "Device is not LE: " + remoteType);
-                return false;
-            }
-
-            if (!mAdapterService.isProfileSupported(dev, BluetoothProfile.LE_AUDIO)) {
-                Log.d(TAG, log + "Device does not support LE_AUDIO");
-                return false;
-            }
-
-            if (mAdapterService.isProfileSupported(dev, BluetoothProfile.HEARING_AID)) {
-                Log.d(TAG, log + "Device supports ASHA");
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    boolean isLeAudioOnlyDevice(BluetoothDevice device, ParcelUuid[] uuids) {
-        String log = "isLeAudioOnlyDevice(" + device + "): ";
-        /* This functions checks if device belongs to the LeAudio group which
-         * is LeAudio only. This is either
-         * - LeAudio only Headset (no BR/EDR mode)
-         * - LeAudio Hearing Aid  (no ASHA)
-         *
-         * Note, that we need to have all set bonded to take the decision.
-         * If the set is not bonded, we cannot assume that.
-         */
-
-        if (!Util.arrayContains(uuids, BluetoothUuid.LE_AUDIO)) {
-            Log.d(TAG, log + "Device does not supports LE_AUDIO");
-            return false;
-        }
-
-        int deviceType = mAdapterService.getRemoteType(device);
-
-        if (deviceType != BluetoothDevice.DEVICE_TYPE_LE) {
-            Log.d(TAG, log + "Device is not LE: " + deviceType);
-            return false;
-        }
-
-        if (Util.arrayContains(uuids, BluetoothUuid.HEARING_AID)) {
-            Log.d(TAG, log + "Device supports ASHA");
-            return false;
-        }
-
-        /* For no CSIS device, allow LE Only devices. */
-        if (!Util.arrayContains(uuids, BluetoothUuid.COORDINATED_SET)) {
-            Log.d(TAG, log + "Device is LE_AUDIO only. (no CSIP supports)");
-            return true;
-        }
-
-        // For CSIS devices it is bit harder to check.
-        return isLeAudioOnlyGroup(device);
-    }
-
-    private static final String SYSPROP_HAP_ENABLED = "bluetooth.profile.hap.enabled_by_default";
-
-    // return true if device support Hearing Access Service and it has not been manually disabled
-    private boolean shouldEnableHapByDefault(BluetoothDevice device, ParcelUuid[] uuids) {
-        final var hap = mAdapterService.getProfileManager().getHapClient();
-        if (hap.isEmpty()) {
-            Log.e(TAG, "shouldEnableHapByDefault: No HapClientService");
-            return false;
-        }
-
-        if (!SystemProperties.getBoolean(SYSPROP_HAP_ENABLED, true)) {
-            Log.i(TAG, "shouldEnableHapByDefault: SystemProperty is overridden to false");
-            return false;
-        }
-
-        return Util.arrayContains(uuids, BluetoothUuid.HAS)
-                && hap.get().getConnectionPolicy(device) != CONNECTION_POLICY_FORBIDDEN;
-    }
-
-    // Policy implementation, all functions MUST be private
-    private void processInitProfilePriorities(BluetoothDevice device, ParcelUuid[] uuids) {
-        String log = "processInitProfilePriorities(" + device + "): ";
-        final var a2dp = mAdapterService.getProfileManager().getA2dp();
-        final var battery = mAdapterService.getProfileManager().getBattery();
-        final var bassClient = mAdapterService.getProfileManager().getBassClient();
-        final var csipSetCoordinator = mAdapterService.getProfileManager().getCsipSetCoordinator();
-        final var hapClient = mAdapterService.getProfileManager().getHapClient();
-        final var headset = mAdapterService.getProfileManager().getHeadset();
-        final var hearingAid = mAdapterService.getProfileManager().getHearingAid();
-        final var hidHost = mAdapterService.getProfileManager().getHidHost();
-        final var leAudio = mAdapterService.getProfileManager().getLeAudio();
-        final var pan = mAdapterService.getProfileManager().getPan();
-        final var volumeControl = mAdapterService.getProfileManager().getVolumeControl();
-        final var mcpClient = mAdapterService.getProfileManager().getMcpClient();
-        final var ccpClient = mAdapterService.getProfileManager().getCcpClient();
-
-        final boolean isBypassLeAudioAllowlist =
-                SystemProperties.getBoolean(BYPASS_LE_AUDIO_ALLOWLIST_PROPERTY, false);
-
-        boolean isLeAudioOnly = isLeAudioOnlyDevice(device, uuids);
-        boolean shouldEnableHapByDefault = shouldEnableHapByDefault(device, uuids);
-        boolean isLeAudioProfileAllowed =
-                (leAudio.isPresent())
-                        && Util.arrayContains(uuids, BluetoothUuid.LE_AUDIO)
-                        && (leAudio.get().getConnectionPolicy(device)
-                                != CONNECTION_POLICY_FORBIDDEN)
-                        && (mLeAudioEnabledByDefault || isDualModeAudioEnabled())
-                        && (isBypassLeAudioAllowlist
-                                || shouldEnableHapByDefault
-                                || mAdapterService.isLeAudioAllowed(device)
-                                || isLeAudioOnly);
-        Log.d(
-                TAG,
-                log
-                        + ("mLeAudioEnabledByDefault=" + mLeAudioEnabledByDefault)
-                        + (" isBypassLeAudioAllowlist=" + isBypassLeAudioAllowlist)
-                        + (" isLeAudioAllowDevice=" + mAdapterService.isLeAudioAllowed(device))
-                        + (" mAutoConnectProfilesSupported=" + mAutoConnectProfilesSupported)
-                        + (" isLeAudioProfileAllowed=" + isLeAudioProfileAllowed)
-                        + (" isLeAudioOnly=" + isLeAudioOnly)
-                        + (" shouldEnableHapByDefault=" + shouldEnableHapByDefault));
-
-        // Set profile priorities only for the profiles discovered on the remote device.
-        // This avoids needless auto-connect attempts to profiles non-existent on the remote device
-        if (hidHost.isPresent()
-                && (Util.arrayContains(uuids, BluetoothUuid.HID)
-                        || Util.arrayContains(uuids, BluetoothUuid.HOGP)
-                        || Util.arrayContains(uuids, HidHostService.ANDROID_HEADTRACKER_UUID))
-                && (hidHost.get().getConnectionPolicy(device) == CONNECTION_POLICY_UNKNOWN)) {
-            if (mAutoConnectProfilesSupported) {
-                hidHost.get().setConnectionPolicy(device, CONNECTION_POLICY_ALLOWED);
-            } else {
-                mAdapterService.setProfileConnectionPolicy(
-                        device, BluetoothProfile.HID_HOST, CONNECTION_POLICY_ALLOWED);
-            }
-            MetricsLogger.getInstance()
-                    .count(
-                            (Util.arrayContains(uuids, BluetoothUuid.HID)
-                                            && Util.arrayContains(uuids, BluetoothUuid.HOGP))
-                                    ? BluetoothProtoEnums.HIDH_COUNT_SUPPORT_BOTH_HID_AND_HOGP
-                                    : BluetoothProtoEnums.HIDH_COUNT_SUPPORT_ONLY_HID_OR_HOGP,
-                            1);
-        }
-
-        if (headset.isPresent()
-                && ((Util.arrayContains(uuids, BluetoothUuid.HSP)
-                                || Util.arrayContains(uuids, BluetoothUuid.HFP))
-                        && (headset.get().getConnectionPolicy(device)
-                                == CONNECTION_POLICY_UNKNOWN))) {
-            if (!isDualModeAudioEnabled() && isLeAudioProfileAllowed) {
-                Log.d(TAG, log + "Dual mode device detected: clear hfp profile priority");
-                mAdapterService.setProfileConnectionPolicy(
-                        device, BluetoothProfile.HEADSET, CONNECTION_POLICY_FORBIDDEN);
-            } else {
-                if (mAutoConnectProfilesSupported) {
-                    headset.get().setConnectionPolicy(device, CONNECTION_POLICY_ALLOWED);
-                } else {
-                    mAdapterService.setProfileConnectionPolicy(
-                            device, BluetoothProfile.HEADSET, CONNECTION_POLICY_ALLOWED);
-                }
-            }
-        }
-
-        if (a2dp.isPresent()
-                && (Util.arrayContains(uuids, BluetoothUuid.A2DP_SINK)
-                        || Util.arrayContains(uuids, BluetoothUuid.ADV_AUDIO_DIST))
-                && (a2dp.get().getConnectionPolicy(device) == CONNECTION_POLICY_UNKNOWN)) {
-            if (!isDualModeAudioEnabled() && isLeAudioProfileAllowed) {
-                Log.d(TAG, log + "Dual mode device detected: clear A2dp profile priority");
-                mAdapterService.setProfileConnectionPolicy(
-                        device, BluetoothProfile.A2DP, CONNECTION_POLICY_FORBIDDEN);
-            } else {
-                if (mAutoConnectProfilesSupported) {
-                    a2dp.get().setConnectionPolicy(device, CONNECTION_POLICY_ALLOWED);
-                } else {
-                    mAdapterService.setProfileConnectionPolicy(
-                            device, BluetoothProfile.A2DP, CONNECTION_POLICY_ALLOWED);
-                }
-            }
-        }
-
-        // CSIP should be connected prior to LE Audio
-        if (csipSetCoordinator.isPresent()
-                && (Util.arrayContains(uuids, BluetoothUuid.COORDINATED_SET))
-                && (csipSetCoordinator.get().getConnectionPolicy(device)
-                        == CONNECTION_POLICY_UNKNOWN)) {
-            // Always allow CSIP during pairing process regardless of LE audio preference
-            if (mAutoConnectProfilesSupported) {
-                csipSetCoordinator.get().setConnectionPolicy(device, CONNECTION_POLICY_ALLOWED);
-            } else {
-                mAdapterService.setProfileConnectionPolicy(
-                        device, BluetoothProfile.CSIP_SET_COORDINATOR, CONNECTION_POLICY_ALLOWED);
-            }
-        }
-
-        /* Make sure to connect Volume Control before LeAudio service */
-        if (volumeControl.isPresent()
-                && Util.arrayContains(uuids, BluetoothUuid.VOLUME_CONTROL)
-                && (volumeControl.get().getConnectionPolicy(device) == CONNECTION_POLICY_UNKNOWN)) {
-            if (isLeAudioProfileAllowed) {
-                Log.d(TAG, log + "Setting VCP priority");
-                if (mAutoConnectProfilesSupported) {
-                    volumeControl.get().setConnectionPolicy(device, CONNECTION_POLICY_ALLOWED);
-                } else {
-                    mAdapterService.setProfileConnectionPolicy(
-                            device, BluetoothProfile.VOLUME_CONTROL, CONNECTION_POLICY_ALLOWED);
-                }
-            } else {
-                Log.d(TAG, log + "LE_AUDIO is not allowed: Clear VCP priority");
-                mAdapterService.setProfileConnectionPolicy(
-                        device, BluetoothProfile.VOLUME_CONTROL, CONNECTION_POLICY_FORBIDDEN);
-            }
-        }
-
-        // If we do not have a stored priority for HFP/A2DP (all roles) then default to on.
-        if (pan.isPresent()
-                && (Util.arrayContains(uuids, BluetoothUuid.PANU)
-                        && (pan.get().getConnectionPolicy(device) == CONNECTION_POLICY_UNKNOWN)
-                        && mAdapterService
-                                .getResources()
-                                .getBoolean(R.bool.config_bluetooth_pan_enable_autoconnect))) {
-            if (mAutoConnectProfilesSupported) {
-                pan.get().setConnectionPolicy(device, CONNECTION_POLICY_ALLOWED);
-            } else {
-                mAdapterService.setProfileConnectionPolicy(
-                        device, BluetoothProfile.PAN, CONNECTION_POLICY_ALLOWED);
-            }
-        }
-
-        if (leAudio.isPresent()
-                && Util.arrayContains(uuids, BluetoothUuid.LE_AUDIO)
-                && (leAudio.get().getConnectionPolicy(device) == CONNECTION_POLICY_UNKNOWN)) {
-            if (isLeAudioProfileAllowed) {
-                Log.d(TAG, log + "Setting LE_AUDIO priority");
-                if (mAutoConnectProfilesSupported) {
-                    leAudio.get().setConnectionPolicy(device, CONNECTION_POLICY_ALLOWED);
-                } else {
-                    mAdapterService.setProfileConnectionPolicy(
-                            device, BluetoothProfile.LE_AUDIO, CONNECTION_POLICY_ALLOWED);
-                }
-            } else {
-                Log.d(TAG, log + "LE_AUDIO is not allowed: Clear LE_AUDIO priority");
-                mAdapterService.setProfileConnectionPolicy(
-                        device, BluetoothProfile.LE_AUDIO, CONNECTION_POLICY_FORBIDDEN);
-            }
-        }
-
-        if (hearingAid.isPresent()
-                && Util.arrayContains(uuids, BluetoothUuid.HEARING_AID)
-                && (hearingAid.get().getConnectionPolicy(device) == CONNECTION_POLICY_UNKNOWN)) {
-            if (isLeAudioProfileAllowed) {
-                Log.i(TAG, log + "LE_AUDIO is preferred over ASHA");
-                mAdapterService.setProfileConnectionPolicy(
-                        device, BluetoothProfile.HEARING_AID, CONNECTION_POLICY_FORBIDDEN);
-            } else {
-                Log.d(TAG, log + "Setting ASHA priority");
-                if (mAutoConnectProfilesSupported) {
-                    hearingAid.get().setConnectionPolicy(device, CONNECTION_POLICY_ALLOWED);
-                } else {
-                    mAdapterService.setProfileConnectionPolicy(
-                            device, BluetoothProfile.HEARING_AID, CONNECTION_POLICY_ALLOWED);
-                }
-            }
-        }
-
-        if (hapClient.isPresent()
-                && Util.arrayContains(uuids, BluetoothUuid.HAS)
-                && (hapClient.get().getConnectionPolicy(device) == CONNECTION_POLICY_UNKNOWN)) {
-            Log.d(TAG, log + "Setting HAP priority");
-            if (isLeAudioProfileAllowed) {
-                if (mAutoConnectProfilesSupported && !Flags.hapOnMainLooper()) {
-                    hapClient.get().setConnectionPolicy(device, CONNECTION_POLICY_ALLOWED);
-                } else if (mAutoConnectProfilesSupported && Flags.hapOnMainLooper()) {
-                    hapClient
-                            .get()
-                            .syncPost(
-                                    h -> h.setConnectionPolicy(device, CONNECTION_POLICY_ALLOWED));
-                } else {
-                    mAdapterService.setProfileConnectionPolicy(
-                            device, BluetoothProfile.HAP_CLIENT, CONNECTION_POLICY_ALLOWED);
-                }
-            } else {
-                mAdapterService.setProfileConnectionPolicy(
-                        device, BluetoothProfile.HAP_CLIENT, CONNECTION_POLICY_FORBIDDEN);
-            }
-        }
-
-        if (bassClient.isPresent()
-                && Util.arrayContains(uuids, BluetoothUuid.BASS)
-                && (bassClient.get().getConnectionPolicy(device) == CONNECTION_POLICY_UNKNOWN)) {
-            if (isLeAudioProfileAllowed) {
-                Log.d(TAG, log + "Setting BASS priority");
-                if (mAutoConnectProfilesSupported) {
-                    bassClient.get().setConnectionPolicy(device, CONNECTION_POLICY_ALLOWED);
-                } else {
-                    mAdapterService.setProfileConnectionPolicy(
-                            device,
-                            BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT,
-                            CONNECTION_POLICY_ALLOWED);
-                }
-            } else {
-                Log.d(TAG, log + "LE_AUDIO Broadcast is not allowed: Clear BASS priority");
-                mAdapterService.setProfileConnectionPolicy(
-                        device,
-                        BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT,
-                        CONNECTION_POLICY_FORBIDDEN);
-            }
-        }
-
-        if (battery.isPresent()
-                && Util.arrayContains(uuids, BluetoothUuid.BATTERY)
-                && (battery.get().getConnectionPolicy(device) == CONNECTION_POLICY_UNKNOWN)) {
-            Log.d(TAG, log + "Setting BATTERY priority");
-            if (mAutoConnectProfilesSupported) {
-                battery.get().setConnectionPolicy(device, CONNECTION_POLICY_ALLOWED);
-            } else {
-                mAdapterService.setProfileConnectionPolicy(
-                        device, BluetoothProfile.BATTERY, CONNECTION_POLICY_ALLOWED);
-            }
-        }
-
-        if (mcpClient.isPresent()
-                && mcpClient.get().isEnabled()
-                && Util.arrayContains(uuids, BluetoothUuid.GENERIC_MEDIA_CONTROL)
-                && (mcpClient.get().getConnectionPolicy(device) == CONNECTION_POLICY_UNKNOWN)) {
-            Log.d(TAG, log + "Setting MCP_CLIENT priority");
-            if (mAutoConnectProfilesSupported) {
-                mcpClient.get().setConnectionPolicy(device, CONNECTION_POLICY_ALLOWED);
-            } else {
-                mAdapterService.setProfileConnectionPolicy(
-                        device, BluetoothProfile.MCP_CLIENT, CONNECTION_POLICY_ALLOWED);
-            }
-        }
-
-        if (ccpClient.isPresent()
-                && CcpClientService.isEnabled()
-                && Util.arrayContains(uuids, BluetoothUuid.GENERIC_TELEPHONY_BEARER_SERVICE)
-                && (ccpClient.get().getConnectionPolicy(device) == CONNECTION_POLICY_UNKNOWN)) {
-            Log.d(TAG, log + "Setting CCP_CLIENT priority");
-            if (mAutoConnectProfilesSupported) {
-                ccpClient.get().setConnectionPolicy(device, CONNECTION_POLICY_ALLOWED);
-            } else {
-                mAdapterService.setProfileConnectionPolicy(
-                        device, BluetoothProfile.CCP_CLIENT, CONNECTION_POLICY_ALLOWED);
-            }
-        }
     }
 
     void handleConnectionPolicyAfterCsipConnect(BluetoothDevice device) {
@@ -1097,30 +709,72 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
     }
 
     /**
-     * Direct call prior to sending out {@link BluetoothDevice#ACTION_UUID}. This indicates that
-     * service discovery is complete and passes the UUIDs directly to PhonePolicy.
+     * Automatically initiates connections for all profiles whose connection policy is {@link
+     * BluetoothProfile#CONNECTION_POLICY_ALLOWED} on the specified device.
      *
-     * @param device is the remote device whose services have been discovered
-     * @param uuids are the services supported by the remote device
+     * <p>This is invoked after service discovery has completed and initial profile connection
+     * policies have been set.
+     *
+     * <p>Profiles are connected sequentially in priority order (e.g. CSIP before LE Audio, Volume
+     * Control before LE Audio). Connection attempts are skipped if auto-connecting profiles is
+     * disabled via the {@code bluetooth.auto_connect_profiles.enabled} system property.
+     *
+     * @param device the remote {@link BluetoothDevice} whose allowed profiles should be connected
      */
-    void onUuidsDiscovered(BluetoothDevice device, ParcelUuid[] uuids) {
-        String log = "onUuidsDiscovered(" + device + "): ";
-        if (uuids == null) {
-            Log.w(TAG, log + "uuids is null");
+    void autoConnectAllowedProfiles(BluetoothDevice device) {
+        String log = "autoConnectAllowedProfiles(" + device + "): ";
+        if (mAdapterService.getState() != State.ON) {
+            Log.w(TAG, log + "Adapter is not ON, won't auto connect allowed profiles");
             return;
         }
 
-        if (mAdapterService.getState() != State.ON) {
-            Log.w(TAG, log + "Adapter is not ON, won't process init profile priorities");
+        if (!mAutoConnectProfilesEnabled) {
+            Log.d(
+                    TAG,
+                    log + "Auto connecting allowed profiles after service discovery is disabled");
             return;
         }
 
         int bondState = mAdapterService.getBondState(device);
-        if (bondState != BluetoothDevice.BOND_NONE) {
-            Log.d(TAG, log + "Services discovered. bondState=" + bondStateToString(bondState));
-            processInitProfilePriorities(device, uuids);
-        } else {
-            Log.d(TAG, log + "Device in BOND_NONE state, won't connect profiles");
+        if (bondState == BluetoothDevice.BOND_NONE) {
+            Log.d(TAG, log + "Device in BOND_NONE state, won't auto connect allowed profiles");
+            return;
+        }
+
+        Log.d(
+                TAG,
+                log
+                        + "Auto connecting allowed profiles. bondState="
+                        + bondStateToString(bondState));
+
+        final var profileManager = mAdapterService.getProfileManager();
+        final List<Optional<? extends ConnectableProfile>> profiles =
+                List.of(
+                        profileManager.getHidHost(),
+                        profileManager.getHeadset(),
+                        profileManager.getA2dp(),
+                        profileManager.getCsipSetCoordinator(),
+                        profileManager.getVolumeControl(),
+                        profileManager.getPan(),
+                        profileManager.getLeAudio(),
+                        profileManager.getHearingAid(),
+                        profileManager.getHapClient(),
+                        profileManager.getBassClient(),
+                        profileManager.getBattery(),
+                        profileManager.getMcpClient(),
+                        profileManager.getCcpClient());
+
+        for (Optional<? extends ConnectableProfile> profile : profiles) {
+            profile.filter(p -> p.getConnectionPolicy(device) == CONNECTION_POLICY_ALLOWED)
+                    .ifPresent(
+                            p -> {
+                                Log.v(TAG, log + "Connecting " + getProfileName(p.getProfileId()));
+                                if (p instanceof HapClientService hap && Flags.hapOnMainLooper()) {
+                                    hap.syncPost(h -> h.connect(device));
+                                } else {
+                                    p.connect(device);
+                                }
+                            });
         }
     }
 }

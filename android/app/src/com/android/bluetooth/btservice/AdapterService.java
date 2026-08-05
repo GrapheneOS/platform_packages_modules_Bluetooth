@@ -351,6 +351,7 @@ public class AdapterService extends Service {
     // Phone Policy is not used on all devices and can be empty
     private Optional<PhonePolicy> mPhonePolicy = Optional.empty();
 
+    private final ProfilePolicyManager mProfilePolicyManager = new ProfilePolicyManager(this);
     private ActiveDeviceManager mActiveDeviceManager;
     private CompanionManager mCompanionManager;
     private AppOpsManager mAppOps;
@@ -5137,7 +5138,8 @@ public class AdapterService extends Service {
         for (int i = 0; i < uuids.length; i++) {
             Log.d(TAG, "sendUuidsInternal: index=" + i + " uuid=" + uuids[i]);
         }
-        mPhonePolicy.ifPresent(policy -> policy.onUuidsDiscovered(device, uuids));
+        mProfilePolicyManager.initProfileConnectionPolicies(device, uuids);
+        mPhonePolicy.ifPresent(policy -> policy.autoConnectAllowedProfiles(device));
     }
 
     /** Get the number of the supported offloaded LE COC sockets. */
