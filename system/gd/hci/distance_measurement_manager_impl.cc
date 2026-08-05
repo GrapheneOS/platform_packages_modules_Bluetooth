@@ -1107,6 +1107,12 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
       return;
     }
 
+    if (it->second.used_config_id == kInvalidConfigId) {
+      log::warn("Cannot send procedure enable: invalid config_id for connection {}",
+                connection_handle);
+      return;
+    }
+
     if (enable == Enable::ENABLED) {
       if (it->second.state == CsTrackerState::STOPPED) {
         log::error("safe guard, error state, no local measurement request.");

@@ -1548,6 +1548,26 @@ TEST_F(DistanceMeasurementManagerTest, config_complete_after_stop_does_not_pollu
   cs_requester_.sync_client_handler();
 }
 
+TEST_F(DistanceMeasurementManagerTest, procedure_enable_with_invalid_config_id_does_not_crash) {
+  StartMeasurementParameters params;
+  cs_requester_.StartMeasurementTillReadRemoteCaps(params);
+
+  // LE_CS_CREATE_CONFIG sent
+  cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_CREATE_CONFIG);
+
+  // Stop the session while used_config_id is still kInvalidConfigId
+  cs_requester_.dm_manager_->StopDistanceMeasurement(
+          params.responder_addr, params.connection_handle, DistanceMeasurementMethod::METHOD_CS);
+  cs_requester_.sync_client_handler();
+
+  // Handle remote data timeout when used_config_id is kInvalidConfigId; should not crash
+  cs_requester_.dm_manager_->HandleRemoteDataTimeout(params.responder_addr,
+                                                     params.connection_handle);
+  cs_requester_.sync_client_handler();
+
+  cs_requester_.test_hci_layer_->AssertNoQueuedCommand();
+}
+
 TEST_F(DistanceMeasurementManagerTest, b2b_conflict_before_requester_stop) {
   StartMeasurementParameters params;
   cs_requester_.StartMeasurementTillSetProcedureParameters(params);
