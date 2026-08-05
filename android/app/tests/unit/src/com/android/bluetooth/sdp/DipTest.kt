@@ -19,19 +19,21 @@ package com.android.bluetooth.sdp
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothUuid
 import android.bluetooth.SdpDipRecord
-import android.content.Intent
-import android.os.Bundle
 import android.os.Looper
-import android.os.ParcelUuid
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.Util
 import com.android.bluetooth.Util.getByteAddress
 import com.android.bluetooth.btservice.AbstractionLayer
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.getTestDevice
+import com.android.bluetooth.intentThat
 import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
-import com.google.common.truth.Truth.assertThat
+import org.hamcrest.Description
+import org.hamcrest.Matcher
+import org.hamcrest.TypeSafeMatcher
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -39,9 +41,7 @@ import org.junit.runner.RunWith
 import org.mockito.Mock
 import org.mockito.Mockito.doCallRealMethod
 import org.mockito.Mockito.verify
-import org.mockito.kotlin.KArgumentCaptor
 import org.mockito.kotlin.any
-import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.whenever
 
@@ -54,10 +54,6 @@ class DipTest {
     @Mock private lateinit var nativeInterface: SdpManagerNativeInterface
 
     private val device = getTestDevice(123)
-
-    private val intentArgument = argumentCaptor<Intent>()
-    private val stringArgument = argumentCaptor<String>()
-    private val bundleArgument = argumentCaptor<Bundle>()
 
     private lateinit var sdpManager: SdpManager
 
@@ -76,42 +72,32 @@ class DipTest {
         sdpManager = SdpManager(adapterService, nativeInterface)
     }
 
-    private fun verifyDipSdpRecordIntent(
-        intentArgument: KArgumentCaptor<Intent>,
-        status: Int,
-        device: BluetoothDevice,
-        uuid: ByteArray,
+    private fun matchesSdpDipRecord(
         specificationId: Int,
         vendorId: Int,
         vendorIdSource: Int,
         productId: Int,
         version: Int,
         primaryRecord: Boolean,
-    ) {
-        val intent = intentArgument.firstValue
+    ): Matcher<SdpDipRecord> {
+        return object : TypeSafeMatcher<SdpDipRecord>() {
+            override fun matchesSafely(record: SdpDipRecord): Boolean {
+                return record.specificationId == specificationId &&
+                    record.vendorId == vendorId &&
+                    record.vendorIdSource == vendorIdSource &&
+                    record.productId == productId &&
+                    record.version == version &&
+                    record.primaryRecord == primaryRecord
+            }
 
-        assertThat(intent).isNotNull()
-        assertThat(intent.action).isEqualTo(BluetoothDevice.ACTION_SDP_RECORD)
-        assertThat(device)
-            .isEqualTo(
-                intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
-            )
-        assertThat(Util.byteArrayToUuid(uuid)[0])
-            .isEqualTo(
-                intent.getParcelableExtra(BluetoothDevice.EXTRA_UUID, ParcelUuid::class.java)
-            )
-        assertThat(status)
-            .isEqualTo(intent.getIntExtra(BluetoothDevice.EXTRA_SDP_SEARCH_STATUS, -1))
-
-        val record =
-            intent.getParcelableExtra(BluetoothDevice.EXTRA_SDP_RECORD, SdpDipRecord::class.java)
-        assertThat(record).isNotNull()
-        assertThat(specificationId).isEqualTo(record!!.specificationId)
-        assertThat(vendorId).isEqualTo(record.vendorId)
-        assertThat(vendorIdSource).isEqualTo(record.vendorIdSource)
-        assertThat(productId).isEqualTo(record.productId)
-        assertThat(version).isEqualTo(record.version)
-        assertThat(primaryRecord).isEqualTo(record.primaryRecord)
+            override fun describeTo(description: Description) {
+                description.appendText(
+                    "a SdpDipRecord with specificationId $specificationId, vendorId $vendorId, " +
+                        "vendorIdSource $vendorIdSource, productId $productId, version $version, " +
+                        "primaryRecord $primaryRecord"
+                )
+            }
+        }
     }
 
     /** Test that an outgoing connection/disconnection succeeds */
@@ -142,21 +128,28 @@ class DipTest {
         )
         verify(adapterService)
             .sendBroadcast(
-                intentArgument.capture(),
-                stringArgument.capture(),
-                bundleArgument.capture(),
+                intentThat(
+                    hasAction(BluetoothDevice.ACTION_SDP_RECORD),
+                    hasExtra(BluetoothDevice.EXTRA_DEVICE, device),
+                    hasExtra(BluetoothDevice.EXTRA_UUID, Util.byteArrayToUuid(uuid)[0]),
+                    hasExtra(
+                        BluetoothDevice.EXTRA_SDP_SEARCH_STATUS,
+                        AbstractionLayer.BT_STATUS_SUCCESS,
+                    ),
+                    hasExtra(
+                        BluetoothDevice.EXTRA_SDP_RECORD,
+                        matchesSdpDipRecord(
+                            specificationId,
+                            vendorId,
+                            vendorIdSource,
+                            productId,
+                            version,
+                            primaryRecord,
+                        ),
+                    ),
+                ),
+                any(),
+                any(),
             )
-        verifyDipSdpRecordIntent(
-            intentArgument,
-            AbstractionLayer.BT_STATUS_SUCCESS,
-            device,
-            uuid,
-            specificationId,
-            vendorId,
-            vendorIdSource,
-            productId,
-            version,
-            primaryRecord,
-        )
     }
 }

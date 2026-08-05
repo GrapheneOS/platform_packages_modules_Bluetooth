@@ -21,10 +21,12 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.media.MediaPlayer
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasComponent
 import androidx.test.rule.ServiceTestRule
 import com.android.bluetooth.TestUtils
 import com.android.bluetooth.a2dpsink.A2dpSinkService
 import com.android.bluetooth.avrcpcontroller.AvrcpControllerService
+import com.android.bluetooth.intentThat
 import com.android.dx.mockito.inline.extended.ExtendedMockito
 import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.StaticMockitoRule
@@ -101,6 +103,7 @@ class MediaAudioServerTest {
             .whenever(mockContext)
             .getSystemService(eq(PackageManager::class.java))
         doReturn(mockPackageManager).whenever(mockContext).packageManager
+        doReturn("com.android.bluetooth").whenever(mockContext).packageName
         mockIotDeviceType(false)
         mockTvDeviceType(false)
         mockXrDeviceType(false)
@@ -200,10 +203,8 @@ class MediaAudioServerTest {
     fun createServer_mediaEnabled_mediaOnlyServerCreated() {
         mediaAudioServer = makeServer(mediaEnabled = true, audioEnabled = false)
 
-        val intentCaptor = argumentCaptor<Intent>()
-        verify(mockContext).startService(intentCaptor.capture())
-        assertThat(intentCaptor.firstValue?.getComponent()?.getClassName())
-            .isEqualTo(BluetoothMediaBrowserService::class.java.getName())
+        verify(mockContext)
+            .startService(intentThat(hasComponent(BluetoothMediaBrowserService::class.java.name)))
     }
 
     /* Test: MediaAudioServer should start our MediaBrowserService when Media.Audio are enabled */
@@ -211,10 +212,8 @@ class MediaAudioServerTest {
     fun createServer_audioAndMediaEnabled_mediaAudioServerCreated() {
         mediaAudioServer = makeServer(mediaEnabled = true, audioEnabled = true)
 
-        val intentCaptor = argumentCaptor<Intent>()
-        verify(mockContext).startService(intentCaptor.capture())
-        assertThat(intentCaptor.firstValue?.getComponent()?.getClassName())
-            .isEqualTo(BluetoothMediaBrowserService::class.java.getName())
+        verify(mockContext)
+            .startService(intentThat(hasComponent(BluetoothMediaBrowserService::class.java.name)))
     }
 
     // clean up
@@ -238,10 +237,8 @@ class MediaAudioServerTest {
         mediaAudioServer.cleanup()
         assertThat(MediaAudioServer.getInstance()).isNull()
 
-        val intentCaptor = argumentCaptor<Intent>()
-        verify(mockContext).stopService(intentCaptor.capture())
-        assertThat(intentCaptor.firstValue?.getComponent()?.getClassName())
-            .isEqualTo(BluetoothMediaBrowserService::class.java.getName())
+        verify(mockContext)
+            .stopService(intentThat(hasComponent(BluetoothMediaBrowserService::class.java.name)))
     }
 
     /* Test: A Media/Audio enabled MediaAudioServer needs to stop its MediaBrowserService */
@@ -252,10 +249,8 @@ class MediaAudioServerTest {
         mediaAudioServer.cleanup()
         assertThat(MediaAudioServer.getInstance()).isNull()
 
-        val intentCaptor = argumentCaptor<Intent>()
-        verify(mockContext).stopService(intentCaptor.capture())
-        assertThat(intentCaptor.firstValue?.getComponent()?.getClassName())
-            .isEqualTo(BluetoothMediaBrowserService::class.java.getName())
+        verify(mockContext)
+            .stopService(intentThat(hasComponent(BluetoothMediaBrowserService::class.java.name)))
     }
 
     // register sources + impact to active and preferred devices/sources and facade

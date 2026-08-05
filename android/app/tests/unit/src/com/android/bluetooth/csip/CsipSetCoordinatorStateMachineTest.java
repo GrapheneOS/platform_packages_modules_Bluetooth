@@ -22,6 +22,9 @@ import static android.bluetooth.BluetoothProfile.STATE_CONNECTING;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTING;
 
+import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
+
+import static com.android.bluetooth.TestUtilKt.intentThat;
 import static com.android.bluetooth.TestUtils.getTestDevice;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -31,7 +34,6 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import android.bluetooth.BluetoothDevice;
@@ -47,7 +49,6 @@ import com.android.tests.bluetooth.MockitoRule;
 import org.junit.*;
 import org.junit.Rule;
 import org.junit.runner.RunWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 
@@ -127,11 +128,10 @@ public class CsipSetCoordinatorStateMachineTest {
         connStCh.valueInt1 = connStCh.CONNECTION_STATE_CONNECTING;
         sendAndDispatchMessage(CsipSetCoordinatorStateMachine.STACK_EVENT, connStCh);
 
-        // Verify that one connection state broadcast is executed
-        ArgumentCaptor<Intent> intentArgument1 = ArgumentCaptor.forClass(Intent.class);
-        verify(mService).sendBroadcast(intentArgument1.capture(), anyString());
-        assertThat(intentArgument1.getValue().getIntExtra(BluetoothProfile.EXTRA_STATE, -1))
-                .isEqualTo(STATE_CONNECTING);
+        verify(mService)
+                .sendBroadcast(
+                        intentThat(hasExtra(BluetoothProfile.EXTRA_STATE, STATE_CONNECTING)),
+                        anyString());
 
         assertThat(mStateMachine.getCurrentState())
                 .isInstanceOf(CsipSetCoordinatorStateMachine.Connecting.class);
@@ -144,11 +144,10 @@ public class CsipSetCoordinatorStateMachineTest {
         connCompletedEvent.valueInt1 = CsipSetCoordinatorStackEvent.CONNECTION_STATE_CONNECTED;
         sendAndDispatchMessage(CsipSetCoordinatorStateMachine.STACK_EVENT, connCompletedEvent);
 
-        // Verify that the expected number of broadcasts are executed:
-        // - two calls to broadcastConnectionState(): Disconnected -> Connecting ->
-        // Connected
-        ArgumentCaptor<Intent> intentArgument2 = ArgumentCaptor.forClass(Intent.class);
-        verify(mService, times(2)).sendBroadcast(intentArgument2.capture(), anyString());
+        verify(mService)
+                .sendBroadcast(
+                        intentThat(hasExtra(BluetoothProfile.EXTRA_STATE, STATE_CONNECTED)),
+                        anyString());
 
         assertThat(mStateMachine.getCurrentState())
                 .isInstanceOf(CsipSetCoordinatorStateMachine.Connected.class);
@@ -165,10 +164,10 @@ public class CsipSetCoordinatorStateMachineTest {
         sendAndDispatchMessage(CsipSetCoordinatorStateMachine.CONNECT, mDevice);
 
         // Verify that one connection state broadcast is executed
-        ArgumentCaptor<Intent> intentArgument1 = ArgumentCaptor.forClass(Intent.class);
-        verify(mService).sendBroadcast(intentArgument1.capture(), anyString());
-        assertThat(intentArgument1.getValue().getIntExtra(BluetoothProfile.EXTRA_STATE, -1))
-                .isEqualTo(STATE_CONNECTING);
+        verify(mService)
+                .sendBroadcast(
+                        intentThat(hasExtra(BluetoothProfile.EXTRA_STATE, STATE_CONNECTING)),
+                        anyString());
         assertThat(mStateMachine.getCurrentState())
                 .isInstanceOf(CsipSetCoordinatorStateMachine.Connecting.class);
 
@@ -177,10 +176,10 @@ public class CsipSetCoordinatorStateMachineTest {
         mLooper.dispatchAll();
 
         // Verify that one connection state broadcast is executed
-        ArgumentCaptor<Intent> intentArgument2 = ArgumentCaptor.forClass(Intent.class);
-        verify(mService, times(2)).sendBroadcast(intentArgument2.capture(), anyString());
-        assertThat(intentArgument2.getValue().getIntExtra(BluetoothProfile.EXTRA_STATE, -1))
-                .isEqualTo(STATE_DISCONNECTED);
+        verify(mService)
+                .sendBroadcast(
+                        intentThat(hasExtra(BluetoothProfile.EXTRA_STATE, STATE_DISCONNECTED)),
+                        anyString());
         assertThat(mStateMachine.getCurrentState())
                 .isInstanceOf(CsipSetCoordinatorStateMachine.Disconnected.class);
         verify(mNativeInterface).disconnect(eq(mDevice));
@@ -202,10 +201,10 @@ public class CsipSetCoordinatorStateMachineTest {
         sendAndDispatchMessage(CsipSetCoordinatorStateMachine.STACK_EVENT, connStCh);
 
         // Verify that one connection state broadcast is executed
-        ArgumentCaptor<Intent> intentArgument1 = ArgumentCaptor.forClass(Intent.class);
-        verify(mService).sendBroadcast(intentArgument1.capture(), anyString());
-        assertThat(intentArgument1.getValue().getIntExtra(BluetoothProfile.EXTRA_STATE, -1))
-                .isEqualTo(STATE_CONNECTING);
+        verify(mService)
+                .sendBroadcast(
+                        intentThat(hasExtra(BluetoothProfile.EXTRA_STATE, STATE_CONNECTING)),
+                        anyString());
         assertThat(mStateMachine.getCurrentState())
                 .isInstanceOf(CsipSetCoordinatorStateMachine.Connecting.class);
 
@@ -214,10 +213,10 @@ public class CsipSetCoordinatorStateMachineTest {
         mLooper.dispatchAll();
 
         // Verify that one connection state broadcast is executed
-        ArgumentCaptor<Intent> intentArgument2 = ArgumentCaptor.forClass(Intent.class);
-        verify(mService, times(2)).sendBroadcast(intentArgument2.capture(), anyString());
-        assertThat(intentArgument2.getValue().getIntExtra(BluetoothProfile.EXTRA_STATE, -1))
-                .isEqualTo(STATE_DISCONNECTED);
+        verify(mService)
+                .sendBroadcast(
+                        intentThat(hasExtra(BluetoothProfile.EXTRA_STATE, STATE_DISCONNECTED)),
+                        anyString());
         assertThat(mStateMachine.getCurrentState())
                 .isInstanceOf(CsipSetCoordinatorStateMachine.Disconnected.class);
         verify(mNativeInterface).disconnect(eq(mDevice));

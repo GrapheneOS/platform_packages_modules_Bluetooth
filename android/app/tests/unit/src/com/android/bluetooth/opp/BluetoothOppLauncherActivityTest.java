@@ -19,6 +19,9 @@ package com.android.bluetooth.opp;
 import static androidx.test.espresso.intent.Intents.intended;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasComponent;
+import static androidx.test.espresso.intent.matcher.IntentMatchers.hasData;
+
+import static com.android.bluetooth.TestUtilKt.intentThat;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -66,7 +69,6 @@ import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 
@@ -394,14 +396,14 @@ public class BluetoothOppLauncherActivityTest {
         mIntent.setAction(Constants.ACTION_OPEN);
         mIntent.setData(Uri.EMPTY);
         ActivityScenario.launch(mIntent);
-        ArgumentCaptor<Intent> argument = ArgumentCaptor.forClass(Intent.class);
 
-        verify(mMethodProxy).contextSendBroadcast(any(), argument.capture());
-
-        assertThat(argument.getValue().getAction()).isEqualTo(Constants.ACTION_OPEN);
-        assertThat(argument.getValue().getComponent().getClassName())
-                .isEqualTo(BluetoothOppReceiver.class.getName());
-        assertThat(argument.getValue().getData()).isEqualTo(Uri.EMPTY);
+        verify(mMethodProxy)
+                .contextSendBroadcast(
+                        any(),
+                        intentThat(
+                                hasAction(Constants.ACTION_OPEN),
+                                hasComponent(BluetoothOppReceiver.class.getName()),
+                                hasData(Uri.EMPTY)));
     }
 
     @Test

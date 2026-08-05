@@ -23,14 +23,18 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothDevice.AddressType
 import android.bluetooth.BluetoothManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Resources
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.le_scan.ScannerId
 import com.google.common.truth.Truth.assertThat
+import org.hamcrest.Matcher
+import org.hamcrest.core.AllOf.allOf
 import org.mockito.Mockito
 import org.mockito.Mockito.lenient
+import org.mockito.hamcrest.MockitoHamcrest
 import org.mockito.kotlin.KStubbing
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
@@ -148,3 +152,5 @@ fun anyScannerId(): ScannerId {
     Mockito.anyInt()
     return ScannerId(0)
 }
+
+fun intentThat(vararg matchers: Matcher<Intent>) = MockitoHamcrest.argThat(allOf(*matchers))

@@ -28,6 +28,8 @@ import android.content.IntentFilter
 import android.media.AudioManager
 import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasPackage
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
@@ -38,6 +40,7 @@ import com.android.bluetooth.bass_client.BassClientService
 import com.android.bluetooth.bass_client.BassClientService.BassClientScanCallback
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
+import com.android.bluetooth.intentThat
 import com.android.bluetooth.mockGetSystemService
 import com.android.bluetooth.storage.BaseRealStorageManagerTest
 import com.android.tests.bluetooth.MockitoRule
@@ -374,13 +377,13 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
         verify(mockNotificationManager).cancel(AuracastUtils.NOTIFICATION_ID)
         verify(mockBassClientService).stopSearchingForSources()
 
-        val launchIntentCaptor = argumentCaptor<Intent>()
-        verify(mockContext).startActivity(launchIntentCaptor.capture())
-
-        val launchIntent = launchIntentCaptor.firstValue
-        assertThat(launchIntent.action)
-            .isEqualTo(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)
-        assertThat(launchIntent.`package`).isEqualTo(SETTINGS_PACKAGE)
+        verify(mockContext)
+            .startActivity(
+                intentThat(
+                    hasAction(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS),
+                    hasPackage(SETTINGS_PACKAGE),
+                )
+            )
     }
 
     @Test
@@ -422,11 +425,13 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
         verify(mockNotificationManager).cancel(AuracastUtils.NOTIFICATION_ID)
         verify(mockBassClientService).stopSearchingForSources()
 
-        val launchIntentCaptor = argumentCaptor<Intent>()
-        verify(mockContext).startActivity(launchIntentCaptor.capture())
-        val launchIntent = launchIntentCaptor.firstValue
-        assertThat(launchIntent.action).isEqualTo(ACTION_BLUETOOTH_AUDIO_STREAMS_SETTINGS)
-        assertThat(launchIntent.`package`).isEqualTo(SETTINGS_PACKAGE)
+        verify(mockContext)
+            .startActivity(
+                intentThat(
+                    hasAction(ACTION_BLUETOOTH_AUDIO_STREAMS_SETTINGS),
+                    hasPackage(SETTINGS_PACKAGE),
+                )
+            )
 
         // Verify blocklist is empty immediately after tap
         var blocklist = storage.getAuracastBlocklistedBroadcastNames()
