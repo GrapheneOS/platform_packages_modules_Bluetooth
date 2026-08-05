@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2023 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,46 +14,37 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth.pan;
+package com.android.bluetooth.pan
 
-import static java.util.Objects.requireNonNull;
-
-import android.bluetooth.BluetoothPan;
-
-import com.android.bluetooth.profile.NativeInterface;
+import android.bluetooth.BluetoothPan
+import com.android.bluetooth.profile.NativeInterface
 
 /** Provides Bluetooth Pan native interface for the Pan service */
-public class PanNativeInterface extends NativeInterface<PanNativeCallback> {
+class PanNativeInterface(nativeCallback: PanNativeCallback) :
+    NativeInterface<PanNativeCallback>(nativeCallback) {
 
-    PanNativeInterface(PanNativeCallback nativeCallback) {
-        super(requireNonNull(nativeCallback));
-    }
+    fun init() = initializeNative()
 
-    void init() {
-        initializeNative();
-    }
+    override fun cleanup() = cleanupNative()
 
-    @Override
-    public void cleanup() {
-        cleanupNative();
-    }
+    fun connect(identityAddress: ByteArray) =
+        connectPanNative(
+            identityAddress,
+            BluetoothPan.LOCAL_PANU_ROLE,
+            BluetoothPan.REMOTE_NAP_ROLE,
+        )
 
-    boolean connect(byte[] identityAddress) {
-        requireNonNull(identityAddress);
-        return connectPanNative(
-                identityAddress, BluetoothPan.LOCAL_PANU_ROLE, BluetoothPan.REMOTE_NAP_ROLE);
-    }
+    fun disconnect(identityAddress: ByteArray) = disconnectPanNative(identityAddress)
 
-    boolean disconnect(byte[] identityAddress) {
-        requireNonNull(identityAddress);
-        return disconnectPanNative(identityAddress);
-    }
+    private external fun initializeNative()
 
-    private native void initializeNative();
+    private external fun cleanupNative()
 
-    private native void cleanupNative();
+    private external fun connectPanNative(
+        btAddress: ByteArray,
+        localRole: Int,
+        remoteRole: Int,
+    ): Boolean
 
-    private native boolean connectPanNative(byte[] btAddress, int localRole, int remoteRole);
-
-    private native boolean disconnectPanNative(byte[] btAddress);
+    private external fun disconnectPanNative(btAddress: ByteArray): Boolean
 }

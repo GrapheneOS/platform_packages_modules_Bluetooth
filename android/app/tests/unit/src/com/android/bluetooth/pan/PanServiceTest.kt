@@ -35,6 +35,7 @@ import com.android.bluetooth.TestLooper
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.getTestDevice
 import com.android.bluetooth.mockGetSystemService
+import com.android.bluetooth.mockResources
 import com.android.bluetooth.pan.PanNativeCallback.Companion.convertHalState
 import com.android.bluetooth.storage.BaseRealStorageManagerTest
 import com.android.tests.bluetooth.BluetoothTestRunner
@@ -45,12 +46,12 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.ArgumentMatchers.any
 import org.mockito.Mock
-import org.mockito.Mockito.doReturn
-import org.mockito.Mockito.timeout
-import org.mockito.Mockito.verify
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.timeout
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 /** Test cases for [PanService]. */
@@ -72,8 +73,9 @@ class PanServiceTest : BaseRealStorageManagerTest() {
 
     @Before
     fun setUp() {
-        doReturn(context.resources).whenever(adapterService).resources
+        adapterService.mockResources(context.resources)
         adapterService.mockGetSystemService<TetheringManager>()
+        doReturn(REMOTE_DEVICE_ADDRESS_AS_ARRAY).whenever(adapterService).getByteBrEdrAddress(any())
 
         testLooper = TestLooper()
         service =
