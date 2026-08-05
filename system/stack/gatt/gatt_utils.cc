@@ -1075,7 +1075,7 @@ bool gatt_tcb_is_cid_busy(tGATT_TCB& tcb, uint16_t cid) {
  *                  block.
  *
  ******************************************************************************/
-tGATT_CLCB* gatt_clcb_alloc(tCONN_ID conn_id) {
+tGATT_CLCB& gatt_clcb_alloc(tCONN_ID conn_id) {
   tGATT_CLCB clcb = {};
   AppId app_id = gatt_get_app_id(conn_id);
   tTCB_IDX tcb_idx = gatt_get_tcb_idx(conn_id);
@@ -1089,9 +1089,7 @@ tGATT_CLCB* gatt_clcb_alloc(tCONN_ID conn_id) {
   clcb.cid = gatt_tcb_get_att_cid(*p_tcb, p_reg->eatt_support);
 
   gatt_cb.clcb_queue.emplace_back(clcb);
-  auto p_clcb = &(gatt_cb.clcb_queue.back());
-
-  return p_clcb;
+  return gatt_cb.clcb_queue.back();
 }
 
 /*******************************************************************************

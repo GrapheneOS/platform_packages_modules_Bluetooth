@@ -720,7 +720,7 @@ bool gatt_tcb_is_cid_busy(tGATT_TCB& tcb, uint16_t cid);
 
 tGATT_REG* gatt_get_regcb(AppId app_id);
 bool gatt_is_clcb_allocated(tCONN_ID conn_id);
-tGATT_CLCB* gatt_clcb_alloc(tCONN_ID conn_id);
+tGATT_CLCB& gatt_clcb_alloc(tCONN_ID conn_id);
 
 bool gatt_tcb_get_cid_available_for_indication(tGATT_TCB* p_tcb, bool eatt_support,
                                                uint16_t** indicate_handle_p, uint16_t* cid_p);
