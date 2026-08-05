@@ -218,9 +218,6 @@ class BroadcastSinkServiceTest {
         // Verify that the service is created successfully
         assertThat(serviceWithDefaultLooper).isNotNull()
 
-        // Prevent JNI calls during cleanup by mocking the nativeInterface
-        serviceWithDefaultLooper.nativeInterface = nativeInterface
-
         // Cleanup to stop the created thread and prevent thread leaks
         serviceWithDefaultLooper.cleanup()
 
