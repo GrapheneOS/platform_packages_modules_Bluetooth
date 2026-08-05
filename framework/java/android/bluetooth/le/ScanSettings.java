@@ -331,7 +331,7 @@ public final class ScanSettings implements Parcelable {
     }
 
     public static final @NonNull Parcelable.Creator<ScanSettings> CREATOR =
-            new Creator<ScanSettings>() {
+            new Creator<>() {
                 @Override
                 public ScanSettings[] newArray(int size) {
                     return new ScanSettings[size];

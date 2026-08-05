@@ -167,7 +167,7 @@ public final class PeriodicAdvertisingReport implements Parcelable {
     }
 
     public static final @NonNull Parcelable.Creator<PeriodicAdvertisingReport> CREATOR =
-            new Creator<PeriodicAdvertisingReport>() {
+            new Creator<>() {
                 @Override
                 public PeriodicAdvertisingReport createFromParcel(Parcel source) {
                     return new PeriodicAdvertisingReport(source);

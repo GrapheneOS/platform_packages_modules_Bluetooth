@@ -70,7 +70,7 @@ public final class PeriodicAdvertisingParameters implements Parcelable {
     }
 
     public static final Parcelable.Creator<PeriodicAdvertisingParameters> CREATOR =
-            new Creator<PeriodicAdvertisingParameters>() {
+            new Creator<>() {
                 @Override
                 public PeriodicAdvertisingParameters[] newArray(int size) {
                     return new PeriodicAdvertisingParameters[size];

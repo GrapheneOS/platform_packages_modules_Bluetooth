@@ -118,7 +118,7 @@ public final class UidTraffic implements Cloneable, Parcelable {
     }
 
     public static final @NonNull Creator<UidTraffic> CREATOR =
-            new Creator<UidTraffic>() {
+            new Creator<>() {
                 @Override
                 public UidTraffic createFromParcel(Parcel source) {
                     return new UidTraffic(source);

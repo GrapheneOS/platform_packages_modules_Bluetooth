@@ -351,7 +351,7 @@ public final class ScanResult implements Parcelable, Attributable {
     }
 
     public static final @NonNull Parcelable.Creator<ScanResult> CREATOR =
-            new Creator<ScanResult>() {
+            new Creator<>() {
                 @Override
                 public ScanResult createFromParcel(Parcel source) {
                     return new ScanResult(source);

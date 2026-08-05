@@ -216,7 +216,7 @@ public final class ScanFilter implements Parcelable {
 
     /** A {@link android.os.Parcelable.Creator} to create {@link ScanFilter} from parcel. */
     public static final @NonNull Creator<ScanFilter> CREATOR =
-            new Creator<ScanFilter>() {
+            new Creator<>() {
 
                 @Override
                 public ScanFilter[] newArray(int size) {

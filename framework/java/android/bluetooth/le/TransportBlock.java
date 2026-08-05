@@ -103,7 +103,7 @@ public final class TransportBlock implements Parcelable {
     }
 
     public static final @NonNull Creator<TransportBlock> CREATOR =
-            new Creator<TransportBlock>() {
+            new Creator<>() {
                 @Override
                 public TransportBlock createFromParcel(Parcel in) {
                     return new TransportBlock(in);

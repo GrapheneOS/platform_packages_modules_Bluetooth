@@ -114,7 +114,7 @@ public final class BluetoothHapPresetInfo implements Parcelable {
 
     /** HapPresetInfo array creator */
     public static final @NonNull Creator<BluetoothHapPresetInfo> CREATOR =
-            new Creator<BluetoothHapPresetInfo>() {
+            new Creator<>() {
                 public BluetoothHapPresetInfo createFromParcel(@NonNull Parcel in) {
                     return new BluetoothHapPresetInfo(in);
                 }

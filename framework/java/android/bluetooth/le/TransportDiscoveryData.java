@@ -119,7 +119,7 @@ public final class TransportDiscoveryData implements Parcelable {
     }
 
     public static final @NonNull Creator<TransportDiscoveryData> CREATOR =
-            new Creator<TransportDiscoveryData>() {
+            new Creator<>() {
                 @Override
                 public TransportDiscoveryData createFromParcel(Parcel in) {
                     return new TransportDiscoveryData(in);

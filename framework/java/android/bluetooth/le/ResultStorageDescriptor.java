@@ -91,7 +91,7 @@ public final class ResultStorageDescriptor implements Parcelable {
     }
 
     public static final @NonNull Parcelable.Creator<ResultStorageDescriptor> CREATOR =
-            new Creator<ResultStorageDescriptor>() {
+            new Creator<>() {
                 @Override
                 public ResultStorageDescriptor createFromParcel(Parcel source) {
                     return new ResultStorageDescriptor(source);
