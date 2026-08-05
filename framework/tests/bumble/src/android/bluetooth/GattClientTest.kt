@@ -33,6 +33,8 @@ import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import java.nio.charset.StandardCharsets
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import org.junit.After
@@ -1405,6 +1407,7 @@ class GattClientTest {
         "com.android.bluetooth.flags.rssi_threshold_for_le_conn_impl",
     )
     fun testConnectGatt_withPathlossThreshold_filteredWhenThresholdNotMet() {
+        assumeTrue(isProximityThresholdSupported)
         val gattCallback = mock<BluetoothGattCallback>()
         val gattSettings =
             BluetoothGattConnectionSettings.Builder()
@@ -1441,6 +1444,7 @@ class GattClientTest {
         "com.android.bluetooth.flags.rssi_threshold_for_le_conn_impl",
     )
     fun testConnectGatt_withPathlossThreshold_connectedWhenThresholdMet() {
+        assumeTrue(isProximityThresholdSupported)
         createLeBondAndWaitBonding(remoteLeDevice)
         val gattCallback = mock<BluetoothGattCallback>()
         // Set extreme Pathloss threshold (100 dB).
@@ -1477,6 +1481,7 @@ class GattClientTest {
         "com.android.bluetooth.flags.rssi_threshold_for_le_conn_impl",
     )
     fun testConnectGatt_withPathlossThreshold_fallbackToRssiWhenNoTxPower() {
+        assumeTrue(isProximityThresholdSupported)
         createLeBondAndWaitBonding(remoteLeDevice)
         val gattCallback = mock<BluetoothGattCallback>()
         val gattSettings =
@@ -1498,6 +1503,7 @@ class GattClientTest {
         "com.android.bluetooth.flags.rssi_threshold_for_le_conn_impl",
     )
     fun testConnectGatt_withRssiThreshold_filteredWhenThresholdNotMet() {
+        assumeTrue(isProximityThresholdSupported)
         val gattCallback = mock<BluetoothGattCallback>()
         val gattSettings =
             BluetoothGattConnectionSettings.Builder()
@@ -1525,6 +1531,7 @@ class GattClientTest {
         "com.android.bluetooth.flags.rssi_threshold_for_le_conn_impl",
     )
     fun testConnectGatt_withRssiThreshold_connectedWhenThresholdMet() {
+        assumeTrue(isProximityThresholdSupported)
         createLeBondAndWaitBonding(remoteLeDevice)
         val gattCallback = mock<BluetoothGattCallback>()
         // Set extreme RSSI threshold (-127 dBm). Received RSSI (0 dBm) >= -127 dBm -> Connect!
@@ -1547,6 +1554,7 @@ class GattClientTest {
         "com.android.bluetooth.flags.rssi_threshold_for_le_conn_impl",
     )
     fun testConnectGatt_withBothThresholds_connectedWhenPathlossMet() {
+        assumeTrue(isProximityThresholdSupported)
         createLeBondAndWaitBonding(remoteLeDevice)
         val gattCallback = mock<BluetoothGattCallback>()
         // Both thresholds set: Pathloss met (<= 100 dB), but RSSI unmet (< 20 dBm).
@@ -1584,6 +1592,7 @@ class GattClientTest {
         "com.android.bluetooth.flags.rssi_threshold_for_le_conn_impl",
     )
     fun testConnectGatt_withBothThresholds_filteredWhenPathlossNotMet() {
+        assumeTrue(isProximityThresholdSupported)
         val gattCallback = mock<BluetoothGattCallback>()
         // Both thresholds set: Pathloss unmet (> 0 dB), but RSSI met (>= -127 dBm).
         // Since TxPower is present, Path Loss is evaluated and connection should be filtered!
@@ -1620,6 +1629,7 @@ class GattClientTest {
         "com.android.bluetooth.flags.rssi_threshold_for_le_conn_impl",
     )
     fun testConnectGatt_withBothThresholds_connectedWhenFallbackToRssiMet() {
+        assumeTrue(isProximityThresholdSupported)
         createLeBondAndWaitBonding(remoteLeDevice)
         val gattCallback = mock<BluetoothGattCallback>()
         // Both thresholds set: Pathloss unmet (0 dB), but RSSI met (>= -127 dBm).
@@ -1649,6 +1659,7 @@ class GattClientTest {
         "com.android.bluetooth.flags.rssi_threshold_for_le_conn_impl",
     )
     fun testConnectGatt_withBothThresholds_filteredWhenFallbackToRssiNotMet() {
+        assumeTrue(isProximityThresholdSupported)
         val gattCallback = mock<BluetoothGattCallback>()
         // Both thresholds set: Pathloss met (100 dB), but RSSI unmet (< 20 dBm).
         // Since TxPower is missing, fallback to RSSI and connection should be filtered!
@@ -1805,5 +1816,42 @@ class GattClientTest {
             UUID.fromString("00010001-0000-0000-0000-000000000000")
         private val TEST_CHARACTERISTIC_UUID2 =
             UUID.fromString("00010002-0000-0000-0000-000000000000")
+
+        private val isProximityThresholdSupported: Boolean by lazy {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val countDownLatch = CountDownLatch(1)
+            var isSupported = false
+            val callback =
+                object : BluetoothAdapter.BluetoothHciVendorSpecificCallback {
+                    override fun onCommandComplete(ocf: Int, returnParameters: ByteArray) {
+                        // Index 34 corresponds to connection_proximity_threshold_support
+                        // in v1.06 Vendor Capabilities
+                        if (returnParameters.size >= 35 && returnParameters[34] == 1.toByte()) {
+                            isSupported = true
+                        }
+                        countDownLatch.countDown()
+                    }
+
+                    override fun onCommandStatus(ocf: Int, status: Int) {}
+
+                    override fun onEvent(code: Int, eventData: ByteArray) {}
+                }
+            try {
+                adapter.registerBluetoothHciVendorSpecificCallback(
+                    emptySet(),
+                    context.mainExecutor,
+                    callback,
+                )
+                adapter.sendBluetoothHciVendorSpecificCommand(0x153, byteArrayOf())
+                countDownLatch.await(1000, TimeUnit.MILLISECONDS)
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to query vendor capabilities", e)
+            } finally {
+                try {
+                    adapter.unregisterBluetoothHciVendorSpecificCallback(callback)
+                } catch (ignored: Exception) {}
+            }
+            isSupported
+        }
     }
 }
