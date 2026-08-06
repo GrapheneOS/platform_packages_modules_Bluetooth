@@ -79,17 +79,21 @@ class ProfilePolicyManager(private val adapterService: AdapterService) {
 
         val profileManager = adapterService.profileManager
         val a2dp = profileManager.a2dp
+        val a2dpSink = profileManager.a2dpSink
         val bassClient = profileManager.bassClient
         val battery = profileManager.battery
         val ccpClient = profileManager.ccpClient
         val csipSetCoordinator = profileManager.csipSetCoordinator
         val hapClient = profileManager.hapClient
         val headset = profileManager.headset
+        val headsetClient = profileManager.headsetClient
         val hearingAid = profileManager.hearingAid
         val hidHost = profileManager.hidHost
         val leAudio = profileManager.leAudio
+        val mapClient = profileManager.mapClient
         val mcpClient = profileManager.mcpClient
         val pan = profileManager.pan
+        val pbapClient = profileManager.pbapClient
         val volumeControl = profileManager.volumeControl
 
         val isLeAudioAllowlisted = adapterService.isLeAudioAllowed(device)
@@ -171,6 +175,18 @@ class ProfilePolicyManager(private val adapterService: AdapterService) {
         }
 
         if (
+            headsetClient != null &&
+                uuids.containsAny(BluetoothUuid.HSP_AG, BluetoothUuid.HFP_AG) &&
+                headsetClient.getConnectionPolicy(device) == CONNECTION_POLICY_UNKNOWN
+        ) {
+            adapterService.setProfileConnectionPolicy(
+                device,
+                BluetoothProfile.HEADSET_CLIENT,
+                CONNECTION_POLICY_ALLOWED,
+            )
+        }
+
+        if (
             a2dp != null &&
                 uuids.containsAny(BluetoothUuid.A2DP_SINK, BluetoothUuid.ADV_AUDIO_DIST) &&
                 a2dp.getConnectionPolicy(device) == CONNECTION_POLICY_UNKNOWN
@@ -189,6 +205,42 @@ class ProfilePolicyManager(private val adapterService: AdapterService) {
                     CONNECTION_POLICY_ALLOWED,
                 )
             }
+        }
+
+        if (
+            a2dpSink != null &&
+                BluetoothUuid.A2DP_SOURCE in uuids &&
+                a2dpSink.getConnectionPolicy(device) == CONNECTION_POLICY_UNKNOWN
+        ) {
+            adapterService.setProfileConnectionPolicy(
+                device,
+                BluetoothProfile.A2DP_SINK,
+                CONNECTION_POLICY_ALLOWED,
+            )
+        }
+
+        if (
+            mapClient != null &&
+                BluetoothUuid.MAS in uuids &&
+                mapClient.getConnectionPolicy(device) == CONNECTION_POLICY_UNKNOWN
+        ) {
+            adapterService.setProfileConnectionPolicy(
+                device,
+                BluetoothProfile.MAP_CLIENT,
+                CONNECTION_POLICY_ALLOWED,
+            )
+        }
+
+        if (
+            pbapClient != null &&
+                BluetoothUuid.PBAP_PSE in uuids &&
+                pbapClient.getConnectionPolicy(device) == CONNECTION_POLICY_UNKNOWN
+        ) {
+            adapterService.setProfileConnectionPolicy(
+                device,
+                BluetoothProfile.PBAP_CLIENT,
+                CONNECTION_POLICY_ALLOWED,
+            )
         }
 
         // CSIP should be connected prior to LE Audio

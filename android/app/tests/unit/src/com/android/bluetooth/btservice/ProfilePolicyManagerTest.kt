@@ -30,6 +30,7 @@ import com.android.bluetooth.R
 import com.android.bluetooth.TestUtils.mockSystemPropertyGet
 import com.android.bluetooth.Util
 import com.android.bluetooth.a2dp.A2dpService
+import com.android.bluetooth.a2dpsink.A2dpSinkService
 import com.android.bluetooth.bas.BatteryService
 import com.android.bluetooth.bass_client.BassClientService
 import com.android.bluetooth.ccp.CcpClientService
@@ -38,10 +39,13 @@ import com.android.bluetooth.getTestDevice
 import com.android.bluetooth.hap.HapClientService
 import com.android.bluetooth.hearingaid.HearingAidService
 import com.android.bluetooth.hfp.HeadsetService
+import com.android.bluetooth.hfpclient.HeadsetClientService
 import com.android.bluetooth.hid.HidHostService
 import com.android.bluetooth.le_audio.LeAudioService
+import com.android.bluetooth.mapclient.MapClientService
 import com.android.bluetooth.mcp.McpClientService
 import com.android.bluetooth.pan.PanService
+import com.android.bluetooth.pbapclient.PbapClientService
 import com.android.bluetooth.storage.BaseRealStorageManagerTest
 import com.android.bluetooth.vc.VolumeControlService
 import com.android.tests.bluetooth.BluetoothTestRunner
@@ -69,17 +73,21 @@ class ProfilePolicyManagerTest : BaseRealStorageManagerTest() {
 
     /* Profile Services */
     @Mock private lateinit var a2dpService: A2dpService
+    @Mock private lateinit var a2dpSinkService: A2dpSinkService
     @Mock private lateinit var bassClientService: BassClientService
     @Mock private lateinit var batteryService: BatteryService
     @Mock private lateinit var ccpClientService: CcpClientService
     @Mock private lateinit var csipSetCoordinatorService: CsipSetCoordinatorService
     @Mock private lateinit var hapClientService: HapClientService
     @Mock private lateinit var headsetService: HeadsetService
+    @Mock private lateinit var headsetClientService: HeadsetClientService
     @Mock private lateinit var hearingAidService: HearingAidService
     @Mock private lateinit var hidHostService: HidHostService
     @Mock private lateinit var leAudioService: LeAudioService
+    @Mock private lateinit var mapClientService: MapClientService
     @Mock private lateinit var mcpClientService: McpClientService
     @Mock private lateinit var panService: PanService
+    @Mock private lateinit var pbapClientService: PbapClientService
     @Mock private lateinit var volumeControlService: VolumeControlService
 
     @Mock private lateinit var resources: Resources
@@ -97,20 +105,25 @@ class ProfilePolicyManagerTest : BaseRealStorageManagerTest() {
         doReturn(profileManager).whenever(adapterService).profileManager
 
         doReturn(a2dpService).whenever(profileManager).a2dp
+        doReturn(a2dpSinkService).whenever(profileManager).a2dpSink
         doReturn(bassClientService).whenever(profileManager).bassClient
         doReturn(batteryService).whenever(profileManager).battery
         doReturn(ccpClientService).whenever(profileManager).ccpClient
         doReturn(csipSetCoordinatorService).whenever(profileManager).csipSetCoordinator
         doReturn(hapClientService).whenever(profileManager).hapClient
         doReturn(headsetService).whenever(profileManager).headset
+        doReturn(headsetClientService).whenever(profileManager).headsetClient
         doReturn(hearingAidService).whenever(profileManager).hearingAid
         doReturn(hidHostService).whenever(profileManager).hidHost
         doReturn(leAudioService).whenever(profileManager).leAudio
+        doReturn(mapClientService).whenever(profileManager).mapClient
         doReturn(mcpClientService).whenever(profileManager).mcpClient
         doReturn(panService).whenever(profileManager).pan
+        doReturn(pbapClientService).whenever(profileManager).pbapClient
         doReturn(volumeControlService).whenever(profileManager).volumeControl
 
         doReturn(CONNECTION_POLICY_UNKNOWN).whenever(a2dpService).getConnectionPolicy(any())
+        doReturn(CONNECTION_POLICY_UNKNOWN).whenever(a2dpSinkService).getConnectionPolicy(any())
         doReturn(CONNECTION_POLICY_UNKNOWN).whenever(bassClientService).getConnectionPolicy(any())
         doReturn(CONNECTION_POLICY_UNKNOWN).whenever(batteryService).getConnectionPolicy(any())
         doReturn(CONNECTION_POLICY_UNKNOWN).whenever(ccpClientService).getConnectionPolicy(any())
@@ -119,11 +132,16 @@ class ProfilePolicyManagerTest : BaseRealStorageManagerTest() {
             .getConnectionPolicy(any())
         doReturn(CONNECTION_POLICY_UNKNOWN).whenever(hapClientService).getConnectionPolicy(any())
         doReturn(CONNECTION_POLICY_UNKNOWN).whenever(headsetService).getConnectionPolicy(any())
+        doReturn(CONNECTION_POLICY_UNKNOWN)
+            .whenever(headsetClientService)
+            .getConnectionPolicy(any())
         doReturn(CONNECTION_POLICY_UNKNOWN).whenever(hearingAidService).getConnectionPolicy(any())
         doReturn(CONNECTION_POLICY_UNKNOWN).whenever(hidHostService).getConnectionPolicy(any())
         doReturn(CONNECTION_POLICY_UNKNOWN).whenever(leAudioService).getConnectionPolicy(any())
+        doReturn(CONNECTION_POLICY_UNKNOWN).whenever(mapClientService).getConnectionPolicy(any())
         doReturn(CONNECTION_POLICY_UNKNOWN).whenever(mcpClientService).getConnectionPolicy(any())
         doReturn(CONNECTION_POLICY_UNKNOWN).whenever(panService).getConnectionPolicy(any())
+        doReturn(CONNECTION_POLICY_UNKNOWN).whenever(pbapClientService).getConnectionPolicy(any())
         doReturn(CONNECTION_POLICY_UNKNOWN)
             .whenever(volumeControlService)
             .getConnectionPolicy(any())
@@ -207,6 +225,66 @@ class ProfilePolicyManagerTest : BaseRealStorageManagerTest() {
             )
         verify(adapterService)
             .setProfileConnectionPolicy(device1, BluetoothProfile.A2DP, CONNECTION_POLICY_ALLOWED)
+    }
+
+    @Test
+    fun initProfileConnectionPolicies_HeadsetClient() {
+        doReturn(BluetoothDevice.BOND_BONDED).whenever(adapterService).getBondState(device1)
+
+        val uuids = arrayOf(BluetoothUuid.HFP_AG)
+        profilePolicyManager.initProfileConnectionPolicies(device1, uuids)
+
+        verify(adapterService)
+            .setProfileConnectionPolicy(
+                device1,
+                BluetoothProfile.HEADSET_CLIENT,
+                CONNECTION_POLICY_ALLOWED,
+            )
+    }
+
+    @Test
+    fun initProfileConnectionPolicies_A2dpSink() {
+        doReturn(BluetoothDevice.BOND_BONDED).whenever(adapterService).getBondState(device1)
+
+        val uuids = arrayOf(BluetoothUuid.A2DP_SOURCE)
+        profilePolicyManager.initProfileConnectionPolicies(device1, uuids)
+
+        verify(adapterService)
+            .setProfileConnectionPolicy(
+                device1,
+                BluetoothProfile.A2DP_SINK,
+                CONNECTION_POLICY_ALLOWED,
+            )
+    }
+
+    @Test
+    fun initProfileConnectionPolicies_MapClient() {
+        doReturn(BluetoothDevice.BOND_BONDED).whenever(adapterService).getBondState(device1)
+
+        val uuids = arrayOf(BluetoothUuid.MAS)
+        profilePolicyManager.initProfileConnectionPolicies(device1, uuids)
+
+        verify(adapterService)
+            .setProfileConnectionPolicy(
+                device1,
+                BluetoothProfile.MAP_CLIENT,
+                CONNECTION_POLICY_ALLOWED,
+            )
+    }
+
+    @Test
+    fun initProfileConnectionPolicies_PbapClient() {
+        doReturn(BluetoothDevice.BOND_BONDED).whenever(adapterService).getBondState(device1)
+
+        val uuids = arrayOf(BluetoothUuid.PBAP_PSE)
+        profilePolicyManager.initProfileConnectionPolicies(device1, uuids)
+
+        verify(adapterService)
+            .setProfileConnectionPolicy(
+                device1,
+                BluetoothProfile.PBAP_CLIENT,
+                CONNECTION_POLICY_ALLOWED,
+            )
     }
 
     @Test
@@ -467,7 +545,11 @@ class ProfilePolicyManagerTest : BaseRealStorageManagerTest() {
             arrayOf(
                 BluetoothUuid.HID,
                 BluetoothUuid.HFP,
+                BluetoothUuid.HFP_AG,
                 BluetoothUuid.A2DP_SINK,
+                BluetoothUuid.A2DP_SOURCE,
+                BluetoothUuid.MAS,
+                BluetoothUuid.PBAP_PSE,
                 BluetoothUuid.COORDINATED_SET,
                 BluetoothUuid.VOLUME_CONTROL,
                 BluetoothUuid.PANU,
@@ -495,7 +577,31 @@ class ProfilePolicyManagerTest : BaseRealStorageManagerTest() {
                 CONNECTION_POLICY_ALLOWED,
             )
         verify(adapterService)
+            .setProfileConnectionPolicy(
+                device1,
+                BluetoothProfile.HEADSET_CLIENT,
+                CONNECTION_POLICY_ALLOWED,
+            )
+        verify(adapterService)
             .setProfileConnectionPolicy(device1, BluetoothProfile.A2DP, CONNECTION_POLICY_ALLOWED)
+        verify(adapterService)
+            .setProfileConnectionPolicy(
+                device1,
+                BluetoothProfile.A2DP_SINK,
+                CONNECTION_POLICY_ALLOWED,
+            )
+        verify(adapterService)
+            .setProfileConnectionPolicy(
+                device1,
+                BluetoothProfile.MAP_CLIENT,
+                CONNECTION_POLICY_ALLOWED,
+            )
+        verify(adapterService)
+            .setProfileConnectionPolicy(
+                device1,
+                BluetoothProfile.PBAP_CLIENT,
+                CONNECTION_POLICY_ALLOWED,
+            )
         verify(adapterService)
             .setProfileConnectionPolicy(
                 device1,
