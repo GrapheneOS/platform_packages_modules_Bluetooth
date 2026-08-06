@@ -37,3 +37,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "btif_key_management"
+    namespace: "bluetooth"
+    description: "Decouple BTM direct key saving during runtime pairing and let btif_dm drive key storage and memory population"
+    bug: "543260517"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
