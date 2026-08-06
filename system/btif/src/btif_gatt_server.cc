@@ -308,8 +308,7 @@ static BtStatus btif_gatts_register_app(const Uuid& bt_uuid, std::string name, b
 
   return do_in_main_thread(BindOnce(
           [](const Uuid& bt_uuid, const std::string& name, bool eatt_support) {
-            auto app_id =
-                    BTA_GATTS_AppRegister(bt_uuid, name, &btapp_gatts_callbacks, eatt_support);
+            auto app_id = BTA_GATTS_AppRegister(name, &btapp_gatts_callbacks, eatt_support);
             btapp_gatts_reg_cback(app_id ? GATT_SUCCESS : GATT_ERROR, app_id, bt_uuid);
           },
           bt_uuid, std::move(name), eatt_support));

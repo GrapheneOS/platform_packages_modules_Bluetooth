@@ -29,7 +29,6 @@
 #include <memory>
 #include <string>
 
-#include "gd/os/rand.h"
 #include "osi/include/alarm.h"
 #include "osi/include/allocator.h"
 #include "stack/eatt/eatt.h"
@@ -119,10 +118,7 @@ TEST_F(StackGattTest, stack_AppRegister_Deregister) {
 
   for (int i = 0; i < GATT_MAX_APPS - 1; i++) {
     std::string name = std::format("name{:02}", i);
-
-    bluetooth::Uuid uuid = bluetooth::Uuid::From128BitBE(
-            bluetooth::os::GenerateRandom<bluetooth::Uuid::kNumBytes128>());
-    apps[i] = stack::appRegister(uuid, name, &gatt_callbacks, false);
+    apps[i] = stack::appRegister(name, &gatt_callbacks, false);
   }
 
   for (int i = 0; i < GATT_MAX_APPS - 1; i++) {

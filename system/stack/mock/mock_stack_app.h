@@ -46,18 +46,17 @@ namespace mock {
 namespace stack_app {
 
 // Name: appRegister
-// Params: const Uuid& app_uuid128, std::string name, stack::AppCallbacks* p_cb_info,
-// bool eatt_support Return: AppId
+// Params: std::string name, stack::AppCallbacks* p_cb_info, bool eatt_support
+// Return: AppId
 struct appRegister {
   static AppId return_value;
-  std::function<AppId(const Uuid& app_uuid128, const std::string& name,
-                      const stack::AppCallbacks* p_cb_info, bool eatt_support)>
-          body{[](const Uuid& /* app_uuid128 */, const std::string& /* name */,
-                  const stack::AppCallbacks* /* p_cb_info */,
+  std::function<AppId(const std::string& name, const stack::AppCallbacks* p_cb_info,
+                      bool eatt_support)>
+          body{[](const std::string& /* name */, const stack::AppCallbacks* /* p_cb_info */,
                   bool /* eatt_support */) { return return_value; }};
-  AppId operator()(const Uuid& app_uuid128, const std::string& name,
-                   const stack::AppCallbacks* p_cb_info, bool eatt_support) {
-    return body(app_uuid128, name, p_cb_info, eatt_support);
+  AppId operator()(const std::string& name, const stack::AppCallbacks* p_cb_info,
+                   bool eatt_support) {
+    return body(name, p_cb_info, eatt_support);
   }
 };
 extern struct appRegister appRegister;

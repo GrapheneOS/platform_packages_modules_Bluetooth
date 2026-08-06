@@ -129,11 +129,7 @@ void AIS_Init(void) {
     return;
   }
 
-  std::array<uint8_t, Uuid::kNumBytes128> tmp;
-  tmp.fill(0xc5);  // any number is fine here
-  Uuid app_uuid = Uuid::From128BitBE(tmp);
-
-  AppId app_id = stack::appRegister(app_uuid, "Ais", &ais_cback, false);
+  AppId app_id = stack::appRegister("Ais", &ais_cback, false);
 
   btgatt_db_element_t android_information_service[] = {
           {

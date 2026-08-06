@@ -36,7 +36,6 @@
 #include "btif/include/btif_debug_conn.h"
 #include "btif/include/btif_storage.h"
 #include "device/include/interop.h"
-#include "gd/os/rand.h"
 #include "hardware/bt_gatt_types.h"
 #include "hci/controller.h"
 #include "internal_include/stack_config.h"
@@ -169,9 +168,7 @@ AppId BTA_GATTC_AppRegister(const std::string& name, const tBTA_GATTC_CBACK* p_c
           .p_offloaded_service_chg_cb = bta_gattc_offloaded_service_chg_cback,
   };
 
-  Uuid app_uuid = Uuid::From128BitBE(bluetooth::os::GenerateRandom<Uuid::kNumBytes128>());
-
-  uint8_t app_id = stack::appRegister(app_uuid, name, &local_gattc_cback, eatt_support);
+  uint8_t app_id = stack::appRegister(name, &local_gattc_cback, eatt_support);
   if (app_id == APP_ID_INVALID) {
     log::error("Register with GATT stack failed name={}", name);
     return app_id;
@@ -181,7 +178,6 @@ AppId BTA_GATTC_AppRegister(const std::string& name, const tBTA_GATTC_CBACK* p_c
                                                   .cback = *p_cback,
                                                   .in_use = true,
                                                   .app_id = app_id,
-                                                  .app_uuid = app_uuid,
                                           }));
 
   log::debug("GATT client name={}, id={}", name, app_id);

@@ -120,7 +120,7 @@ void GmapServer::Initialize(std::bitset<8> UGG_feature) {
           .p_req_cb = &gmap_req_cb,
   };
 
-  server_if_ = BTA_GATTS_AppRegister(kGamingAudioServiceUuid, "GmapServer", &gmap_ops, false);
+  server_if_ = BTA_GATTS_AppRegister("GmapServer", &gmap_ops, false);
   log::info("app_id: {}", server_if_);
 
   if (server_if_ == stack::APP_ID_INVALID) {

@@ -20508,8 +20508,8 @@ TEST_F(UnicastTest, VapSessionStopOnMetadataUpdate) {
 
   // Set up expectation for AppRegister and AddService
   const bluetooth::stack::AppCallbacks* captured_vap_gatt_callback = nullptr;
-  EXPECT_CALL(mock_gatt_server_interface, AppRegister(_, _, _, _))
-          .WillOnce(DoAll(::testing::SaveArg<2>(&captured_vap_gatt_callback), Return(2)));
+  EXPECT_CALL(mock_gatt_server_interface, AppRegister(_, _, _))
+          .WillOnce(DoAll(::testing::SaveArg<1>(&captured_vap_gatt_callback), Return(2)));
   EXPECT_CALL(mock_gatt_server_interface, AddService(_, _))
           .WillOnce(
                   [&](AppId /*app_id*/, std::vector<btgatt_db_element_t>* service) -> tGATT_STATUS {
@@ -20664,8 +20664,8 @@ TEST_F(UnicastTest, VapSessionStartBeforeGroupActive) {
   gatt::SetMockBtaGattServerInterface(&mock_gatt_server_interface);
 
   const bluetooth::stack::AppCallbacks* captured_vap_gatt_callback = nullptr;
-  EXPECT_CALL(mock_gatt_server_interface, AppRegister(_, _, _, _))
-          .WillOnce(DoAll(::testing::SaveArg<2>(&captured_vap_gatt_callback), Return(2)));
+  EXPECT_CALL(mock_gatt_server_interface, AppRegister(_, _, _))
+          .WillOnce(DoAll(::testing::SaveArg<1>(&captured_vap_gatt_callback), Return(2)));
   EXPECT_CALL(mock_gatt_server_interface, AddService(_, _))
           .WillOnce(
                   [&](AppId /*app_id*/, std::vector<btgatt_db_element_t>* service) -> tGATT_STATUS {

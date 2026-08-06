@@ -477,15 +477,10 @@ static void gatt_connect_cback(AppId /* app_id */, const RawAddress& bda, tCONN_
  *
  ******************************************************************************/
 void gatt_profile_db_init(void) {
-  /* Fill our internal UUID with a fixed pattern 0x81 */
-  std::array<uint8_t, Uuid::kNumBytes128> tmp;
-  tmp.fill(0x81);
-
   OngoingOps.clear();
 
   /* Create a GATT profile service */
-  gatt_cb.app_id =
-          stack::appRegister(Uuid::From128BitBE(tmp), "GattProfileDb", &gatt_profile_cback, false);
+  gatt_cb.app_id = stack::appRegister("GattProfileDb", &gatt_profile_cback, false);
 
   Uuid service_uuid = Uuid::From16Bit(UUID_SERVCLASS_GATT_SERVER);
 

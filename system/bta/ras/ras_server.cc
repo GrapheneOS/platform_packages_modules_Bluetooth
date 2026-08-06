@@ -33,7 +33,6 @@
 #include "bta/include/bta_ras_api.h"
 #include "bta/ras/ras_types.h"
 #include "gd/hci/controller.h"
-#include "gd/os/rand.h"
 #include "hardware/bt_common_types.h"
 #include "main/shim/entry.h"
 #include "stack/include/bt_types.h"
@@ -157,10 +156,6 @@ public:
       log::info("controller does not support channel sounding.");
       return;
     }
-    Uuid uuid = Uuid::From128BitBE(bluetooth::os::GenerateRandom<Uuid::kNumBytes128>());
-    app_uuid_ = uuid;
-    log::info("Register server with uuid:{}", app_uuid_.ToString());
-
     static bluetooth::stack::tGATT_REQ_CBACK ras_p_req_cb = {
             .read_characteristic_cb = OnGattReadCharacteristicStatic,
             .read_descriptor_cb = OnGattReadDescriptorStatic,
@@ -176,7 +171,7 @@ public:
             .p_mtu_changed_cb = OnGattMtuChangedStatic,
     };
 
-    server_if_ = BTA_GATTS_AppRegister(app_uuid_, "RasServer", &ras_ops, false);
+    server_if_ = BTA_GATTS_AppRegister("RasServer", &ras_ops, false);
     log::info("app_id: {}", server_if_);
 
     if (server_if_ == stack::APP_ID_INVALID) {
@@ -836,7 +831,6 @@ public:
   }
 
 private:
-  bluetooth::Uuid app_uuid_;
   uint16_t server_if_;
   // A map to associate characteristics with handles
   std::unordered_map<uint16_t, RasCharacteristic> characteristics_;

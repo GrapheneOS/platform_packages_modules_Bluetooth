@@ -131,14 +131,14 @@ void BTA_GATTS_Disable(void) {
   bta_sys_deregister(BTA_ID_GATTS);
 }
 
-AppId BTA_GATTS_AppRegister(const bluetooth::Uuid& app_uuid, const std::string& name,
-                            const stack::AppCallbacks* p_cback, bool eatt_support) {
+AppId BTA_GATTS_AppRegister(const std::string& name, const stack::AppCallbacks* p_cback,
+                            bool eatt_support) {
   CRASH_IF_NOT_ON_MAIN_THREAD();
   if (!bta_gatts_enabled) {
     bta_gatts_enable();
   }
 
-  return stack::appRegister(app_uuid, name, p_cback, eatt_support);
+  return stack::appRegister(name, p_cback, eatt_support);
 }
 
 void BTA_GATTS_AppDeregister(AppId app_id) {

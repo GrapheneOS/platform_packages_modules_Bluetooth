@@ -194,7 +194,6 @@ typedef struct {
 /* attribute handle, service UUID and a set of GATT server callback.          */
 
 typedef struct {
-  bluetooth::Uuid app_uuid128;
   bluetooth::stack::AppCallbacks app_cb{};
   AppId app_id{0}; /* one based */
   bool in_use{false};

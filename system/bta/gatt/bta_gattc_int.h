@@ -184,7 +184,6 @@ typedef struct {
   bool in_use;
   AppId app_id;       /* client interface with BTE stack for this application */
   uint8_t num_clcb;   /* number of associated CLCB */
-  bluetooth::Uuid app_uuid;
   tBTA_GATTC_NOTIF_REG notif_reg[BTA_GATTC_NOTIF_REG_MAX];
 
   /* TODO: connection_manager already tracks which client want to connect to which device, but sends

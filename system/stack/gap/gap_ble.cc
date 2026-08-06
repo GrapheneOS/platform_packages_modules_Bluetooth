@@ -458,13 +458,9 @@ LeAppearance gap_get_local_appearance(void) {
  *
  ******************************************************************************/
 void gap_attr_db_init(void) {
-  /* Fill our internal UUID with a fixed pattern 0x82 */
-  std::array<uint8_t, Uuid::kNumBytes128> tmp;
-  tmp.fill(0x82);
-  Uuid app_uuid = Uuid::From128BitBE(tmp);
   gatt_attr.fill({});
 
-  app_id = stack::appRegister(app_uuid, "Gap", &gap_cback, false);
+  app_id = stack::appRegister("Gap", &gap_cback, false);
 
   Uuid svc_uuid = Uuid::From16Bit(UUID_SERVCLASS_GAP_SERVER);
   Uuid name_uuid = Uuid::From16Bit(GATT_UUID_GAP_DEVICE_NAME);

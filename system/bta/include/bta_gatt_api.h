@@ -585,15 +585,15 @@ void BTA_GATTS_Disable(void);
  * Description      This function is called to register application callbacks
  *                    with BTA GATTS module.
  *
- * Parameters       p_app_uuid - application UUID
+ * Parameters       name - application name
  *                  p_cback - pointer to the application callback function.
  *                  eatt_support: indicate eatt support.
  *
  * Returns          APP_ID_INVALID for error, otherwise the app id
  *
  ******************************************************************************/
-AppId BTA_GATTS_AppRegister(const bluetooth::Uuid& app_uuid, const std::string& name,
-                            const bluetooth::stack::AppCallbacks* p_cback, bool eatt_support);
+AppId BTA_GATTS_AppRegister(const std::string& name, const bluetooth::stack::AppCallbacks* p_cback,
+                            bool eatt_support);
 
 /*******************************************************************************
  *

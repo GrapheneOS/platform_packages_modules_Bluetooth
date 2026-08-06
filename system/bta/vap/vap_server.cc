@@ -35,9 +35,8 @@
 #include "bta/include/bta_vap_server_api.h"
 #include "bta/le_audio/device_groups.h"
 #include "bta/vap/vap_server_types.h"
-#include "gd/common/utils.h"
-#include "gd/os/rand.h"
 #include "btif/include/btif_profile_storage.h"
+#include "gd/common/utils.h"
 #include "hardware/bt_common_types.h"
 #include "internal_include/stack_config.h"
 #include "main/shim/entry.h"
@@ -157,10 +156,6 @@ public:
     log::info("multi_device_arbitration_fix_enabled: {}",
               com_android_bluetooth_flags_leaudio_vap_multi_device_arbitration());
 
-    Uuid uuid = Uuid::From128BitBE(bluetooth::os::GenerateRandom<Uuid::kNumBytes128>());
-    app_uuid_ = uuid;
-    log::info("Register server with uuid:{}", app_uuid_.ToString());
-
     static bluetooth::stack::tGATT_REQ_CBACK vap_req_cb = {
             .read_characteristic_cb = OnGattReadCharacteristicStatic,
             .read_descriptor_cb = OnGattReadDescriptorStatic,
@@ -175,7 +170,7 @@ public:
             .p_mtu_changed_cb = OnGattMtuChangedStatic,
     };
 
-    server_if_ = BTA_GATTS_AppRegister(app_uuid_, "VapServer", &vap_ops, true);
+    server_if_ = BTA_GATTS_AppRegister("VapServer", &vap_ops, true);
     log::info("app_id: {}", server_if_);
 
     if (server_if_ == stack::APP_ID_INVALID) {
@@ -1593,7 +1588,6 @@ public:
    }
 
  private:
-   bluetooth::Uuid app_uuid_;
    uint16_t server_if_;
    // A map to associate characteristics with handles
    std::unordered_map<uint16_t, VapCharacteristic> characteristics_;

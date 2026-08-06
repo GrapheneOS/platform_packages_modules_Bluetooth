@@ -157,11 +157,6 @@ static void GattInit() {
 
   gatt_init();
 
-  /* Fill our internal UUID with a fixed pattern 0x82 */
-  std::array<uint8_t, Uuid::kNumBytes128> tmp;
-  tmp.fill(0x82);
-  Uuid app_uuid = Uuid::From128BitBE(tmp);
-
   stack::AppCallbacks gap_cback = {
           .p_conn_cb = [](AppId, const RawAddress&, uint16_t conn_id, bool connected,
                           tGATT_DISCONN_REASON, tBT_TRANSPORT) { s_ConnId = conn_id; },
@@ -176,7 +171,7 @@ static void GattInit() {
           .p_subrate_chg_cb = nullptr,
   };
 
-  s_AppIf = stack::appRegister(app_uuid, "Gap", &gap_cback, false);
+  s_AppIf = stack::appRegister("Gap", &gap_cback, false);
 }
 
 static void ServerInit() {

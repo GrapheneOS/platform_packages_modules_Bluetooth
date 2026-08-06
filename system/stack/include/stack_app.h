@@ -109,10 +109,7 @@ inline constexpr AppId APP_ID_INVALID = static_cast<AppId>(0);
  *
  * Function         stack::appRegister
  *
- * Description      This function is called to register an  application
- *                  with GATT
- *
- * Parameter        p_app_uuid128: Application UUID
+ * Parameter        name: Application name
  *                  p_cb_info: callback functions.
  *                  eatt_support: set support for eatt
  *
@@ -120,8 +117,8 @@ inline constexpr AppId APP_ID_INVALID = static_cast<AppId>(0);
  *                  with GATT
  *
  ******************************************************************************/
-[[nodiscard]] AppId appRegister(const bluetooth::Uuid& p_app_uuid128, const std::string& name,
-                                const AppCallbacks* p_cb_info, bool eatt_support);
+[[nodiscard]] AppId appRegister(const std::string& name, const AppCallbacks* p_cb_info,
+                                bool eatt_support);
 
 /*******************************************************************************
  *
