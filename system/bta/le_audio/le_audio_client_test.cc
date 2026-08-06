@@ -13738,6 +13738,78 @@ TEST_F(UnicastTestIpu, AbrSduDownscalingPacingClient) {
   Mock::VerifyAndClearExpectations(mock_le_audio_source_hal_client_);
 }
 
+TEST_F(UnicastTestIpu, GetEnabledDirectionsDuringAbr) {
+  const RawAddress test_address0 = GetTestAddress(0);
+  const RawAddress test_address1 = GetTestAddress(1);
+  int group_id = group_id_1_;
+
+  // Enable dynamic directions
+  set_com_android_bluetooth_flags_leaudio_dynamic_direction_opening_by_default(true);
+
+  // 1. Setup device and group, start streaming
+  ConnectCsisDevice(test_address0, 1 /*conn_id*/, codec_spec_conf::kLeAudioLocationFrontLeft,
+                    codec_spec_conf::kLeAudioLocationFrontLeft, group_id_1_size_, group_id_1_,
+                    1 /* rank*/);
+
+  ConnectCsisDevice(test_address1, 2 /*conn_id*/, codec_spec_conf::kLeAudioLocationFrontRight,
+                    codec_spec_conf::kLeAudioLocationFrontRight, group_id_1_size_, group_id_1_,
+                    2 /* rank*/);
+
+  EXPECT_CALL(*mock_le_audio_source_hal_client_, Start(_, _, _)).Times(1);
+  EXPECT_CALL(*mock_le_audio_sink_hal_client_, Start(_, _, _)).Times(1);
+  LeAudioClient::Get()->GroupSetActive(group_id);
+  SyncOnMainLoop();
+  EXPECT_CALL(mock_state_machine_,
+              StartStream(_, bluetooth::le_audio::types::LeAudioContextType::MEDIA, _, _))
+          .Times(1);
+  StartStreaming(AUDIO_USAGE_MEDIA, AUDIO_CONTENT_TYPE_MUSIC, group_id);
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_state_machine_);
+
+  auto group = streaming_groups.at(group_id);
+  ASSERT_NE(group, nullptr);
+
+  // 2. Simulate ABR SDU decrease (downscaling) -> triggers Suspend
+  uint16_t target_upsn = 100;
+  types::BidirectionalPair<uint16_t> updated_sdu = {.sink = 40, .source = 0};
+
+  EXPECT_CALL(mock_state_machine_, SuspendStream(group))
+          .WillOnce([this, group_id, group](LeAudioDeviceGroup* /*group*/) {
+            for (LeAudioDevice* device = group->GetFirstDevice(); device != nullptr;
+                 device = group->GetNextDevice(device)) {
+              for (auto& ase : device->ases_) {
+                ase.cis_state = types::CisState::CONNECTED;
+                ase.state = types::AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED;
+              }
+            }
+            group->SetTargetState(types::AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED);
+            group->SetState(group->GetTargetState());
+
+            state_machine_callbacks_->StatusReportCb(group_id, GroupStreamStatus::SUSPENDING);
+          });
+
+  // Inject active config updated with target UPSN (downscaling SDU)
+  state_machine_callbacks_->OnActiveConfigUpdatedWithUpdatePacketSeqNum(
+          group_id, target_upsn, std::make_optional(updated_sdu));
+  // Inject ABR transition initiated
+  state_machine_callbacks_->OnAbrTransitionInitiated(group_id);
+  SyncOnMainLoop();
+
+  // Now we are in ISO_PARAMETER_UPDATE_TRANSITION state.
+  // And target state is QOS_CONFIGURED (suspending).
+
+  // Verify that during suspend, getEnabledDirections returns 0
+  auto enabled_directions = state_machine_callbacks_->OnGetEnabledDirections(group_id);
+  EXPECT_EQ(enabled_directions, 0);
+
+  // 3. Simulate resume (client wants to transition back to STREAMING)
+  group->SetTargetState(types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
+
+  // Verify that during resume, getEnabledDirections returns Sink
+  enabled_directions = state_machine_callbacks_->OnGetEnabledDirections(group_id);
+  EXPECT_EQ(enabled_directions, types::kLeAudioDirectionSink);
+}
+
 TEST_F(UnicastTestIpu, ContextSwitchMediaToGameNoSuspension) {
   const RawAddress test_address0 = GetTestAddress(0);
   const RawAddress test_address1 = GetTestAddress(1);
@@ -13802,6 +13874,7 @@ TEST_F(UnicastTestIpu, ContextSwitchMediaToGameNoSuspension) {
   UpdateLocalSourceMetadata(AUDIO_USAGE_GAME, AUDIO_CONTENT_TYPE_UNKNOWN);
   SyncOnMainLoop();
   Mock::VerifyAndClearExpectations(&mock_state_machine_);
+  EXPECT_EQ(state_machine_callbacks_->OnGetEnabledDirections(group_id), 0);
 
   // Now group is in ISO_PARAMETER_UPDATE_TRANSITION and ASEs are QOS_CONFIGURED.
   // Simulate the CIS update event which sets target UPSN.
@@ -13844,6 +13917,8 @@ TEST_F(UnicastTestIpu, ContextSwitchMediaToGameNoSuspension) {
   state_machine_callbacks_->StatusReportCb(group_id, GroupStreamStatus::CONFIGURED_AUTONOMOUS);
   SyncOnMainLoop();
   Mock::VerifyAndClearExpectations(&mock_state_machine_);
+  EXPECT_EQ(state_machine_callbacks_->OnGetEnabledDirections(group_id),
+            types::kLeAudioDirectionSink);
 
   // Now group is STREAMING, and target_upsn is set.
   // Mock next sequence number to be equal to target so that pacing is satisfied.
