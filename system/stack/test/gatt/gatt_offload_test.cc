@@ -1140,9 +1140,6 @@ TEST_F(GattOffloadHalCallbackTest, error_report_out_of_sync) {
   ASSERT_NE(session_id, BTGATT_OFFLOAD_SESSION_ID_UNKNOWN);
   ASSERT_NE(acl_handle, 0);
 
-  EXPECT_CALL(*mock_, ClearGattServices(acl_handle)).WillOnce([&](uint16_t /*acl_handle*/) {
-    return true;
-  });
   gatt_hal_callback_->errorReport(acl_handle, 0,
                                   bluetooth::hal::GattError::GATT_ERROR_DATABASE_OUT_OF_SYNC);
   SyncOnMainLoop();

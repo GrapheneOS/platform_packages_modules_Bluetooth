@@ -555,24 +555,17 @@ static void handle_error_report_database_out_of_sync(uint16_t acl_connection_han
     log::error("Unknown acl_connection_handle: 0x{:x}", acl_connection_handle);
     return;
   }
-  auto iter = std::find_if(gatt_cb.offload_sessions.begin(), gatt_cb.offload_sessions.end(),
-                           [acl_connection_handle](auto& el) {
-                             return el.second.hal_session.acl_connection_handle ==
-                                    acl_connection_handle;
-                           });
-  tCONN_ID conn_id = iter->second.conn_id;
-  AppId app_id = gatt_get_app_id(conn_id);
-  tGATT_REG* p_reg = gatt_get_regcb(app_id);
-  if (!p_reg) {
-    log::error("p_reg not found for application app_id:{}", app_id);
-    return;
-  }
-  log::info("Call service changed callback");
-  if (p_reg->in_use && p_reg->app_cb.p_offloaded_service_chg_cb) {
-    (*p_reg->app_cb.p_offloaded_service_chg_cb)(conn_id);
-  } else {
-    log::warn("Callback not found for application conn_id:{}", conn_id);
-  }
+
+  // The host stack by default registers for the "service changed" indication, and will notify all
+  // clients when it is received.
+
+  // We could use DATABASE_OUT_OF_SYNC to trigger service discovery, but as per BT spec 6.3 Vol 3,
+  // Part G 2.5.2.1 we should wait until there is no outstanding request on any bearer, and only
+  // then trigger service discovery.
+
+  // Unfortunately, the host stack doesn't know about offloaded transactions being started, so it
+  // can't wait for them to finish with a proper error code. It doesn't use this to trigger service
+  // discovery anyway as it relies on the "service changed" indication.
 }
 
 static void handle_error_report_protocol_violation(uint16_t acl_connection_handle,
