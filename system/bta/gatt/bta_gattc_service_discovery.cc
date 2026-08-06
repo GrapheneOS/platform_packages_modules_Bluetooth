@@ -256,7 +256,8 @@ static void bta_gattc_service_discover_op_cmpl(tCONN_ID conn_id, tGATTC_OPTYPE o
 }
 
 /** callback function to GATT client stack */
-void bta_gattc_disc_res_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, tGATT_DISC_RES* p_data) {
+static void bta_gattc_disc_res_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type,
+                                     tGATT_DISC_RES* p_data) {
   tBTA_GATTC_SERV* p_srvc_cb = bta_gattc_find_scb_by_cid(conn_id);
 
   if (!p_srvc_cb) {
@@ -293,7 +294,8 @@ void bta_gattc_disc_res_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, tGATT
   }
 }
 
-void bta_gattc_disc_cmpl_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, tGATT_STATUS status) {
+static void bta_gattc_disc_cmpl_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type,
+                                      tGATT_STATUS status) {
   tBTA_GATTC_SERV* p_srvc_cb = bta_gattc_find_scb_by_cid(conn_id);
   if (!p_srvc_cb) {
     return;

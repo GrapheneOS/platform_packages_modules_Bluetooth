@@ -158,8 +158,8 @@ AppId BTA_GATTC_AppRegister(const std::string& name, const tBTA_GATTC_CBACK* p_c
   stack::AppCallbacks local_gattc_cback = {
           .p_conn_cb = bta_gattc_conn_cback,
           .p_cmpl_cb = bta_gattc_cmpl_cback,
-          .p_disc_res_cb = bta_gattc_disc_res_cback,
-          .p_disc_cmpl_cb = bta_gattc_disc_cmpl_cback,
+          .p_disc_res_cb = nullptr,
+          .p_disc_cmpl_cb = nullptr,
           .p_req_cb = nullptr,
           .p_enc_cmpl_cb = p_cback->p_enc_cmpl_cb,
           .p_congestion_cb = p_cback->p_congest_cb,
