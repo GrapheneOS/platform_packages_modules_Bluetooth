@@ -246,12 +246,12 @@ tGATT_HDL_LIST_ELEM* gatt_find_hdl_buffer_by_handle(uint16_t handle) {
  * Returns    Pointer to the buffer, NULL no buffer available
  *
  ******************************************************************************/
-std::list<tGATT_HDL_LIST_ELEM>::iterator gatt_find_hdl_buffer_by_app_id(const Uuid& app_uuid128,
+std::list<tGATT_HDL_LIST_ELEM>::iterator gatt_find_hdl_buffer_by_app_id(AppId app_id,
                                                                         uint16_t start_handle) {
   auto end_it = gatt_cb.hdl_list_info->end();
   auto it = gatt_cb.hdl_list_info->begin();
   for (; it != end_it; it++) {
-    if (app_uuid128 == it->asgn_range.app_uuid128 && (start_handle == it->asgn_range.s_handle)) {
+    if (app_id == it->asgn_range.app_id && (start_handle == it->asgn_range.s_handle)) {
       return it;
     }
   }
@@ -263,11 +263,11 @@ std::list<tGATT_HDL_LIST_ELEM>::iterator gatt_find_hdl_buffer_by_app_id(const Uu
  * free the service attribute database buffers by the owner of the service app
  * ID.
  */
-void gatt_free_srvc_db_buffer_app_id(const Uuid& app_id) {
+void gatt_free_srvc_db_buffer_app_id(AppId app_id) {
   auto it = gatt_cb.hdl_list_info->begin();
   auto end = gatt_cb.hdl_list_info->end();
   while (it != end) {
-    if (app_id == it->asgn_range.app_uuid128) {
+    if (app_id == it->asgn_range.app_id) {
       it = gatt_cb.hdl_list_info->erase(it);
     } else {
       it++;

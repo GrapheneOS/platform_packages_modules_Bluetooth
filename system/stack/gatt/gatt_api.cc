@@ -204,7 +204,7 @@ tGATT_STATUS GATTS_AddService(AppId app_id, btgatt_db_element_t* service, int co
   }
 
   tGATT_HDL_LIST_ELEM& list = gatt_add_an_item_to_list(s_hdl);
-  list.asgn_range.app_uuid128 = p_reg->app_uuid128;
+  list.asgn_range.app_id = app_id;
   list.asgn_range.svc_uuid = svc_uuid;
   list.asgn_range.s_handle = s_hdl;
   list.asgn_range.e_handle = s_hdl + num_handles - 1;
@@ -294,7 +294,6 @@ tGATT_STATUS GATTS_AddService(AppId app_id, btgatt_db_element_t* service, int co
   elem.p_db = &list.svc_db;
   elem.is_primary = list.asgn_range.is_primary;
 
-  elem.app_uuid = list.asgn_range.app_uuid128;
   elem.type = list.asgn_range.is_primary ? GATT_UUID_PRI_SERVICE : GATT_UUID_SEC_SERVICE;
 
   if (elem.type == GATT_UUID_PRI_SERVICE && gatt_cb.over_br_enabled) {
@@ -325,11 +324,11 @@ tGATT_STATUS GATTS_AddService(AppId app_id, btgatt_db_element_t* service, int co
   return GATT_SERVICE_STARTED;
 }
 
-static bool is_active_service(const Uuid& app_uuid128, uint16_t start_handle) {
+static bool is_active_service(AppId app_id, uint16_t start_handle) {
   for (auto& info : *gatt_cb.srv_list_info) {
     Uuid* p_this_uuid = gatts_get_service_uuid(info.p_db);
 
-    if (p_this_uuid && app_uuid128 == info.app_uuid && (start_handle == info.s_hdl)) {
+    if (p_this_uuid && app_id == info.app_id && (start_handle == info.s_hdl)) {
       log::error("Active Service Found with handle {}", start_handle);
       return true;
     }
@@ -346,13 +345,13 @@ bool GATTS_DeleteService(AppId app_id, uint16_t svc_inst, bool is_teardown) {
     return false;
   }
 
-  auto it = gatt_find_hdl_buffer_by_app_id(p_reg->app_uuid128, svc_inst);
+  auto it = gatt_find_hdl_buffer_by_app_id(app_id, svc_inst);
   if (it == gatt_cb.hdl_list_info->end()) {
     log::error("No Service found");
     return false;
   }
 
-  if (is_active_service(p_reg->app_uuid128, svc_inst)) {
+  if (is_active_service(app_id, svc_inst)) {
     GATTS_StopService(it->asgn_range.s_handle);
   }
 

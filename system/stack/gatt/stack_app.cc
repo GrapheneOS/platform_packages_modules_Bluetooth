@@ -174,7 +174,7 @@ void appDeregister(AppId app_id) {
   }
 
   /* free all services db buffers if owned by this application */
-  gatt_free_srvc_db_buffer_app_id(p_reg->app_uuid128);
+  gatt_free_srvc_db_buffer_app_id(app_id);
 
   /* When an application deregisters, check remove the link associated with the
    * app */

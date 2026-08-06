@@ -286,13 +286,12 @@ typedef struct hdl_list_elem {
 /* A service registration information record consists of beginning and ending */
 /* attribute handle, service UUID and a set of GATT server callback.          */
 typedef struct {
-  tGATT_SVC_DB* p_db;       /* pointer to the service database */
-  bluetooth::Uuid app_uuid; /* application UUID */
-  uint32_t sdp_handle;      /* primamry service SDP handle */
-  uint16_t type;            /* service type UUID, primary or secondary */
-  uint16_t s_hdl;           /* service starting handle */
-  uint16_t e_hdl;           /* service ending handle */
-  AppId app_id;             /* this service is belong to which application */
+  tGATT_SVC_DB* p_db;  /* pointer to the service database */
+  uint32_t sdp_handle; /* primamry service SDP handle */
+  uint16_t type;       /* service type UUID, primary or secondary */
+  uint16_t s_hdl;      /* service starting handle */
+  uint16_t e_hdl;      /* service ending handle */
+  AppId app_id;        /* this service is belong to which application */
   bool is_primary;
 } tGATT_SRV_LIST_ELEM;
 
@@ -689,7 +688,7 @@ void gatt_delete_dev_from_srv_chg_clt_list(const RawAddress& bd_addr);
 void gatt_add_pending_ind(tGATT_TCB* p_tcb, tGATT_VALUE* p_ind);
 void gatt_add_pending_notif(tGATT_TCB* p_tcb, tGATT_VALUE* p_notif);
 void gatt_add_pending_multi_notif(tGATT_TCB* p_tcb, std::vector<tGATT_VALUE>* p_notif);
-void gatt_free_srvc_db_buffer_app_id(const bluetooth::Uuid& app_id);
+void gatt_free_srvc_db_buffer_app_id(AppId app_id);
 bool gatt_cl_send_next_cmd_inq(tGATT_TCB& tcb);
 tCONN_ID gatt_create_conn_id(tTCB_IDX tcb_idx, AppId app_id);
 tTCB_IDX gatt_get_tcb_idx(tCONN_ID conn_id);
@@ -698,8 +697,8 @@ uint16_t gatt_get_acl_handle_by_tcb(tGATT_TCB* p_tcb);
 tGATT_TCB* gatt_find_tcb_by_acl_handle(uint16_t acl_handle);
 
 /* reserved handle list */
-std::list<tGATT_HDL_LIST_ELEM>::iterator gatt_find_hdl_buffer_by_app_id(
-        const bluetooth::Uuid& app_uuid128, uint16_t svc_inst);
+std::list<tGATT_HDL_LIST_ELEM>::iterator gatt_find_hdl_buffer_by_app_id(AppId app_id,
+                                                                        uint16_t svc_inst);
 tGATT_HDL_LIST_ELEM* gatt_find_hdl_buffer_by_handle(uint16_t handle);
 tGATTS_SRV_CHG* gatt_add_srv_chg_clt(tGATTS_SRV_CHG* p_srv_chg);
 

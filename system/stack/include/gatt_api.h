@@ -675,7 +675,7 @@ typedef enum : uint8_t {
 /*****************  Start Handle Management Definitions   *********************/
 
 typedef struct {
-  bluetooth::Uuid app_uuid128;
+  AppId app_id;
   bluetooth::Uuid svc_uuid;
   uint16_t s_handle;
   uint16_t e_handle;
