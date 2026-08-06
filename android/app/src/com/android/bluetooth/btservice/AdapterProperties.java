@@ -75,8 +75,6 @@ public class AdapterProperties {
     private static final String A2DP_OFFLOAD_DISABLED_PROPERTY =
             "persist.bluetooth.a2dp_offload.disabled";
 
-    @VisibleForTesting static final int BLUETOOTH_NAME_MAX_LENGTH_BYTES = 248;
-
     private volatile byte[] mAddress;
     private volatile BluetoothClass mBluetoothClass;
     private volatile int mDiscoverableTimeout;
