@@ -28,10 +28,15 @@
 #include "stack/include/btm_sec_api.h"
 #include "stack/include/btm_sec_api_types.h"
 #include "stack/include/main_thread.h"
+#include "stack/include/smp_api_types.h"
+#include "stack/mock/mock_stack_l2cap_interface.h"
 #include "stack/test/btm/btm_test_fixtures.h"
+#include "test/common/sync_main_handler.h"
 #include "test/mock/mock_main_shim_entry.h"
 
 using namespace bluetooth;
+
+extern tSMP_STATUS smp_pair_return_value;
 
 namespace test {
 namespace mock {
@@ -62,6 +67,16 @@ protected:
     EXPECT_CALL(mock_stack_rnr_interface_, BTM_ReadRemoteDeviceName)
             .WillRepeatedly(::testing::Return(tBTM_STATUS::BTM_CMD_STARTED));
 
+    bluetooth::testing::stack::l2cap::set_interface(&mock_stack_l2cap_interface_);
+    EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_GetBleConnRole(::testing::_))
+            .WillRepeatedly(::testing::Return(HCI_ROLE_CENTRAL));
+
+    org_is_acl_up_ = get_btm_client_interface().peer.BTM_IsAclConnectionUp;
+    get_btm_client_interface().peer.BTM_IsAclConnectionUp = [](const RawAddress&, tBT_TRANSPORT) {
+      return true;
+    };
+    smp_pair_return_value = SMP_STARTED;
+
     BtmSecurity::Get().Init();
     BtmServiceAccess::Get().Init();
     g_callback_called = false;
@@ -71,6 +86,9 @@ protected:
   void TearDown() override {
     BtmServiceAccess::Get().Free();
     BtmSecurity::Get().Free();
+    get_btm_client_interface().peer.BTM_IsAclConnectionUp = org_is_acl_up_;
+    bluetooth::testing::stack::l2cap::reset_interface();
+    smp_pair_return_value = SMP_SUCCESS;
     BtmWithMocksTest::TearDown();
     main_thread_shut_down();
     test::mock::bluetooth_shim_is_gd_stack_started_up = false;
@@ -78,6 +96,9 @@ protected:
     com_android_bluetooth_flags_reset_flags();
     ::testing::DefaultValue<tBTM_STATUS>::Clear();
   }
+
+  bluetooth::testing::stack::l2cap::Mock mock_stack_l2cap_interface_;
+  bool (*org_is_acl_up_)(const RawAddress&, tBT_TRANSPORT) = nullptr;
 };
 
 TEST_F(BtmServiceAccessTest, InitializeAndFree) { EXPECT_TRUE(true); }
@@ -421,7 +442,7 @@ TEST_F(BtmServiceAccessTest, ServiceRecordMaxLimit) {
     std::string name = "Service_" + std::to_string(i);
     // Use different PSMs to make them distinct
     uint16_t psm = 0x1000 + i;
-    uint8_t service_id = i + 1; // 0 might mean "any" or have special meaning, let's use non-zero
+    uint8_t service_id = i + 1;  // 0 might mean "any" or have special meaning, let's use non-zero
     bool added = serv_acc.AddService(true, name.c_str(), service_id,
                                      BTM_SEC_OUT_AUTHENTICATE, psm,
                                      BTM_SEC_PROTO_RFCOMM, 1);
@@ -442,7 +463,7 @@ TEST_F(BtmServiceAccessTest, ServiceRecordMaxLimit) {
   EXPECT_TRUE(added_reuse);
 
   // Remove one service
-  uint8_t removed = serv_acc.RemoveServiceById(1); // Removes Service_0 (service_id = 1)
+  uint8_t removed = serv_acc.RemoveServiceById(1);  // Removes Service_0 (service_id = 1)
   EXPECT_EQ(removed, 1);
 
   // Now we should be able to add the 33rd service (which becomes 32nd active)
@@ -488,8 +509,8 @@ TEST_F(BtmServiceAccessTest, L2capAccessReq_SM4_Acceptor_FlagTrue_NoDelay) {
   // Restore mock
   get_btm_client_interface().peer.BTM_GetHCIConnHandle = org_get_hci_handle;
 
-  EXPECT_EQ(res, tBTM_STATUS::BTM_CMD_STARTED); // It should start security
-  EXPECT_FALSE(g_callback_called); // Callback not called immediately
+  EXPECT_EQ(res, tBTM_STATUS::BTM_CMD_STARTED);  // It should start security
+  EXPECT_FALSE(g_callback_called);               // Callback not called immediately
 }
 
 TEST_F(BtmServiceAccessTest, L2capAccessReq_SM4_Acceptor_FlagFalse_Delay) {
@@ -665,12 +686,14 @@ TEST_F(BtmServiceAccessTest, L2capAccessReq_LE_DetermineAction_EncryptPending) {
   // Allocate device record and set le_link to AUTHENTICATING to force DISCARD
   BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
   ASSERT_NE(p_device, nullptr);
+  p_device->ble_hci_handle = 0x0001;
   p_device->sec_rec.le_link = tSECURITY_STATE::AUTHENTICATING;
 
   tBTM_STATUS res =
           serv_acc.L2capAccessReq(bd_addr, psm, true, BT_TRANSPORT_LE, DummyCallback, nullptr);
   EXPECT_EQ(res, tBTM_STATUS::BTM_SUCCESS);
   // Callback should NOT be called yet (pending)
+  sync_main_handler();
   EXPECT_FALSE(g_callback_called);
 }
 
@@ -687,6 +710,7 @@ TEST_F(BtmServiceAccessTest, L2capAccessReq_LE_DetermineAction_EncryptNoMitm) {
   // Allocate device record
   BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
   ASSERT_NE(p_device, nullptr);
+  p_device->ble_hci_handle = 0x0001;
   p_device->sec_rec.sec_flags &= ~BTM_SEC_LE_ENCRYPTED;   // Not encrypted
   p_device->sec_rec.ble_keys.key_type = BTM_LE_KEY_NONE;  // Not bonded
   p_device->role_central = true;                          // Central
@@ -694,6 +718,7 @@ TEST_F(BtmServiceAccessTest, L2capAccessReq_LE_DetermineAction_EncryptNoMitm) {
   tBTM_STATUS res =
           serv_acc.L2capAccessReq(bd_addr, psm, true, BT_TRANSPORT_LE, DummyCallback, nullptr);
   EXPECT_EQ(res, tBTM_STATUS::BTM_SUCCESS);
+  sync_main_handler();
   EXPECT_FALSE(g_callback_called);
 }
 
@@ -711,6 +736,7 @@ TEST_F(BtmServiceAccessTest, L2capAccessReq_LE_DetermineAction_EncryptMitm) {
   // Allocate device record
   BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
   ASSERT_NE(p_device, nullptr);
+  p_device->ble_hci_handle = 0x0001;
   p_device->sec_rec.sec_flags &= ~BTM_SEC_LE_ENCRYPTED;        // Not encrypted
   p_device->sec_rec.sec_flags &= ~BTM_SEC_LE_LINK_KEY_AUTHED;  // Not MITM authed
   p_device->sec_rec.ble_keys.key_type = BTM_LE_KEY_NONE;       // Not bonded
@@ -719,6 +745,7 @@ TEST_F(BtmServiceAccessTest, L2capAccessReq_LE_DetermineAction_EncryptMitm) {
   tBTM_STATUS res =
           serv_acc.L2capAccessReq(bd_addr, psm, true, BT_TRANSPORT_LE, DummyCallback, nullptr);
   EXPECT_EQ(res, tBTM_STATUS::BTM_SUCCESS);
+  sync_main_handler();
   EXPECT_FALSE(g_callback_called);
 }
 
@@ -736,6 +763,7 @@ TEST_F(BtmServiceAccessTest, L2capAccessReq_LE_DetermineAction_Encrypt) {
   // Allocate device record
   BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
   ASSERT_NE(p_device, nullptr);
+  p_device->ble_hci_handle = 0x0001;
   p_device->sec_rec.sec_flags &= ~BTM_SEC_LE_ENCRYPTED;          // Not encrypted
   p_device->sec_rec.sec_flags |= BTM_SEC_LE_LINK_KEY_AUTHED;     // Authenticated key known
   p_device->sec_rec.sec_flags |= BTM_SEC_LE_LINK_KEY_KNOWN;      // Key known
@@ -746,6 +774,7 @@ TEST_F(BtmServiceAccessTest, L2capAccessReq_LE_DetermineAction_Encrypt) {
   tBTM_STATUS res =
           serv_acc.L2capAccessReq(bd_addr, psm, true, BT_TRANSPORT_LE, DummyCallback, nullptr);
   EXPECT_EQ(res, tBTM_STATUS::BTM_SUCCESS);
+  sync_main_handler();
   EXPECT_FALSE(g_callback_called);
 }
 
