@@ -225,14 +225,8 @@ public class HeadsetClientStateMachineTest {
     // ---------------------------------------------------------------------------------------------
     // Connection State Changes
     // ---------------------------------------------------------------------------------------------
-
     @Test
-    public void testGetConnectionState_withNonNullDevice() {
-        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTED);
-    }
-
-    @Test
-    public void testProcessConnectMessage_onConnectedState() {
+    public void connect_whileInConnected_noOp() {
         initToConnectedState();
 
         mHeadsetClientStateMachine.connect();
@@ -250,7 +244,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testProcessConnectMessage_onDisconnectedState() {
+    public void connect_whileInDisconnected_deviceConnects() {
         mHeadsetClientStateMachine.connect();
         mTestLooper.dispatchAll();
 
@@ -258,7 +252,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testConnecting_receiveConnectRequest_deferredAndProcessedUponConnectFailure() {
+    public void connect_whileInConnecting_deferredAndProcessedUponConnectFailure() {
         initToConnectingState();
 
         mHeadsetClientStateMachine.connect();
@@ -274,7 +268,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testDisconnecting_receiveConnect_deferredAndProcessedInDisconnected() {
+    public void connect_whileInDisconnecting_deferredAndProcessedInDisconnected() {
         initToDisconnectingState();
 
         mHeadsetClientStateMachine.connect();
@@ -292,7 +286,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testDisconnect_whileRfcommAndAudioConnected_everythingDisconnects() {
+    public void disconnect_whileRfcommAndAudioConnected_everythingDisconnects() {
         initToAudioOnState(/* codec=cvsd */ HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
 
         // Send profile level disconnect
@@ -316,22 +310,12 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testConnectedState_ProcessDisconnectMessage_TransitionToDisconnecting() {
+    public void disconnect_whileInConnected_transitionToDisconnecting() {
         initToDisconnectingState();
     }
 
     @Test
-    public void testProcessDisconnectMessage_onConnectedState() {
-        initToConnectedState();
-
-        mHeadsetClientStateMachine.disconnect();
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface).disconnect(any(BluetoothDevice.class));
-    }
-
-    @Test
-    public void testDisconnecting_receiveDisconnect_deferredAndProcessedInConnected() {
+    public void disconnect_whileInDisconnecting_deferredAndProcessedInConnected() {
         initToDisconnectingState();
 
         // Enqueue a connect, disconnect
@@ -363,21 +347,21 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testProcessDisconnectMessage_onDisconnectedState() {
+    public void disconnect_whileInDisconnected_noOp() {
         mHeadsetClientStateMachine.disconnect();
         mTestLooper.dispatchAll();
         assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTED);
     }
 
     @Test
-    public void testStackEvent_toConnectingState_onDisconnectedState() {
+    public void onConnectionStateChanged_toConnectingWhileDisconnected_stateIsConnecting() {
         sendConnectionStateChanged(HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED);
 
         verifyStateChange(STATE_DISCONNECTED, STATE_CONNECTING);
     }
 
     @Test
-    public void testProcessStackEvent_ConnectionStateChanged_Connecting_onConnectingState() {
+    public void onConnectionStateChanged_toConnectingWhileConnecting_noOp() {
         initToConnectingState();
         sendConnectionStateChanged(HeadsetClientHalConstants.CONNECTION_STATE_CONNECTING);
 
@@ -388,7 +372,7 @@ public class HeadsetClientStateMachineTest {
      * Test that an incoming connection request for a device that's allowed to connect is accepted
      */
     @Test
-    public void testOnConnectionStateChanged_toConnectedWhileDisconnectedOkToConnect_accepted() {
+    public void onConnectionStateChanged_toConnectedWhileDisconnectedOkToConnect_accepted() {
         assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTED);
 
         // Inject an event for when incoming connection is requested
@@ -413,7 +397,7 @@ public class HeadsetClientStateMachineTest {
      * rejected
      */
     @Test
-    public void testOnConnectionStateChanged_toConnectedWhileDisconnectedNotOkToConnect_rejected() {
+    public void onConnectionStateChanged_toConnectedWhileDisconnectedNotOkToConnect_rejected() {
         doReturn(false).when(mHeadsetClientService).okToConnect(mDevice);
 
         sendConnectionStateChanged(HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED);
@@ -422,7 +406,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testProcessStackEvent_ConnectionStateChanged_Connected_onConnectingState() {
+    public void onConnectionStateChanged_toConnectedWhileConnecting_awaitsAndroidSlcResponse() {
         initToConnectingState();
 
         sendConnectionStateChanged(HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED);
@@ -431,7 +415,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testOnConnectionStateChanged_toDisconnectedWhileAudioIsConnected_audioCleanedUp() {
+    public void onConnectionStateChanged_toDisconnectedWhileAudioIsConnected_audioCleanedUp() {
         initToAudioOnState(/* codec=cvsd */ HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
 
         sendConnectionStateChanged(HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED);
@@ -445,7 +429,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testProcessStackEvent_ConnectionStateChanged_Disconnected_onConnectedState() {
+    public void onConnectionStateChanged_toDisconnectedWhileConnected_stateIsDisconnected() {
         initToConnectedState();
         sendConnectionStateChanged(HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED);
 
@@ -453,7 +437,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testProcessStackEvent_ConnectionStateChanged_Disconnected_onConnectingState() {
+    public void onConnectionStateChanged_toDisconnectedWhileConnecting_stateIsDisconnected() {
         initToConnectingState();
         sendConnectionStateChanged(HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED);
 
@@ -461,7 +445,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testDisconnectingState_TransitionToDisconnected() {
+    public void onConnectionStateChanged_toDisconnectedFromDisconnecting_stateIsDisconnected() {
         initToDisconnectingState();
 
         sendConnectionStateChanged(HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED);
@@ -470,7 +454,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testConnecting_connectionTimeout_transistionToDisconnected() {
+    public void connect_connectionTimeout_transitionToDisconnected() {
         initToConnectingState();
 
         mTestLooper.moveTimeForward(FIVE_MINUTES_MS);
@@ -481,7 +465,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testDisconnectingState_DisconnectingTimeout_TransitionToDisconnected() {
+    public void disconnect_disconnectionTimeout_transitionToDisconnected() {
         initToDisconnectingState();
         // Trigger timeout
         mTestLooper.moveTimeForward(FIVE_MINUTES_MS);
@@ -490,30 +474,33 @@ public class HeadsetClientStateMachineTest {
         verifyStateChange(STATE_DISCONNECTING, STATE_DISCONNECTED);
     }
 
+    // TODO(Flags.FLAG_CALL_AUDIO_SERVER): Roll these into the existing test helpers when we
+    // transition to connected or disconnecting and remove these tests.
+
     @Test
     @EnableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
-    public void testConnectedState_registersCallSource() {
+    public void transitionToConnectedState_registersCallSource() {
         initToConnectedState();
         verify(mCallAudioServer).registerCallSource(any());
     }
 
     @Test
     @DisableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
-    public void testConnectedState_doesNotRegisterCallSource() {
+    public void transitionToConnectedState_doesNotRegisterCallSource() {
         initToConnectedState();
         verify(mCallAudioServer, never()).registerCallSource(any());
     }
 
     @Test
     @EnableFlags({Flags.FLAG_CALL_AUDIO_SERVER})
-    public void testDisconnectingState_unregistersCallSource() {
+    public void transitionToDisconnectingState_unregistersCallSource() {
         initToDisconnectingState();
         verify(mCallAudioServer).unregisterCallSource(any());
     }
 
     @Test
     @DisableFlags({Flags.FLAG_CALL_AUDIO_SERVER})
-    public void testDisconnectingState_doesNotUnregistersCallSource() {
+    public void transitionToDisconnectingState_doesNotUnregistersCallSource() {
         initToDisconnectingState();
         verify(mCallAudioServer, never()).unregisterCallSource(any());
     }
@@ -523,7 +510,7 @@ public class HeadsetClientStateMachineTest {
     // ---------------------------------------------------------------------------------------------
 
     @Test
-    public void testConnecting_receiveEvent_deferredAndProcessedInConnected() {
+    public void receiveEvent_whileAwaitingAndroidSlc_deferredAndProcessedInConnected() {
         initToConnectingState();
 
         sendActiveCallChangedNotification();
@@ -541,109 +528,111 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testProcessAndroidSlcResponse_sinkAudioPolicySupported_featureSupported() {
+    public void onAndroidSlcResponse_policySupported_connectedWithFeatureSupported() {
         initToConnectingState();
 
         sendAndroidSlcResponse("+ANDROID: (SINKAUDIOPOLICY)");
 
+        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
         assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
                 .isEqualTo(BluetoothStatusCodes.FEATURE_SUPPORTED);
     }
 
     @Test
-    public void testProcessAndroidSlcResponse_sinkAudioPolicySupportedWithList_featureSupported() {
+    public void onAndroidSlcResponse_policySupportedWithList_connectedWithFeatureSupported() {
         initToConnectingState();
 
         sendAndroidSlcResponse("+ANDROID: (SINKAUDIOPOLICY,,)");
 
+        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
         assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
                 .isEqualTo(BluetoothStatusCodes.FEATURE_SUPPORTED);
     }
 
     @Test
-    public void testProcessAndroidSlcResponse_multipleFeaturesSupported_featureSupported() {
+    public void onAndroidSlcResponse_multipleFeaturesSupported_connectedWithFeatureSupported() {
         initToConnectingState();
 
         sendAndroidSlcResponse("+ANDROID: (SINKAUDIOPOLICY),(OTHERFEATURE)");
 
+        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
         assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
                 .isEqualTo(BluetoothStatusCodes.FEATURE_SUPPORTED);
     }
 
     @Test
-    public void testProcessAndroidSlcResponse_multipleFeaturesSupportedWithList_featureSupported() {
+    public void
+            onAndroidSlcResponse_multipleFeaturesSupportedWithList_connectedWithFeatureSupported() {
         initToConnectingState();
 
         sendAndroidSlcResponse("+ANDROID: (SINKAUDIOPOLICY),(OTHERFEATURE,1,2,3),(1,2,3)");
 
+        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
         assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
                 .isEqualTo(BluetoothStatusCodes.FEATURE_SUPPORTED);
     }
 
     @Test
-    public void testProcessAndroidSlcResponse_emptyFeature_featureSupported() {
+    public void onAndroidSlcResponse_emptyFeature_connectedWithFeatureNotSupported() {
         initToConnectingState();
 
         sendAndroidSlcResponse("+ANDROID: ()");
 
+        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
         assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
                 .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
     }
 
     @Test
-    public void testProcessAndroidSlcResponse_emptyFeatureWithList_featureSupported() {
+    public void onAndroidSlcResponse_emptyFeatureWithList_connectedWithFeatureNotSupported() {
         initToConnectingState();
 
         sendAndroidSlcResponse("+ANDROID: (,,,)");
 
+        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
         assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
                 .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
     }
 
     @Test
-    public void testProcessAndroidSlcResponse_correctFormatEmptyResponse_featureSupported() {
+    public void onAndroidSlcResponse_correctFormatEmptyResponse_connectedWithFeatureNotSupported() {
         initToConnectingState();
 
         sendAndroidSlcResponse("+ANDROID: ");
 
+        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
         assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
                 .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
     }
 
     @Test
-    public void testProcessAndroidSlcResponse_equalsNotColon_featureNotSupported() {
+    public void onAndroidSlcResponse_equalsNotColon_awaitsResponseInConnecting() {
         initToConnectingState();
 
         sendAndroidSlcResponse("+ANDROID= (SINKAUDIOPOLICY)");
 
+        verifyNoStateChange(STATE_CONNECTING, STATE_CONNECTED);
         assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
                 .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
     }
 
     @Test
-    public void testProcessAndroidSlcResponse_veryWrongString_featureNotSupported() {
+    public void onAndroidSlcResponse_veryWrongString_awaitsResponseInConnecting() {
         initToConnectingState();
 
         sendAndroidSlcResponse("RANDOM ^%$# STRING");
 
+        verifyNoStateChange(STATE_CONNECTING, STATE_CONNECTED);
         assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
                 .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
     }
 
     @Test
-    public void testProcessStackEvent_CmdResultWithEmptyQueuedActions_onConnectingState() {
+    public void receiveOk_whileAwaitingAndroidSlcWithNoQueuedActions_noOp() {
         initToConnectingState();
         sendResultOk();
 
         verifyNoStateChange(STATE_CONNECTING, STATE_CONNECTED);
-    }
-
-    @Test
-    public void testProcessStackEvent_Unknown_onConnectingState() {
-        initToConnectingState();
-        sendStackEvent(StackEvent.EVENT_TYPE_UNKNOWN_EVENT, "+ANDROID: (SINKAUDIOPOLICY)");
-
-        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -653,13 +642,13 @@ public class HeadsetClientStateMachineTest {
     // AG Features (Peer + CHLD)
 
     @Test
-    public void testDisconnected_getCurrentAgFeatures_returnsEmpty() {
+    public void getCurrentAgFeatures_whileDisconnected_returnsEmpty() {
         Set<Integer> features = mHeadsetClientStateMachine.getCurrentAgFeatures();
         assertThat(features).isEmpty();
     }
 
     @Test
-    public void testConnected_getCurrentAgFeatures_returnsSupportedFeatures() {
+    public void getCurrentAgFeatures_whileConnected_returnsSupportedFeatures() {
         int chldFeatures = 0;
         int peerFeatures =
                 PEER_FEAT_3WAY_CALLING
@@ -694,7 +683,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testConnected_getCurrentAgChldFeatures_returnsSupportedFeatures() {
+    public void getCurrentAgChldFeatures_whileConnected_returnsSupportedFeatures() {
         // Required to proceed to connected
         int peerFeatures = PEER_FEAT_ENHANCED_CALL_STATUS | PEER_FEAT_HF_INDICATORS;
 
@@ -725,21 +714,20 @@ public class HeadsetClientStateMachineTest {
     // ---------------------------------------------------------------------------------------------
 
     @Test
-    public void testOnConnectionStateChanged_toConnected_agNotifiedOfInBandRingingTrue() {
+    public void onConnectionStateChanged_toConnected_agNotifiedOfInBandRingingTrue() {
         initToConnectedState();
         verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
     }
 
     @Test
-    public void testOnConnectionStateChanged_toDisconnected_agNotifiedOfInBandRingingFalse() {
+    public void onConnectionStateChanged_toDisconnected_agNotifiedOfInBandRingingFalse() {
         initToDisconnectingState();
         sendConnectionStateChanged(HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED);
         verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
     }
 
-    /** Test that In Band Ringtone information is relayed from phone. */
     @Test
-    public void testInBandRingtone() {
+    public void onInBandRingtoneChanged_toSupported_updatesAndNotifiesState() {
         assertThat(mHeadsetClientStateMachine.isInBandRinging()).isFalse();
         initToConnectedState();
         setInBandRingtoneSupported(false);
@@ -748,23 +736,11 @@ public class HeadsetClientStateMachineTest {
         setInBandRingtoneSupported(true);
         verifySendBroadcast(hasExtra(EXTRA_IN_BAND_RING, 1));
         assertThat(mHeadsetClientStateMachine.isInBandRinging()).isTrue();
+    }
 
-        // Simulate a new incoming phone call
-        sendIncomingCallNotification();
-        mInOrderOnService
-                .verify(mHeadsetClientService, never())
-                .sendBroadcast(any(Intent.class), anyString(), any(Bundle.class));
-
-        // Provide information about the new call and signal that the complete list was received
-        sendCurrentCallsList(createCall(1, CALL_STATE_INCOMING, "5551212", false, false));
-
-        mInOrderOnService
-                .verify(mHeadsetClientService, never())
-                .sendBroadcast(any(Intent.class), anyString(), any(Bundle.class));
-
-        // Get the call added, assert it knows we're inband ringing
-        HfpClientCall clientCall = mHeadsetClientStateMachine.getCurrentCalls().get(0);
-        assertThat(clientCall.supportsFeature(Call.Feature.IN_BAND_RING)).isTrue();
+    @Test
+    public void onInBandRingtoneChanged_toUnsupported_updatesAndNotifiesState() {
+        onInBandRingtoneChanged_toSupported_updatesAndNotifiesState();
 
         // Disable In Band Ring and verify state gets propagated.
         setInBandRingtoneSupported(false);
@@ -773,7 +749,30 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testConnecting_receivedInBandRingToneEvent_deferredAndProcessedInConnected() {
+    public void onInBandRingtoneChanged_toSupportedWithIncomingCall_callSupportsInBandRing() {
+        onInBandRingtoneChanged_toSupported_updatesAndNotifiesState();
+
+        sendIncomingCallNotification();
+        sendCurrentCallsList(createCall(1, CALL_STATE_INCOMING, "5551212", false, false));
+
+        HfpClientCall clientCall = mHeadsetClientStateMachine.getCurrentCalls().get(0);
+        assertThat(clientCall.supportsFeature(Call.Feature.IN_BAND_RING)).isTrue();
+    }
+
+    @Test
+    public void
+            onInBandRingtoneChanged_toUnsupportedWithIncomingCall_callDoesntSupportInBandRing() {
+        onInBandRingtoneChanged_toUnsupported_updatesAndNotifiesState();
+
+        sendIncomingCallNotification();
+        sendCurrentCallsList(createCall(1, CALL_STATE_INCOMING, "5551212", false, false));
+
+        HfpClientCall clientCall = mHeadsetClientStateMachine.getCurrentCalls().get(0);
+        assertThat(clientCall.supportsFeature(Call.Feature.IN_BAND_RING)).isFalse();
+    }
+
+    @Test
+    public void onInBandRingtoneChanged_whileInConnecting_deferredAndProcessedInConnected() {
         initToConnectingState();
 
         setInBandRingtoneSupported(true);
@@ -792,7 +791,7 @@ public class HeadsetClientStateMachineTest {
 
     /** Test send BIEV command */
     @Test
-    public void testSendBIEVCommand() {
+    public void onLocalBatteryLevelChanged_whileConnected_sendBievCommand() {
         initToConnectedState();
 
         int indicator_id = 2;
@@ -810,18 +809,8 @@ public class HeadsetClientStateMachineTest {
                         null);
     }
 
-    /**
-     * Test state machine shall try to send AT+BIEV command to AG to update an init battery level.
-     */
     @Test
-    public void testSendBatteryUpdateIndicatorWhenConnect() {
-        initToConnectedState();
-
-        verify(mHeadsetClientService).updateBatteryLevel();
-    }
-
-    @Test
-    public void testConnected_withMicrophoneMuted_atVgmZeroSent() {
+    public void onConnectionStateChanged_toConnectedWithMicrophoneMuted_atVgmZeroSent() {
         doReturn(true).when(mAudioManager).isMicrophoneMute();
         initToConnectedState();
 
@@ -829,7 +818,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testConnected_withMicrophoneUnmuted_atVgmFifteenSent() {
+    public void onConnectionStateChanged_toConnectedWithMicrophoneUnmuted_atVgmFifteenSent() {
         doReturn(false).when(mAudioManager).isMicrophoneMute();
         initToConnectedState();
 
@@ -837,7 +826,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testMicrophoneMuteChanged_toMuted_atVgmZeroSent() {
+    public void onMicrophoneMuteChanged_toMuted_atVgmZeroSent() {
         doReturn(false).when(mAudioManager).isMicrophoneMute();
         initToConnectedState();
 
@@ -849,7 +838,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testMicrophoneMuteChanged_toUnmuted_atVgmFifteenSent() {
+    public void onMicrophoneMuteChanged_toUnmuted_atVgmFifteenSent() {
         doReturn(true).when(mAudioManager).isMicrophoneMute();
         initToConnectedState();
 
@@ -861,7 +850,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testRemoteMicrophoneVolumeChanged_toZero_microphoneMutedAtVgmNotSent() {
+    public void onRemoteMicrophoneVolumeChanged_toZero_microphoneMutedAtVgmNotSent() {
         doReturn(false).when(mAudioManager).isMicrophoneMute();
         initToConnectedState();
 
@@ -877,7 +866,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testRemoteMicrophoneVolumeChanged_toFifteen_microphoneUnmutedAtVgmNotSent() {
+    public void onRemoteMicrophoneVolumeChanged_toFifteen_microphoneUnmutedAtVgmNotSent() {
         doReturn(true).when(mAudioManager).isMicrophoneMute();
         initToConnectedState();
 
@@ -894,7 +883,7 @@ public class HeadsetClientStateMachineTest {
 
     @Test
     public void
-            testRemoteMicrophoneVolumeChanged_toOneThroughFourteen_microphoneUnmutedAtVgmNotSent() {
+            onRemoteMicrophoneVolumeChanged_toOneThroughFourteen_microphoneUnmutedAtVgmNotSent() {
         doReturn(true).when(mAudioManager).isMicrophoneMute();
         initToConnectedState();
 
@@ -909,12 +898,12 @@ public class HeadsetClientStateMachineTest {
     // AG Subscriber Info
 
     @Test
-    public void testDisconnected_getSubscriberInfo_returnsNullAsDefault() {
+    public void getSubscriberInfo_whileInDisconnected_returnsNullAsDefault() {
         assertThat(mHeadsetClientStateMachine.getSubscriberInfo()).isNull();
     }
 
     @Test
-    public void testConnected_setSubscriberInfo_getSubscriberInfoReturnsSetValues() {
+    public void setSubscriberInfo_whileInConnected_getSubscriberInfoReturnsSetValues() {
         initToConnectedState();
         setSubscriberInfo("1234567890");
         assertThat(mHeadsetClientStateMachine.getSubscriberInfo()).isEqualTo("1234567890");
@@ -923,12 +912,12 @@ public class HeadsetClientStateMachineTest {
     // AG Battery Level
 
     @Test
-    public void testDisconnected_getRemoteBatteryLevel_returnsZero() {
+    public void getRemoteBatteryLevel_whileInDisconnected_returnsZero() {
         assertThat(mHeadsetClientStateMachine.getRemoteBatteryLevel()).isEqualTo(0);
     }
 
     @Test
-    public void testConnected_setBatteryLevel_getRemoteBatteryLevelReturnsSetValues() {
+    public void setBatteryLevel_whileInConnected_getRemoteBatteryLevelReturnsSetValues() {
         initToConnectedState();
         setBatteryLevel(3);
         assertThat(mHeadsetClientStateMachine.getRemoteBatteryLevel()).isEqualTo(3);
@@ -937,7 +926,7 @@ public class HeadsetClientStateMachineTest {
     // AG Network Service State
 
     @Test
-    public void testDisconnected_getNetworkServiceState_returnsDefaults() {
+    public void getNetworkServiceState_whileInDisconnected_returnsDefaults() {
         NetworkServiceState state = mHeadsetClientStateMachine.getNetworkServiceState();
 
         assertThat(state.getDevice()).isEqualTo(mDevice);
@@ -948,7 +937,8 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testConnected_setAllEvents_getNetworkServiceStateReturnsSetValues() {
+    public void
+            onNetworkServiceStateChanged_whileInConnected_getNetworkServiceStateReturnsSetValues() {
         initToConnectedState();
 
         setNetworkState(HeadsetClientHalConstants.NETWORK_STATE_AVAILABLE);
@@ -970,7 +960,7 @@ public class HeadsetClientStateMachineTest {
     // ---------------------------------------------------------------------------------------------
 
     @Test
-    public void testHoldCall_callIsActive_callHeld() {
+    public void holdCall_callIsActive_callHeld() {
         doReturn(true)
                 .when(mNativeInterface)
                 .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_CHLD_2, 0);
@@ -988,7 +978,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testHoldCall_callIsIncoming_callRespondedToAndHeld() {
+    public void holdCall_callIsIncoming_callRespondedToAndHeld() {
         doReturn(true)
                 .when(mNativeInterface)
                 .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_BTRH_0, 0);
@@ -1006,7 +996,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testHoldCall_noCalls_noCommandSent() {
+    public void holdCall_noCalls_noCommandSent() {
         initToConnectedState();
 
         mHeadsetClientStateMachine.holdCall();
@@ -1018,7 +1008,7 @@ public class HeadsetClientStateMachineTest {
 
     @Test
     @EnableFlags(Flags.FLAG_HFP_CLIENT_TERMINATE_SPECIFIC_CALL)
-    public void testTerminateCall_eccAndChld1xSupported_specificCallTerminated() {
+    public void terminateCall_eccAndChld1xSupported_specificCallTerminated() {
         // ECS is mandatory for the connection to persist
         int peerFeatures = PEER_FEAT_ENHANCED_CALL_CONTROL | PEER_FEAT_ENHANCED_CALL_STATUS;
         int chldFeatures = CHLD_FEAT_RELEASE_SPECIFIC_CALL;
@@ -1045,7 +1035,7 @@ public class HeadsetClientStateMachineTest {
 
     @Test
     @EnableFlags(Flags.FLAG_HFP_CLIENT_TERMINATE_SPECIFIC_CALL)
-    public void testTerminateCall_eccNotSupported_fallsBack() {
+    public void terminateCall_eccNotSupported_fallsBack() {
         int peerFeatures = PEER_FEAT_ENHANCED_CALL_STATUS; // ECC not supported
         int chldFeatures = CHLD_FEAT_RELEASE_SPECIFIC_CALL;
         initToConnectedState(peerFeatures, chldFeatures, false);
@@ -1069,7 +1059,7 @@ public class HeadsetClientStateMachineTest {
 
     @Test
     @EnableFlags(Flags.FLAG_HFP_CLIENT_TERMINATE_SPECIFIC_CALL)
-    public void testTerminateCall_chld1xNotSupported_fallsBack() {
+    public void terminateCall_chld1xNotSupported_fallsBack() {
         int peerFeatures = PEER_FEAT_ENHANCED_CALL_CONTROL | PEER_FEAT_ENHANCED_CALL_STATUS;
         int chldFeatures = 0; // CHLD_FEAT_REL_X not supported
         initToConnectedState(peerFeatures, chldFeatures, false);
@@ -1093,7 +1083,7 @@ public class HeadsetClientStateMachineTest {
 
     @Test
     @EnableFlags(Flags.FLAG_HFP_CLIENT_TERMINATE_SPECIFIC_CALL)
-    public void testTerminateCall_uuidNotFound_fallsBack() {
+    public void terminateCall_uuidNotFound_fallsBack() {
         int peerFeatures = PEER_FEAT_ENHANCED_CALL_CONTROL | PEER_FEAT_ENHANCED_CALL_STATUS;
         int chldFeatures = CHLD_FEAT_RELEASE_SPECIFIC_CALL;
         initToConnectedState(peerFeatures, chldFeatures, false);
@@ -1113,7 +1103,7 @@ public class HeadsetClientStateMachineTest {
 
     @Test
     @DisableFlags(Flags.FLAG_HFP_CLIENT_TERMINATE_SPECIFIC_CALL)
-    public void testTerminateCall_activeCall_chupSent() {
+    public void terminateCall_activeCall_chupSent() {
         initToConnectedState();
         HfpClientCall call = createCall(0, CALL_STATE_ACTIVE, "1", true, false);
         addCalls(call);
@@ -1131,7 +1121,7 @@ public class HeadsetClientStateMachineTest {
 
     @Test
     @DisableFlags(Flags.FLAG_HFP_CLIENT_TERMINATE_SPECIFIC_CALL)
-    public void testTerminateCall_heldCall_chld0Sent() {
+    public void terminateCall_heldCall_chld0Sent() {
         initToConnectedState();
         HfpClientCall call = createCall(0, CALL_STATE_HELD, "1", true, false);
         addCalls(call);
@@ -1149,7 +1139,7 @@ public class HeadsetClientStateMachineTest {
 
     @Test
     @DisableFlags(Flags.FLAG_HFP_CLIENT_TERMINATE_SPECIFIC_CALL)
-    public void testTerminateCall_noRelevantCall_noCommandSent() {
+    public void terminateCall_noRelevantCall_noCommandSent() {
         initToConnectedState();
         HfpClientCall call = createCall(0, CALL_STATE_INCOMING, "1", true, false);
         addCalls(call);
@@ -1164,7 +1154,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testTerminateCall_cmdResultOk_queriesCalls() {
+    public void terminateCall_cmdResultOk_queriesCalls() {
         initToConnectedState();
         HfpClientCall call = createCall(0, CALL_STATE_ACTIVE, "1", true, false);
         addCalls(call);
@@ -1184,7 +1174,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testTerminateCall_cmdResultError_doesNotQueryCalls() {
+    public void terminateCall_cmdResultError_doesNotQueryCalls() {
         initToConnectedState();
         HfpClientCall call = createCall(0, CALL_STATE_ACTIVE, "1", true, false);
         addCalls(call);
@@ -1204,7 +1194,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testEnterPrivateMode() {
+    public void enterPrivateMode_validCallIndex_sendsChld2X() {
         HfpClientCall call = createCall(0, CALL_STATE_ACTIVE, "1", true, false);
 
         doReturn(true)
@@ -1222,7 +1212,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testExplicitCallTransfer() {
+    public void explicitCallTransfer_validCalls_sendsChld4() {
         HfpClientCall callOne = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
         HfpClientCall callTwo = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
 
@@ -1243,7 +1233,7 @@ public class HeadsetClientStateMachineTest {
     // conference -> requestConference
 
     @Test
-    public void testConference_validCalls_sendsChld3() {
+    public void conference_validCalls_sendsChld3() {
         initToConnectedState();
 
         HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
@@ -1261,7 +1251,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testConference_missingCall_noCommandSent() {
+    public void conference_missingCall_noCommandSent() {
         initToConnectedState();
 
         HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
@@ -1276,7 +1266,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testConference_callAlreadyInConference_noCommandSent() {
+    public void conference_callAlreadyInConference_noCommandSent() {
         initToConnectedState();
 
         HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false); // multiparty=true
@@ -1295,7 +1285,7 @@ public class HeadsetClientStateMachineTest {
     // merge -> requestMerge
 
     @Test
-    public void testMerge_activeConferenceAndHeldCall_sendsChld3() {
+    public void merge_activeConferenceAndHeldCall_sendsChld3() {
         initToConnectedState();
 
         HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
@@ -1317,7 +1307,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testMerge_heldConferenceAndActiveCall_sendsChld3() {
+    public void merge_heldConferenceAndActiveCall_sendsChld3() {
         initToConnectedState();
 
         HfpClientCall call1 = createCall(1, CALL_STATE_HELD, "1", true, false);
@@ -1339,7 +1329,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testMerge_noActiveConference_returnsFalse() {
+    public void merge_noActiveConference_returnsFalse() {
         initToConnectedState();
 
         HfpClientCall call = createCall(1, CALL_STATE_HELD, "1", false, false);
@@ -1356,7 +1346,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testMerge_callDoesNotExist_returnsFalse() {
+    public void merge_callDoesNotExist_returnsFalse() {
         initToConnectedState();
 
         HfpClientCall call = createCall(1, CALL_STATE_HELD, "1", true, false);
@@ -1371,7 +1361,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testMerge_invalidCallState_returnsFalse() {
+    public void merge_invalidCallState_returnsFalse() {
         initToConnectedState();
 
         HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
@@ -1392,7 +1382,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testMerge_callAlreadyInConference_returnsFalse() {
+    public void merge_callAlreadyInConference_returnsFalse() {
         initToConnectedState();
 
         HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
@@ -1415,7 +1405,7 @@ public class HeadsetClientStateMachineTest {
     // ---------------------------------------------------------------------------------------------
 
     @Test
-    public void testGetCurrentCalls() {
+    public void getCurrentCalls_withACall_returnsCallsList() {
         HfpClientCall call = createCall(0, CALL_STATE_WAITING, "1", true, false);
         initToConnectedState();
         addCalls(call);
@@ -1432,7 +1422,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testQueryCurrentCalls_noCalls_noQueryCallsListScheduled() {
+    public void queryCurrentCalls_noCalls_noQueryCallsListScheduled() {
         initToConnectedState();
 
         sendActiveCallChangedNotification();
@@ -1446,7 +1436,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testQueryCurrentCalls_withIncomingCall_queryCallsListScheduled() {
+    public void queryCurrentCalls_withIncomingCall_queryCallsListScheduled() {
         setCallsListPollDuringCallProperty(false);
         setupClassUnderTest();
         initToConnectedState();
@@ -1468,7 +1458,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testQueryCurrentCalls_withOutgoingCall_queryCallsListScheduled() {
+    public void queryCurrentCalls_withOutgoingCall_queryCallsListScheduled() {
         setCallsListPollDuringCallProperty(false);
         setupClassUnderTest();
         initToConnectedState();
@@ -1485,7 +1475,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testQueryCurrentCalls_withActiveCallPollingNotAllowed_noQueryCallsListScheduled() {
+    public void queryCurrentCalls_withActiveCallPollingNotAllowed_noQueryCallsListScheduled() {
         setCallsListPollDuringCallProperty(false);
         setupClassUnderTest();
         initToConnectedState();
@@ -1504,7 +1494,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testQueryCurrentCalls_withActiveCallPollingAllowed_queryCallsListScheduled() {
+    public void queryCurrentCalls_withActiveCallPollingAllowed_queryCallsListScheduled() {
         setCallsListPollDuringCallProperty(true);
         setupClassUnderTest();
         initToConnectedState();
@@ -1523,7 +1513,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testOnCallsListUpdated_withPendingDialedCall_outgoingCall_callAssociated() {
+    public void onCallsListUpdated_withPendingDialedCall_outgoingCall_callAssociated() {
         initToConnectedState();
 
         // place an outgoing call
@@ -1549,7 +1539,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testOnCallsListUpdated_withPendingDialedCall_incomingCall_callNotAssociated() {
+    public void onCallsListUpdated_withPendingDialedCall_incomingCall_callNotAssociated() {
         initToConnectedState();
 
         // place an outgoing call
@@ -1575,7 +1565,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testOnCallsListUpdated_withPendingDialedCall_manyCalls_callAssociated() {
+    public void onCallsListUpdated_withPendingDialedCall_manyCalls_callAssociated() {
         initToConnectedState();
 
         // place an outgoing call
@@ -1604,7 +1594,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testOnCallsListUpdated_withPendingDialedCall_twoOutgoingCalls_firstIsAssociated() {
+    public void onCallsListUpdated_withPendingDialedCall_twoOutgoingCalls_firstIsAssociated() {
         initToConnectedState();
 
         // place an outgoing call
@@ -1632,7 +1622,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testOnCallsListUpdated_withPendingDialedCallAndExistingOutgoingCall_associateNew() {
+    public void onCallsListUpdated_withPendingDialedCallAndExistingOutgoingCall_associateNew() {
         initToConnectedState();
 
         // Add an existing outgoing call. Note we do not have a dialed call pending
@@ -1666,7 +1656,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testOnCallsListUpdated_noMultipartyCalls_noConferenceCreated() {
+    public void onCallsListUpdated_noMultipartyCalls_noConferenceCreated() {
         initToConnectedState();
 
         HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
@@ -1677,7 +1667,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testOnCallsListUpdated_newActiveConference_createsConference() {
+    public void onCallsListUpdated_newActiveConference_createsConference() {
         initToConnectedState();
 
         HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
@@ -1691,7 +1681,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testOnCallsListUpdated_newHeldConference_createsConference() {
+    public void onCallsListUpdated_newHeldConference_createsConference() {
         initToConnectedState();
 
         HfpClientCall call1 = createCall(1, CALL_STATE_HELD, "1", true, false);
@@ -1705,7 +1695,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testOnCallsListUpdated_existingConferenceStateChanged_updatesConferenceState() {
+    public void onCallsListUpdated_existingConferenceStateChanged_updatesConferenceState() {
         initToConnectedState();
 
         HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
@@ -1728,7 +1718,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testOnCallsListUpdated_existingConferenceMemberAdded_updatesMembers() {
+    public void onCallsListUpdated_existingConferenceMemberAdded_updatesMembers() {
         initToConnectedState();
 
         HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
@@ -1750,7 +1740,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testOnCallsListUpdated_existingConferenceMemberRemoved_updatesMembers() {
+    public void onCallsListUpdated_existingConferenceMemberRemoved_updatesMembers() {
         initToConnectedState();
 
         HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
@@ -1774,7 +1764,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testOnCallsListUpdated_existingConferenceMemberTerminated_updatesMembers() {
+    public void onCallsListUpdated_existingConferenceMemberTerminated_updatesMembers() {
         initToConnectedState();
 
         HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
@@ -1795,7 +1785,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testOnCallsListUpdated_existingConferenceLastMemberRemoved_removesConference() {
+    public void onCallsListUpdated_existingConferenceLastMemberRemoved_removesConference() {
         initToConnectedState();
 
         HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
@@ -1815,7 +1805,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testOnCallsListUpdated_noMoreCalls_noQueryCallsListScheduled() {
+    public void onCallsListUpdated_noMoreCalls_noQueryCallsListScheduled() {
         initToConnectedState();
 
         addCalls(/* empty list */ );
@@ -1827,7 +1817,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testOnCallsListUpdated_withIncomingCall_queryCallsListScheduled() {
+    public void onCallsListUpdated_withIncomingCall_queryCallsListScheduled() {
         setCallsListPollDuringCallProperty(false);
         setupClassUnderTest();
         initToConnectedState();
@@ -1844,7 +1834,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testOnCallsListUpdated_withOutgoingCall_queryCallsListScheduled() {
+    public void onCallsListUpdated_withOutgoingCall_queryCallsListScheduled() {
         setCallsListPollDuringCallProperty(false);
         setupClassUnderTest();
         initToConnectedState();
@@ -1867,7 +1857,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testOnCallsListUpdated_withActiveCallPollingNotAllowed_noQueryCallsListScheduled() {
+    public void onCallsListUpdated_withActiveCallPollingNotAllowed_noQueryCallsListScheduled() {
         setCallsListPollDuringCallProperty(false);
         setupClassUnderTest();
         initToConnectedState();
@@ -1884,7 +1874,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testOnCallsListUpdated_withActiveCallPollingAllowed_queryCallsListScheduled() {
+    public void onCallsListUpdated_withActiveCallPollingAllowed_queryCallsListScheduled() {
         setCallsListPollDuringCallProperty(true);
         setupClassUnderTest();
         initToConnectedState();
@@ -1900,7 +1890,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testConferenceables_singleCall_emptyConferenceables() {
+    public void onCallsListUpdated_singleCall_emptyConferenceables() {
         initToConnectedState();
 
         HfpClientCall call = createCall(1, CALL_STATE_ACTIVE, "123", false, false);
@@ -1911,7 +1901,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testConferenceables_twoCalls_mutuallyConferenceable() {
+    public void onCallsListUpdated_twoCalls_mutuallyConferenceable() {
         initToConnectedState();
 
         HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
@@ -1926,7 +1916,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testConferenceables_manyCalls_activeWithAllHeldAndHeldWithActive() {
+    public void onCallsListUpdated_manyCalls_activeWithAllHeldAndHeldWithActive() {
         initToConnectedState();
 
         HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
@@ -1947,7 +1937,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testConferenceables_conferenceAndCall_membersNoneCallAndConferenceConferenceable() {
+    public void onCallsListUpdated_conferenceAndCall_membersNoneCallAndConferenceConferenceable() {
         initToConnectedState();
 
         HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
@@ -1968,7 +1958,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testConferenceables_transitionToConference_allConferenceablesEmpty() {
+    public void onCallsListUpdated_transitionToConference_allConferenceablesEmpty() {
         initToConnectedState();
 
         HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
@@ -1997,7 +1987,7 @@ public class HeadsetClientStateMachineTest {
 
     /** Test that wearables use {@code BluetoothHeadsetClientCall} in intent. */
     @Test
-    public void testWearablesUseBluetoothHeadsetClientCallInIntent() {
+    public void onCallsListUpdated_onWearOs_useBluetoothHeadsetClientCallIntent() {
         // Specify the watch form factor when package manager is asked
         doReturn(true).when(mPackageManager).hasSystemFeature(FEATURE_WATCH);
 
@@ -2070,7 +2060,7 @@ public class HeadsetClientStateMachineTest {
     // ---------------------------------------------------------------------------------------------
 
     @Test
-    public void testConnectAudio_whileRfcommConnectedAndAudioOff_updatesAudioStateToConnecting() {
+    public void connectAudio_whileRfcommConnectedAndAudioOff_updatesAudioStateToConnecting() {
         initToConnectedState();
 
         mHeadsetClientStateMachine.connectAudio();
@@ -2081,7 +2071,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testDisconnectAudio_whileRfcommConnectedAndAudioOff_disconnectAudioRequested() {
+    public void disconnectAudio_whileRfcommConnectedAndAudioOff_disconnectAudioRequested() {
         initToConnectedState();
 
         mHeadsetClientStateMachine.disconnectAudio();
@@ -2091,7 +2081,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testDisconnectAudio_whileRfcommAndAudioConnected_disconnectsAudio() {
+    public void disconnectAudio_whileRfcommAndAudioConnected_disconnectsAudio() {
         initToAudioOnState(/* codec=cvsd */ HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
 
         mHeadsetClientStateMachine.disconnectAudio();
@@ -2113,7 +2103,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testDisconnecting_receiveConnectAudio_deferredAndProcessedInConnected() {
+    public void connectAudio_whileInDisconnecting_deferredAndProcessedInConnected() {
         initToDisconnectingState();
 
         // Enqueue a connect and connect audio
@@ -2143,7 +2133,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testDisconnecting_receiveDisconnectAudio_deferredAndProcessedInConnected() {
+    public void disconnectAudio_whileInDisconnecting_deferredAndProcessedInConnected() {
         initToDisconnectingState();
 
         // Enqueue a connect, connect audio, disconnect audio
@@ -2175,25 +2165,25 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testOnAudioStateChanged_toConnectedUsingCodecCvsd_stateAndCodecSet() {
+    public void onAudioStateChanged_toConnectedUsingCodecCvsd_stateAndCodecSet() {
         initToAudioOnState(/* codec=cvsd */ HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
         mInOrderOnService.verify(mHeadsetClientService).sendBroadcast(any(), any(), any());
     }
 
     @Test
-    public void testOnAudioStateChanged_toConnectedUsingCodecMsbc_stateAndCodecSet() {
+    public void onAudioStateChanged_toConnectedUsingCodecMsbc_stateAndCodecSet() {
         initToAudioOnState(HeadsetClientHalConstants.AUDIO_STATE_CONNECTED_MSBC);
         mInOrderOnService.verify(mHeadsetClientService).sendBroadcast(any(), any(), any());
     }
 
     @Test
-    public void testOnAudioStateChanged_toConnectedUsingCodecLc3_stateAndCodecSet() {
+    public void onAudioStateChanged_toConnectedUsingCodecLc3_stateAndCodecSet() {
         initToAudioOnState(HeadsetClientHalConstants.AUDIO_STATE_CONNECTED_LC3);
         mInOrderOnService.verify(mHeadsetClientService).sendBroadcast(any(), any(), any());
     }
 
     @Test
-    public void testOnAudioStateChanged_toConnectedWhenCallEstablishNotAllowed_disconnectsAudio() {
+    public void onAudioStateChanged_toConnectedWhenCallEstablishNotAllowed_disconnectsAudio() {
         // Mock the call establishment setting and recreate the class under tests
         setCallEstablishAllowedPolicyProperty(false);
         setupClassUnderTest();
@@ -2212,7 +2202,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testOnAudioStateChanged_toDisconnectedAudioIsConnected_stateUpdatedNoDisconnect() {
+    public void onAudioStateChanged_toDisconnectedAudioIsConnected_stateUpdatedNoDisconnect() {
         initToAudioOnState(/* codec=cvsd */ HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
 
         // Audio is disconnected
@@ -2230,38 +2220,41 @@ public class HeadsetClientStateMachineTest {
     // ---------------------------------------------------------------------------------------------
     // BVRA
     // ---------------------------------------------------------------------------------------------
-
     @Test
-    public void testProcessVoiceRecognitionStartMessage_onConnectedState() {
+    public void startVoiceRecognition_whileInConnected_bvraStartRequested() {
         initToConnectedState();
 
         mHeadsetClientStateMachine.startVoiceRecognition();
         mTestLooper.dispatchAll();
 
         verify(mNativeInterface).startVoiceRecognition(any(BluetoothDevice.class));
-    }
 
-    /** Test voice recognition state change broadcast. */
-    @Test
-    public void testVoiceRecognitionStateChange() {
-        initToConnectedState();
-
-        // Simulate a voice recognition start
-        mHeadsetClientStateMachine.startVoiceRecognition();
-        mTestLooper.dispatchAll();
-
-        // Signal that the complete list of actions was received.
+        // Signal that the action was acknowledged
         sendResultOk();
 
         verifySendBroadcast(
                 hasAction(ACTION_AG_EVENT),
                 hasExtra(EXTRA_VOICE_RECOGNITION, HeadsetClientHalConstants.VR_STATE_STARTED));
+    }
 
-        // Simulate a voice recognition stop
+    @Test
+    public void stopVoiceRecognition_whileInConnected_bvraStopRequested() {
+        initToConnectedState();
+
+        // Put voice recognition into started state
+        mHeadsetClientStateMachine.startVoiceRecognition();
+        mTestLooper.dispatchAll();
+        sendResultOk();
+
+        // Clear mock interactions from setup/start
+        clearInvocations(mNativeInterface);
+
         mHeadsetClientStateMachine.stopVoiceRecognition();
         mTestLooper.dispatchAll();
 
-        // Signal that the complete list of actions was received.
+        verify(mNativeInterface).stopVoiceRecognition(any(BluetoothDevice.class));
+
+        // Signal that the action was acknowledged
         sendResultOk();
 
         verifySendBroadcast(
@@ -2275,7 +2268,7 @@ public class HeadsetClientStateMachineTest {
 
     /** Test: supported vendor specific command: set operation */
     @Test
-    public void testSupportedVendorAtCommandSet() {
+    public void sendVendorAtCommand_supportedVendorAtCommandSet_atCommandSetIsSent() {
         initToConnectedState();
 
         // Note the usage of "=" indicating a set operation
@@ -2287,7 +2280,7 @@ public class HeadsetClientStateMachineTest {
 
     /** Test: supported vendor specific command: read operation */
     @Test
-    public void testSupportedVendorAtCommandRead() {
+    public void sendVendorAtCommand_supportedVendorAtCommandRead_atCommandSetIsSent() {
         initToConnectedState();
 
         // Note the usage of "?" indicating a read operation
@@ -2299,7 +2292,7 @@ public class HeadsetClientStateMachineTest {
 
     /** Test: unsupported vendor specific command shall be filtered: bad command code */
     @Test
-    public void testUnsupportedVendorAtCommandBadCode() {
+    public void sendVendorAtCommand_unsupportedVendorAtCommandBadCode_atCommandIgnored() {
         initToConnectedState();
 
         sendVendorSpecificCommand(BluetoothAssignedNumbers.APPLE, "+XAAPL=ABCD-1234-0100,100");
@@ -2309,7 +2302,7 @@ public class HeadsetClientStateMachineTest {
 
     /** Test: unsupported vendor specific command shall be filtered: no back to back command */
     @Test
-    public void testUnsupportedVendorAtCommandBackToBack() {
+    public void sendVendorAtCommand_unsupportedVendorAtCommandBackToBack_atCommandIgnored() {
         initToConnectedState();
 
         sendVendorSpecificCommand(
@@ -2320,7 +2313,7 @@ public class HeadsetClientStateMachineTest {
 
     /** Test: supported vendor specific response: response to read command */
     @Test
-    public void testSupportedVendorEventReadResponse() {
+    public void sendVendorAtCommand_supportedVendorEventReadResponse_responseIsNotifiedOn() {
         initToConnectedState();
 
         sendVendorSpecificResponse("+XAPL=", "iPhone,2");
@@ -2334,7 +2327,7 @@ public class HeadsetClientStateMachineTest {
 
     /** Test: supported vendor specific response: response to test command */
     @Test
-    public void testSupportedVendorEventTestResponse() {
+    public void sendVendorAtCommand_supportedVendorEventTestResponse_responseIsNotifiedOn() {
         initToConnectedState();
 
         sendVendorSpecificResponse("+APLSIRI:", "  2");
@@ -2348,7 +2341,7 @@ public class HeadsetClientStateMachineTest {
 
     /** Test unsupported vendor response: bad read response */
     @Test
-    public void testUnsupportedVendorEventBadReadResponse() {
+    public void sendVendorAtCommand_unsupportedVendorEventBadReadResponse_responseIgnored() {
         initToConnectedState();
 
         sendVendorSpecificResponse("+XAAPL=", "iPhone,2");
@@ -2366,7 +2359,7 @@ public class HeadsetClientStateMachineTest {
 
     /** Test unsupported vendor response: bad test response */
     @Test
-    public void testUnsupportedVendorEventBadTestResponse() {
+    public void sendVendorAtCommand_unsupportedVendorEventBadTestResponse_responseIgnored() {
         initToConnectedState();
 
         sendVendorSpecificResponse("+AAPLSIRI:", "2");
@@ -2389,7 +2382,7 @@ public class HeadsetClientStateMachineTest {
     // Case 1: if remote is not supported
     // Expect: Should not send +ANDROID to remote
     @Test
-    public void testLegacySetAudioRouteAllowed_toTrue_remoteDoesntSupport_noCommandSent() {
+    public void legacySetAudioRouteAllowed_toTrue_remoteDoesntSupport_noCommandSent() {
         initToConnectedState(false);
 
         mHeadsetClientStateMachine.setLegacyAudioRouteAllowed(true);
@@ -2404,7 +2397,7 @@ public class HeadsetClientStateMachineTest {
     //         ignore any set defaults. The existing BluetoothSinkAudioPolicy values should be used
     //         once call establishment has been set to the given value
     @Test
-    public void testLegacySetAudioRouteAllowed_toTrue_remoteSupport_forceDisabled_commandSent() {
+    public void legacySetAudioRouteAllowed_toTrue_remoteSupport_forceDisabled_commandSent() {
         setForceSetAudioPolicyProperty(false);
         setupClassUnderTest();
         initToConnectedState(true);
@@ -2419,7 +2412,7 @@ public class HeadsetClientStateMachineTest {
     // Case 3: if remote is supported and mForceSetAudioPolicyProperty is true
     // Expect: Should send +ANDROID=SINKAUDIOPOLICY,1,0,0 to remote
     @Test
-    public void testLegacySetAudioRouteAllowed_remoteSupport_forceEnabled_commandSent() {
+    public void legacySetAudioRouteAllowed_remoteSupport_forceEnabled_commandSent() {
         setForceSetAudioPolicyProperty(true);
         setupClassUnderTest();
         initToConnectedState(true);
@@ -2433,8 +2426,8 @@ public class HeadsetClientStateMachineTest {
 
     // Case 4: Ensure that we can update from default -> true -> false
     @Test
-    public void testLegacySetAudioRouteAllowed_changeValueTwice_remoteSupport_commandsSent() {
-        testLegacySetAudioRouteAllowed_toTrue_remoteSupport_forceDisabled_commandSent();
+    public void legacySetAudioRouteAllowed_changeValueTwice_remoteSupport_commandsSent() {
+        legacySetAudioRouteAllowed_toTrue_remoteSupport_forceDisabled_commandSent();
 
         mHeadsetClientStateMachine.setLegacyAudioRouteAllowed(false);
         mTestLooper.dispatchAll();
@@ -2450,8 +2443,7 @@ public class HeadsetClientStateMachineTest {
     //           connecting time if its true, otherwise use the default, and update in-band to
     //           whatever the default value is
     @Test
-    public void
-            testLegacySetAudioRouteAllowed_toTrue_policyPreSet_forceEnabled_compatRulesApplied() {
+    public void legacySetAudioRouteAllowed_toTrue_policyPreSet_forceEnabled_compatRulesApplied() {
         setForceSetAudioPolicyProperty(true);
         setupClassUnderTest();
         initToConnectedState(true);
@@ -2493,8 +2485,7 @@ public class HeadsetClientStateMachineTest {
     //           connecting time if its true, otherwise use the default, and update in-band to
     //           whatever the default value is
     @Test
-    public void
-            testLegacySetAudioRouteAllowed_toFalse_policyPreSet_forceEnabled_compatRulesApplied() {
+    public void legacySetAudioRouteAllowed_toFalse_policyPreSet_forceEnabled_compatRulesApplied() {
         setForceSetAudioPolicyProperty(true);
         setupClassUnderTest();
         initToConnectedState(true);
@@ -2534,8 +2525,7 @@ public class HeadsetClientStateMachineTest {
     //         enabled true.
     // Expected: The legacy method only updates the call establish policy, others are unchanged
     @Test
-    public void
-            testLegacySetAudioRouteAllowed_toTrue_policyPreSet_forceDisabled_compatRulesApplied() {
+    public void legacySetAudioRouteAllowed_toTrue_policyPreSet_forceDisabled_compatRulesApplied() {
         setForceSetAudioPolicyProperty(false);
         setupClassUnderTest();
         initToConnectedState(true);
@@ -2575,8 +2565,7 @@ public class HeadsetClientStateMachineTest {
     //         enabled false.
     // Expected: The legacy method only updates the call establish policy, others are unchanged
     @Test
-    public void
-            testLegacySetAudioRouteAllowed_toFalse_policyPreSet_forceDisabled_compatRulesApplied() {
+    public void legacySetAudioRouteAllowed_toFalse_policyPreSet_forceDisabled_compatRulesApplied() {
         setForceSetAudioPolicyProperty(false);
         setupClassUnderTest();
         initToConnectedState(true);
@@ -2612,7 +2601,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testDefaultAudioPolicy_forceEnabled_policySentToRemote() {
+    public void defaultAudioPolicy_forceEnabled_policySentToRemote() {
         setForceSetAudioPolicyProperty(true);
         setupClassUnderTest();
         initToConnectedState(true);
@@ -2623,7 +2612,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testDefaultAudioPolicy_forceNotEnabled_policyNotSentToRemote() {
+    public void defaultAudioPolicy_forceNotEnabled_policyNotSentToRemote() {
         setForceSetAudioPolicyProperty(false);
         setupClassUnderTest();
         initToConnectedState(true);
@@ -2634,7 +2623,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testGetAudioPolicy_defaultValue() {
+    public void getAudioPolicy_defaultValue() {
         BluetoothSinkAudioPolicy expected =
                 new BluetoothSinkAudioPolicy.Builder()
                         .setCallEstablishPolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
@@ -2647,7 +2636,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testSetAudioPolicy_remoteSupportsIt_policySent() {
+    public void setAudioPolicy_remoteSupportsIt_policySent() {
         initToConnectedState(true);
 
         BluetoothSinkAudioPolicy policy =
@@ -2666,7 +2655,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testSetAudioPolicy_remoteDoesntSupportIt_policyNotSent() {
+    public void setAudioPolicy_remoteDoesntSupportIt_policyNotSent() {
         initToConnectedState(false);
 
         BluetoothSinkAudioPolicy policy =
@@ -2686,7 +2675,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testSetAudioPolicy_remoteSupportsItButSendFails_failsGracefully() {
+    public void setAudioPolicy_remoteSupportsItButSendFails_failsGracefully() {
         initToConnectedState(true);
 
         BluetoothSinkAudioPolicy policy =
@@ -2707,7 +2696,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testSetAudioPolicy_deviceNotFullyConnectedYet_policySetCommandNotSent() {
+    public void setAudioPolicy_deviceNotFullyConnectedYet_policySetCommandNotSent() {
         BluetoothSinkAudioPolicy policy =
                 new BluetoothSinkAudioPolicy.Builder()
                         .setCallEstablishPolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
@@ -2729,7 +2718,7 @@ public class HeadsetClientStateMachineTest {
     // ---------------------------------------------------------------------------------------------
 
     @Test
-    public void testDisconnectingState_ReceiveUnexpectedMsg_NotHandled() {
+    public void receiveUnexpectedMsg_whileInDisconnecting_NotHandled() {
         initToDisconnectingState();
 
         // Not processed in Disconnecting state
@@ -2740,7 +2729,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testDisconnectingState_ReceiveUnexpectedStackEvent_NotHandled() {
+    public void receiveUnexpectedStackEvent_whileInDisconnecting_NotHandled() {
         initToDisconnectingState();
 
         // Not processed in Disconnecting state
@@ -2754,7 +2743,7 @@ public class HeadsetClientStateMachineTest {
     // ---------------------------------------------------------------------------------------------
 
     @Test
-    public void testGetConnectionStateFromAudioState() {
+    public void getConnectionStateFromAudioState() {
         int state =
                 HeadsetClientStateMachine.getConnectionStateFromAudioState(STATE_AUDIO_CONNECTED);
         assertThat(state).isEqualTo(BluetoothAdapter.STATE_CONNECTED);
@@ -2772,7 +2761,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testDumpDoesNotCrash() {
+    public void dump_doesNotCrash() {
         mHeadsetClientStateMachine.dump(new StringBuilder());
     }
 
@@ -2911,6 +2900,8 @@ public class HeadsetClientStateMachineTest {
         sendResultOk(); // SET_SPEAKER_VOLUME
         sendResultOk(); // SET_MIC_VOLUME
         sendResultOk(); // GET_SUBSCRIBER_INFO
+
+        verify(mHeadsetClientService).updateBatteryLevel();
     }
 
     private void setUpAndroidAt(boolean androidAtSupported) {
@@ -2972,6 +2963,7 @@ public class HeadsetClientStateMachineTest {
         mTestLooper.dispatchAll();
 
         verifyStateChange(STATE_CONNECTED, STATE_DISCONNECTING);
+        verify(mNativeInterface).disconnect(any(BluetoothDevice.class));
     }
 
     private static void setCallsListPollDuringCallProperty(Boolean value) {
