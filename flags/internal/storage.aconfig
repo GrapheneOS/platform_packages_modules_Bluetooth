@@ -1,0 +1,12 @@
+package: "com.android.bluetooth.beta.flags"
+container: "com.android.bt"
+
+flag {
+    name: "storage_batch_datastore_write"
+    namespace: "com_android_bt"
+    description: "Prevent too many write on disk when updating the storage very fast"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+    bug: "538323822"
+}

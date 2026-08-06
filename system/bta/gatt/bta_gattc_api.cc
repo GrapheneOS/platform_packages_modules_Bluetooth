@@ -70,10 +70,17 @@ void BTA_GATTC_AppDeregister(AppId app_id) {
 }
 
 void BTA_GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
-  tBTA_GATTC_DATA data{.event = BTA_GATTC_API_CFG_MTU_EVT,
-                       .data = tBTA_GATTC_API_CFG_MTU{.mtu = mtu}};
+  do_in_main_thread(base::BindOnce(
+          [](tCONN_ID conn_id, uint16_t mtu) {
+            tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_connected_clcb(conn_id);
+            if (p_clcb == nullptr) {
+              log::warn("device or client not connected - ignoring");
+              return;
+            }
 
-  bta_gatt_handle_msg(conn_id, std::move(data));
+            bta_gattc_cfg_mtu(p_clcb, mtu);
+          },
+          conn_id, mtu));
 }
 
 void BTA_GATTC_ServiceSearchRequest(tCONN_ID conn_id) {

@@ -1303,7 +1303,7 @@ static void btm_process_inq_results_rssi(EventView event) {
       i_rssi = rssi;
 
       /* If this new RSSI is higher than the last one */
-      if ((rssi != 0) && p_i &&
+      if ((rssi != BTM_INQ_RES_IGNORE_RSSI) && p_i &&
           (i_rssi > p_i->inq_info.results.rssi ||
            p_i->inq_info.results.rssi == 0
            /* BR/EDR inquiry information update */
@@ -1447,7 +1447,7 @@ static void btm_process_inq_results_extended(EventView event) {
       i_rssi = rssi;
 
       /* If this new RSSI is higher than the last one */
-      if ((rssi != 0) && p_i &&
+      if ((rssi != BTM_INQ_RES_IGNORE_RSSI) && p_i &&
           (i_rssi > p_i->inq_info.results.rssi ||
            p_i->inq_info.results.rssi == 0
            /* BR/EDR inquiry information update */

@@ -49,14 +49,9 @@ void bta_gattc_sm_execute(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   log::verbose("State {}, Event {:#x}[{}], Addr {}", bta_clcb_state_text(state), event,
                bta_gattc_evt_code_text(event), p_clcb->bda);
 
-  if (event == BTA_GATTC_API_CFG_MTU_EVT) {
-    bta_gattc_cfg_mtu(p_clcb, std::move(data));
-    return;
-  }
-
   /* if service discovery is in progress, queue commands, don't send them */
   if (state == BTA_GATTC_DISCOVER_ST) {
-    bta_gattc_q_cmd(p_clcb, std::move(data));
+    bta_gattc_enqueue(p_clcb, std::move(data));
     return;
   }
 
@@ -74,6 +69,14 @@ void bta_gattc_sm_execute(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
       bta_gattc_search(p_clcb, std::move(data));
       break;
   }
+}
+
+tBTA_GATTC_CLCB* bta_gattc_find_connected_clcb(tCONN_ID conn_id) {
+  tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_conn_id(conn_id);
+  if (p_clcb == nullptr || p_clcb->bta_conn_id == 0) {
+    return nullptr;
+  }
+  return p_clcb;
 }
 
 static void bta_gatt_event(tCONN_ID conn_id, tBTA_GATTC_DATA data) {

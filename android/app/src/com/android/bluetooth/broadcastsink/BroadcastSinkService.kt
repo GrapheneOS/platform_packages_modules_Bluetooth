@@ -78,13 +78,15 @@ import java.util.HashSet
  * same Broadcast_ID at the same time is incredibly small.
  */
 class BroadcastSinkService(
-    private val btAdapterService: AdapterService,
+    adapterService: AdapterService,
     private val scanController: ScanController,
     looper: Looper? = null,
     initNativeInterface: LeAudioBroadcastSinkNativeInterface? = null,
-) : ProfileService(BluetoothProfile.LE_AUDIO_BROADCAST_SINK, btAdapterService) {
-    internal lateinit var callbacks: Callbacks
+) : ProfileService(BluetoothProfile.LE_AUDIO_BROADCAST_SINK, adapterService) {
+
+    internal val callbacks: Callbacks
     private val audioManager: AudioManager = getSystemService(AudioManager::class.java)!!
+
     @Volatile private var activeBroadcastSinkAudioDevice: BluetoothDevice? = null
     private var audioDeviceInfo: AudioDeviceInfo? = null
     private var player: HwAudioSource? = null
@@ -99,7 +101,7 @@ class BroadcastSinkService(
             .build()
     }
 
-    private lateinit var handler: Handler
+    private var handler: Handler
     private val audioManagerAudioDeviceCallback = AudioManagerAudioDeviceCallback()
     private var serviceHandlerThread: HandlerThread? = null
     private val scanLock = Any()
@@ -165,23 +167,23 @@ class BroadcastSinkService(
         synchronized(stateLock) { sourceMetadata[broadcastId] = metadata }
     }
 
-    @VisibleForTesting lateinit var nativeInterface: LeAudioBroadcastSinkNativeInterface
-    private lateinit var nativeCallback: LeAudioBroadcastSinkNativeCallback
+    private val nativeInterface: LeAudioBroadcastSinkNativeInterface
+    private val nativeCallback: LeAudioBroadcastSinkNativeCallback
 
     // Pending stream sync request. Used when a stream sync request is received but the source is
     // not yet PA synced.
     private var pendingBigSyncRequest: BluetoothLeBroadcastSinkSettings? = null
 
     constructor(
-        btAdapterService: AdapterService,
+        adapterService: AdapterService,
         scanController: ScanController,
-    ) : this(btAdapterService, scanController, null, null)
+    ) : this(adapterService, scanController, null, null)
 
     init {
         val serviceLooper =
             looper
                 ?: run {
-                    val thread = HandlerThread(TAG + ".Looper")
+                    val thread = HandlerThread("$TAG.Looper")
                     serviceHandlerThread = thread
                     thread.start()
                     thread.looper
@@ -190,9 +192,7 @@ class BroadcastSinkService(
         handler = Handler(serviceLooper)
         nativeCallback = LeAudioBroadcastSinkNativeCallback(this)
         nativeInterface = initNativeInterface ?: LeAudioBroadcastSinkNativeInterface(nativeCallback)
-        if (initNativeInterface == null) {
-            nativeInterface.init()
-        }
+        nativeInterface.init()
         audioManager.registerAudioDeviceCallback(audioManagerAudioDeviceCallback, handler)
     }
 
@@ -866,8 +866,8 @@ class BroadcastSinkService(
                 return BluetoothStatusCodes.ERROR_BAD_PARAMETERS
             }
 
-            var activeBigId: Int? = getActiveBigSourceId()
-            var activeBigState: Int? =
+            val activeBigId: Int? = getActiveBigSourceId()
+            val activeBigState: Int? =
                 if (activeBigId == jniBigSyncingSource && activeBigId != null) {
                     SINK_BIG_STATE_SYNCING
                 } else {
@@ -1757,11 +1757,8 @@ class BroadcastSinkService(
         }
     }
 
-    private fun getBroadcastSinkBluetoothDevice(): BluetoothDevice {
-        return btAdapterService.getDeviceFromByte(
-            Util.getBytesFromAddress(BROADCAST_SINK_DEVICE_ADDRESS)
-        )
-    }
+    private fun getBroadcastSinkBluetoothDevice(): BluetoothDevice =
+        adapterService.getDeviceFromByte(Util.getBytesFromAddress(BROADCAST_SINK_DEVICE_ADDRESS))
 
     private fun updateBroadcastSinkActiveDevice(
         newDevice: BluetoothDevice?,

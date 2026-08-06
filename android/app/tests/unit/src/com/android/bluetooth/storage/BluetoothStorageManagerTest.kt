@@ -28,17 +28,24 @@ import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED
 import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN
 import android.bluetooth.BluetoothSinkAudioPolicy
+import android.bluetooth.State
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
 import android.util.Pair
+import androidx.datastore.core.DataStore
 import com.android.bluetooth.TestUtils.getTestDevice
 import com.android.bluetooth.TestUtils.mockGetRemoteDevice
+import com.android.bluetooth.beta.flags.Flags
 import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.FlagsWrapper
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Rule
@@ -46,7 +53,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mock
 import org.mockito.Mockito.anyInt
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import platform.test.runner.parameterized.Parameters
 
@@ -562,17 +572,25 @@ class BluetoothStorageManagerTest(flags: FlagsWrapper) : BaseRealStorageManagerT
             storage.setCustomMetadata(device2, key, value)
 
             emulateBluetoothRestart()
+            doReturn(State.ON).whenever(adapterService).state
 
             // Emulate the device are unbonded (without triggering the bond state callback)
             // This can happens in two scenario:
             // 1. If the database on disk already contains unbonded devices from a previous version
             // 2. If the global database of bonded devices is manually updated
             doReturn(emptySet<BluetoothDevice>()).whenever(adapterService).bondedDevices
-            assertThat(storage.getCustomMetadata(device1, key)).isEqualTo(value)
-            assertThat(storage.getCustomMetadata(device2, key)).isEqualTo(value)
 
-            // Side effect: the first database edit will remove all unbonded devices from storage
-            storage.setCustomMetadata(getTestDevice(4), key, value)
+            // Side effect: the first database edit (on a bonded device) will remove all unbonded
+            // devices from storage
+            val device4 = getTestDevice(4)
+            doReturn(setOf(device4)).whenever(adapterService).bondedDevices
+            storage.setCustomMetadata(device4, key, value)
+
+            // Allow background cleanup to run
+            runCurrent()
+
+            // Mock them as bonded again to verify they were removed from disk (forcing disk read)
+            doReturn(setOf(device1, device2, device4)).whenever(adapterService).bondedDevices
             assertThat(storage.getCustomMetadata(device1, key)).isNull()
             assertThat(storage.getCustomMetadata(device2, key)).isNull()
         }
@@ -626,7 +644,84 @@ class BluetoothStorageManagerTest(flags: FlagsWrapper) : BaseRealStorageManagerT
             assertThat(sb.toString()).doesNotContainMatch(ADDRESS_PATTERN)
         }
 
+    @Test
+    @EnableFlags(Flags.FLAG_STORAGE_BATCH_DATASTORE_WRITE)
+    fun consecutiveWrites_areBatched() =
+        runTest(testDispatcher) {
+            doReturn(setOf(device1)).whenever(adapterService).bondedDevices
+            val value1 = "value1".toByteArray()
+            val value2 = "value2".toByteArray()
+
+            val mockDelegate = mock<DataStore<UserStorage>>()
+            doReturn(flowOf(UserStorage.getDefaultInstance())).whenever(mockDelegate).data
+
+            var updateCalls = 0
+            var lastWrittenData: UserStorage? = null
+            doAnswer { invocation ->
+                    updateCalls++
+                    val transform = invocation.getArgument<suspend (UserStorage) -> UserStorage>(0)
+                    val base = lastWrittenData ?: UserStorage.getDefaultInstance()
+                    val result = runBlocking { transform(base) }
+                    lastWrittenData = result
+                    result
+                }
+                .whenever(mockDelegate)
+                .updateData(any())
+
+            val testStorage =
+                BluetoothStorageManager(adapterService, backgroundScope, { mockDelegate })
+            testStorage.initialize()
+
+            try {
+                // Initial state: no updates to disk yet
+                assertThat(updateCalls).isEqualTo(0)
+
+                // First write
+                assertThat(testStorage.setCustomMetadata(device1, key, value1)).isTrue()
+                assertThat(testScheduler.currentTime).isEqualTo(0)
+
+                // Verify in-memory is updated and disk is NOT updated yet
+                assertThat(testStorage.getCustomMetadata(device1, key)).isEqualTo(value1)
+                assertThat(updateCalls).isEqualTo(0)
+
+                // Advance time by 50ms (less than 100ms delay)
+                testScheduler.advanceTimeBy(50)
+                assertThat(testScheduler.currentTime).isEqualTo(50)
+                assertThat(updateCalls).isEqualTo(0)
+
+                // Second write
+                assertThat(testStorage.setCustomMetadata(device1, key, value2)).isTrue()
+                assertThat(testScheduler.currentTime).isEqualTo(50)
+
+                // Verify in-memory is updated to new value and disk is still NOT updated
+                assertThat(testStorage.getCustomMetadata(device1, key)).isEqualTo(value2)
+                assertThat(updateCalls).isEqualTo(0)
+
+                // Advance time by 80ms (total 130ms, but only 80ms since second write)
+                testScheduler.advanceTimeBy(80)
+                assertThat(testScheduler.currentTime).isEqualTo(130)
+                assertThat(updateCalls).isEqualTo(0)
+
+                // Advance time by another 30ms (total 110ms since second write)
+                testScheduler.advanceTimeBy(30)
+                assertThat(testScheduler.currentTime).isEqualTo(160)
+
+                // Verify disk is now updated (exactly once)
+                assertThat(updateCalls).isEqualTo(1)
+
+                // Verify the written data has the latest value
+                assertThat(lastWrittenData).isNotNull()
+                val diskDevice = lastWrittenData!!.devicesMap[device1.address]
+                assertThat(diskDevice).isNotNull()
+                assertThat(diskDevice!!.customMetadataMap[key]?.toByteArray()).isEqualTo(value2)
+            } finally {
+                testStorage.cleanup()
+            }
+        }
+
     companion object {
-        @JvmStatic @Parameters(name = "{0}") fun getParams() = FlagsWrapper.progressionOf()
+        @JvmStatic
+        @Parameters(name = "{0}")
+        fun getParams() = FlagsWrapper.progressionOf(Flags.FLAG_STORAGE_BATCH_DATASTORE_WRITE)
     }
 }

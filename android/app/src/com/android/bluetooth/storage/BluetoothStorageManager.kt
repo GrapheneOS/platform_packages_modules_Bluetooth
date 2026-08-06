@@ -27,6 +27,7 @@ import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN
 import android.bluetooth.BluetoothProfile.getProfileName
 import android.bluetooth.BluetoothSinkAudioPolicy
 import android.bluetooth.BluetoothUtils
+import android.bluetooth.State
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
@@ -37,6 +38,7 @@ import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.Serializer
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import com.android.bluetooth.BluetoothEventLogger
+import com.android.bluetooth.beta.flags.Flags as BetaFlags
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags as BluetoothFlags
 import com.android.bluetooth.storage.ActiveAudioPolicy.Type as ActiveAudioPolicy
@@ -46,18 +48,31 @@ import com.android.bluetooth.util.Column
 import com.android.bluetooth.util.indent
 import com.android.bluetooth.util.toTable
 import com.android.internal.annotations.GuardedBy
+import com.android.internal.annotations.VisibleForTesting
 import com.google.protobuf.ByteString
 import com.google.protobuf.InvalidProtocolBufferException
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 private const val TAG = "BluetoothStorageManager"
 private const val COMPACTION_THRESHOLD = 100_000
@@ -84,12 +99,49 @@ private fun List<String>.anonymize() =
 // The new storage manager for Bluetooth user data.
 // This class is responsible for storing and retrieving user data using Proto DataStore.
 class BluetoothStorageManager
-@JvmOverloads
+@VisibleForTesting
 constructor(
     private val adapterService: AdapterService,
-    dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val ioScope: CoroutineScope,
+    private val delegateDataStoreProvider: () -> DataStore<UserStorage>,
 ) {
-    private val ioScope = CoroutineScope(dispatcher + SupervisorJob())
+    @JvmOverloads
+    constructor(
+        adapterService: AdapterService,
+        dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    ) : this(adapterService, CoroutineScope(dispatcher + SupervisorJob()))
+
+    private constructor(
+        adapterService: AdapterService,
+        ioScope: CoroutineScope,
+    ) : this(
+        adapterService,
+        ioScope,
+        {
+            // The DataStore instance that handles the UserStorage proto.
+            // Data is stored in a file named "user_storage" in the app's device protected storage.
+            DataStoreFactory.createInDeviceProtectedStorage(
+                context = adapterService,
+                fileName = "user_storage",
+                serializer = UserStorageSerializer,
+                corruptionHandler =
+                    ReplaceFileCorruptionHandler {
+                        if (Build.TYPE == "userdebug" || Build.TYPE == "eng") {
+                            throw it
+                        }
+                        Log.wtf(TAG, "Data corrupted. Resetting to default value.", it)
+                        UserStorage.getDefaultInstance()
+                    },
+                migrations =
+                    listOf(
+                        MigrationFromRoomDatabase(adapterService),
+                        MigrationFromAccessPermissions(adapterService),
+                        MigrationFromAvrcpVolume(adapterService),
+                    ),
+                scope = ioScope,
+            )
+        },
+    )
 
     private val eventLog = BluetoothEventLogger(50, "$TAG.EventLog") // Dumpsys logger
 
@@ -105,58 +157,17 @@ constructor(
     // Represent current index of the connection.
     // This is only relevant to track most recently active devices.
     @Volatile private var currentConnectionCounter: Long = 0
+    private val diskCleanupDone = AtomicBoolean(false)
 
-    private fun getExistingOrNewDevice(
-        devicesMap: Map<String, Device>,
-        existingDevice: BluetoothDevice,
-    ): Device {
-        return devicesMap[existingDevice.address]
-            ?: run {
-                logEvent(existingDevice, "Creating new Metadata")
-                device { connectionCounter = ++currentConnectionCounter }
-            }
-    }
+    private val delegateDataStore by lazy { delegateDataStoreProvider() }
 
-    // The DataStore instance that handles the UserStorage proto.
-    // Data is stored in a file named "user_storage" in the app's device protected storage.
-    private val dataStore by lazy {
-        DataStoreFactory.createInDeviceProtectedStorage(
-            context = adapterService,
-            fileName = "user_storage",
-            serializer = UserStorageSerializer,
-            corruptionHandler =
-                ReplaceFileCorruptionHandler {
-                    // This handler is only trigger by a backwards incompatible Schema Changes
-                    if (Build.TYPE == "userdebug" || Build.TYPE == "eng") {
-                        // Loud crash on debug builds to facilitate error detection
-                        throw it
-                    }
-                    Log.wtf(TAG, "Data corrupted. Resetting to default value.", it)
-                    UserStorage.getDefaultInstance()
-                },
-            migrations =
-                listOf(
-                    MigrationFromRoomDatabase(adapterService),
-                    MigrationFromAccessPermissions(adapterService),
-                    MigrationFromAvrcpVolume(adapterService),
-                ),
-            scope = ioScope,
-        )
-    }
-
-    // Synchronously reads the current state from both the DataStore and the memory cache.
-    // [runBlocking] is used to bridge the suspend world of coroutines to the synchronous
-    // world of the caller.
-    // [dataStore.data.first()] is efficient because the [initialize] call
-    // eagerly triggers the initial disk read, warming DataStore's in-memory cache.
-    private val protoAndMapStorage: UserStorage
-        get() {
-            val storage = runBlocking { dataStore.data.first() }
-            return storage.copy {
-                val cacheCopy = synchronized(memoryOnlyCache) { memoryOnlyCache.toMap() }
-                devices.putAll(cacheCopy)
-            }
+    private val dataStore: DataStore<UserStorage> by lazy {
+        if (BetaFlags.storageBatchDatastoreWrite()) {
+            BatchingDataStore(delegateDataStore, ioScope)
+        } else {
+            delegateDataStore
         }
+    }
 
     // Synchronously reads the current state from the DataStore only.
     // This doesn't contain information about non-bonded devices
@@ -190,7 +201,18 @@ constructor(
     fun dump(sb: StringBuilder) {
         eventLog.dump(sb)
         sb.appendLine("\nBluetoothStorageManager.Database:")
-        sb.appendLine(protoAndMapStorage.databaseDump("\n").indent("  "))
+        val diskStorage = runBlocking { dataStore.data.first() }
+        sb.appendLine(diskStorage.databaseDump("\n").indent("  "))
+
+        val cacheCopy = synchronized(memoryOnlyCache) { memoryOnlyCache.toMap() }
+        if (cacheCopy.isNotEmpty()) {
+            sb.appendLine("  Memory Cache (Unbonded Devices):")
+            for ((address, device) in cacheCopy.toSortedMap()) {
+                sb.appendLine("    Device: ${address.anonymize()} [In memory cache only] {")
+                sb.appendLine(dumpDevice(device, "\n").indent("      "))
+                sb.appendLine("    }")
+            }
+        }
     }
 
     private fun UserStorage.databaseDump(separator: String) = buildString {
@@ -202,16 +224,10 @@ constructor(
             "active_le_audio_devices: ${activeLeAudioDevicesList.anonymize()}",
         )
 
-        val cachedAddresses = synchronized(memoryOnlyCache) { memoryOnlyCache.keys.toSet() }
         for ((address, device) in devicesMap.toSortedMap()) {
-            val locationTag =
-                when {
-                    cachedAddresses.contains(address) -> "[In memory cache only]"
-                    else -> "[Persist on Disk]"
-                }
             appendWithSeparator(
                 separator,
-                "Device: ${address.anonymize()} $locationTag {",
+                "Device: ${address.anonymize()} [Persist on Disk] {",
                 dumpDevice(device, separator).indent("  "),
                 "}",
             )
@@ -302,11 +318,21 @@ constructor(
             setPhonebookAccessPermission(device, BluetoothDevice.ACCESS_UNKNOWN)
             setSimAccessPermission(device, BluetoothDevice.ACCESS_UNKNOWN)
         } else if (toState == BOND_BONDED) {
-            // Leverage blockingUpdateProtoAndMap logic to migrate to persistent storage
-            dataStore.blockingUpdateProtoAndMap { storage ->
-                logEvent(device, "Migrated to persistent storage")
-                storage
+            // Migrate from memory cache to persistent disk storage.
+            // Fetch from cache without removing it immediately to avoid a read race condition
+            // where getDeviceProto() queries disk before the write completes and returns null.
+            val deviceProto = synchronized(memoryOnlyCache) { memoryOnlyCache[device.address] }
+            dataStore.blockingUpdateProto { storage ->
+                storage.copy {
+                    val existing = devices[device.address] ?: deviceProto ?: device {}
+                    devices[device.address] = existing.copy {
+                        connectionCounter = ++currentConnectionCounter
+                    }
+                }
             }
+            // Only remove from memory cache after the disk write is complete.
+            synchronized(memoryOnlyCache) { memoryOnlyCache.remove(device.address) }
+            logEvent(device, "Migrated to persistent storage")
         }
     }
 
@@ -321,6 +347,9 @@ constructor(
 
         runBlocking {
             removeUnbondedDevices()
+            if (BetaFlags.storageBatchDatastoreWrite()) { // remove cast when removing flag
+                (dataStore as BatchingDataStore).flush()
+            }
 
             ioScope.cancel()
             Log.v(TAG, "ioScope cancelled.")
@@ -362,7 +391,7 @@ constructor(
     }
 
     fun getPreferredAudioProfiles(device: BluetoothDevice): Bundle {
-        val proto = protoAndMapStorage.devicesMap[device.address]
+        val proto = getDeviceProto(device)
         val leAudioSettings = proto?.leAudioSettings
 
         val outputProfileProto = leAudioSettings?.preferredOutputProfile ?: MediaProfile.UNKNOWN
@@ -382,45 +411,38 @@ constructor(
         val mediaProfile = toMediaProfile(bundle.getInt(AUDIO_MODE_OUTPUT_ONLY))
         val voiceProfile = toVoiceProfile(bundle.getInt(AUDIO_MODE_DUPLEX))
 
-        dataStore.blockingUpdateProtoAndMap { storage ->
-            storage.copy {
-                groupDevices.forEach { device ->
-                    val existingDevice = getExistingOrNewDevice(devices, device)
-                    val updatedDevice = existingDevice.copy {
-                        leAudioSettings = leAudioSettings.copy {
-                            if (mediaProfile != MediaProfile.UNKNOWN) {
-                                preferredOutputProfile = mediaProfile
-                                logEvent(device, "preferred media profile is $mediaProfile")
-                            }
-                            if (voiceProfile != VoiceProfile.UNKNOWN) {
-                                preferredInputProfile = voiceProfile
-                                logEvent(device, "preferred voice profile is $voiceProfile")
-                            }
-                        }
+        updateDevices(groupDevices) { device, existingDevice ->
+            existingDevice.copy {
+                leAudioSettings = leAudioSettings.copy {
+                    if (mediaProfile != MediaProfile.UNKNOWN) {
+                        preferredOutputProfile = mediaProfile
+                        logEvent(device, "preferred media profile is $mediaProfile")
                     }
-                    devices[device.address] = updatedDevice
+                    if (voiceProfile != VoiceProfile.UNKNOWN) {
+                        preferredInputProfile = voiceProfile
+                        logEvent(device, "preferred voice profile is $voiceProfile")
+                    }
                 }
             }
         }
     }
 
     fun getActiveAudioPolicy(device: BluetoothDevice): Int {
-        val proto = protoAndMapStorage.devicesMap[device.address]
+        val proto = getDeviceProto(device)
         val policy = proto?.leAudioSettings?.activeAudioPolicy ?: ActiveAudioPolicy.UNKNOWN
         return fromActiveAudioPolicy(policy)
     }
 
     fun setActiveAudioPolicy(device: BluetoothDevice, value: Int) {
         val newPolicy = toActiveAudioPolicy(value)
-        dataStore.blockingUpdateProtoAndMap { storage ->
-            storage.copy {
-                val existingDevice = getExistingOrNewDevice(devices, device)
-                val updatedDevice = existingDevice.copy {
+        val changed =
+            updateDevice(device) { existingDevice ->
+                existingDevice.copy {
                     leAudioSettings = leAudioSettings.copy { activeAudioPolicy = newPolicy }
                 }
-                devices[device.address] = updatedDevice
-                logEvent(device, "active audio policy to $newPolicy")
             }
+        if (changed) {
+            logEvent(device, "active audio policy to $newPolicy")
         }
     }
 
@@ -433,7 +455,7 @@ constructor(
 
     fun getCustomMetadata(device: BluetoothDevice, key: Int): ByteArray? {
         validateMetadataKey(key)
-        val metadataMap = protoAndMapStorage.devicesMap[device.address]?.customMetadataMap
+        val metadataMap = getDeviceProto(device)?.customMetadataMap
         val value = metadataMap?.get(key)
         if (value == null || value == ByteString.EMPTY) {
             return null
@@ -443,41 +465,28 @@ constructor(
 
     fun setCustomMetadata(device: BluetoothDevice, key: Int, value: ByteArray): Boolean {
         validateMetadataKey(key)
+        val newByteString = if (value.isEmpty()) ByteString.EMPTY else ByteString.copyFrom(value)
 
-        var status = true
-        dataStore.blockingUpdateProtoAndMap { storage ->
-            val existingDevice = getExistingOrNewDevice(storage.devicesMap, device)
-
-            val newByteString =
-                if (value.isEmpty()) ByteString.EMPTY else ByteString.copyFrom(value)
-            val oldByteString = existingDevice.customMetadataMap[key] ?: ByteString.EMPTY
-
-            if (oldByteString == newByteString) {
-                status = false
-                return@blockingUpdateProtoAndMap storage
-            }
-
-            adapterService.onMetadataChanged(device, key, value)
-            logEvent(device, "Custom metadata changed for $key")
-
-            storage.copy {
-                val updatedDevice = existingDevice.copy {
+        val changed =
+            updateDevice(device) { existingDevice ->
+                existingDevice.copy {
                     if (value.isEmpty()) {
                         customMetadata.remove(key)
                     } else {
                         customMetadata[key] = newByteString
                     }
                 }
-                devices[device.address] = updatedDevice
             }
+        if (changed) {
+            adapterService.onMetadataChanged(device, key, value)
+            logEvent(device, "Custom metadata changed for $key")
         }
-        return status
+        return changed
     }
 
     fun getProfileConnectionPolicy(device: BluetoothDevice, profile: Int): Int {
         val accessor = getPolicyAccessor(profile)
-        val proto =
-            protoAndMapStorage.devicesMap[device.address] ?: return CONNECTION_POLICY_UNKNOWN
+        val proto = getDeviceProto(device) ?: return CONNECTION_POLICY_UNKNOWN
         return accessor.getter(proto.profileConnectionPolicies).toConnectionPolicy()
     }
 
@@ -485,28 +494,26 @@ constructor(
         val newValue = fromConnectionPolicy(policy)
         val accessor = getPolicyAccessor(profile)
 
-        dataStore.blockingUpdateProtoAndMap { storage ->
-            val existingDevice = getExistingOrNewDevice(storage.devicesMap, device)
+        updateDevice(device) { existingDevice ->
             val previousValue = accessor.getter(existingDevice.profileConnectionPolicies)
             if (previousValue == newValue) {
-                return@blockingUpdateProtoAndMap storage
-            }
-
-            logEvent(device, "Policy for ${getProfileName(profile)}: $previousValue -> $newValue")
-
-            storage.copy {
-                val updatedDevice = existingDevice.copy {
+                existingDevice
+            } else {
+                logEvent(
+                    device,
+                    "Policy for ${getProfileName(profile)}: $previousValue -> $newValue",
+                )
+                existingDevice.copy {
                     val policiesBuilder = profileConnectionPolicies.toBuilder()
                     val newPolicies = accessor.setter(policiesBuilder, newValue).build()
                     profileConnectionPolicies = newPolicies
                 }
-                devices[device.address] = updatedDevice
             }
         }
     }
 
     fun getAudioPolicyMetadata(device: BluetoothDevice) =
-        protoAndMapStorage.devicesMap[device.address]?.hfpClientSettings?.let {
+        getDeviceProto(device)?.hfpClientSettings?.let {
             BluetoothSinkAudioPolicy.Builder()
                 .setCallEstablishPolicy(toSinkAudioPolicy(it.callEstablish))
                 .setActiveDevicePolicyAfterConnection(
@@ -516,22 +523,25 @@ constructor(
                 .build()
         } ?: BluetoothSinkAudioPolicy.Builder().build()
 
-    fun setAudioPolicyMetadata(device: BluetoothDevice, policy: BluetoothSinkAudioPolicy) =
-        dataStore.blockingUpdateProtoAndMap { storage ->
-            storage.copy {
-                val existingDevice = getExistingOrNewDevice(devices, device)
-                val updatedDevice = existingDevice.copy {
+    fun setAudioPolicyMetadata(device: BluetoothDevice, policy: BluetoothSinkAudioPolicy) {
+        val changed =
+            updateDevice(device) { existingDevice ->
+                val newEstablish = fromSinkAudioPolicy(policy.callEstablishPolicy)
+                val newActive = fromSinkAudioPolicy(policy.activeDevicePolicyAfterConnection)
+                val newRingtone = fromSinkAudioPolicy(policy.inBandRingtonePolicy)
+
+                existingDevice.copy {
                     hfpClientSettings = hfpClientSettings.copy {
-                        callEstablish = fromSinkAudioPolicy(policy.callEstablishPolicy)
-                        setActiveAfterConnection =
-                            fromSinkAudioPolicy(policy.activeDevicePolicyAfterConnection)
-                        inBandRingtone = fromSinkAudioPolicy(policy.inBandRingtonePolicy)
+                        callEstablish = newEstablish
+                        setActiveAfterConnection = newActive
+                        inBandRingtone = newRingtone
                     }
                 }
-                devices[device.address] = updatedDevice
-                logEvent(device, "audio policy metadata to $policy")
             }
+        if (changed) {
+            logEvent(device, "audio policy metadata to $policy")
         }
+    }
 
     /**
      * Gets a list of Bluetooth devices for which A2DP optional codecs are explicitly disabled.
@@ -539,7 +549,8 @@ constructor(
      * @return a [List] of [BluetoothDevice] objects.
      */
     fun getA2dpDevicesWithOptionalCodecsDisabled(): List<BluetoothDevice> {
-        return protoAndMapStorage.devicesMap.entries
+        return getMergedDevicesMap()
+            .entries
             .filter { (_, deviceProto) ->
                 val settings = deviceProto.a2DpSettings
                 // Keep only if the field is present AND the boolean value is false
@@ -549,7 +560,7 @@ constructor(
     }
 
     fun getA2dpOptionalCodecsSupported(device: BluetoothDevice): Int {
-        val a2dpSettings = protoAndMapStorage.devicesMap[device.address]?.a2DpSettings
+        val a2dpSettings = getDeviceProto(device)?.a2DpSettings
         val status =
             if (a2dpSettings?.hasOptionalCodecsSupported() == true) {
                 a2dpSettings.optionalCodecsSupported
@@ -559,13 +570,12 @@ constructor(
         return toSupported(status)
     }
 
-    fun setA2dpOptionalCodecsSupported(device: BluetoothDevice, value: Int) =
-        dataStore.blockingUpdateProtoAndMap { storage ->
-            storage.copy {
-                val existingDevice = getExistingOrNewDevice(devices, device)
-                val updatedDevice = existingDevice.copy {
+    fun setA2dpOptionalCodecsSupported(device: BluetoothDevice, value: Int) {
+        val newStatus = fromSupported(value)
+        val changed =
+            updateDevice(device) { existingDevice ->
+                existingDevice.copy {
                     a2DpSettings = a2DpSettings.copy {
-                        val newStatus = fromSupported(value)
                         if (newStatus == null) {
                             clearOptionalCodecsSupported()
                         } else {
@@ -573,13 +583,14 @@ constructor(
                         }
                     }
                 }
-                devices[device.address] = updatedDevice
-                logEvent(device, "a2dp optional codec supported is $value")
             }
+        if (changed) {
+            logEvent(device, "a2dp optional codec supported is $value")
         }
+    }
 
     fun getA2dpOptionalCodecsEnabled(device: BluetoothDevice): Int {
-        val a2dpSettings = protoAndMapStorage.devicesMap[device.address]?.a2DpSettings
+        val a2dpSettings = getDeviceProto(device)?.a2DpSettings
         val status =
             if (a2dpSettings?.hasOptionalCodecsEnabled() == true) {
                 a2dpSettings.optionalCodecsEnabled
@@ -589,13 +600,12 @@ constructor(
         return toPreference(status)
     }
 
-    fun setA2dpOptionalCodecsEnabled(device: BluetoothDevice, value: Int) =
-        dataStore.blockingUpdateProtoAndMap { storage ->
-            storage.copy {
-                val existingDevice = getExistingOrNewDevice(devices, device)
-                val updatedDevice = existingDevice.copy {
+    fun setA2dpOptionalCodecsEnabled(device: BluetoothDevice, value: Int) {
+        val newStatus = fromPreference(value)
+        val changed =
+            updateDevice(device) { existingDevice ->
+                existingDevice.copy {
                     a2DpSettings = a2DpSettings.copy {
-                        val newStatus = fromPreference(value)
                         if (newStatus == null) {
                             clearOptionalCodecsEnabled()
                         } else {
@@ -603,31 +613,29 @@ constructor(
                         }
                     }
                 }
-                devices[device.address] = updatedDevice
-                logEvent(device, "a2dp optional codec enabled is $value")
             }
+        if (changed) {
+            logEvent(device, "a2dp optional codec enabled is $value")
         }
+    }
 
     fun getPhonebookAccessPermission(device: BluetoothDevice): Int {
-        val permissions = protoAndMapStorage.devicesMap[device.address]?.permissions
+        val permissions = getDeviceProto(device)?.permissions
         val status = if (permissions?.hasPhonebook() == true) permissions.phonebook else null
         return toAccess(status)
     }
 
     fun setPhonebookAccessPermission(device: BluetoothDevice, value: Int) {
         val newStatus = fromAccess(value)
-        dataStore.blockingUpdateProtoAndMap { storage ->
-            val existingDevice = getExistingOrNewDevice(storage.devicesMap, device)
+        updateDevice(device) { existingDevice ->
             val permissions = existingDevice.permissions
             val oldStatus = if (permissions.hasPhonebook()) permissions.phonebook else null
 
             if (oldStatus == newStatus) {
-                return@blockingUpdateProtoAndMap storage
-            }
-            logEvent(device, "Phonebook permission changed: $oldStatus -> $newStatus")
-
-            storage.copy {
-                val updatedDevice = existingDevice.copy {
+                existingDevice
+            } else {
+                logEvent(device, "Phonebook permission changed: $oldStatus -> $newStatus")
+                existingDevice.copy {
                     this.permissions =
                         this.permissions.copy {
                             if (newStatus == null) {
@@ -637,31 +645,27 @@ constructor(
                             }
                         }
                 }
-                devices[device.address] = updatedDevice
             }
         }
     }
 
     fun getMessageAccessPermission(device: BluetoothDevice): Int {
-        val permissions = protoAndMapStorage.devicesMap[device.address]?.permissions
+        val permissions = getDeviceProto(device)?.permissions
         val status = if (permissions?.hasMessage() == true) permissions.message else null
         return toAccess(status)
     }
 
     fun setMessageAccessPermission(device: BluetoothDevice, value: Int) {
         val newStatus = fromAccess(value)
-        dataStore.blockingUpdateProtoAndMap { storage ->
-            val existingDevice = getExistingOrNewDevice(storage.devicesMap, device)
+        updateDevice(device) { existingDevice ->
             val permissions = existingDevice.permissions
             val oldStatus = if (permissions.hasMessage()) permissions.message else null
 
             if (oldStatus == newStatus) {
-                return@blockingUpdateProtoAndMap storage
-            }
-            logEvent(device, "Message permission changed: $oldStatus -> $newStatus")
-
-            storage.copy {
-                val updatedDevice = existingDevice.copy {
+                existingDevice
+            } else {
+                logEvent(device, "Message permission changed: $oldStatus -> $newStatus")
+                existingDevice.copy {
                     this.permissions =
                         this.permissions.copy {
                             if (newStatus == null) {
@@ -671,31 +675,27 @@ constructor(
                             }
                         }
                 }
-                devices[device.address] = updatedDevice
             }
         }
     }
 
     fun getSimAccessPermission(device: BluetoothDevice): Int {
-        val permissions = protoAndMapStorage.devicesMap[device.address]?.permissions
+        val permissions = getDeviceProto(device)?.permissions
         val status = if (permissions?.hasSim() == true) permissions.sim else null
         return toAccess(status)
     }
 
     fun setSimAccessPermission(device: BluetoothDevice, value: Int) {
         val newStatus = fromAccess(value)
-        dataStore.blockingUpdateProtoAndMap { storage ->
-            val existingDevice = getExistingOrNewDevice(storage.devicesMap, device)
+        updateDevice(device) { existingDevice ->
             val permissions = existingDevice.permissions
             val oldStatus = if (permissions.hasSim()) permissions.sim else null
 
             if (oldStatus == newStatus) {
-                return@blockingUpdateProtoAndMap storage
-            }
-            logEvent(device, "SIM permission changed: $oldStatus -> $newStatus")
-
-            storage.copy {
-                val updatedDevice = existingDevice.copy {
+                existingDevice
+            } else {
+                logEvent(device, "SIM permission changed: $oldStatus -> $newStatus")
+                existingDevice.copy {
                     this.permissions =
                         this.permissions.copy {
                             if (newStatus == null) {
@@ -705,18 +705,16 @@ constructor(
                             }
                         }
                 }
-                devices[device.address] = updatedDevice
             }
         }
     }
 
     fun getKeyMissingCount(device: BluetoothDevice): Int =
-        protoAndMapStorage.devicesMap[device.address]?.keyMissingCount ?: -1
+        getDeviceProto(device)?.keyMissingCount ?: -1
 
-    fun updateKeyMissingCount(device: BluetoothDevice, isKeyMissingDetected: Boolean) =
-        dataStore.blockingUpdateProtoAndMap { storage ->
-            val existingDevice = getExistingOrNewDevice(storage.devicesMap, device)
-
+    fun updateKeyMissingCount(device: BluetoothDevice, isKeyMissingDetected: Boolean) {
+        updateDevice(device) { existingDevice ->
+            val previousCount = existingDevice.keyMissingCount
             val newCount =
                 if (isKeyMissingDetected) {
                     existingDevice.keyMissingCount + 1
@@ -724,20 +722,17 @@ constructor(
                     0
                 }
 
-            if (existingDevice.keyMissingCount == newCount) {
-                return@blockingUpdateProtoAndMap storage
-            }
-
-            logEvent(device, "Key missing count: ${existingDevice.keyMissingCount} -> $newCount")
-
-            storage.copy {
-                val updatedDevice = existingDevice.copy { keyMissingCount = newCount }
-                devices[device.address] = updatedDevice
+            if (previousCount == newCount) {
+                existingDevice
+            } else {
+                logEvent(device, "Key missing count: $previousCount -> $newCount")
+                existingDevice.copy { keyMissingCount = newCount }
             }
         }
+    }
 
     fun isMicrophonePreferredForCalls(device: BluetoothDevice): Boolean {
-        val proto = protoAndMapStorage.devicesMap[device.address]
+        val proto = getDeviceProto(device)
         return if (proto?.hasMicrophonePreferredForCalls() == true) {
             proto.microphonePreferredForCalls
         } else {
@@ -745,27 +740,22 @@ constructor(
         }
     }
 
-    fun setMicrophonePreferredForCalls(device: BluetoothDevice, enabled: Boolean) =
-        dataStore.blockingUpdateProto { storage -> // This can only be called on bonded devices
-            val existingDevice = getExistingOrNewDevice(storage.devicesMap, device)
-
+    fun setMicrophonePreferredForCalls(device: BluetoothDevice, enabled: Boolean) {
+        updateDevice(device) { existingDevice ->
             if (
                 existingDevice.hasMicrophonePreferredForCalls() &&
                     existingDevice.microphonePreferredForCalls == enabled
             ) {
-                return@blockingUpdateProto storage
-            }
-
-            logEvent(device, "Microphone preferred for calls set to $enabled")
-
-            storage.copy {
-                val updatedDevice = existingDevice.copy { microphonePreferredForCalls = enabled }
-                devices[device.address] = updatedDevice
+                existingDevice
+            } else {
+                logEvent(device, "Microphone preferred for calls set to $enabled")
+                existingDevice.copy { microphonePreferredForCalls = enabled }
             }
         }
+    }
 
     fun getAvrcpVolume(device: BluetoothDevice, defaultValue: Int): Int {
-        val avrcpSettings = protoAndMapStorage.devicesMap[device.address]?.avrcpSettings
+        val avrcpSettings = getDeviceProto(device)?.avrcpSettings
         return if (avrcpSettings?.hasVolume() == true) {
             avrcpSettings.volume
         } else {
@@ -773,39 +763,26 @@ constructor(
         }
     }
 
-    fun setAvrcpVolume(device: BluetoothDevice, newVolume: Int) =
-        dataStore.blockingUpdateProto { storage ->
-            val existingDevice = getExistingOrNewDevice(storage.devicesMap, device)
+    fun setAvrcpVolume(device: BluetoothDevice, newVolume: Int) {
+        updateDevice(device) { existingDevice ->
             val settings = existingDevice.avrcpSettings
-
             if (settings.hasVolume() && settings.volume == newVolume) {
-                return@blockingUpdateProto storage
-            }
-
-            logEvent(device, "Storing AVRCP Volume = $newVolume")
-
-            storage.copy {
-                val updatedDevice = existingDevice.copy {
-                    avrcpSettings = avrcpSettings.copy { volume = newVolume }
-                }
-                devices[device.address] = updatedDevice
+                existingDevice
+            } else {
+                logEvent(device, "Storing AVRCP Volume = $newVolume")
+                existingDevice.copy { avrcpSettings = avrcpSettings.copy { volume = newVolume } }
             }
         }
+    }
 
     fun getCarKitInfo(device: BluetoothDevice): CarKitInfo? =
-        protoAndMapStorage.devicesMap[device.address]?.takeIf { it.hasCarKitInfo() }?.carKitInfo
+        getDeviceProto(device)?.takeIf { it.hasCarKitInfo() }?.carKitInfo
 
-    fun setCarKitInfo(device: BluetoothDevice, transform: CarKitInfoKt.Dsl.() -> Unit) =
-        dataStore.blockingUpdateProtoAndMap { storage ->
-            val existingDevice = getExistingOrNewDevice(storage.devicesMap, device)
-
-            storage.copy {
-                val updatedDevice = existingDevice.copy {
-                    carKitInfo = carKitInfo.copy { transform() }
-                }
-                devices[device.address] = updatedDevice
-            }
+    fun setCarKitInfo(device: BluetoothDevice, transform: CarKitInfoKt.Dsl.() -> Unit) {
+        updateDevice(device) { existingDevice ->
+            existingDevice.copy { carKitInfo = carKitInfo.copy { transform() } }
         }
+    }
 
     fun getLeAudioCodecPreferences(
         devices: List<BluetoothDevice>
@@ -814,7 +791,7 @@ constructor(
             mutableMapOf<Int, Pair<BluetoothLeAudioCodecConfig, BluetoothLeAudioCodecConfig>>()
 
         devices.forEach { device ->
-            val settings = protoAndMapStorage.devicesMap[device.address]?.leAudioSettings
+            val settings = getDeviceProto(device)?.leAudioSettings
             settings?.codecPreferencesList?.forEach { preference ->
                 if (preference.hasInput() && preference.hasOutput()) {
                     val input = fromProtoCodecConfig(preference.input)
@@ -829,22 +806,18 @@ constructor(
     fun setLeAudioCodecPreferences(
         devices: List<BluetoothDevice>,
         codecPreferences: Map<Int, Pair<BluetoothLeAudioCodecConfig, BluetoothLeAudioCodecConfig>>,
-    ) = dataStore.blockingUpdateProtoAndMap { storage ->
-        storage.copy {
-            devices.forEach { device ->
-                val existingDevice = getExistingOrNewDevice(this.devices, device)
-                val updatedDevice = existingDevice.copy {
-                    leAudioSettings = leAudioSettings.copy {
-                        this.codecPreferences.clear()
-                        codecPreferences.values.forEach { pair ->
-                            this.codecPreferences += leAudioCodecPreference {
-                                input = toProtoCodecConfig(pair.first)
-                                output = toProtoCodecConfig(pair.second)
-                            }
+    ) {
+        updateDevices(devices) { _, existingDevice ->
+            existingDevice.copy {
+                leAudioSettings = leAudioSettings.copy {
+                    this.codecPreferences.clear()
+                    codecPreferences.values.forEach { pair ->
+                        this.codecPreferences += leAudioCodecPreference {
+                            input = toProtoCodecConfig(pair.first)
+                            output = toProtoCodecConfig(pair.second)
                         }
                     }
                 }
-                this.devices[device.address] = updatedDevice
             }
         }
     }
@@ -857,7 +830,8 @@ constructor(
      *   most recently connected.
      */
     fun getMostRecentlyConnectedDevices(): List<BluetoothDevice> =
-        protoAndMapStorage.devicesMap.entries
+        getMergedDevicesMap()
+            .entries
             .sortedByDescending { it.value.connectionCounter }
             .mapNotNull { (address, _) -> adapterService.getDeviceFromAddress(address) }
 
@@ -871,7 +845,7 @@ constructor(
     fun getMostRecentlyConnectedDeviceInList(devicesList: List<BluetoothDevice>): BluetoothDevice? =
         devicesList
             .mapNotNull { device ->
-                protoAndMapStorage.devicesMap[device.address]?.let { deviceData ->
+                getDeviceProto(device)?.let { deviceData ->
                     Pair(device, deviceData.connectionCounter)
                 }
             }
@@ -889,7 +863,7 @@ constructor(
     ): BluetoothDevice? =
         devicesList
             .mapNotNull { device ->
-                protoAndMapStorage.devicesMap[device.address]?.let { deviceData ->
+                getDeviceProto(device)?.let { deviceData ->
                     Pair(device, deviceData.connectionCounter)
                 }
             }
@@ -928,19 +902,25 @@ constructor(
      * @param profileId The profile ID from [BluetoothProfile] that is now active, or `null` if no
      *   profile's active status needs to be updated.
      */
-    fun onDeviceConnected(device: BluetoothDevice, profileId: Int) =
-        dataStore.blockingUpdateProtoAndMap { storage ->
-            val existingDevice = getExistingOrNewDevice(storage.devicesMap, device)
-            val address = device.address
+    fun onDeviceConnected(device: BluetoothDevice, profileId: Int) {
+        val isBonded = adapterService.bondedDevices.contains(device)
 
+        if (!isBonded) {
+            return
+        }
+        val address = device.address
+        dataStore.blockingUpdateProto { storage ->
             storage.copy {
-                val updatedDevice = existingDevice.copy {
-                    if (connectionCounter != currentConnectionCounter) {
-                        connectionCounter = ++currentConnectionCounter
-                    }
+                val existingDevice =
+                    devices[address]
+                        // Fallback to memory cache if the device recently bonded and migration to
+                        // disk
+                        // is still in progress (disk write is async/queued).
+                        ?: synchronized(memoryOnlyCache) { memoryOnlyCache[address] }
+                        ?: device {}
+                devices[address] = existingDevice.copy {
+                    connectionCounter = ++currentConnectionCounter
                 }
-                devices[address] = updatedDevice
-
                 when (profileId) {
                     BluetoothProfile.A2DP -> {
                         val newActives = activeA2DpDevices.filter { it != address }
@@ -969,6 +949,7 @@ constructor(
                 }
             }
         }
+    }
 
     /**
      * Updates the storage when a device disconnects for a specific profile.
@@ -978,8 +959,13 @@ constructor(
      * @param device The remote Bluetooth device that has disconnected.
      * @param profileId The profile ID from [BluetoothProfile] that is no longer active.
      */
-    fun onDeviceDisconnected(device: BluetoothDevice, profileId: Int) =
-        dataStore.blockingUpdateProtoAndMap { storage ->
+    fun onDeviceDisconnected(device: BluetoothDevice, profileId: Int) {
+        val isBonded = adapterService.bondedDevices.contains(device)
+        if (!isBonded) {
+            return
+        }
+        val address = device.address
+        dataStore.blockingUpdateProto { storage ->
             storage.copy {
                 when (profileId) {
                     BluetoothProfile.A2DP -> {
@@ -1006,11 +992,13 @@ constructor(
                 }
             }
         }
+    }
 
     /** Removes a device from storage */
-    private fun removeDevice(device: BluetoothDevice) =
-        dataStore.blockingUpdateProtoAndMap { storage ->
-            logEvent(device, "Remove from storage")
+    private fun removeDevice(device: BluetoothDevice) {
+        logEvent(device, "Remove from storage")
+        synchronized(memoryOnlyCache) { memoryOnlyCache.remove(device.address) }
+        dataStore.blockingUpdateProto { storage ->
             storage.copy {
                 devices.remove(device.address)
                 val newA2dp = activeA2DpDevices.filter { it != device.address }
@@ -1026,6 +1014,7 @@ constructor(
                 activeLeAudioDevices.addAll(newLeAudio)
             }
         }
+    }
 
     private suspend fun recompactConnectionCounter() = dataStore.updateProto { storage ->
         Log.d(TAG, "Re-compacting the connection counter")
@@ -1081,78 +1070,112 @@ constructor(
         }
     }
 
-    // Update both the proto storage and the map memoryOnlyCache in a combined transform operation
-    private fun DataStore<UserStorage>.blockingUpdateProtoAndMap(
-        transform: suspend (UserStorage) -> UserStorage
-    ) = runBlocking { updateProtoAndMap(transform) }
+    private fun getDeviceProto(device: BluetoothDevice): Device? {
+        val address = device.address
+        return if (adapterService.bondedDevices.contains(device)) {
+            // Fallback to memory cache if the device recently bonded and migration to disk
+            // is still in progress (disk write is async/queued).
+            runBlocking { dataStore.data.first() }.devicesMap[address]
+                ?: synchronized(memoryOnlyCache) { memoryOnlyCache[address] }
+        } else {
+            synchronized(memoryOnlyCache) { memoryOnlyCache[address] }
+        }
+    }
 
-    // Same as [blockingUpdateProtoAndMap] but as suspend fun
-    private suspend fun DataStore<UserStorage>.updateProtoAndMap(
-        transform: suspend (UserStorage) -> UserStorage
-    ): UserStorage {
-        val bondedAddr = adapterService.bondedDevices.map { it.address }.toSet()
+    private fun getMergedDevicesMap(): Map<String, Device> {
+        val diskDevices = runBlocking { dataStore.data.first() }.devicesMap
+        val cacheCopy = synchronized(memoryOnlyCache) { memoryOnlyCache.toMap() }
+        return diskDevices + cacheCopy
+    }
 
-        var pendingCacheUpdates: Map<String, Device>? = null
-        var pendingRemovals: Set<String>? = null
+    private fun triggerDiskCleanupIfNeeded() {
+        // We shouldn't need to check for State.ON, but this prevents any early write to the storage
+        // before the bonded devices are loaded, which would result in critical data loss
+        if (adapterService.state == State.ON && diskCleanupDone.compareAndSet(false, true)) {
+            ioScope.launch { removeUnbondedDevices() }
+        }
+    }
 
-        // Note: DataStore is designed to retry `updateData` automatically.
-        // We don't want to mutate the cache in it, instead we use 'pendingXXX' to update cache once
-        val finalStorage = updateData { storageFromDisk ->
-            // Snapshot of the cache to avoid bumping the LRU during read & comparison
-            val cacheCopy = synchronized(memoryOnlyCache) { memoryOnlyCache.toMap() }
+    private fun updateDevice(device: BluetoothDevice, transform: (Device) -> Device): Boolean {
+        val address = device.address
+        val isBonded = adapterService.bondedDevices.contains(device)
 
-            // Merge disk storage with memory cache
-            val storage = storageFromDisk.copy { devices.putAll(cacheCopy) }
+        return if (isBonded) {
+            updateDeviceInDisk(address, transform)
+        } else {
+            updateDeviceInMemory(address, transform)
+        }
+    }
 
-            val updatedStorage = transform(storage)
+    private fun updateDevices(
+        devices: List<BluetoothDevice>,
+        transform: (BluetoothDevice, Device) -> Device,
+    ) {
+        val bondedDevices = adapterService.bondedDevices
+        val (bonded, unbonded) = devices.partition { device -> bondedDevices.contains(device) }
 
-            // Devices that were on disk previously but aren't bonded.
-            // (if disk storage is corrupted or if the config file is manually edited)
-            val removedFromDisk = storageFromDisk.devicesMap.keys - bondedAddr
-
-            // List of devices that we will keep in memoryOnlyCache.
-            // This list is only made of unbonded devices that were not on disk previously
-            val addrForCache = updatedStorage.devicesMap.keys - bondedAddr - removedFromDisk
-
-            val tempCacheUpdates = mutableMapOf<String, Device>()
-
-            val resultStorage = updatedStorage.copy {
-                // Remove devices everywhere if they were previously on disk but unbonded
-                removedFromDisk.forEach { address -> devices.remove(address) }
-
-                // Remove devices from disk if they are intended for cache
-                // Save pending update to bump LRU for changed metadata
-                addrForCache.forEach { address ->
-                    val deviceProto = updatedStorage.devicesMap[address]!!
-                    // Avoids LRU bumps by comparing with the cacheCopy
-                    if (deviceProto != cacheCopy[address]) {
-                        tempCacheUpdates[address] = deviceProto
+        if (bonded.isNotEmpty()) {
+            dataStore.blockingUpdateProto { storage ->
+                storage.copy {
+                    bonded.forEach { device ->
+                        val address = device.address
+                        val existingDevice =
+                            this.devices[address]
+                                // Fallback to memory cache if the device recently bonded and
+                                // migration to disk
+                                // is still in progress (disk write is async/queued).
+                                ?: synchronized(memoryOnlyCache) { memoryOnlyCache[address] }
+                                ?: device { connectionCounter = ++currentConnectionCounter }
+                        val updated = transform(device, existingDevice)
+                        this.devices[address] = updated
                     }
-
-                    // Remove the non-bonded devices from persistent storage
-                    devices.remove(address)
                 }
             }
-
-            pendingCacheUpdates = tempCacheUpdates
-            pendingRemovals = cacheCopy.keys - addrForCache
-
-            resultStorage
         }
 
-        if (pendingCacheUpdates != null && pendingRemovals != null) {
+        if (unbonded.isNotEmpty()) {
             synchronized(memoryOnlyCache) {
-                memoryOnlyCache.keys.removeAll(bondedAddr) // Bonded devices are kept on disk
-                memoryOnlyCache.keys.removeAll(pendingRemovals!!)
-
-                // Putting back devices that actually changed will bumps their LRU order.
-                pendingCacheUpdates!!.forEach { (address, deviceProto) ->
-                    memoryOnlyCache[address] = deviceProto
+                unbonded.forEach { device ->
+                    val address = device.address
+                    val existingDevice = memoryOnlyCache[address] ?: device {}
+                    val updated = transform(device, existingDevice)
+                    memoryOnlyCache[address] = updated
                 }
             }
         }
+    }
 
-        return finalStorage
+    private fun updateDeviceInDisk(address: String, transform: (Device) -> Device): Boolean {
+        var changed = false
+        dataStore.blockingUpdateProto { storage ->
+            val existingDevice =
+                storage.devicesMap[address]
+                    // Fallback to memory cache if the device recently bonded and migration to disk
+                    // is still in progress (disk write is async/queued).
+                    ?: synchronized(memoryOnlyCache) { memoryOnlyCache[address] }
+                    ?: device { connectionCounter = ++currentConnectionCounter }
+            val updated = transform(existingDevice)
+            if (existingDevice != updated) {
+                changed = true
+                storage.copy { devices[address] = updated }
+            } else {
+                storage
+            }
+        }
+        return changed
+    }
+
+    private fun updateDeviceInMemory(address: String, transform: (Device) -> Device): Boolean {
+        return synchronized(memoryOnlyCache) {
+            val existingDevice = memoryOnlyCache[address] ?: device {}
+            val updated = transform(existingDevice)
+            if (existingDevice != updated) {
+                memoryOnlyCache[address] = updated
+                true
+            } else {
+                false
+            }
+        }
     }
 
     // Update only the proto storage. Any data in the map memoryOnlyCache will not be affected
@@ -1163,7 +1186,10 @@ constructor(
     // Same as [blockingUpdateProto] but as suspend fun
     private suspend fun DataStore<UserStorage>.updateProto(
         transform: suspend (UserStorage) -> UserStorage
-    ) = updateData { storage -> transform(storage) }
+    ): UserStorage {
+        triggerDiskCleanupIfNeeded()
+        return updateData { storage -> transform(storage) }
+    }
 
     /** Logs a metadata change event for dumpsys. */
     private fun logEvent(device: BluetoothDevice, log: String) {
@@ -1185,6 +1211,76 @@ constructor(
 
         override suspend fun writeTo(t: UserStorage, output: OutputStream) {
             t.writeTo(output) // Method generated by the protobuf compiler.
+        }
+    }
+}
+
+class BatchingDataStore<T>(
+    private val delegate: DataStore<T>,
+    private val scope: CoroutineScope,
+    private val writeDelay: Duration = 100.milliseconds,
+) : DataStore<T> {
+    private val stateFlow = MutableStateFlow<T?>(null)
+    private var writeJob: Job? = null
+    private val lock = Mutex()
+
+    private suspend fun getOrInitState(): T {
+        stateFlow.value?.let {
+            return it
+        }
+        return lock.withLock { getOrInitStateLocked() }
+    }
+
+    @GuardedBy("lock")
+    private suspend fun getOrInitStateLocked(): T {
+        return stateFlow.value
+            ?: run {
+                val initial = delegate.data.first()
+                stateFlow.value = initial
+                initial
+            }
+    }
+
+    override val data: Flow<T> =
+        kotlinx.coroutines.flow.flow {
+            getOrInitState()
+            stateFlow.filterNotNull().collect { emit(it) }
+        }
+
+    override suspend fun updateData(transform: suspend (t: T) -> T): T = lock.withLock {
+        val current = getOrInitStateLocked()
+        val next = transform(current)
+        stateFlow.value = next
+        scheduleWrite()
+        return next
+    }
+
+    private fun scheduleWrite() {
+        writeJob?.cancel()
+        writeJob = scope.launch {
+            delay(writeDelay)
+            flushInternal()
+        }
+    }
+
+    private suspend fun flushInternal() {
+        val toWrite = stateFlow.value
+        if (toWrite == null) {
+            return
+        }
+        try {
+            delegate.updateData { toWrite }
+        } catch (e: IOException) {
+            Log.e(TAG, "Failed to flush data to disk", e)
+        }
+    }
+
+    suspend fun flush() {
+        lock.withLock {
+            if (writeJob?.isActive == true) {
+                writeJob?.cancelAndJoin()
+                flushInternal()
+            }
         }
     }
 }

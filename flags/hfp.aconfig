@@ -275,3 +275,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "hfp_cleanup_orphaned_sco_on_disconnect"
+    namespace: "bluetooth"
+    description: "Ensure orphaned SCO connections are immediately disconnected upon completion when profile shuts down during connection setup."
+    bug: "542875270"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}

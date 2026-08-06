@@ -62,7 +62,7 @@ static constexpr auto kTimeout = 5s;
 static constexpr uint8_t kMaxRetryCounterForReadRemoteCapability = 0x03;
 static constexpr uint8_t kMaxRetryCounterForCreateConfig = 0x03;
 static constexpr uint8_t kMaxRetryCounterForSetProcedureParameter = 0x0a;
-static constexpr uint8_t kMaxRetryCounterForCsEnable = 0x03;
+static constexpr uint8_t kMaxRetryCounterForCsEnable = 25;
 static constexpr uint8_t kConnInterval = 24;
 static constexpr uint16_t kMinProcedureInterval = 0x01;
 static constexpr uint16_t kCommandRetryIntervalMs = 300;
@@ -594,8 +594,11 @@ struct CsModule {
             LeCsSetProcedureParametersView::Create(DistanceMeasurementCommandView::Create(
                     test_hci_layer_->GetCommand(OpCode::LE_CS_SET_PROCEDURE_PARAMETERS)));
     EXPECT_EQ(command_view.IsValid(), true);
-    auto expected_min_procedure_interval =
-            static_cast<uint16_t>(std::round(params.interval / (kConnInterval * 1.25)));
+    uint16_t expected_min_procedure_interval = 1;
+    if (params.interval < 1000 && params.interval > 100) {
+      expected_min_procedure_interval =
+              static_cast<uint16_t>(std::round(params.interval / (kConnInterval * 1.25)));
+    }
     EXPECT_EQ(command_view.GetMinProcedureInterval(), expected_min_procedure_interval);
     test_hci_layer_->IncomingEvent(LeCsSetProcedureParametersCompleteBuilder::Create(
             /*num_hci_command_packets=*/static_cast<uint8_t>(0xEE), ErrorCode::SUCCESS,
@@ -968,7 +971,7 @@ TEST_F(DistanceMeasurementManagerTest, retry_fail_procedure_enable_command) {
           /*status=*/ErrorCode::COMMAND_DISALLOWED, /*num_hci_command_packets=*/0xff));
   cs_requester_.sync_client_handler();
 
-  for (int i = 0; i < kMaxRetryCounterForCsEnable; i++) {
+  for (int i = 0; i < kMaxRetryCounterForCsEnable - 1; i++) {
     auto future = cs_requester_.fake_timer_advance(params.interval + 10);
     future.wait_for(kTimeout);
     cs_requester_.sync_client_handler();
@@ -978,6 +981,15 @@ TEST_F(DistanceMeasurementManagerTest, retry_fail_procedure_enable_command) {
             /*status=*/ErrorCode::COMMAND_DISALLOWED, /*num_hci_command_packets=*/0xff));
     cs_requester_.sync_client_handler();
   }
+  // Final attempt that exceeds max_retry
+  auto future = cs_requester_.fake_timer_advance(params.interval + 10);
+  future.wait_for(kTimeout);
+  cs_requester_.sync_client_handler();
+  cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_PROCEDURE_ENABLE);
+  cs_requester_.test_hci_layer_->IncomingEvent(LeCsProcedureEnableStatusBuilder::Create(
+          /*status=*/ErrorCode::COMMAND_DISALLOWED, /*num_hci_command_packets=*/0xff));
+  cs_requester_.sync_client_handler();
+
   fake_timerfd_reset();
   cs_requester_.sync_client_handler();
 }
@@ -1104,6 +1116,157 @@ TEST_F(DistanceMeasurementManagerTest, retry_fail_procedure_enable_complete) {
 
     simulate_recreation_flow();
   }
+  fake_timerfd_reset();
+  cs_requester_.sync_client_handler();
+}
+
+TEST_F(DistanceMeasurementManagerTest, retry_procedure_enable_enabled_error) {
+  auto dm_session_future = cs_requester_.GetDmSessionFuture();
+  StartMeasurementParameters params;
+  cs_requester_.StartMeasurementTillSetProcedureParameters(params);
+
+  EXPECT_CALL(cs_requester_.mock_dm_callbacks_,
+              OnDistanceMeasurementStopped(params.responder_addr,
+                                           DistanceMeasurementErrorCode::REASON_INTERNAL_ERROR,
+                                           DistanceMeasurementMethod::METHOD_CS))
+          .WillOnce([this](const Address& /*address*/, DistanceMeasurementErrorCode /*error_code*/,
+                           DistanceMeasurementMethod /*method*/) {
+            ASSERT_NE(cs_requester_.dm_session_promise_, nullptr);
+            cs_requester_.dm_session_promise_->set_value();
+            cs_requester_.dm_session_promise_.reset();
+          });
+
+  CsProcedureEnableCompleteEvent complete_event;
+  complete_event.status = ErrorCode::UNSPECIFIED_ERROR;
+
+  // First attempt fails (Controller reports ENABLED with error)
+  cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_PROCEDURE_ENABLE);
+  cs_requester_.test_hci_layer_->IncomingEvent(LeCsProcedureEnableStatusBuilder::Create(
+          /*status=*/ErrorCode::SUCCESS,
+          /*num_hci_command_packets=*/0xff));
+  cs_requester_.test_hci_layer_->IncomingLeMetaEvent(CsModule::GetProcedureEnableCompleteEvent(
+          params.connection_handle, Enable::ENABLED, complete_event));
+  cs_requester_.sync_client_handler();
+
+  for (int i = 0; i < kMaxRetryCounterForCsEnable - 1; i++) {
+    auto future = cs_requester_.fake_timer_advance(params.interval + 10);
+    future.wait_for(kTimeout);
+    cs_requester_.sync_client_handler();
+
+    cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_PROCEDURE_ENABLE);
+    cs_requester_.test_hci_layer_->IncomingEvent(LeCsProcedureEnableStatusBuilder::Create(
+            /*status=*/ErrorCode::SUCCESS,
+            /*num_hci_command_packets=*/0xff));
+    cs_requester_.test_hci_layer_->IncomingLeMetaEvent(CsModule::GetProcedureEnableCompleteEvent(
+            params.connection_handle, Enable::ENABLED, complete_event));
+    cs_requester_.sync_client_handler();
+  }
+  // Final attempt that exceeds max_retry
+  auto future = cs_requester_.fake_timer_advance(params.interval + 10);
+  future.wait_for(kTimeout);
+  cs_requester_.sync_client_handler();
+  cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_PROCEDURE_ENABLE);
+  cs_requester_.test_hci_layer_->IncomingEvent(LeCsProcedureEnableStatusBuilder::Create(
+          /*status=*/ErrorCode::SUCCESS,
+          /*num_hci_command_packets=*/0xff));
+  cs_requester_.test_hci_layer_->IncomingLeMetaEvent(CsModule::GetProcedureEnableCompleteEvent(
+          params.connection_handle, Enable::ENABLED, complete_event));
+  cs_requester_.sync_client_handler();
+
+  fake_timerfd_reset();
+  cs_requester_.sync_client_handler();
+}
+
+TEST_F(DistanceMeasurementManagerTest, retry_procedure_enable_command_error_short_interval) {
+  auto dm_session_future = cs_requester_.GetDmSessionFuture();
+  StartMeasurementParameters params;
+  params.interval = 100;  // 100ms interval -> max_retry = 50 (upper bound clamp)
+  cs_requester_.StartMeasurementTillSetProcedureParameters(params);
+
+  EXPECT_CALL(cs_requester_.mock_dm_callbacks_,
+              OnDistanceMeasurementStopped(params.responder_addr,
+                                           DistanceMeasurementErrorCode::REASON_INTERNAL_ERROR,
+                                           DistanceMeasurementMethod::METHOD_CS))
+          .WillOnce([this](const Address& /*address*/, DistanceMeasurementErrorCode /*error_code*/,
+                           DistanceMeasurementMethod /*method*/) {
+            ASSERT_NE(cs_requester_.dm_session_promise_, nullptr);
+            cs_requester_.dm_session_promise_->set_value();
+            cs_requester_.dm_session_promise_.reset();
+          });
+
+  // First attempt fails
+  cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_PROCEDURE_ENABLE);
+  cs_requester_.test_hci_layer_->IncomingEvent(LeCsProcedureEnableStatusBuilder::Create(
+          /*status=*/ErrorCode::COMMAND_DISALLOWED, /*num_hci_command_packets=*/0xff));
+  cs_requester_.sync_client_handler();
+
+  constexpr int kExpectedMaxRetryShortInterval = 50;
+  for (int i = 0; i < kExpectedMaxRetryShortInterval - 1; i++) {
+    auto future = cs_requester_.fake_timer_advance(params.interval + 10);
+    future.wait_for(kTimeout);
+    cs_requester_.sync_client_handler();
+
+    cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_PROCEDURE_ENABLE);
+    cs_requester_.test_hci_layer_->IncomingEvent(LeCsProcedureEnableStatusBuilder::Create(
+            /*status=*/ErrorCode::COMMAND_DISALLOWED, /*num_hci_command_packets=*/0xff));
+    cs_requester_.sync_client_handler();
+  }
+  // Final attempt that exceeds max_retry
+  auto future = cs_requester_.fake_timer_advance(params.interval + 10);
+  future.wait_for(kTimeout);
+  cs_requester_.sync_client_handler();
+  cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_PROCEDURE_ENABLE);
+  cs_requester_.test_hci_layer_->IncomingEvent(LeCsProcedureEnableStatusBuilder::Create(
+          /*status=*/ErrorCode::COMMAND_DISALLOWED, /*num_hci_command_packets=*/0xff));
+  cs_requester_.sync_client_handler();
+
+  fake_timerfd_reset();
+  cs_requester_.sync_client_handler();
+}
+
+TEST_F(DistanceMeasurementManagerTest, retry_procedure_enable_command_error_long_interval) {
+  auto dm_session_future = cs_requester_.GetDmSessionFuture();
+  StartMeasurementParameters params;
+  params.interval = 6000;  // 6000ms interval (> 5000ms) -> max_retry = 1 (lower bound clamp)
+  cs_requester_.StartMeasurementTillSetProcedureParameters(params);
+
+  EXPECT_CALL(cs_requester_.mock_dm_callbacks_,
+              OnDistanceMeasurementStopped(params.responder_addr,
+                                           DistanceMeasurementErrorCode::REASON_INTERNAL_ERROR,
+                                           DistanceMeasurementMethod::METHOD_CS))
+          .WillOnce([this](const Address& /*address*/, DistanceMeasurementErrorCode /*error_code*/,
+                           DistanceMeasurementMethod /*method*/) {
+            ASSERT_NE(cs_requester_.dm_session_promise_, nullptr);
+            cs_requester_.dm_session_promise_->set_value();
+            cs_requester_.dm_session_promise_.reset();
+          });
+
+  // First attempt fails
+  cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_PROCEDURE_ENABLE);
+  cs_requester_.test_hci_layer_->IncomingEvent(LeCsProcedureEnableStatusBuilder::Create(
+          /*status=*/ErrorCode::COMMAND_DISALLOWED, /*num_hci_command_packets=*/0xff));
+  cs_requester_.sync_client_handler();
+
+  constexpr int kExpectedMaxRetryLongInterval = 1;
+  for (int i = 0; i < kExpectedMaxRetryLongInterval - 1; i++) {
+    auto future = cs_requester_.fake_timer_advance(params.interval + 10);
+    future.wait_for(kTimeout);
+    cs_requester_.sync_client_handler();
+
+    cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_PROCEDURE_ENABLE);
+    cs_requester_.test_hci_layer_->IncomingEvent(LeCsProcedureEnableStatusBuilder::Create(
+            /*status=*/ErrorCode::COMMAND_DISALLOWED, /*num_hci_command_packets=*/0xff));
+    cs_requester_.sync_client_handler();
+  }
+  // Final attempt that exceeds max_retry
+  auto future = cs_requester_.fake_timer_advance(params.interval + 10);
+  future.wait_for(kTimeout);
+  cs_requester_.sync_client_handler();
+  cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_PROCEDURE_ENABLE);
+  cs_requester_.test_hci_layer_->IncomingEvent(LeCsProcedureEnableStatusBuilder::Create(
+          /*status=*/ErrorCode::COMMAND_DISALLOWED, /*num_hci_command_packets=*/0xff));
+  cs_requester_.sync_client_handler();
+
   fake_timerfd_reset();
   cs_requester_.sync_client_handler();
 }

@@ -67,10 +67,9 @@ static void bta_gattc_offloaded_service_chg_cback(tCONN_ID conn_id);
 static uint16_t bta_gattc_opcode_to_int_evt[] = {
         /* Skip: GATTC_OPTYPE_NONE */
         /* Skip: GATTC_OPTYPE_DISCOVERY */
-        BTA_GATTC_API_READ_EVT,   /* GATTC_OPTYPE_READ */
-        BTA_GATTC_API_WRITE_EVT,  /* GATTC_OPTYPE_WRITE */
-        BTA_GATTC_API_EXEC_EVT,   /* GATTC_OPTYPE_EXE_WRITE */
-        BTA_GATTC_API_CFG_MTU_EVT /* GATTC_OPTYPE_CONFIG */
+        BTA_GATTC_API_READ_EVT,  /* GATTC_OPTYPE_READ */
+        BTA_GATTC_API_WRITE_EVT, /* GATTC_OPTYPE_WRITE */
+        BTA_GATTC_API_EXEC_EVT,  /* GATTC_OPTYPE_EXE_WRITE */
 };
 
 static const char* bta_gattc_op_code_name[] = {
@@ -238,39 +237,39 @@ void bta_gattc_deregister(tBTA_GATTC_RCB* p_clreg) {
 }
 
 /** Configure MTU size on the GATT connection */
-void bta_gattc_cfg_mtu(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
+void bta_gattc_cfg_mtu(tBTA_GATTC_CLCB* p_clcb, uint16_t mtu) {
   uint16_t current_mtu = 0;
   auto result =
           GATTC_TryMtuRequest(p_clcb->bda, p_clcb->transport, p_clcb->bta_conn_id, &current_mtu);
 
-  const uint16_t mtu = std::get<tBTA_GATTC_API_CFG_MTU>(data.data).mtu;
-
   switch (result) {
     case MTU_EXCHANGE_DEVICE_DISCONNECTED:
       log::info("Device {} disconnected", p_clcb->bda);
-      bta_gattc_op_cmpl(p_clcb, GATTC_OPTYPE_CONFIG, GATT_NO_RESOURCES, nullptr);
-      bta_gattc_continue(p_clcb);
+      if (p_clcb->p_rcb && p_clcb->p_rcb->cback.p_cfg_mtu_cb) {
+        p_clcb->p_rcb->cback.p_cfg_mtu_cb(p_clcb->bta_conn_id, GATT_NO_RESOURCES,
+                                          p_clcb->p_srcb->mtu);
+      }
       return;
     case MTU_EXCHANGE_NOT_ALLOWED:
       log::info("Not allowed for BR/EDR devices {}", p_clcb->bda);
-      bta_gattc_op_cmpl(p_clcb, GATTC_OPTYPE_CONFIG, GATT_ERR_UNLIKELY, nullptr);
-      bta_gattc_continue(p_clcb);
+      if (p_clcb->p_rcb && p_clcb->p_rcb->cback.p_cfg_mtu_cb) {
+        p_clcb->p_rcb->cback.p_cfg_mtu_cb(p_clcb->bta_conn_id, GATT_ERR_UNLIKELY,
+                                          p_clcb->p_srcb->mtu);
+      }
       return;
     case MTU_EXCHANGE_ALREADY_DONE:
       /* Check if MTU is not already set, if so, just report it back to the user
        * and continue with other requests.
        */
       GATTC_UpdateUserAttMtuIfNeeded(p_clcb->bda, p_clcb->transport, mtu);
-      bta_gattc_send_mtu_response(p_clcb, current_mtu);
+      if (p_clcb->p_rcb && p_clcb->p_rcb->cback.p_cfg_mtu_cb) {
+        p_clcb->p_rcb->cback.p_cfg_mtu_cb(p_clcb->bta_conn_id, GATT_SUCCESS, current_mtu);
+      }
       return;
     case MTU_EXCHANGE_IN_PROGRESS:
-      log::info("Enqueue MTU Request  - waiting for response on p_clcb {}",
-                std::format_ptr(p_clcb));
-      /* MTU request is in progress and this one will not be sent to remote
-       * device. Just push back on the queue and response will be sent up to
-       * the upper layer when MTU Exchange will be completed.
-       */
-      p_clcb->p_q_cmd_queue.push_back(std::move(data));
+      // Some other client already requested MTU exchange. When we get response, we will send it to
+      // all clients interested in this device
+      log::info("Already waiting for response: {}", p_clcb->p_rcb->app_id);
       return;
 
     case MTU_EXCHANGE_NOT_DONE_YET:
@@ -278,19 +277,11 @@ void bta_gattc_cfg_mtu(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
       break;
   }
 
-  if (bta_gattc_enqueue(p_clcb, std::move(data)) == ENQUEUED_FOR_LATER) {
-    return;
-  }
-
   tGATT_STATUS status = GATTC_ConfigureMTU(p_clcb->bta_conn_id, mtu);
-
-  /* if failed, return callback here */
   if (status != GATT_SUCCESS && status != GATT_CMD_STARTED) {
-    /* Dequeue the data, if it was enqueued */
-    p_clcb->p_q_cmd.reset();
-
-    bta_gattc_op_cmpl(p_clcb, GATTC_OPTYPE_CONFIG, status, nullptr);
-    bta_gattc_continue(p_clcb);
+    if (p_clcb->p_rcb && p_clcb->p_rcb->cback.p_cfg_mtu_cb) {
+      p_clcb->p_rcb->cback.p_cfg_mtu_cb(p_clcb->bta_conn_id, status, p_clcb->p_srcb->mtu);
+    }
   }
 }
 
@@ -446,27 +437,54 @@ static void bta_gattc_exec_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_OP_CMP
   }
 }
 
-/** configure MTU operation complete */
-static void bta_gattc_cfg_mtu_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_OP_CMPL* p_data) {
-  p_clcb->status = p_data->status;
-  if (p_clcb->p_q_cmd.has_value() &&
-      std::holds_alternative<tBTA_GATTC_API_CFG_MTU>(p_clcb->p_q_cmd->data)) {
-    p_clcb->p_q_cmd.reset();
-  }
-
-  if (p_data->cmpl && p_data->status == GATT_SUCCESS) {
-    p_clcb->p_srcb->mtu = p_data->cmpl->mtu;
-  }
-  /* configure MTU complete, callback */
-  if (p_clcb->p_rcb->cback.p_cfg_mtu_cb) {
-    p_clcb->p_rcb->cback.p_cfg_mtu_cb(p_clcb->bta_conn_id, p_data->status, p_clcb->p_srcb->mtu);
-  }
-}
-
 /** operation completed */
 void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, tGATTC_OPTYPE op, tGATT_STATUS status,
                        tGATT_CL_COMPLETE* p_data) {
   log::assert_that(p_clcb != nullptr, "tBTA_GATTC_CLCB must be set");
+
+  if (op == GATTC_OPTYPE_CONFIG) {
+    if (status != GATT_SUCCESS) {
+      // As per spec, we can configure MTU just once. If it fails, there is no good recovery, and we
+      // will probably soon get disconnected (it's a transaction timeout, or duplicated request,
+      // malformed PDU)
+      log::error("{} MTU configuration failed, status:{}", p_clcb->p_srcb->server_bda, status);
+
+      // MTU config failures, push it to only to the client which requested
+      // Most likely this is due to invalid value of MTU as input
+      // TODO: check & remove once BluetoothGatt#requestMtu(int) gets deprecated
+      if (p_clcb->p_rcb && p_clcb->p_rcb->cback.p_cfg_mtu_cb) {
+        p_clcb->p_rcb->cback.p_cfg_mtu_cb(p_clcb->bta_conn_id, status, p_clcb->p_srcb->mtu);
+      }
+      return;
+    }
+
+    if (!p_data) {
+      log::error("no MTU reported on success!!");
+      return;
+    }
+
+    uint16_t mtu = p_data->mtu;
+    p_clcb->p_srcb->mtu = mtu;
+
+    log::info("Push callbacks to clients which are not notified before");
+    for (auto& clcb : bta_gattc_cb.clcb_set) {
+      if (!clcb->in_use || clcb->p_srcb != p_clcb->p_srcb) {
+        continue;
+      }
+
+      if (mtu == clcb->reported_mtu) {
+        log::debug("reported_mtu is same as before app_id : {}, reported_mtu: {}",
+                   clcb->p_rcb->app_id, mtu);
+        continue;
+      }
+
+      if (clcb->p_rcb && clcb->p_rcb->cback.p_cfg_mtu_cb) {
+        clcb->p_rcb->cback.p_cfg_mtu_cb(clcb->bta_conn_id, status, mtu);
+      }
+      clcb->reported_mtu = mtu;
+    }
+    return;
+  }
 
   tBTA_GATTC_OP_CMPL op_cmpl{
           .op_code = op,
@@ -474,32 +492,6 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, tGATTC_OPTYPE op, tGATT_STATUS s
           .cmpl = p_data ? std::make_optional<tGATT_CL_COMPLETE>(*p_data) : std::nullopt};
 
   if (!p_clcb->p_q_cmd.has_value()) {
-    if (op == GATTC_OPTYPE_CONFIG) {
-      if (status != GATT_SUCCESS) {
-        // MTU config failures, push it to only to the client which requested
-        // Most likely this is due to invalid value of MTU as input
-        // TODO: check & remove once BluetoothGatt#requestMtu(int) gets deprecated
-        bta_gattc_cfg_mtu_cmpl(p_clcb, &op_cmpl);
-      } else {
-        log::info("Push callbacks to clients which are not notified before");
-        for (auto& clcb : bta_gattc_cb.clcb_set) {
-          if (clcb.get()->in_use == false) {
-            continue;
-          }
-          if (clcb.get()->p_srcb != p_clcb->p_srcb) {
-            continue;
-          }
-          if (op_cmpl.cmpl && op_cmpl.cmpl->mtu != clcb.get()->reported_mtu) {
-            bta_gattc_cfg_mtu_cmpl(clcb.get(), &op_cmpl);
-            clcb.get()->reported_mtu = op_cmpl.cmpl->mtu;
-          } else {
-            log::debug("reported_mtu is same as before app_id : {}, reported_mtu: {}",
-              clcb.get()->p_rcb->app_id, clcb.get()->reported_mtu);
-          }
-        }
-      }
-      return;
-    }
     log::error("No pending command gatt client command");
     return;
   }
@@ -508,13 +500,13 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, tGATTC_OPTYPE op, tGATT_STATUS s
     case GATTC_OPTYPE_READ:
     case GATTC_OPTYPE_WRITE:
     case GATTC_OPTYPE_EXE_WRITE:
-    case GATTC_OPTYPE_CONFIG:
       break;
 
     case GATTC_OPTYPE_NONE:
     case GATTC_OPTYPE_DISCOVERY:
     case GATTC_OPTYPE_NOTIFICATION:
     case GATTC_OPTYPE_INDICATION:
+    case GATTC_OPTYPE_CONFIG:
     default:
       log::error("unexpected operation, ignored");
       return;
@@ -546,21 +538,6 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, tGATTC_OPTYPE op, tGATT_STATUS s
     bta_gattc_write_cmpl(p_clcb, &op_cmpl);
   } else if (op == GATTC_OPTYPE_EXE_WRITE) {
     bta_gattc_exec_cmpl(p_clcb, &op_cmpl);
-  } else if (op == GATTC_OPTYPE_CONFIG) {
-    bta_gattc_cfg_mtu_cmpl(p_clcb, &op_cmpl);
-
-    /* If there are more clients waiting for the MTU results on the same device,
-     * lets trigger them now.
-     */
-    auto outstanding_conn_ids = GATTC_GetAndRemoveListOfConnIdsWaitingForMtuRequest(p_clcb->bda);
-    for (auto conn_id : outstanding_conn_ids) {
-      tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_conn_id(conn_id);
-      log::debug("Continue MTU request clcb {}", std::format_ptr(p_clcb));
-      if (p_clcb) {
-        log::debug("Continue MTU request for client conn_id=0x{:04x}", conn_id);
-        bta_gattc_continue(p_clcb);
-      }
-    }
   }
 
   if (status == GATT_DATABASE_OUT_OF_SYNC) {
@@ -606,12 +583,6 @@ void bta_gattc_search(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   if (p_clcb->p_rcb->cback.p_search_cmpl_cb) {
     p_clcb->p_rcb->cback.p_search_cmpl_cb(p_clcb->bta_conn_id, status);
   }
-}
-
-/** enqueue a command into control block, usually because discovery operation is
- * busy */
-void bta_gattc_q_cmd(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
-  bta_gattc_enqueue(p_clcb, std::move(data));
 }
 
 /** process service change indication */

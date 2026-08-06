@@ -697,7 +697,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
     case L2CAP_CMD_CREDIT_BASED_RECONFIG_REQ: {
       if (p + 6 > p_pkt_end) {
         l2cu_send_ble_reconfig_rsp(p_lcb, id,
-                                   tL2CAP_RECONFIG_RESULT::L2CAP_RECONFIG_UNACCAPTED_PARAM);
+                                   tL2CAP_RECONFIG_RESULT::L2CAP_RECONFIG_UNACCEPTED_PARAM);
         return;
       }
 
@@ -707,7 +707,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       /* validate the parameters */
       if (!validate_l2cap_params(mtu, mps)) {
         l2cu_send_ble_reconfig_rsp(p_lcb, id,
-                                   tL2CAP_RECONFIG_RESULT::L2CAP_RECONFIG_UNACCAPTED_PARAM);
+                                   tL2CAP_RECONFIG_RESULT::L2CAP_RECONFIG_UNACCEPTED_PARAM);
         return;
       }
 

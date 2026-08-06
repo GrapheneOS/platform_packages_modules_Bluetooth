@@ -20,6 +20,7 @@ import android.content.pm.ApplicationInfo
 import com.android.bluetooth.btservice.AdapterService
 import java.io.File
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
@@ -57,5 +58,10 @@ abstract class BaseRealStorageManagerTest {
 
         storage = spy(BluetoothStorageManager(adapterService, testDispatcher))
         mStorage = storage
+    }
+
+    @After
+    fun tearDownRealStorage() {
+        storage.cleanup()
     }
 }
