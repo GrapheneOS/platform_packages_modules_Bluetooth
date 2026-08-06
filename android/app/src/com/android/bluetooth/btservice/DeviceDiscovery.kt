@@ -43,34 +43,30 @@ class DeviceDiscovery(
     private val nativeInterface: AdapterNativeInterface,
 ) {
 
-    private val discoveringPackages: MutableMap<String, DiscoveringPackageInfo> = HashMap()
+    private val discoveringPackages = hashMapOf<String, DiscoveringPackageInfo>()
 
     // Packages that are in the process of starting discovery
     @GuardedBy("discoveringPackages")
-    private val discoveringPackagesInTransition: MutableMap<String, DiscoveringPackageInfo> =
-        HashMap()
+    private val discoveringPackagesInTransition = hashMapOf<String, DiscoveringPackageInfo>()
 
     // Used to broadcast discovered devices to new packages starting discovery.
-    @GuardedBy("discoveringPackages")
-    private val discoveredDevices: MutableSet<BluetoothDevice> = HashSet()
+    @GuardedBy("discoveringPackages") private val discoveredDevices = hashSetOf<BluetoothDevice>()
 
     private val deviceDiscoveryLogger = BluetoothEventLogger(15, "Device Discovery Events")
+
+    private val stateMachine = DiscoveryStateMachine(looper)
 
     // TODO: (b/505006218) - Remove once the flag `fix_add_discovering_pkg` is shipped.
     private var nativeDiscovering: Boolean = false
 
     @Volatile
     private var discoveryEndMs: Long = 0 // Time (ms since epoch) that discovery ended or will end.
+    val discoveryEndMillis: Long
+        get() = discoveryEndMs
 
-    private val stateMachine = DiscoveryStateMachine(looper)
+    fun start() = stateMachine.start()
 
-    fun start() {
-        stateMachine.start()
-    }
-
-    fun cleanup() {
-        stateMachine.quitNow()
-    }
+    fun cleanup() = stateMachine.quitNow()
 
     private inner class DiscoveryStateMachine(looper: Looper) :
         StateMachine("DiscoveryStateMachine", looper) {
@@ -79,6 +75,9 @@ class DeviceDiscovery(
         private val stateDiscovering = StateDiscovering()
         private val stateTransitionToStart = StateTransitionToStart()
         private val stateTransitionToCancel = StateTransitionToCancel()
+
+        val isStateDiscovering: Boolean
+            get() = currentState is StateDiscovering
 
         init {
             addState(stateIdle)
@@ -237,8 +236,6 @@ class DeviceDiscovery(
                     else -> NOT_HANDLED
                 }
         }
-
-        fun isStateDiscovering(): Boolean = currentState is StateDiscovering
     }
 
     fun startDiscovery(source: AttributionSource, pkgInfo: DiscoveringPackageInfo): Boolean {
@@ -439,11 +436,7 @@ class DeviceDiscovery(
             return nativeDiscovering
         }
 
-        return stateMachine.isStateDiscovering()
-    }
-
-    fun discoveryEndMillis(): Long {
-        return discoveryEndMs
+        return stateMachine.isStateDiscovering
     }
 
     /**

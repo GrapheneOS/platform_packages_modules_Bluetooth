@@ -49,7 +49,6 @@ import android.util.Pair;
 import androidx.annotation.VisibleForTesting;
 
 import com.android.bluetooth.Util;
-import com.android.bluetooth.btservice.DeviceProperties;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.metrics.MetricsLogger;
 
@@ -476,7 +475,7 @@ public class AdapterProperties {
 
     long discoveryEndMillis() {
         DeviceDiscovery deviceDiscovery = mService.getDeviceDiscovery();
-        return deviceDiscovery != null ? deviceDiscovery.discoveryEndMillis() : 0;
+        return deviceDiscovery != null ? deviceDiscovery.getDiscoveryEndMillis() : 0;
     }
 
     void updateOnProfileConnectionChanged(
