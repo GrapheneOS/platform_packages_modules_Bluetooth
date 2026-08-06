@@ -142,37 +142,7 @@ struct iso_impl {
 
   ~iso_impl() { log::info("{} removed.", std::format_ptr(this)); }
 
-  void check_and_resolve_cancel_transaction(uint8_t big_handle) {
-    auto it = sink_big_handle_to_cancel_transactions_.find(big_handle);
-    if (it == sink_big_handle_to_cancel_transactions_.end()) {
-      return;
-    }
-
-    auto& transaction = it->second;
-    if (!transaction.sync_established_received || !transaction.terminate_complete_received) {
-      // Wait for the other event to arrive.
-      return;
-    }
-
-    log::info(
-            "Resolving BIG sync cancel transaction for big_handle: {}, est_status={}, "
-            "term_status={}",
-            big_handle,
-            hci_status_code_text(static_cast<tHCI_STATUS>(transaction.sync_established_status)),
-            hci_status_code_text(static_cast<tHCI_STATUS>(transaction.terminate_complete_status)));
-
-    // Both events received, always report a successful termination to the upper layer.
-    big_terminate_sync_cmpl_evt evt = {
-            .status = HCI_SUCCESS,
-            .big_handle = big_handle,
-    };
-
-    auto* client_cbs = get_client_callbacks_from_big(big_handle, false);
-    if (client_cbs && client_cbs->big_callbacks) {
-      client_cbs->big_callbacks->OnBigSinkEvent(BigSinkEvent::kTerminateSyncCmpl, &evt);
-    }
-
-    // Cleanup group and streams
+  void remove_big_sink_group_locked(uint8_t big_handle) {
     auto group_it = sink_big_handle_to_group_map_.find(big_handle);
     if (group_it != sink_big_handle_to_group_map_.end()) {
       for (auto handle : group_it->second->stream_conn_handles) {
@@ -180,12 +150,64 @@ struct iso_impl {
       }
       sink_big_handle_to_group_map_.erase(group_it);
     }
+  }
 
-    // Cleanup transaction
-    sink_big_handle_to_cancel_transactions_.erase(it);
+  void check_and_resolve_cancel_transaction(uint8_t big_handle) {
+    std::optional<IsoManagerCallbacks> client_cbs = std::nullopt;
+    big_terminate_sync_cmpl_evt evt = {
+            .status = HCI_SUCCESS,
+            .big_handle = big_handle,
+    };
+    bool ready_to_resolve = false;
+    bool notify_inactive = false;
 
-    if (conn_hdl_to_iso_stream_map_.empty()) {
-      notify_iso_traffic_active(false);
+    {
+      const std::lock_guard<std::mutex> lock(iso_client_mutex_);
+      auto it = sink_big_handle_to_cancel_transactions_.find(big_handle);
+      if (it == sink_big_handle_to_cancel_transactions_.end()) {
+        return;
+      }
+
+      auto& transaction = it->second;
+      if (!transaction.sync_established_received || !transaction.terminate_complete_received) {
+        // Wait for the other event to arrive.
+        return;
+      }
+
+      ready_to_resolve = true;
+
+      log::info(
+              "Resolving BIG sync cancel transaction for big_handle: {}, est_status={}, "
+              "term_status={}",
+              big_handle,
+              hci_status_code_text(static_cast<tHCI_STATUS>(transaction.sync_established_status)),
+              hci_status_code_text(
+                      static_cast<tHCI_STATUS>(transaction.terminate_complete_status)));
+
+      auto group_it = sink_big_handle_to_group_map_.find(big_handle);
+      if (group_it != sink_big_handle_to_group_map_.end()) {
+        auto client_it = iso_clients_.find(group_it->second->client_handle);
+        if (client_it != iso_clients_.end()) {
+          client_cbs = client_it->second;
+        }
+      }
+
+      remove_big_sink_group_locked(big_handle);
+
+      if (conn_hdl_to_iso_stream_map_.empty()) {
+        notify_inactive = true;
+      }
+
+      sink_big_handle_to_cancel_transactions_.erase(it);
+    }
+
+    if (ready_to_resolve) {
+      if (client_cbs.has_value() && client_cbs->big_callbacks) {
+        client_cbs->big_callbacks->OnBigSinkEvent(BigSinkEvent::kTerminateSyncCmpl, &evt);
+      }
+      if (notify_inactive) {
+        notify_iso_traffic_active(false);
+      }
     }
   }
 
@@ -2064,6 +2086,9 @@ struct iso_impl {
 
     {
       const std::lock_guard<std::mutex> lock(iso_client_mutex_);
+      // Clean any stale cancel transaction for this big_handle before starting a new
+      // create sync attempt.
+      sink_big_handle_to_cancel_transactions_.erase(sync_params.big_handle);
       auto group = std::make_unique<iso_group>();
       group->id = sync_params.big_handle;
       group->client_handle = client_handle;
@@ -2083,10 +2108,19 @@ struct iso_impl {
     STREAM_TO_UINT8(evt.status, data);
     STREAM_TO_UINT8(evt.big_handle, data);
 
-    if (sink_big_handle_to_cancel_transactions_.count(evt.big_handle)) {
-      auto& transaction = sink_big_handle_to_cancel_transactions_.at(evt.big_handle);
-      transaction.sync_established_received = true;
-      transaction.sync_established_status = evt.status;
+    bool is_cancel_transaction = false;
+    {
+      const std::lock_guard<std::mutex> lock(iso_client_mutex_);
+      auto it = sink_big_handle_to_cancel_transactions_.find(evt.big_handle);
+      if (it != sink_big_handle_to_cancel_transactions_.end()) {
+        auto& transaction = it->second;
+        transaction.sync_established_received = true;
+        transaction.sync_established_status = evt.status;
+        is_cancel_transaction = true;
+      }
+    }
+
+    if (is_cancel_transaction) {
       check_and_resolve_cancel_transaction(evt.big_handle);
       return;
     }
@@ -2105,30 +2139,64 @@ struct iso_impl {
     log::assert_that(len == (14 + num_bis * sizeof(uint16_t)),
                      "Invalid packet length: {}. Number of bis: {}", len, num_bis);
 
-    auto group_it = sink_big_handle_to_group_map_.find(evt.big_handle);
-    log::assert_that(group_it != sink_big_handle_to_group_map_.end(),
-                     "Cannot find group for big_handle: {}", evt.big_handle);
-
-    size_t stream_sz_before_big_sync = conn_hdl_to_iso_stream_map_.size();
-
+    // Parse BIS handles outside lock
     if (evt.status == HCI_SUCCESS) {
       for (auto i = 0; i < num_bis; ++i) {
         uint16_t conn_handle;
         STREAM_TO_UINT16(conn_handle, data);
         evt.conn_handles.push_back(conn_handle);
-        group_it->second->stream_conn_handles.push_back(conn_handle);
-        log::info("received BIS conn_hdl {}", conn_handle);
-
-        auto stream_ptr = std::make_unique<iso_stream>();
-        stream_ptr->conn_handle = conn_handle;
-        stream_ptr->group_id = evt.big_handle;
-        stream_ptr->sdu_interval = evt.iso_interval * 1250; /* sdu_interval in us */
-        stream_ptr->sync_info = {.tx_seq_nb = 0, .rx_seq_nb = 0};
-        stream_ptr->used_credits = 0;
-        stream_ptr->state_flags = kStateFlagIsBroadcastSink;
-
-        conn_hdl_to_iso_stream_map_[conn_handle] = std::move(stream_ptr);
       }
+    }
+
+    bool call_terminate_leaked = false;
+    bool group_missing_fail = false;
+    size_t stream_sz_before_big_sync = 0;
+
+    {
+      const std::lock_guard<std::mutex> lock(iso_client_mutex_);
+      auto group_it = sink_big_handle_to_group_map_.find(evt.big_handle);
+      if (group_it == sink_big_handle_to_group_map_.end()) {
+        if (evt.status == HCI_SUCCESS) {
+          call_terminate_leaked = true;
+        } else {
+          group_missing_fail = true;
+        }
+      } else {
+        stream_sz_before_big_sync = conn_hdl_to_iso_stream_map_.size();
+        if (evt.status == HCI_SUCCESS) {
+          for (uint16_t conn_handle : evt.conn_handles) {
+            group_it->second->stream_conn_handles.push_back(conn_handle);
+            log::info("received BIS conn_hdl {}", conn_handle);
+
+            auto stream_ptr = std::make_unique<iso_stream>();
+            stream_ptr->conn_handle = conn_handle;
+            stream_ptr->group_id = evt.big_handle;
+            stream_ptr->sdu_interval = evt.iso_interval * 1250; /* sdu_interval in us */
+            stream_ptr->sync_info = {.tx_seq_nb = 0, .rx_seq_nb = 0};
+            stream_ptr->used_credits = 0;
+            stream_ptr->state_flags = kStateFlagIsBroadcastSink;
+
+            conn_hdl_to_iso_stream_map_[conn_handle] = std::move(stream_ptr);
+          }
+        }
+      }
+    }
+
+    if (call_terminate_leaked) {
+      log::warn(
+              "Sync established for unknown BIG handle: {}. Terminating leaked sync on "
+              "controller.",
+              evt.big_handle);
+      btsnd_hcic_ble_big_terminate_sync(
+              evt.big_handle,
+              base::BindOnce(&iso_impl::on_big_terminate_sync_cmpl, weak_factory_.GetWeakPtr()));
+      return;
+    }
+
+    if (group_missing_fail) {
+      log::warn("Cannot find group for big_handle: {} on sync est fail (status={})", evt.big_handle,
+                hci_status_code_text(static_cast<tHCI_STATUS>(evt.status)));
+      return;
     }
 
     auto* client_cbs = get_client_callbacks_from_big(evt.big_handle, false);
@@ -2139,7 +2207,8 @@ struct iso_impl {
         if (evt.status == HCI_SUCCESS) {
           big_terminate_sync(evt.big_handle);
         } else {
-          sink_big_handle_to_group_map_.erase(group_it);
+          const std::lock_guard<std::mutex> lock(iso_client_mutex_);
+          sink_big_handle_to_group_map_.erase(evt.big_handle);
         }
         return;
       }
@@ -2206,53 +2275,100 @@ struct iso_impl {
     STREAM_TO_UINT8(evt.status, stream);
     STREAM_TO_UINT8(evt.big_handle, stream);
 
-    if (sink_big_handle_to_cancel_transactions_.count(evt.big_handle)) {
-      auto& transaction = sink_big_handle_to_cancel_transactions_.at(evt.big_handle);
-      transaction.terminate_complete_received = true;
-      transaction.terminate_complete_status = evt.status;
-      check_and_resolve_cancel_transaction(evt.big_handle);
-      return;
-    }
+    std::optional<IsoManagerCallbacks> client_cbs = std::nullopt;
+    bool notify_inactive = false;
+    bool call_callback = false;
+    bool call_check_and_resolve = false;
 
-    auto group_it = sink_big_handle_to_group_map_.find(evt.big_handle);
-    log::assert_that(group_it != sink_big_handle_to_group_map_.end(), "No such big: {}",
-                     evt.big_handle);
+    {
+      const std::lock_guard<std::mutex> lock(iso_client_mutex_);
+      auto cancel_transaction_it = sink_big_handle_to_cancel_transactions_.find(evt.big_handle);
+      if (cancel_transaction_it != sink_big_handle_to_cancel_transactions_.end()) {
+        if (evt.status != HCI_SUCCESS) {
+          log::warn(
+                  "BIG sync terminate command failed with status: {}, discarding cancel "
+                  "transaction",
+                  hci_status_code_text(static_cast<tHCI_STATUS>(evt.status)));
 
-    auto* client_cbs = get_client_callbacks_from_big(evt.big_handle, false);
+          auto group_it = sink_big_handle_to_group_map_.find(evt.big_handle);
+          if (group_it != sink_big_handle_to_group_map_.end()) {
+            auto client_it = iso_clients_.find(group_it->second->client_handle);
+            if (client_it != iso_clients_.end()) {
+              client_cbs = client_it->second;
+            }
+          }
 
-    if (client_cbs != nullptr) {
-      log::assert_that(client_cbs->big_callbacks != nullptr, "Invalid BIG callbacks");
-      client_cbs->big_callbacks->OnBigSinkEvent(BigSinkEvent::kTerminateSyncCmpl, &evt);
-    } else {
-      if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
-        log::warn("Cannot find client callbacks for big {}", evt.big_handle);
+          remove_big_sink_group_locked(evt.big_handle);
+          sink_big_handle_to_cancel_transactions_.erase(cancel_transaction_it);
+          call_callback = true;
+          if (conn_hdl_to_iso_stream_map_.empty()) {
+            notify_inactive = true;
+          }
+        } else {
+          auto& transaction = cancel_transaction_it->second;
+          transaction.terminate_complete_received = true;
+          transaction.terminate_complete_status = evt.status;
+          call_check_and_resolve = true;
+        }
       } else {
-        log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for big {}",
-                         evt.big_handle);
+        auto group_it = sink_big_handle_to_group_map_.find(evt.big_handle);
+        if (group_it != sink_big_handle_to_group_map_.end()) {
+          auto client_it = iso_clients_.find(group_it->second->client_handle);
+          if (client_it != iso_clients_.end()) {
+            client_cbs = client_it->second;
+          }
+          remove_big_sink_group_locked(evt.big_handle);
+          if (conn_hdl_to_iso_stream_map_.empty()) {
+            notify_inactive = true;
+          }
+          call_callback = true;
+        } else {
+          log::assert_that(false, "No such big: {}", evt.big_handle);
+        }
       }
     }
 
-    for (auto handle : group_it->second->stream_conn_handles) {
-      conn_hdl_to_iso_stream_map_.erase(handle);
+    // Actions OUTSIDE lock:
+    if (call_check_and_resolve) {
+      check_and_resolve_cancel_transaction(evt.big_handle);
+    } else if (call_callback) {
+      if (client_cbs.has_value()) {
+        log::assert_that(client_cbs->big_callbacks != nullptr, "Invalid BIG callbacks");
+        client_cbs->big_callbacks->OnBigSinkEvent(BigSinkEvent::kTerminateSyncCmpl, &evt);
+      } else {
+        if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
+          log::warn("Cannot find client callbacks for big {}", evt.big_handle);
+        } else {
+          log::assert_that(false, "Cannot find client callbacks for big {}", evt.big_handle);
+        }
+      }
+      if (notify_inactive) {
+        notify_iso_traffic_active(false);
+      }
     }
-    sink_big_handle_to_group_map_.erase(group_it);
-
-    if (!conn_hdl_to_iso_stream_map_.empty()) {
-      return;
-    }
-
-    // Only set inactive after last stream removal.
-    notify_iso_traffic_active(false);
   }
 
   void big_terminate_sync(uint8_t big_handle) {
-    auto group_it = sink_big_handle_to_group_map_.find(big_handle);
-    if (group_it != sink_big_handle_to_group_map_.end() &&
-        group_it->second->stream_conn_handles.empty()) {
+    bool pending_create = false;
+    {
+      const std::lock_guard<std::mutex> lock(iso_client_mutex_);
+      auto group_it = sink_big_handle_to_group_map_.find(big_handle);
+      if (group_it != sink_big_handle_to_group_map_.end()) {
+        if (group_it->second->stream_conn_handles.empty()) {
+          pending_create = true;
+          sink_big_handle_to_cancel_transactions_[big_handle] = big_sync_cancel_transaction{};
+        }
+      } else {
+        /* If group is not found, it might have been already terminated due to race condition.
+        Or it was never created. Let controller to handle this and return proper error code. */
+        log::warn("BIG handle {} not found for termination.", big_handle);
+      }
+    }
+
+    if (pending_create) {
       // This is the race condition: Terminate is called while Create is pending.
       log::info("BIG sync creation is pending for handle: {}, starting cancel transaction",
                 big_handle);
-      sink_big_handle_to_cancel_transactions_[big_handle] = big_sync_cancel_transaction{};
 
       /*
        * NOTE: In all scenarios below, only the BIG Terminated Event is forwarded to the
@@ -2272,10 +2388,6 @@ struct iso_impl {
        * - Action: btm_iso must ignore the Sync Established (Cancelled) event if received, and
        * process the Termination Complete Event as the final outcome.
        */
-    } else {
-      /* If group is not found, it might have been already terminated due to race condition.
-      Or it was never created. Let controller to handle this and return proper error code. */
-      log::warn("BIG handle {} not found for termination.", big_handle);
     }
 
     btsnd_hcic_ble_big_terminate_sync(
