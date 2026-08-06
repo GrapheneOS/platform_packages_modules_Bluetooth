@@ -666,17 +666,15 @@ void btsnd_hcic_ble_term_big(uint8_t big_handle, uint8_t reason) {
 
 void btsnd_hcic_ble_big_create_sync(uint8_t big_handle, uint16_t sync_handle, uint8_t encryption,
                                     const std::array<uint8_t, 16>& bcast_code, uint8_t mse,
-                                    uint16_t sync_timeout, const std::vector<uint8_t>& bis) {
-  BT_HDR* p = (BT_HDR*)osi_malloc(HCI_CMD_BUF_SIZE);
-  uint8_t* pp = (uint8_t*)(p + 1);
-
+                                    uint16_t sync_timeout, const std::vector<uint8_t>& bis,
+                                    base::OnceCallback<void(uint8_t*, uint16_t)> cb) {
   constexpr uint8_t kBigCreateSyncCommandBaseSize = 24;  // Command size excluding bis[i] field.
-  auto param_len = kBigCreateSyncCommandBaseSize + bis.size();
-  p->len = HCIC_PREAMBLE_SIZE + param_len;
-  p->offset = 0;
-
-  UINT16_TO_STREAM(pp, HCI_LE_BIG_CREATE_SYNC);
-  UINT8_TO_STREAM(pp, param_len);
+  const int params_len = kBigCreateSyncCommandBaseSize + bis.size();
+  bluetooth::log::assert_that(params_len <= kMaxParametersSize,
+                              "assert failed: params_len={} <= kMaxParametersSize={}", params_len,
+                              kMaxParametersSize);
+  uint8_t param[kMaxParametersSize];
+  uint8_t* pp = param;
 
   UINT8_TO_STREAM(pp, big_handle);
   UINT16_TO_STREAM(pp, sync_handle);
@@ -685,9 +683,10 @@ void btsnd_hcic_ble_big_create_sync(uint8_t big_handle, uint16_t sync_handle, ui
   UINT8_TO_STREAM(pp, mse);
   UINT16_TO_STREAM(pp, sync_timeout);
   UINT8_TO_STREAM(pp, bis.size());
-  ARRAY_TO_STREAM(pp, bis.data(), bis.size());
+  ARRAY_TO_STREAM(pp, bis.data(), static_cast<int>(bis.size()));
 
-  btu_hcif_send_cmd(LOCAL_BR_EDR_CONTROLLER_ID, p);
+  btu_hcif_send_cmd_with_cb(HCI_LE_BIG_CREATE_SYNC, param, params_len,
+                            make_cmd_complete_cb(std::move(cb)));
 }
 
 void btsnd_hcic_ble_big_terminate_sync(uint8_t big_handle,

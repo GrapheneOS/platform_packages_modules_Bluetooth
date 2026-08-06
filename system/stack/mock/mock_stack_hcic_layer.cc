@@ -147,9 +147,10 @@ void btsnd_hcic_ble_reject_cis_req(uint16_t cis_conn_handle, uint8_t reason,
 
 void btsnd_hcic_ble_big_create_sync(uint8_t big_handle, uint16_t sync_handle, uint8_t encryption,
                                     const std::array<uint8_t, 16>& bcast_code, uint8_t mse,
-                                    uint16_t sync_timeout, const std::vector<uint8_t>& bis) {
+                                    uint16_t sync_timeout, const std::vector<uint8_t>& bis,
+                                    base::OnceCallback<void(uint8_t*, uint16_t)> cb) {
   hcic_interface->BigCreateSync(big_handle, sync_handle, encryption, bcast_code, mse, sync_timeout,
-                                bis);
+                                bis, std::move(cb));
 }
 
 void btsnd_hcic_ble_big_terminate_sync(uint8_t big_handle,

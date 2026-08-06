@@ -2095,9 +2095,43 @@ struct iso_impl {
       sink_big_handle_to_group_map_[sync_params.big_handle] = std::move(group);
     }
 
-    btsnd_hcic_ble_big_create_sync(sync_params.big_handle, sync_params.sync_handle,
-                                   sync_params.encryption, sync_params.broadcast_code,
-                                   sync_params.mse, sync_params.big_sync_timeout, sync_params.bis);
+    btsnd_hcic_ble_big_create_sync(
+            sync_params.big_handle, sync_params.sync_handle, sync_params.encryption,
+            sync_params.broadcast_code, sync_params.mse, sync_params.big_sync_timeout,
+            sync_params.bis,
+            base::BindOnce(&iso_impl::on_big_create_sync_cmpl, weak_factory_.GetWeakPtr(),
+                           sync_params.big_handle));
+  }
+
+  void on_big_create_sync_cmpl(uint8_t big_handle, uint8_t* stream, uint16_t len) {
+    if (len < 1) {
+      log::error("Invalid packet length for big_create_sync complete: {}", len);
+      return;
+    }
+
+    uint8_t status;
+    STREAM_TO_UINT8(status, stream);
+
+    if (status == HCI_SUCCESS) {
+      return;
+    }
+
+    log::warn("BIG create sync command failed with status: {} for handle: {}",
+              hci_status_code_text(static_cast<tHCI_STATUS>(status)), big_handle);
+
+    auto* client_cbs = get_client_callbacks_from_big(big_handle, false);
+    if (client_cbs != nullptr && client_cbs->big_callbacks != nullptr) {
+      big_sync_est_evt evt = {
+              .status = status,
+              .big_handle = big_handle,
+      };
+      client_cbs->big_callbacks->OnBigSinkEvent(BigSinkEvent::kSyncEst, &evt);
+    }
+
+    {
+      const std::lock_guard<std::mutex> lock(iso_client_mutex_);
+      sink_big_handle_to_group_map_.erase(big_handle);
+    }
   }
 
   void process_big_sync_est_pkt(uint8_t len, uint8_t* data) {
