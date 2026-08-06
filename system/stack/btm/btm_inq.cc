@@ -220,6 +220,19 @@ static bool is_inquery_by_rssi() {
   return bluetooth::os::GetSystemPropertyBool(PROPERTY_INQ_BY_RSSI, false);
 }
 
+// Returns true if rssi_a is considered stronger than rssi_b.
+// BTM_INQ_RES_IGNORE_RSSI (0x7f / 127) represents "no RSSI" and is treated
+// as weaker than any valid RSSI.
+static bool is_rssi_stronger(int8_t rssi_a, int8_t rssi_b) {
+  if (rssi_a == BTM_INQ_RES_IGNORE_RSSI) {
+    return false;
+  }
+  if (rssi_b == BTM_INQ_RES_IGNORE_RSSI) {
+    return true;
+  }
+  return rssi_a > rssi_b;
+}
+
 /*******************************************************************************
  *
  * Function         BTM_SetDiscoverability
@@ -1071,10 +1084,13 @@ tINQ_DB_ENT* btm_inq_db_find(const RawAddress& p_bda) {
  * Returns          pointer to entry
  *
  ******************************************************************************/
-tINQ_DB_ENT* btm_inq_db_new(const RawAddress& p_bda, bool is_ble) {
+tINQ_DB_ENT* btm_inq_db_new(const RawAddress& bda, bool is_ble) {
   uint16_t xx = 0, yy = 0;
   uint32_t ot = 0xFFFFFFFF;
-  int8_t i_rssi = 0;
+
+  // 126 is the maximum possible valid RSSI, acting as an initial 'infinitely strong' value
+  // since 127 means 'no RSSI' (weakest).
+  int8_t min_rssi = 126;
 
   if (is_ble) {
     yy = BTM_INQ_DB_SIZE / 2;
@@ -1089,16 +1105,17 @@ tINQ_DB_ENT* btm_inq_db_new(const RawAddress& p_bda, bool is_ble) {
   for (xx = 0; xx < BTM_INQ_DB_SIZE / 2; xx++, p_ent++) {
     if (!p_ent->in_use) {
       memset(p_ent, 0, sizeof(tINQ_DB_ENT));
-      p_ent->inq_info.results.remote_bd_addr = p_bda;
+      p_ent->inq_info.results.remote_bd_addr = bda;
+      p_ent->inq_info.results.rssi = BTM_INQ_RES_IGNORE_RSSI;
       p_ent->in_use = true;
 
       return p_ent;
     }
 
     if (is_inquery_by_rssi()) {
-      if (p_ent->inq_info.results.rssi < i_rssi) {
+      if (is_rssi_stronger(min_rssi, p_ent->inq_info.results.rssi)) {
         p_old = p_ent;
-        i_rssi = p_ent->inq_info.results.rssi;
+        min_rssi = p_ent->inq_info.results.rssi;
       }
     } else {
       if (p_ent->time_of_resp < ot) {
@@ -1111,7 +1128,8 @@ tINQ_DB_ENT* btm_inq_db_new(const RawAddress& p_bda, bool is_ble) {
   /* If here, no free entry found. Return the oldest. */
 
   memset(p_old, 0, sizeof(tINQ_DB_ENT));
-  p_old->inq_info.results.remote_bd_addr = p_bda;
+  p_old->inq_info.results.remote_bd_addr = bda;
+  p_old->inq_info.results.rssi = BTM_INQ_RES_IGNORE_RSSI;
   p_old->in_use = true;
 
   return p_old;
@@ -1256,7 +1274,6 @@ static void btm_process_inq_results_rssi(EventView event) {
   tBTM_INQ_RESULTS* p_cur = NULL;
   bool is_new = true;
   bool update = false;
-  int8_t i_rssi;
   tBTM_INQ_RESULTS_CB* p_inq_results_cb = btm_cb.btm_inq_vars.p_inq_results_cb;
   uint8_t page_scan_rep_mode = 0;
   uint8_t page_scan_per_mode = 0;
@@ -1299,18 +1316,13 @@ static void btm_process_inq_results_rssi(EventView event) {
 
     /* Check if this address has already been processed for this inquiry */
     if (btm_inq_find_bdaddr(bda)) {
-      /* By default suppose no update needed */
-      i_rssi = rssi;
-
-      /* If this new RSSI is higher than the last one */
+      /* If this new RSSI is stronger than the last one */
       if ((rssi != BTM_INQ_RES_IGNORE_RSSI) && p_i &&
-          (i_rssi > p_i->inq_info.results.rssi ||
-           p_i->inq_info.results.rssi == 0
+          (is_rssi_stronger(rssi, p_i->inq_info.results.rssi)
            /* BR/EDR inquiry information update */
            || (p_i->inq_info.results.device_type & BT_DEVICE_TYPE_BREDR) != 0)) {
         p_cur = &p_i->inq_info.results;
-        log::verbose("update RSSI new:{}, old:{}", i_rssi, p_cur->rssi);
-        p_cur->rssi = i_rssi;
+        log::verbose("update RSSI new:{}, old:{}", rssi, p_cur->rssi);
         update = true;
       } else {
         /* If no update needed continue with next response (if any) */
@@ -1404,7 +1416,6 @@ static void btm_process_inq_results_extended(EventView event) {
   tBTM_INQ_RESULTS* p_cur = NULL;
   bool is_new = true;
   bool update = false;
-  int8_t i_rssi;
   tBTM_INQ_RESULTS_CB* p_inq_results_cb = btm_cb.btm_inq_vars.p_inq_results_cb;
   uint8_t page_scan_rep_mode = 0;
   uint8_t page_scan_per_mode = 0;
@@ -1443,18 +1454,13 @@ static void btm_process_inq_results_extended(EventView event) {
 
     /* Check if this address has already been processed for this inquiry */
     if (btm_inq_find_bdaddr(bda)) {
-      /* By default suppose no update needed */
-      i_rssi = rssi;
-
-      /* If this new RSSI is higher than the last one */
+      /* If this new RSSI is stronger than the last one */
       if ((rssi != BTM_INQ_RES_IGNORE_RSSI) && p_i &&
-          (i_rssi > p_i->inq_info.results.rssi ||
-           p_i->inq_info.results.rssi == 0
+          (is_rssi_stronger(rssi, p_i->inq_info.results.rssi)
            /* BR/EDR inquiry information update */
            || (p_i->inq_info.results.device_type & BT_DEVICE_TYPE_BREDR) != 0)) {
         p_cur = &p_i->inq_info.results;
-        log::verbose("update RSSI new:{}, old:{}", i_rssi, p_cur->rssi);
-        p_cur->rssi = i_rssi;
+        log::verbose("update RSSI new:{}, old:{}", rssi, p_cur->rssi);
         update = true;
       } else {
         /* If we received a second Extended Inq Event for an already */
@@ -1585,7 +1591,7 @@ static void btm_sort_inq_result(void) {
   size = sizeof(tINQ_DB_ENT);
   for (xx = 0; xx < num_resp - 1; xx++, p_ent++) {
     for (yy = xx + 1, p_next = p_ent + 1; yy < num_resp; yy++, p_next++) {
-      if (p_ent->inq_info.results.rssi < p_next->inq_info.results.rssi) {
+      if (is_rssi_stronger(p_next->inq_info.results.rssi, p_ent->inq_info.results.rssi)) {
         memcpy(p_tmp, p_next, size);
         memcpy(p_next, p_ent, size);
         memcpy(p_ent, p_tmp, size);
