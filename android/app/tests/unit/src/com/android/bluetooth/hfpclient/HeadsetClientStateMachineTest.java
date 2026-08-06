@@ -82,7 +82,6 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import android.app.BroadcastOptions;
 import android.bluetooth.BluetoothAdapter;
@@ -221,7 +220,6 @@ public class HeadsetClientStateMachineTest {
         mTestLooper.dispatchAll();
         mHeadsetClientStateMachine.doQuit();
         mTestLooper.dispatchAll();
-        verifyNoMoreInteractions(mHeadsetService);
     }
 
     @Test
@@ -232,8 +230,6 @@ public class HeadsetClientStateMachineTest {
 
         assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
                 .isEqualTo(BluetoothStatusCodes.FEATURE_SUPPORTED);
-
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
     }
 
     @Test
@@ -244,8 +240,6 @@ public class HeadsetClientStateMachineTest {
 
         assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
                 .isEqualTo(BluetoothStatusCodes.FEATURE_SUPPORTED);
-
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
     }
 
     @Test
@@ -256,8 +250,6 @@ public class HeadsetClientStateMachineTest {
 
         assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
                 .isEqualTo(BluetoothStatusCodes.FEATURE_SUPPORTED);
-
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
     }
 
     @Test
@@ -268,8 +260,6 @@ public class HeadsetClientStateMachineTest {
 
         assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
                 .isEqualTo(BluetoothStatusCodes.FEATURE_SUPPORTED);
-
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
     }
 
     @Test
@@ -280,8 +270,6 @@ public class HeadsetClientStateMachineTest {
 
         assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
                 .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
-
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
     }
 
     @Test
@@ -292,8 +280,6 @@ public class HeadsetClientStateMachineTest {
 
         assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
                 .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
-
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
     }
 
     @Test
@@ -304,8 +290,6 @@ public class HeadsetClientStateMachineTest {
 
         assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
                 .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
-
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
     }
 
     @Test
@@ -431,9 +415,6 @@ public class HeadsetClientStateMachineTest {
                                 }),
                         anyString(),
                         any(Bundle.class));
-
-        // To satisfy the @After verification
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
     }
 
     /** Test: supported vendor specific command: set operation */
@@ -1383,8 +1364,6 @@ public class HeadsetClientStateMachineTest {
 
         // Verify that one connection state broadcast is executed
         verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
-
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
     }
 
     /**
@@ -1412,7 +1391,6 @@ public class HeadsetClientStateMachineTest {
         verifySendBroadcastMultiplePermissions(
                 hasExtra(EXTRA_PREVIOUS_STATE, STATE_CONNECTING),
                 hasExtra(EXTRA_STATE, STATE_DISCONNECTED));
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
         verify(mNativeInterface, times(2)).connect(mDevice);
         verifyStateChange(STATE_DISCONNECTED, STATE_CONNECTING);
     }
@@ -1423,8 +1401,6 @@ public class HeadsetClientStateMachineTest {
         sendConnectionStateChanged(HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED);
 
         verifyStateChange(STATE_CONNECTING, STATE_DISCONNECTED);
-
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
     }
 
     @Test
@@ -1459,7 +1435,6 @@ public class HeadsetClientStateMachineTest {
         setUpAndroidAt(false);
 
         verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
         verify(mNativeInterface).queryCurrentCalls(any(BluetoothDevice.class));
     }
 
@@ -1477,8 +1452,6 @@ public class HeadsetClientStateMachineTest {
         sendStackEvent(StackEvent.EVENT_TYPE_UNKNOWN_EVENT, "+ANDROID: (SINKAUDIOPOLICY)");
 
         verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
-
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
     }
 
     @Test
@@ -1490,15 +1463,13 @@ public class HeadsetClientStateMachineTest {
 
         verify(mNativeInterface).disconnect(mDevice);
         verifyStateChange(STATE_CONNECTING, STATE_DISCONNECTED);
-
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
     }
 
     @Test
     public void testConnecting_receivedInBandRingToneEvent_deferredAndProcessedInConnected() {
         initToConnectingState();
 
-        setInBandRingtoneSupported(false);
+        setInBandRingtoneSupported(true);
 
         assertThat(mHeadsetClientStateMachine.isInBandRinging()).isFalse();
 
@@ -1509,7 +1480,7 @@ public class HeadsetClientStateMachineTest {
         setUpAndroidAt(false);
 
         verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
+        assertThat(mHeadsetClientStateMachine.isInBandRinging()).isTrue();
     }
 
     @Test
@@ -1551,7 +1522,6 @@ public class HeadsetClientStateMachineTest {
         sendConnectionStateChanged(HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED);
 
         verifyStateChange(STATE_DISCONNECTING, STATE_DISCONNECTED);
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
     }
 
     @Test
@@ -2510,8 +2480,6 @@ public class HeadsetClientStateMachineTest {
         verify(mAudioManager).setHfpEnabled(false);
         assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTED);
         assertThat(mHeadsetClientStateMachine.getAudioState()).isEqualTo(STATE_AUDIO_DISCONNECTED);
-
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
     }
 
     @Test
@@ -2602,8 +2570,6 @@ public class HeadsetClientStateMachineTest {
         sendConnectionStateChanged(HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED);
 
         verifyStateChange(STATE_DISCONNECTING, STATE_DISCONNECTED);
-
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
     }
 
     @Test
@@ -2620,7 +2586,6 @@ public class HeadsetClientStateMachineTest {
         verifySendBroadcastMultiplePermissions(
                 hasExtra(EXTRA_PREVIOUS_STATE, STATE_DISCONNECTING),
                 hasExtra(EXTRA_STATE, STATE_DISCONNECTED));
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
         verify(mNativeInterface).connect(mDevice);
         verifyStateChange(STATE_DISCONNECTED, STATE_CONNECTING);
     }
@@ -2642,7 +2607,6 @@ public class HeadsetClientStateMachineTest {
         verifySendBroadcastMultiplePermissions(
                 hasExtra(EXTRA_PREVIOUS_STATE, STATE_DISCONNECTING),
                 hasExtra(EXTRA_STATE, STATE_DISCONNECTED));
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
 
         // Verify we request to connect
         verify(mNativeInterface).connect(mDevice);
@@ -2651,7 +2615,6 @@ public class HeadsetClientStateMachineTest {
         // Push us to the connected state
         sendAndroidSlcResponse("+ANDROID: (SINKAUDIOPOLICY)");
         verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
-        verify(mHeadsetService, times(2)).updateInbandRinging(eq(mDevice), eq(true));
 
         // Verify we request to connect audio after processing the connect request
         verify(mNativeInterface).connectAudio(mDevice);
@@ -2674,7 +2637,6 @@ public class HeadsetClientStateMachineTest {
         verifySendBroadcastMultiplePermissions(
                 hasExtra(EXTRA_PREVIOUS_STATE, STATE_DISCONNECTING),
                 hasExtra(EXTRA_STATE, STATE_DISCONNECTED));
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
 
         // Verify we request to connect
         verify(mNativeInterface).connect(mDevice);
@@ -2685,7 +2647,6 @@ public class HeadsetClientStateMachineTest {
         verifySendBroadcastMultiplePermissions(
                 hasExtra(EXTRA_PREVIOUS_STATE, STATE_CONNECTING),
                 hasExtra(EXTRA_STATE, STATE_CONNECTED));
-        verify(mHeadsetService, times(2)).updateInbandRinging(eq(mDevice), eq(true));
 
         // Verify we request to disconnect after processing the connect request
         verify(mNativeInterface, times(2)).disconnect(mDevice);
@@ -2709,7 +2670,6 @@ public class HeadsetClientStateMachineTest {
         verifySendBroadcastMultiplePermissions(
                 hasExtra(EXTRA_PREVIOUS_STATE, STATE_DISCONNECTING),
                 hasExtra(EXTRA_STATE, STATE_DISCONNECTED));
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
 
         // Verify we request to connect
         verify(mNativeInterface).connect(mDevice);
@@ -2718,7 +2678,6 @@ public class HeadsetClientStateMachineTest {
         // Push us to the connected state
         sendAndroidSlcResponse("+ANDROID: (SINKAUDIOPOLICY)");
         verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
-        verify(mHeadsetService, times(2)).updateInbandRinging(eq(mDevice), eq(true));
 
         // Verify we request to connect audio after processing the connect request, then disconnect
         verify(mNativeInterface).connectAudio(mDevice);
@@ -2754,7 +2713,18 @@ public class HeadsetClientStateMachineTest {
         mTestLooper.dispatchAll();
 
         verifyStateChange(STATE_DISCONNECTING, STATE_DISCONNECTED);
+    }
 
+    @Test
+    public void testOnConnectionStateChanged_toConnected_agNotifiedOfInBandRingingTrue() {
+        initToConnectedState();
+        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
+    }
+
+    @Test
+    public void testOnConnectionStateChanged_toDisconnected_agNotifiedOfInBandRingingFalse() {
+        initToDisconnectingState();
+        sendConnectionStateChanged(HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED);
         verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
     }
 
@@ -2893,8 +2863,6 @@ public class HeadsetClientStateMachineTest {
         sendResultOk(); // SET_SPEAKER_VOLUME
         sendResultOk(); // SET_MIC_VOLUME
         sendResultOk(); // GET_SUBSCRIBER_INFO
-
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
     }
 
     private void setUpAndroidAt(boolean androidAtSupported) {
