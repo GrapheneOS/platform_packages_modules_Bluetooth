@@ -4018,9 +4018,7 @@ impl BtifGattScannerCallbacks for BluetoothGatt {
                 primary_phy: LePhy::Phy1m as u8,
                 secondary_phy: 0,      /* not used */
                 advertising_sid: 0xff, /* not present */
-                /* A bug in libbluetooth that uses u8 for TX power.
-                 * TODO(b/261482382): Fix the data type in C++ layer to use i8 instead of u8. */
-                tx_power: track_adv_info.tx_power as i8,
+                tx_power: track_adv_info.tx_power,
                 rssi: track_adv_info.rssi,
                 periodic_adv_int: 0, /* not used */
                 flags: adv_parser::extract_flags(adv_data.as_slice()),
