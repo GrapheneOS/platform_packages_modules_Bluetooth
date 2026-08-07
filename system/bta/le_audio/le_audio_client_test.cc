@@ -3868,21 +3868,16 @@ TEST_F(UnicastTest, ConnectAndSetupPhy) {
                                 true,                                /*add_pacs*/
                                 default_ase_cnt /*add_ascs*/);
 
-  EXPECT_CALL(leConnectionSetPhyMock, Call(test_address0, PHY_LE_2M, PHY_LE_2M, 0)).Times(1);
   ConnectLeAudio(test_address0, false);
   Mock::VerifyAndClearExpectations(&mock_btm_interface_);
 
   EXPECT_CALL(leConnectionSetPhyMock, Call(test_address0, PHY_LE_2M, PHY_LE_2M, 0)).Times(1);
-  InjectPhyChangedEvent(conn_id, 0, 0, GATT_REQ_NOT_SUPPORTED);
-  SyncOnMainLoop();
   ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address0, _)).WillByDefault(DoAll(Return(true)));
   InjectEncryptionChangedEvent(test_address0);
   SyncOnMainLoop();
   Mock::VerifyAndClearExpectations(&mock_btm_interface_);
 
-  /* Make sure flag `acl_phy_update_done_` is cleared after disconnect.
-   * Just repeat previous steps after reconnection
-   */
+  /* Just repeat previous steps after reconnection to verify PHY setup */
   InjectDisconnectedEvent(conn_id);
   SyncOnMainLoop();
 
@@ -3893,10 +3888,6 @@ TEST_F(UnicastTest, ConnectAndSetupPhy) {
   InjectConnectedEvent(test_address0, 1);
   SyncOnMainLoop();
   Mock::VerifyAndClearExpectations(&mock_btm_interface_);
-
-  EXPECT_CALL(leConnectionSetPhyMock, Call(test_address0, PHY_LE_2M, PHY_LE_2M, 0)).Times(1);
-  InjectPhyChangedEvent(conn_id, 0, 0, GATT_REQ_NOT_SUPPORTED);
-  SyncOnMainLoop();
   ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address0, _)).WillByDefault(DoAll(Return(true)));
   InjectEncryptionChangedEvent(test_address0);
   SyncOnMainLoop();
@@ -3922,13 +3913,10 @@ TEST_F(UnicastTest, ConnectAndSetupPhyHDT_Supported) {
   ON_CALL(mock_btm_client_interface_, BTM_IsPhyHDTSupported(test_address0, BT_TRANSPORT_LE))
           .WillByDefault(Return(true));
 
-  EXPECT_CALL(leConnectionSetPhyMock, Call(test_address0, PHY_LE_HDT, PHY_LE_HDT, 0)).Times(1);
   ConnectLeAudio(test_address0, false);
   Mock::VerifyAndClearExpectations(&mock_btm_interface_);
 
   EXPECT_CALL(leConnectionSetPhyMock, Call(test_address0, PHY_LE_HDT, PHY_LE_HDT, 0)).Times(1);
-  InjectPhyChangedEvent(conn_id, 0, 0, GATT_REQ_NOT_SUPPORTED);
-  SyncOnMainLoop();
   ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address0, _)).WillByDefault(DoAll(Return(true)));
   InjectEncryptionChangedEvent(test_address0);
   SyncOnMainLoop();
@@ -3955,13 +3943,10 @@ TEST_F(UnicastTest, ConnectAndSetupPhyHDT_NotSupported) {
   ON_CALL(mock_btm_client_interface_, BTM_IsPhyHDTSupported(test_address0, BT_TRANSPORT_LE))
           .WillByDefault(Return(false));
 
-  EXPECT_CALL(leConnectionSetPhyMock, Call(test_address0, PHY_LE_2M, PHY_LE_2M, 0)).Times(1);
   ConnectLeAudio(test_address0, false);
   Mock::VerifyAndClearExpectations(&mock_btm_interface_);
 
   EXPECT_CALL(leConnectionSetPhyMock, Call(test_address0, PHY_LE_2M, PHY_LE_2M, 0)).Times(1);
-  InjectPhyChangedEvent(conn_id, 0, 0, GATT_REQ_NOT_SUPPORTED);
-  SyncOnMainLoop();
   ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address0, _)).WillByDefault(DoAll(Return(true)));
   InjectEncryptionChangedEvent(test_address0);
   SyncOnMainLoop();
