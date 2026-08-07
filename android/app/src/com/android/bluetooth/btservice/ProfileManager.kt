@@ -24,12 +24,15 @@ private const val TAG = Util.BT_PREFIX + "ProfileManager"
 
 class ProfileManager {
 
-    // Profiles go from Registered -> Started
+    // Profiles go from Registered -> Started -> Running
     // TODO(b/543538260): Make private in CL chain
     val registered = mutableListOf<ProfileService>()
 
     // TODO(b/543538260): Make private in CL chain
     val started = hashMapOf<Int, ProfileService>()
+
+    // TODO(b/543538260): Make private in CL chain
+    val running = mutableListOf<ProfileService>()
 
     fun register(profile: ProfileService) {
         if (registered.contains(profile)) {

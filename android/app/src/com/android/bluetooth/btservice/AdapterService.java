@@ -253,7 +253,6 @@ public class AdapterService extends Service {
     private final SparseArray<UidTraffic> mUidTraffic = new SparseArray<>();
 
     private final ProfileManager mProfileManager = new ProfileManager();
-    private final List<ProfileService> mRunningProfiles = new ArrayList<>();
 
     private final Map<BluetoothDevice, RemoteCallbackList<IBluetoothMetadataListener>>
             mMetadataListeners = new HashMap<>();
@@ -632,23 +631,24 @@ public class AdapterService extends Service {
                         Log.e(TAG, profile + " not registered (STATE_ON).");
                         return;
                     }
-                    if (mRunningProfiles.contains(profile)) {
+                    if (mProfileManager.getRunning().contains(profile)) {
                         Log.e(TAG, profile + " already running.");
                         return;
                     }
-                    mRunningProfiles.add(profile);
+                    mProfileManager.getRunning().add(profile);
                     // TODO(b/228875190): GATT is assumed supported. GATT starting triggers hardware
                     // initialization. Configuring a device without GATT causes start up failures.
                     if (!Flags.onlyStartScanDuringBleOn()
                             && profile.getProfileId() == BluetoothProfile.GATT
-                            && mRunningProfiles.size() == 1) {
+                            && mProfileManager.getRunning().size() == 1) {
                         mAdapterState.sendMessage(AdapterState.BLE_STARTED);
                     }
                     if (!(profile.getProfileId() == BluetoothProfile.GATT
                                     && !Flags.onlyStartScanDuringBleOn())
                             && mProfileManager.getRegistered().size()
                                     == Config.getSupportedProfiles().length
-                            && mProfileManager.getRegistered().size() == mRunningProfiles.size()) {
+                            && mProfileManager.getRegistered().size()
+                                    == mProfileManager.getRunning().size()) {
                         setScanMode(SCAN_MODE_CONNECTABLE, "processProfileServiceStateChanged");
                         refreshBondedDeviceUuids();
                         mNativeInterface.getAdapterProperty(
@@ -662,22 +662,22 @@ public class AdapterService extends Service {
                         Log.e(TAG, profile + " not registered (STATE_OFF).");
                         return;
                     }
-                    if (!mRunningProfiles.contains(profile)) {
+                    if (!mProfileManager.getRunning().contains(profile)) {
                         Log.e(TAG, profile + " not running.");
                         return;
                     }
-                    mRunningProfiles.remove(profile);
+                    mProfileManager.getRunning().remove(profile);
 
                     if (Flags.onlyStartScanDuringBleOn()) {
-                        if (mRunningProfiles.size() == 0) {
+                        if (mProfileManager.getRunning().size() == 0) {
                             mAdapterState.sendMessage(AdapterState.BREDR_STOPPED);
                         }
                     } else {
                         // TODO(b/228875190): GATT is assumed supported. GATT is expected to be the
                         // only profile available in the "BLE ON" state. If only GATT is left, send
                         // BREDR_STOPPED. If GATT is stopped, deinitialize the hardware.
-                        if (mRunningProfiles.size() == 1
-                                && mRunningProfiles.get(0).getProfileId()
+                        if (mProfileManager.getRunning().size() == 1
+                                && mProfileManager.getRunning().get(0).getProfileId()
                                         == BluetoothProfile.GATT) {
                             mAdapterState.sendMessage(AdapterState.BREDR_STOPPED);
                         }
@@ -1030,7 +1030,10 @@ public class AdapterService extends Service {
     }
 
     void onToBleOn() {
-        Log.d(TAG, "onToBleOn(): Called with mRunningProfiles.size()=" + mRunningProfiles.size());
+        Log.d(
+                TAG,
+                "onToBleOn(): Called with mRunningProfiles.size()="
+                        + mProfileManager.getRunning().size());
         mAdapterState.sendMessage(AdapterState.USER_TURN_OFF);
     }
 
@@ -1532,8 +1535,9 @@ public class AdapterService extends Service {
             // TODO(b/228875190): GATT is assumed supported. If we support no profiles then just
             // move on to BREDR_STOPPED
             if (supportedProfiles.length == 1
-                    && mRunningProfiles.size() == 1
-                    && mRunningProfiles.get(0).getProfileId() == BluetoothProfile.GATT) {
+                    && mProfileManager.getRunning().size() == 1
+                    && mProfileManager.getRunning().get(0).getProfileId()
+                            == BluetoothProfile.GATT) {
                 Log.d(
                         TAG,
                         "stopProfileServices(): No profiles services to stop or already stopped.");
@@ -2021,7 +2025,7 @@ public class AdapterService extends Service {
      */
     private boolean profileServicesRunning() {
         if (mProfileManager.getRegistered().size() == Config.getSupportedProfiles().length
-                && mProfileManager.getRegistered().size() == mRunningProfiles.size()) {
+                && mProfileManager.getRegistered().size() == mProfileManager.getRunning().size()) {
             return true;
         }
 
