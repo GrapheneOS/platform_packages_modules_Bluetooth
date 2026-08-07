@@ -122,7 +122,6 @@ struct VcsServer::service_impl {
             .write_characteristic_cb = OnGattWriteCharacteristicStatic,
             .write_descriptor_cb = OnGattWriteDescriptorStatic,
             .exec_write_cb = tGATT_REQ_CBACK::do_nothing,
-            .mtu_changed_cb = tGATT_REQ_CBACK::do_nothing,
             .conf_cb = tGATT_REQ_CBACK::do_nothing,
     };
     static const stack::AppCallbacks vcs_ops = {
@@ -130,8 +129,7 @@ struct VcsServer::service_impl {
             .p_req_cb = &vcs_req_cb,
     };
 
-    server_if_ =
-            BTA_GATTS_AppRegister(uuid::kVolumeControlServiceUuid, "VcsServer", &vcs_ops, false);
+    server_if_ = BTA_GATTS_AppRegister("VcsServer", &vcs_ops, false);
     log::assert_that(server_if_ != stack::APP_ID_INVALID, "Failed to register GATT Server");
     log::info("GATT Server Registered with app_id: {}", server_if_);
 

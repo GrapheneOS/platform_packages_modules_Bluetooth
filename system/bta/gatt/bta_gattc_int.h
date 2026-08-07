@@ -184,7 +184,6 @@ typedef struct {
   bool in_use;
   AppId app_id;       /* client interface with BTE stack for this application */
   uint8_t num_clcb;   /* number of associated CLCB */
-  bluetooth::Uuid app_uuid;
   tBTA_GATTC_NOTIF_REG notif_reg[BTA_GATTC_NOTIF_REG_MAX];
 
   /* TODO: connection_manager already tracks which client want to connect to which device, but sends
@@ -342,8 +341,6 @@ void bta_gattc_invalidate_requests_in_range(tBTA_GATTC_SERV* p_srcb, uint16_t s_
 tBTA_GATTC_SERV* bta_gattc_find_srvr_cache(const RawAddress& bda);
 
 /* discovery functions */
-void bta_gattc_disc_res_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, tGATT_DISC_RES* p_data);
-void bta_gattc_disc_cmpl_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, tGATT_STATUS status);
 const std::list<gatt::Service>* bta_gattc_get_services(tCONN_ID conn_id);
 const gatt::Service* bta_gattc_get_service_for_handle(tCONN_ID conn_id, uint16_t handle);
 const gatt::Characteristic* bta_gattc_get_characteristic_srcb(tBTA_GATTC_SERV* p_srcb,

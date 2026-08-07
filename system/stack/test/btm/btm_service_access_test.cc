@@ -361,6 +361,7 @@ TEST_F(BtmServiceAccessTest, RequestServiceAccess_Unknown_SM4) {
 
   BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
   p_device->sm4 = 0;  // Not known
+  p_device->hci_handle = 0x0001;
 
   BtmSecurity::Get().security_mode_ = BTM_SEC_MODE_SP;
 

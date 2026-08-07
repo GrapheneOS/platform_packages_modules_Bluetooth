@@ -57,6 +57,7 @@ struct formatter<bt_discovery_state_t> : enum_formatter<bt_discovery_state_t> {}
 
 namespace {
 tBT_TRANSPORT to_bt_transport(jint val) {
+  namespace log = bluetooth::log;
   switch (val) {
     case 0:
       return BT_TRANSPORT_AUTO;
@@ -1941,6 +1942,7 @@ static int register_com_android_bluetooth_btservice_AdapterService(JNIEnv* env) 
  * JNI Initialization
  */
 jint JNI_OnLoad(JavaVM* jvm, void* /* reserved */) {
+  namespace log = bluetooth::log;
   /* Set the default logging level for the process using the tag
    *  "log.tag.bluetooth" and/or "persist.log.tag.bluetooth" via the android
    * logging framework.

@@ -123,24 +123,19 @@ TEST_F(PacsTestsBase, Get) {
 
 TEST_F(PacsTestsBase, RegisterCallbacks) {
   const stack::AppCallbacks* p_gatt_event_source_cb = nullptr;
-  bluetooth::Uuid uuid;
 
   // Check GATT server app registration
   Pacs::ServiceDescriptor service_descriptor;
   service_descriptor.pac_sets.sink.push_back({});
-  EXPECT_CALL(gatt_server_interface_,
-              AppRegister(uuid::kPublishedAudioCapabilityServiceUuid, _, _, _))
-          .WillOnce(DoAll(SaveArg<0>(&uuid), SaveArg<2>(&p_gatt_event_source_cb), Return(0xDE)));
+  EXPECT_CALL(gatt_server_interface_, AppRegister("PacsServer", _, _))
+          .WillOnce(DoAll(SaveArg<1>(&p_gatt_event_source_cb), Return(0xDE)));
   EXPECT_CALL(gatt_server_interface_, AddService(_, _)).WillOnce(Return(GATT_SERVICE_STARTED));
   pacs_->RegisterGattService(service_descriptor, &pac_callbacks_);
   ASSERT_NE(nullptr, p_gatt_event_source_cb);
-  ASSERT_EQ(uuid::kPublishedAudioCapabilityServiceUuid, uuid);
   Mock::VerifyAndClearExpectations(&gatt_server_interface_);
 
   // Ignore second call to register
-  EXPECT_CALL(gatt_server_interface_,
-              AppRegister(uuid::kPublishedAudioCapabilityServiceUuid, _, _, _))
-          .Times(0);
+  EXPECT_CALL(gatt_server_interface_, AppRegister("PacsServer", _, _)).Times(0);
   pacs_->RegisterGattService(service_descriptor, &pac_callbacks_);
 
   // Make sure destructing unregisters the server interface
@@ -152,8 +147,7 @@ TEST_F(PacsTestsBase, RegisterCallbacksAppRegisterFailsDeathTest) {
   // Check GATT server app registration failure
   Pacs::ServiceDescriptor service_descriptor;
   service_descriptor.pac_sets.sink.push_back({});
-  ON_CALL(gatt_server_interface_, AppRegister(uuid::kPublishedAudioCapabilityServiceUuid, _, _, _))
-          .WillByDefault(Return(0));
+  ON_CALL(gatt_server_interface_, AppRegister("PacsServer", _, _)).WillByDefault(Return(0));
 
   EXPECT_CALL(pac_callbacks_, OnPacsRegistered()).Times(0);
   ASSERT_DEATH(pacs_->RegisterGattService(service_descriptor, &pac_callbacks_),
@@ -253,9 +247,8 @@ public:
 protected:
   void RegisterService(const Pacs::ServiceDescriptor& desc) {
     // Mock GATT application registration success
-    EXPECT_CALL(gatt_server_interface_,
-                AppRegister(uuid::kPublishedAudioCapabilityServiceUuid, _, _, _))
-            .WillRepeatedly(DoAll(SaveArg<2>(&p_gatt_event_source_cb_), Return(0xDE)));
+    EXPECT_CALL(gatt_server_interface_, AppRegister("PacsServer", _, _))
+            .WillRepeatedly(DoAll(SaveArg<1>(&p_gatt_event_source_cb_), Return(0xDE)));
 
     // Mock GATT service registration success
     EXPECT_CALL(gatt_server_interface_, AddService(0xDE, _))
@@ -519,8 +512,7 @@ public:
     PacsTestsBase::SetUp();
 
     // Mock GATT application registration success
-    EXPECT_CALL(gatt_server_interface_,
-                AppRegister(uuid::kPublishedAudioCapabilityServiceUuid, _, _, _))
+    EXPECT_CALL(gatt_server_interface_, AppRegister("PacsServer", _, _))
             .WillRepeatedly(Return(server_if_));
   }
 };
@@ -1460,9 +1452,8 @@ protected:
     PacsTestsBase::SetUp();
 
     // Mock GATT application registration success
-    EXPECT_CALL(gatt_server_interface_,
-                AppRegister(uuid::kPublishedAudioCapabilityServiceUuid, _, _, _))
-            .WillRepeatedly(DoAll(SaveArg<2>(&p_gatt_event_source_cb_), Return(server_if_)));
+    EXPECT_CALL(gatt_server_interface_, AppRegister("PacsServer", _, _))
+            .WillRepeatedly(DoAll(SaveArg<1>(&p_gatt_event_source_cb_), Return(server_if_)));
   }
 };
 
@@ -1552,9 +1543,7 @@ TEST_F(PacsCustomDescriptorTests, RegisterGattServiceWithNoPacsShouldFail) {
   service_descriptor.pac_sets.sink.clear();
   service_descriptor.pac_sets.source.clear();
 
-  EXPECT_CALL(gatt_server_interface_,
-              AppRegister(uuid::kPublishedAudioCapabilityServiceUuid, _, _, _))
-          .Times(0);
+  EXPECT_CALL(gatt_server_interface_, AppRegister("PacsServer", _, _)).Times(0);
   EXPECT_CALL(pac_callbacks_, OnPacsRegistered()).Times(0);
 
   pacs_->RegisterGattService(service_descriptor, &pac_callbacks_);
@@ -1568,7 +1557,7 @@ TEST_F(PacsTestsBase, RegisterGattServiceWithDuplicatePacId) {
   service_descriptor.pac_sets.sink.push_back(service_descriptor.pac_sets.sink.front());
 
   // Expect that AppRegister is never called because of the validation failure
-  EXPECT_CALL(gatt_server_interface_, AppRegister(_, _, _, _)).Times(0);
+  EXPECT_CALL(gatt_server_interface_, AppRegister(_, _, _)).Times(0);
   EXPECT_CALL(pac_callbacks_, OnPacsRegistered()).Times(0);
 
   pacs_->RegisterGattService(service_descriptor, &pac_callbacks_);

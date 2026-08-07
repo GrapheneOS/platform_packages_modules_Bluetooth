@@ -40,6 +40,7 @@ struct Mcs {
 
   // Attribute handles for the Media Control Service (MCS) characteristics.
   uint16_t media_player_name_handle = kInvalidGattHandle;
+  uint16_t media_player_icon_obj_id_handle = kInvalidGattHandle;
   uint16_t track_changed_handle = kInvalidGattHandle;
   uint16_t track_title_handle = kInvalidGattHandle;
   uint16_t track_duration_handle = kInvalidGattHandle;
@@ -48,6 +49,11 @@ struct Mcs {
   uint16_t playing_order_handle = kInvalidGattHandle;
   uint16_t playing_orders_supported_handle = kInvalidGattHandle;
   uint16_t seeking_speed_handle = kInvalidGattHandle;
+  uint16_t segment_obj_id_handle = kInvalidGattHandle;
+  uint16_t current_track_obj_id_handle = kInvalidGattHandle;
+  uint16_t next_track_obj_id_handle = kInvalidGattHandle;
+  uint16_t parent_group_obj_id_handle = kInvalidGattHandle;
+  uint16_t current_group_obj_id_handle = kInvalidGattHandle;
   uint16_t media_state_handle = kInvalidGattHandle;
   uint16_t media_control_point_handle = kInvalidGattHandle;
   uint16_t opcodes_supported_handle = kInvalidGattHandle;
@@ -65,6 +71,19 @@ struct Mcs {
   uint16_t media_state_ccc_handle = kInvalidGattHandle;
   uint16_t media_control_point_ccc_handle = kInvalidGattHandle;
   uint16_t opcodes_supported_ccc_handle = kInvalidGattHandle;
+  uint16_t current_track_obj_id_ccc_handle = kInvalidGattHandle;
+  uint16_t next_track_obj_id_ccc_handle = kInvalidGattHandle;
+  uint16_t parent_group_obj_id_ccc_handle = kInvalidGattHandle;
+  uint16_t current_group_obj_id_ccc_handle = kInvalidGattHandle;
+
+  enum class PendingOtsAction : uint8_t {
+    NONE = 0x00,
+    DISCOVER_ALL_METADATA = 0x02,
+    READ_OBJECT = 0x03,
+  };
+  PendingOtsAction pending_ots_action = PendingOtsAction::NONE;
+  uint64_t read_object_id = 0;
+  std::vector<bluetooth::otp::ObjectMetadata> discovered_metadata_list;
 
   // Object Transfer Profile Client for included OTS
   std::shared_ptr<bluetooth::otp::OtpClient> otp_client;
@@ -113,9 +132,10 @@ public:
   void DebugDump(std::stringstream& stream) const {
     GattServiceDevice::DebugDump(stream);
 
-    stream << "\n    Media Player Name Handle: ";
     for (const auto& service : services) {
       stream << "\n    Service ID: " << service.id << (service.is_gmcs ? " (GMCS)" : " (MCS)")
+             << "\n      Start Handle: " << bluetooth::common::ToHexString(service.start_handle)
+             << "\n      End Handle: " << bluetooth::common::ToHexString(service.end_handle)
              << "\n      Media Player Name Handle: "
              << bluetooth::common::ToHexString(service.media_player_name_handle)
              << "\n      Track Changed Handle: "
@@ -150,6 +170,7 @@ public:
 
   void ClearHandles() {
     service_found = false;
+    active_ots_service_id = -1;
     services.clear();
   }
 
@@ -175,6 +196,7 @@ public:
   }
 
   std::vector<Mcs> services;
+  int active_ots_service_id = -1;
 };
 
 }  // namespace mcp

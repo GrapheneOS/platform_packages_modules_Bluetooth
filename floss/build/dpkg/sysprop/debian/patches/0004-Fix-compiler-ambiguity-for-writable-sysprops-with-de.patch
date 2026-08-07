@@ -1,0 +1,166 @@
+From fd9adaf6c9e319b5f678fbb8f5ea3bd79642c524 Mon Sep 17 00:00:00 2001
+From: William Escande <wescande@google.com>
+Date: Thu, 9 Jul 2026 18:35:33 -0700
+Subject: [PATCH] Fix compiler ambiguity for writable sysprops with default
+ values
+
+The C++ sysprop generator generated setters that passed raw types
+(e.g., 'bool') to 'FormatValue'. However, 'FormatValue' only had
+overloads for 'std::optional<T>' types. This caused compiler ambiguity
+because raw types like 'bool' can be implicitly converted to multiple
+'std::optional<T>' types (e.g., 'std::optional<bool>',
+'std::optional<int32_t>').
+
+This CL resolves the ambiguity by:
+1. Adding 'FormatValue' overloads for raw types to the generated C++ source.
+2. Refactoring optional 'FormatValue' overloads to delegate to the raw ones.
+3. Updating the enum 'FormatValue' generator to generate both raw and
+   optional overloads.
+4. Fixing 'RustGen' to create the output directory if it doesn't exist,
+   matching C++ and Java generator behavior.
+
+Also updated tests to include a reproduction case and regenerated
+expected test data.
+
+TAG=agy
+CONV=8eb8fc40-56d2-40cf-a263-e9819965fc9c
+
+Bug: None
+Test: atest sysprop_test --host
+Flag: EXEMPT HOST_MODE
+Change-Id: I4586c2c080edb78ee5a454e07af405d16a6a6964
+---
+ CppGen.cpp                                    | 56 +++++++++++----
+ RustGen.cpp                                   |  8 +++
+ tests/TestProperties.sysprop                  | 10 +++
+ .../TestProperties.java.internal.expected     | 10 +++
+ .../TestProperties.rs.internal.expected       | 18 +++++
+ .../TestProperties.sysprop.cpp.expected       | 72 ++++++++++++++-----
+ .../TestProperties.sysprop.h.expected         |  3 +
+ 7 files changed, 146 insertions(+), 31 deletions(-)
+
+diff --git a/CppGen.cpp b/CppGen.cpp
+index f60a352..861244c 100644
+--- a/CppGen.cpp
++++ b/CppGen.cpp
+@@ -161,4 +161,30 @@ template <typename T> inline T TryParse(const char* str) {
+ 
++[[maybe_unused]] std::string FormatValue(std::int32_t value) {
++    return std::to_string(value);
++}
++
++[[maybe_unused]] std::string FormatValue(std::uint32_t value) {
++    return std::to_string(value);
++}
++
++[[maybe_unused]] std::string FormatValue(std::int64_t value) {
++    return std::to_string(value);
++}
++
++[[maybe_unused]] std::string FormatValue(std::uint64_t value) {
++    return std::to_string(value);
++}
++
++[[maybe_unused]] std::string FormatValue(double value) {
++    char buf[1024];
++    std::snprintf(buf, sizeof(buf), "%.*g", std::numeric_limits<double>::max_digits10, value);
++    return buf;
++}
++
++[[maybe_unused]] std::string FormatValue(bool value) {
++    return value ? "true" : "false";
++}
++
+ [[maybe_unused]] std::string FormatValue(const std::optional<std::int32_t>& value) {
+-    return value ? std::to_string(*value) : "";
++    return value ? FormatValue(*value) : "";
+ }
+@@ -166,3 +192,3 @@ template <typename T> inline T TryParse(const char* str) {
+ [[maybe_unused]] std::string FormatValue(const std::optional<std::uint32_t>& value) {
+-    return value ? std::to_string(*value) : "";
++    return value ? FormatValue(*value) : "";
+ }
+@@ -170,3 +196,3 @@ template <typename T> inline T TryParse(const char* str) {
+ [[maybe_unused]] std::string FormatValue(const std::optional<std::int64_t>& value) {
+-    return value ? std::to_string(*value) : "";
++    return value ? FormatValue(*value) : "";
+ }
+@@ -174,3 +200,3 @@ template <typename T> inline T TryParse(const char* str) {
+ [[maybe_unused]] std::string FormatValue(const std::optional<std::uint64_t>& value) {
+-    return value ? std::to_string(*value) : "";
++    return value ? FormatValue(*value) : "";
+ }
+@@ -178,6 +204,3 @@ template <typename T> inline T TryParse(const char* str) {
+ [[maybe_unused]] std::string FormatValue(const std::optional<double>& value) {
+-    if (!value) return "";
+-    char buf[1024];
+-    std::snprintf(buf, sizeof(buf), "%.*g", std::numeric_limits<double>::max_digits10, *value);
+-    return buf;
++    return value ? FormatValue(*value) : "";
+ }
+@@ -185,3 +208,3 @@ template <typename T> inline T TryParse(const char* str) {
+ [[maybe_unused]] std::string FormatValue(const std::optional<bool>& value) {
+-    return value ? (*value ? "true" : "false") : "";
++    return value ? FormatValue(*value) : "";
+ }
+@@ -476,9 +499,7 @@ std::string GenerateSource(const sysprop::Properties& props,
+     if (prop.access() != sysprop::Readonly) {
+-      writer.Write("std::string FormatValue(std::optional<%s> value) {\n",
+-                   enum_name.c_str());
++      writer.Write("std::string FormatValue(%s value) {\n", enum_name.c_str());
+       writer.Indent();
+-      writer.Write("if (!value) return \"\";\n");
+       writer.Write("for (auto [name, val] : %s_list) {\n", prop_id.c_str());
+       writer.Indent();
+-      writer.Write("if (val == *value) {\n");
++      writer.Write("if (val == value) {\n");
+       writer.Indent();
+@@ -492,3 +513,3 @@ std::string GenerateSource(const sysprop::Properties& props,
+           "LOG_ALWAYS_FATAL(\"Invalid value %%d for property %s\", "
+-          "static_cast<std::int32_t>(*value));\n",
++          "static_cast<std::int32_t>(value));\n",
+           prop.prop_name().c_str());
+@@ -498,2 +519,9 @@ std::string GenerateSource(const sysprop::Properties& props,
+       writer.Write("}\n\n");
++
++      writer.Write("std::string FormatValue(std::optional<%s> value) {\n",
++                   enum_name.c_str());
++      writer.Indent();
++      writer.Write("return value ? FormatValue(*value) : \"\";\n");
++      writer.Dedent();
++      writer.Write("}\n\n");
+     }
+diff --git a/RustGen.cpp b/RustGen.cpp
+index c2d76f7..45379f8 100644
+--- a/RustGen.cpp
++++ b/RustGen.cpp
+@@ -23,2 +23,3 @@
+ 
++#include <filesystem>
+ #include <regex>
+@@ -479,2 +480,9 @@ Result<void> GenerateRustLibrary(const std::string& input_file_path,
+ 
++  std::error_code ec;
++  std::filesystem::create_directories(rust_output_dir, ec);
++  if (ec) {
++    return Errorf("Creating directory to {} failed: {}", rust_output_dir,
++                  ec.message());
++  }
++
+   std::string lib_path = rust_output_dir + "/mod.rs";
+diff --git a/tests/TestProperties.sysprop b/tests/TestProperties.sysprop
+index 6855c38..fab4642 100644
+--- a/tests/TestProperties.sysprop
++++ b/tests/TestProperties.sysprop
+@@ -282 +282,11 @@ prop {
+ }
++
++prop {
++    api_name: "readwrite_bool_with_default"
++    type: Boolean
++    scope: Internal
++    access: ReadWrite
++    prop_name: "test.readwrite_bool_with_default"
++    default_value: "true"
++}
++

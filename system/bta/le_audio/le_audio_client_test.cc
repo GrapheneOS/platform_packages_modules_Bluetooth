@@ -20508,8 +20508,8 @@ TEST_F(UnicastTest, VapSessionStopOnMetadataUpdate) {
 
   // Set up expectation for AppRegister and AddService
   const bluetooth::stack::AppCallbacks* captured_vap_gatt_callback = nullptr;
-  EXPECT_CALL(mock_gatt_server_interface, AppRegister(_, _, _, _))
-          .WillOnce(DoAll(::testing::SaveArg<2>(&captured_vap_gatt_callback), Return(2)));
+  EXPECT_CALL(mock_gatt_server_interface, AppRegister(_, _, _))
+          .WillOnce(DoAll(::testing::SaveArg<1>(&captured_vap_gatt_callback), Return(2)));
   EXPECT_CALL(mock_gatt_server_interface, AddService(_, _))
           .WillOnce(
                   [&](AppId /*app_id*/, std::vector<btgatt_db_element_t>* service) -> tGATT_STATUS {
@@ -20664,8 +20664,8 @@ TEST_F(UnicastTest, VapSessionStartBeforeGroupActive) {
   gatt::SetMockBtaGattServerInterface(&mock_gatt_server_interface);
 
   const bluetooth::stack::AppCallbacks* captured_vap_gatt_callback = nullptr;
-  EXPECT_CALL(mock_gatt_server_interface, AppRegister(_, _, _, _))
-          .WillOnce(DoAll(::testing::SaveArg<2>(&captured_vap_gatt_callback), Return(2)));
+  EXPECT_CALL(mock_gatt_server_interface, AppRegister(_, _, _))
+          .WillOnce(DoAll(::testing::SaveArg<1>(&captured_vap_gatt_callback), Return(2)));
   EXPECT_CALL(mock_gatt_server_interface, AddService(_, _))
           .WillOnce(
                   [&](AppId /*app_id*/, std::vector<btgatt_db_element_t>* service) -> tGATT_STATUS {
@@ -20899,6 +20899,58 @@ TEST_F(UnicastTest, VoiceAssistantBypassesTimeouts) {
   SyncOnMainLoop();
 
   DisconnectLeAudioWithAclClose(test_address0, conn_id);
+}
+
+TEST_F(UnicastTest, AddMediaIfOnlySfxOrNotificationsAfterCall) {
+  const RawAddress test_address0 = GetTestAddress(0);
+  int group_id = bluetooth::groups::kGroupUnknown;
+
+  SetSampleDatabaseEarbudsValid(1, test_address0, codec_spec_conf::kLeAudioLocationStereo,
+                                codec_spec_conf::kLeAudioLocationStereo, default_channel_cnt,
+                                default_channel_cnt, 0x0004, false /*add_csis*/, true /*add_cas*/,
+                                true /*add_pacs*/, default_ase_cnt /*add_ascs_cnt*/, 1 /*set_size*/,
+                                0 /*rank*/);
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnConnectionState(ConnectionState::CONNECTED, test_address0))
+          .Times(1);
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnGroupNodeStatus(test_address0, _, GroupNodeStatus::ADDED))
+          .WillOnce(DoAll(SaveArg<1>(&group_id)));
+
+  ConnectLeAudio(test_address0);
+  ASSERT_NE(group_id, bluetooth::groups::kGroupUnknown);
+
+  // Set In call
+  LeAudioClient::Get()->SetInCall(true);
+
+  EXPECT_CALL(*mock_le_audio_source_hal_client_, Start(_, _, _)).Times(1);
+  EXPECT_CALL(*mock_le_audio_sink_hal_client_, Start(_, _, _)).Times(1);
+  LeAudioClient::Get()->GroupSetActive(group_id);
+  SyncOnMainLoop();
+
+  EXPECT_CALL(mock_state_machine_, StartStream(_, _, _, _)).Times(1);
+  StartStreaming(AUDIO_USAGE_VOICE_COMMUNICATION, AUDIO_CONTENT_TYPE_SPEECH, group_id);
+  SyncOnMainLoop();
+
+  Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
+  Mock::VerifyAndClearExpectations(mock_le_audio_source_hal_client_);
+  Mock::VerifyAndClearExpectations(&mock_state_machine_);
+
+  // Update source metadata to ONLY SOUNDEFFECTS
+  UpdateLocalSourceMetadata(AUDIO_USAGE_ASSISTANCE_SONIFICATION, AUDIO_CONTENT_TYPE_SONIFICATION,
+                            false);
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(mock_le_audio_source_hal_client_);
+
+  // Set In call to false and expect reconfiguration to Media.
+  EXPECT_CALL(mock_state_machine_, ConfigureStream(_, types::LeAudioContextType::MEDIA, _, _, _))
+          .Times(1);
+
+  // Simulate call end which triggers reconfiguration
+  LeAudioClient::Get()->SetInCall(false);
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
+  Mock::VerifyAndClearExpectations(&mock_state_machine_);
 }
 
 INSTANTIATE_TEST_CASE_P(Test, UnicastDsaTest,

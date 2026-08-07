@@ -58,7 +58,6 @@ import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.le_audio.LeAudioConstants
 import com.android.bluetooth.le_audio.LeAudioUtils
 import com.android.bluetooth.le_scan.ScanController
-import com.android.bluetooth.le_scan.ScanUtil.toBuilder
 import com.android.bluetooth.profile.ProfileService
 import com.android.internal.annotations.GuardedBy
 import com.android.internal.annotations.VisibleForTesting
@@ -435,7 +434,7 @@ class BroadcastSinkService(
         if (settings.scanType == ScanSettings.SCAN_TYPE_PASSIVE) {
             return settings
         }
-        return settings.toBuilder().setScanType(ScanSettings.SCAN_TYPE_PASSIVE).build()
+        return ScanSettings.Builder(settings).setScanType(ScanSettings.SCAN_TYPE_PASSIVE).build()
     }
 
     /**

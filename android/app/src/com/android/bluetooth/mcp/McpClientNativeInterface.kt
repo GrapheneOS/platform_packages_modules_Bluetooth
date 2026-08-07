@@ -68,6 +68,12 @@ class McpClientNativeInterface(nativeCallback: McpClientNativeCallback) :
         playingOrder: PlayingOrder,
     ) = setPlayingOrderNative(getByteAddress(device), mediaControllerId, playingOrder.value)
 
+    fun discoverAllObjectsMetadata(device: BluetoothDevice, mediaControllerId: Int) =
+        discoverAllObjectsMetadataNative(getByteAddress(device), mediaControllerId)
+
+    fun readObject(device: BluetoothDevice, mediaControllerId: Int, objectId: Long) =
+        readObjectNative(getByteAddress(device), mediaControllerId, objectId)
+
     private fun getByteAddress(device: BluetoothDevice) = Util.getBytesFromAddress(device.address)
 
     private external fun initNative()
@@ -110,5 +116,16 @@ class McpClientNativeInterface(nativeCallback: McpClientNativeCallback) :
         address: ByteArray,
         mediaControllerId: Int,
         playingOrder: Int,
+    )
+
+    private external fun discoverAllObjectsMetadataNative(
+        address: ByteArray,
+        mediaControllerId: Int,
+    )
+
+    private external fun readObjectNative(
+        address: ByteArray,
+        mediaControllerId: Int,
+        objectId: Long,
     )
 }

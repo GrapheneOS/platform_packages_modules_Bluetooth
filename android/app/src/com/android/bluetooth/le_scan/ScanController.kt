@@ -66,6 +66,7 @@ import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.le_scan.BatchScanUtil.permittedResults
 import com.android.bluetooth.le_scan.ScanTestUtil.runTestCycle
 import com.android.bluetooth.le_scan.ScanUtil.SCAN_RESULT_TYPE_TRUNCATED
+import com.android.bluetooth.le_scan.ScanUtil.fetchCompanionAssociatedDevices
 import com.android.bluetooth.le_scan.ScanUtil.toStringShort
 import com.android.bluetooth.util.TimeProvider
 import com.android.bluetooth.util.getLastAttributionTag
@@ -89,7 +90,7 @@ constructor(
     legacyPeriodicScanNativeInterface: PeriodicScanNativeInterface?,
     paSyncNativeInterface: PeriodicAdvertisingSyncNativeInterface?,
     batteryStatsManager: BatteryStatsManager,
-    private val companionManager: CompanionDeviceManager?,
+    private val companionDeviceManager: CompanionDeviceManager,
     scanManagerParam: ScanManager? = null,
     periodicScanManagerParam: PeriodicScanManager? = null,
     looperParam: Looper? = null,
@@ -970,7 +971,8 @@ constructor(
                 hasDisavowedLocation = hasDisavowedLocation,
                 eligibleForSanitizedExposureNotification =
                     callingPackage == exposureNotificationPackage,
-                associatedDevices = getAssociatedDevices(callingPackage),
+                associatedDevices =
+                    fetchCompanionAssociatedDevices(companionDeviceManager, callingPackage),
             )
         scanManager.registerScanner(app.uuid)
     }
@@ -1011,33 +1013,6 @@ constructor(
         scanManager.stopScan(scannerId)
         scannerMap.removeRegisteredApp(scannerId)
         scanManager.unregisterScanner(scannerId)
-    }
-
-    private fun getAssociatedDevices(callingPackage: String): List<String> {
-        if (companionManager == null) {
-            return listOf()
-        }
-
-        val identity = Binder.clearCallingIdentity()
-        return try {
-            companionManager.allAssociations
-                .stream()
-                .filter { info ->
-                    info.packageName == callingPackage &&
-                        !info.isSelfManaged &&
-                        info.deviceMacAddress != null
-                }
-                .map { info -> info.deviceMacAddress.toString() }
-                .toList()
-        } catch (se: SecurityException) {
-            // Not an app with associated devices
-            listOf()
-        } catch (e: Exception) {
-            Log.e(TAG, "Cannot check device associations for $callingPackage", e)
-            listOf()
-        } finally {
-            Binder.restoreCallingIdentity(identity)
-        }
     }
 
     fun startScanPendingIntent(
@@ -1099,7 +1074,8 @@ constructor(
                 hasDisavowedLocation = hasDisavowedLocation,
                 eligibleForSanitizedExposureNotification =
                     packageName == exposureNotificationPackage,
-                associatedDevices = getAssociatedDevices(packageName),
+                associatedDevices =
+                    fetchCompanionAssociatedDevices(companionDeviceManager, packageName),
             )
         scanManager.registerScanner(app.uuid)
         // If this fails, we should stop the scan immediately.

@@ -347,7 +347,7 @@ void OtpClient::OnOacpIndication(uint16_t len, const uint8_t* value) {
       active_procedure_ = ActiveProcedure::NONE;
       ScheduleL2capInactivityClose();
       if (auto cb = callbacks_.lock()) {
-        cb->OnObjectRead(addr_, OtsStatus::READ_FAILED, {});
+        cb->OnObjectRead(addr_, OtsStatus::READ_FAILED, metadata_, {});
       }
     }
   } else if (req_op_code == kOacpOpcodeAbort) {
@@ -464,9 +464,8 @@ void OtpClient::NotifyObjectSelected(OtsStatus status) {
     return;
   }
   if (status == OtsStatus::BUSY) {
-    log::warn(
-            "{}, Object selection is already in progress. Rejecting concurrent selection request.",
-            addr_);
+    log::warn("{}, Procedure already in flight ({}). Rejecting concurrent selection request.",
+              addr_, ProcedureToString(active_procedure_));
     if (auto cb = callbacks_.lock()) {
       cb->OnObjectSelected(addr_, status, {});
     }
@@ -478,7 +477,9 @@ void OtpClient::NotifyObjectSelected(OtsStatus status) {
       if (auto cb = callbacks_.lock()) {
         cb->OnObjectDiscovered(addr_, OtsStatus::SUCCESS, metadata_);
       }
-      WriteOlcp({kOlcpOpcodeNext});
+      if (active_procedure_ == ActiveProcedure::OLCP_DISCOVERY) {
+        WriteOlcp({kOlcpOpcodeNext});
+      }
     } else {
       active_procedure_ = ActiveProcedure::NONE;
       metadata_ = {};
@@ -508,7 +509,7 @@ void OtpClient::OnControlPointWriteFailed(tGATT_STATUS status, uint16_t handle, 
       if (opcode == kOacpOpcodeRead) {
         ScheduleL2capInactivityClose();
         if (auto cb = callbacks_.lock()) {
-          cb->OnObjectRead(addr_, OtsStatus::READ_FAILED, {});
+          cb->OnObjectRead(addr_, OtsStatus::READ_FAILED, metadata_, {});
         }
       } else if (opcode == kOacpOpcodeAbort) {
         CloseL2cap();
@@ -599,21 +600,21 @@ void OtpClient::ReadObject(uint32_t offset, uint32_t length) {
     log::warn("{}, Procedure already in flight ({}). Rejecting concurrent ReadObject request.",
               addr_, ProcedureToString(active_procedure_));
     if (auto cb = callbacks_.lock()) {
-      cb->OnObjectRead(addr_, OtsStatus::BUSY, {});
+      cb->OnObjectRead(addr_, OtsStatus::BUSY, metadata_, {});
     }
     return;
   }
   if (oacp_handle_ == kInvalidGattHandle) {
     log::error("{}, OACP actions not supported", addr_);
     if (auto cb = callbacks_.lock()) {
-      cb->OnObjectRead(addr_, OtsStatus::UNSUPPORTED_FEATURES, {});
+      cb->OnObjectRead(addr_, OtsStatus::UNSUPPORTED_FEATURES, metadata_, {});
     }
     return;
   }
   if (features_loaded_ && !(oacp_features_ & kOacpFeatureReadSupport)) {
     log::error("{}, Remote OTS does not support Read actions", addr_);
     if (auto cb = callbacks_.lock()) {
-      cb->OnObjectRead(addr_, OtsStatus::UNSUPPORTED_FEATURES, {});
+      cb->OnObjectRead(addr_, OtsStatus::UNSUPPORTED_FEATURES, metadata_, {});
     }
     return;
   }
@@ -621,7 +622,7 @@ void OtpClient::ReadObject(uint32_t offset, uint32_t length) {
     log::error("{}, Selected object does not support Read operations (properties=0x{:08x})", addr_,
                metadata_.properties);
     if (auto cb = callbacks_.lock()) {
-      cb->OnObjectRead(addr_, OtsStatus::UNSUPPORTED_FEATURES, {});
+      cb->OnObjectRead(addr_, OtsStatus::UNSUPPORTED_FEATURES, metadata_, {});
     }
     return;
   }
@@ -633,7 +634,7 @@ void OtpClient::ReadObject(uint32_t offset, uint32_t length) {
   if (!l2cap_channel_->Connect(this)) {
     active_procedure_ = ActiveProcedure::NONE;
     if (auto cb = callbacks_.lock()) {
-      cb->OnObjectRead(addr_, OtsStatus::BUSY, {});
+      cb->OnObjectRead(addr_, OtsStatus::BUSY, metadata_, {});
     }
     return;
   }
@@ -778,7 +779,7 @@ void OtpClient::OnL2capDisconnected() {
     active_procedure_ = ActiveProcedure::NONE;
     log::error("{}, Connection closed before full object was read", addr_);
     if (auto cb = callbacks_.lock()) {
-      cb->OnObjectRead(addr_, OtsStatus::READ_FAILED, {});
+      cb->OnObjectRead(addr_, OtsStatus::READ_FAILED, metadata_, {});
     }
   }
 }
@@ -786,7 +787,7 @@ void OtpClient::OnL2capDisconnected() {
 void OtpClient::OnL2capConnectFailed() {
   active_procedure_ = ActiveProcedure::NONE;
   if (auto cb = callbacks_.lock()) {
-    cb->OnObjectRead(addr_, OtsStatus::READ_FAILED, {});
+    cb->OnObjectRead(addr_, OtsStatus::READ_FAILED, metadata_, {});
   }
 }
 
@@ -819,7 +820,7 @@ void OtpClient::OnL2capDataAvailable(uint16_t gap_handle) {
       active_procedure_ = ActiveProcedure::NONE;
       CloseL2cap();
       if (auto cb = callbacks_.lock()) {
-        cb->OnObjectRead(addr_, OtsStatus::READ_FAILED, {});
+        cb->OnObjectRead(addr_, OtsStatus::READ_FAILED, metadata_, {});
       }
       return;
     }
@@ -842,7 +843,7 @@ void OtpClient::OnL2capDataAvailable(uint16_t gap_handle) {
       ScheduleL2capInactivityClose();
     }
     if (auto cb = callbacks_.lock()) {
-      cb->OnObjectRead(addr_, OtsStatus::SUCCESS, rx_buffer_);
+      cb->OnObjectRead(addr_, OtsStatus::SUCCESS, metadata_, rx_buffer_);
     }
   }
 }

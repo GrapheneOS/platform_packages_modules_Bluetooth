@@ -29,9 +29,9 @@
 #include "jni.h"
 #include "nativehelper/ScopedLocalRef.h"
 
-namespace log = bluetooth::log;
-
 namespace android {
+
+namespace log = bluetooth::log;
 
 JNIEnv* getCallbackEnv();
 bool isCallbackThread();

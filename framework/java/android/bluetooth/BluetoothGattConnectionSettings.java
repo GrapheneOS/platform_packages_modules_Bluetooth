@@ -438,7 +438,7 @@ public final class BluetoothGattConnectionSettings {
         }
 
         public static final @NonNull Parcelable.Creator<InnerParcel> CREATOR =
-                new Creator<InnerParcel>() {
+                new Creator<>() {
                     @Override
                     public InnerParcel createFromParcel(Parcel in) {
                         return new InnerParcel(in);

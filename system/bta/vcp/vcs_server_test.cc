@@ -108,7 +108,6 @@ TEST_F(VcsTestBase, Get) {
 
 TEST_F(VcsTestBase, RegisterGattService) {
   const stack::AppCallbacks* p_gatt_event_source_cb = nullptr;
-  bluetooth::Uuid uuid;
 
   // Check GATT server app registration
   VcsServer::ServiceDescriptor service_descriptor{
@@ -116,18 +115,15 @@ TEST_F(VcsTestBase, RegisterGattService) {
           .initial_volume = 0,
           .initial_mute_state = MuteState::kNotMuted,
           .initial_volume_setting_persisted = VolumeSettingPersisted::kResetVolumeSetting};
-  EXPECT_CALL(gatt_server_interface_, AppRegister(uuid::kVolumeControlServiceUuid, _, _, false))
-          .WillOnce(DoAll(SaveArg<0>(&uuid), testing::SaveArg<2>(&p_gatt_event_source_cb),
-                          Return(0xDE)));
+  EXPECT_CALL(gatt_server_interface_, AppRegister("VcsServer", _, false))
+          .WillOnce(DoAll(testing::SaveArg<1>(&p_gatt_event_source_cb), Return(0xDE)));
   EXPECT_CALL(gatt_server_interface_, AddService(_, _)).WillOnce(Return(GATT_SERVICE_STARTED));
   vcs_->RegisterGattService(service_descriptor, &vcs_callbacks_);
   ASSERT_NE(nullptr, p_gatt_event_source_cb);
-  ASSERT_EQ(uuid::kVolumeControlServiceUuid, uuid);
   Mock::VerifyAndClearExpectations(&gatt_server_interface_);
 
   // Ignore second call to register
-  EXPECT_CALL(gatt_server_interface_, AppRegister(uuid::kVolumeControlServiceUuid, _, _, false))
-          .Times(0);
+  EXPECT_CALL(gatt_server_interface_, AppRegister("VcsServer", _, false)).Times(0);
   vcs_->RegisterGattService(service_descriptor, &vcs_callbacks_);
 
   // Make sure destructing unregisters the server interface
@@ -153,8 +149,8 @@ public:
     VcsTestBase::SetUp();
 
     // Mock GATT application registration success
-    EXPECT_CALL(gatt_server_interface_, AppRegister(uuid::kVolumeControlServiceUuid, _, _, false))
-            .WillRepeatedly(DoAll(SaveArg<2>(&p_gatt_event_source_cb_), Return(0xDE)));
+    EXPECT_CALL(gatt_server_interface_, AppRegister("VcsServer", _, false))
+            .WillRepeatedly(DoAll(SaveArg<1>(&p_gatt_event_source_cb_), Return(0xDE)));
 
     // Mock GATT service registration success
     EXPECT_CALL(gatt_server_interface_, AddService(0xDE, _))

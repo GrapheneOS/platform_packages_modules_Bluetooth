@@ -234,10 +234,10 @@ void BTA_GATTS_AppDeregister(AppId app_id) {
   log::assert_that(gatt_server_interface != nullptr, "Mock GATT server interface not set!");
   gatt_server_interface->AppDeregister(app_id);
 }
-AppId BTA_GATTS_AppRegister(const bluetooth::Uuid& app_uuid, const std::string& name,
-                            const bluetooth::stack::AppCallbacks* p_cback, bool eatt_support) {
+AppId BTA_GATTS_AppRegister(const std::string& name, const bluetooth::stack::AppCallbacks* p_cback,
+                            bool eatt_support) {
   log::assert_that(gatt_server_interface != nullptr, "Mock GATT server interface not set!");
-  return gatt_server_interface->AppRegister(app_uuid, name, p_cback, eatt_support);
+  return gatt_server_interface->AppRegister(name, p_cback, eatt_support);
 }
 tGATT_STATUS BTA_GATTS_AddService(AppId app_id, std::vector<btgatt_db_element_t>* service) {
   log::assert_that(gatt_server_interface != nullptr, "Mock GATT server interface not set!");

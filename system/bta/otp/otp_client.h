@@ -41,7 +41,7 @@ public:
   virtual void OnObjectSelected(const RawAddress& address, OtsStatus status,
                                 const ObjectMetadata& metadata) = 0;
   virtual void OnObjectRead(const RawAddress& address, OtsStatus status,
-                            const std::vector<uint8_t>& data) = 0;
+                            const ObjectMetadata& metadata, const std::vector<uint8_t>& data) = 0;
   virtual void OnObjectAborted(const RawAddress& address, OtsStatus status) = 0;
   virtual void OnObjectDiscovered(const RawAddress& address, OtsStatus status,
                                   const ObjectMetadata& metadata) = 0;
@@ -101,6 +101,7 @@ public:
   }
 
   // Getters for parsed OTS values
+  bool AreFeaturesLoaded() const { return features_loaded_; }
   uint16_t GetStartHandle() const { return start_handle_; }
   uint32_t GetOacpFeatures() const { return oacp_features_; }
   uint32_t GetOlcpFeatures() const { return olcp_features_; }

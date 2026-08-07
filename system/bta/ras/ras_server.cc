@@ -33,7 +33,6 @@
 #include "bta/include/bta_ras_api.h"
 #include "bta/ras/ras_types.h"
 #include "gd/hci/controller.h"
-#include "gd/os/rand.h"
 #include "hardware/bt_common_types.h"
 #include "main/shim/entry.h"
 #include "stack/include/bt_types.h"
@@ -145,9 +144,9 @@ public:
     }
   }
 
-  static void OnGattMtuChangedStatic(tCONN_ID conn_id, const RawAddress& remote_bda, uint16_t mtu) {
+  static void OnGattMtuChangedStatic(tCONN_ID conn_id, uint16_t mtu, tGATT_STATUS status) {
     if (instance) {
-      instance->OnGattMtuChanged(conn_id, remote_bda, mtu);
+      instance->OnGattMtuChanged(conn_id, mtu, status);
     }
   }
 
@@ -157,26 +156,22 @@ public:
       log::info("controller does not support channel sounding.");
       return;
     }
-    Uuid uuid = Uuid::From128BitBE(bluetooth::os::GenerateRandom<Uuid::kNumBytes128>());
-    app_uuid_ = uuid;
-    log::info("Register server with uuid:{}", app_uuid_.ToString());
-
     static bluetooth::stack::tGATT_REQ_CBACK ras_p_req_cb = {
             .read_characteristic_cb = OnGattReadCharacteristicStatic,
             .read_descriptor_cb = OnGattReadDescriptorStatic,
             .write_characteristic_cb = OnGattWriteCharacteristicStatic,
             .write_descriptor_cb = OnGattWriteDescriptorStatic,
             .exec_write_cb = tGATT_REQ_CBACK::do_nothing,
-            .mtu_changed_cb = OnGattMtuChangedStatic,
             .conf_cb = tGATT_REQ_CBACK::do_nothing,
     };
 
     static const stack::AppCallbacks ras_ops = {
             .p_conn_cb = OnGattConnStatic,
             .p_req_cb = &ras_p_req_cb,
+            .p_mtu_changed_cb = OnGattMtuChangedStatic,
     };
 
-    server_if_ = BTA_GATTS_AppRegister(app_uuid_, "RasServer", &ras_ops, false);
+    server_if_ = BTA_GATTS_AppRegister("RasServer", &ras_ops, false);
     log::info("app_id: {}", server_if_);
 
     if (server_if_ == stack::APP_ID_INVALID) {
@@ -397,13 +392,14 @@ public:
     callbacks_->OnRasServerConnected(identity_address);
   }
 
-  void OnGattMtuChanged(tCONN_ID /*conn_id*/, const RawAddress& remote_bda, uint16_t mtu) {
+  void OnGattMtuChanged(tCONN_ID conn_id, uint16_t mtu, tGATT_STATUS) {
     log::info("mtu is changed as {}", mtu);
-    auto it = trackers_.find(remote_bda);
+    auto it = std::find_if(trackers_.begin(), trackers_.end(),
+                           [conn_id](const auto& pair) { return pair.second.conn_id_ == conn_id; });
     if (it != trackers_.end()) {
       it->second.mtu = mtu;
 
-      RawAddress address = remote_bda;
+      RawAddress address = it->first;
       tBLE_ADDR_TYPE address_type = BLE_ADDR_PUBLIC_ID;
       btm_random_pseudo_to_identity_addr(&address, &address_type);
       callbacks_->OnMtuChangedFromServer(address, it->second.mtu);
@@ -835,7 +831,6 @@ public:
   }
 
 private:
-  bluetooth::Uuid app_uuid_;
   uint16_t server_if_;
   // A map to associate characteristics with handles
   std::unordered_map<uint16_t, RasCharacteristic> characteristics_;

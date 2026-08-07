@@ -269,8 +269,7 @@ tGATT_STATUS srvc_eng_init(void) {
     memset(&srvc_eng_cb, 0, sizeof(tSRVC_ENG_CB));
 
     /* Create a GATT profile service */
-    bluetooth::Uuid app_uuid = bluetooth::Uuid::From16Bit(UUID_SERVCLASS_DEVICE_INFO);
-    srvc_eng_cb.app_id = stack::appRegister(app_uuid, "GattServiceEngine", &srvc_gatt_cback, false);
+    srvc_eng_cb.app_id = stack::appRegister("GattServiceEngine", &srvc_gatt_cback, false);
 
     log::verbose("Srvc_Init:  app_id={}", srvc_eng_cb.app_id);
 

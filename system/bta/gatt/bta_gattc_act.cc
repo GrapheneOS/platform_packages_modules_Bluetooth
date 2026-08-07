@@ -36,7 +36,6 @@
 #include "btif/include/btif_debug_conn.h"
 #include "btif/include/btif_storage.h"
 #include "device/include/interop.h"
-#include "gd/os/rand.h"
 #include "hardware/bt_gatt_types.h"
 #include "hci/controller.h"
 #include "internal_include/stack_config.h"
@@ -65,7 +64,6 @@ static void bta_gattc_offloaded_service_chg_cback(tCONN_ID conn_id);
 
 /* opcode(tGATTC_OPTYPE) order has to be comply with internal event order */
 static uint16_t bta_gattc_opcode_to_int_evt[] = {
-        /* Skip: GATTC_OPTYPE_NONE */
         /* Skip: GATTC_OPTYPE_DISCOVERY */
         BTA_GATTC_API_READ_EVT,  /* GATTC_OPTYPE_READ */
         BTA_GATTC_API_WRITE_EVT, /* GATTC_OPTYPE_WRITE */
@@ -73,7 +71,7 @@ static uint16_t bta_gattc_opcode_to_int_evt[] = {
 };
 
 static const char* bta_gattc_op_code_name[] = {
-        "Unknown",      /* GATTC_OPTYPE_NONE */
+        "Unknown",      /* Index 0 (Unused) */
         "Discovery",    /* GATTC_OPTYPE_DISCOVERY */
         "Read",         /* GATTC_OPTYPE_READ */
         "Write",        /* GATTC_OPTYPE_WRITE */
@@ -158,8 +156,8 @@ AppId BTA_GATTC_AppRegister(const std::string& name, const tBTA_GATTC_CBACK* p_c
   stack::AppCallbacks local_gattc_cback = {
           .p_conn_cb = bta_gattc_conn_cback,
           .p_cmpl_cb = bta_gattc_cmpl_cback,
-          .p_disc_res_cb = bta_gattc_disc_res_cback,
-          .p_disc_cmpl_cb = bta_gattc_disc_cmpl_cback,
+          .p_disc_res_cb = nullptr,
+          .p_disc_cmpl_cb = nullptr,
           .p_req_cb = nullptr,
           .p_enc_cmpl_cb = p_cback->p_enc_cmpl_cb,
           .p_congestion_cb = p_cback->p_congest_cb,
@@ -170,9 +168,7 @@ AppId BTA_GATTC_AppRegister(const std::string& name, const tBTA_GATTC_CBACK* p_c
           .p_offloaded_service_chg_cb = bta_gattc_offloaded_service_chg_cback,
   };
 
-  Uuid app_uuid = Uuid::From128BitBE(bluetooth::os::GenerateRandom<Uuid::kNumBytes128>());
-
-  uint8_t app_id = stack::appRegister(app_uuid, name, &local_gattc_cback, eatt_support);
+  uint8_t app_id = stack::appRegister(name, &local_gattc_cback, eatt_support);
   if (app_id == APP_ID_INVALID) {
     log::error("Register with GATT stack failed name={}", name);
     return app_id;
@@ -182,7 +178,6 @@ AppId BTA_GATTC_AppRegister(const std::string& name, const tBTA_GATTC_CBACK* p_c
                                                   .cback = *p_cback,
                                                   .in_use = true,
                                                   .app_id = app_id,
-                                                  .app_uuid = app_uuid,
                                           }));
 
   log::debug("GATT client name={}, id={}", name, app_id);
@@ -249,14 +244,14 @@ void bta_gattc_cfg_mtu(tBTA_GATTC_CLCB* p_clcb, uint16_t mtu) {
         p_clcb->p_rcb->cback.p_cfg_mtu_cb(p_clcb->bta_conn_id, GATT_NO_RESOURCES,
                                           p_clcb->p_srcb->mtu);
       }
-      return;
+      break;
     case MTU_EXCHANGE_NOT_ALLOWED:
       log::info("Not allowed for BR/EDR devices {}", p_clcb->bda);
       if (p_clcb->p_rcb && p_clcb->p_rcb->cback.p_cfg_mtu_cb) {
         p_clcb->p_rcb->cback.p_cfg_mtu_cb(p_clcb->bta_conn_id, GATT_ERR_UNLIKELY,
                                           p_clcb->p_srcb->mtu);
       }
-      return;
+      break;
     case MTU_EXCHANGE_ALREADY_DONE:
       /* Check if MTU is not already set, if so, just report it back to the user
        * and continue with other requests.
@@ -265,23 +260,22 @@ void bta_gattc_cfg_mtu(tBTA_GATTC_CLCB* p_clcb, uint16_t mtu) {
       if (p_clcb->p_rcb && p_clcb->p_rcb->cback.p_cfg_mtu_cb) {
         p_clcb->p_rcb->cback.p_cfg_mtu_cb(p_clcb->bta_conn_id, GATT_SUCCESS, current_mtu);
       }
-      return;
+      break;
     case MTU_EXCHANGE_IN_PROGRESS:
       // Some other client already requested MTU exchange. When we get response, we will send it to
       // all clients interested in this device
       log::info("Already waiting for response: {}", p_clcb->p_rcb->app_id);
-      return;
+      break;
 
     case MTU_EXCHANGE_NOT_DONE_YET:
       /* OK to proceed */
+      tGATT_STATUS status = GATTC_ConfigureMTU(p_clcb->bta_conn_id, mtu);
+      if (status != GATT_SUCCESS && status != GATT_CMD_STARTED) {
+        if (p_clcb->p_rcb && p_clcb->p_rcb->cback.p_cfg_mtu_cb) {
+          p_clcb->p_rcb->cback.p_cfg_mtu_cb(p_clcb->bta_conn_id, status, p_clcb->p_srcb->mtu);
+        }
+      }
       break;
-  }
-
-  tGATT_STATUS status = GATTC_ConfigureMTU(p_clcb->bta_conn_id, mtu);
-  if (status != GATT_SUCCESS && status != GATT_CMD_STARTED) {
-    if (p_clcb->p_rcb && p_clcb->p_rcb->cback.p_cfg_mtu_cb) {
-      p_clcb->p_rcb->cback.p_cfg_mtu_cb(p_clcb->bta_conn_id, status, p_clcb->p_srcb->mtu);
-    }
   }
 }
 
@@ -502,7 +496,6 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, tGATTC_OPTYPE op, tGATT_STATUS s
     case GATTC_OPTYPE_EXE_WRITE:
       break;
 
-    case GATTC_OPTYPE_NONE:
     case GATTC_OPTYPE_DISCOVERY:
     case GATTC_OPTYPE_NOTIFICATION:
     case GATTC_OPTYPE_INDICATION:

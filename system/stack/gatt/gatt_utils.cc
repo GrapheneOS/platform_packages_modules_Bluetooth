@@ -246,12 +246,12 @@ tGATT_HDL_LIST_ELEM* gatt_find_hdl_buffer_by_handle(uint16_t handle) {
  * Returns    Pointer to the buffer, NULL no buffer available
  *
  ******************************************************************************/
-std::list<tGATT_HDL_LIST_ELEM>::iterator gatt_find_hdl_buffer_by_app_id(const Uuid& app_uuid128,
+std::list<tGATT_HDL_LIST_ELEM>::iterator gatt_find_hdl_buffer_by_app_id(AppId app_id,
                                                                         uint16_t start_handle) {
   auto end_it = gatt_cb.hdl_list_info->end();
   auto it = gatt_cb.hdl_list_info->begin();
   for (; it != end_it; it++) {
-    if (app_uuid128 == it->asgn_range.app_uuid128 && (start_handle == it->asgn_range.s_handle)) {
+    if (app_id == it->asgn_range.app_id && (start_handle == it->asgn_range.s_handle)) {
       return it;
     }
   }
@@ -263,11 +263,11 @@ std::list<tGATT_HDL_LIST_ELEM>::iterator gatt_find_hdl_buffer_by_app_id(const Uu
  * free the service attribute database buffers by the owner of the service app
  * ID.
  */
-void gatt_free_srvc_db_buffer_app_id(const Uuid& app_id) {
+void gatt_free_srvc_db_buffer_app_id(AppId app_id) {
   auto it = gatt_cb.hdl_list_info->begin();
   auto end = gatt_cb.hdl_list_info->end();
   while (it != end) {
-    if (app_id == it->asgn_range.app_uuid128) {
+    if (app_id == it->asgn_range.app_id) {
       it = gatt_cb.hdl_list_info->erase(it);
     } else {
       it++;
@@ -1075,23 +1075,16 @@ bool gatt_tcb_is_cid_busy(tGATT_TCB& tcb, uint16_t cid) {
  *                  block.
  *
  ******************************************************************************/
-tGATT_CLCB* gatt_clcb_alloc(tCONN_ID conn_id) {
-  tGATT_CLCB clcb = {};
+tGATT_CLCB& gatt_clcb_alloc(tCONN_ID conn_id, tGATTC_OPTYPE type) {
   AppId app_id = gatt_get_app_id(conn_id);
   tTCB_IDX tcb_idx = gatt_get_tcb_idx(conn_id);
   tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(tcb_idx);
   tGATT_REG* p_reg = gatt_get_regcb(app_id);
 
-  clcb.conn_id = conn_id;
-  clcb.p_reg = p_reg;
-  clcb.p_tcb = p_tcb;
   /* Use eatt only when clients wants that */
-  clcb.cid = gatt_tcb_get_att_cid(*p_tcb, p_reg->eatt_support);
+  uint16_t cid = gatt_tcb_get_att_cid(*p_tcb, p_reg->eatt_support);
 
-  gatt_cb.clcb_queue.emplace_back(clcb);
-  auto p_clcb = &(gatt_cb.clcb_queue.back());
-
-  return p_clcb;
+  return gatt_cb.clcb_queue.emplace_back(conn_id, type, p_tcb, p_reg, cid);
 }
 
 /*******************************************************************************
@@ -1791,11 +1784,6 @@ void gatt_cleanup_upon_disc(const RawAddress& bda, tGATT_DISCONN_REASON reason,
 
     gatt_stop_rsp_timer(&(*clcb_it));
     log::verbose("found p_clcb conn_id={}", clcb_it->conn_id);
-    if (clcb_it->operation == GATTC_OPTYPE_NONE) {
-      clcb_it = gatt_cb.clcb_queue.erase(clcb_it);
-      continue;
-    }
-
     tGATT_CLCB* p_clcb = &(*clcb_it);
     ++clcb_it;
     gatt_end_operation(p_clcb, GATT_ERROR, NULL);

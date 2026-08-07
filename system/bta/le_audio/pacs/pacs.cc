@@ -173,7 +173,6 @@ struct Pacs::service_impl {
             .write_characteristic_cb = OnGattWriteCharacteristicStatic,
             .write_descriptor_cb = OnGattWriteDescriptorStatic,
             .exec_write_cb = tGATT_REQ_CBACK::do_nothing,
-            .mtu_changed_cb = tGATT_REQ_CBACK::do_nothing,
             .conf_cb = tGATT_REQ_CBACK::do_nothing,
     };
 
@@ -182,8 +181,7 @@ struct Pacs::service_impl {
             .p_req_cb = &pacs_callbacks,
     };
 
-    server_if_ = BTA_GATTS_AppRegister(uuid::kPublishedAudioCapabilityServiceUuid, "PacsServer",
-                                       &pacs_ops, true /* eatt_support */);
+    server_if_ = BTA_GATTS_AppRegister("PacsServer", &pacs_ops, true /* eatt_support */);
     log::assert_that(server_if_ != stack::APP_ID_INVALID, "Failed to register GATT Server");
     log::info("GATT Server Registered with app_id: {}", server_if_);
 

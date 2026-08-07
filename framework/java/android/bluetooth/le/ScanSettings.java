@@ -331,7 +331,7 @@ public final class ScanSettings implements Parcelable {
     }
 
     public static final @NonNull Parcelable.Creator<ScanSettings> CREATOR =
-            new Creator<ScanSettings>() {
+            new Creator<>() {
                 @Override
                 public ScanSettings[] newArray(int size) {
                     return new ScanSettings[size];
@@ -361,6 +361,30 @@ public final class ScanSettings implements Parcelable {
             if (CompatChanges.isChangeEnabled(CHANGE_DEFAULT_TRACKABLE_ADV_NUMBER)) {
                 mNumOfMatchesPerFilter = MATCH_NUM_FEW_ADVERTISEMENT;
             }
+        }
+
+        /** Create an empty builder. */
+        @RequiresNoPermission
+        public Builder() {}
+
+        /**
+         * Create a builder with copies of information from original object.
+         *
+         * @param original original object
+         */
+        @Hide
+        @RequiresNoPermission
+        public Builder(@NonNull ScanSettings original) {
+            mScanMode = original.getScanMode();
+            mCallbackType = original.getCallbackType();
+            mScanResultType = original.getScanResultType();
+            mReportDelayMillis = original.getReportDelayMillis();
+            mMatchMode = original.getMatchMode();
+            mNumOfMatchesPerFilter = original.getNumOfMatches();
+            mLegacy = original.getLegacy();
+            mPhy = original.getPhy();
+            mRssiThreshold = original.getRssiThreshold();
+            mScanType = original.getScanType();
         }
 
         /**

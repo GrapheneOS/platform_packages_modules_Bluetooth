@@ -80,7 +80,7 @@ static void gap_write_characteristic_or_descriptor_cback(tCONN_ID conn_id, uint3
                                                          uint8_t* value, uint16_t len);
 static void gap_exec_write_cback(tCONN_ID conn_id, uint32_t trans_id, const RawAddress& remote_bda,
                                  tGATT_EXEC_FLAG exec_write);
-static void gap_mtu_changed_cback(tCONN_ID conn_id, const RawAddress& remote_bda, uint16_t mtu);
+static void gap_mtu_changed_cback(tCONN_ID conn_id, uint16_t mtu, tGATT_STATUS status);
 static void gap_conf_cback(tCONN_ID conn_id, uint32_t trans_id, const RawAddress& remote_bda);
 
 static stack::tGATT_REQ_CBACK gap_req_cback = {
@@ -89,7 +89,6 @@ static stack::tGATT_REQ_CBACK gap_req_cback = {
         .write_characteristic_cb = gap_write_characteristic_or_descriptor_cback,
         .write_descriptor_cb = gap_write_characteristic_or_descriptor_cback,
         .exec_write_cb = gap_exec_write_cback,
-        .mtu_changed_cb = gap_mtu_changed_cback,
         .conf_cb = gap_conf_cback,
 };
 
@@ -99,6 +98,7 @@ stack::AppCallbacks gap_cback = {
         .p_disc_res_cb = nullptr,
         .p_disc_cmpl_cb = nullptr,
         .p_req_cb = &gap_req_cback,
+        .p_mtu_changed_cb = gap_mtu_changed_cback,
         .p_enc_cmpl_cb = nullptr,
         .p_congestion_cb = nullptr,
         .p_phy_update_cb = nullptr,
@@ -257,8 +257,7 @@ static void gap_exec_write_cback(tCONN_ID /*conn_id*/, uint32_t /*trans_id*/,
   log::verbose("Ignore GATTS_REQ_TYPE_WRITE_EXEC");
 }
 
-static void gap_mtu_changed_cback(tCONN_ID /*conn_id*/, const RawAddress& /*remote_bda*/,
-                                  uint16_t mtu) {
+static void gap_mtu_changed_cback(tCONN_ID, uint16_t mtu, tGATT_STATUS) {
   log::verbose("Get MTU exchange new mtu size: {}", mtu);
 }
 
@@ -459,13 +458,9 @@ LeAppearance gap_get_local_appearance(void) {
  *
  ******************************************************************************/
 void gap_attr_db_init(void) {
-  /* Fill our internal UUID with a fixed pattern 0x82 */
-  std::array<uint8_t, Uuid::kNumBytes128> tmp;
-  tmp.fill(0x82);
-  Uuid app_uuid = Uuid::From128BitBE(tmp);
   gatt_attr.fill({});
 
-  app_id = stack::appRegister(app_uuid, "Gap", &gap_cback, false);
+  app_id = stack::appRegister("Gap", &gap_cback, false);
 
   Uuid svc_uuid = Uuid::From16Bit(UUID_SERVCLASS_GAP_SERVER);
   Uuid name_uuid = Uuid::From16Bit(GATT_UUID_GAP_DEVICE_NAME);

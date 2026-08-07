@@ -1,2 +1,4 @@
 0001-Add-support-for-default-values-in-sysprop-definition.patch
 0002-Remove-FMT_STRING-as-it-trigger-clang-bug-and-compil.patch
+0003-sysprop-Update-sprintf-to-use-snprintf.patch
+0004-Fix-compiler-ambiguity-for-writable-sysprops-with-de.patch

@@ -36,6 +36,7 @@ using bluetooth::mcp::McpClientCallbacks;
 using bluetooth::mcp::McpClientInterface;
 using bluetooth::mcp::MediaControlResultCode;
 using bluetooth::mcp::MediaState;
+using bluetooth::mcp::OtsTransferStatus;
 using bluetooth::mcp::PlayingOrder;
 
 namespace android {
@@ -53,6 +54,14 @@ static jmethodID method_onSeekingSpeedChanged;
 static jmethodID method_onMediaStateChanged;
 static jmethodID method_onMediaControlResult;
 static jmethodID method_onOpcodesSupportedChanged;
+static jmethodID method_onCurrentTrackSegmentsObjectIdChanged;
+static jmethodID method_onCurrentTrackObjectIdChanged;
+static jmethodID method_onNextTrackObjectIdChanged;
+static jmethodID method_onParentGroupObjectIdChanged;
+static jmethodID method_onCurrentGroupObjectIdChanged;
+static jmethodID method_onMediaPlayerIconObjectIdChanged;
+static jmethodID method_onObjectDiscoveryComplete;
+static jmethodID method_onObjectReadResult;
 
 static McpClientInterface* sMcpClientInterface = nullptr;
 static std::shared_timed_mutex interface_mutex;
@@ -105,9 +114,14 @@ public:
     }
 
     ScopedLocalRef<jbyteArray> addr = addressToJByteArray(sCallbackEnv, address);
-    jstring j_name = sCallbackEnv->NewStringUTF(name.c_str());
+    const char* name_ptr = name.c_str();
+    if (!sCallbackEnv.isValidUtf(name_ptr)) {
+      log::error("name is not a valid UTF-8 string.");
+      name_ptr = "";
+    }
+    ScopedLocalRef<jstring> j_name(sCallbackEnv.get(), sCallbackEnv->NewStringUTF(name_ptr));
     sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onMediaPlayerNameChanged, addr.get(),
-                                 media_controller_id, j_name);
+                                 media_controller_id, j_name.get());
   }
 
   void OnTrackChanged(const RawAddress& address, int media_controller_id) override {
@@ -136,9 +150,14 @@ public:
     }
 
     ScopedLocalRef<jbyteArray> addr = addressToJByteArray(sCallbackEnv, address);
-    jstring j_title = sCallbackEnv->NewStringUTF(title.c_str());
+    const char* title_ptr = title.c_str();
+    if (!sCallbackEnv.isValidUtf(title_ptr)) {
+      log::error("title is not a valid UTF-8 string.");
+      title_ptr = "";
+    }
+    ScopedLocalRef<jstring> j_title(sCallbackEnv.get(), sCallbackEnv->NewStringUTF(title_ptr));
     sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onTrackTitleChanged, addr.get(),
-                                 media_controller_id, j_title);
+                                 media_controller_id, j_title.get());
   }
 
   void OnTrackDurationChanged(const RawAddress& address, int media_controller_id,
@@ -283,6 +302,166 @@ public:
     ScopedLocalRef<jbyteArray> addr = addressToJByteArray(sCallbackEnv, address);
     sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onOpcodesSupportedChanged, addr.get(),
                                  media_controller_id, (jint)opcodes);
+  }
+
+  void OnCurrentTrackSegmentsObjectIdChanged(const RawAddress& address, int media_controller_id,
+                                             uint64_t object_id) override {
+    log::info("addr: {}, id: {}, object_id: 0x{:012x}", address.ToRedactedStringForLogging(),
+              media_controller_id, object_id);
+
+    std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
+    CallbackEnv sCallbackEnv(__func__);
+    if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
+      return;
+    }
+
+    ScopedLocalRef<jbyteArray> addr = addressToJByteArray(sCallbackEnv, address);
+    sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onCurrentTrackSegmentsObjectIdChanged,
+                                 addr.get(), media_controller_id, (jlong)object_id);
+  }
+
+  void OnCurrentTrackObjectIdChanged(const RawAddress& address, int media_controller_id,
+                                     uint64_t object_id) override {
+    log::info("addr: {}, id: {}, object_id: 0x{:012x}", address.ToRedactedStringForLogging(),
+              media_controller_id, object_id);
+
+    std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
+    CallbackEnv sCallbackEnv(__func__);
+    if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
+      return;
+    }
+
+    ScopedLocalRef<jbyteArray> addr = addressToJByteArray(sCallbackEnv, address);
+    sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onCurrentTrackObjectIdChanged, addr.get(),
+                                 media_controller_id, (jlong)object_id);
+  }
+
+  void OnNextTrackObjectIdChanged(const RawAddress& address, int media_controller_id,
+                                  uint64_t object_id) override {
+    log::info("addr: {}, id: {}, object_id: 0x{:012x}", address.ToRedactedStringForLogging(),
+              media_controller_id, object_id);
+
+    std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
+    CallbackEnv sCallbackEnv(__func__);
+    if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
+      return;
+    }
+
+    ScopedLocalRef<jbyteArray> addr = addressToJByteArray(sCallbackEnv, address);
+    sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onNextTrackObjectIdChanged, addr.get(),
+                                 media_controller_id, (jlong)object_id);
+  }
+
+  void OnParentGroupObjectIdChanged(const RawAddress& address, int media_controller_id,
+                                    uint64_t object_id) override {
+    log::info("addr: {}, id: {}, object_id: 0x{:012x}", address.ToRedactedStringForLogging(),
+              media_controller_id, object_id);
+
+    std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
+    CallbackEnv sCallbackEnv(__func__);
+    if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
+      return;
+    }
+
+    ScopedLocalRef<jbyteArray> addr = addressToJByteArray(sCallbackEnv, address);
+    sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onParentGroupObjectIdChanged, addr.get(),
+                                 media_controller_id, (jlong)object_id);
+  }
+
+  void OnCurrentGroupObjectIdChanged(const RawAddress& address, int media_controller_id,
+                                     uint64_t object_id) override {
+    log::info("addr: {}, id: {}, object_id: 0x{:012x}", address.ToRedactedStringForLogging(),
+              media_controller_id, object_id);
+
+    std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
+    CallbackEnv sCallbackEnv(__func__);
+    if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
+      return;
+    }
+
+    ScopedLocalRef<jbyteArray> addr = addressToJByteArray(sCallbackEnv, address);
+    sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onCurrentGroupObjectIdChanged, addr.get(),
+                                 media_controller_id, (jlong)object_id);
+  }
+
+  void OnMediaPlayerIconObjectIdChanged(const RawAddress& address, int media_controller_id,
+                                        uint64_t object_id) override {
+    log::info("addr: {}, id: {}, object_id: 0x{:012x}", address.ToRedactedStringForLogging(),
+              media_controller_id, object_id);
+
+    std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
+    CallbackEnv sCallbackEnv(__func__);
+    if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
+      return;
+    }
+
+    ScopedLocalRef<jbyteArray> addr = addressToJByteArray(sCallbackEnv, address);
+    sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onMediaPlayerIconObjectIdChanged, addr.get(),
+                                 media_controller_id, (jlong)object_id);
+  }
+
+  void OnObjectDiscoveryComplete(const RawAddress& address, int media_controller_id,
+                                 OtsTransferStatus status,
+                                 const std::vector<uint8_t>& flat_metadata) override {
+    log::info("addr: {}, id: {}, status: {}, size: {}", address.ToRedactedStringForLogging(),
+              media_controller_id, static_cast<int>(status), flat_metadata.size());
+
+    std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
+    CallbackEnv sCallbackEnv(__func__);
+    if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
+      return;
+    }
+
+    ScopedLocalRef<jbyteArray> addr = addressToJByteArray(sCallbackEnv, address);
+    ScopedLocalRef<jbyteArray> j_data(sCallbackEnv.get(),
+                                      sCallbackEnv->NewByteArray(flat_metadata.size()));
+    if (j_data.get() != nullptr) {
+      sCallbackEnv->SetByteArrayRegion(j_data.get(), 0, flat_metadata.size(),
+                                       reinterpret_cast<const jbyte*>(flat_metadata.data()));
+    }
+    sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onObjectDiscoveryComplete, addr.get(),
+                                 media_controller_id, (jint)status, j_data.get());
+  }
+
+  void OnObjectReadResult(const RawAddress& address, int media_controller_id,
+                          OtsTransferStatus status, uint64_t object_id, const std::string& name,
+                          const bluetooth::Uuid& type, uint32_t current_size, uint32_t properties,
+                          const std::vector<uint8_t>& data) override {
+    log::info(
+            "addr: {}, id: {}, status: {}, object_id: 0x{:012x}, name: '{}', type: {}, "
+            "current_size: {}, properties: {}, size: {}",
+            address.ToRedactedStringForLogging(), media_controller_id, static_cast<int>(status),
+            object_id, name, type.ToString(), current_size, properties, data.size());
+
+    std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
+    CallbackEnv sCallbackEnv(__func__);
+    if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
+      return;
+    }
+
+    ScopedLocalRef<jbyteArray> addr = addressToJByteArray(sCallbackEnv, address);
+    ScopedLocalRef<jbyteArray> j_data(sCallbackEnv.get(), sCallbackEnv->NewByteArray(data.size()));
+    if (j_data.get() != nullptr) {
+      sCallbackEnv->SetByteArrayRegion(j_data.get(), 0, data.size(),
+                                       reinterpret_cast<const jbyte*>(data.data()));
+    }
+    const char* name_ptr = name.c_str();
+    if (!sCallbackEnv.isValidUtf(name_ptr)) {
+      log::error("name is not a valid UTF-8 string.");
+      name_ptr = "";
+    }
+    ScopedLocalRef<jstring> j_name(sCallbackEnv.get(), sCallbackEnv->NewStringUTF(name_ptr));
+
+    auto uuid_bytes = type.To128BitBE();
+    ScopedLocalRef<jbyteArray> j_uuid(sCallbackEnv.get(), sCallbackEnv->NewByteArray(16));
+    if (j_uuid.get() != nullptr) {
+      sCallbackEnv->SetByteArrayRegion(j_uuid.get(), 0, 16,
+                                       reinterpret_cast<const jbyte*>(uuid_bytes.data()));
+    }
+
+    sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onObjectReadResult, addr.get(),
+                                 media_controller_id, (jint)status, (jlong)object_id, j_name.get(),
+                                 j_uuid.get(), (jint)current_size, (jint)properties, j_data.get());
   }
 };
 
@@ -502,6 +681,30 @@ static void setPlayingOrderNative(JNIEnv* env, jobject /* object */, jbyteArray 
                                        static_cast<PlayingOrder>(playing_order));
 }
 
+static void discoverAllObjectsMetadataNative(JNIEnv* env, jobject /* object */, jbyteArray address,
+                                             jint media_controller_id) {
+  log::info("");
+  std::shared_lock<std::shared_timed_mutex> lock(interface_mutex);
+  if (!sMcpClientInterface) {
+    log::error("sMcpClientInterface is null");
+    return;
+  }
+  RawAddress bd_addr = addressFromJByteArray(env, address);
+  sMcpClientInterface->DiscoverAllObjectsMetadata(bd_addr, media_controller_id);
+}
+
+static void readObjectNative(JNIEnv* env, jobject /* object */, jbyteArray address,
+                             jint media_controller_id, jlong object_id) {
+  log::info("");
+  std::shared_lock<std::shared_timed_mutex> lock(interface_mutex);
+  if (!sMcpClientInterface) {
+    log::error("sMcpClientInterface is null");
+    return;
+  }
+  RawAddress bd_addr = addressFromJByteArray(env, address);
+  sMcpClientInterface->ReadObject(bd_addr, media_controller_id, static_cast<uint64_t>(object_id));
+}
+
 int register_com_android_bluetooth_mcp_client(JNIEnv* env) {
   const JNINativeMethod methods[] = {
           {"initNative", "()V", reinterpret_cast<void*>(initNative)},
@@ -519,6 +722,9 @@ int register_com_android_bluetooth_mcp_client(JNIEnv* env) {
           {"setTrackPositionNative", "([BII)V", reinterpret_cast<void*>(setTrackPositionNative)},
           {"setPlaybackSpeedNative", "([BIB)V", reinterpret_cast<void*>(setPlaybackSpeedNative)},
           {"setPlayingOrderNative", "([BII)V", reinterpret_cast<void*>(setPlayingOrderNative)},
+          {"discoverAllObjectsMetadataNative", "([BI)V",
+           reinterpret_cast<void*>(discoverAllObjectsMetadataNative)},
+          {"readObjectNative", "([BIJ)V", reinterpret_cast<void*>(readObjectNative)},
   };
   const char* jniNativeInterfaceClass = "com/android/bluetooth/mcp/McpClientNativeInterface";
   const int result = REGISTER_NATIVE_METHODS(env, jniNativeInterfaceClass, methods);
@@ -544,6 +750,15 @@ int register_com_android_bluetooth_mcp_client(JNIEnv* env) {
           {"onMediaStateChanged", "([BII)V", &method_onMediaStateChanged},
           {"onMediaControlResult", "([BIII)V", &method_onMediaControlResult},
           {"onOpcodesSupportedChanged", "([BII)V", &method_onOpcodesSupportedChanged},
+          {"onCurrentTrackSegmentsObjectIdChanged", "([BIJ)V",
+           &method_onCurrentTrackSegmentsObjectIdChanged},
+          {"onCurrentTrackObjectIdChanged", "([BIJ)V", &method_onCurrentTrackObjectIdChanged},
+          {"onNextTrackObjectIdChanged", "([BIJ)V", &method_onNextTrackObjectIdChanged},
+          {"onParentGroupObjectIdChanged", "([BIJ)V", &method_onParentGroupObjectIdChanged},
+          {"onCurrentGroupObjectIdChanged", "([BIJ)V", &method_onCurrentGroupObjectIdChanged},
+          {"onMediaPlayerIconObjectIdChanged", "([BIJ)V", &method_onMediaPlayerIconObjectIdChanged},
+          {"onObjectDiscoveryComplete", "([BII[B)V", &method_onObjectDiscoveryComplete},
+          {"onObjectReadResult", "([BIIJLjava/lang/String;[BII[B)V", &method_onObjectReadResult},
   };
   GET_JAVA_METHODS(env, "com/android/bluetooth/mcp/McpClientNativeCallback", javaMethods);
 

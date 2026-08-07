@@ -75,7 +75,7 @@ static void appStartIf(AppId app_id) {
  * Description      This function is called to register an  application
  *                  with GATT
  *
- * Parameter        p_app_uuid128: Application UUID
+ * Parameter        name: Application name
  *                  p_cb_info: callback functions.
  *                  eatt_support: indicate eatt support.
  *
@@ -83,15 +83,7 @@ static void appStartIf(AppId app_id) {
  *                  with GATT
  *
  ******************************************************************************/
-AppId appRegister(const Uuid& app_uuid128, const std::string& name, const AppCallbacks* p_cb_info,
-                  bool eatt_support) {
-  for (auto& [app_id, p_reg] : gatt_cb.cl_rcb_map) {
-    if (p_reg->app_uuid128 == app_uuid128) {
-      log::error("Application already registered, uuid={}", app_uuid128.ToString());
-      return 0;
-    }
-  }
-
+AppId appRegister(const std::string& name, const AppCallbacks* p_cb_info, bool eatt_support) {
   if (stack_config_get_interface()->get_pts_use_eatt_for_all_services()) {
     log::info("PTS: Force to use EATT for servers");
     eatt_support = true;
@@ -109,14 +101,12 @@ AppId appRegister(const Uuid& app_uuid128, const std::string& name, const AppCal
 
   auto [it, ret] = gatt_cb.cl_rcb_map.emplace(app_id, std::make_unique<tGATT_REG>());
   tGATT_REG* p_reg = it->second.get();
-  p_reg->app_uuid128 = app_uuid128;
   p_reg->app_id = app_id;
   p_reg->app_cb = *p_cb_info;
   p_reg->in_use = true;
   p_reg->eatt_support = eatt_support;
   p_reg->name = name;
-  log::info("Allocated name:{} uuid:{} app_id:{} eatt_support:{}", name, app_uuid128.ToString(),
-            p_reg->app_id, eatt_support);
+  log::info("Allocated name:{} app_id:{} eatt_support:{}", name, p_reg->app_id, eatt_support);
 
   do_in_main_thread(base::BindOnce(&appStartIf, app_id));
 
@@ -174,7 +164,7 @@ void appDeregister(AppId app_id) {
   }
 
   /* free all services db buffers if owned by this application */
-  gatt_free_srvc_db_buffer_app_id(p_reg->app_uuid128);
+  gatt_free_srvc_db_buffer_app_id(app_id);
 
   /* When an application deregisters, check remove the link associated with the
    * app */

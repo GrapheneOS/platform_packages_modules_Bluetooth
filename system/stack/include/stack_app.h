@@ -52,13 +52,16 @@ struct tGATT_REQ_CBACK {
                               uint8_t* value, uint16_t len);
   void (&exec_write_cb)(tCONN_ID conn_id, uint32_t trans_id, const RawAddress& remote_bda,
                         tGATT_EXEC_FLAG exec_write);
-  void (&mtu_changed_cb)(tCONN_ID conn_id, const RawAddress& remote_bda, uint16_t mtu);
   void (&conf_cb)(tCONN_ID conn_id, uint32_t trans_id, const RawAddress& remote_bda);
 
   /* in case your server implementation needs to do nothing... */
   template <typename... Args>
   static void do_nothing(Args...) noexcept {}
 };
+/* Define a callback function when MTU is changed.
+ * status is only set to some error code for a client that triggered MTU change that can't be
+ * performed, i.e. bad transport, disconnected device etc. */
+typedef void(tGATT_MTU_CHANGED_CBACK)(tCONN_ID conn_id, uint16_t mtu, tGATT_STATUS status);
 /* channel congestion/uncongestion callback */
 typedef void(tGATT_CONGESTION_CBACK)(tCONN_ID conn_id, bool congested);
 /* Define a callback function when encryption is established. */
@@ -90,6 +93,7 @@ typedef struct {
   tGATT_DISC_RES_CB* p_disc_res_cb{nullptr};
   tGATT_DISC_CMPL_CB* p_disc_cmpl_cb{nullptr};
   tGATT_REQ_CBACK* p_req_cb{nullptr};
+  tGATT_MTU_CHANGED_CBACK* p_mtu_changed_cb{nullptr};
   tGATT_ENC_CMPL_CB* p_enc_cmpl_cb{nullptr};
   tGATT_CONGESTION_CBACK* p_congestion_cb{nullptr};
   tGATT_PHY_UPDATE_CB* p_phy_update_cb{nullptr};
@@ -105,10 +109,7 @@ inline constexpr AppId APP_ID_INVALID = static_cast<AppId>(0);
  *
  * Function         stack::appRegister
  *
- * Description      This function is called to register an  application
- *                  with GATT
- *
- * Parameter        p_app_uuid128: Application UUID
+ * Parameter        name: Application name
  *                  p_cb_info: callback functions.
  *                  eatt_support: set support for eatt
  *
@@ -116,8 +117,8 @@ inline constexpr AppId APP_ID_INVALID = static_cast<AppId>(0);
  *                  with GATT
  *
  ******************************************************************************/
-[[nodiscard]] AppId appRegister(const bluetooth::Uuid& p_app_uuid128, const std::string& name,
-                                const AppCallbacks* p_cb_info, bool eatt_support);
+[[nodiscard]] AppId appRegister(const std::string& name, const AppCallbacks* p_cb_info,
+                                bool eatt_support);
 
 /*******************************************************************************
  *

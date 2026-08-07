@@ -38,7 +38,6 @@
 #include "bta/gatt/bta_gattc_int.h"
 #include "bta/include/bta_gatt_database.h"
 #include "device/include/interop.h"
-#include "gd/os/rand.h"
 #include "internal_include/bt_target.h"
 #include "internal_include/stack_config.h"
 #include "osi/include/allocator.h"
@@ -256,7 +255,8 @@ static void bta_gattc_service_discover_op_cmpl(tCONN_ID conn_id, tGATTC_OPTYPE o
 }
 
 /** callback function to GATT client stack */
-void bta_gattc_disc_res_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, tGATT_DISC_RES* p_data) {
+static void bta_gattc_disc_res_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type,
+                                     tGATT_DISC_RES* p_data) {
   tBTA_GATTC_SERV* p_srvc_cb = bta_gattc_find_scb_by_cid(conn_id);
 
   if (!p_srvc_cb) {
@@ -293,7 +293,8 @@ void bta_gattc_disc_res_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, tGATT
   }
 }
 
-void bta_gattc_disc_cmpl_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, tGATT_STATUS status) {
+static void bta_gattc_disc_cmpl_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type,
+                                      tGATT_STATUS status) {
   tBTA_GATTC_SERV* p_srvc_cb = bta_gattc_find_scb_by_cid(conn_id);
   if (!p_srvc_cb) {
     return;
@@ -797,9 +798,8 @@ void bta_gattc_service_discovery_client_init(void) {
           .p_offloaded_service_chg_cb = nullptr,
   };
 
-  Uuid app_uuid = Uuid::From128BitBE(bluetooth::os::GenerateRandom<Uuid::kNumBytes128>());
-  central_client_app_id = bluetooth::stack::appRegister(app_uuid, "GattServiceDiscovery",
-                                                        &local_gattc_cback, false);
+  central_client_app_id =
+          bluetooth::stack::appRegister("GattServiceDiscovery", &local_gattc_cback, false);
 }
 
 void bta_gattc_service_discovery_client_deinit(void) {

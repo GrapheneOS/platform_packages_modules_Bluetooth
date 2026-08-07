@@ -32,10 +32,12 @@
 #include <bluetooth/types/bt_octets.h>
 #include <com_android_bluetooth_flags.h>
 
+#include <algorithm>
 #include <string>
 
 #include "btif/include/btif_storage.h"
 #include "btm_sec_api.h"
+#include "btm_sec_api_types.h"
 #include "btm_security.h"
 #include "connection_manager/connection_manager.h"
 #include "internal_include/bt_target.h"
@@ -556,16 +558,8 @@ BtmDevice* btm_get_dev_with_lenc(const RawAddress& bd_addr) {
   return get_main_thread()->DoInThreadSynchronously(&find_dev_with_lenc, bd_addr);
 }
 
-/*******************************************************************************
- *
- * Function         btm_consolidate_dev
- *
- * Description      combine security records if identified as same peer
- *
- * Returns          none
- *
- ******************************************************************************/
-void btm_consolidate_dev(BtmDevice* p_target) {
+// TODO (b/534548787): Remove this function after btm_consolidate_dev is shipped
+static void btm_consolidate_dev_(BtmDevice* p_target) {
   for (BtmDevice& device : BtmSecurity::Get().device_records_) {
     if (!device.IsInitialized() || (p_target == &device)) {
       continue;
@@ -628,6 +622,91 @@ static BTM_CONSOLIDATION_CB* btm_consolidate_cb = nullptr;
 
 void BTM_SetConsolidationCallback(BTM_CONSOLIDATION_CB* cb) { btm_consolidate_cb = cb; }
 
+static void merge_device_records(BtmDevice& new_dev, BtmDevice& existing_dev) {
+  log::info("Consolidating records for {} into {}", existing_dev.bd_addr, new_dev.bd_addr);
+
+  if (com_android_bluetooth_flags_encryption_using_transient_application_key()) {
+    existing_dev.sec_rec.tak_info.reset();
+    new_dev.sec_rec.tak_info.reset();
+  }
+
+  bool new_dev_connected_le = (new_dev.ble_hci_handle != HCI_INVALID_HANDLE);
+  bool existing_dev_connected_le = (existing_dev.ble_hci_handle != HCI_INVALID_HANDLE);
+
+  // If multiple LE connections exist to the same device, the values from the new connection
+  // should be prioritized, and older links should be disconnected.
+  if (new_dev_connected_le && existing_dev_connected_le) {
+    log::warn("Disconnecting older LE connection handle 0x{:04x} to {}",
+              existing_dev.ble_hci_handle, existing_dev.bd_addr);
+    const std::string comment = "merge_device_records: disconnect older LE link";
+    acl_disconnect_from_handle(existing_dev.ble_hci_handle, HCI_ERR_PEER_USER, comment);
+
+    // Pretend that the link is already disconnected
+    btm_sec_disconnected(existing_dev.ble_hci_handle, HCI_ERR_CONN_CAUSE_LOCAL_HOST, comment);
+    existing_dev.ble_hci_handle = HCI_INVALID_HANDLE;
+    existing_dev_connected_le = false;
+  }
+
+  new_dev.Consolidate(existing_dev);
+
+  // If new record is not connected over LE and the existing record is not, then this consolidation
+  // is because of BR/EDR to LE CTKD. We have to migrate the existing LE link to new record and
+  // consolidate ACL/L2CAP/GATT layers for that connection.
+  if (!new_dev_connected_le && existing_dev_connected_le) {
+    log::info("Migrating existing LE connection to {} on handle 0x{:04x}", new_dev.bd_addr,
+              new_dev.ble_hci_handle);
+    btm_acl_consolidate(new_dev.bd_addr, existing_dev.bd_addr);
+    stack::l2cap::get_interface().L2CA_Consolidate(new_dev.bd_addr, existing_dev.bd_addr);
+    gatt_consolidate(new_dev.bd_addr, existing_dev.bd_addr);
+    if (btm_consolidate_cb) {
+      btm_consolidate_cb(new_dev.bd_addr, existing_dev.bd_addr);
+    }
+
+    if (stack::l2cap::get_interface().L2CA_GetBleConnRole(new_dev.bd_addr) == HCI_ROLE_CENTRAL) {
+      log::info("Encrypting existing LE connection {} with keys generated from CTKD",
+                new_dev.bd_addr);
+      btm_set_encryption(new_dev.bd_addr, BT_TRANSPORT_LE, nullptr, nullptr, BTM_BLE_SEC_ENCRYPT);
+    }
+  }
+
+  /* Clear the combined record */
+  wipe_secrets_and_remove(&existing_dev);
+}
+
+/*******************************************************************************
+ *
+ * Function         btm_consolidate_dev
+ *
+ * Description      combine security records if identified as same peer
+ *
+ * Returns          none
+ *
+ ******************************************************************************/
+void btm_consolidate_dev(BtmDevice* new_dev) {
+  if (!com_android_bluetooth_flags_btm_device_consolidation()) {
+    btm_consolidate_dev_(new_dev);
+    return;
+  }
+
+  for (BtmDevice& existing_dev : BtmSecurity::Get().device_records_) {
+    if (!existing_dev.IsInitialized() || new_dev == &existing_dev) {
+      continue;
+    }
+
+    bool matched = existing_dev.bd_addr == new_dev->bd_addr;
+    if (!matched && btm_ble_addr_resolvable(existing_dev.bd_addr, new_dev)) {
+      log::warn("Matching record found via address resolution, existing:{}, new:{}",
+                existing_dev.bd_addr, new_dev->bd_addr);
+      matched = true;
+    }
+
+    if (matched) {
+      merge_device_records(*new_dev, existing_dev);
+    }
+  }
+}
+
+// TODO (b/534548787): Remove this function after btm_consolidate_dev is shipped
 /* combine security records of established LE connections after Classic pairing
  * succeeded. */
 void btm_dev_consolidate_existing_connections(const RawAddress& bd_addr) {
@@ -809,6 +888,8 @@ BtmDevice* btm_sec_allocate_dev_rec(const RawAddress& bd_addr) {
   p_device->timestamp = BtmSecurity::Get().dev_rec_count_++;
   p_device->sec_rec.rmt_io_caps = BtIoCap::IO_CAP_UNKNOWN;
   p_device->suggested_tx_octets = 0;
+  p_device->hci_handle = HCI_INVALID_HANDLE;
+  p_device->ble_hci_handle = HCI_INVALID_HANDLE;
   p_device->bd_addr = bd_addr;
   if (com_android_bluetooth_flags_reset_bond_loss_status()) {
     p_device->bond_loss_reason = std::nullopt;
@@ -941,6 +1022,143 @@ const tBLE_BD_ADDR BTM_Sec_GetAddressWithType(const RawAddress& bd_addr) {
 #endif
     return p_device->ble.identity_address_with_type;
   }
+}
+
+// Consolidation happens only when LE keys are generated. So LE security related fields must be
+// from the new record. Only copy the BR/EDR related fields from the existing record if the new
+// record does not have any.
+void BtmSecurityRecord::Consolidate(const BtmSecurityRecord& other) {
+  // Copy ongoing BR/EDR security procedures state from the existing record if the new record
+  // does not have any.
+  if (this->classic_link == tSECURITY_STATE::IDLE) {
+    this->auth_retry_allowed = other.auth_retry_allowed;
+    this->classic_link = other.classic_link;
+    this->sec_status = other.sec_status;
+  } else if (other.classic_link != tSECURITY_STATE::IDLE) {
+    log::warn("Existing security record has non-idle classic_link new: {}, existing:{}",
+              security_state_text(this->classic_link), security_state_text(other.classic_link));
+  }
+
+  if (this->p_callback == nullptr) {
+    this->security_required = other.security_required;
+    this->required_security_flags_for_pairing = other.required_security_flags_for_pairing;
+    this->p_callback = other.p_callback;
+    this->p_ref_data = other.p_ref_data;
+  } else if (other.p_callback != nullptr) {
+    log::warn("Existing security record has non-null p_callback: {}",
+              reinterpret_cast<const void*>(other.p_callback));
+  }
+
+  // Use the BR/EDR security record from the existing record if target does not have any
+  if (!this->is_link_key_known()) {
+    this->link_key = other.link_key;
+    this->link_key_type = other.link_key_type;
+    this->pairing_algorithm = other.pairing_algorithm;
+    this->enc_key_size = other.enc_key_size;
+    this->bond_type = other.bond_type;
+    this->is_link_key_ctkd_derived = other.is_link_key_ctkd_derived;
+    this->pin_code_length = other.pin_code_length;
+    this->rmt_io_caps = other.rmt_io_caps;
+    this->rmt_auth_req = other.rmt_auth_req;
+    this->bredr_sc_enc_reason = other.bredr_sc_enc_reason;
+    this->link_key_not_sent = other.link_key_not_sent;
+
+    // Don't copy the LE security flags from the existing record
+    constexpr uint16_t LE_SEC_FLAGS = BTM_SEC_LE_AUTHENTICATED | BTM_SEC_LE_ENCRYPTED |
+                                      BTM_SEC_LE_NAME_KNOWN | BTM_SEC_LE_LINK_KEY_KNOWN |
+                                      BTM_SEC_LE_LINK_KEY_AUTHED;
+    this->sec_flags |= (other.sec_flags & ~LE_SEC_FLAGS);
+  } else if (other.is_link_key_known()) {
+    log::error("Existing security record has known link key");
+  }
+}
+
+// Consolidation happens only when LE keys are generated. So the common and BR/EDR only fields
+// should be prioritized from the existing record. LE security related fields must be prioritized
+// from the target record. Rest of the LE fields should be prioritized in following order:
+// 1. From new record, if it is connected over LE
+// 2. From existing record, if it is connected over LE
+// 3. From new record
+void BtmDevice::Consolidate(const BtmDevice& other) {
+  if (this->ble.pseudo_addr.IsEmpty() && !other.ble.pseudo_addr.IsEmpty()) {
+    this->ble.pseudo_addr = other.ble.pseudo_addr;
+    this->ble.SetAddressType(other.ble.AddressType());
+  }
+
+  if (this->sec_bd_name[0] == '\0') {  // Only copy the name if it is not already set
+    bd_name_copy(this->sec_bd_name, other.sec_bd_name);
+  }
+
+  if (this->dev_class == kDevClassEmpty || this->dev_class == kDevClassUnclassified) {
+    this->dev_class = other.dev_class;
+  }
+
+  this->device_type |= other.device_type;
+  this->timestamp = std::max(this->timestamp, other.timestamp);
+
+  // Use BR/EDR link information from the existing device record if target does not have any
+  if (this->hci_handle == HCI_INVALID_HANDLE) {
+    this->role_switch_pending = other.role_switch_pending;
+    this->outgoing = other.outgoing;
+    this->hci_handle = other.hci_handle;
+  }
+
+  // Use clock offset from the existing device record if target does not have any
+  if (!(this->clock_offset & BTM_CLOCK_OFFSET_VALID)) {
+    this->clock_offset = other.clock_offset;
+  }
+
+  this->remote_features_needed |= other.remote_features_needed;
+
+  this->sm4 |= other.sm4;
+  this->remote_supports_hci_role_switch |= other.remote_supports_hci_role_switch;
+  this->remote_supports_bredr |= other.remote_supports_bredr;
+  this->remote_supports_ble |= other.remote_supports_ble;
+  this->remote_host_supports_secure_connections |= other.remote_host_supports_secure_connections;
+  this->remote_controller_supports_secure_connections |=
+          other.remote_controller_supports_secure_connections;
+  this->remote_feature_received |= other.remote_feature_received;
+
+  if (this->remote_version_info.lmp_version == 0) {
+    this->remote_version_info = other.remote_version_info;
+  }
+
+  bool new_connected_le = (this->ble_hci_handle != HCI_INVALID_HANDLE);
+  bool existing_connected_le = (other.ble_hci_handle != HCI_INVALID_HANDLE);
+
+  if (!new_connected_le && existing_connected_le) {
+    // New record is not connected over LE, existing record IS connected over LE. This also means
+    // that this consolidation is because of BR/EDR to LE CTKD.
+    // We have to inherit LE connection fields from existing record (other).
+    this->ble_hci_handle = other.ble_hci_handle;
+    this->role_central = other.role_central;
+    this->ppcp = other.ppcp;
+    if (com_android_bluetooth_flags_fix_ppcp_behavior()) {
+      this->has_app_pref_conn_params = other.has_app_pref_conn_params;
+      this->app_pref_conn_params = other.app_pref_conn_params;
+    }
+
+    this->ble.in_controller_list |= other.ble.in_controller_list;
+    this->ble.cur_rand_addr = other.ble.cur_rand_addr;
+    this->ble.active_addr_type = other.ble.active_addr_type;
+
+    if (!other.ble.pseudo_addr.IsEmpty()) {
+      this->ble.pseudo_addr = other.ble.pseudo_addr;
+      this->ble.SetAddressType(other.ble.AddressType());
+    }
+  } else {
+    // The existing device record is neither connected over LE nor bonded over LE. We can completely
+    // ignore it for the LE connection fields.
+  }
+
+  if (com_android_bluetooth_flags_reset_bond_loss_status()) {
+    this->bond_loss_reason = std::nullopt;
+  } else {
+    if (!this->bond_loss_reason.has_value() && other.bond_loss_reason.has_value()) {
+      this->bond_loss_reason = other.bond_loss_reason;
+    }
+  }
+  this->sec_rec.Consolidate(other.sec_rec);
 }
 
 #define DUMPSYS_TAG "shim::record"

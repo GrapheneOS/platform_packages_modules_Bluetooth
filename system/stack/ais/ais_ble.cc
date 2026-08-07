@@ -65,8 +65,7 @@ static void ais_write_characteristic_or_descriptor_cback(tCONN_ID /*conn_id*/,
 static void ais_exec_write_cback(tCONN_ID /*conn_id*/, uint32_t /*trans_id*/,
                                  const RawAddress& /*remote_bda*/, tGATT_EXEC_FLAG /*exec_write*/) {
 }
-static void ais_mtu_changed_cback(tCONN_ID /*conn_id*/, const RawAddress& /*remote_bda*/,
-                                  uint16_t /*mtu*/) {}
+static void ais_mtu_changed_cback(tCONN_ID, uint16_t, tGATT_STATUS) {}
 static void ais_conf_cback(tCONN_ID /*conn_id*/, uint32_t /*trans_id*/,
                            const RawAddress& /*remote_bda*/) {}
 
@@ -76,12 +75,12 @@ static tGATT_REQ_CBACK ais_req_cback = {
         .write_characteristic_cb = ais_write_characteristic_or_descriptor_cback,
         .write_descriptor_cb = ais_write_characteristic_or_descriptor_cback,
         .exec_write_cb = ais_exec_write_cback,
-        .mtu_changed_cb = ais_mtu_changed_cback,
         .conf_cb = ais_conf_cback,
 };
 
 static stack::AppCallbacks ais_cback = {
         .p_req_cb = &ais_req_cback,
+        .p_mtu_changed_cb = ais_mtu_changed_cback,
 };
 
 static void ais_read_characteristic_cback(tCONN_ID conn_id, uint32_t trans_id,
@@ -130,11 +129,7 @@ void AIS_Init(void) {
     return;
   }
 
-  std::array<uint8_t, Uuid::kNumBytes128> tmp;
-  tmp.fill(0xc5);  // any number is fine here
-  Uuid app_uuid = Uuid::From128BitBE(tmp);
-
-  AppId app_id = stack::appRegister(app_uuid, "Ais", &ais_cback, false);
+  AppId app_id = stack::appRegister("Ais", &ais_cback, false);
 
   btgatt_db_element_t android_information_service[] = {
           {

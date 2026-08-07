@@ -79,7 +79,7 @@ static void gatt_write_characteristic_or_descriptor_cback(tCONN_ID conn_id, uint
                                                           bool need_rsp, bool is_prep,
                                                           uint8_t* value, uint16_t len);
 static void gatt_exec_write_cback(tCONN_ID, uint32_t, const RawAddress&, tGATT_EXEC_FLAG) {}
-static void gatt_mtu_changed_cback(tCONN_ID, const RawAddress&, uint16_t) {}
+static void gatt_mtu_changed_cback(tCONN_ID, uint16_t, tGATT_STATUS) {}
 static void gatt_conf_cback(tCONN_ID, uint32_t, const RawAddress&) {}
 
 static stack::tGATT_REQ_CBACK gatt_profile_req_cback = {
@@ -88,7 +88,6 @@ static stack::tGATT_REQ_CBACK gatt_profile_req_cback = {
         .write_characteristic_cb = gatt_write_characteristic_or_descriptor_cback,
         .write_descriptor_cb = gatt_write_characteristic_or_descriptor_cback,
         .exec_write_cb = gatt_exec_write_cback,
-        .mtu_changed_cb = gatt_mtu_changed_cback,
         .conf_cb = gatt_conf_cback,
 };
 
@@ -122,6 +121,7 @@ static stack::AppCallbacks gatt_profile_cback = {
         .p_disc_res_cb = gatt_disc_res_cback,
         .p_disc_cmpl_cb = gatt_disc_cmpl_cback,
         .p_req_cb = &gatt_profile_req_cback,
+        .p_mtu_changed_cb = gatt_mtu_changed_cback,
         .p_enc_cmpl_cb = nullptr,
         .p_congestion_cb = nullptr,
         .p_phy_update_cb = nullptr,
@@ -477,15 +477,10 @@ static void gatt_connect_cback(AppId /* app_id */, const RawAddress& bda, tCONN_
  *
  ******************************************************************************/
 void gatt_profile_db_init(void) {
-  /* Fill our internal UUID with a fixed pattern 0x81 */
-  std::array<uint8_t, Uuid::kNumBytes128> tmp;
-  tmp.fill(0x81);
-
   OngoingOps.clear();
 
   /* Create a GATT profile service */
-  gatt_cb.app_id =
-          stack::appRegister(Uuid::From128BitBE(tmp), "GattProfileDb", &gatt_profile_cback, false);
+  gatt_cb.app_id = stack::appRegister("GattProfileDb", &gatt_profile_cback, false);
 
   Uuid service_uuid = Uuid::From16Bit(UUID_SERVCLASS_GATT_SERVER);
 

@@ -194,7 +194,6 @@ typedef struct {
 /* attribute handle, service UUID and a set of GATT server callback.          */
 
 typedef struct {
-  bluetooth::Uuid app_uuid128;
   bluetooth::stack::AppCallbacks app_cb{};
   AppId app_id{0}; /* one based */
   bool in_use{false};
@@ -286,13 +285,12 @@ typedef struct hdl_list_elem {
 /* A service registration information record consists of beginning and ending */
 /* attribute handle, service UUID and a set of GATT server callback.          */
 typedef struct {
-  tGATT_SVC_DB* p_db;       /* pointer to the service database */
-  bluetooth::Uuid app_uuid; /* application UUID */
-  uint32_t sdp_handle;      /* primamry service SDP handle */
-  uint16_t type;            /* service type UUID, primary or secondary */
-  uint16_t s_hdl;           /* service starting handle */
-  uint16_t e_hdl;           /* service ending handle */
-  AppId app_id;             /* this service is belong to which application */
+  tGATT_SVC_DB* p_db;  /* pointer to the service database */
+  uint32_t sdp_handle; /* primamry service SDP handle */
+  uint16_t type;       /* service type UUID, primary or secondary */
+  uint16_t s_hdl;      /* service starting handle */
+  uint16_t e_hdl;      /* service ending handle */
+  AppId app_id;        /* this service is belong to which application */
   bool is_primary;
 } tGATT_SRV_LIST_ELEM;
 
@@ -358,27 +356,31 @@ typedef struct {
   bool wait_for_read_rsp;
 } tGATT_READ_INC_UUID128;
 struct tGATT_CLCB {
-  tGATT_TCB* p_tcb; /* associated TCB of this CLCB */
-  tGATT_REG* p_reg; /* owner of this CLCB */
-  uint8_t sccb_idx;
-  uint8_t* p_attr_buf; /* attribute buffer for read multiple, prepare write */
-  bluetooth::Uuid uuid;
-  tCONN_ID conn_id;  /* connection handle */
-  uint16_t s_handle; /* starting handle of the active request */
-  uint16_t e_handle; /* ending handle of the active request */
-  uint16_t counter;  /* used as offset, attribute length, num of prepare write */
-  uint16_t start_offset;
-  tGATT_AUTH_REQ auth_req; /* authentication requirement */
-  tGATTC_OPTYPE operation; /* one logic channel can have one operation active */
-  uint8_t op_subtype;      /* operation subtype */
-  tGATT_STATUS status;     /* operation status */
-  bool first_read_blob_after_read;
-  tGATT_READ_INC_UUID128 read_uuid128;
-  alarm_t* gatt_rsp_timer_ent; /* peer response timer */
-  uint8_t retry_count;
-  uint16_t read_req_current_mtu; /* This is the MTU value that the read was
-                                    initiated with */
-  uint16_t cid;
+  tGATT_TCB* p_tcb = nullptr; /* associated TCB of this CLCB */
+  tGATT_REG* p_reg = nullptr; /* owner of this CLCB */
+  uint8_t sccb_idx = 0;
+  uint8_t* p_attr_buf = nullptr; /* attribute buffer for read multiple, prepare write */
+  bluetooth::Uuid uuid = {};
+  tCONN_ID conn_id = 0;  /* connection handle */
+  uint16_t s_handle = 0; /* starting handle of the active request */
+  uint16_t e_handle = 0; /* ending handle of the active request */
+  uint16_t counter = 0;  /* used as offset, attribute length, num of prepare write */
+  uint16_t start_offset = 0;
+  tGATT_AUTH_REQ auth_req = tGATT_AUTH_REQ::NONE; /* authentication requirement */
+  /* one logic channel can have one operation active */
+  tGATTC_OPTYPE operation = GATTC_OPTYPE_DISCOVERY;
+  uint8_t op_subtype = 0;             /* operation subtype */
+  tGATT_STATUS status = GATT_SUCCESS; /* operation status */
+  bool first_read_blob_after_read = false;
+  tGATT_READ_INC_UUID128 read_uuid128 = {};
+  alarm_t* gatt_rsp_timer_ent = nullptr; /* peer response timer */
+  uint8_t retry_count = 0;
+  uint16_t read_req_current_mtu = 0; /* This is the MTU value that the read was
+                                     initiated with */
+  uint16_t cid = 0;
+
+  tGATT_CLCB(tCONN_ID conn_id, tGATTC_OPTYPE op, tGATT_TCB* p_tcb, tGATT_REG* p_reg, uint16_t cid)
+      : p_tcb(p_tcb), p_reg(p_reg), conn_id(conn_id), operation(op), cid(cid) {}
 };
 
 typedef struct {
@@ -685,7 +687,7 @@ void gatt_delete_dev_from_srv_chg_clt_list(const RawAddress& bd_addr);
 void gatt_add_pending_ind(tGATT_TCB* p_tcb, tGATT_VALUE* p_ind);
 void gatt_add_pending_notif(tGATT_TCB* p_tcb, tGATT_VALUE* p_notif);
 void gatt_add_pending_multi_notif(tGATT_TCB* p_tcb, std::vector<tGATT_VALUE>* p_notif);
-void gatt_free_srvc_db_buffer_app_id(const bluetooth::Uuid& app_id);
+void gatt_free_srvc_db_buffer_app_id(AppId app_id);
 bool gatt_cl_send_next_cmd_inq(tGATT_TCB& tcb);
 tCONN_ID gatt_create_conn_id(tTCB_IDX tcb_idx, AppId app_id);
 tTCB_IDX gatt_get_tcb_idx(tCONN_ID conn_id);
@@ -694,8 +696,8 @@ uint16_t gatt_get_acl_handle_by_tcb(tGATT_TCB* p_tcb);
 tGATT_TCB* gatt_find_tcb_by_acl_handle(uint16_t acl_handle);
 
 /* reserved handle list */
-std::list<tGATT_HDL_LIST_ELEM>::iterator gatt_find_hdl_buffer_by_app_id(
-        const bluetooth::Uuid& app_uuid128, uint16_t svc_inst);
+std::list<tGATT_HDL_LIST_ELEM>::iterator gatt_find_hdl_buffer_by_app_id(AppId app_id,
+                                                                        uint16_t svc_inst);
 tGATT_HDL_LIST_ELEM* gatt_find_hdl_buffer_by_handle(uint16_t handle);
 tGATTS_SRV_CHG* gatt_add_srv_chg_clt(tGATTS_SRV_CHG* p_srv_chg);
 
@@ -720,7 +722,7 @@ bool gatt_tcb_is_cid_busy(tGATT_TCB& tcb, uint16_t cid);
 
 tGATT_REG* gatt_get_regcb(AppId app_id);
 bool gatt_is_clcb_allocated(tCONN_ID conn_id);
-tGATT_CLCB* gatt_clcb_alloc(tCONN_ID conn_id);
+tGATT_CLCB& gatt_clcb_alloc(tCONN_ID conn_id, tGATTC_OPTYPE type);
 
 bool gatt_tcb_get_cid_available_for_indication(tGATT_TCB* p_tcb, bool eatt_support,
                                                uint16_t** indicate_handle_p, uint16_t* cid_p);

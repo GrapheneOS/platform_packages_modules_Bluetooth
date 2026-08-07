@@ -167,7 +167,7 @@ public final class AdvertiseSettings implements Parcelable {
     }
 
     public static final @NonNull Parcelable.Creator<AdvertiseSettings> CREATOR =
-            new Creator<AdvertiseSettings>() {
+            new Creator<>() {
                 @Override
                 public AdvertiseSettings[] newArray(int size) {
                     return new AdvertiseSettings[size];

@@ -29,7 +29,6 @@
 #include <memory>
 #include <string>
 
-#include "gd/os/rand.h"
 #include "osi/include/alarm.h"
 #include "osi/include/allocator.h"
 #include "stack/eatt/eatt.h"
@@ -119,10 +118,7 @@ TEST_F(StackGattTest, stack_AppRegister_Deregister) {
 
   for (int i = 0; i < GATT_MAX_APPS - 1; i++) {
     std::string name = std::format("name{:02}", i);
-
-    bluetooth::Uuid uuid = bluetooth::Uuid::From128BitBE(
-            bluetooth::os::GenerateRandom<bluetooth::Uuid::kNumBytes128>());
-    apps[i] = stack::appRegister(uuid, name, &gatt_callbacks, false);
+    apps[i] = stack::appRegister(name, &gatt_callbacks, false);
   }
 
   for (int i = 0; i < GATT_MAX_APPS - 1; i++) {
@@ -393,12 +389,8 @@ TEST_F(GattClTest, test_gatt_cl_send_next_cmd_inq_l2cap_failure) {
   gatt_cb.cl_rcb_map.emplace(app_id, std::move(p_reg));
 
   // Set up clcb
-  tGATT_CLCB clcb{};
-  clcb.conn_id = gatt_create_conn_id(0, app_id);
-  clcb.cid = L2CAP_ATT_CID;
-  clcb.operation = GATTC_OPTYPE_WRITE;
-  clcb.p_tcb = &tcb;
-  clcb.p_reg = gatt_cb.cl_rcb_map[app_id].get();
+  tGATT_CLCB clcb(gatt_create_conn_id(0, app_id), GATTC_OPTYPE_WRITE, &tcb,
+                  gatt_cb.cl_rcb_map[app_id].get(), L2CAP_ATT_CID);
 
   // Set up command queue
   tGATT_CMD_Q cmd{};

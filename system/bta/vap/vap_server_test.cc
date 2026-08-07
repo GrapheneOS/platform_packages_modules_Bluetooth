@@ -108,8 +108,8 @@ protected:
     test_address_ = RawAddress::FromString("11:22:33:44:55:66").value();
 
     // GetVapServer() will create an instance if it's null
-    EXPECT_CALL(mock_gatt_server_interface_, AppRegister(_, _, _, _))
-            .WillOnce(DoAll(testing::SaveArg<2>(&captured_gatt_callback_), Return(1)));
+    EXPECT_CALL(mock_gatt_server_interface_, AppRegister(_, _, _))
+            .WillOnce(DoAll(testing::SaveArg<1>(&captured_gatt_callback_), Return(1)));
 
     EXPECT_CALL(mock_gatt_server_interface_, AddService(_, _))
             .WillOnce([](AppId /*app_id*/,
@@ -213,7 +213,7 @@ TEST_F(VapServerTest, init_start_stop_va_session) {
 
 TEST_F(VapServerTest, on_gatt_mtu_changed) {
   uint16_t new_mtu = 512;
-  captured_gatt_callback_->p_req_cb->mtu_changed_cb(1, test_address_, new_mtu);
+  captured_gatt_callback_->p_mtu_changed_cb(1, new_mtu, GATT_SUCCESS);
   SyncOnMainLoop();
 }
 

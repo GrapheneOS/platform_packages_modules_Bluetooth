@@ -32,9 +32,11 @@ import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.filters.MediumTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bluetooth.TestLooper
+import com.android.bluetooth.Util.getByteAddress
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.getTestDevice
 import com.android.bluetooth.mockGetSystemService
+import com.android.bluetooth.mockResources
 import com.android.bluetooth.pan.PanNativeCallback.Companion.convertHalState
 import com.android.bluetooth.storage.BaseRealStorageManagerTest
 import com.android.tests.bluetooth.BluetoothTestRunner
@@ -45,12 +47,12 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.ArgumentMatchers.any
 import org.mockito.Mock
-import org.mockito.Mockito.doReturn
-import org.mockito.Mockito.timeout
-import org.mockito.Mockito.verify
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.timeout
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 /** Test cases for [PanService]. */
@@ -72,8 +74,11 @@ class PanServiceTest : BaseRealStorageManagerTest() {
 
     @Before
     fun setUp() {
-        doReturn(context.resources).whenever(adapterService).resources
+        adapterService.mockResources(context.resources)
         adapterService.mockGetSystemService<TetheringManager>()
+        doReturn(remoteDevice.getByteAddress())
+            .whenever(adapterService)
+            .getByteBrEdrAddress(remoteDevice)
 
         testLooper = TestLooper()
         service =
@@ -140,13 +145,13 @@ class PanServiceTest : BaseRealStorageManagerTest() {
 
     @Test
     fun onConnectStateChanged_doesNotCrash() {
-        service.onConnectStateChanged(REMOTE_DEVICE_ADDRESS_AS_ARRAY, 1, 2, 3, 4, "pan0")
+        service.onConnectStateChanged(remoteDevice.getByteAddress(), 1, 2, 3, 4, "pan0")
     }
 
     @Test
     fun onConnectStateChanged_doesNotCrashAfterCleanup() {
         service.cleanup()
-        service.onConnectStateChanged(REMOTE_DEVICE_ADDRESS_AS_ARRAY, 1, 2, 3, 4, "pan0")
+        service.onConnectStateChanged(remoteDevice.getByteAddress(), 1, 2, 3, 4, "pan0")
     }
 
     @Test
@@ -157,9 +162,11 @@ class PanServiceTest : BaseRealStorageManagerTest() {
     @Test
     fun setConnectionPolicy() {
         assertThat(service.setConnectionPolicy(remoteDevice, CONNECTION_POLICY_ALLOWED)).isTrue()
+
         testLooper.dispatchAll()
         verify(nativeInterface, timeout(TIMEOUT_MS)).connect(any())
         assertThat(service.setConnectionPolicy(remoteDevice, CONNECTION_POLICY_FORBIDDEN)).isTrue()
+
         testLooper.dispatchAll()
         verify(nativeInterface, timeout(TIMEOUT_MS)).disconnect(any())
     }
@@ -170,21 +177,16 @@ class PanServiceTest : BaseRealStorageManagerTest() {
         val error = 2
         val localRole = 3
         val remoteRole = 4
+        val byteAddress = remoteDevice.getByteAddress()
+        val ifname = "pan0"
         val connectState =
-            PanService.ConnectState(
-                REMOTE_DEVICE_ADDRESS_AS_ARRAY,
-                state,
-                error,
-                localRole,
-                remoteRole,
-                "pan0",
-            )
-        assertThat(connectState.addr).isEqualTo(REMOTE_DEVICE_ADDRESS_AS_ARRAY)
+            PanService.ConnectState(byteAddress, state, error, localRole, remoteRole, ifname)
+        assertThat(connectState.addr).isEqualTo(byteAddress)
         assertThat(connectState.state).isEqualTo(state)
         assertThat(connectState.error).isEqualTo(error)
         assertThat(connectState.local_role).isEqualTo(localRole)
         assertThat(connectState.remote_role).isEqualTo(remoteRole)
-        assertThat(connectState.ifname).isEqualTo("pan0")
+        assertThat(connectState.ifname).isEqualTo(ifname)
     }
 
     @Test
@@ -201,17 +203,16 @@ class PanServiceTest : BaseRealStorageManagerTest() {
     @EnableFlags(Flags.FLAG_PAN_PASS_INTERFACE_NAME)
     @Test
     fun onConnectStateChanged_propagatesInterfaceName() {
-        doReturn(remoteDevice)
-            .whenever(adapterService)
-            .getDeviceFromByte(REMOTE_DEVICE_ADDRESS_AS_ARRAY)
+        val byteAddress = remoteDevice.getByteAddress()
+        doReturn(remoteDevice).whenever(adapterService).getDeviceFromByte(byteAddress)
 
         val callback = mock<IBluetoothPanCallback>()
         service.setBluetoothTethering(callback, 1, 1000, true)
 
         val testIface = "test_pan0"
         service.onConnectStateChanged(
-            REMOTE_DEVICE_ADDRESS_AS_ARRAY,
-            BluetoothProfile.STATE_CONNECTED,
+            byteAddress,
+            STATE_CONNECTED,
             0,
             BluetoothPan.LOCAL_NAP_ROLE,
             BluetoothPan.LOCAL_PANU_ROLE,
@@ -219,12 +220,10 @@ class PanServiceTest : BaseRealStorageManagerTest() {
         )
 
         testLooper.dispatchAll()
-
         verify(callback).onAvailable(testIface)
     }
 
     companion object {
-        private val REMOTE_DEVICE_ADDRESS_AS_ARRAY = byteArrayOf(0, 0, 0, 0, 0, 0)
         private const val TIMEOUT_MS = 5000L
     }
 }

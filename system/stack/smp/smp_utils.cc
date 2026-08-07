@@ -979,7 +979,8 @@ void smp_proc_pairing_cmpl(tSMP_CB* p_cb) {
                                                  metric_status);
   }
 
-  if (p_cb->status == SMP_SUCCESS && p_cb->smp_over_br) {
+  if (!com_android_bluetooth_flags_btm_device_consolidation() && p_cb->status == SMP_SUCCESS &&
+      p_cb->smp_over_br) {
     btm_dev_consolidate_existing_connections(pairing_bda);
   }
 

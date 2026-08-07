@@ -444,6 +444,7 @@ protected:
   void SetUp(void) override {
     __android_log_set_minimum_priority(ANDROID_LOG_VERBOSE);
     com_android_bluetooth_flags_reset_flags();
+    set_com_android_bluetooth_flags_vcp_handle_redundant_disconnects(true);
 
     MockCsisClient::SetMockInstanceForTesting(&mock_csis_client_module_);
     MockDeviceGroups::SetMockInstanceForTesting(&mock_groups_module_);
@@ -954,6 +955,47 @@ TEST_F(VolumeControlTest, test_disconnected) {
   GetConnectedEvent(test_address, 1);
   EXPECT_CALL(callbacks, OnConnectionState(ConnectionState::DISCONNECTED, test_address));
   GetDisconnectedEvent(test_address, 1);
+  TestAppUnregister();
+}
+
+TEST_F(VolumeControlTest, test_disconnected_opportunistic_reconnect_failed) {
+  const RawAddress test_address = GetTestAddress(0);
+  TestAppRegister();
+  TestConnect(test_address);
+  GetConnectedEvent(test_address, 1);
+  EXPECT_CALL(callbacks, OnConnectionState(ConnectionState::DISCONNECTED, test_address)).Times(1);
+  GetDisconnectedEvent(test_address, 1);
+  Mock::VerifyAndClearExpectations(&callbacks);
+
+  // Opportunistic reconnect fails after disconnection - must not notify upper layer again
+  EXPECT_CALL(callbacks, OnConnectionState(ConnectionState::DISCONNECTED, test_address)).Times(0);
+  GetConnectedEvent(test_address, 1, GATT_ERROR);
+  Mock::VerifyAndClearExpectations(&callbacks);
+
+  TestAppUnregister();
+}
+
+TEST_F(VolumeControlTest, test_device_ready_disconnected_opportunistic_reconnect_failed) {
+  const RawAddress test_address = GetTestAddress(0);
+  SetSampleDatabaseVCS(1);
+  TestAppRegister();
+  TestConnect(test_address);
+
+  EXPECT_CALL(callbacks, OnDeviceAvailable(test_address, group_id, _, _));
+  EXPECT_CALL(callbacks, OnConnectionState(ConnectionState::CONNECTED, test_address)).Times(1);
+  GetConnectedEvent(test_address, 1);
+  GetSearchCompleteEvent(1);
+  Mock::VerifyAndClearExpectations(&callbacks);
+
+  EXPECT_CALL(callbacks, OnConnectionState(ConnectionState::DISCONNECTED, test_address)).Times(1);
+  GetDisconnectedEvent(test_address, 1);
+  Mock::VerifyAndClearExpectations(&callbacks);
+
+  // Opportunistic reconnect fails after disconnection - must not notify upper layer again
+  EXPECT_CALL(callbacks, OnConnectionState(ConnectionState::DISCONNECTED, test_address)).Times(0);
+  GetConnectedEvent(test_address, 1, GATT_ERROR);
+  Mock::VerifyAndClearExpectations(&callbacks);
+
   TestAppUnregister();
 }
 

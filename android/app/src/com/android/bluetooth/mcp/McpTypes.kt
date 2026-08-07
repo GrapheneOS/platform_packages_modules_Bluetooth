@@ -125,3 +125,39 @@ enum class PlayerStateField {
     TRACK_TITLE,
     TRACK_DURATION,
 }
+
+enum class OtsTransferStatus(val value: Int) {
+    SUCCESS(0x00),
+    UNSUPPORTED_FEATURES(0x01),
+    BUSY(0x02),
+    READ_FAILED(0x03);
+
+    companion object {
+        @JvmStatic
+        fun fromInt(value: Int): OtsTransferStatus {
+            return entries.firstOrNull { it.value == value } ?: READ_FAILED
+        }
+    }
+}
+
+enum class OtsObjectType(val value: Int) {
+    TRACK(0x00),
+    GROUP(0x01);
+
+    companion object {
+        @JvmStatic
+        fun fromInt(value: Int): OtsObjectType {
+            return entries.firstOrNull { it.value == value } ?: TRACK
+        }
+    }
+}
+
+val UUID_UNSPECIFIED_OBJECT_TYPE = java.util.UUID.fromString("00002ACA-0000-1000-8000-00805F9B34FB")
+val UUID_DIRECTORY_LISTING_OBJECT_TYPE =
+    java.util.UUID.fromString("00002ACB-0000-1000-8000-00805F9B34FB")
+val UUID_MEDIA_PLAYER_ICON_OBJECT_TYPE =
+    java.util.UUID.fromString("00002BA9-0000-1000-8000-00805F9B34FB")
+val UUID_TRACK_SEGMENT_OBJECT_TYPE =
+    java.util.UUID.fromString("00002BAA-0000-1000-8000-00805F9B34FB")
+val UUID_TRACK_OBJECT_TYPE = java.util.UUID.fromString("00002BAB-0000-1000-8000-00805F9B34FB")
+val UUID_GROUP_OBJECT_TYPE = java.util.UUID.fromString("00002BAC-0000-1000-8000-00805F9B34FB")

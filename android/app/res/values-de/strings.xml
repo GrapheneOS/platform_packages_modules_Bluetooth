@@ -145,6 +145,8 @@
     <string name="auracast_connect_action" msgid="7157544449029291355">"Verbinden"</string>
     <string name="auracast_connection_failed_message" msgid="6490085541428198952">"Verbindung zum <xliff:g id="STREAM_NAME">%1$s</xliff:g>-Audiostream auf deinem Gerät (<xliff:g id="DEVICE_NAME">%2$s</xliff:g>) konnte nicht hergestellt werden."</string>
     <string name="auracast_poor_quality_toast" msgid="5636961387582469837">"Der Audiostream wurde wegen des schwachen Signals abgebrochen"</string>
+    <!-- no translation found for auracast_poor_quality_warning_toast (5061321766900992962) -->
+    <skip />
     <string name="auracast_default_stream_name" msgid="2824625871526576239">"In der Nähe"</string>
     <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"Unbekannter Stream"</string>
     <string name="auracast_default_device_name" msgid="15748131701036354">"Geräte"</string>

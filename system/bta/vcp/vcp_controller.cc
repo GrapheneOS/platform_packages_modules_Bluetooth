@@ -148,7 +148,9 @@ public:
       }
       volume_control_devices_.Add(address, true);
     } else {
-      device->connecting_actively = true;
+      if (!com_android_bluetooth_flags_vcp_handle_redundant_disconnects()) {
+        device->connecting_actively = true;
+      }
 
       if (device->IsConnected()) {
         bluetooth::log::warn("address={}, connection_id={} already connected.", address,
@@ -157,11 +159,14 @@ public:
         if (device->IsReady()) {
           callbacks_->OnConnectionState(ConnectionState::CONNECTED, device->address);
         } else {
+          device->connecting_actively = true;
           OnGattConnected(GATT_SUCCESS, device->connection_id, app_id_, device->address,
                           BT_TRANSPORT_LE);
         }
         return;
       }
+
+      device->connecting_actively = true;
     }
 
     StartOpportunisticConnect(address);
@@ -1587,6 +1592,10 @@ private:
 
   void device_ready(VolumeControllerDevice* device) {
     bluetooth::log::info("Outstanding reads completed and group id is known");
+
+    if (com_android_bluetooth_flags_vcp_handle_redundant_disconnects()) {
+      device->connecting_actively = false;
+    }
 
     callbacks_->OnDeviceAvailable(device->address, device->group_id, device->audio_offsets.Size(),
                                   device->audio_inputs.Size());

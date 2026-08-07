@@ -152,10 +152,9 @@ static void ApplicationExecWriteCallback(tCONN_ID conn_id, uint32_t trans_id,
   mock_exec_write_cb.Call(conn_id, trans_id, remote_bda, exec_write);
 }
 
-MockFunction<void(tCONN_ID, const RawAddress&, uint16_t)> mock_mtu_changed_cb;
-static void ApplicationMtuChangedCallback(tCONN_ID conn_id, const RawAddress& remote_bda,
-                                          uint16_t mtu) {
-  mock_mtu_changed_cb.Call(conn_id, remote_bda, mtu);
+MockFunction<void(tCONN_ID, uint16_t, tGATT_STATUS)> mock_mtu_changed_cb;
+static void ApplicationMtuChangedCallback(tCONN_ID conn_id, uint16_t mtu, tGATT_STATUS status) {
+  mock_mtu_changed_cb.Call(conn_id, mtu, status);
 }
 
 MockFunction<void(tCONN_ID, uint32_t, const RawAddress&)> mock_conf_cb;
@@ -170,7 +169,6 @@ static stack::tGATT_REQ_CBACK ApplicationRequestCallback = {
         .write_characteristic_cb = ApplicationWriteCharacteristicCallback,
         .write_descriptor_cb = ApplicationWriteDescriptorCallback,
         .exec_write_cb = ApplicationExecWriteCallback,
-        .mtu_changed_cb = ApplicationMtuChangedCallback,
         .conf_cb = ApplicationConfCallback,
 };
 
@@ -204,6 +202,7 @@ protected:
     p_reg->in_use = true;
     p_reg->app_id = el_.app_id;
     p_reg->app_cb.p_req_cb = &ApplicationRequestCallback;
+    p_reg->app_cb.p_mtu_changed_cb = ApplicationMtuChangedCallback;
 
     test_state_ = TestMutables();
   }

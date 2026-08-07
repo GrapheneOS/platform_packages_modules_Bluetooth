@@ -202,8 +202,7 @@ static void btapp_gatts_exec_write_cback(tCONN_ID conn_id, uint32_t trans_id,
           conn_id, trans_id, remote_bda, exec_write));
 }
 
-static void btapp_gatts_mtu_changed_cback(tCONN_ID conn_id, const RawAddress& /*remote_bda*/,
-                                          uint16_t mtu) {
+static void btapp_gatts_mtu_changed_cback(tCONN_ID conn_id, uint16_t mtu, tGATT_STATUS) {
   do_in_jni_thread(BindOnce(
           [](tCONN_ID conn_id, uint16_t mtu) {
             HAL_CBACK(bt_gatt_callbacks, server->mtu_changed_cb, conn_id, mtu);
@@ -287,13 +286,13 @@ static bluetooth::stack::tGATT_REQ_CBACK p_req_cb = {
         .write_characteristic_cb = btapp_gatts_write_characteristic_cback,
         .write_descriptor_cb = btapp_gatts_write_descriptor_cback,
         .exec_write_cb = btapp_gatts_exec_write_cback,
-        .mtu_changed_cb = btapp_gatts_mtu_changed_cback,
         .conf_cb = btapp_gatts_conf_cback,
 };
 
 static const stack::AppCallbacks btapp_gatts_callbacks = {
         .p_conn_cb = btapp_gatts_conn_cback,
         .p_req_cb = &p_req_cb,
+        .p_mtu_changed_cb = btapp_gatts_mtu_changed_cback,
         .p_congestion_cb = btapp_gatts_congestion_cback,
         .p_phy_update_cb = btapp_gatts_phy_update_cback,
         .p_conn_update_cb = btapp_gatts_conn_update_cback,
@@ -309,8 +308,7 @@ static BtStatus btif_gatts_register_app(const Uuid& bt_uuid, std::string name, b
 
   return do_in_main_thread(BindOnce(
           [](const Uuid& bt_uuid, const std::string& name, bool eatt_support) {
-            auto app_id =
-                    BTA_GATTS_AppRegister(bt_uuid, name, &btapp_gatts_callbacks, eatt_support);
+            auto app_id = BTA_GATTS_AppRegister(name, &btapp_gatts_callbacks, eatt_support);
             btapp_gatts_reg_cback(app_id ? GATT_SUCCESS : GATT_ERROR, app_id, bt_uuid);
           },
           bt_uuid, std::move(name), eatt_support));

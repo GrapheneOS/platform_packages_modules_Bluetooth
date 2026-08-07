@@ -343,7 +343,7 @@ public final class AdvertisingSetParameters implements Parcelable {
     }
 
     public static final @NonNull Parcelable.Creator<AdvertisingSetParameters> CREATOR =
-            new Creator<AdvertisingSetParameters>() {
+            new Creator<>() {
                 @Override
                 public AdvertisingSetParameters[] newArray(int size) {
                     return new AdvertisingSetParameters[size];

@@ -596,7 +596,6 @@ typedef union {
 /* GATT client operation type, used in client callback function
  */
 typedef enum : uint8_t {
-  GATTC_OPTYPE_NONE = 0,
   GATTC_OPTYPE_DISCOVERY = 1,
   GATTC_OPTYPE_READ = 2,
   GATTC_OPTYPE_WRITE = 3,
@@ -676,7 +675,7 @@ typedef enum : uint8_t {
 /*****************  Start Handle Management Definitions   *********************/
 
 typedef struct {
-  bluetooth::Uuid app_uuid128;
+  AppId app_id;
   bluetooth::Uuid svc_uuid;
   uint16_t s_handle;
   uint16_t e_handle;

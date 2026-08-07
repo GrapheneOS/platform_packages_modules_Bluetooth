@@ -23,7 +23,11 @@ class McpStackEvent(val type: Int) {
     var valueInt1: Int = 0
     var valueInt2: Int = 0
     var valueInt3: Int = 0
+    var valueInt4: Int = 0
+    var valueLong1: Long = 0L
     var valueString1: String? = null
+    var valueByteArray1: ByteArray? = null
+    var valueUuid1: java.util.UUID? = null
 
     companion object {
         const val EVENT_TYPE_DISCOVERED = 1
@@ -39,6 +43,14 @@ class McpStackEvent(val type: Int) {
         const val EVENT_TYPE_MEDIA_STATE_CHANGED = 11
         const val EVENT_TYPE_MEDIA_CONTROL_RESULT = 12
         const val EVENT_TYPE_OPCODES_SUPPORTED_CHANGED = 13
+        const val EVENT_TYPE_CURRENT_TRACK_SEGMENTS_OBJECT_ID_CHANGED = 14
+        const val EVENT_TYPE_CURRENT_TRACK_OBJECT_ID_CHANGED = 15
+        const val EVENT_TYPE_NEXT_TRACK_OBJECT_ID_CHANGED = 16
+        const val EVENT_TYPE_PARENT_GROUP_OBJECT_ID_CHANGED = 17
+        const val EVENT_TYPE_CURRENT_GROUP_OBJECT_ID_CHANGED = 18
+        const val EVENT_TYPE_MEDIA_PLAYER_ICON_OBJECT_ID_CHANGED = 19
+        const val EVENT_TYPE_OBJECT_DISCOVERY_COMPLETE = 20
+        const val EVENT_TYPE_OBJECT_READ_RESULT = 21
     }
 
     override fun toString(): String {
@@ -69,6 +81,18 @@ class McpStackEvent(val type: Int) {
             EVENT_TYPE_MEDIA_STATE_CHANGED -> "EVENT_TYPE_MEDIA_STATE_CHANGED"
             EVENT_TYPE_MEDIA_CONTROL_RESULT -> "EVENT_TYPE_MEDIA_CONTROL_RESULT"
             EVENT_TYPE_OPCODES_SUPPORTED_CHANGED -> "EVENT_TYPE_OPCODES_SUPPORTED_CHANGED"
+            EVENT_TYPE_CURRENT_TRACK_SEGMENTS_OBJECT_ID_CHANGED ->
+                "EVENT_TYPE_CURRENT_TRACK_SEGMENTS_OBJECT_ID_CHANGED"
+            EVENT_TYPE_CURRENT_TRACK_OBJECT_ID_CHANGED ->
+                "EVENT_TYPE_CURRENT_TRACK_OBJECT_ID_CHANGED"
+            EVENT_TYPE_NEXT_TRACK_OBJECT_ID_CHANGED -> "EVENT_TYPE_NEXT_TRACK_OBJECT_ID_CHANGED"
+            EVENT_TYPE_PARENT_GROUP_OBJECT_ID_CHANGED -> "EVENT_TYPE_PARENT_GROUP_OBJECT_ID_CHANGED"
+            EVENT_TYPE_CURRENT_GROUP_OBJECT_ID_CHANGED ->
+                "EVENT_TYPE_CURRENT_GROUP_OBJECT_ID_CHANGED"
+            EVENT_TYPE_MEDIA_PLAYER_ICON_OBJECT_ID_CHANGED ->
+                "EVENT_TYPE_MEDIA_PLAYER_ICON_OBJECT_ID_CHANGED"
+            EVENT_TYPE_OBJECT_DISCOVERY_COMPLETE -> "EVENT_TYPE_OBJECT_DISCOVERY_COMPLETE"
+            EVENT_TYPE_OBJECT_READ_RESULT -> "EVENT_TYPE_OBJECT_READ_RESULT"
             else -> "UNKNOWN"
         }
     }

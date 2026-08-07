@@ -126,8 +126,8 @@ public:
   tBT_DEVICE_TYPE device_type;
 
   uint32_t timestamp;      /* Timestamp of the last connection */
-  uint16_t hci_handle;     /* Handle to BR/EDR ACL connection when exists */
-  uint16_t ble_hci_handle; /* use in DUMO connection */
+  uint16_t hci_handle = HCI_INVALID_HANDLE;     /* Handle to BR/EDR ACL connection when exists */
+  uint16_t ble_hci_handle = HCI_INVALID_HANDLE; /* use in DUMO connection */
 
   uint16_t suggested_tx_octets; /* Recently suggested tx octets for data length
                                    extension */
@@ -165,6 +165,7 @@ public:
   BtmSecurityRecord sec_rec;
 
   std::optional<BondLossReason> bond_loss_reason; /* Holds the remote bond loss reason, if any */
+  void Consolidate(const BtmDevice& other);
 };
 
 namespace std {

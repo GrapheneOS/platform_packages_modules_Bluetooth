@@ -49,7 +49,6 @@ import android.util.Pair;
 import androidx.annotation.VisibleForTesting;
 
 import com.android.bluetooth.Util;
-import com.android.bluetooth.btservice.DeviceProperties;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.metrics.MetricsLogger;
 
@@ -75,8 +74,6 @@ public class AdapterProperties {
             "ro.bluetooth.a2dp_offload.supported";
     private static final String A2DP_OFFLOAD_DISABLED_PROPERTY =
             "persist.bluetooth.a2dp_offload.disabled";
-
-    @VisibleForTesting static final int BLUETOOTH_NAME_MAX_LENGTH_BYTES = 248;
 
     private volatile byte[] mAddress;
     private volatile BluetoothClass mBluetoothClass;
@@ -476,7 +473,7 @@ public class AdapterProperties {
 
     long discoveryEndMillis() {
         DeviceDiscovery deviceDiscovery = mService.getDeviceDiscovery();
-        return deviceDiscovery != null ? deviceDiscovery.discoveryEndMillis() : 0;
+        return deviceDiscovery != null ? deviceDiscovery.getDiscoveryEndMillis() : 0;
     }
 
     void updateOnProfileConnectionChanged(

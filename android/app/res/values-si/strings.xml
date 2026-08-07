@@ -145,6 +145,8 @@
     <string name="auracast_connect_action" msgid="7157544449029291355">"සම්බන්ධ කරන්න"</string>
     <string name="auracast_connection_failed_message" msgid="6490085541428198952">"ඔබේ <xliff:g id="DEVICE_NAME">%2$s</xliff:g> මත <xliff:g id="STREAM_NAME">%1$s</xliff:g> ශ්‍රව්‍ය ප්‍රවාහයට සම්බන්ධ වීමට අසමත් විය."</string>
     <string name="auracast_poor_quality_toast" msgid="5636961387582469837">"අඩු සංඥා ශක්තිය නිසා ශ්‍රව්‍ය ප්‍රවාහය විසන්ධි විය"</string>
+    <!-- no translation found for auracast_poor_quality_warning_toast (5061321766900992962) -->
+    <skip />
     <string name="auracast_default_stream_name" msgid="2824625871526576239">"ළඟ"</string>
     <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"නොදන්නා ප්‍රවාහය"</string>
     <string name="auracast_default_device_name" msgid="15748131701036354">"උපාංග"</string>

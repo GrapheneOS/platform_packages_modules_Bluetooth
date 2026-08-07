@@ -162,8 +162,8 @@ protected:
   void SetUp() override {
     RasServerTestNoInit::SetUp();
     // AppRegister should be triggered when Initialize
-    EXPECT_CALL(mock_gatt_server_interface_, AppRegister(_, _, _, _))
-            .WillOnce(DoAll(testing::SaveArg<2>(&captured_gatt_callback_), Return(1)));
+    EXPECT_CALL(mock_gatt_server_interface_, AppRegister(_, _, _))
+            .WillOnce(DoAll(testing::SaveArg<1>(&captured_gatt_callback_), Return(1)));
 
     EXPECT_CALL(mock_gatt_server_interface_, AddService(_, _))
             .WillOnce([](AppId /*app_id*/, std::vector<btgatt_db_element_t>* service) {
@@ -194,9 +194,8 @@ protected:
 
 TEST_F(RasServerTestNoInit, InitializationSuccessful) {
   // AppRegister should be triggered when Initialize
-  void (*p_reg_cb)(tGATT_STATUS status, AppId app_id, const bluetooth::Uuid& uuid);
-  EXPECT_CALL(mock_gatt_server_interface_, AppRegister(_, _, _, _))
-          .WillOnce(DoAll(testing::SaveArg<2>(&captured_gatt_callback_), Return(1)));
+  EXPECT_CALL(mock_gatt_server_interface_, AppRegister(_, _, _))
+          .WillOnce(DoAll(testing::SaveArg<1>(&captured_gatt_callback_), Return(1)));
 
   EXPECT_CALL(mock_gatt_server_interface_, AddService(_, _)).WillOnce(Return(GATT_SERVICE_STARTED));
 
@@ -207,8 +206,8 @@ TEST_F(RasServerTestNoInit, InitializationSuccessful) {
 
 TEST_F(RasServerTestNoInit, ConnectAndDisconnect) {
   // AppRegister should be triggered when Initialize
-  EXPECT_CALL(mock_gatt_server_interface_, AppRegister(_, _, _, _))
-          .WillOnce(DoAll(SaveArg<2>(&captured_gatt_callback_), Return(GATT_SUCCESS)));
+  EXPECT_CALL(mock_gatt_server_interface_, AppRegister(_, _, _))
+          .WillOnce(DoAll(SaveArg<1>(&captured_gatt_callback_), Return(GATT_SUCCESS)));
   GetRasServer()->Initialize();
   ASSERT_NE(captured_gatt_callback_, nullptr);
 
@@ -228,8 +227,8 @@ TEST_F(RasServerTestNoInit, ConnectAndDisconnect) {
 
 TEST_F(RasServerTestNoInit, IgnoreBrEdr) {
   // AppRegister should be triggered when Initialize
-  EXPECT_CALL(mock_gatt_server_interface_, AppRegister(_, _, _, _))
-          .WillOnce(DoAll(SaveArg<2>(&captured_gatt_callback_), Return(GATT_SUCCESS)));
+  EXPECT_CALL(mock_gatt_server_interface_, AppRegister(_, _, _))
+          .WillOnce(DoAll(SaveArg<1>(&captured_gatt_callback_), Return(GATT_SUCCESS)));
   GetRasServer()->Initialize();
   ASSERT_NE(captured_gatt_callback_, nullptr);
 
@@ -248,7 +247,7 @@ TEST_F(RasServerTest, GattMtuChanged) {
   uint16_t mtu = 512;
   // OnMtuChangedFromServer should be triggered after receiving BTA_GATTS_MTU_EVT
   EXPECT_CALL(mock_ras_server_callbacks_, OnMtuChangedFromServer(test_address_, mtu)).Times(1);
-  captured_gatt_callback_->p_req_cb->mtu_changed_cb(1, test_address_, mtu);
+  captured_gatt_callback_->p_mtu_changed_cb(1, mtu, GATT_SUCCESS);
 }
 
 TEST_F(RasServerTest, ReadCharacteristic) {
