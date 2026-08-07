@@ -49,4 +49,19 @@ class ProfileManager {
         }
         registered.remove(profile)
     }
+
+    fun areAllSupportedProfilesRegisteredAndRunning(): Boolean {
+        val supportedSize = Config.getSupportedProfiles().size
+        if (supportedSize == registered.size && supportedSize == running.size) {
+            return true
+        }
+
+        Log.e(
+            TAG,
+            "areAllSupportedProfilesRegisteredAndRunning(): Not all supported profiles are" +
+                " registered and running; supported=$supportedSize, registered=${registered.size}" +
+                ", running=${running.size})",
+        )
+        return false
+    }
 }

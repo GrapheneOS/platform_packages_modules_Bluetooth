@@ -2018,21 +2018,6 @@ public class AdapterService extends Service {
                         });
     }
 
-    /**
-     * Verifies that all bluetooth profile services are running
-     *
-     * @return true if all bluetooth profile services running, false otherwise
-     */
-    private boolean profileServicesRunning() {
-        if (mProfileManager.getRegistered().size() == Config.getSupportedProfiles().length
-                && mProfileManager.getRegistered().size() == mProfileManager.getRunning().size()) {
-            return true;
-        }
-
-        Log.e(TAG, "profileServicesRunning(): One or more supported services not running");
-        return false;
-    }
-
     @BluetoothAdapter.RfcommListenerResult
     @RequiresPermission(BLUETOOTH_CONNECT)
     int startRfcommListener(
@@ -3801,7 +3786,7 @@ public class AdapterService extends Service {
      *     if an error occurred
      */
     public int connectAllEnabledProfiles(BluetoothDevice device) {
-        if (!profileServicesRunning()) {
+        if (!mProfileManager.areAllSupportedProfilesRegisteredAndRunning()) {
             Log.e(TAG, "connectAllEnabledProfiles: Not all profile services running");
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED;
         }
@@ -3902,7 +3887,7 @@ public class AdapterService extends Service {
             return BluetoothStatusCodes.SUCCESS;
         }
 
-        if (!profileServicesRunning()) {
+        if (!mProfileManager.areAllSupportedProfilesRegisteredAndRunning()) {
             Log.e(TAG, "disconnectAllEnabledProfiles: Not all profile services bound");
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED;
         }

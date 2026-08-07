@@ -66,4 +66,42 @@ class ProfileManagerTest {
 
         assertThat(profileManager.registered).containsExactly(profile1)
     }
+
+    @Test
+    fun areAllSupportedProfilesRegisteredAndRunning_whenAllMatch_returnsTrue() {
+        val supportedSize = Config.getSupportedProfiles().size
+
+        repeat(supportedSize) {
+            val profile = mock<ProfileService>()
+            profileManager.register(profile)
+            profileManager.running.add(profile)
+        }
+
+        assertThat(profileManager.areAllSupportedProfilesRegisteredAndRunning()).isTrue()
+    }
+
+    @Test
+    fun areAllSupportedProfilesRegisteredAndRunning_whenRegisteredCountMismatches_returnsFalse() {
+        val supportedSize = Config.getSupportedProfiles().size
+
+        // Only register (supportedSize - 1) profiles
+        repeat(supportedSize - 1) {
+            val profile = mock<ProfileService>()
+            profileManager.register(profile)
+            profileManager.running.add(profile)
+        }
+
+        assertThat(profileManager.areAllSupportedProfilesRegisteredAndRunning()).isFalse()
+    }
+
+    @Test
+    fun areAllSupportedProfilesRegisteredAndRunning_whenRunningCountMismatches_returnsFalse() {
+        val supportedSize = Config.getSupportedProfiles().size
+
+        // Register all supported profiles, but leave one out of 'running'
+        repeat(supportedSize) { profileManager.register(mock()) }
+        repeat(supportedSize - 1) { profileManager.running.add(mock()) }
+
+        assertThat(profileManager.areAllSupportedProfilesRegisteredAndRunning()).isFalse()
+    }
 }
