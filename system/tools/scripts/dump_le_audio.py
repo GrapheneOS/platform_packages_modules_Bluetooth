@@ -90,6 +90,7 @@ OPCODE_LE_CREATE_BIG = 0x2068
 OPCODE_LE_SETUP_ISO_DATA_PATH = 0x206E
 
 # opcode for L2CAP channel
+OPCODE_L2CAP_FLOW_CONTROL_CREDIT_IND = 0x16
 OPCODE_L2CAP_CREDIT_BASED_CONNECTION_REQ = 0x17
 OPCODE_L2CAP_CREDIT_BASED_CONNECTION_RSP = 0x18
 
@@ -324,6 +325,8 @@ def parse_att_read_by_type_rsp(packet, connection_handle):
 
 def parse_att_write_cmd(packet, connection_handle, timestamp):
     attribute_handle, packet = unpack_data(packet, 2, False)
+    if debug_enable:
+        debug_print("Write Cmd to handle 0x%04x: %s" % (attribute_handle, packet.hex()))
     global ase_handle
     if ase_handle != 0xFFFF:
         connection_map[connection_handle].ase_handle = ase_handle
@@ -382,6 +385,8 @@ def parse_att_write_cmd(packet, connection_handle, timestamp):
 
 def parse_att_packet(packet, connection_handle, flags, timestamp):
     opcode, packet = unpack_data(packet, 1, False)
+    if debug_enable:
+        debug_print("parse_att_packet: opcode 0x%02x, flags %d" % (opcode, flags))
     packet_handle = {
         (OPCODE_ATT_READ_BY_TYPE_RSP, RECEIVED): (lambda x, y, z: parse_att_read_by_type_rsp(x, y)),
         (OPCODE_ATT_WRITE_CMD, SENT): (lambda x, y, z: parse_att_write_cmd(x, y, z))
@@ -502,6 +507,8 @@ def parse_command_packet(packet, timestamp):
             cis_handle, packet = unpack_data(packet, 2, False)
             cis_handle &= 0x0FFF
             acl_handle, packet = unpack_data(packet, 2, False)
+            if debug_enable:
+                debug_print("  CIS Handle: 0x%04x, ACL Handle: 0x%04x" % (cis_handle, acl_handle))
             for ase in connection_map[acl_handle].ase.values():
                 if ase.cis_id == i:
                     ase.cis_handle = cis_handle
@@ -571,6 +578,9 @@ def parse_command_packet(packet, timestamp):
             return
 
         iso_handle, packet = unpack_data(packet, 2, False)
+        iso_handle &= 0x0FFF
+        if debug_enable:
+            debug_print("  ISO Handle: 0x%04x" % iso_handle)
         if iso_handle in bis_stream_map:
             bis_stream_map[iso_handle].start_time = timestamp
 
@@ -749,6 +759,11 @@ def dump_bis_audio_data_to_file(iso_handle):
 
 
 def parse_acl_packet(packet, flags, timestamp):
+    global l2cap_identifier_set
+    global source_cid
+    global destinate_cid
+    if debug_enable:
+        debug_print("Raw ACL: %s" % packet.hex())
     # Check the minimum acl length, HCI leader (4 bytes)
     # + L2CAP header (4 bytes)
     if len(packet) < 8:
@@ -773,13 +788,15 @@ def parse_acl_packet(packet, flags, timestamp):
     if debug_enable:
         debug_print("ACL connection_handle - " + str(connection_handle) + " channel id - " +
                     (str(channel_id)))
+        if channel_id not in [L2CAP_ATT_CID, L2CAP_CID
+                             ] and channel_id not in source_cid and channel_id not in destinate_cid:
+            debug_print("Unknown CID 0x%04x payload: %s" % (channel_id, packet.hex()[:30]))
 
     # Gather EATT CID
     if channel_id == L2CAP_CID:
-        global l2cap_identifier_set
-        global source_cid
-        global destinate_cid
         opcode, packet = unpack_data(packet, 1, False)
+        if debug_enable:
+            debug_print("L2CAP signaling: opcode 0x%02x" % opcode)
         identifier, packet = unpack_data(packet, 1, False)
         l2cap_length, packet = unpack_data(packet, 2, False)
         if opcode == OPCODE_L2CAP_CREDIT_BASED_CONNECTION_REQ:
@@ -800,6 +817,14 @@ def parse_acl_packet(packet, flags, timestamp):
                     cid, packet = unpack_data(packet, 2, False)
                     destinate_cid.add(cid)
 
+        if opcode == OPCODE_L2CAP_FLOW_CONTROL_CREDIT_IND:
+            cid, packet = unpack_data(packet, 2, False)
+            credits, packet = unpack_data(packet, 2, False)
+            if debug_enable:
+                debug_print("  Flow Control Credit Ind: CID 0x%04x, Credits %d" % (cid, credits))
+            source_cid.add(cid)
+            destinate_cid.add(cid)
+
     # Parse ATT protocol
     if channel_id == L2CAP_ATT_CID:
         if debug_enable:
@@ -817,6 +842,9 @@ def parse_iso_packet(packet, flags):
     iso_handle, packet = unpack_data(packet, 2, False)
     ts_flag = (iso_handle & 0xc000) >> 14
     iso_handle &= 0x0FFF
+    if debug_enable:
+        debug_print("parse_iso_packet: flags %d, len %d, iso_handle 0x%04x" %
+                    (flags, len(packet) + 2, iso_handle))
     iso_data_load_length, packet = unpack_data(packet, 2, False)
     if iso_data_load_length != len(packet):
         debug_print("Invalid iso data load length")
@@ -894,6 +922,7 @@ def main():
         help="Add the header for LC3 Conformance Interoperability Test Software V.1.0.3.",
         action="store_true")
     parser.add_argument("--ase_handle", help="Set the ASE handle manually.", type=int)
+    parser.add_argument("--eatt_cids", help="Set EATT CIDs manually (comma separated).")
 
     argv = parser.parse_args()
     BTSNOOP_FILE_NAME = argv.btsnoop_file
@@ -909,6 +938,12 @@ def main():
 
     if argv.ase_handle:
         ase_handle = int(argv.ase_handle)
+
+    if argv.eatt_cids:
+        for cid_str in argv.eatt_cids.split(","):
+            cid = int(cid_str, 0)
+            source_cid.add(cid)
+            destinate_cid.add(cid)
 
     with open(BTSNOOP_FILE_NAME, "rb") as btsnoop_file:
         if btsnoop_file.read(16) != BTSNOOP_HEADER:
