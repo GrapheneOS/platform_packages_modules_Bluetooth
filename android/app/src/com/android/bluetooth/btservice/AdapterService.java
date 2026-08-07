@@ -137,9 +137,8 @@ import com.android.bluetooth.avrcpcontroller.AvrcpControllerService;
 import com.android.bluetooth.bas.BatteryService;
 import com.android.bluetooth.bass_client.BassClientService;
 import com.android.bluetooth.broadcastsink.BroadcastSinkService;
-import com.android.bluetooth.btservice.InteropUtil.InteropFeature;
-import com.android.bluetooth.btservice.DeviceProperties;
 import com.android.bluetooth.btservice.DeviceProperties.TakSession;
+import com.android.bluetooth.btservice.InteropUtil.InteropFeature;
 import com.android.bluetooth.btservice.bluetoothkeystore.BluetoothKeystoreNativeInterface;
 import com.android.bluetooth.btservice.bluetoothkeystore.BluetoothKeystoreService;
 import com.android.bluetooth.call_audio.sink.CallAudioServer;
@@ -232,9 +231,9 @@ import java.util.stream.Stream;
 public class AdapterService extends Service {
     private static final String TAG = Util.BT_PREFIX + AdapterService.class.getSimpleName();
 
-    private static final int MESSAGE_PROFILE_SERVICE_STATE_CHANGED = 1;
-    private static final int MESSAGE_PROFILE_SERVICE_REGISTERED = 2;
-    private static final int MESSAGE_PROFILE_SERVICE_UNREGISTERED = 3;
+    @VisibleForTesting static final int MESSAGE_PROFILE_SERVICE_STATE_CHANGED = 1;
+    @VisibleForTesting static final int MESSAGE_PROFILE_SERVICE_REGISTERED = 2;
+    @VisibleForTesting static final int MESSAGE_PROFILE_SERVICE_UNREGISTERED = 3;
     private static final int MESSAGE_PREFERRED_AUDIO_PROFILES_AUDIO_FRAMEWORK_TIMEOUT = 4;
 
     private static final int CONTROLLER_ENERGY_UPDATE_TIMEOUT_MILLIS = 100;
