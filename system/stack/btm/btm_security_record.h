@@ -300,6 +300,7 @@ public:
   uint8_t get_encryption_key_size() const { return enc_key_size; }
 
   void increment_sign_counter(bool local);
+  void Consolidate(const BtmSecurityRecord& other);
 
   std::string ToString() const {
     std::string tak_info_str =
