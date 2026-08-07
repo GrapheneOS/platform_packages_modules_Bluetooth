@@ -19,7 +19,6 @@ package com.android.bluetooth.hfpclient;
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED;
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
-import static android.bluetooth.BluetoothProfile.STATE_CONNECTING;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 
 import static java.util.Objects.requireNonNull;
@@ -222,11 +221,6 @@ public class HeadsetClientService extends ConnectableProfile {
             return false;
         }
 
-        int connectionState = sm.getConnectionState();
-        if (connectionState != STATE_CONNECTED && connectionState != STATE_CONNECTING) {
-            return false;
-        }
-
         sm.disconnect();
         return true;
     }
@@ -346,10 +340,6 @@ public class HeadsetClientService extends ConnectableProfile {
             Log.e(TAG, "SM does not exist for device " + device);
             return Collections.emptySet();
         }
-        int connectionState = sm.getConnectionState();
-        if (connectionState != STATE_CONNECTED) {
-            return Collections.emptySet();
-        }
         return sm.getCurrentAgFeatures();
     }
 
@@ -380,13 +370,6 @@ public class HeadsetClientService extends ConnectableProfile {
             Log.e(TAG, "SM does not exist for device " + device);
             return false;
         }
-
-        if (sm.getConnectionState() != STATE_CONNECTED) {
-            return false;
-        }
-        if (sm.getAudioState() == BluetoothHeadsetClient.STATE_AUDIO_CONNECTED) {
-            return false;
-        }
         sm.connectAudio();
         return true;
     }
@@ -395,10 +378,6 @@ public class HeadsetClientService extends ConnectableProfile {
         HeadsetClientStateMachine sm = getStateMachine(device);
         if (sm == null) {
             Log.e(TAG, "SM does not exist for device " + device);
-            return false;
-        }
-
-        if (sm.getAudioState() != BluetoothHeadsetClient.STATE_AUDIO_CONNECTED) {
             return false;
         }
         sm.disconnectAudio();
@@ -526,11 +505,6 @@ public class HeadsetClientService extends ConnectableProfile {
             Log.e(TAG, "SM does not exist for device " + device);
             return false;
         }
-
-        int connectionState = sm.getConnectionState();
-        if (connectionState != STATE_CONNECTED) {
-            return false;
-        }
         sm.acceptCall(policy);
         return true;
     }
@@ -539,11 +513,6 @@ public class HeadsetClientService extends ConnectableProfile {
         HeadsetClientStateMachine sm = getStateMachine(device);
         if (sm == null) {
             Log.e(TAG, "SM does not exist for device " + device);
-            return false;
-        }
-
-        int connectionState = sm.getConnectionState();
-        if (connectionState != STATE_CONNECTED && connectionState != STATE_CONNECTING) {
             return false;
         }
         sm.holdCall();
@@ -556,12 +525,6 @@ public class HeadsetClientService extends ConnectableProfile {
             Log.e(TAG, "SM does not exist for device " + device);
             return false;
         }
-
-        int connectionState = sm.getConnectionState();
-        if (connectionState != STATE_CONNECTED && connectionState != STATE_CONNECTING) {
-            return false;
-        }
-
         sm.rejectCall();
         return true;
     }
@@ -572,12 +535,6 @@ public class HeadsetClientService extends ConnectableProfile {
             Log.e(TAG, "SM does not exist for device " + device);
             return false;
         }
-
-        int connectionState = sm.getConnectionState();
-        if (connectionState != STATE_CONNECTED && connectionState != STATE_CONNECTING) {
-            return false;
-        }
-
         sm.terminateCall(uuid);
         return true;
     }
@@ -588,12 +545,6 @@ public class HeadsetClientService extends ConnectableProfile {
             Log.e(TAG, "SM does not exist for device " + device);
             return false;
         }
-
-        int connectionState = sm.getConnectionState();
-        if (connectionState != STATE_CONNECTED && connectionState != STATE_CONNECTING) {
-            return false;
-        }
-
         sm.enterPrivateMode(callIndex);
         return true;
     }
@@ -602,11 +553,6 @@ public class HeadsetClientService extends ConnectableProfile {
         HeadsetClientStateMachine sm = getStateMachine(device);
         if (sm == null) {
             Log.e(TAG, "SM does not exist for device " + device);
-            return null;
-        }
-
-        int connectionState = sm.getConnectionState();
-        if (connectionState != STATE_CONNECTED && connectionState != STATE_CONNECTING) {
             return null;
         }
 
@@ -663,12 +609,6 @@ public class HeadsetClientService extends ConnectableProfile {
             Log.e(TAG, "SM does not exist for device " + device);
             return false;
         }
-
-        int connectionState = sm.getConnectionState();
-        if (connectionState != STATE_CONNECTED && connectionState != STATE_CONNECTING) {
-            return false;
-        }
-
         sm.sendDtmf(code);
         return true;
     }
@@ -677,11 +617,6 @@ public class HeadsetClientService extends ConnectableProfile {
         HeadsetClientStateMachine sm = getStateMachine(device);
         if (sm == null) {
             Log.e(TAG, "SM does not exist for device " + device);
-            return Collections.emptyList();
-        }
-
-        int connectionState = sm.getConnectionState();
-        if (connectionState != STATE_CONNECTED) {
             return Collections.emptyList();
         }
         return sm.getCurrentCalls();
@@ -706,12 +641,6 @@ public class HeadsetClientService extends ConnectableProfile {
             Log.e(TAG, "SM does not exist for device " + device);
             return false;
         }
-
-        int connectionState = sm.getConnectionState();
-        if (connectionState != STATE_CONNECTED && connectionState != STATE_CONNECTING) {
-            return false;
-        }
-
         sm.transferCall();
         return true;
     }
@@ -726,10 +655,6 @@ public class HeadsetClientService extends ConnectableProfile {
             Log.e(TAG, "SM does not exist for device " + device);
             return false;
         }
-        int connectionState = sm.getConnectionState();
-        if (connectionState != STATE_CONNECTED) {
-            return false;
-        }
         sm.startVoiceRecognition();
         return true;
     }
@@ -738,10 +663,6 @@ public class HeadsetClientService extends ConnectableProfile {
         HeadsetClientStateMachine sm = getStateMachine(device);
         if (sm == null) {
             Log.e(TAG, "SM does not exist for device " + device);
-            return false;
-        }
-        int connectionState = sm.getConnectionState();
-        if (connectionState != STATE_CONNECTED) {
             return false;
         }
         sm.stopVoiceRecognition();
@@ -758,12 +679,6 @@ public class HeadsetClientService extends ConnectableProfile {
             Log.e(TAG, "SM does not exist for device " + device);
             return false;
         }
-
-        int connectionState = sm.getConnectionState();
-        if (connectionState != STATE_CONNECTED) {
-            return false;
-        }
-
         sm.sendVendorAtCommand(vendorId, atCommand);
         return true;
     }
