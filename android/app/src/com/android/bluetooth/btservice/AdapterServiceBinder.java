@@ -82,7 +82,6 @@ import android.util.Log;
 import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.PermissionUtil;
 import com.android.bluetooth.Util;
-import com.android.bluetooth.btservice.DeviceProperties;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.le_scan.ScanUtil;
 import com.android.bluetooth.metrics.MetricsLogger;
@@ -1842,7 +1841,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
     }
 
     @Override
-    public void getProfileOneway(int profileId, IBluetoothProfileCallback callback) {
+    public void getProfile(int profileId, IBluetoothProfileCallback callback) {
         AdapterService service = getService();
         if (service == null) {
             return;
