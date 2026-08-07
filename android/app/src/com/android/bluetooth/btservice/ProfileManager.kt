@@ -64,4 +64,9 @@ class ProfileManager {
         )
         return false
     }
+
+    fun dump(stringBuilder: StringBuilder) = registered.forEach { profile ->
+        profile.dump(stringBuilder)
+        stringBuilder.append("\n")
+    }
 }

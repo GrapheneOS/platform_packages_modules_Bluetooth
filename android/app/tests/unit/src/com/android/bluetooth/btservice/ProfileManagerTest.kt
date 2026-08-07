@@ -23,6 +23,7 @@ import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 
 /** Test cases for [ProfileManager]. */
 @SmallTest
@@ -103,5 +104,18 @@ class ProfileManagerTest {
         repeat(supportedSize - 1) { profileManager.running.add(mock()) }
 
         assertThat(profileManager.areAllSupportedProfilesRegisteredAndRunning()).isFalse()
+    }
+
+    @Test
+    fun dump_invokesDumpOnRegisteredProfilesAndAppendsNewlines() {
+        val stringBuilder = StringBuilder()
+        profileManager.register(profile1)
+        profileManager.register(profile2)
+
+        profileManager.dump(stringBuilder)
+
+        verify(profile1).dump(stringBuilder)
+        verify(profile2).dump(stringBuilder)
+        assertThat(stringBuilder.toString()).isEqualTo("\n\n")
     }
 }

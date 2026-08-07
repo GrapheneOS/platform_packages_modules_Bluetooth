@@ -4860,10 +4860,7 @@ public class AdapterService extends Service {
         mStorage.dump(stringBuilder);
         stringBuilder.append("\n");
 
-        for (ProfileService profile : mProfileManager.getRegistered()) {
-            profile.dump(stringBuilder);
-            stringBuilder.append("\n");
-        }
+        mProfileManager.dump(stringBuilder);
 
         if (Flags.mediaAudioServer()) {
             if (mMediaAudioServer.isPresent()) {
