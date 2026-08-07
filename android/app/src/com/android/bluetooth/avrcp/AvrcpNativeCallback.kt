@@ -1,0 +1,131 @@
+/*
+ * Copyright (C) 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.bluetooth.avrcp
+
+import android.util.Log
+import com.android.bluetooth.audio_util.Metadata
+import com.android.bluetooth.audio_util.PlayStatus
+import com.android.bluetooth.audio_util.PlayerInfo
+import com.android.bluetooth.btservice.AdapterService
+import com.android.bluetooth.profile.NativeCallback
+
+class AvrcpNativeCallback(
+    adapterService: AdapterService,
+    private val avrcpService: AvrcpTargetService,
+) : NativeCallback(adapterService) {
+
+    private val TAG = "AvrcpNativeCallback"
+
+    fun getSongInfo(mediaId: String): Metadata? {
+        Log.v(TAG, "getSongInfo: mediaId=$mediaId")
+        return avrcpService.getSongInfo(mediaId)
+    }
+
+    fun getPlayStatus(): PlayStatus? {
+        Log.v(TAG, "getPlayStatus")
+        return avrcpService.getPlayState()
+    }
+
+    fun sendMediaKeyEvent(bdaddr: String, keyEvent: Int, pushed: Boolean) {
+        Log.v(TAG, "sendMediaKeyEvent: keyEvent=$keyEvent pushed=$pushed")
+        val device = getDevice(bdaddr)
+        avrcpService.sendMediaKeyEvent(device, keyEvent, pushed)
+    }
+
+    fun getCurrentMediaId(): String? {
+        Log.v(TAG, "getCurrentMediaId")
+        return avrcpService.getCurrentMediaId()
+    }
+
+    fun getNowPlayingList(): List<Metadata>? {
+        Log.v(TAG, "getNowPlayingList")
+        return avrcpService.getNowPlayingList()
+    }
+
+    fun getCurrentPlayerId(): Int {
+        Log.v(TAG, "getCurrentPlayerId")
+        return avrcpService.getCurrentPlayerId()
+    }
+
+    fun getMediaPlayerList(): List<PlayerInfo>? {
+        Log.v(TAG, "getMediaPlayerList")
+        return avrcpService.getMediaPlayerList()
+    }
+
+    fun setBrowsedPlayer(playerId: Int, currentPath: String) {
+        Log.v(TAG, "setBrowsedPlayer: playerId=$playerId, currentPath=$currentPath")
+        avrcpService.setBrowsedPlayer(playerId, currentPath)
+    }
+
+    fun setAddressedPlayer(playerId: Int): Int {
+        Log.v(TAG, "setAddressedPlayer: playerId=$playerId")
+        return avrcpService.setAddressedPlayer(playerId)
+    }
+
+    fun getFolderItemsRequest(playerId: Int, mediaId: String) {
+        Log.v(TAG, "getFolderItemsRequest: playerId=$playerId mediaId=$mediaId")
+        avrcpService.getFolderItemsRequest(playerId, mediaId)
+    }
+
+    fun playItem(playerId: Int, nowPlaying: Boolean, mediaId: String) {
+        Log.v(TAG, "playItem: playerId=$playerId nowPlaying=$nowPlaying mediaId=$mediaId")
+        avrcpService.playItem(playerId, nowPlaying, mediaId)
+    }
+
+    fun setActiveDevice(bdaddr: String) {
+        val device = getDevice(bdaddr)
+        Log.v(TAG, "setActiveDevice: device=$device")
+        avrcpService.setActiveDevice(device)
+    }
+
+    fun deviceConnected(bdaddr: String, absoluteVolume: Boolean) {
+        val device = getDevice(bdaddr)
+        Log.v(TAG, "deviceConnected: device=$device absoluteVolume=$absoluteVolume")
+        avrcpService.deviceConnected(device, absoluteVolume)
+    }
+
+    fun deviceDisconnected(bdaddr: String) {
+        val device = getDevice(bdaddr)
+        Log.v(TAG, "deviceDisconnected: device=$device")
+        avrcpService.deviceDisconnected(device)
+    }
+
+    fun setVolume(volume: Int) {
+        Log.v(TAG, "setVolume: volume=$volume")
+        avrcpService.setVolume(volume)
+    }
+
+    fun listPlayerSettingsRequest() {
+        Log.v(TAG, "listPlayerSettingsRequest")
+        avrcpService.listPlayerSettingsRequest()
+    }
+
+    fun listPlayerSettingValuesRequest(settingRequest: Byte) {
+        Log.v(TAG, "listPlayerSettingValuesRequest: settingRequest=$settingRequest")
+        avrcpService.listPlayerSettingValuesRequest(settingRequest)
+    }
+
+    fun getCurrentPlayerSettingValuesRequest(settingsRequest: ByteArray) {
+        Log.v(TAG, "getCurrentPlayerSettingValuesRequest")
+        avrcpService.getCurrentPlayerSettingValuesRequest(settingsRequest)
+    }
+
+    fun setPlayerSettingsRequest(settingsRequest: ByteArray, valuesRequest: ByteArray) {
+        Log.v(TAG, "setPlayerSettingsRequest")
+        avrcpService.setPlayerSettingsRequest(settingsRequest, valuesRequest)
+    }
+}

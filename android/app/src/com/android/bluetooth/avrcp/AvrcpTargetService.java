@@ -126,9 +126,11 @@ public class AvrcpTargetService extends ProfileService {
         super(BluetoothProfile.AVRCP, adapterService);
         mAudioManager =
                 requireNonNullElseGet(audioManager, () -> obtainSystemService(AudioManager.class));
+        AvrcpNativeCallback nativeCallback = new AvrcpNativeCallback(adapterService, this);
         mNativeInterface =
                 requireNonNullElseGet(
-                        nativeInterface, () -> new AvrcpNativeInterface(adapterService, this));
+                        nativeInterface,
+                        () -> new AvrcpNativeInterface(adapterService, nativeCallback));
 
         mMediaPlayerList = new MediaPlayerList(adapterService, looper);
 
@@ -478,6 +480,100 @@ public class AvrcpTargetService extends ProfileService {
         // NOTE: playerId isn't used if nowPlaying is true, since its assumed to be the current
         // active player
         mMediaPlayerList.playItem(playerId, nowPlaying, mediaId);
+    }
+
+    void setBrowsedPlayer(int playerId, String currentPath) {
+        setBrowsedPlayer(
+                playerId,
+                currentPath,
+                (playerIdCb, success, path, numItems) -> {
+                    mNativeInterface.setBrowsedPlayerResponse(playerIdCb, success, path, numItems);
+                });
+    }
+
+    void getFolderItemsRequest(int playerId, String mediaId) {
+        getFolderItems(
+                playerId,
+                mediaId,
+                (id, results) -> {
+                    mNativeInterface.getFolderItemsResponse(id, results);
+                });
+    }
+
+    void listPlayerSettingsRequest() {
+        byte[] settingsArray = new byte[2];
+        settingsArray[0] = (byte) PlayerSettingsManager.PlayerSettingsValues.SETTING_REPEAT;
+        settingsArray[1] = (byte) PlayerSettingsManager.PlayerSettingsValues.SETTING_SHUFFLE;
+        mNativeInterface.listPlayerSettingsResponse(settingsArray);
+    }
+
+    void listPlayerSettingValuesRequest(byte settingRequest) {
+        byte[] valuesArray;
+        switch (settingRequest) {
+            case (byte) PlayerSettingsManager.PlayerSettingsValues.SETTING_REPEAT -> {
+                valuesArray = new byte[4];
+                valuesArray[0] = (byte) PlayerSettingsManager.PlayerSettingsValues.STATE_REPEAT_OFF;
+                valuesArray[1] =
+                        (byte) PlayerSettingsManager.PlayerSettingsValues.STATE_REPEAT_SINGLE_TRACK;
+                valuesArray[2] =
+                        (byte) PlayerSettingsManager.PlayerSettingsValues.STATE_REPEAT_ALL_TRACK;
+                valuesArray[3] =
+                        (byte) PlayerSettingsManager.PlayerSettingsValues.STATE_REPEAT_GROUP;
+            }
+            case (byte) PlayerSettingsManager.PlayerSettingsValues.SETTING_SHUFFLE -> {
+                valuesArray = new byte[3];
+                valuesArray[0] =
+                        (byte) PlayerSettingsManager.PlayerSettingsValues.STATE_SHUFFLE_OFF;
+                valuesArray[1] =
+                        (byte) PlayerSettingsManager.PlayerSettingsValues.STATE_SHUFFLE_ALL_TRACK;
+                valuesArray[2] =
+                        (byte) PlayerSettingsManager.PlayerSettingsValues.STATE_SHUFFLE_GROUP;
+            }
+            default -> {
+                // For settings we don't support yet, return only state off.
+                valuesArray = new byte[1];
+                valuesArray[0] =
+                        (byte) PlayerSettingsManager.PlayerSettingsValues.STATE_DEFAULT_OFF;
+            }
+        }
+        mNativeInterface.listPlayerSettingValuesResponse(settingRequest, valuesArray);
+    }
+
+    void getCurrentPlayerSettingValuesRequest(byte[] settingsRequest) {
+        byte[] valuesArray = new byte[settingsRequest.length];
+        for (int i = 0; i < settingsRequest.length; i++) {
+            valuesArray[i] =
+                    switch (settingsRequest[i]) {
+                        case (byte) PlayerSettingsManager.PlayerSettingsValues.SETTING_REPEAT ->
+                                (byte) getRepeatMode();
+                        case (byte) PlayerSettingsManager.PlayerSettingsValues.SETTING_SHUFFLE ->
+                                (byte) getShuffleMode();
+                        default ->
+                                (byte) PlayerSettingsManager.PlayerSettingsValues.STATE_DEFAULT_OFF;
+                    };
+        }
+        mNativeInterface.getPlayerSettingsResponse(settingsRequest, valuesArray);
+    }
+
+    void setPlayerSettingsRequest(byte[] settingsRequest, byte[] valuesRequest) {
+        boolean success = true;
+        if (settingsRequest.length != valuesRequest.length) {
+            success = false;
+        } else {
+            for (int i = 0; i < settingsRequest.length; i++) {
+                if (settingsRequest[i]
+                                == (byte) PlayerSettingsManager.PlayerSettingsValues.SETTING_REPEAT
+                        && !setRepeatMode(valuesRequest[i])) {
+                    success = false;
+                } else if (settingsRequest[i]
+                                == (byte) PlayerSettingsManager.PlayerSettingsValues.SETTING_SHUFFLE
+                        && !setShuffleMode(valuesRequest[i])) {
+                    success = false;
+                }
+            }
+        }
+
+        mNativeInterface.setPlayerSettingsResponse(success);
     }
 
     /** Informs {@link AudioManager} of an incoming key event from a remote device. */

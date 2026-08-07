@@ -60,9 +60,13 @@ namespace {
 // Lifecycle variables
 MediaCallbacks* mServiceCallbacks;
 ServiceInterface* sServiceInterface;
-jobject mJavaInterface;
+jobject mCallbacksObj;
 std::shared_timed_mutex interface_mutex;
 std::shared_timed_mutex callbacks_mutex;
+
+static struct {
+  jfieldID mNativeCallback;
+} android_bluetooth_AvrcpNativeInterface;
 
 // Forward Declarations
 void sendMediaKeyEvent(const RawAddress& address, int, KeyState);
@@ -260,7 +264,17 @@ void initNative(JNIEnv* env, jobject object) {
   log::debug("");
   std::unique_lock<std::shared_timed_mutex> interface_lock(interface_mutex);
   std::unique_lock<std::shared_timed_mutex> callbacks_lock(callbacks_mutex);
-  mJavaInterface = env->NewGlobalRef(object);
+
+  if (mCallbacksObj != nullptr) {
+    log::warn("Cleaning up AVRCP callback object");
+    env->DeleteGlobalRef(mCallbacksObj);
+    mCallbacksObj = nullptr;
+  }
+
+  if ((mCallbacksObj = env->NewGlobalRef(env->GetObjectField(
+               object, android_bluetooth_AvrcpNativeInterface.mNativeCallback))) == nullptr) {
+    log::fatal("Failed to allocate Global Ref for AVRCP Callbacks");
+  }
 
   sServiceInterface = getBluetoothInterface()->get_avrcp_service();
   sServiceInterface->Init(&mAvrcpInterface, &mVolumeInterface, &mPlayerSettingsInterface);
@@ -328,8 +342,10 @@ void cleanupNative(JNIEnv* env, jobject /* object */) {
   if (sServiceInterface != nullptr) {
     sServiceInterface->Cleanup();
   }
-  env->DeleteGlobalRef(mJavaInterface);
-  mJavaInterface = nullptr;
+  if (mCallbacksObj != nullptr) {
+    env->DeleteGlobalRef(mCallbacksObj);
+    mCallbacksObj = nullptr;
+  }
   mServiceCallbacks = nullptr;
   sServiceInterface = nullptr;
 }
@@ -376,11 +392,11 @@ void sendMediaKeyEvent(const RawAddress& address, int key, KeyState state) {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || !mJavaInterface) {
+  if (!sCallbackEnv.valid() || !mCallbacksObj) {
     return;
   }
   jstring j_bdaddr = sCallbackEnv->NewStringUTF(address.ToString().c_str());
-  sCallbackEnv->CallVoidMethod(mJavaInterface, method_sendMediaKeyEvent, j_bdaddr, key,
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_sendMediaKeyEvent, j_bdaddr, key,
                                state == KeyState::PUSHED ? JNI_TRUE : JNI_FALSE);
 }
 
@@ -541,12 +557,12 @@ SongInfo getSongInfo(std::string media_id) {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || !mJavaInterface) {
+  if (!sCallbackEnv.valid() || !mCallbacksObj) {
     return SongInfo();
   }
 
   jstring j_media_id = sCallbackEnv->NewStringUTF(media_id.c_str());
-  jobject metadata = sCallbackEnv->CallObjectMethod(mJavaInterface, method_getSongInfo, j_media_id);
+  jobject metadata = sCallbackEnv->CallObjectMethod(mCallbacksObj, method_getSongInfo, j_media_id);
   SongInfo info = getSongInfoFromJavaObj(sCallbackEnv.get(), metadata);
   sCallbackEnv->DeleteLocalRef(metadata);
   return info;
@@ -556,11 +572,11 @@ PlayStatus getCurrentPlayStatus() {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || !mJavaInterface) {
+  if (!sCallbackEnv.valid() || !mCallbacksObj) {
     return PlayStatus();
   }
 
-  jobject playStatus = sCallbackEnv->CallObjectMethod(mJavaInterface, method_getPlaybackStatus);
+  jobject playStatus = sCallbackEnv->CallObjectMethod(mCallbacksObj, method_getPlaybackStatus);
 
   if (playStatus == nullptr) {
     log::error("Got a null play status");
@@ -587,12 +603,12 @@ std::string getCurrentMediaId() {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || !mJavaInterface) {
+  if (!sCallbackEnv.valid() || !mCallbacksObj) {
     return "";
   }
 
   jstring media_id =
-          (jstring)sCallbackEnv->CallObjectMethod(mJavaInterface, method_getCurrentMediaId);
+          (jstring)sCallbackEnv->CallObjectMethod(mCallbacksObj, method_getCurrentMediaId);
   if (media_id == nullptr) {
     log::error("Got a null media ID");
     return "";
@@ -609,11 +625,11 @@ std::vector<SongInfo> getNowPlayingList() {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || !mJavaInterface) {
+  if (!sCallbackEnv.valid() || !mCallbacksObj) {
     return std::vector<SongInfo>();
   }
 
-  jobject song_list = sCallbackEnv->CallObjectMethod(mJavaInterface, method_getNowPlayingList);
+  jobject song_list = sCallbackEnv->CallObjectMethod(mCallbacksObj, method_getNowPlayingList);
   if (song_list == nullptr) {
     log::error("Got a null now playing list");
     return std::vector<SongInfo>();
@@ -644,11 +660,11 @@ uint16_t getCurrentPlayerId() {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || !mJavaInterface) {
+  if (!sCallbackEnv.valid() || !mCallbacksObj) {
     return 0u;
   }
 
-  jint id = sCallbackEnv->CallIntMethod(mJavaInterface, method_getCurrentPlayerId);
+  jint id = sCallbackEnv->CallIntMethod(mCallbacksObj, method_getCurrentPlayerId);
 
   return static_cast<int>(id) & 0xFFFF;
 }
@@ -657,12 +673,12 @@ std::vector<MediaPlayerInfo> getMediaPlayerList() {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || !mJavaInterface) {
+  if (!sCallbackEnv.valid() || !mCallbacksObj) {
     return std::vector<MediaPlayerInfo>();
   }
 
   jobject player_list =
-          (jobject)sCallbackEnv->CallObjectMethod(mJavaInterface, method_getMediaPlayerList);
+          (jobject)sCallbackEnv->CallObjectMethod(mCallbacksObj, method_getMediaPlayerList);
 
   if (player_list == nullptr) {
     log::error("Got a null media player list");
@@ -717,13 +733,13 @@ void setBrowsedPlayer(uint16_t player_id, std::string current_path, SetBrowsedPl
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || !mJavaInterface) {
+  if (!sCallbackEnv.valid() || !mCallbacksObj) {
     return;
   }
 
   set_browsed_player_cb = std::move(cb);
   jstring j_current_path = sCallbackEnv->NewStringUTF(current_path.c_str());
-  sCallbackEnv->CallVoidMethod(mJavaInterface, method_setBrowsedPlayer, player_id, j_current_path);
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_setBrowsedPlayer, player_id, j_current_path);
 }
 
 void setBrowsedPlayerResponseNative(JNIEnv* env, jobject /* object */, jint /* player_id */,
@@ -750,12 +766,12 @@ uint16_t setAddressedPlayer(uint16_t player_id) {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || !mJavaInterface) {
+  if (!sCallbackEnv.valid() || !mCallbacksObj) {
     return 0u;
   }
 
   jint new_player =
-          sCallbackEnv->CallIntMethod(mJavaInterface, method_setAddressedPlayer, player_id);
+          sCallbackEnv->CallIntMethod(mCallbacksObj, method_setAddressedPlayer, player_id);
   return static_cast<int>(new_player) & 0xFFFF;
 }
 
@@ -862,7 +878,7 @@ void getFolderItems(uint16_t player_id, std::string media_id, GetFolderItemsCb c
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || !mJavaInterface) {
+  if (!sCallbackEnv.valid() || !mCallbacksObj) {
     return;
   }
 
@@ -884,19 +900,19 @@ void getFolderItems(uint16_t player_id, std::string media_id, GetFolderItemsCb c
   }
 
   jstring j_media_id = sCallbackEnv->NewStringUTF(media_id.c_str());
-  sCallbackEnv->CallVoidMethod(mJavaInterface, method_getFolderItemsRequest, player_id, j_media_id);
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_getFolderItemsRequest, player_id, j_media_id);
 }
 
 void playItem(uint16_t player_id, bool now_playing, std::string media_id) {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || !mJavaInterface) {
+  if (!sCallbackEnv.valid() || !mCallbacksObj) {
     return;
   }
 
   jstring j_media_id = sCallbackEnv->NewStringUTF(media_id.c_str());
-  sCallbackEnv->CallVoidMethod(mJavaInterface, method_playItem, player_id,
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_playItem, player_id,
                                now_playing ? JNI_TRUE : JNI_FALSE, j_media_id);
 }
 
@@ -904,26 +920,26 @@ void setActiveDevice(const RawAddress& address) {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || !mJavaInterface) {
+  if (!sCallbackEnv.valid() || !mCallbacksObj) {
     return;
   }
 
   jstring j_bdaddr = sCallbackEnv->NewStringUTF(address.ToString().c_str());
-  sCallbackEnv->CallVoidMethod(mJavaInterface, method_setActiveDevice, j_bdaddr);
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_setActiveDevice, j_bdaddr);
 }
 
 void volumeDeviceConnected(const RawAddress& address) {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || !mJavaInterface) {
+  if (!sCallbackEnv.valid() || !mCallbacksObj) {
     return;
   }
 
   volumeCallbackMap.erase(address);
 
   jstring j_bdaddr = sCallbackEnv->NewStringUTF(address.ToString().c_str());
-  sCallbackEnv->CallVoidMethod(mJavaInterface, method_volumeDeviceConnected, j_bdaddr, JNI_FALSE);
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_volumeDeviceConnected, j_bdaddr, JNI_FALSE);
 }
 
 void volumeDeviceConnected(const RawAddress& address,
@@ -931,28 +947,28 @@ void volumeDeviceConnected(const RawAddress& address,
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || !mJavaInterface) {
+  if (!sCallbackEnv.valid() || !mCallbacksObj) {
     return;
   }
 
   volumeCallbackMap.emplace(address, cb);
 
   jstring j_bdaddr = sCallbackEnv->NewStringUTF(address.ToString().c_str());
-  sCallbackEnv->CallVoidMethod(mJavaInterface, method_volumeDeviceConnected, j_bdaddr, JNI_TRUE);
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_volumeDeviceConnected, j_bdaddr, JNI_TRUE);
 }
 
 void volumeDeviceDisconnected(const RawAddress& address) {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || !mJavaInterface) {
+  if (!sCallbackEnv.valid() || !mCallbacksObj) {
     return;
   }
 
   volumeCallbackMap.erase(address);
 
   jstring j_bdaddr = sCallbackEnv->NewStringUTF(address.ToString().c_str());
-  sCallbackEnv->CallVoidMethod(mJavaInterface, method_volumeDeviceDisconnected, j_bdaddr);
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_volumeDeviceDisconnected, j_bdaddr);
 }
 
 void sendVolumeChangedNative(JNIEnv* env, jobject /* object */, jstring address, jint volume) {
@@ -975,11 +991,11 @@ void setVolume(int8_t volume) {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || !mJavaInterface) {
+  if (!sCallbackEnv.valid() || !mCallbacksObj) {
     return;
   }
 
-  sCallbackEnv->CallVoidMethod(mJavaInterface, method_setVolume, volume);
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_setVolume, volume);
 }
 
 void setBipClientStatusNative(JNIEnv* env, jobject /* object */, jstring address,
@@ -1007,12 +1023,12 @@ void listPlayerSettings(ListPlayerSettingsCb cb) {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || !mJavaInterface) {
+  if (!sCallbackEnv.valid() || !mCallbacksObj) {
     return;
   }
 
   list_player_settings_cb = std::move(cb);
-  sCallbackEnv->CallVoidMethod(mJavaInterface, method_listPlayerSettings);
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_listPlayerSettings);
 }
 
 void listPlayerSettingsResponseNative(JNIEnv* env, jobject /* object */, jbyteArray attributes) {
@@ -1035,12 +1051,12 @@ void listPlayerSettingValues(PlayerAttribute attribute, ListPlayerSettingValuesC
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || !mJavaInterface) {
+  if (!sCallbackEnv.valid() || !mCallbacksObj) {
     return;
   }
 
   list_player_setting_values_cb = std::move(cb);
-  sCallbackEnv->CallVoidMethod(mJavaInterface, method_listPlayerSettingValues, (jbyte)attribute);
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_listPlayerSettingValues, (jbyte)attribute);
 }
 
 void listPlayerSettingValuesResponseNative(JNIEnv* env, jobject /* object */, jbyte attribute,
@@ -1064,7 +1080,7 @@ void getPlayerSettings(std::vector<PlayerAttribute> attributes, GetCurrentPlayer
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || !mJavaInterface) {
+  if (!sCallbackEnv.valid() || !mCallbacksObj) {
     return;
   }
 
@@ -1073,7 +1089,7 @@ void getPlayerSettings(std::vector<PlayerAttribute> attributes, GetCurrentPlayer
                                    reinterpret_cast<const jbyte*>(attributes.data()));
 
   get_current_player_setting_value_cb = std::move(cb);
-  sCallbackEnv->CallVoidMethod(mJavaInterface, method_getPlayerSettings, attributes_array);
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_getPlayerSettings, attributes_array);
 }
 
 void getPlayerSettingsResponseNative(JNIEnv* env, jobject /* object */, jbyteArray attributes,
@@ -1106,7 +1122,7 @@ void setPlayerSettings(std::vector<PlayerAttribute> attributes, std::vector<uint
   }
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || !mJavaInterface) {
+  if (!sCallbackEnv.valid() || !mCallbacksObj) {
     return;
   }
 
@@ -1120,7 +1136,7 @@ void setPlayerSettings(std::vector<PlayerAttribute> attributes, std::vector<uint
 
   set_player_setting_value_cb = std::move(cb);
 
-  sCallbackEnv->CallVoidMethod(mJavaInterface, method_setPlayerSettings, attributes_array,
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_setPlayerSettings, attributes_array,
                                values_array);
 }
 
@@ -1212,7 +1228,14 @@ int register_com_android_bluetooth_avrcp_target(JNIEnv* env) {
           {"getCurrentPlayerSettingValuesRequest", "([B)V", &method_getPlayerSettings},
           {"setPlayerSettingsRequest", "([B[B)V", &method_setPlayerSettings},
   };
-  GET_JAVA_METHODS(env, "com/android/bluetooth/avrcp/AvrcpNativeInterface", javaMethods);
+  GET_JAVA_METHODS(env, "com/android/bluetooth/avrcp/AvrcpNativeCallback", javaMethods);
+
+  jclass jniAvrcpNativeInterfaceClass =
+          env->FindClass("com/android/bluetooth/avrcp/AvrcpNativeInterface");
+  android_bluetooth_AvrcpNativeInterface.mNativeCallback =
+          env->GetFieldID(jniAvrcpNativeInterfaceClass, "nativeCallback",
+                          "Lcom/android/bluetooth/profile/NativeCallback;");
+  env->DeleteLocalRef(jniAvrcpNativeInterfaceClass);
 
   return 0;
 }
