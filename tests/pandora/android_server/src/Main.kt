@@ -16,6 +16,7 @@
 
 package com.android.pandora
 
+import android.app.Instrumentation
 import android.content.Context
 import android.os.Bundle
 import android.os.Debug
@@ -53,8 +54,16 @@ class Main : MonitoringInstrumentation() {
 
         while (true) {
             val server = Server(context)
+            sendString("READY")
             server.awaitTermination()
             server.deinit()
         }
+    }
+
+    private fun sendString(string: String) {
+        Log.i(TAG, "Sending protocol message: $string")
+        val bundle = Bundle()
+        bundle.putString(Instrumentation.REPORT_KEY_STREAMRESULT, "$string\n")
+        sendStatus(0, bundle)
     }
 }

@@ -1,0 +1,6 @@
+---
+
+TestBeds:
+- Name: cuttlefish
+  Controllers:
+    AndroidDevice: '*'
