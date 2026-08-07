@@ -252,8 +252,8 @@ public class AdapterService extends Service {
     private final Object mEnergyInfoLock = new Object();
     private final SparseArray<UidTraffic> mUidTraffic = new SparseArray<>();
 
+    private final ProfileManager mProfileManager = new ProfileManager();
     private final Map<Integer, ProfileService> mStartedProfiles = new HashMap<>();
-    private final List<ProfileService> mRegisteredProfiles = new ArrayList<>();
     private final List<ProfileService> mRunningProfiles = new ArrayList<>();
 
     private final Map<BluetoothDevice, RemoteCallbackList<IBluetoothMetadataListener>>
@@ -597,12 +597,12 @@ public class AdapterService extends Service {
                 case MESSAGE_PROFILE_SERVICE_REGISTERED -> {
                     var profile = (ProfileService) msg.obj;
                     Log.v(TAG, header + "MESSAGE_PROFILE_SERVICE_REGISTERED for " + profile);
-                    registerProfileService(profile);
+                    mProfileManager.register(profile);
                 }
                 case MESSAGE_PROFILE_SERVICE_UNREGISTERED -> {
                     var profile = (ProfileService) msg.obj;
                     Log.v(TAG, header + "MESSAGE_PROFILE_SERVICE_UNREGISTERED for " + profile);
-                    unregisterProfileService(profile);
+                    mProfileManager.unregister(profile);
                 }
                 case MESSAGE_PREFERRED_AUDIO_PROFILES_AUDIO_FRAMEWORK_TIMEOUT -> {
                     Log.e(TAG, header + "MESSAGE_PREFERRED_PROFILE_CHANGE_AUDIO_FRAMEWORK_TIMEOUT");
@@ -626,26 +626,10 @@ public class AdapterService extends Service {
             }
         }
 
-        private void registerProfileService(ProfileService profile) {
-            if (mRegisteredProfiles.contains(profile)) {
-                Log.e(TAG, profile + " already registered.");
-                return;
-            }
-            mRegisteredProfiles.add(profile);
-        }
-
-        private void unregisterProfileService(ProfileService profile) {
-            if (!mRegisteredProfiles.contains(profile)) {
-                Log.e(TAG, profile + " not registered (UNREGISTER).");
-                return;
-            }
-            mRegisteredProfiles.remove(profile);
-        }
-
         private void processProfileServiceStateChanged(ProfileService profile, int state) {
             switch (state) {
                 case State.ON -> {
-                    if (!mRegisteredProfiles.contains(profile)) {
+                    if (!mProfileManager.getRegistered().contains(profile)) {
                         Log.e(TAG, profile + " not registered (STATE_ON).");
                         return;
                     }
@@ -663,8 +647,9 @@ public class AdapterService extends Service {
                     }
                     if (!(profile.getProfileId() == BluetoothProfile.GATT
                                     && !Flags.onlyStartScanDuringBleOn())
-                            && mRegisteredProfiles.size() == Config.getSupportedProfiles().length
-                            && mRegisteredProfiles.size() == mRunningProfiles.size()) {
+                            && mProfileManager.getRegistered().size()
+                                    == Config.getSupportedProfiles().length
+                            && mProfileManager.getRegistered().size() == mRunningProfiles.size()) {
                         setScanMode(SCAN_MODE_CONNECTABLE, "processProfileServiceStateChanged");
                         refreshBondedDeviceUuids();
                         mNativeInterface.getAdapterProperty(
@@ -674,7 +659,7 @@ public class AdapterService extends Service {
                     }
                 }
                 case State.OFF -> {
-                    if (!mRegisteredProfiles.contains(profile)) {
+                    if (!mProfileManager.getRegistered().contains(profile)) {
                         Log.e(TAG, profile + " not registered (STATE_OFF).");
                         return;
                     }
@@ -2036,8 +2021,8 @@ public class AdapterService extends Service {
      * @return true if all bluetooth profile services running, false otherwise
      */
     private boolean profileServicesRunning() {
-        if (mRegisteredProfiles.size() == Config.getSupportedProfiles().length
-                && mRegisteredProfiles.size() == mRunningProfiles.size()) {
+        if (mProfileManager.getRegistered().size() == Config.getSupportedProfiles().length
+                && mProfileManager.getRegistered().size() == mRunningProfiles.size()) {
             return true;
         }
 
@@ -4887,7 +4872,7 @@ public class AdapterService extends Service {
         mStorage.dump(stringBuilder);
         stringBuilder.append("\n");
 
-        for (ProfileService profile : mRegisteredProfiles) {
+        for (ProfileService profile : mProfileManager.getRegistered()) {
             profile.dump(stringBuilder);
             stringBuilder.append("\n");
         }
