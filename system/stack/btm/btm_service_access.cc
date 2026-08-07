@@ -712,8 +712,7 @@ void BtmServiceAccess::AbortAccessReq(const RawAddress& bd_addr) {
     return;
   }
 
-  if (p_device->sec_rec.classic_link != tSECURITY_STATE::AUTHORIZING &&
-      p_device->sec_rec.classic_link != tSECURITY_STATE::AUTHENTICATING) {
+  if (p_device->sec_rec.classic_link == tSECURITY_STATE::IDLE) {
     return;
   }
 
