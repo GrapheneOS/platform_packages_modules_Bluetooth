@@ -23,8 +23,13 @@ import com.android.bluetooth.profile.ProfileService
 private const val TAG = Util.BT_PREFIX + "ProfileManager"
 
 class ProfileManager {
+
+    // Profiles go from Registered -> Started
     // TODO(b/543538260): Make private in CL chain
     val registered = mutableListOf<ProfileService>()
+
+    // TODO(b/543538260): Make private in CL chain
+    val started = hashMapOf<Int, ProfileService>()
 
     fun register(profile: ProfileService) {
         if (registered.contains(profile)) {

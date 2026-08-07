@@ -253,7 +253,6 @@ public class AdapterService extends Service {
     private final SparseArray<UidTraffic> mUidTraffic = new SparseArray<>();
 
     private final ProfileManager mProfileManager = new ProfileManager();
-    private final Map<Integer, ProfileService> mStartedProfiles = new HashMap<>();
     private final List<ProfileService> mRunningProfiles = new ArrayList<>();
 
     private final Map<BluetoothDevice, RemoteCallbackList<IBluetoothMetadataListener>>
@@ -994,7 +993,7 @@ public class AdapterService extends Service {
     }
 
     private Stream<ConnectableProfile> getStartedConnectableProfiles() {
-        return mStartedProfiles.values().stream()
+        return mProfileManager.getStarted().values().stream()
                 .filter(ConnectableProfile.class::isInstance)
                 .map(ConnectableProfile.class::cast);
     }
@@ -1004,7 +1003,7 @@ public class AdapterService extends Service {
     }
 
     private Optional<ProfileService> getStartedProfile(int id) {
-        return Optional.ofNullable(mStartedProfiles.get(id));
+        return Optional.ofNullable(mProfileManager.getStarted().get(id));
     }
 
     Optional<String> getCallingPackageName(String address) {
@@ -1291,7 +1290,7 @@ public class AdapterService extends Service {
         var header = "startGattProfileService(): ";
         Log.i(TAG, header + "Starting…");
         constructProfile(BluetoothProfile.GATT);
-        mStartedProfiles.put(BluetoothProfile.GATT, mGattService);
+        mProfileManager.getStarted().put(BluetoothProfile.GATT, mGattService);
         addProfile(mGattService);
         mGattService.setAvailable(true);
         onProfileServiceStateChanged(mGattService, State.ON);
@@ -1408,18 +1407,18 @@ public class AdapterService extends Service {
         var header = "setProfileServiceState(" + profile + ", " + nameForState(state) + "): ";
 
         if (state == State.ON) {
-            if (mStartedProfiles.containsKey(profileId)) {
+            if (mProfileManager.getStarted().containsKey(profileId)) {
                 Log.wtf(TAG, header + "Profile is already started");
                 return;
             }
             Log.i(TAG, header + "Starting profile…");
             final var profileService = constructProfile(profileId);
-            mStartedProfiles.put(profileId, profileService);
+            mProfileManager.getStarted().put(profileId, profileService);
             addProfile(profileService);
             profileService.setAvailable(true);
             onProfileServiceStateChanged(profileService, State.ON);
         } else if (state == State.OFF) {
-            ProfileService profileService = mStartedProfiles.remove(profileId);
+            ProfileService profileService = mProfileManager.getStarted().remove(profileId);
             if (profileService == null) {
                 Log.wtf(TAG, header + "Profile is already stopped");
                 return;
@@ -1501,7 +1500,7 @@ public class AdapterService extends Service {
         Log.i(TAG, header + "Stopping…");
         setScanMode(SCAN_MODE_NONE, "stopGattProfileService");
 
-        mStartedProfiles.remove(BluetoothProfile.GATT);
+        mProfileManager.getStarted().remove(BluetoothProfile.GATT);
         final var gattService = mGattService;
         if (gattService != null) {
             mGattService = null;
@@ -1780,7 +1779,7 @@ public class AdapterService extends Service {
         // Disable the non-supported profiles service
         for (int profileId : nonSupportedProfiles) {
             Config.setProfileEnabled(profileId, false);
-            if (mStartedProfiles.containsKey(profileId)) {
+            if (mProfileManager.getStarted().containsKey(profileId)) {
                 setProfileServiceState(profileId, State.OFF);
             }
         }
