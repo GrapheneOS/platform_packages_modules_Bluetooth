@@ -205,6 +205,7 @@ public class BassClientService extends ConnectableProfile {
     @VisibleForTesting
     static final int RSSI_POOR_THRESHOLD =
             SystemProperties.getInt("bluetooth.le_audio.auracast_rssi_poor_threshold", -80);
+
     @VisibleForTesting
     static final int RSSI_HYSTERESIS_GAP =
             SystemProperties.getInt("bluetooth.le_audio.auracast_rssi_hysteresis_gap", 10);

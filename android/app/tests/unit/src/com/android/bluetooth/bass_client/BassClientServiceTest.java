@@ -620,12 +620,7 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
         mInOrderScanController
                 .verify(mScanController)
                 .registerAndStartScanInternal(
-                        anyInt(),
-                        anyInt(),
-                        anyString(),
-                        any(),
-                        settingsCaptor.capture(),
-                        any());
+                        anyInt(), anyInt(), anyString(), any(), settingsCaptor.capture(), any());
         ScanSettings settings = settingsCaptor.getValue();
         assertThat(settings.getScanType()).isEqualTo(ScanSettings.SCAN_TYPE_PASSIVE);
         assertThat(mBassClientService.isSearchInProgress()).isTrue();
@@ -10504,8 +10499,8 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     /**
-     * Validates that under Phase 2, when signal recovers exceeding the hysteresis gap, no
-     * resume stream command (UPDATE_BCAST_SOURCE) is sent since the stream was never silenced.
+     * Validates that under Phase 2, when signal recovers exceeding the hysteresis gap, no resume
+     * stream command (UPDATE_BCAST_SOURCE) is sent since the stream was never silenced.
      */
     @Test
     @EnableFlags({

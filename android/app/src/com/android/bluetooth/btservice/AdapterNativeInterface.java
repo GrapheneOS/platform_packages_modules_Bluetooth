@@ -47,10 +47,7 @@ public class AdapterNativeInterface {
             String hciInstanceName) {
         mNativeCallback = new AdapterNativeCallback(service, adapterProperties);
         return initNative(
-                startRestricted,
-                isCommonCriteriaMode,
-                configCompareResult,
-                hciInstanceName);
+                startRestricted, isCommonCriteriaMode, configCompareResult, hciInstanceName);
     }
 
     void cleanup() {
