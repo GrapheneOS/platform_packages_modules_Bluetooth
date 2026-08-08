@@ -122,6 +122,10 @@ class ProfileManager {
 
     fun isRunning(profile: ProfileService) = running.contains(profile)
 
+    fun addRunning(profile: ProfileService) = running.add(profile)
+
+    fun removeRunning(profile: ProfileService) = running.remove(profile)
+
     fun dump(stringBuilder: StringBuilder) = registered.forEach { profile ->
         profile.dump(stringBuilder)
         stringBuilder.append("\n")

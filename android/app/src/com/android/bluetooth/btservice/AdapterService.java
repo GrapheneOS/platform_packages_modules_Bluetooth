@@ -634,7 +634,7 @@ public class AdapterService extends Service {
                         Log.e(TAG, profile + " already running.");
                         return;
                     }
-                    mProfileManager.getRunning().add(profile);
+                    mProfileManager.addRunning(profile);
                     // TODO(b/228875190): GATT is assumed supported. GATT starting triggers hardware
                     // initialization. Configuring a device without GATT causes start up failures.
                     if (!Flags.onlyStartScanDuringBleOn()
@@ -662,7 +662,7 @@ public class AdapterService extends Service {
                         Log.e(TAG, profile + " not running.");
                         return;
                     }
-                    mProfileManager.getRunning().remove(profile);
+                    mProfileManager.removeRunning(profile);
 
                     if (Flags.onlyStartScanDuringBleOn()) {
                         if (mProfileManager.getRunning().size() == 0) {
