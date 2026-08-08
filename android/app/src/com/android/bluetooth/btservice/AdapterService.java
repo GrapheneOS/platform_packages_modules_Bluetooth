@@ -630,7 +630,7 @@ public class AdapterService extends Service {
                         Log.e(TAG, profile + " not registered (STATE_ON).");
                         return;
                     }
-                    if (mProfileManager.getRunning().contains(profile)) {
+                    if (mProfileManager.isRunning(profile)) {
                         Log.e(TAG, profile + " already running.");
                         return;
                     }
@@ -658,7 +658,7 @@ public class AdapterService extends Service {
                         Log.e(TAG, profile + " not registered (STATE_OFF).");
                         return;
                     }
-                    if (!mProfileManager.getRunning().contains(profile)) {
+                    if (!mProfileManager.isRunning(profile)) {
                         Log.e(TAG, profile + " not running.");
                         return;
                     }
