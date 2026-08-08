@@ -39,7 +39,8 @@ class ProfileManagerTest {
     fun register_addsProfile() {
         profileManager.register(profile1)
 
-        assertThat(profileManager.registered).containsExactly(profile1)
+        assertThat(profileManager.isRegistered(profile1)).isTrue()
+        assertThat(profileManager.isRegistered(profile2)).isFalse()
     }
 
     @Test
@@ -47,17 +48,20 @@ class ProfileManagerTest {
         profileManager.register(profile1)
         profileManager.register(profile1)
 
-        assertThat(profileManager.registered).containsExactly(profile1)
+        profileManager.unregister(profile1)
+
+        assertThat(profileManager.isRegistered(profile1)).isFalse()
     }
 
     @Test
-    fun unregister_removesProfileFromList() {
+    fun unregister_removesProfile() {
         profileManager.register(profile1)
         profileManager.register(profile2)
 
         profileManager.unregister(profile1)
 
-        assertThat(profileManager.registered).containsExactly(profile2)
+        assertThat(profileManager.isRegistered(profile1)).isFalse()
+        assertThat(profileManager.isRegistered(profile2)).isTrue()
     }
 
     @Test
@@ -65,7 +69,8 @@ class ProfileManagerTest {
         profileManager.register(profile1)
         profileManager.unregister(profile2)
 
-        assertThat(profileManager.registered).containsExactly(profile1)
+        assertThat(profileManager.isRegistered(profile1)).isTrue()
+        assertThat(profileManager.isRegistered(profile2)).isFalse()
     }
 
     @Test

@@ -627,7 +627,7 @@ public class AdapterService extends Service {
         private void processProfileServiceStateChanged(ProfileService profile, int state) {
             switch (state) {
                 case State.ON -> {
-                    if (!mProfileManager.getRegistered().contains(profile)) {
+                    if (!mProfileManager.isRegistered(profile)) {
                         Log.e(TAG, profile + " not registered (STATE_ON).");
                         return;
                     }
@@ -645,10 +645,7 @@ public class AdapterService extends Service {
                     }
                     if (!(profile.getProfileId() == BluetoothProfile.GATT
                                     && !Flags.onlyStartScanDuringBleOn())
-                            && mProfileManager.getRegistered().size()
-                                    == Config.getSupportedProfiles().length
-                            && mProfileManager.getRegistered().size()
-                                    == mProfileManager.getRunning().size()) {
+                            && mProfileManager.areAllSupportedProfilesRegisteredAndRunning()) {
                         setScanMode(SCAN_MODE_CONNECTABLE, "processProfileServiceStateChanged");
                         refreshBondedDeviceUuids();
                         mNativeInterface.getAdapterProperty(
@@ -658,7 +655,7 @@ public class AdapterService extends Service {
                     }
                 }
                 case State.OFF -> {
-                    if (!mProfileManager.getRegistered().contains(profile)) {
+                    if (!mProfileManager.isRegistered(profile)) {
                         Log.e(TAG, profile + " not registered (STATE_OFF).");
                         return;
                     }

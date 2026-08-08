@@ -25,8 +25,7 @@ private const val TAG = Util.BT_PREFIX + "ProfileManager"
 class ProfileManager {
 
     // Profiles go from Registered -> Started -> Running
-    // TODO(b/543538260): Make private in CL chain
-    val registered = mutableListOf<ProfileService>()
+    private val registered = mutableListOf<ProfileService>()
 
     // TODO(b/543538260): Make private in CL chain
     val started = hashMapOf<Int, ProfileService>()
@@ -49,6 +48,8 @@ class ProfileManager {
         }
         registered.remove(profile)
     }
+
+    fun isRegistered(profile: ProfileService) = registered.contains(profile)
 
     fun areAllSupportedProfilesRegisteredAndRunning(): Boolean {
         val supportedSize = Config.getSupportedProfiles().size
