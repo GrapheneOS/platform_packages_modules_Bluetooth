@@ -68,6 +68,7 @@ public class HeadsetClientService extends ConnectableProfile {
 
     // Maximum number of devices we can try connecting to in one session
     private static final int MAX_STATE_MACHINES_POSSIBLE = 100;
+    private static final int SM_THREAD_JOIN_TIMEOUT_MS = 1000;
 
     private final CallAudioServer mCallAudioServer;
 
@@ -167,8 +168,15 @@ public class HeadsetClientService extends ConnectableProfile {
             mStateMachineMap.clear();
         }
 
-        // Stop the handler thread
-        mSmThread.quit();
+        // Stop the handler thread and wait for state machines to finish quitting
+        if (mSmThread != null) {
+            try {
+                mSmThread.quitSafely();
+                mSmThread.join(SM_THREAD_JOIN_TIMEOUT_MS);
+            } catch (InterruptedException e) {
+                Log.w(TAG, "Interrupted while waiting for mSmThread to quit", e);
+            }
+        }
 
         mNativeInterface.cleanup();
     }

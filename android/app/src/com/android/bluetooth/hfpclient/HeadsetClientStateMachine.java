@@ -305,10 +305,39 @@ public class HeadsetClientStateMachine extends StateMachine {
 
     public void doQuit() {
         debug("doQuit");
-        mNativeInterface.disconnect(mDevice);
-        routeHfpAudio(false);
-        returnAudioFocusIfNecessary();
         quitNow();
+    }
+
+    @Override
+    protected void onQuitting() {
+        debug("onQuitting");
+
+        if (mAudioState != BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED) {
+            routeHfpAudio(false);
+            onAudioStateChanged(BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED);
+            mAudioCodec = HeadsetClientHalConstants.CODEC_NONE;
+            returnAudioFocusIfNecessary();
+        }
+
+        int prevState = mMostRecentState;
+        if (prevState != STATE_DISCONNECTED) {
+            if (prevState == STATE_CONNECTED) {
+                onConnectionStateChanged(STATE_DISCONNECTING);
+                if (Flags.callAudioServer()) {
+                    mCallAudioServer.unregisterCallSource(mCallSource);
+                }
+            }
+            onConnectionStateChanged(STATE_DISCONNECTED);
+            mHeadset.ifPresent(headset -> headset.updateInbandRinging(mDevice, false));
+        }
+
+        mCalls.clear();
+        mCallsUpdate.clear();
+        mConference = null;
+        mConferenceUpdate = null;
+        mPeerFeatures.clear();
+        mChldFeatures.clear();
+        mQueuedActions.clear();
     }
 
     // -------------------------------------------------------------------------------------------//
@@ -1266,12 +1295,13 @@ public class HeadsetClientStateMachine extends StateMachine {
                 return;
             }
             removeMessages(DISCONNECT_AUDIO);
-            onAudioStateChanged(BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED);
             // Audio focus may still be held by the entity controlling the actual call (such as
             // Telecom) and hence this will still keep the call around, there is not much we can do
             // here since dropping the call without user consent even if the audio connection
             // snapped may not be a good idea.
             routeHfpAudio(false);
+            onAudioStateChanged(BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED);
+            mAudioCodec = HeadsetClientHalConstants.CODEC_NONE;
             returnAudioFocusIfNecessary();
             transitionTo(mConnected);
         }
@@ -1279,8 +1309,15 @@ public class HeadsetClientStateMachine extends StateMachine {
         @Override
         public void exit() {
             debug("Exit");
-            mAudioCodec = HeadsetClientHalConstants.CODEC_NONE;
-            onAudioStateChanged(BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED);
+            // If doQuit() is called with an audio stream, we won't get an audio state change event
+            // so we need to clean up here. If we got here as a result of an audio state change then
+            // we would have already done this in processAudioEvent. No need to do it twice.
+            if (mAudioState != BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED) {
+                routeHfpAudio(false);
+                onAudioStateChanged(BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED);
+                mAudioCodec = HeadsetClientHalConstants.CODEC_NONE;
+                returnAudioFocusIfNecessary();
+            }
         }
     }
 
