@@ -53,6 +53,7 @@ import com.android.bluetooth.vap.VapServerService
 import com.android.bluetooth.vc.VolumeControlService
 import com.android.bluetooth.vcp.VcpRendererService
 import java.util.Optional
+import java.util.stream.Stream
 
 private const val TAG = Util.BT_PREFIX + "ProfileManager"
 
@@ -109,6 +110,9 @@ class ProfileManager {
 
     fun findStartedConnectable(id: Int): Optional<ConnectableProfile> =
         Optional.ofNullable(started[id] as? ConnectableProfile)
+
+    fun getStartedConnectables(): Stream<ConnectableProfile> =
+        started.values.filterIsInstance<ConnectableProfile>().stream()
 
     fun dump(stringBuilder: StringBuilder) = registered.forEach { profile ->
         profile.dump(stringBuilder)

@@ -226,7 +226,6 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 public class AdapterService extends Service {
     private static final String TAG = Util.BT_PREFIX + AdapterService.class.getSimpleName();
@@ -981,12 +980,6 @@ public class AdapterService extends Service {
 
     public Optional<BroadcastSinkService> getBroadcastSinkService() {
         return mProfileManager.findStarted(BroadcastSinkService.class);
-    }
-
-    private Stream<ConnectableProfile> getStartedConnectableProfiles() {
-        return mProfileManager.getStarted().values().stream()
-                .filter(ConnectableProfile.class::isInstance)
-                .map(ConnectableProfile.class::cast);
     }
 
     Optional<String> getCallingPackageName(String address) {
@@ -1957,7 +1950,8 @@ public class AdapterService extends Service {
      * @return false if one of profile is enabled or disabled, true otherwise
      */
     boolean isAllProfilesUnknown(BluetoothDevice device) {
-        return !getStartedConnectableProfiles()
+        return !mProfileManager
+                .getStartedConnectables()
                 .anyMatch(p -> p.getConnectionPolicy(device) != CONNECTION_POLICY_UNKNOWN);
     }
 
@@ -3169,7 +3163,8 @@ public class AdapterService extends Service {
 
         for (BluetoothDevice dev : devices) {
             mBondAttemptCallerInfo.remove(dev.getAddress());
-            getStartedConnectableProfiles()
+            mProfileManager
+                    .getStartedConnectables()
                     .filter(p -> p.getConnectionPolicy(dev) == CONNECTION_POLICY_ALLOWED)
                     .forEach(
                             p -> {
