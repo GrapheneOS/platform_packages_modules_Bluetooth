@@ -1,0 +1,9 @@
+package: "com.android.bluetooth.beta.flags"
+container: "com.android.bt"
+
+flag {
+    name: "avrcp_lazy_initialization"
+    namespace: "com_android_bt"
+    description: "Lazy initialize AVRCP service components and fix native threading"
+    bug: "544875015"
+}

@@ -33,6 +33,7 @@ import android.content.IntentFilter;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.AudioPlaybackConfiguration;
+import android.os.Handler;
 import android.os.Looper;
 import android.os.UserManager;
 import android.sysprop.BluetoothProperties;
@@ -58,6 +59,7 @@ import com.android.internal.annotations.VisibleForTesting;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CountDownLatch;
 
 /** Provides Bluetooth AVRCP Target profile as a service in the Bluetooth application. */
 public class AvrcpTargetService extends ProfileService {
@@ -96,6 +98,8 @@ public class AvrcpTargetService extends ProfileService {
     private final AvrcpNativeInterface mNativeInterface;
     private final AvrcpVolumeManager mVolumeManager;
     private final boolean mIsVfsCoverArtEnabled;
+    private final Looper mLooper;
+    private final Handler mHandler;
 
     // Only used to see if the metadata has changed from its previous value
     private MediaData mCurrentData;
@@ -124,6 +128,8 @@ public class AvrcpTargetService extends ProfileService {
             UserManager userManager,
             Looper looper) {
         super(BluetoothProfile.AVRCP, adapterService);
+        mLooper = requireNonNull(looper);
+        mHandler = new Handler(mLooper);
         mAudioManager =
                 requireNonNullElseGet(audioManager, () -> obtainSystemService(AudioManager.class));
         AvrcpNativeCallback nativeCallback = new AvrcpNativeCallback(adapterService, this);
@@ -132,7 +138,7 @@ public class AvrcpTargetService extends ProfileService {
                         nativeInterface,
                         () -> new AvrcpNativeInterface(adapterService, nativeCallback));
 
-        mMediaPlayerList = new MediaPlayerList(adapterService, looper);
+        mMediaPlayerList = new MediaPlayerList(adapterService, mLooper);
 
         IntentFilter userFilter = new IntentFilter();
         userFilter.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY);
@@ -245,6 +251,30 @@ public class AvrcpTargetService extends ProfileService {
     @Override
     protected IProfileServiceBinder initBinder() {
         return null;
+    }
+
+    void postAndWait(Runnable r) {
+        if (Looper.myLooper() == mLooper) {
+            throw new IllegalStateException("postAndWait called from the handler thread");
+        }
+        CountDownLatch latch = new CountDownLatch(1);
+        mHandler.post(
+                () -> {
+                    try {
+                        r.run();
+                    } finally {
+                        latch.countDown();
+                    }
+                });
+        try {
+            latch.await();
+        } catch (InterruptedException e) {
+            Log.e(TAG, "postAndWait: interrupted", e);
+        }
+    }
+
+    void postRunnable(Runnable r) {
+        mHandler.post(r);
     }
 
     @Override
