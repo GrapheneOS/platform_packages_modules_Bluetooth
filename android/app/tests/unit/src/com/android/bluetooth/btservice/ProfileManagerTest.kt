@@ -83,7 +83,7 @@ class ProfileManagerTest {
         repeat(supportedSize) {
             val profile = mock<ProfileService>()
             profileManager.register(profile)
-            profileManager.running.add(profile)
+            profileManager.addRunning(profile)
         }
 
         assertThat(profileManager.areAllSupportedProfilesRegisteredAndRunning()).isTrue()
@@ -97,7 +97,7 @@ class ProfileManagerTest {
         repeat(supportedSize - 1) {
             val profile = mock<ProfileService>()
             profileManager.register(profile)
-            profileManager.running.add(profile)
+            profileManager.addRunning(profile)
         }
 
         assertThat(profileManager.areAllSupportedProfilesRegisteredAndRunning()).isFalse()
@@ -109,7 +109,7 @@ class ProfileManagerTest {
 
         // Register all supported profiles, but leave one out of 'running'
         repeat(supportedSize) { profileManager.register(mock()) }
-        repeat(supportedSize - 1) { profileManager.running.add(mock()) }
+        repeat(supportedSize - 1) { profileManager.addRunning(mock()) }
 
         assertThat(profileManager.areAllSupportedProfilesRegisteredAndRunning()).isFalse()
     }

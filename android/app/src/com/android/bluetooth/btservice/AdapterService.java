@@ -673,7 +673,7 @@ public class AdapterService extends Service {
                         // only profile available in the "BLE ON" state. If only GATT is left, send
                         // BREDR_STOPPED. If GATT is stopped, deinitialize the hardware.
                         if (mProfileManager.runningCount() == 1
-                                && mProfileManager.getRunning().get(0).getProfileId()
+                                && mProfileManager.runningFirst().getProfileId()
                                         == BluetoothProfile.GATT) {
                             mAdapterState.sendMessage(AdapterState.BREDR_STOPPED);
                         }
@@ -1512,8 +1512,7 @@ public class AdapterService extends Service {
             // move on to BREDR_STOPPED
             if (supportedProfiles.length == 1
                     && mProfileManager.runningCount() == 1
-                    && mProfileManager.getRunning().get(0).getProfileId()
-                            == BluetoothProfile.GATT) {
+                    && mProfileManager.runningFirst().getProfileId() == BluetoothProfile.GATT) {
                 Log.d(
                         TAG,
                         "stopProfileServices(): No profiles services to stop or already stopped.");

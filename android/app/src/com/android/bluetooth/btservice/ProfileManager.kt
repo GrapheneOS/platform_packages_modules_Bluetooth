@@ -62,9 +62,7 @@ class ProfileManager {
     // Profiles go from Registered -> Started -> Running
     private val registered = mutableListOf<ProfileService>()
     private val started = hashMapOf<Int, ProfileService>()
-
-    // TODO(b/543538260): Make private in CL chain
-    val running = mutableListOf<ProfileService>()
+    private val running = mutableListOf<ProfileService>()
 
     fun register(profile: ProfileService) {
         if (registered.contains(profile)) {
@@ -127,6 +125,8 @@ class ProfileManager {
     fun removeRunning(profile: ProfileService) = running.remove(profile)
 
     fun runningCount() = running.size
+
+    fun runningFirst() = running[0]
 
     fun dump(stringBuilder: StringBuilder) = registered.forEach { profile ->
         profile.dump(stringBuilder)
