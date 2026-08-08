@@ -215,14 +215,15 @@ constructor(
                 SAP -> remoteDeviceUuids.arrayContains(BluetoothUuid.SAP)
                 VOLUME_CONTROL -> remoteDeviceUuids.arrayContains(BluetoothUuid.VOLUME_CONTROL)
                 HID_DEVICE ->
-                    adapterService
-                        .getStartedConnectableProfile(id)
+                    adapterService.hidDeviceService
                         .filter { p -> p.getConnectionState(device) == STATE_DISCONNECTED }
                         .isPresent
-                MAP,
+                MAP ->
+                    adapterService.mapService
+                        .filter { p -> p.getConnectionState(device) == STATE_CONNECTED }
+                        .isPresent
                 PBAP ->
-                    adapterService
-                        .getStartedConnectableProfile(id)
+                    adapterService.pbapService
                         .filter { p -> p.getConnectionState(device) == STATE_CONNECTED }
                         .isPresent
                 else -> {

@@ -854,149 +854,139 @@ public class AdapterService extends Service {
     }
 
     public Optional<A2dpService> getA2dpService() {
-        return getStartedProfile(BluetoothProfile.A2DP, A2dpService.class);
+        return mProfileManager.findStarted(A2dpService.class);
     }
 
     public Optional<A2dpSinkService> getA2dpSinkService() {
-        return getStartedProfile(BluetoothProfile.A2DP_SINK, A2dpSinkService.class);
+        return mProfileManager.findStarted(A2dpSinkService.class);
     }
 
     public Optional<AvrcpTargetService> getAvrcpTargetService() {
-        return getStartedProfile(BluetoothProfile.AVRCP, AvrcpTargetService.class);
+        return mProfileManager.findStarted(AvrcpTargetService.class);
     }
 
     public Optional<AvrcpControllerService> getAvrcpControllerService() {
-        return getStartedProfile(BluetoothProfile.AVRCP_CONTROLLER, AvrcpControllerService.class);
+        return mProfileManager.findStarted(AvrcpControllerService.class);
     }
 
     public Optional<BassClientService> getBassClientService() {
-        return getStartedProfile(
-                BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT, BassClientService.class);
+        return mProfileManager.findStarted(BassClientService.class);
     }
 
     public Optional<BatteryService> getBatteryService() {
-        return getStartedProfile(BluetoothProfile.BATTERY, BatteryService.class);
+        return mProfileManager.findStarted(BatteryService.class);
     }
 
     public Optional<CsipSetCoordinatorService> getCsipSetCoordinatorService() {
-        return getStartedProfile(
-                BluetoothProfile.CSIP_SET_COORDINATOR, CsipSetCoordinatorService.class);
+        return mProfileManager.findStarted(CsipSetCoordinatorService.class);
     }
 
     public Optional<HapClientService> getHapClientService() {
-        return getStartedProfile(BluetoothProfile.HAP_CLIENT, HapClientService.class);
+        return mProfileManager.findStarted(HapClientService.class);
     }
 
     public Optional<HeadsetService> getHeadsetService() {
-        return getStartedProfile(BluetoothProfile.HEADSET, HeadsetService.class);
+        return mProfileManager.findStarted(HeadsetService.class);
     }
 
     public Optional<HeadsetClientService> getHeadsetClientService() {
-        return getStartedProfile(BluetoothProfile.HEADSET_CLIENT, HeadsetClientService.class);
+        return mProfileManager.findStarted(HeadsetClientService.class);
     }
 
     public Optional<HearingAidService> getHearingAidService() {
-        return getStartedProfile(BluetoothProfile.HEARING_AID, HearingAidService.class);
+        return mProfileManager.findStarted(HearingAidService.class);
     }
 
     public Optional<HidDeviceService> getHidDeviceService() {
-        return getStartedProfile(BluetoothProfile.HID_DEVICE, HidDeviceService.class);
+        return mProfileManager.findStarted(HidDeviceService.class);
     }
 
     public Optional<HidHostService> getHidHostService() {
-        return getStartedProfile(BluetoothProfile.HID_HOST, HidHostService.class);
+        return mProfileManager.findStarted(HidHostService.class);
     }
 
     public Optional<GattService> getGattService() {
-        return getStartedProfile(BluetoothProfile.GATT, GattService.class);
+        return mProfileManager.findStarted(GattService.class);
     }
 
     public Optional<LeAudioService> getLeAudioService() {
-        return getStartedProfile(BluetoothProfile.LE_AUDIO, LeAudioService.class);
+        return mProfileManager.findStarted(LeAudioService.class);
     }
 
     public Optional<TbsService> getTbsService() {
-        return getStartedProfile(BluetoothProfile.LE_CALL_CONTROL, TbsService.class);
+        return mProfileManager.findStarted(TbsService.class);
     }
 
     public Optional<CcpClientService> getCcpClientService() {
-        return getStartedProfile(BluetoothProfile.CCP_CLIENT, CcpClientService.class);
+        return mProfileManager.findStarted(CcpClientService.class);
     }
 
     public Optional<BluetoothMapService> getMapService() {
-        return getStartedProfile(BluetoothProfile.MAP, BluetoothMapService.class)
+        return mProfileManager
+                .findStarted(BluetoothMapService.class)
                 .filter(ProfileService::isAvailable);
     }
 
     public Optional<MapClientService> getMapClientService() {
-        return getStartedProfile(BluetoothProfile.MAP_CLIENT, MapClientService.class)
+        return mProfileManager
+                .findStarted(MapClientService.class)
                 .filter(ProfileService::isAvailable);
     }
 
     public Optional<McpService> getMcpService() {
-        return getStartedProfile(BluetoothProfile.MCP_SERVER, McpService.class);
+        return mProfileManager.findStarted(McpService.class);
     }
 
     public Optional<BluetoothOppService> getOppService() {
-        return getStartedProfile(BluetoothProfile.OPP, BluetoothOppService.class);
+        return mProfileManager.findStarted(BluetoothOppService.class);
     }
 
     public Optional<PanService> getPanService() {
-        return getStartedProfile(BluetoothProfile.PAN, PanService.class);
+        return mProfileManager.findStarted(PanService.class);
     }
 
     public Optional<BluetoothPbapService> getPbapService() {
-        return getStartedProfile(BluetoothProfile.PBAP, BluetoothPbapService.class);
+        return mProfileManager.findStarted(BluetoothPbapService.class);
     }
 
     public Optional<PbapClientService> getPbapClientService() {
-        return getStartedProfile(BluetoothProfile.PBAP_CLIENT, PbapClientService.class)
+        return mProfileManager
+                .findStarted(PbapClientService.class)
                 .filter(ProfileService::isAvailable);
     }
 
     public Optional<SapService> getSapService() {
-        return getStartedProfile(BluetoothProfile.SAP, SapService.class)
-                .filter(ProfileService::isAvailable);
+        return mProfileManager.findStarted(SapService.class).filter(ProfileService::isAvailable);
     }
 
     public Optional<VolumeControlService> getVolumeControlService() {
-        return getStartedProfile(BluetoothProfile.VOLUME_CONTROL, VolumeControlService.class);
+        return mProfileManager.findStarted(VolumeControlService.class);
     }
 
     public Optional<VapServerService> getVapServerService() {
-        return getStartedProfile(BluetoothProfile.VAP_SERVER, VapServerService.class);
+        return mProfileManager.findStarted(VapServerService.class);
     }
 
     public Optional<LeAudioPeripheralService> getLeAudioPeripheralService() {
-        return getStartedProfile(
-                BluetoothProfile.LE_AUDIO_PERIPHERAL, LeAudioPeripheralService.class);
+        return mProfileManager.findStarted(LeAudioPeripheralService.class);
     }
 
     public Optional<McpClientService> getMcpClientService() {
-        return getStartedProfile(BluetoothProfile.MCP_CLIENT, McpClientService.class);
+        return mProfileManager.findStarted(McpClientService.class);
     }
 
     public Optional<VcpRendererService> getVcpRendererService() {
-        return getStartedProfile(BluetoothProfile.VCP_RENDERER, VcpRendererService.class);
+        return mProfileManager.findStarted(VcpRendererService.class);
     }
 
     public Optional<BroadcastSinkService> getBroadcastSinkService() {
-        return getStartedProfile(
-                BluetoothProfile.LE_AUDIO_BROADCAST_SINK, BroadcastSinkService.class);
-    }
-
-    public Optional<ConnectableProfile> getStartedConnectableProfile(int id) {
-        return getStartedProfile(id, ConnectableProfile.class);
+        return mProfileManager.findStarted(BroadcastSinkService.class);
     }
 
     private Stream<ConnectableProfile> getStartedConnectableProfiles() {
         return mProfileManager.getStarted().values().stream()
                 .filter(ConnectableProfile.class::isInstance)
                 .map(ConnectableProfile.class::cast);
-    }
-
-    private <T extends ProfileService> Optional<T> getStartedProfile(int id, Class<T> profile) {
-        return mProfileManager.findStarted(id).filter(profile::isInstance).map(profile::cast);
     }
 
     Optional<String> getCallingPackageName(String address) {
@@ -2001,7 +1991,8 @@ public class AdapterService extends Service {
     }
 
     private void connectEnabledProfile(int id, BluetoothDevice device) {
-        getStartedConnectableProfile(id)
+        mProfileManager
+                .findStartedConnectable(id)
                 .filter(profile -> isProfileSupported(device, id))
                 .filter(prof -> prof.getConnectionPolicy(device) > CONNECTION_POLICY_FORBIDDEN)
                 .ifPresent(
@@ -3853,7 +3844,8 @@ public class AdapterService extends Service {
     }
 
     private boolean connectIfProfileSupported(int id, BluetoothDevice device) {
-        return getStartedConnectableProfile(id)
+        return mProfileManager
+                .findStartedConnectable(id)
                 .filter(profile -> isProfileSupported(device, id))
                 .map(
                         profile -> {
@@ -3926,7 +3918,8 @@ public class AdapterService extends Service {
     }
 
     private void disconnectEnabledProfile(int id, BluetoothDevice device) {
-        getStartedConnectableProfile(id)
+        mProfileManager
+                .findStartedConnectable(id)
                 .filter(
                         profile -> {
                             final int state = profile.getConnectionState(device);
@@ -3963,7 +3956,7 @@ public class AdapterService extends Service {
      * @param device is the remote device with which to disconnect this profile
      */
     private void disconnectEnabledA2dpProfile(BluetoothDevice device) {
-        getStartedConnectableProfile(BluetoothProfile.A2DP)
+        getA2dpService()
                 .filter(
                         profile -> {
                             final int state = profile.getConnectionState(device);
@@ -4597,7 +4590,8 @@ public class AdapterService extends Service {
 
     private void handleBondStateChange(
             int id, BluetoothDevice device, int fromState, int toState, int transport) {
-        getStartedConnectableProfile(id)
+        mProfileManager
+                .findStartedConnectable(id)
                 .filter(ConnectableProfile::isAvailable)
                 .ifPresent(
                         profile ->

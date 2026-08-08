@@ -16,9 +16,42 @@
 
 package com.android.bluetooth.btservice
 
+import android.bluetooth.BluetoothProfile
 import android.util.Log
 import com.android.bluetooth.Util
+import com.android.bluetooth.a2dp.A2dpService
+import com.android.bluetooth.a2dpsink.A2dpSinkService
+import com.android.bluetooth.avrcp.AvrcpTargetService
+import com.android.bluetooth.avrcpcontroller.AvrcpControllerService
+import com.android.bluetooth.bas.BatteryService
+import com.android.bluetooth.bass_client.BassClientService
+import com.android.bluetooth.broadcastsink.BroadcastSinkService
+import com.android.bluetooth.ccp.CcpClientService
+import com.android.bluetooth.csip.CsipSetCoordinatorService
+import com.android.bluetooth.gatt.GattService
+import com.android.bluetooth.hap.HapClientService
+import com.android.bluetooth.hearingaid.HearingAidService
+import com.android.bluetooth.hfp.HeadsetService
+import com.android.bluetooth.hfpclient.HeadsetClientService
+import com.android.bluetooth.hid.HidDeviceService
+import com.android.bluetooth.hid.HidHostService
+import com.android.bluetooth.le_audio.LeAudioPeripheralService
+import com.android.bluetooth.le_audio.LeAudioService
+import com.android.bluetooth.map.BluetoothMapService
+import com.android.bluetooth.mapclient.MapClientService
+import com.android.bluetooth.mcp.McpClientService
+import com.android.bluetooth.mcp.McpService
+import com.android.bluetooth.opp.BluetoothOppService
+import com.android.bluetooth.pan.PanService
+import com.android.bluetooth.pbap.BluetoothPbapService
+import com.android.bluetooth.pbapclient.PbapClientService
+import com.android.bluetooth.profile.ConnectableProfile
 import com.android.bluetooth.profile.ProfileService
+import com.android.bluetooth.sap.SapService
+import com.android.bluetooth.tbs.TbsService
+import com.android.bluetooth.vap.VapServerService
+import com.android.bluetooth.vc.VolumeControlService
+import com.android.bluetooth.vcp.VcpRendererService
 import java.util.Optional
 
 private const val TAG = Util.BT_PREFIX + "ProfileManager"
@@ -69,8 +102,53 @@ class ProfileManager {
 
     fun findStarted(id: Int) = Optional.ofNullable(started[id])
 
+    fun <T : ProfileService> findStarted(klass: Class<T>): Optional<T> {
+        val id = PROFILE_CLASS_TO_ID[klass] ?: return Optional.empty()
+        return findStarted(id).filter(klass::isInstance).map(klass::cast)
+    }
+
+    fun findStartedConnectable(id: Int): Optional<ConnectableProfile> =
+        Optional.ofNullable(started[id] as? ConnectableProfile)
+
     fun dump(stringBuilder: StringBuilder) = registered.forEach { profile ->
         profile.dump(stringBuilder)
         stringBuilder.append("\n")
+    }
+
+    private companion object {
+        private val PROFILE_CLASS_TO_ID: Map<Class<out ProfileService>, Int> =
+            mapOf(
+                A2dpService::class.java to BluetoothProfile.A2DP,
+                A2dpSinkService::class.java to BluetoothProfile.A2DP_SINK,
+                AvrcpControllerService::class.java to BluetoothProfile.AVRCP_CONTROLLER,
+                AvrcpTargetService::class.java to BluetoothProfile.AVRCP,
+                BassClientService::class.java to BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT,
+                BatteryService::class.java to BluetoothProfile.BATTERY,
+                BluetoothMapService::class.java to BluetoothProfile.MAP,
+                BluetoothOppService::class.java to BluetoothProfile.OPP,
+                BluetoothPbapService::class.java to BluetoothProfile.PBAP,
+                BroadcastSinkService::class.java to BluetoothProfile.LE_AUDIO_BROADCAST_SINK,
+                CcpClientService::class.java to BluetoothProfile.CCP_CLIENT,
+                CsipSetCoordinatorService::class.java to BluetoothProfile.CSIP_SET_COORDINATOR,
+                GattService::class.java to BluetoothProfile.GATT,
+                HapClientService::class.java to BluetoothProfile.HAP_CLIENT,
+                HeadsetClientService::class.java to BluetoothProfile.HEADSET_CLIENT,
+                HeadsetService::class.java to BluetoothProfile.HEADSET,
+                HearingAidService::class.java to BluetoothProfile.HEARING_AID,
+                HidDeviceService::class.java to BluetoothProfile.HID_DEVICE,
+                HidHostService::class.java to BluetoothProfile.HID_HOST,
+                LeAudioPeripheralService::class.java to BluetoothProfile.LE_AUDIO_PERIPHERAL,
+                LeAudioService::class.java to BluetoothProfile.LE_AUDIO,
+                MapClientService::class.java to BluetoothProfile.MAP_CLIENT,
+                McpClientService::class.java to BluetoothProfile.MCP_CLIENT,
+                McpService::class.java to BluetoothProfile.MCP_SERVER,
+                PanService::class.java to BluetoothProfile.PAN,
+                PbapClientService::class.java to BluetoothProfile.PBAP_CLIENT,
+                SapService::class.java to BluetoothProfile.SAP,
+                TbsService::class.java to BluetoothProfile.LE_CALL_CONTROL,
+                VapServerService::class.java to BluetoothProfile.VAP_SERVER,
+                VcpRendererService::class.java to BluetoothProfile.VCP_RENDERER,
+                VolumeControlService::class.java to BluetoothProfile.VOLUME_CONTROL,
+            )
     }
 }

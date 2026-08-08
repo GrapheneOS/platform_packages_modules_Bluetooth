@@ -16,7 +16,10 @@
 
 package com.android.bluetooth.btservice
 
+import android.bluetooth.BluetoothProfile
 import androidx.test.filters.SmallTest
+import com.android.bluetooth.a2dp.A2dpService
+import com.android.bluetooth.profile.ConnectableProfile
 import com.android.bluetooth.profile.ProfileService
 import com.android.tests.bluetooth.BluetoothTestRunner
 import com.google.common.truth.Truth.assertThat
@@ -125,6 +128,51 @@ class ProfileManagerTest {
     fun findStarted_whenProfileIsNotStarted_returnsEmptyOptional() {
         val profileId = 1
         val result = profileManager.findStarted(profileId)
+
+        assertThat(result.isPresent).isFalse()
+    }
+
+    @Test
+    fun findStartedByClass_whenStartedAndTypeMatches_returnsProfile() {
+        val a2dpService = mock<A2dpService>()
+        profileManager.started[BluetoothProfile.A2DP] = a2dpService
+
+        val result = profileManager.findStarted(A2dpService::class.java)
+
+        assertThat(result.isPresent).isTrue()
+        assertThat(result.get()).isEqualTo(a2dpService)
+    }
+
+    @Test
+    fun findStartedByClass_whenStartedButTypeMismatches_returnsEmpty() {
+        // Place a non-A2dpService instance at the A2DP profile ID
+        val regularService = mock<ProfileService>()
+        profileManager.started[BluetoothProfile.A2DP] = regularService
+
+        val result = profileManager.findStarted(A2dpService::class.java)
+
+        assertThat(result.isPresent).isFalse()
+    }
+
+    @Test
+    fun findStartedConnectable_whenProfileIsConnectable_returnsProfile() {
+        val connectableProfile = mock<ConnectableProfile>()
+        val profileId = 1
+        profileManager.started[profileId] = connectableProfile
+
+        val result = profileManager.findStartedConnectable(profileId)
+
+        assertThat(result.isPresent).isTrue()
+        assertThat(result.get()).isEqualTo(connectableProfile)
+    }
+
+    @Test
+    fun findStartedConnectable_whenProfileIsNotConnectable_returnsEmpty() {
+        val regularProfile = mock<ProfileService>()
+        val profileId = 1
+        profileManager.started[profileId] = regularProfile
+
+        val result = profileManager.findStartedConnectable(profileId)
 
         assertThat(result.isPresent).isFalse()
     }
