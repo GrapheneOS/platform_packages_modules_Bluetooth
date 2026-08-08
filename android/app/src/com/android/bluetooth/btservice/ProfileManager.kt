@@ -126,6 +126,8 @@ class ProfileManager {
 
     fun removeRunning(profile: ProfileService) = running.remove(profile)
 
+    fun runningCount() = running.size
+
     fun dump(stringBuilder: StringBuilder) = registered.forEach { profile ->
         profile.dump(stringBuilder)
         stringBuilder.append("\n")
