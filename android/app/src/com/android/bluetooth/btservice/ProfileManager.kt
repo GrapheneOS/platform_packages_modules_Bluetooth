@@ -61,9 +61,7 @@ class ProfileManager {
 
     // Profiles go from Registered -> Started -> Running
     private val registered = mutableListOf<ProfileService>()
-
-    // TODO(b/543538260): Make private in CL chain
-    val started = hashMapOf<Int, ProfileService>()
+    private val started = hashMapOf<Int, ProfileService>()
 
     // TODO(b/543538260): Make private in CL chain
     val running = mutableListOf<ProfileService>()
@@ -115,6 +113,12 @@ class ProfileManager {
 
     fun getStartedConnectables(): Stream<ConnectableProfile> =
         started.values.filterIsInstance<ConnectableProfile>().stream()
+
+    fun addStarted(id: Int, profile: ProfileService) {
+        started[id] = profile
+    }
+
+    fun removeStarted(id: Int) = started.remove(id)
 
     fun dump(stringBuilder: StringBuilder) = registered.forEach { profile ->
         profile.dump(stringBuilder)

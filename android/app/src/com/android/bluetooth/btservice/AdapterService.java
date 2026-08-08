@@ -1269,7 +1269,7 @@ public class AdapterService extends Service {
         var header = "startGattProfileService(): ";
         Log.i(TAG, header + "Starting…");
         constructProfile(BluetoothProfile.GATT);
-        mProfileManager.getStarted().put(BluetoothProfile.GATT, mGattService);
+        mProfileManager.addStarted(BluetoothProfile.GATT, mGattService);
         addProfile(mGattService);
         mGattService.setAvailable(true);
         onProfileServiceStateChanged(mGattService, State.ON);
@@ -1392,12 +1392,12 @@ public class AdapterService extends Service {
             }
             Log.i(TAG, header + "Starting profile…");
             final var profileService = constructProfile(profileId);
-            mProfileManager.getStarted().put(profileId, profileService);
+            mProfileManager.addStarted(profileId, profileService);
             addProfile(profileService);
             profileService.setAvailable(true);
             onProfileServiceStateChanged(profileService, State.ON);
         } else if (state == State.OFF) {
-            ProfileService profileService = mProfileManager.getStarted().remove(profileId);
+            ProfileService profileService = mProfileManager.removeStarted(profileId);
             if (profileService == null) {
                 Log.wtf(TAG, header + "Profile is already stopped");
                 return;
@@ -1479,7 +1479,7 @@ public class AdapterService extends Service {
         Log.i(TAG, header + "Stopping…");
         setScanMode(SCAN_MODE_NONE, "stopGattProfileService");
 
-        mProfileManager.getStarted().remove(BluetoothProfile.GATT);
+        mProfileManager.removeStarted(BluetoothProfile.GATT);
         final var gattService = mGattService;
         if (gattService != null) {
             mGattService = null;

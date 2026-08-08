@@ -117,7 +117,7 @@ class ProfileManagerTest {
     @Test
     fun findStarted_whenProfileIsStarted_returnsOptionalWithProfile() {
         val profileId = 1
-        profileManager.started[profileId] = profile1
+        profileManager.addStarted(profileId, profile1)
         val result = profileManager.findStarted(profileId)
 
         assertThat(result.isPresent).isTrue()
@@ -135,7 +135,7 @@ class ProfileManagerTest {
     @Test
     fun findStartedByClass_whenStartedAndTypeMatches_returnsProfile() {
         val a2dpService = mock<A2dpService>()
-        profileManager.started[BluetoothProfile.A2DP] = a2dpService
+        profileManager.addStarted(BluetoothProfile.A2DP, a2dpService)
 
         val result = profileManager.findStarted(A2dpService::class.java)
 
@@ -147,7 +147,7 @@ class ProfileManagerTest {
     fun findStartedByClass_whenStartedButTypeMismatches_returnsEmpty() {
         // Place a non-A2dpService instance at the A2DP profile ID
         val regularService = mock<ProfileService>()
-        profileManager.started[BluetoothProfile.A2DP] = regularService
+        profileManager.addStarted(BluetoothProfile.A2DP, regularService)
 
         val result = profileManager.findStarted(A2dpService::class.java)
 
@@ -158,7 +158,7 @@ class ProfileManagerTest {
     fun findStartedConnectable_whenProfileIsConnectable_returnsProfile() {
         val connectableProfile = mock<ConnectableProfile>()
         val profileId = 1
-        profileManager.started[profileId] = connectableProfile
+        profileManager.addStarted(profileId, connectableProfile)
 
         val result = profileManager.findStartedConnectable(profileId)
 
@@ -170,7 +170,7 @@ class ProfileManagerTest {
     fun findStartedConnectable_whenProfileIsNotConnectable_returnsEmpty() {
         val regularProfile = mock<ProfileService>()
         val profileId = 1
-        profileManager.started[profileId] = regularProfile
+        profileManager.addStarted(profileId, regularProfile)
 
         val result = profileManager.findStartedConnectable(profileId)
 
