@@ -84,26 +84,10 @@ service A2DP {
   rpc Suspend(SuspendRequest) returns (SuspendResponse);
   // Close a stream, the source or sink tokens must not be reused afterwards.
   rpc Close(CloseRequest) returns (CloseResponse);
-  // Get the `AudioEncoding` value of a stream
-  rpc GetAudioEncoding(GetAudioEncodingRequest) returns (GetAudioEncodingResponse);
-  // Playback audio by a `Source`
-  rpc PlaybackAudio(stream PlaybackAudioRequest) returns (PlaybackAudioResponse);
-  // Capture audio from a `Sink`
-  rpc CaptureAudio(CaptureAudioRequest) returns (stream CaptureAudioResponse);
   // Get codec configuration
   rpc GetConfiguration(GetConfigurationRequest) returns (GetConfigurationResponse);
   // Set codec configuration
   rpc SetConfiguration(SetConfigurationRequest) returns (SetConfigurationResponse);
-}
-
-// Audio encoding formats.
-enum AudioEncoding {
-  // Interleaved stereo frames with 16-bit signed little-endian linear PCM
-  // samples at 44100Hz sample rate
-  PCM_S16_LE_44K1_STEREO = 0;
-  // Interleaved stereo frames with 16-bit signed little-endian linear PCM
-  // samples at 48000Hz sample rate
-  PCM_S16_LE_48K_STEREO = 1;
 }
 
 // Channel mode.
@@ -305,48 +289,6 @@ message CloseRequest {
 
 // Response for the `Close` method.
 message CloseResponse {}
-
-// Request for the `GetAudioEncoding` method.
-message GetAudioEncodingRequest {
-  // The stream on which the function will read the `AudioEncoding`.
-  oneof target {
-    Sink sink = 1;
-    Source source = 2;
-  }
-}
-
-// Response for the `GetAudioEncoding` method.
-message GetAudioEncodingResponse {
-  // Audio encoding of the stream.
-  AudioEncoding encoding = 1;
-}
-
-// Request for the `PlaybackAudio` method.
-message PlaybackAudioRequest {
-  // Source that will playback audio.
-  Source source = 1;
-  // Audio data to playback.
-  // The audio data must be encoded in the specified `AudioEncoding` value
-  // obtained in response of a `GetAudioEncoding` method call.
-  bytes data = 2;
-}
-
-// Response for the `PlaybackAudio` method.
-message PlaybackAudioResponse {}
-
-// Request for the `CaptureAudio` method.
-message CaptureAudioRequest {
-  // Sink that will capture audio
-  Sink sink = 1;
-}
-
-// Response for the `CaptureAudio` method.
-message CaptureAudioResponse {
-  // Captured audio data.
-  // The audio data is encoded in the specified `AudioEncoding` value
-  // obtained in response of a `GetAudioEncoding` method call.
-  bytes data = 1;
-}
 
 // Request for the `GetConfiguration` method.
 message GetConfigurationRequest {

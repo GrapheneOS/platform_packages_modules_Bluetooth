@@ -121,7 +121,7 @@ def run_in_background(
         def my_mmi(...): ...
     """
     actual_delay = DEFAULT_BACKGROUND_DELAY_SECONDS
-    if isinstance(f_or_delay, (int, float)):
+    if isinstance(f_or_delay, int | float):
         actual_delay = float(f_or_delay)
     elif delay is not None:
         actual_delay = delay

@@ -13,24 +13,24 @@
 # limitations under the License.
 """A2DP proxy module."""
 
+import contextlib
 import threading
-import time
 from typing import Any
 
 import grpc
 from grpc import RpcError
 from pandora.a2dp_grpc import A2DP
-from pandora.a2dp_pb2 import MONO, STEREO, PlaybackAudioRequest, Sink, Source
+from pandora.a2dp_pb2 import MONO, STEREO, Sink, Source
 from pandora.host_grpc import Host
 from pandora.host_pb2 import Connection
+from pandora.le_audio_pb2 import AUDIO_USAGE_MEDIA
+from pandora.mediaplayer_grpc import MediaPlayer
 
-from mmi2grpc._audio import AudioSignal
 from mmi2grpc._helpers import assert_description, match_description
 from mmi2grpc._proxy import ProfileProxy
 from mmi2grpc._rootcanal import Dongle, RootCanal
 
-AUDIO_SIGNAL_AMPLITUDE = 0.8
-AUDIO_SIGNAL_SAMPLING_RATE = 44100
+_STREAMING_TIME = 12.0
 
 
 class A2DPProxy(ProfileProxy):
@@ -48,19 +48,21 @@ class A2DPProxy(ProfileProxy):
 
         self.host = Host(channel)
         self.a2dp = A2DP(channel)
+        self.mediaplayer: MediaPlayer = MediaPlayer(channel)
         self.rootcanal = rootcanal
 
-        def convert_frame(data: bytes) -> PlaybackAudioRequest:
-            return PlaybackAudioRequest(data=data, source=self.source)
-
-        self.audio = AudioSignal(
-            lambda frames: self.a2dp.PlaybackAudio(map(convert_frame, frames)),
-            AUDIO_SIGNAL_AMPLITUDE,
-            AUDIO_SIGNAL_SAMPLING_RATE,
-        )
-
-        print("Selecting the INTEL_BE200 dongle")
+    def test_started(self, test: str, **kwargs: Any) -> str:
         self.rootcanal.select_pts_dongle(Dongle.INTEL_BE200)
+        self.connection = None
+        self.sink = None
+        self.source = None
+        with contextlib.suppress(Exception):
+            self.mediaplayer.StopTestPlayback()
+        return "OK"
+
+    def __del__(self) -> None:
+        with contextlib.suppress(Exception):
+            self.mediaplayer.StopTestPlayback()
 
     @assert_description
     def TSC_AVDTP_mmi_iut_accept_connect(self, test: str, pts_addr: bytes, **kwargs: Any) -> str:
@@ -173,36 +175,18 @@ class A2DPProxy(ProfileProxy):
         streaming media should trigger this action.  If the IUT is not connected
         to PTS, attempting to connect may trigger this action.
         """
-
-        if test in [
-                "A2DP/SNK/SYN/BV-01-C",
-        ]:
-            # Ignore the PTS start request for the tests listed above,
-            # initiating the stream is not in the TSPC requirements.
-            pass
-
-        elif "SRC" in test:
-            assert self.source is not None
-            self.a2dp.Start(source=self.source)
-            self.audio.start()
-        else:
-            assert self.sink is not None
-            self.a2dp.Start(sink=self.sink)
+        if "SRC" in test:
+            self.mediaplayer.StartTestPlayback(audio_usage=AUDIO_USAGE_MEDIA)
 
         return "OK"
 
     @assert_description
-    def TSC_AVDTP_mmi_iut_initiate_suspend(self, test: str, **kwargs: Any) -> str:
+    def TSC_AVDTP_mmi_iut_initiate_suspend(self, test: str, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Suspend the streaming channel.
         """
 
-        if "SRC" in test:
-            assert self.source is not None
-            self.a2dp.Suspend(source=self.source)
-        else:
-            assert self.sink is not None
-            self.a2dp.Suspend(sink=self.sink)
+        self.mediaplayer.StopTestPlayback()
         return "OK"
 
     @assert_description
@@ -231,7 +215,7 @@ class A2DPProxy(ProfileProxy):
 
         Action: This
         can be also be done by placing the IUT or PTS in an RF shielded box.
-         """
+        """
 
         assert self.connection is not None, "Connection is not established"
 
@@ -255,19 +239,8 @@ class A2DPProxy(ProfileProxy):
         please restart the stream to begin streaming media.
         """
 
-        if test == "AVDTP/SRC/ACP/SIG/SMG/BI-29-C":
-            time.sleep(2)  # TODO: Remove, AVRCP SegFault
-        if test in ("A2DP/SRC/CC/BV-09-I", "A2DP/SRC/SET/BV-04-I", "AVDTP/SRC/ACP/SIG/SMG/BV-18-C",
-                    "AVDTP/SRC/ACP/SIG/SMG/BV-20-C", "AVDTP/SRC/ACP/SIG/SMG/BV-22-C"):
-            time.sleep(1)  # TODO: Remove, AVRCP SegFault
-        if test == "A2DP/SRC/SUS/BV-01-I":
-            # Stream is not suspended when we receive the interaction
-            time.sleep(1)
-        if test != "A2DP/SRC/SET/BV-03-I":  # Not initiating a2dp start again for this test case
-            assert self.source is not None
-            self.a2dp.Start(source=self.source)
+        self.mediaplayer.StartTestPlayback(audio_usage=AUDIO_USAGE_MEDIA)
 
-        self.audio.start()
         return "OK"
 
     @assert_description
@@ -276,7 +249,7 @@ class A2DPProxy(ProfileProxy):
         Take action if necessary to start streaming media to the tester.
         """
 
-        self.audio.start()
+        self.mediaplayer.StartTestPlayback(audio_usage=AUDIO_USAGE_MEDIA)
         return "OK"
 
     @assert_description
@@ -291,7 +264,7 @@ class A2DPProxy(ProfileProxy):
         attempting to connect may trigger this action.
         """
 
-        self.audio.start()
+        self.mediaplayer.StartTestPlayback(audio_usage=AUDIO_USAGE_MEDIA)
         return "OK"
 
     @assert_description
@@ -300,11 +273,6 @@ class A2DPProxy(ProfileProxy):
         Is the test system properly playing back the media being sent by the
         IUT?
         """
-
-        # TODO(302136232): audio validation is disabled on cuttlefish (too laggy)
-        #result = self.audio.verify()
-        #assert result
-
         return "Yes"
 
     @assert_description
@@ -349,6 +317,7 @@ class A2DPProxy(ProfileProxy):
         If necessary, take action to accept the AVDTP Close operation initiated
         by the tester.
         """
+        self.mediaplayer.StopTestPlayback()
 
         return "OK"
 
@@ -358,6 +327,7 @@ class A2DPProxy(ProfileProxy):
         If necessary, take action to accept the AVDTP Abort operation initiated
         by the tester..
         """
+        self.mediaplayer.StopTestPlayback()
 
         return "OK"
 
@@ -775,8 +745,7 @@ class A2DPProxy(ProfileProxy):
             # The PTS expects the host stack to start the stream for the above
             # listed tests.
             assert self.source is not None
-            self.a2dp.Start(source=self.source)
-            self.audio.start(duration_s=60.)
+            self.mediaplayer.StartTestPlayback(audio_usage=AUDIO_USAGE_MEDIA)
 
         return "OK"
 
@@ -884,6 +853,6 @@ class A2DPProxy(ProfileProxy):
         """
 
         assert self.source is not None
-        self.a2dp.Start(source=self.source)
-        self.audio.start(duration_s=60.)
+        self.mediaplayer.StartTestPlayback(audio_usage=AUDIO_USAGE_MEDIA)
+
         return "OK"
