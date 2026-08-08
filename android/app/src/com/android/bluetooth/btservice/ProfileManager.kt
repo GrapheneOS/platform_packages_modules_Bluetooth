@@ -19,6 +19,7 @@ package com.android.bluetooth.btservice
 import android.util.Log
 import com.android.bluetooth.Util
 import com.android.bluetooth.profile.ProfileService
+import java.util.Optional
 
 private const val TAG = Util.BT_PREFIX + "ProfileManager"
 
@@ -65,6 +66,8 @@ class ProfileManager {
         )
         return false
     }
+
+    fun findStarted(id: Int) = Optional.ofNullable(started[id])
 
     fun dump(stringBuilder: StringBuilder) = registered.forEach { profile ->
         profile.dump(stringBuilder)

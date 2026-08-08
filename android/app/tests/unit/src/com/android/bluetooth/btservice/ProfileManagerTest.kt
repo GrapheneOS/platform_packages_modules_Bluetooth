@@ -112,6 +112,24 @@ class ProfileManagerTest {
     }
 
     @Test
+    fun findStarted_whenProfileIsStarted_returnsOptionalWithProfile() {
+        val profileId = 1
+        profileManager.started[profileId] = profile1
+        val result = profileManager.findStarted(profileId)
+
+        assertThat(result.isPresent).isTrue()
+        assertThat(result.get()).isEqualTo(profile1)
+    }
+
+    @Test
+    fun findStarted_whenProfileIsNotStarted_returnsEmptyOptional() {
+        val profileId = 1
+        val result = profileManager.findStarted(profileId)
+
+        assertThat(result.isPresent).isFalse()
+    }
+
+    @Test
     fun dump_invokesDumpOnRegisteredProfilesAndAppendsNewlines() {
         val stringBuilder = StringBuilder()
         profileManager.register(profile1)

@@ -996,11 +996,7 @@ public class AdapterService extends Service {
     }
 
     private <T extends ProfileService> Optional<T> getStartedProfile(int id, Class<T> profile) {
-        return getStartedProfile(id).filter(profile::isInstance).map(profile::cast);
-    }
-
-    private Optional<ProfileService> getStartedProfile(int id) {
-        return Optional.ofNullable(mProfileManager.getStarted().get(id));
+        return mProfileManager.findStarted(id).filter(profile::isInstance).map(profile::cast);
     }
 
     Optional<String> getCallingPackageName(String address) {
@@ -4426,7 +4422,8 @@ public class AdapterService extends Service {
             id = BluetoothProfile.LE_AUDIO;
         }
 
-        getStartedProfile(id)
+        mProfileManager
+                .findStarted(id)
                 .flatMap(ProfileService::getBinder)
                 .ifPresent(binder -> callbackToApp(() -> callback.getProfileReply(binder)));
     }
