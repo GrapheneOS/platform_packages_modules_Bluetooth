@@ -979,7 +979,7 @@ public class RemoteDevices {
                 resetBatteryLevel(device, /* isBas= */ true);
             }
 
-            if (mAdapterService.isAllProfilesUnknown(device)) {
+            if (mAdapterService.getProfileManager().areAllConnectionPoliciesUnknown(device)) {
                 DeviceProperties deviceProp = getDeviceProperties(device);
                 if (deviceProp != null && deviceProp.isBondingInitiatedLocally()) {
                     // Reset bonding initiator state if both transports are disconnected

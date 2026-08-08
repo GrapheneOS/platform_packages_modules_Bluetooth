@@ -16,6 +16,7 @@
 
 package com.android.bluetooth.btservice
 
+import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothProfile
 import android.util.Log
 import com.android.bluetooth.Util
@@ -127,6 +128,17 @@ class ProfileManager {
     fun runningCount() = running.size
 
     fun runningFirst() = running[0]
+
+    /**
+     * Checks if the connection policy of all connectable profiles is unknown for the given device.
+     *
+     * @param device is the device for which we are checking the connection policies
+     * @return true if all connection policies are unknown, false otherwise
+     */
+    fun areAllConnectionPoliciesUnknown(device: BluetoothDevice): Boolean =
+        !getStartedConnectables().anyMatch {
+            it.getConnectionPolicy(device) != BluetoothProfile.CONNECTION_POLICY_UNKNOWN
+        }
 
     fun dump(stringBuilder: StringBuilder) = registered.forEach { profile ->
         profile.dump(stringBuilder)

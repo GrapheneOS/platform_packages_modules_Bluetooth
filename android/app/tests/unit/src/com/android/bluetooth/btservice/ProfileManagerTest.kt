@@ -16,6 +16,7 @@
 
 package com.android.bluetooth.btservice
 
+import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothProfile
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.a2dp.A2dpService
@@ -25,8 +26,10 @@ import com.android.tests.bluetooth.BluetoothTestRunner
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 
 /** Test cases for [ProfileManager]. */
 @SmallTest
@@ -175,6 +178,37 @@ class ProfileManagerTest {
         val result = profileManager.findStartedConnectable(profileId)
 
         assertThat(result.isPresent).isFalse()
+    }
+
+    @Test
+    fun areAllConnectionPoliciesUnknown_whenAllConnectablesHaveUnknownPolicy_returnsTrue() {
+        val device = mock<BluetoothDevice>()
+        val connectable = mock<ConnectableProfile>()
+        doReturn(BluetoothProfile.CONNECTION_POLICY_UNKNOWN)
+            .whenever(connectable)
+            .getConnectionPolicy(device)
+
+        profileManager.addStarted(1, connectable)
+
+        assertThat(profileManager.areAllConnectionPoliciesUnknown(device)).isTrue()
+    }
+
+    @Test
+    fun areAllConnectionPoliciesUnknown_whenOneConnectableHasKnownPolicy_returnsFalse() {
+        val device = mock<BluetoothDevice>()
+        val connectable1 = mock<ConnectableProfile>()
+        val connectable2 = mock<ConnectableProfile>()
+        doReturn(BluetoothProfile.CONNECTION_POLICY_UNKNOWN)
+            .whenever(connectable1)
+            .getConnectionPolicy(device)
+        doReturn(BluetoothProfile.CONNECTION_POLICY_ALLOWED)
+            .whenever(connectable2)
+            .getConnectionPolicy(device)
+
+        profileManager.addStarted(1, connectable1)
+        profileManager.addStarted(2, connectable2)
+
+        assertThat(profileManager.areAllConnectionPoliciesUnknown(device)).isFalse()
     }
 
     @Test

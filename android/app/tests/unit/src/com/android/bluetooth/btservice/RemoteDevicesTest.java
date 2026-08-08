@@ -120,6 +120,7 @@ public class RemoteDevicesTest {
             new StaticMockitoRule(Config.class, SystemProperties.class);
 
     @Mock private AdapterService mAdapterService;
+    @Mock private ProfileManager mProfileManager;
     @Mock private PackageManager mPackageManager;
     @Mock private AdapterNativeInterface mNativeInterface;
     @Mock private DeviceDiscovery mDeviceDiscovery;
@@ -147,6 +148,7 @@ public class RemoteDevicesTest {
 
         mockGetBluetoothManager(mAdapterService);
         mockGetSystemService(mAdapterService, CompanionDeviceManager.class);
+        doReturn(mProfileManager).when(mAdapterService).getProfileManager();
         doReturn(mPackageManager).when(mAdapterService).getPackageManager();
         doReturn(UNCATEGORIZED).when(mAdapterService).getRemoteClass(mDevice);
         doReturn(mDeviceDiscovery).when(mAdapterService).getDeviceDiscovery();

@@ -29,7 +29,6 @@ import static android.bluetooth.BluetoothDevice.BOND_BONDING;
 import static android.bluetooth.BluetoothDevice.TRANSPORT_LE;
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED;
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN;
-import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTING;
 import static android.bluetooth.BluetoothProfile.getProfileName;
@@ -796,6 +795,10 @@ public class AdapterService extends Service {
 
     public AdapterProperties getAdapterProperties() {
         return mAdapterProperties;
+    }
+
+    public ProfileManager getProfileManager() {
+        return mProfileManager;
     }
 
     Map<BluetoothDevice, RemoteCallbackList<IBluetoothMetadataListener>> getMetadataListeners() {
@@ -1939,19 +1942,6 @@ public class AdapterService extends Service {
      */
     boolean isProfileSupported(BluetoothDevice device, int id) {
         return ConnectableProfile.isSupported(this, device, id);
-    }
-
-    /**
-     * Checks if the connection policy of all profiles are unknown for the given device
-     *
-     * @param device is the device for which we are checking if the connection policy of all
-     *     profiles are unknown
-     * @return false if one of profile is enabled or disabled, true otherwise
-     */
-    boolean isAllProfilesUnknown(BluetoothDevice device) {
-        return !mProfileManager
-                .getStartedConnectables()
-                .anyMatch(p -> p.getConnectionPolicy(device) != CONNECTION_POLICY_UNKNOWN);
     }
 
     /**
@@ -3772,7 +3762,7 @@ public class AdapterService extends Service {
         device = requireNonNullElse(mRemoteDevices.getDevice(device.getAddress()), device);
 
         // Checks if any profiles are enabled or disabled and if so, only connect enabled profiles
-        if (!isAllProfilesUnknown(device)) {
+        if (!mProfileManager.areAllConnectionPoliciesUnknown(device)) {
             return connectEnabledProfiles(device);
         }
 
