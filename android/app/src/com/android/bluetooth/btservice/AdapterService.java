@@ -1386,7 +1386,7 @@ public class AdapterService extends Service {
         var header = "setProfileServiceState(" + profile + ", " + nameForState(state) + "): ";
 
         if (state == State.ON) {
-            if (mProfileManager.getStarted().containsKey(profileId)) {
+            if (mProfileManager.isStarted(profileId)) {
                 Log.wtf(TAG, header + "Profile is already started");
                 return;
             }
@@ -1759,7 +1759,7 @@ public class AdapterService extends Service {
         // Disable the non-supported profiles service
         for (int profileId : nonSupportedProfiles) {
             Config.setProfileEnabled(profileId, false);
-            if (mProfileManager.getStarted().containsKey(profileId)) {
+            if (mProfileManager.isStarted(profileId)) {
                 setProfileServiceState(profileId, State.OFF);
             }
         }

@@ -101,6 +101,8 @@ class ProfileManager {
         return false
     }
 
+    fun isStarted(id: Int) = started.contains(id)
+
     fun findStarted(id: Int) = Optional.ofNullable(started[id])
 
     fun <T : ProfileService> findStarted(klass: Class<T>): Optional<T> {
