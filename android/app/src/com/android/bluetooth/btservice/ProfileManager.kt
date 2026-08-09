@@ -79,6 +79,12 @@ class ProfileManager {
 
     fun getA2dp() = findStarted(A2dpService::class.java)
 
+    @get:JvmName("hidDevice_DO_NOT_USE_FROM_JAVA")
+    val hidDevice: HidDeviceService?
+        get() = findStarted<HidDeviceService>()
+
+    fun getHidDevice() = findStarted(HidDeviceService::class.java)
+
     // [Profile Getters End]
 
     fun register(profile: ProfileService) {

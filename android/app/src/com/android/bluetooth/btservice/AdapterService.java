@@ -895,10 +895,6 @@ public class AdapterService extends Service {
         return mProfileManager.findStarted(HearingAidService.class);
     }
 
-    public Optional<HidDeviceService> getHidDeviceService() {
-        return mProfileManager.findStarted(HidDeviceService.class);
-    }
-
     public Optional<HidHostService> getHidHostService() {
         return mProfileManager.findStarted(HidHostService.class);
     }
@@ -3899,7 +3895,8 @@ public class AdapterService extends Service {
     // HidDevice as a weird situation of being 'connectable' without implementing the whole feature
     // of other connectable profiles such as connectionPolicy.
     private void disconnectHidDevice(BluetoothDevice device) {
-        getHidDeviceService()
+        mProfileManager
+                .getHidDevice()
                 .filter(
                         profile -> {
                             final int state = profile.getConnectionState(device);
