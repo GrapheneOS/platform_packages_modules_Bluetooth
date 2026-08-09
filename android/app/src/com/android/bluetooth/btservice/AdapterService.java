@@ -939,10 +939,6 @@ public class AdapterService extends Service {
         return mProfileManager.findStarted(McpService.class);
     }
 
-    public Optional<BluetoothOppService> getOppService() {
-        return mProfileManager.findStarted(BluetoothOppService.class);
-    }
-
     public Optional<PanService> getPanService() {
         return mProfileManager.findStarted(PanService.class);
     }
@@ -965,24 +961,12 @@ public class AdapterService extends Service {
         return mProfileManager.findStarted(VolumeControlService.class);
     }
 
-    public Optional<VapServerService> getVapServerService() {
-        return mProfileManager.findStarted(VapServerService.class);
-    }
-
     public Optional<LeAudioPeripheralService> getLeAudioPeripheralService() {
         return mProfileManager.findStarted(LeAudioPeripheralService.class);
     }
 
     public Optional<McpClientService> getMcpClientService() {
         return mProfileManager.findStarted(McpClientService.class);
-    }
-
-    public Optional<VcpRendererService> getVcpRendererService() {
-        return mProfileManager.findStarted(VcpRendererService.class);
-    }
-
-    public Optional<BroadcastSinkService> getBroadcastSinkService() {
-        return mProfileManager.findStarted(BroadcastSinkService.class);
     }
 
     Optional<String> getCallingPackageName(String address) {
