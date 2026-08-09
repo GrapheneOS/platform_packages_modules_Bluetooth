@@ -65,6 +65,22 @@ class ProfileManager {
     private val started = hashMapOf<Int, ProfileService>()
     private val running = mutableListOf<ProfileService>()
 
+    // [Profile Getters Start]
+    // Profile getters are provided in two forms:
+    // 1. **Kotlin callers:** A property returning a native nullable type (`ProfileService?`).
+    //   These will have their JvmNames explicitly suffixed with a clear do-not-use to prevent
+    //   accidental usage that may lead to unchecked nulls within Java leading to NPE.
+    // 2. **Java callers:** A method returning an `Optional<Service>` for explicit null safety.
+    // In the future, when all profiles are in Kotlin, we can safely remove the Java getters :)
+
+    @get:JvmName("a2dp_DO_NOT_USE_FROM_JAVA")
+    val a2dp: A2dpService?
+        get() = findStarted<A2dpService>()
+
+    fun getA2dp() = findStarted(A2dpService::class.java)
+
+    // [Profile Getters End]
+
     fun register(profile: ProfileService) {
         if (registered.contains(profile)) {
             Log.e(TAG, "register: $profile already registered.")
@@ -102,9 +118,15 @@ class ProfileManager {
 
     fun findStarted(id: Int) = Optional.ofNullable(started[id])
 
+    // This is convenience Optional wrapper for Java callers
     fun <T : ProfileService> findStarted(klass: Class<T>): Optional<T> {
         val id = PROFILE_CLASS_TO_ID[klass] ?: return Optional.empty()
         return findStarted(id).filter(klass::isInstance).map(klass::cast)
+    }
+
+    private inline fun <reified T : ProfileService> findStarted(): T? {
+        val id = PROFILE_CLASS_TO_ID[T::class.java] ?: return null
+        return started[id] as? T
     }
 
     fun findStartedConnectable(id: Int): Optional<ConnectableProfile> =

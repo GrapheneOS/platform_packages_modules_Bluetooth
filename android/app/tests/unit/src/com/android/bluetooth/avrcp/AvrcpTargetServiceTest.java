@@ -54,6 +54,7 @@ import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.a2dp.A2dpService;
 import com.android.bluetooth.audio_util.Image;
 import com.android.bluetooth.audio_util.Metadata;
+import com.android.bluetooth.btservice.ProfileManager;
 import com.android.bluetooth.storage.BaseRealStorageManagerTest;
 import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.StaticMockitoRule;
@@ -80,6 +81,7 @@ public class AvrcpTargetServiceTest extends BaseRealStorageManagerTest {
     @Rule
     public final StaticMockitoRule mMockitoRule = new StaticMockitoRule(SystemProperties.class);
 
+    @Mock private ProfileManager mProfileManager;
     @Mock private A2dpService mA2dpService;
     @Mock private AudioManager mAudioManager;
     @Mock private AvrcpNativeInterface mNativeInterface;
@@ -127,7 +129,8 @@ public class AvrcpTargetServiceTest extends BaseRealStorageManagerTest {
                 .when(mAdapterService)
                 .getSharedPreferences(anyString(), anyInt());
 
-        doReturn(Optional.of(mA2dpService)).when(mAdapterService).getA2dpService();
+        doReturn(mProfileManager).when(mAdapterService).getProfileManager();
+        doReturn(Optional.of(mA2dpService)).when(mProfileManager).getA2dp();
         doReturn(BluetoothProfile.CONNECTION_POLICY_ALLOWED)
                 .when(mA2dpService)
                 .getConnectionPolicy(any());

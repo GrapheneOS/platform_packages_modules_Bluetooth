@@ -221,7 +221,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                         && (device == null
                                 || headset.get().getConnectionPolicy(device)
                                         == CONNECTION_POLICY_ALLOWED);
-        final var a2dp = mAdapterService.getA2dpService();
+        final var a2dp = mAdapterService.getProfileManager().getA2dp();
         boolean a2dpSupported =
                 a2dp.isPresent()
                         && (device == null
@@ -1123,7 +1123,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
             Log.d(TAG, log + "LeAudioService is null");
             return;
         }
-        final var a2dp = mAdapterService.getA2dpService();
+        final var a2dp = mAdapterService.getProfileManager().getA2dp();
         final var headset = mAdapterService.getHeadsetService();
         final var hearingAid = mAdapterService.getHearingAidService();
 
@@ -1230,7 +1230,8 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                 switch (deviceInfo.getType()) {
                     case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> {
                         mAdapterService
-                                .getA2dpService()
+                                .getProfileManager()
+                                .getA2dp()
                                 .ifPresent(
                                         s -> {
                                             if (s.handleAudioDeviceAdded(device)) {
@@ -1317,7 +1318,8 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                 switch (deviceInfo.getType()) {
                     case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> {
                         mAdapterService
-                                .getA2dpService()
+                                .getProfileManager()
+                                .getA2dp()
                                 .ifPresent(A2dpService::handleAudioDeviceRemoved);
                     }
                     case AudioDeviceInfo.TYPE_HEARING_AID -> {
@@ -1371,7 +1373,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
             }
         }
 
-        final var a2dp = mAdapterService.getA2dpService();
+        final var a2dp = mAdapterService.getProfileManager().getA2dp();
         if (a2dp.isEmpty()) {
             Log.e(TAG, "setA2dpActiveDevice: A2DP service not available");
             return false;
@@ -1605,7 +1607,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
             }
         }
 
-        final var a2dp = mAdapterService.getA2dpService();
+        final var a2dp = mAdapterService.getProfileManager().getA2dp();
         BluetoothDevice a2dpFallbackDevice = null;
         if (a2dp.isPresent()) {
             a2dpFallbackDevice = a2dp.get().getFallbackDevice();
@@ -1923,7 +1925,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
             sb.append("    Active: ");
             getDevicesInfo(sb, mA2dpActiveDevice);
             sb.append("    Fallback: ");
-            final var a2dp = mAdapterService.getA2dpService();
+            final var a2dp = mAdapterService.getProfileManager().getA2dp();
             BluetoothDevice a2dpFallbackDevice = null;
             if (a2dp.isPresent()) {
                 a2dpFallbackDevice = a2dp.get().getFallbackDevice();

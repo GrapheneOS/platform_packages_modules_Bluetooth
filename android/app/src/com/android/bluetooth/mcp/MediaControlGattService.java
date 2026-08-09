@@ -1301,7 +1301,10 @@ public class MediaControlGattService implements MediaControlGattServiceInterface
         // TODO: Activate/deactivate devices with ActiveDeviceManager
         if (!isBroadcastActive() && req.opcode() == Request.Opcodes.PLAY) {
             if (mAdapterService.getActiveDevices(BluetoothProfile.A2DP).size() > 0) {
-                mAdapterService.getA2dpService().ifPresent(a2dp -> a2dp.removeActiveDevice(false));
+                mAdapterService
+                        .getProfileManager()
+                        .getA2dp()
+                        .ifPresent(a2dp -> a2dp.removeActiveDevice(false));
             }
             if (mAdapterService.getActiveDevices(BluetoothProfile.HEARING_AID).size() > 0) {
                 mAdapterService

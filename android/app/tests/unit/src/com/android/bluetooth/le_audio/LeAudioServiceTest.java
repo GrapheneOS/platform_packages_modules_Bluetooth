@@ -100,6 +100,7 @@ import com.android.bluetooth.a2dp.A2dpService;
 import com.android.bluetooth.bass_client.BassClientService;
 import com.android.bluetooth.btservice.ActiveDeviceManager;
 import com.android.bluetooth.btservice.Config;
+import com.android.bluetooth.btservice.ProfileManager;
 import com.android.bluetooth.csip.CsipSetCoordinatorService;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.hap.HapClientService;
@@ -150,6 +151,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
     @Rule public final StaticMockitoRule mMockitoRule = new StaticMockitoRule(Config.class);
     @Rule public final TemporaryFolder mTempFolder = new TemporaryFolder();
 
+    @Mock private ProfileManager mProfileManager;
     @Mock private ActiveDeviceManager mActiveDeviceManager;
     @Mock private ScanController mScanController;
     @Mock private AudioManager mAudioManager;
@@ -331,7 +333,8 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
                 .when(mAdapterService)
                 .getDeviceFromByte(Util.getBytesFromAddress("FF:FF:FF:FF:FF:FF"));
 
-        doReturn(Optional.of(mA2dpService)).when(mAdapterService).getA2dpService();
+        doReturn(mProfileManager).when(mAdapterService).getProfileManager();
+        doReturn(Optional.of(mA2dpService)).when(mProfileManager).getA2dp();
         doReturn(Optional.of(mBassClientService)).when(mAdapterService).getBassClientService();
         doReturn(Optional.of(mCsipSetCoordinatorService))
                 .when(mAdapterService)

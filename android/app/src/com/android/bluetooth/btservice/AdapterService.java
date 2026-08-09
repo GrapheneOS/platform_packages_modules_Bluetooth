@@ -855,10 +855,6 @@ public class AdapterService extends Service {
         return mDisplayListener;
     }
 
-    public Optional<A2dpService> getA2dpService() {
-        return mProfileManager.findStarted(A2dpService.class);
-    }
-
     public Optional<A2dpSinkService> getA2dpSinkService() {
         return mProfileManager.findStarted(A2dpSinkService.class);
     }
@@ -2607,7 +2603,7 @@ public class AdapterService extends Service {
         }
 
         synchronized (mCsipGroupsPendingAudioProfileChanges) {
-            final var a2dp = getA2dpService();
+            final var a2dp = mProfileManager.getA2dp();
             if (previousOutput != newOutput) {
                 if (newOutput == BluetoothProfile.A2DP
                         && a2dp.isPresent()
@@ -3642,7 +3638,7 @@ public class AdapterService extends Service {
                 return false;
             }
         }
-        final var a2dp = getA2dpService();
+        final var a2dp = mProfileManager.getA2dp();
         if (a2dpSupported && a2dp.isPresent()) {
             BluetoothDevice activeA2dpDevice = a2dp.get().getActiveDevice();
             if (activeA2dpDevice == null || !groupDevices.contains(activeA2dpDevice)) {
@@ -3677,7 +3673,7 @@ public class AdapterService extends Service {
                 Log.i(TAG, "getActiveDevices: Headset device: " + device);
             }
             case BluetoothProfile.A2DP -> {
-                final var a2dp = getA2dpService();
+                final var a2dp = mProfileManager.getA2dp();
                 if (!a2dp.isPresent()) {
                     Log.e(TAG, "getActiveDevices: A2dpService is null");
                     break;
@@ -3924,7 +3920,8 @@ public class AdapterService extends Service {
      * @param device is the remote device with which to disconnect this profile
      */
     private void disconnectEnabledA2dpProfile(BluetoothDevice device) {
-        getA2dpService()
+        mProfileManager
+                .getA2dp()
                 .filter(
                         profile -> {
                             final int state = profile.getConnectionState(device);
@@ -4390,7 +4387,10 @@ public class AdapterService extends Service {
     }
 
     private boolean isMediaProfileConnected() {
-        if (getA2dpService().map(a2dp -> a2dp.getConnectedDevices().size() > 0).orElse(false)) {
+        if (mProfileManager
+                .getA2dp()
+                .map(a2dp -> a2dp.getConnectedDevices().size() > 0)
+                .orElse(false)) {
             Log.d(TAG, "isMediaProfileConnected. A2dp is connected");
             return true;
         }
@@ -4409,7 +4409,7 @@ public class AdapterService extends Service {
         Log.d(
                 TAG,
                 "isMediaProfileConnected: no Media connected."
-                        + (" A2dp=" + getA2dpService())
+                        + (" A2dp=" + mProfileManager.getA2dp())
                         + (" HearingAid=" + getHearingAidService())
                         + (" LeAudio=" + getLeAudioService()));
         return false;
@@ -4419,7 +4419,7 @@ public class AdapterService extends Service {
         List<BluetoothDevice> connectedDevices = new ArrayList<>();
         switch (profile) {
             case BluetoothProfile.A2DP -> {
-                final var a2dp = getA2dpService();
+                final var a2dp = mProfileManager.getA2dp();
                 if (a2dp.isPresent()) {
                     connectedDevices = a2dp.get().getConnectedDevices();
                 }

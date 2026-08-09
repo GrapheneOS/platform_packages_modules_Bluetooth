@@ -96,6 +96,7 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
 
     @Rule public final TemporaryFolder mTempFolder = new TemporaryFolder();
 
+    @Mock private ProfileManager mProfileManager;
     @Mock private HeadsetService mHeadsetService;
     @Mock private A2dpService mA2dpService;
     @Mock private LeAudioService mLeAudioService;
@@ -130,7 +131,8 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
         doReturn(mAdapterService).when(mAdapterService).createDeviceProtectedStorageContext();
         doReturn(State.ON).when(mAdapterService).getState();
         doReturn(MAX_CONNECTED_AUDIO_DEVICES).when(mAdapterService).getMaxConnectedAudioDevices();
-        doReturn(Optional.of(mA2dpService)).when(mAdapterService).getA2dpService();
+        doReturn(mProfileManager).when(mAdapterService).getProfileManager();
+        doReturn(Optional.of(mA2dpService)).when(mProfileManager).getA2dp();
         doReturn(Optional.of(mCsipSetCoordinatorService))
                 .when(mAdapterService)
                 .getCsipSetCoordinatorService();

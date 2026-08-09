@@ -71,7 +71,9 @@ import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.TestUtils;
+import com.android.bluetooth.a2dp.A2dpService;
 import com.android.bluetooth.btservice.ActiveDeviceManager;
+import com.android.bluetooth.btservice.ProfileManager;
 import com.android.bluetooth.btservice.RemoteDevices;
 import com.android.bluetooth.btservice.SilenceDeviceManager;
 import com.android.bluetooth.flags.Flags;
@@ -91,6 +93,7 @@ import org.mockito.Spy;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /** Test cases for {@link HeadsetService}. */
@@ -101,6 +104,8 @@ public class HeadsetServiceTest extends BaseRealStorageManagerTest {
     @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
+    @Mock private ProfileManager mProfileManager;
+    @Mock private A2dpService mA2dpService;
     @Mock private ActiveDeviceManager mActiveDeviceManager;
     @Mock private SilenceDeviceManager mSilenceDeviceManager;
     @Mock private HeadsetSystemInterface mSystemInterface;
@@ -128,6 +133,8 @@ public class HeadsetServiceTest extends BaseRealStorageManagerTest {
         doReturn(mContext.getPackageName()).when(mAdapterService).getPackageName();
         doReturn(mContext.getPackageManager()).when(mAdapterService).getPackageManager();
         doReturn(mContext.getResources()).when(mAdapterService).getResources();
+        doReturn(mProfileManager).when(mAdapterService).getProfileManager();
+        doReturn(Optional.of(mA2dpService)).when(mProfileManager).getA2dp();
 
         HeadsetObjectsFactory.setInstanceForTesting(mObjectsFactory);
         doReturn(MAX_HEADSET_CONNECTIONS).when(mAdapterService).getMaxConnectedAudioDevices();

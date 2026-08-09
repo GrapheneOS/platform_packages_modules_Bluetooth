@@ -98,6 +98,7 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
     @Rule public final SetFlagsRule mSetFlagsRule;
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
+    @Mock private ProfileManager mProfileManager;
     @Mock private A2dpService mA2dpService;
     @Mock private HeadsetService mHeadsetService;
     @Mock private HearingAidService mHearingAidService;
@@ -254,7 +255,8 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
         doReturn(true).when(mAdapterService).isAvailable();
 
         mockGetSystemService(mAdapterService, AudioManager.class, mAudioManager);
-        doReturn(Optional.of(mA2dpService)).when(mAdapterService).getA2dpService();
+        doReturn(mProfileManager).when(mAdapterService).getProfileManager();
+        doReturn(Optional.of(mA2dpService)).when(mProfileManager).getA2dp();
         doReturn(Optional.of(mHeadsetService)).when(mAdapterService).getHeadsetService();
         doReturn(Optional.of(mHearingAidService)).when(mAdapterService).getHearingAidService();
         doReturn(mEmptyDevices).when(mHearingAidService).getActiveDevices();

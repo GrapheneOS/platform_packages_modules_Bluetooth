@@ -3205,7 +3205,7 @@ public class LeAudioService extends ConnectableProfile {
                 "Disabling LE Audio for group: "
                         + groupId
                         + " and falling back to legacy profiles");
-        final var a2dp = getAdapterService().getA2dpService();
+        final var a2dp = getAdapterService().getProfileManager().getA2dp();
         final var headset = getAdapterService().getHeadsetService();
         final var hearingAid = getAdapterService().getHearingAidService();
         boolean isDualMode = Util.isDualModeAudioEnabled();

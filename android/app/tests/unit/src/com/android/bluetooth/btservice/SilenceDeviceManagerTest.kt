@@ -62,6 +62,7 @@ class SilenceDeviceManagerTest {
     @get:Rule val setFlagsRule = SetFlagsRule()
 
     @Mock private lateinit var adapterService: AdapterService
+    @Mock private lateinit var profileManager: ProfileManager
     @Mock private lateinit var a2dpService: A2dpService
     @Mock private lateinit var headsetService: HeadsetService
 
@@ -74,7 +75,8 @@ class SilenceDeviceManagerTest {
 
     @Before
     fun setUp() {
-        doReturn(Optional.of(a2dpService)).whenever(adapterService).a2dpService
+        doReturn(profileManager).whenever(adapterService).profileManager
+        doReturn(Optional.of(a2dpService)).whenever(profileManager).getA2dp()
         doReturn(Optional.of(headsetService)).whenever(adapterService).headsetService
         inOrder = inOrder(adapterService)
         handlerThread = HandlerThread("SilenceManagerTestHandlerThread")

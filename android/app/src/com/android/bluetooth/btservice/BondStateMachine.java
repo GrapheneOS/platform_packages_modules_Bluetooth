@@ -1182,7 +1182,7 @@ public final class BondStateMachine extends StateMachine {
         // Clear profile policies
         Stream.of(
                         mAdapterService.getHidHostService(),
-                        mAdapterService.getA2dpService(),
+                        mAdapterService.getProfileManager().getA2dp(),
                         mAdapterService.getHeadsetService(),
                         mAdapterService.getHeadsetClientService(),
                         mAdapterService.getA2dpSinkService(),
@@ -1230,7 +1230,7 @@ public final class BondStateMachine extends StateMachine {
             mAdapterService.setPhonebookAccessPermission(device, BluetoothDevice.ACCESS_UNKNOWN);
             mAdapterService.setMessageAccessPermission(device, BluetoothDevice.ACCESS_UNKNOWN);
             mAdapterService.setSimAccessPermission(device, BluetoothDevice.ACCESS_UNKNOWN);
-            connectableProfiles.add(mAdapterService.getA2dpService());
+            connectableProfiles.add(mAdapterService.getProfileManager().getA2dp());
             connectableProfiles.add(mAdapterService.getHeadsetService());
             connectableProfiles.add(mAdapterService.getHeadsetClientService());
             connectableProfiles.add(mAdapterService.getA2dpSinkService());
