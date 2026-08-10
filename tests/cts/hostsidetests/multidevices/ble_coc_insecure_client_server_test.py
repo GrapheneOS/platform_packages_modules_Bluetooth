@@ -1,0 +1,222 @@
+#  Copyright (C) 2026 The Android Open Source Project
+#
+#  Licensed under the Apache License, Version 2.0 (the "License");
+#  you may not use this file except in compliance with the License.
+#  You may obtain a copy of the License at
+#
+#       http://www.apache.org/licenses/LICENSE-2.0
+#
+#  Unless required by applicable law or agreed to in writing, software
+#  distributed under the License is distributed on an "AS IS" BASIS,
+#  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+#  See the License for the specific language governing permissions and
+#  limitations under the License.
+
+"""Bluetooth LE CoC Insecure Client/Server Test."""
+
+import base64
+import datetime
+import sys
+import time
+
+import cts_bluetooth_utils
+from mobly import asserts
+from mobly import base_test
+from mobly import signals
+from mobly import test_runner
+from mobly.controllers import android_device
+
+
+_TIMEOUT = datetime.timedelta(seconds=5)
+# Service UUID for advertising to discover the device
+SERVICE_UUID = "00007777-0000-1000-8000-00805f9b34fb"
+
+
+class BleCocInsecureClientServerTest(base_test.BaseTestClass):
+  """Test class for Bluetooth LE CoC Insecure Client/Server Test."""
+
+  def setup_class(self):
+    super().setup_class()
+    self.ads = self.register_controller(android_device)
+    self.dut = self.ads[0]  # Server
+    self.ref = self.ads[1]  # Client
+    cts_bluetooth_utils.setup_devices(self.ads, self.user_params)
+
+  def setup_test(self):
+    super().setup_test()
+    for ad in [self.dut, self.ref]:
+      if not ad.bt.btIsEnabled():
+        ad.log.info("Enabling Bluetooth")
+        ad.bt.btEnable()
+
+  def teardown_test(self):
+    # Collect logcat excerpt
+    for ad in [self.dut, self.ref]:
+      ad.services.create_output_excerpts_all(self.current_test_info)
+
+    # Collect dumpsys if failed, before disabling BT
+    exc_type, _, _ = sys.exc_info()
+    if exc_type is not None and exc_type not in (
+        signals.TestPass,
+        signals.TestSkip,
+    ):
+      for ad, prefix in [(self.dut, "dut"), (self.ref, "ref")]:
+        cts_bluetooth_utils.collect_dumpsys_bt_manager_log(
+            ad, prefix, self.log_path
+        )
+
+    # Disable Bluetooth after test
+    for ad in [self.dut, self.ref]:
+      if ad.bt.btIsEnabled():
+        ad.log.info("Disabling Bluetooth")
+        cts_bluetooth_utils.disable_bluetooth(ad)
+
+    # Pull snoop logs after disabling BT
+    for ad, prefix in [(self.dut, "dut"), (self.ref, "ref")]:
+      cts_bluetooth_utils.collect_snoop_log(ad, prefix, self.log_path)
+
+    super().teardown_test()
+
+  def test_ble_coc_insecure_client_server(self):
+    """Verifies BLE CoC Insecure Client/Server data transfer.
+
+    Steps:
+      1. Start BLE L2CAP server and start advertising on DUT.
+      2. Start scanning on REF and locate the DUT's address.
+      3. Accept connection on server (DUT) and connect from client (REF) using
+         insecure L2CAP CoC.
+      4. Start asynchronous read loops on both client and server sockets.
+      5. Send a small data payload (8 bytes) from client to server and verify.
+      6. Send a small data payload (8 bytes) from server to client and verify.
+      7. Send a large data payload (8192 bytes) in both directions and verify.
+      8. Close client and server sockets, and stop L2CAP server listener.
+    """
+
+    # 1. Start L2CAP Server on DUT
+    self.dut.log.info("Starting L2CAP Server on DUT")
+    server_info = self.dut.bt.btListenUsingInsecureL2capChannel()
+    server_id = server_info["Id"]
+    psm = server_info["Psm"]
+    self.dut.log.info(f"L2CAP Server started with ID {server_id}, PSM {psm}")
+
+    # Start Advertising on DUT to allow discovery
+    adv_settings = {
+        "AdvertiseMode": "ADVERTISE_MODE_LOW_LATENCY",
+        "Connectable": True,
+    }
+    adv_data = {"ServiceData": [{"UUID": SERVICE_UUID}]}
+    adv_handler = self.dut.bt.bleStartAdvertising(adv_settings, adv_data)
+    adv_event = adv_handler.waitAndGet(
+        "onStartSuccess", _TIMEOUT.total_seconds()
+    )
+    asserts.assert_true(adv_event, "Failed to start advertising on DUT")
+
+    # 2. Scan on REF to find DUT address
+    self.ref.log.info("Scanning for DUT")
+    scan_filters = [{"ServiceUuid": SERVICE_UUID}]
+    scan_settings = {"ScanMode": "SCAN_MODE_LOW_LATENCY"}
+    scanner_handler = self.ref.bt.bleStartScan(scan_filters, scan_settings)
+
+    scan_event = scanner_handler.waitAndGet("onScanResult", timeout=10)
+    self.ref.bt.bleStopScan(scanner_handler.callback_id)
+
+    dut_address = scan_event.data["result"]["Device"]["Address"]
+    self.ref.log.info(f"Found DUT address: {dut_address}")
+
+    # 3. Accept on Server, Connect from Client
+
+    self.dut.log.info("Accepting connection on Server")
+    accept_handler = self.dut.bt.btServerSocketAccept(server_id)
+
+    self.ref.log.info(f"Connecting to DUT L2CAP CoC, PSM: {psm}")
+    connect_handler = self.ref.bt.btL2capConnect(
+        dut_address, psm, False  # secure = False
+    )
+
+    # Verify connection on Client
+    self.ref.log.info("Waiting for client connection success")
+    connect_event = connect_handler.waitAndGet("onConnectSuccess", timeout=10)
+    client_socket_id = connect_event.data["SocketId"]
+    self.ref.log.info(f"Client connected, socket ID: {client_socket_id}")
+
+    # Verify connection on Server
+    self.dut.log.info("Waiting for server accept success")
+    accept_event = accept_handler.waitAndGet("onConnectionAccepted", timeout=10)
+    server_socket_id = accept_event.data["SocketId"]
+    self.dut.log.info(f"Server accepted, socket ID: {server_socket_id}")
+
+    self.dut.bt.bleStopAdvertising(adv_handler.callback_id)
+
+    # 4. Start Read Loops
+    self.ref.log.info("Starting read loop on Client")
+    client_read_handler = self.ref.bt.btSocketStartReadLoop(client_socket_id)
+    self.dut.log.info("Starting read loop on Server")
+    server_read_handler = self.dut.bt.btSocketStartReadLoop(server_socket_id)
+
+    # 5. Send Data: Client -> Server (8 bytes)
+    data_8bytes = cts_bluetooth_utils.generate_coc_data(8)
+    data_8bytes_b64 = base64.b64encode(data_8bytes).decode("utf-8")
+    self.ref.log.info("Client writing 8 bytes")
+    self.ref.bt.btSocketWrite(client_socket_id, data_8bytes_b64)
+
+    self.dut.log.info("Server waiting for 8 bytes")
+    received_8bytes_server = (
+        cts_bluetooth_utils.wait_and_get_accumulated_socket_data(
+            server_read_handler, 8, timeout=5
+        )
+    )
+    asserts.assert_equal(received_8bytes_server, data_8bytes)
+
+    # 6. Send Response: Server -> Client (8 bytes)
+    self.dut.log.info("Server writing 8 bytes")
+    self.dut.bt.btSocketWrite(server_socket_id, data_8bytes_b64)
+
+    self.ref.log.info("Client waiting for 8 bytes")
+    received_8bytes_client = (
+        cts_bluetooth_utils.wait_and_get_accumulated_socket_data(
+            client_read_handler, 8, timeout=5
+        )
+    )
+    asserts.assert_equal(received_8bytes_client, data_8bytes)
+
+    # Clear event queues before large buffer test
+    server_read_handler.getAll("onSocketEvent")
+    client_read_handler.getAll("onSocketEvent")
+
+    # 6.5. Large Buffer Test (8192 bytes)
+    large_data = cts_bluetooth_utils.generate_coc_data(8192)
+    large_data_b64 = base64.b64encode(large_data).decode("utf-8")
+
+    self.ref.log.info("Client writing 8192 bytes")
+    self.ref.bt.btSocketWrite(client_socket_id, large_data_b64)
+
+    self.dut.log.info("Server waiting for 8192 bytes")
+    received_large_server = (
+        cts_bluetooth_utils.wait_and_get_accumulated_socket_data(
+            server_read_handler, 8192, timeout=10
+        )
+    )
+    asserts.assert_equal(received_large_server, large_data)
+
+    self.dut.log.info("Server writing 8192 bytes")
+    self.dut.bt.btSocketWrite(server_socket_id, large_data_b64)
+
+    self.ref.log.info("Client waiting for 8192 bytes")
+    received_large_client = (
+        cts_bluetooth_utils.wait_and_get_accumulated_socket_data(
+            client_read_handler, 8192, timeout=10
+        )
+    )
+    asserts.assert_equal(received_large_client, large_data)
+
+    # 7. Cleanup
+    self.ref.log.info("Closing Client socket")
+    self.ref.bt.btSocketClose(client_socket_id)
+    self.dut.log.info("Closing Server socket")
+    self.dut.bt.btSocketClose(server_socket_id)
+    self.dut.log.info("Closing Server socket listener")
+    self.dut.bt.btServerSocketClose(server_id)
+
+
+if __name__ == "__main__":
+  test_runner.main()
