@@ -99,7 +99,6 @@ constructor(
                             bassClientService.addAuracastSource(metadata, null)
                         }
                         dismissNotification()
-                        stopScan()
                     }
                     ACTION_NOTIFICATION_TAPPED_CONNECT_DEVICE ->
                         onNotificationTapped(Settings.ACTION_BLUETOOTH_SETTINGS)
@@ -421,12 +420,11 @@ constructor(
     }
 
     private fun onNotificationTapped(settingsAction: String) {
-        Log.d(TAG, "Notification tapped, stopping scan and launching settings: $settingsAction")
+        Log.d(TAG, "Notification tapped and launching settings: $settingsAction")
         /* User interacted with notification; clear session list to
          * prevent blocklisting these sources on lock. */
         notifiedSourcesInCurrentSession.clear()
         dismissNotification()
-        stopScan()
         val launchIntent =
             Intent(settingsAction).apply {
                 setPackage(SETTINGS_PACKAGE)
@@ -510,23 +508,38 @@ constructor(
 
         val nm = context.getSystemService(NotificationManager::class.java)!!
 
+        val target = bassClientService.findTargetGroupDevicesForAuracastJoin()
+        val devices = target.devices()
+
         val unblocklistedSources =
             cachedMetadata.values.filter {
                 it.broadcastName == null || !isBlocklisted(it.broadcastName)
             }
-        val numSources = unblocklistedSources.size
+
+        val unjoinedSources =
+            if (devices.isNotEmpty()) {
+                unblocklistedSources.filterNot { source ->
+                    devices.any { device ->
+                        bassClientService.getAllSources(device).any {
+                            it.broadcastId == source.broadcastId
+                        }
+                    }
+                }
+            } else {
+                unblocklistedSources
+            }
+
+        val numSources = unjoinedSources.size
 
         if (numSources == 0) {
-            Log.d(TAG, "Auracast notification suppressed: all discovered sources are blocklisted")
+            Log.d(TAG, "Auracast notification suppressed: no unjoined sources")
             return
         }
 
-        val hasUnencryptedStream = unblocklistedSources.any { !it.isEncrypted }
+        val hasUnencryptedStream = unjoinedSources.any { !it.isEncrypted }
         if (!hasUnencryptedStream) {
             return
         }
-
-        val target = bassClientService.findTargetGroupDevicesForAuracastJoin()
 
         val dismissIntent =
             Intent(ACTION_NOTIFICATION_DISMISSED).apply { setPackage(context.packageName) }
@@ -538,35 +551,22 @@ constructor(
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
 
-        if (target.devices().isNotEmpty()) {
-            val isAlreadyJoined =
-                target.devices().any { device ->
-                    bassClientService.getAllSources(device).any {
-                        cachedMetadata.containsKey(it.broadcastId)
-                    }
-                }
-            if (isAlreadyJoined) {
-                Log.d(
-                    TAG,
-                    "Device group is already joined to a discovered stream, skipping notification.",
-                )
-                return
-            }
-            addNotifiedSessionSources(unblocklistedSources)
+        if (devices.isNotEmpty()) {
+            addNotifiedSessionSources(unjoinedSources)
         } else {
             if (!hasLeAudioPaired()) {
                 Log.d(TAG, "No LE Audio device paired, suppressing notification.")
                 dismissNotification()
                 return
             }
-            addNotifiedSessionSources(unblocklistedSources)
+            addNotifiedSessionSources(unjoinedSources)
 
             val title =
                 if (numSources > 1) {
                     context.getString(R.string.auracast_multiple_notification_title)
                 } else {
                     val streamName =
-                        unblocklistedSources.first().broadcastName
+                        unjoinedSources.first().broadcastName
                             ?: context.getString(R.string.auracast_unknown_stream_name)
                     context.getString(R.string.auracast_notification_title, streamName)
                 }
@@ -620,12 +620,12 @@ constructor(
             Log.i(
                 TAG,
                 "Multiple sources found: " +
-                    unblocklistedSources.joinToString(", ") {
+                    unjoinedSources.joinToString(", ") {
                         "${it.broadcastName ?: "null"} (${it.broadcastId})"
                     },
             )
         } else {
-            val singleSource = unblocklistedSources.first()
+            val singleSource = unjoinedSources.first()
             val streamName =
                 singleSource.broadcastName
                     ?: context.getString(R.string.auracast_unknown_stream_name)
