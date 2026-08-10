@@ -260,10 +260,10 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         final var hearingAid = mAdapterService.getHearingAidService();
         final var hidHost = mAdapterService.getHidHostService();
         final var leAudio = mAdapterService.getLeAudioService();
-        final var pan = mAdapterService.getPanService();
+        final var pan = mAdapterService.getProfileManager().getPan();
         final var volumeControl = mAdapterService.getVolumeControlService();
-        final var mcpClient = mAdapterService.getMcpClientService();
-        final var ccpClient = mAdapterService.getCcpClientService();
+        final var mcpClient = mAdapterService.getProfileManager().getMcpClient();
+        final var ccpClient = mAdapterService.getProfileManager().getCcpClient();
 
         final boolean isBypassLeAudioAllowlist =
                 SystemProperties.getBoolean(BYPASS_LE_AUDIO_ALLOWLIST_PROPERTY, false);
@@ -594,7 +594,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         if (!Flags.disconnectSapOnOtherDeviceConnection()) {
             return;
         }
-        Optional<SapService> sapServiceOpt = mAdapterService.getSapService();
+        Optional<SapService> sapServiceOpt = mAdapterService.getProfileManager().getSap();
         if (!sapServiceOpt.isPresent()) {
             return;
         }
@@ -730,7 +730,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         final var a2dp = mAdapterService.getProfileManager().getA2dp();
         final var headset = mAdapterService.getHeadsetService();
         final var leAudio = mAdapterService.getLeAudioService();
-        final var pan = mAdapterService.getPanService();
+        final var pan = mAdapterService.getProfileManager().getPan();
         final var csipSetCoordinator = mAdapterService.getCsipSetCoordinatorService();
 
         if (headset.isPresent()) {
@@ -986,7 +986,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         final var headset = mAdapterService.getHeadsetService();
         final var hidHost = mAdapterService.getHidHostService();
         final var leAudio = mAdapterService.getLeAudioService();
-        final var pan = mAdapterService.getPanService();
+        final var pan = mAdapterService.getProfileManager().getPan();
         final var volumeControl = mAdapterService.getVolumeControlService();
 
         if (headset.isPresent()) {

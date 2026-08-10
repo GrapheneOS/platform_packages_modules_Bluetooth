@@ -131,7 +131,7 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
         doReturn(mAdapterService).when(mAdapterService).createDeviceProtectedStorageContext();
         doReturn(State.ON).when(mAdapterService).getState();
         doReturn(MAX_CONNECTED_AUDIO_DEVICES).when(mAdapterService).getMaxConnectedAudioDevices();
-        mockProfiles(mAdapterService, mA2dpService);
+        mockProfiles(mAdapterService, mA2dpService, mMcpClientService, mSapService);
         doReturn(Optional.of(mCsipSetCoordinatorService))
                 .when(mAdapterService)
                 .getCsipSetCoordinatorService();
@@ -139,8 +139,6 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
         doReturn(Optional.of(mHearingAidService)).when(mAdapterService).getHearingAidService();
         doReturn(Optional.of(mHapClientService)).when(mAdapterService).getHapClientService();
         doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
-        doReturn(Optional.of(mMcpClientService)).when(mAdapterService).getMcpClientService();
-        doReturn(Optional.of(mSapService)).when(mAdapterService).getSapService();
 
         // Most common default
         doReturn(CONNECTION_POLICY_UNKNOWN).when(mHeadsetService).getConnectionPolicy(any());

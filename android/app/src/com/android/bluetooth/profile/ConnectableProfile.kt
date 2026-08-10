@@ -222,9 +222,8 @@ constructor(
                         .filter { p -> p.getConnectionState(device) == STATE_CONNECTED }
                         .isPresent
                 PBAP ->
-                    adapterService.pbapService
-                        .filter { p -> p.getConnectionState(device) == STATE_CONNECTED }
-                        .isPresent
+                    adapterService.profileManager.pbap?.getConnectionState(device) ==
+                        STATE_CONNECTED
                 else -> {
                     Log.wtf(TAG, "isSupported(): Called by $profile but not implemented")
                     false

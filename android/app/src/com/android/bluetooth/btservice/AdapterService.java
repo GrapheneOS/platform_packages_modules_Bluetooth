@@ -911,10 +911,6 @@ public class AdapterService extends Service {
         return mProfileManager.findStarted(TbsService.class);
     }
 
-    public Optional<CcpClientService> getCcpClientService() {
-        return mProfileManager.findStarted(CcpClientService.class);
-    }
-
     public Optional<BluetoothMapService> getMapService() {
         return mProfileManager
                 .findStarted(BluetoothMapService.class)
@@ -931,34 +927,14 @@ public class AdapterService extends Service {
         return mProfileManager.findStarted(McpService.class);
     }
 
-    public Optional<PanService> getPanService() {
-        return mProfileManager.findStarted(PanService.class);
-    }
-
-    public Optional<BluetoothPbapService> getPbapService() {
-        return mProfileManager.findStarted(BluetoothPbapService.class);
-    }
-
     public Optional<PbapClientService> getPbapClientService() {
         return mProfileManager
                 .findStarted(PbapClientService.class)
                 .filter(ProfileService::isAvailable);
     }
 
-    public Optional<SapService> getSapService() {
-        return mProfileManager.findStarted(SapService.class).filter(ProfileService::isAvailable);
-    }
-
     public Optional<VolumeControlService> getVolumeControlService() {
         return mProfileManager.findStarted(VolumeControlService.class);
-    }
-
-    public Optional<LeAudioPeripheralService> getLeAudioPeripheralService() {
-        return mProfileManager.findStarted(LeAudioPeripheralService.class);
-    }
-
-    public Optional<McpClientService> getMcpClientService() {
-        return mProfileManager.findStarted(McpClientService.class);
     }
 
     Optional<String> getCallingPackageName(String address) {
@@ -3707,7 +3683,7 @@ public class AdapterService extends Service {
                                 + (" member_1[" + activeDevices.get(1) + "]"));
             }
             case BluetoothProfile.LE_AUDIO_PERIPHERAL -> {
-                final var leAudioPeripheral = getLeAudioPeripheralService();
+                final var leAudioPeripheral = mProfileManager.getLeAudioPeripheral();
                 if (!leAudioPeripheral.isPresent()) {
                     Log.e(TAG, "getActiveDevices: LeAudioPeripheralService is null");
                     break;
@@ -4453,7 +4429,7 @@ public class AdapterService extends Service {
                 adapterSuspend -> adapterSuspend.aclDisconnected(device, transport));
         getMapService().ifPresent(profile -> profile.aclDisconnected(device));
         getMapClientService().ifPresent(profile -> profile.aclDisconnected(device, transport));
-        getSapService().ifPresent(profile -> profile.aclDisconnected(device));
+        mProfileManager.getSap().ifPresent(profile -> profile.aclDisconnected(device));
         getPbapClientService().ifPresent(profile -> profile.aclDisconnected(device, transport));
     }
 

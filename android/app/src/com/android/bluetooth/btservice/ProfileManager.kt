@@ -79,11 +79,47 @@ class ProfileManager {
 
     fun getA2dp() = findStarted(A2dpService::class.java)
 
+    @get:JvmName("ccpClient_DO_NOT_USE_FROM_JAVA")
+    val ccpClient: CcpClientService?
+        get() = findStarted<CcpClientService>()
+
+    fun getCcpClient() = findStarted(CcpClientService::class.java)
+
+    @get:JvmName("mcpClient_DO_NOT_USE_FROM_JAVA")
+    val mcpClient: McpClientService?
+        get() = findStarted<McpClientService>()
+
+    fun getMcpClient() = findStarted(McpClientService::class.java)
+
     @get:JvmName("hidDevice_DO_NOT_USE_FROM_JAVA")
     val hidDevice: HidDeviceService?
         get() = findStarted<HidDeviceService>()
 
     fun getHidDevice() = findStarted(HidDeviceService::class.java)
+
+    @get:JvmName("leAudioPeripheral_DO_NOT_USE_FROM_JAVA")
+    val leAudioPeripheral: LeAudioPeripheralService?
+        get() = findStarted<LeAudioPeripheralService>()
+
+    fun getLeAudioPeripheral() = findStarted(LeAudioPeripheralService::class.java)
+
+    @get:JvmName("pan_DO_NOT_USE_FROM_JAVA")
+    val pan: PanService?
+        get() = findStarted<PanService>()
+
+    fun getPan() = findStarted(PanService::class.java)
+
+    @get:JvmName("pbap_DO_NOT_USE_FROM_JAVA")
+    val pbap: BluetoothPbapService?
+        get() = findStarted<BluetoothPbapService>()
+
+    fun getPbap() = findStarted(BluetoothPbapService::class.java)
+
+    @get:JvmName("sap_DO_NOT_USE_FROM_JAVA")
+    val sap: SapService?
+        get() = findStarted<SapService>()
+
+    fun getSap() = findStarted(SapService::class.java)
 
     // [Profile Getters End]
 
