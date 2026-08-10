@@ -5998,12 +5998,18 @@ TEST_F(StateMachineTest, testAseAutonomousRelease) {
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
   reset_mock_function_count_map();
 
+  // Verify all ASEs are in STREAMING state before starting release
+  for (auto* device = group->GetFirstDevice(); device != nullptr;
+       device = group->GetNextDevice(device)) {
+    for (auto& ase : device->ases_) {
+      ASSERT_EQ(ase.state, types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
+    }
+  }
+
   for (auto* device = group->GetFirstDevice(); device != nullptr;
        device = group->GetNextDevice(device)) {
     for (auto& ase : device->ases_) {
       client_parser::ascs::ase_codec_configured_state_params codec_configured_state_params;
-
-      ASSERT_EQ(ase.state, types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
 
       // Each one does the autonomous release
       InjectAseStateNotification(&ase, device, group, ascs::kAseStateReleasing,
