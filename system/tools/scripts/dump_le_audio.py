@@ -24,10 +24,10 @@
 #
 #
 # Usage:
-# ./dump_le_audio.py BTSNOOP.cfa [-v] [--header] [--ase_handle ASE_HANDLE]
+# ./dump_le_audio.py BTSNOOP.cfa [-v] [--remove_header] [--ase_handle ASE_HANDLE]
 #
 # -v, --verbose: to enable the verbose log
-# --header: Add the header for LC3 Conformance Interoperability Test Software V.1.0.3 from LC3 test specification.
+# --remove_header: Skip adding the header for LC3 Conformance Interoperability Test Software V.1.0.3 from LC3 test specification.
 #  --ase_handle ASE_HANDLE: Set the ASE handle manually.
 #
 # NOTE:
@@ -145,7 +145,7 @@ CIS_UPDATE_INITIATED = 0x01
 
 packet_number = 0
 debug_enable = False
-add_header = False
+add_header = True
 ase_handle = 0xFFFF
 
 l2cap_identifier_set = set()
@@ -694,7 +694,7 @@ def dump_cis_audio_data_to_file(acl_handle):
         if ase.input_dump != []:
             debug_print("Dump unicast input..." + str(file_name))
             f = open(file_name + "_input.bin", 'wb')
-            if add_header == True:
+            if add_header:
                 generate_header(f, connection_map[acl_handle], True)
             arr = bytearray(ase.input_dump)
             f.write(arr)
@@ -704,7 +704,7 @@ def dump_cis_audio_data_to_file(acl_handle):
         if ase.output_dump != []:
             debug_print("Dump unicast output..." + str(file_name))
             f = open(file_name + "_output.bin", 'wb')
-            if add_header == True:
+            if add_header:
                 generate_header(f, connection_map[acl_handle], True)
             arr = bytearray(ase.output_dump)
             f.write(arr)
@@ -749,7 +749,7 @@ def dump_bis_audio_data_to_file(iso_handle):
     if bis_stream_map[iso_handle].output_dump != []:
         debug_print("Dump broadcast output...")
         f = open(file_name + "_output.bin", 'wb')
-        if add_header == True:
+        if add_header:
             generate_header(f, bis_stream_map[iso_handle], False)
         arr = bytearray(bis_stream_map[iso_handle].output_dump)
         f.write(arr)
@@ -991,8 +991,8 @@ def main():
     parser.add_argument("btsnoop_file", help="btsnoop file contains LE audio start procedure")
     parser.add_argument("-v", "--verbose", help="Enable verbose log.", action="store_true")
     parser.add_argument(
-        "--header",
-        help="Add the header for LC3 Conformance Interoperability Test Software V.1.0.3.",
+        "--remove_header",
+        help="Skip adding the header for LC3 Conformance Interoperability Test Software V.1.0.3.",
         action="store_true")
     parser.add_argument("--ase_handle", help="Set the ASE handle manually.", type=int)
     parser.add_argument("--eatt_cids", help="Set EATT CIDs manually (comma separated).")
@@ -1006,11 +1006,11 @@ def main():
     if argv.verbose:
         debug_enable = True
 
-    if argv.header:
-        add_header = True
+    if argv.remove_header:
+        add_header = False
 
     if argv.ase_handle:
-        ase_handle = int(argv.ase_handle)
+        ase_handle = argv.ase_handle
 
     if argv.eatt_cids:
         for cid_str in argv.eatt_cids.split(","):
