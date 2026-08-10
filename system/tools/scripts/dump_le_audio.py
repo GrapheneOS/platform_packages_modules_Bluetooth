@@ -149,7 +149,7 @@ ase_handle = 0xFFFF
 
 l2cap_identifier_set = set()
 source_cid = set()
-destinate_cid = set()
+destination_cid = set()
 
 
 class Connection:
@@ -761,7 +761,7 @@ def dump_bis_audio_data_to_file(iso_handle):
 def parse_acl_packet(packet, flags, timestamp):
     global l2cap_identifier_set
     global source_cid
-    global destinate_cid
+    global destination_cid
     if debug_enable:
         debug_print("Raw ACL: %s" % packet.hex())
     # Check the minimum acl length, HCI leader (4 bytes)
@@ -788,8 +788,9 @@ def parse_acl_packet(packet, flags, timestamp):
     if debug_enable:
         debug_print("ACL connection_handle - " + str(connection_handle) + " channel id - " +
                     (str(channel_id)))
-        if channel_id not in [L2CAP_ATT_CID, L2CAP_CID
-                             ] and channel_id not in source_cid and channel_id not in destinate_cid:
+        if channel_id not in [
+                L2CAP_ATT_CID, L2CAP_CID
+        ] and channel_id not in source_cid and channel_id not in destination_cid:
             debug_print("Unknown CID 0x%04x payload: %s" % (channel_id, packet.hex()[:30]))
 
     # Gather EATT CID
@@ -815,7 +816,7 @@ def parse_acl_packet(packet, flags, timestamp):
                 packet = unpack_data(packet, 8, True)
                 for i in range(0, l2cap_length - 8, 2):
                     cid, packet = unpack_data(packet, 2, False)
-                    destinate_cid.add(cid)
+                    destination_cid.add(cid)
 
         if opcode == OPCODE_L2CAP_FLOW_CONTROL_CREDIT_IND:
             cid, packet = unpack_data(packet, 2, False)
@@ -823,7 +824,7 @@ def parse_acl_packet(packet, flags, timestamp):
             if debug_enable:
                 debug_print("  Flow Control Credit Ind: CID 0x%04x, Credits %d" % (cid, credits))
             source_cid.add(cid)
-            destinate_cid.add(cid)
+            destination_cid.add(cid)
 
     # Parse ATT protocol
     if channel_id == L2CAP_ATT_CID:
@@ -831,7 +832,7 @@ def parse_acl_packet(packet, flags, timestamp):
             debug_print("parse_att_packet")
         parse_att_packet(packet, connection_handle, flags, timestamp)
 
-    if channel_id in source_cid or channel_id in destinate_cid:
+    if channel_id in source_cid or channel_id in destination_cid:
         if debug_enable:
             debug_print("parse_eatt_packet")
         packet = unpack_data(packet, 2, True)
@@ -943,7 +944,7 @@ def main():
         for cid_str in argv.eatt_cids.split(","):
             cid = int(cid_str, 0)
             source_cid.add(cid)
-            destinate_cid.add(cid)
+            destination_cid.add(cid)
 
     with open(BTSNOOP_FILE_NAME, "rb") as btsnoop_file:
         if btsnoop_file.read(16) != BTSNOOP_HEADER:
