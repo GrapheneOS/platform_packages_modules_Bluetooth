@@ -905,12 +905,6 @@ public class AdapterService extends Service {
                 .filter(ProfileService::isAvailable);
     }
 
-    public Optional<MapClientService> getMapClientService() {
-        return mProfileManager
-                .findStarted(MapClientService.class)
-                .filter(ProfileService::isAvailable);
-    }
-
     public Optional<McpService> getMcpService() {
         return mProfileManager.findStarted(McpService.class);
     }
@@ -4416,7 +4410,9 @@ public class AdapterService extends Service {
         mAdapterSuspend.ifPresent(
                 adapterSuspend -> adapterSuspend.aclDisconnected(device, transport));
         getMapService().ifPresent(profile -> profile.aclDisconnected(device));
-        getMapClientService().ifPresent(profile -> profile.aclDisconnected(device, transport));
+        mProfileManager
+                .getMapClient()
+                .ifPresent(profile -> profile.aclDisconnected(device, transport));
         mProfileManager.getSap().ifPresent(profile -> profile.aclDisconnected(device));
         getPbapClientService().ifPresent(profile -> profile.aclDisconnected(device, transport));
     }
@@ -4477,7 +4473,8 @@ public class AdapterService extends Service {
     public void sendSdpSearchRecord(
             BluetoothDevice device, int status, Parcelable record, ParcelUuid uuid) {
         getMapService().ifPresent(profile -> profile.receiveSdpSearchRecord(status, record, uuid));
-        getMapClientService()
+        mProfileManager
+                .getMapClient()
                 .ifPresent(profile -> profile.receiveSdpSearchRecord(device, status, record, uuid));
         getPbapClientService()
                 .ifPresent(profile -> profile.receiveSdpSearchRecord(device, status, record, uuid));

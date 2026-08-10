@@ -121,6 +121,14 @@ class ProfileManager {
 
     fun getLeAudioPeripheral() = findStarted(LeAudioPeripheralService::class.java)
 
+    // TODO(b/543538260): Remove check of `isAvailable` after verifying its redundancy
+    @get:JvmName("mapClient_DO_NOT_USE_FROM_JAVA")
+    val mapClient: MapClientService?
+        get() = findStarted<MapClientService>()?.takeIf { it.isAvailable }
+
+    // TODO(b/543538260): Remove check of `isAvailable` after verifying its redundancy
+    fun getMapClient() = findStarted(MapClientService::class.java).filter { it.isAvailable }
+
     @get:JvmName("pan_DO_NOT_USE_FROM_JAVA")
     val pan: PanService?
         get() = findStarted<PanService>()

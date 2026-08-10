@@ -55,12 +55,12 @@ import com.android.bluetooth.mapclient.MapClientService
 import com.android.bluetooth.mockBluetoothManager
 import com.android.bluetooth.mockGetRemoteDevice
 import com.android.bluetooth.mockGetSystemService
+import com.android.bluetooth.mockProfiles
 import com.android.modules.utils.build.SdkLevel
 import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.FlagsWrapper
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
-import java.util.Optional
 import java.util.UUID
 import kotlin.time.ExperimentalTime
 import libcore.junit.util.compat.CoreCompatChangeRule
@@ -79,7 +79,6 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
-import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import platform.test.runner.parameterized.Parameters
@@ -895,12 +894,13 @@ class GattServiceTest(flags: FlagsWrapper) {
 
         db.add(ancsService)
 
-        val mapClientService = mock<MapClientService>()
-
-        doReturn(Optional.of(mapClientService)).whenever(adapterService).getMapClientService()
-        doReturn(BluetoothProfile.CONNECTION_POLICY_ALLOWED)
-            .whenever(mapClientService)
-            .getConnectionPolicy(any<BluetoothDevice>())
+        adapterService.mockProfiles(
+            mock<MapClientService> {
+                on { isAvailable } doReturn true
+                on { getConnectionPolicy(any<BluetoothDevice>()) } doReturn
+                    BluetoothProfile.CONNECTION_POLICY_ALLOWED
+            }
+        )
 
         service.onGetGattDbFromNative(CLIENT_CONN_ID, db)
         // ANCS should be restricted

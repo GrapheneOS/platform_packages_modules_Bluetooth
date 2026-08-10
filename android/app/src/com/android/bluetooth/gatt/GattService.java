@@ -1246,7 +1246,8 @@ public class GattService extends ProfileService {
 
     private boolean shouldBlockMessaging(BluetoothDevice device) {
         return getAdapterService()
-                .getMapClientService()
+                .getProfileManager()
+                .getMapClient()
                 .map(
                         mapClientService ->
                                 mapClientService.getConnectionPolicy(device)
