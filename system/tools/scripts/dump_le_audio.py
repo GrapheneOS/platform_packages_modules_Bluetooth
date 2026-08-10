@@ -70,6 +70,7 @@ PSM_EATT = 0x0027
 
 # opcode for att protocol
 OPCODE_ATT_READ_BY_TYPE_RSP = 0x09
+OPCODE_ATT_WRITE_REQ = 0x12
 OPCODE_ATT_WRITE_CMD = 0x52
 
 UUID_ASE_CONTROL_POINT = 0x2BC6
@@ -914,6 +915,77 @@ def parse_next_packet(btsnoop_file):
     return True
 
 
+def pre_scan(btsnoop_file):
+    detected_eatt_cids = set()
+    detected_ase_handles = {}
+
+    pos = btsnoop_file.tell()
+    btsnoop_file.seek(16)
+
+    while True:
+        packet_header = btsnoop_file.read(25)
+        if len(packet_header) != 25:
+            break
+
+        (length_original, length_captured, flags, dropped_packets, timestamp,
+         type) = struct.unpack(">IIIIqB", packet_header)
+
+        if length_original != length_captured:
+            btsnoop_file.seek(length_captured - 1, 1)
+            continue
+
+        packet = btsnoop_file.read(length_captured - 1)
+
+        if type == ACL_PACKET:
+            if len(packet) < 8:
+                continue
+            connection_handle, remaining = unpack_data(packet, 2, False)
+            connection_handle &= 0x0FFF
+            if connection_handle > 0x0EFF:
+                continue
+            total_length, remaining = unpack_data(remaining, 2, False)
+            if total_length != len(remaining):
+                continue
+            pdu_length, remaining = unpack_data(remaining, 2, False)
+            channel_id, remaining = unpack_data(remaining, 2, False)
+            if pdu_length != len(remaining):
+                continue
+
+            if channel_id == L2CAP_ATT_CID:
+                att_payload = remaining
+                has_sdu_len = False
+            elif channel_id > 0x0040:
+                att_payload = remaining
+                has_sdu_len = True
+            else:
+                continue
+
+            if has_sdu_len:
+                if len(att_payload) < 2:
+                    continue
+                sdu_len, att_payload = unpack_data(att_payload, 2, False)
+
+            if len(att_payload) >= 4:
+                att_opcode, att_payload = unpack_data(att_payload, 1, False)
+                if att_opcode in [OPCODE_ATT_WRITE_REQ, OPCODE_ATT_WRITE_CMD]:
+                    handle, att_payload = unpack_data(att_payload, 2, False)
+                    if len(att_payload) >= 1:
+                        ascs_opcode, _ = unpack_data(att_payload, 1, False)
+                        if ascs_opcode in [
+                                OPCODE_CONFIG_CODEC,
+                                OPCODE_CONFIG_QOS,
+                                OPCODE_ENABLE,
+                                OPCODE_UPDATE_METADATA,
+                                OPCODE_RELEASE,
+                        ]:
+                            detected_ase_handles[connection_handle] = handle
+                            if channel_id > 0x0040:
+                                detected_eatt_cids.add(channel_id)
+
+    btsnoop_file.seek(pos)
+    return detected_ase_handles, detected_eatt_cids
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("btsnoop_file", help="btsnoop file contains LE audio start procedure")
@@ -950,6 +1022,17 @@ def main():
         if btsnoop_file.read(16) != BTSNOOP_HEADER:
             print("Invalid btsnoop header")
             exit(1)
+
+        detected_ase_handles, detected_eatt_cids = pre_scan(btsnoop_file)
+        if debug_enable:
+            debug_print("Auto-detected ASE handles: %s" % detected_ase_handles)
+            debug_print("Auto-detected EATT CIDs: %s" % detected_eatt_cids)
+
+        for conn_handle, ase_hdl in detected_ase_handles.items():
+            connection_map[conn_handle].ase_handle = ase_hdl
+        for cid in detected_eatt_cids:
+            source_cid.add(cid)
+            destination_cid.add(cid)
 
         while True:
             if not parse_next_packet(btsnoop_file):
