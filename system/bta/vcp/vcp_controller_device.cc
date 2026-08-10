@@ -30,7 +30,6 @@
 #include <vector>
 
 #include "bta/include/bta_gatt_api.h"
-#include "bta/include/bta_gatt_database.h"
 #include "bta/include/bta_gatt_queue.h"
 #include "bta/vcp/vcp_controller_devices.h"
 #include "btif/include/btif_storage.h"
@@ -42,6 +41,7 @@
 #include "stack/include/btm_sec_api_types.h"
 #include "stack/include/btm_status.h"
 #include "stack/include/gatt_api.h"
+#include "stack/include/gatt_database.h"
 #include "stack/include/gattdefs.h"
 #include "vcp/vcp_controller_types.h"
 

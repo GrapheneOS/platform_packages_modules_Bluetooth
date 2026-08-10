@@ -32,6 +32,7 @@ import android.os.Looper;
 import android.os.Message;
 import android.util.Log;
 
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.profile.ProfileService;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.util.State;
@@ -169,6 +170,20 @@ class VolumeControlStateMachine extends StateMachine {
         // in Disconnected state
         private void processConnectionEvent(int state) {
             switch (state) {
+                case STATE_DISCONNECTED -> {
+                    if (Flags.vcpHandleRedundantDisconnects()) {
+                        Log.w(TAG, "Ignore VolumeControl DISCONNECTED event: " + mDevice);
+                    } else {
+                        Log.e(TAG, "Incorrect state: " + state + " device: " + mDevice);
+                    }
+                }
+                case STATE_DISCONNECTING -> {
+                    if (Flags.vcpHandleRedundantDisconnects()) {
+                        Log.w(TAG, "Ignore VolumeControl DISCONNECTING event: " + mDevice);
+                    } else {
+                        Log.e(TAG, "Incorrect state: " + state + " device: " + mDevice);
+                    }
+                }
                 case STATE_CONNECTING -> {
                     if (mService.okToConnect(mDevice)) {
                         Log.i(

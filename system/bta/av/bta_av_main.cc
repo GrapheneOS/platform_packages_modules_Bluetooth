@@ -25,6 +25,7 @@
 #define LOG_TAG "bluetooth-a2dp"
 
 #include <bluetooth/log.h>
+#include <bluetooth/metrics/bluetooth_event.h>
 #include <bluetooth/storage/btif_config.h>
 #include <bluetooth/storage/config_keys.h>
 #include <bluetooth/types/address.h>
@@ -887,6 +888,7 @@ static void bta_av_sys_rs_cback(tBTA_SYS_CONN_STATUS /* status */, tHCI_ROLE new
         log::error("peer {} (p_scb peer {}) role switch failed: new_role:{} hci_status:0x{:x}",
                    peer_addr, p_scb->PeerAddress(), new_role, hci_status);
         p_scb->q_info.open.switch_res = BTA_AV_RS_FAIL;
+        bluetooth::metrics::LogA2dpRoleSwitchFailed(p_scb->PeerAddress());
       }
 
       /* Continue av open process */
@@ -976,6 +978,7 @@ bool bta_av_link_role_ok(tBTA_AV_SCB* p_scb, uint8_t bits) {
   }
 
   if (role != HCI_ROLE_CENTRAL && (A2DP_BitsSet(bta_av_cb.conn_audio) > bits)) {
+    bluetooth::metrics::LogA2dpRoleSwitchStarted(p_scb->PeerAddress());
     log::info(
             "Switch link role to central peer:{} bta_handle:0x{:x} current_role:{} "
             "conn_audio:0x{:x} bits:{} features:{}",
@@ -993,12 +996,14 @@ bool bta_av_link_role_ok(tBTA_AV_SCB* p_scb, uint8_t bits) {
         // a result such that a timer will not start to repeatedly
         // try something not possible.
         log::error("Link can never role switch to central device:{}", p_scb->PeerAddress());
+        bluetooth::metrics::LogA2dpRoleSwitchFailed(p_scb->PeerAddress());
         break;
       default:
         /* can not switch role on SCB - start the timer on SCB */
         p_scb->wait |= BTA_AV_WAIT_ROLE_SW_RES_START;
         log::error("Unable to switch role to central device:{} error:{}", p_scb->PeerAddress(),
                    btm_status_text(status));
+        bluetooth::metrics::LogA2dpRoleSwitchFailed(p_scb->PeerAddress());
         return false;
     }
   }

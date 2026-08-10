@@ -31,10 +31,10 @@
 #include "bta/test/common/mock_csis_client.h"
 #include "bta/test/common/mock_device_groups.h"
 #include "bta/vcp/vcp_controller_types.h"
-#include "gatt/database_builder.h"
 #include "hardware/bt_gatt_types.h"
 #include "include/bind_helpers.h"
 #include "osi/test/alarm_mock.h"
+#include "stack/gatt/database_builder.h"
 #include "stack/include/bt_uuid16.h"
 #include "stack/include/btm_status.h"
 #include "stack/mock/mock_stack_btm_interface.h"
@@ -945,6 +945,48 @@ TEST_F(VolumeControlTest, test_disconnect_connected) {
   GetConnectedEvent(test_address, 1);
   EXPECT_CALL(callbacks, OnConnectionState(ConnectionState::DISCONNECTED, test_address));
   TestDisconnect(test_address, 1);
+  TestAppUnregister();
+}
+
+TEST_F(VolumeControlTest, test_active_disconnect_followed_by_gatt_disconnected) {
+  const RawAddress test_address = GetTestAddress(0);
+  TestAppRegister();
+  TestConnect(test_address);
+  GetConnectedEvent(test_address, 1);
+
+  // Active disconnect notifies upper layer immediately
+  EXPECT_CALL(callbacks, OnConnectionState(ConnectionState::DISCONNECTED, test_address)).Times(1);
+  TestDisconnect(test_address, 1);
+  Mock::VerifyAndClearExpectations(&callbacks);
+
+  // Subsequent GATT disconnect event should be ignored for already disconnected device
+  EXPECT_CALL(callbacks, OnConnectionState(ConnectionState::DISCONNECTED, test_address)).Times(0);
+  GetDisconnectedEvent(test_address, 1);
+  Mock::VerifyAndClearExpectations(&callbacks);
+
+  TestAppUnregister();
+}
+
+TEST_F(VolumeControlTest, test_active_disconnect_reconnect_then_stale_gatt_disconnected) {
+  const RawAddress test_address = GetTestAddress(0);
+  TestAppRegister();
+  TestConnect(test_address);
+  GetConnectedEvent(test_address, 1);
+
+  // Active disconnect
+  EXPECT_CALL(callbacks, OnConnectionState(ConnectionState::DISCONNECTED, test_address)).Times(1);
+  TestDisconnect(test_address, 1);
+  Mock::VerifyAndClearExpectations(&callbacks);
+
+  // Reconnect before old GATT disconnect arrives
+  TestConnect(test_address);
+  GetConnectedEvent(test_address, 2);
+
+  // Stale GATT disconnect for conn_id = 1 should be ignored and not tear down active conn_id = 2
+  EXPECT_CALL(callbacks, OnConnectionState(ConnectionState::DISCONNECTED, test_address)).Times(0);
+  GetDisconnectedEvent(test_address, 1);
+  Mock::VerifyAndClearExpectations(&callbacks);
+
   TestAppUnregister();
 }
 

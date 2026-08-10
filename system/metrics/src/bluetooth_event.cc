@@ -872,4 +872,12 @@ void LogPairingBtmStatusEvent(hci::Address address, tBTM_STATUS status) {
   LogBluetoothEvent(address, EventType::BONDING, MapBtmStatusToState(status));
 }
 
+void LogA2dpRoleSwitchStarted(const RawAddress& address) {
+  LogBluetoothEvent(address, EventType::A2DP_ROLE_SWITCH, State::A2DP_ROLE_SWITCH_STARTED);
+}
+
+void LogA2dpRoleSwitchFailed(const RawAddress& address) {
+  LogBluetoothEvent(address, EventType::A2DP_ROLE_SWITCH, State::A2DP_ROLE_SWITCH_FAILED);
+}
+
 }  // namespace bluetooth::metrics

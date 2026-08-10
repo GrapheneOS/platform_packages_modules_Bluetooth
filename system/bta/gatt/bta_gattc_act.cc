@@ -231,54 +231,6 @@ void bta_gattc_deregister(tBTA_GATTC_RCB* p_clreg) {
   }
 }
 
-/** Configure MTU size on the GATT connection */
-void bta_gattc_cfg_mtu(tBTA_GATTC_CLCB* p_clcb, uint16_t mtu) {
-  uint16_t current_mtu = 0;
-  auto result =
-          GATTC_TryMtuRequest(p_clcb->bda, p_clcb->transport, p_clcb->bta_conn_id, &current_mtu);
-
-  switch (result) {
-    case MTU_EXCHANGE_DEVICE_DISCONNECTED:
-      log::info("Device {} disconnected", p_clcb->bda);
-      if (p_clcb->p_rcb && p_clcb->p_rcb->cback.p_cfg_mtu_cb) {
-        p_clcb->p_rcb->cback.p_cfg_mtu_cb(p_clcb->bta_conn_id, GATT_NO_RESOURCES,
-                                          p_clcb->p_srcb->mtu);
-      }
-      break;
-    case MTU_EXCHANGE_NOT_ALLOWED:
-      log::info("Not allowed for BR/EDR devices {}", p_clcb->bda);
-      if (p_clcb->p_rcb && p_clcb->p_rcb->cback.p_cfg_mtu_cb) {
-        p_clcb->p_rcb->cback.p_cfg_mtu_cb(p_clcb->bta_conn_id, GATT_ERR_UNLIKELY,
-                                          p_clcb->p_srcb->mtu);
-      }
-      break;
-    case MTU_EXCHANGE_ALREADY_DONE:
-      /* Check if MTU is not already set, if so, just report it back to the user
-       * and continue with other requests.
-       */
-      GATTC_UpdateUserAttMtuIfNeeded(p_clcb->bda, p_clcb->transport, mtu);
-      if (p_clcb->p_rcb && p_clcb->p_rcb->cback.p_cfg_mtu_cb) {
-        p_clcb->p_rcb->cback.p_cfg_mtu_cb(p_clcb->bta_conn_id, GATT_SUCCESS, current_mtu);
-      }
-      break;
-    case MTU_EXCHANGE_IN_PROGRESS:
-      // Some other client already requested MTU exchange. When we get response, we will send it to
-      // all clients interested in this device
-      log::info("Already waiting for response: {}", p_clcb->p_rcb->app_id);
-      break;
-
-    case MTU_EXCHANGE_NOT_DONE_YET:
-      /* OK to proceed */
-      tGATT_STATUS status = GATTC_ConfigureMTU(p_clcb->bta_conn_id, mtu);
-      if (status != GATT_SUCCESS && status != GATT_CMD_STARTED) {
-        if (p_clcb->p_rcb && p_clcb->p_rcb->cback.p_cfg_mtu_cb) {
-          p_clcb->p_rcb->cback.p_cfg_mtu_cb(p_clcb->bta_conn_id, status, p_clcb->p_srcb->mtu);
-        }
-      }
-      break;
-  }
-}
-
 /** Read an attribute */
 void bta_gattc_read(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data) {
   if (bta_gattc_enqueue(p_clcb, std::move(data)) == ENQUEUED_FOR_LATER) {
@@ -466,7 +418,8 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, tGATTC_OPTYPE op, tGATT_STATUS s
         continue;
       }
 
-      if (mtu == clcb->reported_mtu) {
+      // Always notify the exact client that initiated this MTU request, even if unchanged
+      if (clcb.get() != p_clcb && mtu == clcb->reported_mtu) {
         log::debug("reported_mtu is same as before app_id : {}, reported_mtu: {}",
                    clcb->p_rcb->app_id, mtu);
         continue;

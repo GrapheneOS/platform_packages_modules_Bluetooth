@@ -745,22 +745,55 @@ std::optional<bluetooth::Uuid> GATTS_LookupServiceUuidByStartHandle(uint16_t sta
 /*                                                                            */
 /******************************************************************************/
 
-tGATT_STATUS GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
+void GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
   AppId app_id = gatt_get_app_id(conn_id);
   uint8_t tcb_idx = gatt_get_tcb_idx(conn_id);
   tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(tcb_idx);
   tGATT_REG* p_reg = gatt_get_regcb(app_id);
 
-  if ((p_tcb == NULL) || (p_reg == NULL) || (mtu < GATT_DEF_BLE_MTU_SIZE) ||
-      (mtu > GATT_MAX_MTU_SIZE)) {
-    log::warn("Unable to configure ATT mtu size illegal parameter conn_id:{} mtu:{} tcb:{} reg:{}",
-              conn_id, mtu, (p_tcb == nullptr) ? "BAD" : "ok", (p_reg == nullptr) ? "BAD" : "ok");
-    return GATT_ILLEGAL_PARAMETER;
+  if (p_tcb == NULL) {
+    if (p_reg && p_reg->app_cb.p_cmpl_cb) {
+      (*p_reg->app_cb.p_cmpl_cb)(conn_id, GATTC_OPTYPE_CONFIG, GATT_NO_RESOURCES, NULL);
+    }
+    return;
+  }
+
+  if (p_reg == NULL || mtu < GATT_DEF_BLE_MTU_SIZE || mtu > GATT_MAX_MTU_SIZE) {
+    log::warn("Unable to configure ATT mtu size illegal parameter conn_id:{} mtu:{} reg:{}",
+              conn_id, mtu, (p_reg == nullptr) ? "BAD" : "ok");
+    if (p_reg && p_reg->app_cb.p_cmpl_cb) {
+      (*p_reg->app_cb.p_cmpl_cb)(conn_id, GATTC_OPTYPE_CONFIG, GATT_ILLEGAL_PARAMETER, NULL);
+    }
+    return;
   }
 
   /* Validate that the link is BLE, not BR/EDR */
   if (p_tcb->transport != BT_TRANSPORT_LE) {
-    return GATT_REQ_NOT_SUPPORTED;
+    log::info("Not allowed for BR/EDR devices {}", p_tcb->peer_bda);
+    if (p_reg->app_cb.p_cmpl_cb) {
+      (*p_reg->app_cb.p_cmpl_cb)(conn_id, GATTC_OPTYPE_CONFIG, GATT_ERR_UNLIKELY, NULL);
+    }
+    return;
+  }
+
+  if (gatt_is_pending_mtu_exchange(p_tcb)) {
+    log::debug("Continue MTU pending for other client.");
+    /* MTU Exchange is in progress, started by other GATT Client.
+     * Wait until it is completed.
+     */
+    gatt_set_conn_id_waiting_for_mtu_exchange(p_tcb, conn_id);
+    return;
+  }
+
+  uint16_t current_mtu = gatt_get_mtu(p_tcb->peer_bda, p_tcb->transport);
+  if (current_mtu != GATT_DEF_BLE_MTU_SIZE && current_mtu != 0) {
+    log::debug("MTU already done for {}", p_tcb->peer_bda);
+    GATTC_UpdateUserAttMtuIfNeeded(p_tcb->peer_bda, p_tcb->transport, mtu);
+    if (p_reg->app_cb.p_cmpl_cb) {
+      tGATT_CL_COMPLETE complete{.mtu = current_mtu};
+      (*p_reg->app_cb.p_cmpl_cb)(conn_id, GATTC_OPTYPE_CONFIG, GATT_SUCCESS, &complete);
+    }
+    return;
   }
 
   tGATT_CLCB& clcb = gatt_clcb_alloc(conn_id, GATTC_OPTYPE_CONFIG);
@@ -782,44 +815,11 @@ tGATT_STATUS GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
   auto result = attp_send_cl_msg(*clcb.p_tcb, &clcb, GATT_REQ_MTU, &gatt_cl_msg);
   if (result == GATT_SUCCESS || result == GATT_CMD_STARTED) {
     clcb.p_tcb->pending_user_mtu_exchange_value = mtu;
+  } else {
+    if (p_reg->app_cb.p_cmpl_cb) {
+      (*p_reg->app_cb.p_cmpl_cb)(conn_id, GATTC_OPTYPE_CONFIG, result, NULL);
+    }
   }
-  return result;
-}
-
-tGATTC_TryMtuRequestResult GATTC_TryMtuRequest(const RawAddress& remote_bda,
-                                               tBT_TRANSPORT transport, tCONN_ID conn_id,
-                                               uint16_t* current_mtu) {
-  log::info("{} conn_id=0x{:04x}", remote_bda, conn_id);
-  *current_mtu = GATT_DEF_BLE_MTU_SIZE;
-
-  if (transport == BT_TRANSPORT_BR_EDR) {
-    log::error("Device {} connected over BR/EDR", remote_bda);
-    return MTU_EXCHANGE_NOT_ALLOWED;
-  }
-
-  tGATT_TCB* p_tcb = gatt_find_tcb_by_addr(remote_bda, transport);
-  if (!p_tcb) {
-    log::error("Device {} is not connected", remote_bda);
-    return MTU_EXCHANGE_DEVICE_DISCONNECTED;
-  }
-
-  if (gatt_is_pending_mtu_exchange(p_tcb)) {
-    log::debug("Continue MTU pending for other client.");
-    /* MTU Exchange is in progress, started by other GATT Client.
-     * Wait until it is completed.
-     */
-    gatt_set_conn_id_waiting_for_mtu_exchange(p_tcb, conn_id);
-    return MTU_EXCHANGE_IN_PROGRESS;
-  }
-
-  uint16_t mtu = gatt_get_mtu(remote_bda, transport);
-  if (mtu == GATT_DEF_BLE_MTU_SIZE || mtu == 0) {
-    log::debug("MTU not yet updated for {}", remote_bda);
-    return MTU_EXCHANGE_NOT_DONE_YET;
-  }
-
-  *current_mtu = mtu;
-  return MTU_EXCHANGE_ALREADY_DONE;
 }
 
 void GATTC_UpdateUserAttMtuIfNeeded(const RawAddress& remote_bda, tBT_TRANSPORT transport,
@@ -1117,40 +1117,9 @@ void GATTC_SetDefaultMtu(const RawAddress& remote_bda) {
     if (mtu_pref != p_reg->auto_mtu_enabled.cend() && mtu_pref->second) {
       tCONN_ID conn_id = gatt_create_conn_id(p_tcb->tcb_idx, p_reg->app_id);
 
-      if (!com_android_bluetooth_flags_fix_mtu_exchange_race_condition()) {
-        tGATT_STATUS status = GATTC_ConfigureMTU(conn_id, gatt_get_local_mtu());
-        log::verbose("set default MTU for the app: {}, status: {}", p_reg->app_id, status);
-        break;
-      }
+      GATTC_ConfigureMTU(conn_id, gatt_get_local_mtu());
+      log::verbose("set default MTU for the app: {}", p_reg->app_id);
 
-      uint16_t current_mtu = 0;
-      auto result = GATTC_TryMtuRequest(remote_bda, BT_TRANSPORT_LE, conn_id, &current_mtu);
-      switch (result) {
-        case MTU_EXCHANGE_DEVICE_DISCONNECTED:
-          if (p_reg->app_cb.p_cmpl_cb) {
-            (*p_reg->app_cb.p_cmpl_cb)(conn_id, GATTC_OPTYPE_CONFIG, GATT_NO_RESOURCES, NULL);
-          }
-          break;
-        case MTU_EXCHANGE_NOT_ALLOWED:
-          if (p_reg->app_cb.p_cmpl_cb) {
-            (*p_reg->app_cb.p_cmpl_cb)(conn_id, GATTC_OPTYPE_CONFIG, GATT_ERR_UNLIKELY, NULL);
-          }
-          break;
-        case MTU_EXCHANGE_ALREADY_DONE:
-          GATTC_UpdateUserAttMtuIfNeeded(remote_bda, BT_TRANSPORT_LE, gatt_get_local_mtu());
-          if (p_reg->app_cb.p_cmpl_cb) {
-            tGATT_CL_COMPLETE complete{.mtu = current_mtu};
-            (*p_reg->app_cb.p_cmpl_cb)(conn_id, GATTC_OPTYPE_CONFIG, GATT_SUCCESS, &complete);
-          }
-          break;
-        case MTU_EXCHANGE_IN_PROGRESS:
-          // GATTC_TryMtuRequest already added conn_id to waiting list.
-          break;
-        case MTU_EXCHANGE_NOT_DONE_YET:
-          tGATT_STATUS status = GATTC_ConfigureMTU(conn_id, gatt_get_local_mtu());
-          log::verbose("set default MTU for the app: {}, status: {}", p_reg->app_id, status);
-          break;
-      }
       break;
     }
   }

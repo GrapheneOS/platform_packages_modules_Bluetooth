@@ -32,7 +32,6 @@
 
 #include "bluetooth/log.h"
 #include "bta/include/bta_gatt_api.h"
-#include "bta/include/bta_gatt_database.h"
 #include "bta/include/bta_ras_api.h"
 #include "bta/ras/ras_types.h"
 #include "com_android_bluetooth_flags.h"
@@ -47,6 +46,7 @@
 #include "stack/include/btm_sec_api.h"
 #include "stack/include/gap_api.h"
 #include "stack/include/gatt_api.h"
+#include "stack/include/gatt_database.h"
 #include "stack/include/gattdefs.h"
 #include "stack/include/l2cap_interface.h"
 #include "stack/include/main_thread.h"

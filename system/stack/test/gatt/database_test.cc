@@ -21,8 +21,8 @@
 #include <bluetooth/types/uuid.h>
 #include <gtest/gtest.h>
 
-#include "bta/include/bta_gatt_database.h"
-#include "gatt/database_builder.h"
+#include "stack/gatt/database_builder.h"
+#include "stack/include/gatt_database.h"
 #include "stack/include/gattdefs.h"
 
 using bluetooth::Uuid;

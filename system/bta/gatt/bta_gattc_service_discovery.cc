@@ -36,7 +36,6 @@
 #include <vector>
 
 #include "bta/gatt/bta_gattc_int.h"
-#include "bta/include/bta_gatt_database.h"
 #include "device/include/interop.h"
 #include "internal_include/bt_target.h"
 #include "internal_include/stack_config.h"
@@ -47,6 +46,7 @@
 #include "stack/include/btm_client_interface.h"
 #include "stack/include/btm_sec_api.h"
 #include "stack/include/gatt_api.h"
+#include "stack/include/gatt_database.h"
 #include "stack/include/l2cap_interface.h"
 #include "stack/include/sdp_api.h"
 

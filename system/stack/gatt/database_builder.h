@@ -24,7 +24,7 @@
 #include <utility>
 #include <vector>
 
-#include "bta/include/bta_gatt_database.h"
+#include "stack/include/gatt_database.h"
 
 namespace gatt {
 

@@ -1782,7 +1782,6 @@ void gatt_cleanup_upon_disc(const RawAddress& bda, tGATT_DISCONN_REASON reason,
       continue;
     }
 
-    gatt_stop_rsp_timer(&(*clcb_it));
     log::verbose("found p_clcb conn_id={}", clcb_it->conn_id);
     tGATT_CLCB* p_clcb = &(*clcb_it);
     ++clcb_it;

@@ -329,4 +329,16 @@ void LogBondRepairComplete(hci::Address address, bt_bond_state_t state, uint8_t 
  * @param status the status of the pairing event
  */
 void LogPairingBtmStatusEvent(hci::Address address, tBTM_STATUS status);
+
+/**
+ * Logs when A2DP role switch is started.
+ * @param address Peer address
+ */
+void LogA2dpRoleSwitchStarted(const RawAddress& address);
+
+/**
+ * Logs when an A2DP role switch fails.
+ * @param address Peer address
+ */
+void LogA2dpRoleSwitchFailed(const RawAddress& address);
 }  // namespace bluetooth::metrics

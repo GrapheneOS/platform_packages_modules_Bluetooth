@@ -58,24 +58,6 @@ extern struct GATTC_GetAndRemoveListOfConnIdsWaitingForMtuRequest
 
 // Shared state between mocked functions and tests
 // Name: GATTC_ConfigureMTU
-// Params: RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t conn_id,
-//         uint16_t *current_mtu
-// Return: tGATTC_TryMtuRequestResult
-struct GATTC_TryMtuRequest {
-  static tGATTC_TryMtuRequestResult return_value;
-  std::function<tGATTC_TryMtuRequestResult(const RawAddress& remote_bda, tBT_TRANSPORT transport,
-                                           uint16_t conn_id, uint16_t* current_mtu)>
-          body{[](const RawAddress& /* remote_bda */, tBT_TRANSPORT /* transport */,
-                  uint16_t /* conn_id */, uint16_t* /* current_mtu */) { return return_value; }};
-  tGATTC_TryMtuRequestResult operator()(const RawAddress& remote_bda, tBT_TRANSPORT transport,
-                                        uint16_t conn_id, uint16_t* current_mtu) {
-    return body(remote_bda, transport, conn_id, current_mtu);
-  }
-};
-extern struct GATTC_TryMtuRequest GATTC_TryMtuRequest;
-
-// Shared state between mocked functions and tests
-// Name: GATTC_ConfigureMTU
 // Params: RawAddress& remote_bda, tBT_TRANSPORT transport,
 //         uint16_t user_mtu
 // Return: void
@@ -92,12 +74,11 @@ extern struct GATTC_UpdateUserAttMtuIfNeeded GATTC_UpdateUserAttMtuIfNeeded;
 // Shared state between mocked functions and tests
 // Name: GATTC_ConfigureMTU
 // Params: uint16_t conn_id, uint16_t mtu
-// Return: tGATT_STATUS
+// Return: void
 struct GATTC_ConfigureMTU {
-  static tGATT_STATUS return_value;
-  std::function<tGATT_STATUS(uint16_t conn_id, uint16_t mtu)> body{
-          [](uint16_t /* conn_id */, uint16_t /* mtu */) { return return_value; }};
-  tGATT_STATUS operator()(uint16_t conn_id, uint16_t mtu) { return body(conn_id, mtu); }
+  std::function<void(uint16_t conn_id, uint16_t mtu)> body{
+          [](uint16_t /* conn_id */, uint16_t /* mtu */) {}};
+  void operator()(uint16_t conn_id, uint16_t mtu) { body(conn_id, mtu); }
 };
 extern struct GATTC_ConfigureMTU GATTC_ConfigureMTU;
 

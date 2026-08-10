@@ -36,13 +36,13 @@
 #include <unordered_set>
 #include <variant>
 
-#include "bta/gatt/database_builder.h"
 #include "bta/include/bta_gatt_api.h"
-#include "bta/include/bta_gatt_database.h"
 #include "bta/sys/bta_sys.h"
 #include "internal_include/bt_target.h"
+#include "stack/gatt/database_builder.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/gatt_api.h"
+#include "stack/include/gatt_database.h"
 
 /*****************************************************************************
  *  Constants and data types
@@ -297,7 +297,6 @@ void bta_gattc_execute(tBTA_GATTC_CLCB* p_clcb, tBTA_GATTC_DATA data);
 void bta_gattc_ci_open(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
 void bta_gattc_ci_close(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
 void bta_gattc_process_api_refresh(AppId app_id, const RawAddress& remote_bda);
-void bta_gattc_cfg_mtu(tBTA_GATTC_CLCB* p_clcb, uint16_t mtu);
 
 /* utility functions */
 tBTA_GATTC_CLCB* bta_gattc_find_clcb_by_cif(uint8_t app_id, const RawAddress& remote_bda,

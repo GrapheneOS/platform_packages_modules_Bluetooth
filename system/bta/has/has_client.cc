@@ -43,7 +43,6 @@
 #include <variant>
 #include <vector>
 
-#include "bta/include/bta_gatt_database.h"
 #include "bta_csis_api.h"
 #include "bta_gatt_api.h"
 #include "bta_gatt_queue.h"
@@ -63,6 +62,7 @@
 #include "stack/include/btm_status.h"
 #include "stack/include/gap_api.h"
 #include "stack/include/gatt_api.h"
+#include "stack/include/gatt_database.h"
 #include "stack/include/gattdefs.h"
 
 using bluetooth::Uuid;

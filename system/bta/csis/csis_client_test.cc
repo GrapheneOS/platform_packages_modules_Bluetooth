@@ -33,7 +33,7 @@
 #include "bta_le_audio_uuids.h"
 #include "btm_api_mock.h"
 #include "csis_types.h"
-#include "gatt/database_builder.h"
+#include "stack/gatt/database_builder.h"
 #include "stack/gatt/gatt_int.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/bt_uuid16.h"
