@@ -17,6 +17,7 @@
 package com.android.bluetooth.a2dpsink;
 
 import static com.android.bluetooth.TestUtils.mockGetSystemService;
+import static com.android.bluetooth.TestUtils.mockProfiles;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -49,8 +50,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
-
-import java.util.Optional;
 
 /** Test cases for {@link A2dpSinkStreamHandler}. */
 @MediumTest
@@ -86,9 +85,7 @@ public class A2dpSinkStreamHandlerTest {
         doReturn(mPackageManager).when(mAdapterService).getPackageManager();
         doReturn(mResources).when(mAdapterService).getResources();
         mockGetSystemService(mAdapterService, AudioManager.class, mAudioManager);
-        doReturn(Optional.of(mAvrcpControllerService))
-                .when(mAdapterService)
-                .getAvrcpControllerService();
+        mockProfiles(mAdapterService, mAvrcpControllerService);
 
         // Mock the looper
         if (Looper.myLooper() == null) {

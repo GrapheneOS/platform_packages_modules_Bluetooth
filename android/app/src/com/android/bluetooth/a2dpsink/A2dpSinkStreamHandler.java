@@ -214,7 +214,8 @@ public class A2dpSinkStreamHandler extends Handler {
 
                 // Route new focus state to AVRCP Controller to handle media player states
                 mAdapterService
-                        .getAvrcpControllerService()
+                        .getProfileManager()
+                        .getAvrcpController()
                         .ifPresentOrElse(
                                 avrcpController ->
                                         avrcpController.onAudioFocusStateChanged(focusChangeCode),

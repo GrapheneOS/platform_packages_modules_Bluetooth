@@ -171,7 +171,7 @@ public class AvrcpCoverArtProvider extends ContentProvider {
     private static Bitmap getImage(BluetoothDevice device, String imageUuid) {
         final var avrcpController =
                 Optional.ofNullable(AdapterService.deprecatedGetAdapterService())
-                        .flatMap(AdapterService::getAvrcpControllerService);
+                        .flatMap(aS -> aS.getProfileManager().getAvrcpController());
         if (avrcpController.isEmpty()) {
             debug("Failed to get service, cover art not available");
             return null;
