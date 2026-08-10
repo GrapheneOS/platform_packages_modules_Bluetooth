@@ -14,8 +14,6 @@ dependencies = [
     "pandora_services",
     "mmi2grpc",
     "navi",
-    "pts_bot",
-    "libpts",
 ]
 
 [tool.setuptools]
@@ -28,8 +26,6 @@ mypy_path = [
     "tests/pandora/bumble_server",
     "tests/pandora/mmi2grpc",
     "tests/navi",
-    "tests/pts_bot",
-    "../../../tools/libpts",
 ]
 explicit_package_bases = true
 exclude = [
@@ -74,7 +70,6 @@ members = [
     "tests/pandora/bumble_server",
     "tests/pandora/mmi2grpc",
     "tests/navi",
-    "tests/pts_bot",
 ]
 
 [tool.uv.sources]
@@ -82,7 +77,5 @@ pandora = { workspace = true }
 pandora_services = { workspace = true }
 mmi2grpc = { workspace = true }
 navi = { workspace = true }
-pts_bot = { workspace = true }
-libpts = { path = "../../../tools/libpts" }
 
 
