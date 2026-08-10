@@ -22,6 +22,7 @@ import android.bluetooth.State
 import android.os.IpcDataCache
 import kotlin.time.Duration
 import kotlin.time.toKotlinDuration
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -30,15 +31,19 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** Thread safe class that allow waiting on a specific state change */
 class BluetoothAdapterState {
-    // MutableStateFlow cannot be used because it is conflated (See official doc)
-    private val _uiState = MutableSharedFlow<Int>(1 /* replay only most recent value*/)
+    private val _uiState =
+        MutableSharedFlow<Int>(
+            replay = 1,
+            extraBufferCapacity = 64,
+            onBufferOverflow = BufferOverflow.DROP_OLDEST,
+        )
 
     init {
         set(State.OFF)
     }
 
-    fun set(s: Int) = runBlocking {
-        _uiState.emit(s)
+    fun set(s: Int) {
+        _uiState.tryEmit(s)
         if (!disableCacheForTesting) {
             IpcDataCache.invalidateCache(IPC_CACHE_MODULE_SYSTEM, GET_SYSTEM_STATE_API)
         }

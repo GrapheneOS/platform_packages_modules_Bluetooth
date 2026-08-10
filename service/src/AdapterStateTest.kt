@@ -17,14 +17,20 @@
 package com.android.server.bluetooth.test
 
 import android.bluetooth.State
+import android.os.Handler
+import android.os.HandlerThread
 import com.android.server.bluetooth.BluetoothAdapterState
 import com.android.server.bluetooth.Log
 import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.CountDownLatch
+import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration.Companion.days
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Before
@@ -139,5 +145,62 @@ class BluetoothAdapterStateTest {
         val state2 = 65
         state.set(state0)
         assertThat(state.oneOf(state1, state2)).isFalse()
+    }
+
+    @Test
+    fun deadlock_simulation() {
+        state.set(State.ON)
+
+        val handlerThread = HandlerThread("deadlock_simulation_thread")
+        handlerThread.start()
+        val handler = Handler(handlerThread.looper)
+
+        val customDispatcher =
+            object : kotlinx.coroutines.CoroutineDispatcher() {
+                override fun dispatch(context: CoroutineContext, block: Runnable) {
+                    handler.post(block)
+                }
+            }
+
+        val testFinishedLatch = CountDownLatch(1)
+        var waiterCompleted = false
+        var jobCompleted = false
+
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default)
+
+        val waiter = scope.async(customDispatcher) { state.waitForState(100.days, State.OFF) }
+
+        val job =
+            scope.async(customDispatcher) {
+                state.set(State.ON)
+                try {
+                    withTimeout(1000) {
+                        state.set(State.TURNING_OFF)
+                        state.set(State.OFF)
+                    }
+                    jobCompleted = true
+                } catch (e: Exception) {
+                    Log.e("BluetoothAdapterStateTest", "Job failed or timed out", e)
+                }
+            }
+
+        scope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            try {
+                job.await()
+                waiterCompleted = waiter.await()
+            } catch (e: Exception) {
+                Log.e("BluetoothAdapterStateTest", "Error awaiting", e)
+            } finally {
+                testFinishedLatch.countDown()
+            }
+        }
+
+        val completed = testFinishedLatch.await(5, java.util.concurrent.TimeUnit.SECONDS)
+
+        assertThat(completed).isTrue()
+        assertThat(jobCompleted).isTrue()
+        assertThat(waiterCompleted).isTrue()
+
+        handlerThread.quitSafely()
     }
 }
