@@ -32,6 +32,7 @@ import com.android.bluetooth.TestUtils
 import com.android.bluetooth.a2dp.A2dpService
 import com.android.bluetooth.getTestDevice
 import com.android.bluetooth.hfp.HeadsetService
+import com.android.bluetooth.mockProfiles
 import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
@@ -62,7 +63,6 @@ class SilenceDeviceManagerTest {
     @get:Rule val setFlagsRule = SetFlagsRule()
 
     @Mock private lateinit var adapterService: AdapterService
-    @Mock private lateinit var profileManager: ProfileManager
     @Mock private lateinit var a2dpService: A2dpService
     @Mock private lateinit var headsetService: HeadsetService
 
@@ -75,8 +75,7 @@ class SilenceDeviceManagerTest {
 
     @Before
     fun setUp() {
-        doReturn(profileManager).whenever(adapterService).profileManager
-        doReturn(Optional.of(a2dpService)).whenever(profileManager).getA2dp()
+        adapterService.mockProfiles(a2dpService)
         doReturn(Optional.of(headsetService)).whenever(adapterService).headsetService
         inOrder = inOrder(adapterService)
         handlerThread = HandlerThread("SilenceManagerTestHandlerThread")

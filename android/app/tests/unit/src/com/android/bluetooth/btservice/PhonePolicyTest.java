@@ -26,6 +26,7 @@ import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTING;
 
 import static com.android.bluetooth.TestUtils.getTestDevice;
 import static com.android.bluetooth.TestUtils.mockGetRemoteDevice;
+import static com.android.bluetooth.TestUtils.mockProfiles;
 import static com.android.bluetooth.TestUtils.mockSystemPropertyGet;
 import static com.android.bluetooth.btservice.PhonePolicy.BYPASS_LE_AUDIO_ALLOWLIST_PROPERTY;
 
@@ -96,7 +97,6 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
 
     @Rule public final TemporaryFolder mTempFolder = new TemporaryFolder();
 
-    @Mock private ProfileManager mProfileManager;
     @Mock private HeadsetService mHeadsetService;
     @Mock private A2dpService mA2dpService;
     @Mock private LeAudioService mLeAudioService;
@@ -131,8 +131,7 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
         doReturn(mAdapterService).when(mAdapterService).createDeviceProtectedStorageContext();
         doReturn(State.ON).when(mAdapterService).getState();
         doReturn(MAX_CONNECTED_AUDIO_DEVICES).when(mAdapterService).getMaxConnectedAudioDevices();
-        doReturn(mProfileManager).when(mAdapterService).getProfileManager();
-        doReturn(Optional.of(mA2dpService)).when(mProfileManager).getA2dp();
+        mockProfiles(mAdapterService, mA2dpService);
         doReturn(Optional.of(mCsipSetCoordinatorService))
                 .when(mAdapterService)
                 .getCsipSetCoordinatorService();

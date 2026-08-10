@@ -28,8 +28,11 @@ import android.content.pm.PackageManager
 import android.content.res.Resources
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bluetooth.btservice.AdapterService
+import com.android.bluetooth.btservice.ProfileManager
 import com.android.bluetooth.le_scan.ScannerId
+import com.android.bluetooth.profile.ProfileService
 import com.google.common.truth.Truth.assertThat
+import java.util.Optional
 import org.hamcrest.Matcher
 import org.hamcrest.core.AllOf.allOf
 import org.mockito.Mockito
@@ -40,6 +43,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.spy
 import org.mockito.kotlin.whenever
 
 private val context: Context
@@ -124,6 +128,15 @@ internal fun Context.mockPrivilegedPermission(granted: Boolean) {
     val res = if (granted) PackageManager.PERMISSION_GRANTED else PackageManager.PERMISSION_DENIED
     doReturn(res).whenever(this).checkPermission(eq(BLUETOOTH_PRIVILEGED), any(), any())
     doReturn(res).whenever(this).checkCallingOrSelfPermission(eq(BLUETOOTH_PRIVILEGED))
+}
+
+internal fun AdapterService.mockProfiles(vararg profiles: ProfileService) {
+    val profileManager = spy(ProfileManager())
+    doReturn(profileManager).whenever(this).profileManager
+    profiles.forEach { profile ->
+        val klass = profile.javaClass
+        doReturn(Optional.of(profile)).whenever(profileManager).findStarted(klass)
+    }
 }
 
 /**

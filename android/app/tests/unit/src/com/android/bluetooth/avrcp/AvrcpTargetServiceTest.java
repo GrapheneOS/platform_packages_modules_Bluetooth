@@ -19,6 +19,7 @@ package com.android.bluetooth.avrcp;
 import static android.Manifest.permission.MEDIA_CONTENT_CONTROL;
 
 import static com.android.bluetooth.TestUtils.mockGetSystemService;
+import static com.android.bluetooth.TestUtils.mockProfiles;
 import static com.android.bluetooth.TestUtils.mockSystemPropertyGet;
 import static com.android.bluetooth.avrcp.AvrcpVersion.AVRCP_VERSION_1_5_STRING;
 import static com.android.bluetooth.avrcp.AvrcpVersion.AVRCP_VERSION_PROPERTY;
@@ -54,7 +55,6 @@ import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.a2dp.A2dpService;
 import com.android.bluetooth.audio_util.Image;
 import com.android.bluetooth.audio_util.Metadata;
-import com.android.bluetooth.btservice.ProfileManager;
 import com.android.bluetooth.storage.BaseRealStorageManagerTest;
 import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.StaticMockitoRule;
@@ -72,7 +72,6 @@ import org.mockito.Mockito;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 
 /** Test cases for {@link AvrcpTargetService}. */
 @SmallTest
@@ -81,7 +80,6 @@ public class AvrcpTargetServiceTest extends BaseRealStorageManagerTest {
     @Rule
     public final StaticMockitoRule mMockitoRule = new StaticMockitoRule(SystemProperties.class);
 
-    @Mock private ProfileManager mProfileManager;
     @Mock private A2dpService mA2dpService;
     @Mock private AudioManager mAudioManager;
     @Mock private AvrcpNativeInterface mNativeInterface;
@@ -118,6 +116,7 @@ public class AvrcpTargetServiceTest extends BaseRealStorageManagerTest {
         mockSystemPropertyGet(AVRCP_VERSION_PROPERTY, AVRCP_VERSION_1_5_STRING);
         mockGetSystemService(mAdapterService, AudioManager.class, mAudioManager);
         mockGetSystemService(mAdapterService, MediaSessionManager.class, mMediaSessionManager);
+        mockProfiles(mAdapterService, mA2dpService);
 
         doReturn(mLooper.getNewExecutor()).when(mAdapterService).getMainExecutor();
 
@@ -129,8 +128,6 @@ public class AvrcpTargetServiceTest extends BaseRealStorageManagerTest {
                 .when(mAdapterService)
                 .getSharedPreferences(anyString(), anyInt());
 
-        doReturn(mProfileManager).when(mAdapterService).getProfileManager();
-        doReturn(Optional.of(mA2dpService)).when(mProfileManager).getA2dp();
         doReturn(BluetoothProfile.CONNECTION_POLICY_ALLOWED)
                 .when(mA2dpService)
                 .getConnectionPolicy(any());
