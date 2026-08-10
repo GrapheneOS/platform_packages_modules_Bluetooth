@@ -85,6 +85,12 @@ class ProfileManager {
 
     fun getA2dpSink() = findStarted(A2dpSinkService::class.java)
 
+    @get:JvmName("avrcpTarget_DO_NOT_USE_FROM_JAVA")
+    val avrcpTarget: AvrcpTargetService?
+        get() = findStarted<AvrcpTargetService>()
+
+    fun getAvrcpTarget() = findStarted(AvrcpTargetService::class.java)
+
     @get:JvmName("ccpClient_DO_NOT_USE_FROM_JAVA")
     val ccpClient: CcpClientService?
         get() = findStarted<CcpClientService>()

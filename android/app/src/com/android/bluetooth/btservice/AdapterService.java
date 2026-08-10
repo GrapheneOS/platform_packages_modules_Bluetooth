@@ -855,10 +855,6 @@ public class AdapterService extends Service {
         return mDisplayListener;
     }
 
-    public Optional<AvrcpTargetService> getAvrcpTargetService() {
-        return mProfileManager.findStarted(AvrcpTargetService.class);
-    }
-
     public Optional<AvrcpControllerService> getAvrcpControllerService() {
         return mProfileManager.findStarted(AvrcpControllerService.class);
     }

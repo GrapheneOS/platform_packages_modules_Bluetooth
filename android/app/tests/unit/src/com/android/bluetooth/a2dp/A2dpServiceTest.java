@@ -29,6 +29,7 @@ import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
 
 import static com.android.bluetooth.TestUtils.getTestDevice;
+import static com.android.bluetooth.TestUtils.mockProfiles;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -89,7 +90,6 @@ import platform.test.runner.parameterized.Parameters;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
 
 /** Test cases for {@link A2dpService}. */
 @MediumTest
@@ -138,7 +138,7 @@ public class A2dpServiceTest extends BaseRealStorageManagerTest {
         doReturn(InstrumentationRegistry.getInstrumentation().getContext().getResources())
                 .when(mAdapterService)
                 .getResources();
-        doReturn(Optional.of(mAvrcpTargetService)).when(mAdapterService).getAvrcpTargetService();
+        mockProfiles(mAdapterService, mAvrcpTargetService);
 
         if (Looper.myLooper() == null) {
             Looper.prepare();
