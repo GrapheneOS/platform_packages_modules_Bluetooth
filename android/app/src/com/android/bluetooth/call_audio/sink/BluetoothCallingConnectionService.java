@@ -42,13 +42,13 @@ import com.android.bluetooth.hfpclient.HeadsetClientService;
 
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -61,7 +61,7 @@ public class BluetoothCallingConnectionService extends ConnectionService {
     private TelecomManager mTelecomManager;
     private Handler mHandler = new Handler();
 
-    private final Map<BluetoothDevice, BluetoothCallingDevice> mDevices = new HashMap<>();
+    private final Map<BluetoothDevice, BluetoothCallingDevice> mDevices = new ConcurrentHashMap<>();
 
     // -------------------------------------------------------------------------------------------//
     // SINGLETON MANAGEMENT                                                                       //
@@ -664,12 +664,18 @@ public class BluetoothCallingConnectionService extends ConnectionService {
 
     synchronized BluetoothCallingDevice getCallingDevice(BluetoothDevice device) {
         Log.d(TAG, "getCallingDevice(device=" + device + ")");
+        if (device == null) {
+            return null;
+        }
         return mDevices.get(device);
     }
 
     synchronized BluetoothCallingDevice getCallingDevice(PhoneAccountHandle handle) {
         Log.d(TAG, "getCallingDevice(handle=" + handle + ")");
         BluetoothDevice device = getDevice(handle);
+        if (device == null) {
+            return null;
+        }
         return mDevices.get(device);
     }
 
