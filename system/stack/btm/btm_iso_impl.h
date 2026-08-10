@@ -2323,7 +2323,7 @@ struct iso_impl {
           }
           call_callback = true;
         } else {
-          log::assert_that(false, "No such big: {}", evt.big_handle);
+          log::warn("on_big_terminate_sync_cmpl: No such big: {}", evt.big_handle);
         }
       }
     }

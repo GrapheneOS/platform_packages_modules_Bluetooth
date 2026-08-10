@@ -5011,3 +5011,23 @@ TEST_F(IsoManagerTest, BigSyncTerminateWhileCreatePendingResolution) {
   ASSERT_EQ(est_evt.status, HCI_SUCCESS);
   ASSERT_EQ(est_evt.big_handle, big_handle);
 }
+
+TEST_F(IsoManagerTest, BigSyncTerminateCompleteUnknownGroupDoesNotCrash) {
+  constexpr uint8_t unknown_big_handle = 0x99;
+
+  // Simulate an unexpected on_big_terminate_sync_cmpl callback for a non-existent BIG handle
+  base::OnceCallback<void(uint8_t*, uint16_t)> captured_cb;
+  EXPECT_CALL(hcic_interface_, BigTerminateSync(unknown_big_handle, _))
+          .WillOnce([&captured_cb](uint8_t, base::OnceCallback<void(uint8_t*, uint16_t)> cb) {
+            captured_cb = std::move(cb);
+          });
+  IsoManager::GetInstance()->BigTerminateSync(unknown_big_handle);
+
+  std::vector<uint8_t> term_buf(2);
+  uint8_t* p = term_buf.data();
+  UINT8_TO_STREAM(p, HCI_SUCCESS);
+  UINT8_TO_STREAM(p, unknown_big_handle);
+
+  // Must not abort / crash
+  std::move(captured_cb).Run(term_buf.data(), term_buf.size());
+}
