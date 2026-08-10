@@ -2055,6 +2055,82 @@ class MediaAudioServerTest {
         assertThat(result.results).isEqualTo(contents2)
     }
 
+    /* Test: Browsing a non-active connected device should switch the active device to the browsed
+     * device.
+     */
+    @Test
+    fun browse_forNonActiveDevice_switchesActiveDevice() {
+        mediaAudioServer = makeServer(mediaEnabled = true, audioEnabled = true)
+
+        mediaAudioServer.registerMediaSource(mediaSourceClassic)
+        mediaAudioServer.registerAudioSource(audioSourceClassic)
+        mediaAudioServer.registerMediaSource(mediaSourceClassic2)
+        mediaAudioServer.registerAudioSource(audioSourceClassic2)
+
+        // device 1 is initial active device
+        assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
+
+        setRootNodeForSource(mediaSourceClassic, "mediaSourceClassic")
+        setRootNodeForSource(mediaSourceClassic2, "mediaSourceClassic2")
+        val root = MediaAudioServer.getRoot("package", null, null)
+        val rootResult = mediaAudioServer.browse(MediaSource.BrowseRequest(root.mediaId))
+
+        var device2Id = rootResult.results!!.get(1).mediaId
+        if (rootResult.results!!.get(0).mediaId.contains(device2.address)) {
+            device2Id = rootResult.results!!.get(0).mediaId
+        }
+
+        val contents2 = listOf(MediaSource.BrowseNode("2", createMetadata("2"), true, false))
+        setBrowseNodeForSource(mediaSourceClassic2, "mediaSourceClassic2", contents2)
+
+        clearInvocations(mediaSourceClassic, audioSourceClassic, audioSourceClassic2)
+
+        // Act: browse device 2
+        val result = mediaAudioServer.browse(MediaSource.BrowseRequest(device2Id))
+
+        // Assert: active device switched to device 2
+        assertThat(result.status).isEqualTo(MediaSource.BrowseStatus.SUCCESS)
+        assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device2)
+        verify(audioSourceClassic).release()
+        verify(audioSourceClassic2).prepare()
+    }
+
+    /* Test: Browsing on the currently active device should return contents without triggering a
+     * deactivation/reactivation cycle (i.e. no courtesy pause and no audio release).
+     */
+    @Test
+    fun browse_forActiveDeviceWhilePlaying_playbackNotInterruptedAndAudioNotReleased() {
+        mediaAudioServer = makeServer(mediaEnabled = true, audioEnabled = true)
+
+        mediaAudioServer.registerMediaSource(mediaSourceClassic)
+        mediaAudioServer.registerAudioSource(audioSourceClassic)
+
+        // Device is active; simulate playing state
+        val status = createPlaybackStatus(MediaSource.PlaybackState.PLAYING)
+        setPlaybackStatusForSource(mediaSourceClassic, status)
+
+        setRootNodeForSource(mediaSourceClassic, "mediaSourceClassic")
+        val root = MediaAudioServer.getRoot("package", null, null)
+        val rootResult = mediaAudioServer.browse(MediaSource.BrowseRequest(root.mediaId))
+        val deviceId = rootResult.results!!.first().mediaId
+
+        val contents = listOf(MediaSource.BrowseNode("1", createMetadata("1"), true, false))
+        setBrowseNodeForSource(mediaSourceClassic, "mediaSourceClassic", contents)
+
+        // Clear prior invocations from setup/registration
+        clearInvocations(mediaSourceClassic, audioSourceClassic)
+
+        // Act: browse the active device
+        val result = mediaAudioServer.browse(MediaSource.BrowseRequest(deviceId))
+
+        // Assert: browse succeeded and device wasn't paused or released
+        assertThat(result.status).isEqualTo(MediaSource.BrowseStatus.SUCCESS)
+        assertThat(result.results).isEqualTo(contents)
+        verify(mediaSourceClassic, never()).onPause()
+        verify(audioSourceClassic, never()).release()
+        assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
+    }
+
     /* Test: MediaAudioServer is capable of determining that no connected device recognizes a given
      * media ID and will return empty results with an ERROR_INVALID_MEDIA_ID result, even when
      * many devices are connected

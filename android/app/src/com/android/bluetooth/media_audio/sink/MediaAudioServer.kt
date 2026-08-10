@@ -184,9 +184,14 @@ class MediaAudioServer(private val context: Context) {
     // ---------------------------------------------------------------------------------------------
 
     private fun setActiveDevice(device: MediaAudioDevice?) {
-        Log.i(TAG, "setActiveDevice(device=$device)")
-
         val currentActiveDevice = activeDevice.get()
+
+        if (currentActiveDevice == device) {
+            Log.d(TAG, "setActiveDevice(device=$device): device is already active, skip")
+            return
+        }
+
+        Log.i(TAG, "setActiveDevice(device=$device): from=$currentActiveDevice")
 
         if (currentActiveDevice != null) {
             currentActiveDevice.setActiveSource(false)
@@ -869,11 +874,13 @@ class MediaAudioServer(private val context: Context) {
             ) {
                 Log.i(TAG, "browse(request=$request): Found node, device=$device")
                 postDeviceOperation {
-                    Log.i(TAG, "setActiveDeviceToBrowsedDevice(device=$device)")
-                    if (device in mediaAudioDevices.values.toList()) {
+                    if (device !in mediaAudioDevices.values.toList()) {
+                        Log.w(TAG, "setActiveDeviceToBrowsedDevice(device=$device): device gone")
+                    } else if (getActiveDevice() != device) {
+                        Log.i(TAG, "setActiveDeviceToBrowsedDevice(device=$device)")
                         setActiveDevice(device)
                     } else {
-                        Log.w(TAG, "setActiveDeviceToBrowsedDevice(device=$device): device gone")
+                        Log.i(TAG, "setActiveDeviceToBrowsedDevice(device=$device): already active")
                     }
                 }
                 return result
