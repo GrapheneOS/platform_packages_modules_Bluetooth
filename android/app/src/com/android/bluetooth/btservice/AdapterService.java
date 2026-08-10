@@ -855,10 +855,6 @@ public class AdapterService extends Service {
         return mDisplayListener;
     }
 
-    public Optional<A2dpSinkService> getA2dpSinkService() {
-        return mProfileManager.findStarted(A2dpSinkService.class);
-    }
-
     public Optional<AvrcpTargetService> getAvrcpTargetService() {
         return mProfileManager.findStarted(AvrcpTargetService.class);
     }

@@ -20,6 +20,7 @@ import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
 
 import static com.android.bluetooth.TestUtils.getTestDevice;
 import static com.android.bluetooth.TestUtils.mockGetSystemService;
+import static com.android.bluetooth.TestUtils.mockProfiles;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -47,6 +48,7 @@ import com.android.bluetooth.TestUtils;
 import com.android.bluetooth.a2dpsink.A2dpSinkService;
 import com.android.bluetooth.avrcpcontroller.AvrcpControllerNativeInterface.RemoteFeatures;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.btservice.ProfileManager;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.media_audio.sink.BluetoothMediaBrowserService.BrowseResult;
 import com.android.bluetooth.media_audio.sink.MediaAudioServer;
@@ -98,9 +100,9 @@ public class AvrcpControllerServiceTest {
         doReturn(mContext.getResources()).when(mAdapterService).getResources();
         doReturn(Optional.of(mMediaAudioServer)).when(mAdapterService).getMediaAudioServer();
         mockGetSystemService(mAdapterService, AudioManager.class);
+        mockProfiles(mAdapterService, mA2dpSinkService);
 
         mService = new AvrcpControllerService(mAdapterService, mNativeInterface);
-        doReturn(Optional.of(mA2dpSinkService)).when(mAdapterService).getA2dpSinkService();
 
         mService.mDeviceStateMap.put(mDevice1, mStateMachine);
         final Intent bluetoothBrowserMediaServiceStartIntent =
@@ -138,7 +140,9 @@ public class AvrcpControllerServiceTest {
     @Test
     @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void setActiveDevice_whenA2dpSinkServiceIsNotInitialized_returnsFalse() {
-        doReturn(Optional.empty()).when(mAdapterService).getA2dpSinkService();
+        ProfileManager profileManager = mock(ProfileManager.class);
+        doReturn(profileManager).when(mAdapterService).getProfileManager();
+        doReturn(Optional.empty()).when(profileManager).getA2dpSink();
         assertThat(mService.setActiveDevice(mDevice1)).isFalse();
         assertThat(mService.getActiveDevice()).isNull();
     }

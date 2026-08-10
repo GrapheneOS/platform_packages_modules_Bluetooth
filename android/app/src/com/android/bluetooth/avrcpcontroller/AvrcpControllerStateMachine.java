@@ -1365,7 +1365,8 @@ class AvrcpControllerStateMachine extends StateMachine {
     // or make decisions based on focus anymore. MediaAudioServer does this.
     private int getFocusState() {
         return mAdapterService
-                .getA2dpSinkService()
+                .getProfileManager()
+                .getA2dpSink()
                 .map(A2dpSinkService::getFocusState)
                 .orElse(AudioManager.ERROR);
     }
@@ -1438,7 +1439,8 @@ class AvrcpControllerStateMachine extends StateMachine {
                 public void onPrepare() {
                     debug("onPrepare");
                     mAdapterService
-                            .getA2dpSinkService()
+                            .getProfileManager()
+                            .getA2dpSink()
                             .ifPresent(a2dpSink -> a2dpSink.requestAudioFocus(mDevice, true));
                 }
 

@@ -730,13 +730,12 @@ public class BondStateMachineTest {
     @Test
     public void clearProfilePriority() {
         doReturn(Optional.of(mHidHostService)).when(mAdapterService).getHidHostService();
-        mockProfiles(mAdapterService, mA2dpService);
+        mockProfiles(mAdapterService, mA2dpService, mA2dpSinkService);
         // Random profile intentionally left out to test empty case
         doReturn(Optional.empty()).when(mAdapterService).getHeadsetService();
         doReturn(Optional.of(mHeadsetClientService))
                 .when(mAdapterService)
                 .getHeadsetClientService();
-        doReturn(Optional.of(mA2dpSinkService)).when(mAdapterService).getA2dpSinkService();
         // Random profile intentionally left out to test empty case
         doReturn(Optional.empty()).when(mAdapterService).getPbapClientService();
         doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
@@ -1052,12 +1051,11 @@ public class BondStateMachineTest {
 
         // Mock profile services to be present
         doReturn(Optional.of(mHidHostService)).when(mAdapterService).getHidHostService();
-        mockProfiles(mAdapterService, mA2dpService);
+        mockProfiles(mAdapterService, mA2dpService, mA2dpSinkService);
         doReturn(Optional.of(mHeadsetService)).when(mAdapterService).getHeadsetService();
         doReturn(Optional.of(mHeadsetClientService))
                 .when(mAdapterService)
                 .getHeadsetClientService();
-        doReturn(Optional.of(mA2dpSinkService)).when(mAdapterService).getA2dpSinkService();
         doReturn(Optional.of(mPbapClientService)).when(mAdapterService).getPbapClientService();
         doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
         doReturn(Optional.of(mCsipSetCoordinatorService))
