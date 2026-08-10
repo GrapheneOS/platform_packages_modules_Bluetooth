@@ -744,6 +744,25 @@ std::optional<bluetooth::Uuid> GATTS_LookupServiceUuidByStartHandle(uint16_t sta
 /*                  GATT CLIENT APIs                                          */
 /*                                                                            */
 /******************************************************************************/
+static void GATTC_UpdateUserAttMtuIfNeeded(tGATT_TCB* p_tcb, uint16_t user_mtu) {
+  log::info("{}, current mtu: {}, max_user_mtu:{}, user_mtu: {}", p_tcb->peer_bda,
+            p_tcb->payload_size, p_tcb->max_user_mtu, user_mtu);
+
+  if (p_tcb->payload_size < user_mtu) {
+    log::info("User requested more than what GATT can handle. Trim it.");
+    user_mtu = p_tcb->payload_size;
+  }
+
+  if (p_tcb->max_user_mtu >= user_mtu) {
+    return;
+  }
+
+  p_tcb->max_user_mtu = user_mtu;
+  if (get_btm_client_interface().ble.BTM_SetBleDataLength(
+              p_tcb->peer_bda, user_mtu, /*is_privileged_client*/ false) != tBTM_STATUS::BTM_SUCCESS) {
+    log::warn("Unable to set ble data length peer:{} mtu:{}", p_tcb->peer_bda, user_mtu);
+  }
+}
 
 void GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
   AppId app_id = gatt_get_app_id(conn_id);
@@ -788,7 +807,7 @@ void GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
   uint16_t current_mtu = gatt_get_mtu(p_tcb->peer_bda, p_tcb->transport);
   if (current_mtu != GATT_DEF_BLE_MTU_SIZE && current_mtu != 0) {
     log::debug("MTU already done for {}", p_tcb->peer_bda);
-    GATTC_UpdateUserAttMtuIfNeeded(p_tcb->peer_bda, p_tcb->transport, mtu);
+    GATTC_UpdateUserAttMtuIfNeeded(p_tcb, mtu);
     if (p_reg->app_cb.p_mtu_changed_cb) {
       (*p_reg->app_cb.p_mtu_changed_cb)(conn_id, current_mtu, GATT_SUCCESS);
     }
@@ -818,34 +837,6 @@ void GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
     if (p_reg->app_cb.p_mtu_changed_cb) {
       (*p_reg->app_cb.p_mtu_changed_cb)(conn_id, current_mtu, result);
     }
-  }
-}
-
-void GATTC_UpdateUserAttMtuIfNeeded(const RawAddress& remote_bda, tBT_TRANSPORT transport,
-                                    uint16_t user_mtu) {
-  log::info("{}, mtu={}", remote_bda, user_mtu);
-  tGATT_TCB* p_tcb = gatt_find_tcb_by_addr(remote_bda, transport);
-  if (!p_tcb) {
-    log::warn("Transport control block not found");
-    return;
-  }
-
-  log::info("{}, current mtu: {}, max_user_mtu:{}, user_mtu: {}", remote_bda, p_tcb->payload_size,
-            p_tcb->max_user_mtu, user_mtu);
-
-  if (p_tcb->payload_size < user_mtu) {
-    log::info("User requested more than what GATT can handle. Trim it.");
-    user_mtu = p_tcb->payload_size;
-  }
-
-  if (p_tcb->max_user_mtu >= user_mtu) {
-    return;
-  }
-
-  p_tcb->max_user_mtu = user_mtu;
-  if (get_btm_client_interface().ble.BTM_SetBleDataLength(
-              remote_bda, user_mtu, /*is_privileged_client*/ false) != tBTM_STATUS::BTM_SUCCESS) {
-    log::warn("Unable to set ble data length peer:{} mtu:{}", remote_bda, user_mtu);
   }
 }
 

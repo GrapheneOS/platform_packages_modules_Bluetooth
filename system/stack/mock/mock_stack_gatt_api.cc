@@ -39,7 +39,6 @@ namespace stack_gatt_api {
 // Function state capture and return values, if needed
 struct GATTC_GetAndRemoveListOfConnIdsWaitingForMtuRequest
         GATTC_GetAndRemoveListOfConnIdsWaitingForMtuRequest;
-struct GATTC_UpdateUserAttMtuIfNeeded GATTC_UpdateUserAttMtuIfNeeded;
 struct GATTC_ConfigureMTU GATTC_ConfigureMTU;
 struct GATTC_Discover GATTC_Discover;
 struct GATTC_ExecuteWrite GATTC_ExecuteWrite;
@@ -104,11 +103,6 @@ std::list<uint16_t> GATTC_GetAndRemoveListOfConnIdsWaitingForMtuRequest(
   inc_func_call_count(__func__);
   return test::mock::stack_gatt_api::GATTC_GetAndRemoveListOfConnIdsWaitingForMtuRequest(
           remote_bda);
-}
-void GATTC_UpdateUserAttMtuIfNeeded(const RawAddress& remote_bda, tBT_TRANSPORT transport,
-                                    uint16_t user_mtu) {
-  inc_func_call_count(__func__);
-  test::mock::stack_gatt_api::GATTC_UpdateUserAttMtuIfNeeded(remote_bda, transport, user_mtu);
 }
 void GATTC_ConfigureMTU(uint16_t conn_id, uint16_t mtu) {
   inc_func_call_count(__func__);
