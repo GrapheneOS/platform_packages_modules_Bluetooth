@@ -1026,6 +1026,8 @@ class BroadcastSinkService(
                 return BluetoothStatusCodes.ERROR_ANOTHER_ACTIVE_REQUEST
             }
 
+            sinkScanCallback.removeFoundSource(broadcastId)
+
             // Cancel any prior pending BIG sync request
             if (pendingBigSyncRequest?.broadcastId == broadcastId) {
                 pendingBigSyncRequest = null
@@ -1263,6 +1265,7 @@ class BroadcastSinkService(
                 } else {
                     Log.i(TAG, "Max PA sync retries reached for broadcastId $broadcastId")
                     paSyncFailureCounters.remove(broadcastId)
+                    sinkScanCallback.removeFoundSource(broadcastId)
                     handlePendingPaSyncRequest()
 
                     // Fail pending stream sync request if any
@@ -1277,6 +1280,7 @@ class BroadcastSinkService(
                 Log.d(TAG, "PA sync lost/terminated for broadcastId $broadcastId")
                 activePaSyncSources.remove(broadcastId)
                 sourceMetadata.remove(broadcastId)
+                sinkScanCallback.removeFoundSource(broadcastId)
                 callbacks.notifySourceLost(broadcastId)
                 handlePendingPaSyncRequest()
 
@@ -1471,6 +1475,17 @@ class BroadcastSinkService(
         fun getCachedScanResult(broadcastId: Int): ScanResult? {
             synchronized(scanLock) {
                 return foundSources[broadcastId]
+            }
+        }
+
+        fun removeFoundSource(broadcastId: Int) {
+            synchronized(scanLock) {
+                val token = sourceTokens.get(broadcastId)
+                if (token != null) {
+                    timeoutHandler.removeMessages(MSG_SOURCE_LOST_TIMEOUT, token)
+                    sourceTokens.remove(broadcastId)
+                }
+                foundSources.remove(broadcastId)
             }
         }
 
