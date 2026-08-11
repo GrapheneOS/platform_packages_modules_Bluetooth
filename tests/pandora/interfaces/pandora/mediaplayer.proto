@@ -5,6 +5,7 @@ option java_outer_classname = "MediaPlayerProto";
 package pandora;
 
 import "google/protobuf/empty.proto";
+import "pandora/le_audio.proto";
 
 service MediaPlayer {
   rpc Play(google.protobuf.Empty) returns (google.protobuf.Empty);
@@ -20,8 +21,15 @@ service MediaPlayer {
   rpc ResetQueue(google.protobuf.Empty) returns (google.protobuf.Empty);
   rpc GetShuffleMode(google.protobuf.Empty) returns (GetShuffleModeResponse);
   rpc SetShuffleMode(SetShuffleModeRequest) returns (google.protobuf.Empty);
-  rpc StartTestPlayback(google.protobuf.Empty) returns (google.protobuf.Empty);
+  rpc GetRepeatMode(google.protobuf.Empty) returns (GetRepeatModeResponse);
+  rpc SetRepeatMode(SetRepeatModeRequest) returns (google.protobuf.Empty);
+  rpc StartTestPlayback(StartTestPlaybackRequest) returns (google.protobuf.Empty);
   rpc StopTestPlayback(google.protobuf.Empty) returns (google.protobuf.Empty);
+}
+
+message StartTestPlaybackRequest {
+  AudioUsage audio_usage = 1;
+  string metadata_tag = 2;
 }
 
 enum ShuffleMode {
@@ -30,10 +38,25 @@ enum ShuffleMode {
   GROUP = 2;
 }
 
+enum RepeatMode {
+  REPEAT_NONE = 0;
+  REPEAT_ONE = 1;
+  REPEAT_ALL = 2;
+  REPEAT_GROUP = 3;
+}
+
 message SetShuffleModeRequest {
   ShuffleMode mode = 1;
 }
 
 message GetShuffleModeResponse {
   ShuffleMode mode = 1;
+}
+
+message SetRepeatModeRequest {
+  RepeatMode mode = 1;
+}
+
+message GetRepeatModeResponse {
+  RepeatMode mode = 1;
 }

@@ -215,16 +215,13 @@ constructor(
                 SAP -> remoteDeviceUuids.arrayContains(BluetoothUuid.SAP)
                 VOLUME_CONTROL -> remoteDeviceUuids.arrayContains(BluetoothUuid.VOLUME_CONTROL)
                 HID_DEVICE ->
-                    adapterService
-                        .getStartedConnectableProfile(id)
-                        .filter { p -> p.getConnectionState(device) == STATE_DISCONNECTED }
-                        .isPresent
-                MAP,
+                    adapterService.profileManager.hidDevice?.getConnectionState(device) ==
+                        STATE_DISCONNECTED
+                MAP ->
+                    adapterService.profileManager.map?.getConnectionState(device) == STATE_CONNECTED
                 PBAP ->
-                    adapterService
-                        .getStartedConnectableProfile(id)
-                        .filter { p -> p.getConnectionState(device) == STATE_CONNECTED }
-                        .isPresent
+                    adapterService.profileManager.pbap?.getConnectionState(device) ==
+                        STATE_CONNECTED
                 else -> {
                     Log.wtf(TAG, "isSupported(): Called by $profile but not implemented")
                     false

@@ -33,6 +33,7 @@ import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
 import static com.android.bluetooth.TestUtils.getRealDevice;
 import static com.android.bluetooth.TestUtils.getTestDevice;
 import static com.android.bluetooth.TestUtils.mockGetSystemService;
+import static com.android.bluetooth.TestUtils.mockProfiles;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -462,7 +463,7 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
 
         doReturn(Optional.of(mCsipService)).when(mAdapterService).getCsipSetCoordinatorService();
         doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
-        doReturn(Optional.of(mMcpService)).when(mAdapterService).getMcpService();
+        mockProfiles(mAdapterService, mMcpService);
 
         mBassScanCallbackCaptor = ArgumentCaptor.forClass(IScannerCallback.class);
         doAnswer(invocation -> null)
@@ -620,12 +621,7 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
         mInOrderScanController
                 .verify(mScanController)
                 .registerAndStartScanInternal(
-                        anyInt(),
-                        anyInt(),
-                        anyString(),
-                        any(),
-                        settingsCaptor.capture(),
-                        any());
+                        anyInt(), anyInt(), anyString(), any(), settingsCaptor.capture(), any());
         ScanSettings settings = settingsCaptor.getValue();
         assertThat(settings.getScanType()).isEqualTo(ScanSettings.SCAN_TYPE_PASSIVE);
         assertThat(mBassClientService.isSearchInProgress()).isTrue();
@@ -10504,8 +10500,8 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     }
 
     /**
-     * Validates that under Phase 2, when signal recovers exceeding the hysteresis gap, no
-     * resume stream command (UPDATE_BCAST_SOURCE) is sent since the stream was never silenced.
+     * Validates that under Phase 2, when signal recovers exceeding the hysteresis gap, no resume
+     * stream command (UPDATE_BCAST_SOURCE) is sent since the stream was never silenced.
      */
     @Test
     @EnableFlags({

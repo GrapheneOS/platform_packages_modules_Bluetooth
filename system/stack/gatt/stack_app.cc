@@ -175,6 +175,8 @@ void appDeregister(AppId app_id) {
       continue;
     }
 
+    p_tcb->reported_mtu.erase(app_id);
+
     if (gatt_get_ch_state(p_tcb) != GATT_CH_CLOSE) {
       gatt_update_app_use_link_flag(app_id, p_tcb, false, true);
     }

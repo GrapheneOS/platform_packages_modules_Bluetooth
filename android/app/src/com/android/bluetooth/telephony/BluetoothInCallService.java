@@ -1716,7 +1716,7 @@ public class BluetoothInCallService extends InCallService {
         // BluetoothInCallService
         private static Optional<TbsService> getTbsService() {
             return Optional.ofNullable(AdapterService.deprecatedGetAdapterService())
-                    .flatMap(AdapterService::getTbsService);
+                    .flatMap(adapterService -> adapterService.getProfileManager().getTbs());
         }
 
         @Override

@@ -35,14 +35,16 @@ import android.bluetooth.BluetoothUuid
 import android.bluetooth.IBluetoothTakCallback
 import android.bluetooth.TakStatus
 import android.companion.CompanionDeviceManager
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.ParcelUuid
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.BluetoothDeviceEventLogger
 import com.android.bluetooth.TestLooper
 import com.android.bluetooth.TestUtils
 import com.android.bluetooth.Util
+import com.android.bluetooth.intentThat
 import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
@@ -57,7 +59,6 @@ import org.mockito.Mock
 import org.mockito.Mockito.doReturn
 import org.mockito.Mockito.verify
 import org.mockito.kotlin.any
-import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.whenever
 
@@ -102,18 +103,16 @@ class DevicePropertiesTest {
         deviceProperties.setName(testName)
 
         assertThat(deviceProperties.getName()).isEqualTo(testName)
-        val intentCaptor = argumentCaptor<Intent>()
-        verify(adapterService).sendBroadcast(intentCaptor.capture(), eq(BLUETOOTH_CONNECT), any())
-        assertThat(intentCaptor.firstValue.action).isEqualTo(BluetoothDevice.ACTION_NAME_CHANGED)
-        assertThat(
-                intentCaptor.firstValue.getParcelableExtra(
-                    BluetoothDevice.EXTRA_DEVICE,
-                    BluetoothDevice::class.java,
-                )
+        verify(adapterService)
+            .sendBroadcast(
+                intentThat(
+                    hasAction(BluetoothDevice.ACTION_NAME_CHANGED),
+                    hasExtra(BluetoothDevice.EXTRA_DEVICE, device),
+                    hasExtra(BluetoothDevice.EXTRA_NAME, testName),
+                ),
+                eq(BLUETOOTH_CONNECT),
+                any(),
             )
-            .isEqualTo(device)
-        assertThat(intentCaptor.firstValue.getStringExtra(BluetoothDevice.EXTRA_NAME))
-            .isEqualTo(testName)
     }
 
     @Test
@@ -269,18 +268,16 @@ class DevicePropertiesTest {
         deviceProperties.setAlias(alias)
 
         assertThat(deviceProperties.getAlias()).isEqualTo(alias)
-        val intentCaptor = argumentCaptor<Intent>()
-        verify(adapterService).sendBroadcast(intentCaptor.capture(), eq(BLUETOOTH_CONNECT), any())
-        assertThat(intentCaptor.firstValue.action).isEqualTo(BluetoothDevice.ACTION_ALIAS_CHANGED)
-        assertThat(
-                intentCaptor.firstValue.getParcelableExtra(
-                    BluetoothDevice.EXTRA_DEVICE,
-                    BluetoothDevice::class.java,
-                )
+        verify(adapterService)
+            .sendBroadcast(
+                intentThat(
+                    hasAction(BluetoothDevice.ACTION_ALIAS_CHANGED),
+                    hasExtra(BluetoothDevice.EXTRA_DEVICE, device),
+                    hasExtra(BluetoothDevice.EXTRA_NAME, alias),
+                ),
+                eq(BLUETOOTH_CONNECT),
+                any(),
             )
-            .isEqualTo(device)
-        assertThat(intentCaptor.firstValue.getStringExtra(BluetoothDevice.EXTRA_NAME))
-            .isEqualTo(alias)
     }
 
     @Test

@@ -23,6 +23,7 @@ import android.bluetooth.BluetoothProfile;
 import android.bluetooth.BluetoothSinkAudioPolicy;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.media.AudioDeviceInfo;
 import android.media.AudioDeviceVolumeManager;
 import android.media.AudioManager;
@@ -73,7 +74,11 @@ class HeadsetSystemInterface {
         mVoiceRecognitionWakeLock =
                 powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, TAG + ":VoiceRecognition");
         mVoiceRecognitionWakeLock.setReferenceCounted(false);
-        mHeadsetPhoneState = new HeadsetPhoneState(mAdapterService, mHeadsetService, looper);
+        PackageManager pm = mAdapterService.getPackageManager();
+        mHeadsetPhoneState =
+                pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
+                        ? new CellularPhoneState(mAdapterService, mHeadsetService, looper)
+                        : new NetworkPhoneState(mAdapterService, mHeadsetService, looper);
         mTelephonyManager = mAdapterService.getSystemService(TelephonyManager.class);
         mTelecomManager = mAdapterService.getSystemService(TelecomManager.class);
     }

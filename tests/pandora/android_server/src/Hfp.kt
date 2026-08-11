@@ -16,95 +16,73 @@
 
 package com.android.pandora
 
-import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothHeadset
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED
 import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.net.Uri
-import android.os.Bundle
-import android.os.IBinder
-import android.os.OutcomeReceiver
-import android.provider.CallLog
-import android.telecom.Call
-import android.telecom.CallEndpoint
-import android.telecom.CallEndpointException
-import android.telecom.InCallService
-import android.telecom.TelecomManager
-import android.telecom.VideoProfile
 import android.util.Log
 import androidx.annotation.RequiresApi
 import com.google.protobuf.Empty
 import io.grpc.stub.StreamObserver
 import java.io.Closeable
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.withTimeoutOrNull
 import pandora.HFPGrpc.HFPImplBase
 import pandora.HfpProto.*
 
 private const val TAG = "PandoraHfp"
-private const val ENDPOINT_TIMEOUT_MS = 5000L
 
 @RequiresApi(34)
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class Hfp(val context: Context) : HFPImplBase(), Closeable {
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
-    private val flow: Flow<Intent>
 
     private val bluetoothManager = context.getSystemService(BluetoothManager::class.java)!!
-    private val telecomManager = context.getSystemService(TelecomManager::class.java)!!
     private val bluetoothAdapter = bluetoothManager.adapter
 
     private val bluetoothHfp = getProfileProxy<BluetoothHeadset>(context, BluetoothProfile.HEADSET)
+    private val scoAudioStateFlow: MutableStateFlow<ScoAudioState> =
+        MutableStateFlow(ScoAudioState.SCO_AUDIO_STATE_DISCONNECTED)
+    private val audioReceiver: BroadcastReceiver
 
     init {
         val intentFilter = IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
-        flow = intentFlow(context, intentFilter, scope).shareIn(scope, SharingStarted.Eagerly)
-
-        // kill any existing call
-        telecomManager.endCall()
 
         shell("su root setprop persist.bluetooth.disableinbandringing false")
+
+        val audioFilter = IntentFilter(BluetoothHeadset.ACTION_AUDIO_STATE_CHANGED)
+        audioReceiver =
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    if (intent.action == BluetoothHeadset.ACTION_AUDIO_STATE_CHANGED) {
+                        val state =
+                            intent.getIntExtra(
+                                BluetoothHeadset.EXTRA_STATE,
+                                BluetoothHeadset.STATE_AUDIO_DISCONNECTED,
+                            )
+                        val scoState = state.toScoAudioState()
+                        Log.i(TAG, "SCO audio state broadcast: $state ($scoState)")
+                        scoAudioStateFlow.value = scoState
+                    }
+                }
+            }
+        context.registerReceiver(audioReceiver, audioFilter, Context.RECEIVER_EXPORTED)
     }
 
     override fun close() {
-        // kill any existing call
-        telecomManager.endCall()
-
         bluetoothAdapter.closeProfileProxy(BluetoothProfile.HEADSET, bluetoothHfp)
+        context.unregisterReceiver(audioReceiver)
         scope.cancel()
-    }
-
-    class PandoraInCallService : InCallService() {
-        override fun onBind(intent: Intent?): IBinder? {
-            availableEndpointsFlow.value = emptyList()
-            inCallService = this
-            return super.onBind(intent)
-        }
-
-        override fun onUnbind(intent: Intent?): Boolean {
-            availableEndpointsFlow.value = emptyList()
-            inCallService = null
-            return super.onUnbind(intent)
-        }
-
-        override fun onAvailableCallEndpointsChanged(availableEndpoints: List<CallEndpoint>) {
-            super.onAvailableCallEndpointsChanged(availableEndpoints)
-            availableEndpointsFlow.value = availableEndpoints
-        }
     }
 
     override fun enableSlc(request: EnableSlcRequest, responseObserver: StreamObserver<Empty>) {
@@ -138,74 +116,6 @@ class Hfp(val context: Context) : HFPImplBase(), Closeable {
         }
     }
 
-    override fun declineCall(
-        request: DeclineCallRequest,
-        responseObserver: StreamObserver<DeclineCallResponse>,
-    ) {
-        grpcUnary(scope, responseObserver) {
-            telecomManager.endCall()
-            DeclineCallResponse.getDefaultInstance()
-        }
-    }
-
-    override fun setAudioPath(
-        request: SetAudioPathRequest,
-        responseObserver: StreamObserver<SetAudioPathResponse>,
-    ) {
-        grpcUnary(scope, responseObserver) {
-            when (request.audioPath!!) {
-                AudioPath.AUDIO_PATH_UNKNOWN,
-                AudioPath.UNRECOGNIZED -> {}
-                AudioPath.AUDIO_PATH_HANDSFREE -> {
-                    check(bluetoothHfp.getActiveDevice() != null)
-                    changeCallEndpoint(CallEndpoint.TYPE_BLUETOOTH, "BT")
-                }
-                AudioPath.AUDIO_PATH_SPEAKERS -> {
-                    changeCallEndpoint(CallEndpoint.TYPE_SPEAKER, "Speaker")
-                }
-            }
-            SetAudioPathResponse.getDefaultInstance()
-        }
-    }
-
-    override fun answerCall(
-        request: AnswerCallRequest,
-        responseObserver: StreamObserver<AnswerCallResponse>,
-    ) {
-        grpcUnary(scope, responseObserver) {
-            telecomManager.acceptRingingCall()
-            AnswerCallResponse.getDefaultInstance()
-        }
-    }
-
-    override fun swapActiveCall(
-        request: SwapActiveCallRequest,
-        responseObserver: StreamObserver<SwapActiveCallResponse>,
-    ) {
-        grpcUnary(scope, responseObserver) {
-            val service =
-                inCallService
-                    ?: throw io.grpc.Status.FAILED_PRECONDITION.withDescription(
-                            "InCallService not bound"
-                        )
-                        .asRuntimeException()
-            val callsToActivate = mutableListOf<Call>()
-            for (call in service.calls) {
-                if (call.details.state == Call.STATE_ACTIVE) {
-                    call.hold()
-                } else {
-                    callsToActivate.add(call)
-                }
-            }
-            for (call in callsToActivate) {
-                call.answer(VideoProfile.STATE_AUDIO_ONLY)
-            }
-            service.calls[0].hold()
-            service.calls[1].unhold()
-            SwapActiveCallResponse.getDefaultInstance()
-        }
-    }
-
     override fun setInBandRingtone(
         request: SetInBandRingtoneRequest,
         responseObserver: StreamObserver<SetInBandRingtoneResponse>,
@@ -216,16 +126,6 @@ class Hfp(val context: Context) : HFPImplBase(), Closeable {
                     (!request.enabled).toString()
             )
             SetInBandRingtoneResponse.getDefaultInstance()
-        }
-    }
-
-    override fun makeCall(
-        request: MakeCallRequest,
-        responseObserver: StreamObserver<MakeCallResponse>,
-    ) {
-        grpcUnary(scope, responseObserver) {
-            telecomManager.placeCall(Uri.fromParts("tel", request.number, null), Bundle())
-            MakeCallResponse.getDefaultInstance()
         }
     }
 
@@ -247,59 +147,53 @@ class Hfp(val context: Context) : HFPImplBase(), Closeable {
         }
     }
 
-    override fun clearCallHistory(
-        request: ClearCallHistoryRequest,
-        responseObserver: StreamObserver<ClearCallHistoryResponse>,
+    override fun waitScoAudioState(
+        request: WaitScoAudioStateRequest,
+        responseObserver: StreamObserver<WaitScoAudioStateResponse>,
     ) {
         grpcUnary(scope, responseObserver) {
-            context.contentResolver.delete(CallLog.Calls.CONTENT_URI, null, null)
-            ClearCallHistoryResponse.getDefaultInstance()
+            val activeDevice = bluetoothHfp.getActiveDevice()
+            val currentAudioState =
+                if (activeDevice != null) {
+                    bluetoothHfp.getAudioState(activeDevice).toScoAudioState()
+                } else {
+                    scoAudioStateFlow.value
+                }
+
+            Log.i(
+                TAG,
+                "waitScoAudioState: target=${request.state}, current=$currentAudioState, flow=${scoAudioStateFlow.value}",
+            )
+
+            if (currentAudioState == request.state) {
+                return@grpcUnary WaitScoAudioStateResponse.newBuilder()
+                    .setState(currentAudioState)
+                    .build()
+            }
+
+            val finalState =
+                withTimeoutOrNull(SCO_TIMEOUT_MS) {
+                    scoAudioStateFlow.first { it == request.state }
+                }
+                    ?: throw io.grpc.Status.DEADLINE_EXCEEDED.withDescription(
+                            "Timeout waiting for SCO audio state: ${request.state} (current=$currentAudioState)"
+                        )
+                        .asRuntimeException()
+
+            WaitScoAudioStateResponse.newBuilder().setState(finalState).build()
         }
     }
 
-    private suspend fun changeCallEndpoint(endpointType: Int, endpointTypeName: String) {
-        val service =
-            inCallService
-                ?: throw io.grpc.Status.FAILED_PRECONDITION.withDescription(
-                        "InCallService not bound"
-                    )
-                    .asRuntimeException()
+    private companion object {
+        const val SCO_TIMEOUT_MS = 10000L
 
-        val endpoints =
-            withTimeoutOrNull(ENDPOINT_TIMEOUT_MS) {
-                availableEndpointsFlow.first { it.any { ep -> ep.endpointType == endpointType } }
-            } ?: error("$endpointTypeName CallEndpoint is not available")
-
-        val endpoint = endpoints.first { it.endpointType == endpointType }
-
-        Log.d(
-            TAG,
-            "Requesting CallEndpoint change to $endpointTypeName endpoint: ${endpoint.endpointName}",
-        )
-        val deferred = CompletableDeferred<Unit>()
-        service.requestCallEndpointChange(
-            endpoint,
-            context.mainExecutor,
-            object : OutcomeReceiver<Void, CallEndpointException> {
-                override fun onResult(result: Void?) {
-                    Log.i(TAG, "Call endpoint change successful for ${endpoint.endpointName}")
-                    deferred.complete(Unit)
-                }
-
-                override fun onError(error: CallEndpointException) {
-                    Log.e(
-                        TAG,
-                        "Call endpoint change failed for ${endpoint.endpointName} with error: $error",
-                    )
-                    deferred.completeExceptionally(error)
-                }
-            },
-        )
-        deferred.await()
-    }
-
-    companion object {
-        @SuppressLint("StaticFieldLeak") private var inCallService: InCallService? = null
-        private val availableEndpointsFlow = MutableStateFlow<List<CallEndpoint>>(emptyList())
+        fun Int.toScoAudioState(): ScoAudioState =
+            when (this) {
+                BluetoothHeadset.STATE_AUDIO_DISCONNECTED ->
+                    ScoAudioState.SCO_AUDIO_STATE_DISCONNECTED
+                BluetoothHeadset.STATE_AUDIO_CONNECTING -> ScoAudioState.SCO_AUDIO_STATE_CONNECTING
+                BluetoothHeadset.STATE_AUDIO_CONNECTED -> ScoAudioState.SCO_AUDIO_STATE_CONNECTED
+                else -> ScoAudioState.SCO_AUDIO_STATE_UNKNOWN
+            }
     }
 }

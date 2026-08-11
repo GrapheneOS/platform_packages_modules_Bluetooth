@@ -26,6 +26,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 
 import android.annotation.IntRange;
 import android.bluetooth.BluetoothAdapter;
@@ -49,11 +50,14 @@ import androidx.annotation.NonNull;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.btservice.ProfileManager;
 import com.android.bluetooth.media_audio.sink.BluetoothMediaBrowserService;
+import com.android.bluetooth.profile.ProfileService;
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.IntStream;
 
 /** A set of methods useful in Bluetooth instrumentation tests */
@@ -103,6 +107,15 @@ public class TestUtils {
         for (BluetoothDevice device : devices) {
             final String address = device.getAddress();
             lenient().doReturn(device).when(adapterService).getRemoteDevice(address);
+        }
+    }
+
+    public static void mockProfiles(AdapterService adapterService, ProfileService... profiles) {
+        ProfileManager profileManager = spy(new ProfileManager());
+        doReturn(profileManager).when(adapterService).getProfileManager();
+        for (ProfileService profile : profiles) {
+            Class<? extends ProfileService> klass = profile.getClass();
+            doReturn(Optional.of(profile)).when(profileManager).findStarted(klass);
         }
     }
 

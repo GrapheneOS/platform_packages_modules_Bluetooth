@@ -25,7 +25,6 @@ import static android.content.pm.PackageManager.FEATURE_BLUETOOTH_LE_CHANNEL_SOU
 import static java.util.Objects.requireNonNullElseGet;
 
 import android.bluetooth.BluetoothDevice;
-import android.bluetooth.BluetoothDevice.TakState;
 import android.bluetooth.BluetoothStatusCodes;
 import android.bluetooth.BondStatus;
 import android.bluetooth.EncryptionStatus;

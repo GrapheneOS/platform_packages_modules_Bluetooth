@@ -205,6 +205,7 @@ public class BassClientService extends ConnectableProfile {
     @VisibleForTesting
     static final int RSSI_POOR_THRESHOLD =
             SystemProperties.getInt("bluetooth.le_audio.auracast_rssi_poor_threshold", -80);
+
     @VisibleForTesting
     static final int RSSI_HYSTERESIS_GAP =
             SystemProperties.getInt("bluetooth.le_audio.auracast_rssi_hysteresis_gap", 10);
@@ -3348,7 +3349,10 @@ public class BassClientService extends ConnectableProfile {
                 if (activeBroadcastIds.isEmpty()) {
                     if (mIsUnicastAutoResuming) {
                         Log.i(TAG, "handleAnnouncementMonitor: Resume Unicast");
-                        getAdapterService().getMcpService().ifPresent(McpService::playRequest);
+                        getAdapterService()
+                                .getProfileManager()
+                                .getMcp()
+                                .ifPresent(McpService::playRequest);
                     }
                 } else if (isAnyReceiverSyncedToBroadcast(broadcastId)
                         && Collections.disjoint(
@@ -4032,7 +4036,7 @@ public class BassClientService extends ConnectableProfile {
                             .build();
         }
 
-        getAdapterService().getMcpService().ifPresent(McpService::pauseRequest);
+        getAdapterService().getProfileManager().getMcp().ifPresent(McpService::pauseRequest);
 
         BluetoothDevice targetSink = target.devices().get(0);
         addSource(targetSink, sourceMetadata, /* isGroupOp= */ true);
@@ -4291,7 +4295,7 @@ public class BassClientService extends ConnectableProfile {
             return;
         }
 
-        getAdapterService().getMcpService().ifPresent(McpService::pauseRequest);
+        getAdapterService().getProfileManager().getMcp().ifPresent(McpService::pauseRequest);
 
         BluetoothDevice targetSink = target.devices().get(0);
         addSourceByUriInternal(targetSink, broadcastName, broadcastId, broadcastCode);

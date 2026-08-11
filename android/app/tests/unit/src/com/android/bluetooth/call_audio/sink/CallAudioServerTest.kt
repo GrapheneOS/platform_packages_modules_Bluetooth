@@ -18,11 +18,12 @@ package com.android.bluetooth.call_audio.sink
 
 import android.bluetooth.BluetoothDevice
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasComponent
 import com.android.bluetooth.TestLooper
 import com.android.bluetooth.TestUtils.getTestDevice
 import com.android.bluetooth.hfpclient.HeadsetClientService
+import com.android.bluetooth.intentThat
 import com.android.dx.mockito.inline.extended.ExtendedMockito
 import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.staticMockitoRule
@@ -63,6 +64,7 @@ class CallAudioServerTest {
         doReturn(device).whenever(mockSource).device
         doReturn(CallSource.Protocol.HFP_HF).whenever(mockSource).protocol
         doReturn(mockPackageManager).whenever(mockContext).packageManager
+        doReturn("com.android.bluetooth").whenever(mockContext).packageName
         doReturn(false).whenever(mockPackageManager).hasSystemFeature(PackageManager.FEATURE_WATCH)
 
         ExtendedMockito.doNothing().`when` {
@@ -139,8 +141,10 @@ class CallAudioServerTest {
     @Test
     fun init_notWatch_startsService() {
         callAudioServer = CallAudioServer(mockContext, testLooper.looper)
-        val captor = argumentCaptor<Intent>()
-        verify(mockContext).startService(captor.capture())
+        verify(mockContext)
+            .startService(
+                intentThat(hasComponent(BluetoothCallingConnectionService::class.java.name))
+            )
     }
 
     /* Test: CallAudioServer should not start ConnectionService on watch devices */
@@ -156,8 +160,10 @@ class CallAudioServerTest {
     fun cleanup_notWatch_stopsService() {
         callAudioServer = CallAudioServer(mockContext, testLooper.looper)
         callAudioServer.cleanup()
-        val captor = argumentCaptor<Intent>()
-        verify(mockContext).stopService(captor.capture())
+        verify(mockContext)
+            .stopService(
+                intentThat(hasComponent(BluetoothCallingConnectionService::class.java.name))
+            )
     }
 
     /* Test: CallAudioServer should not stop ConnectionService on watch devices during cleanup */

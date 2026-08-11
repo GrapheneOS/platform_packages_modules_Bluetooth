@@ -251,19 +251,19 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
     // Policy implementation, all functions MUST be private
     private void processInitProfilePriorities(BluetoothDevice device, ParcelUuid[] uuids) {
         String log = "processInitProfilePriorities(" + device + "): ";
-        final var a2dp = mAdapterService.getA2dpService();
-        final var battery = mAdapterService.getBatteryService();
-        final var bassClient = mAdapterService.getBassClientService();
+        final var a2dp = mAdapterService.getProfileManager().getA2dp();
+        final var battery = mAdapterService.getProfileManager().getBattery();
+        final var bassClient = mAdapterService.getProfileManager().getBassClient();
         final var csipSetCoordinator = mAdapterService.getCsipSetCoordinatorService();
         final var hapClient = mAdapterService.getHapClientService();
         final var headset = mAdapterService.getHeadsetService();
         final var hearingAid = mAdapterService.getHearingAidService();
         final var hidHost = mAdapterService.getHidHostService();
         final var leAudio = mAdapterService.getLeAudioService();
-        final var pan = mAdapterService.getPanService();
+        final var pan = mAdapterService.getProfileManager().getPan();
         final var volumeControl = mAdapterService.getVolumeControlService();
-        final var mcpClient = mAdapterService.getMcpClientService();
-        final var ccpClient = mAdapterService.getCcpClientService();
+        final var mcpClient = mAdapterService.getProfileManager().getMcpClient();
+        final var ccpClient = mAdapterService.getProfileManager().getCcpClient();
 
         final boolean isBypassLeAudioAllowlist =
                 SystemProperties.getBoolean(BYPASS_LE_AUDIO_ALLOWLIST_PROPERTY, false);
@@ -594,7 +594,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         if (!Flags.disconnectSapOnOtherDeviceConnection()) {
             return;
         }
-        Optional<SapService> sapServiceOpt = mAdapterService.getSapService();
+        Optional<SapService> sapServiceOpt = mAdapterService.getProfileManager().getSap();
         if (!sapServiceOpt.isPresent()) {
             return;
         }
@@ -691,7 +691,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         Log.d(TAG, log + "isDualMode=" + isDualMode);
 
         if (profile == BluetoothProfile.LE_AUDIO) {
-            final var a2dp = mAdapterService.getA2dpService();
+            final var a2dp = mAdapterService.getProfileManager().getA2dp();
             final var headset = mAdapterService.getHeadsetService();
             final var leAudio = mAdapterService.getLeAudioService();
             final var hearingAid = mAdapterService.getHearingAidService();
@@ -727,10 +727,10 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
     private boolean handleAllProfilesDisconnected(BluetoothDevice device) {
         boolean atLeastOneProfileConnectedForDevice = false;
         boolean allProfilesEmpty = true;
-        final var a2dp = mAdapterService.getA2dpService();
+        final var a2dp = mAdapterService.getProfileManager().getA2dp();
         final var headset = mAdapterService.getHeadsetService();
         final var leAudio = mAdapterService.getLeAudioService();
-        final var pan = mAdapterService.getPanService();
+        final var pan = mAdapterService.getProfileManager().getPan();
         final var csipSetCoordinator = mAdapterService.getCsipSetCoordinatorService();
 
         if (headset.isPresent()) {
@@ -873,7 +873,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
 
     private void autoConnectA2dp(BluetoothDevice device) {
         String log = "autoConnectA2dp(" + device + "): ";
-        final var a2dp = mAdapterService.getA2dpService();
+        final var a2dp = mAdapterService.getProfileManager().getA2dp();
         if (a2dp.isEmpty()) {
             Log.w(TAG, log + "Failed to connect, A2DP service is null");
             return;
@@ -978,15 +978,15 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
             return;
         }
 
-        final var a2dp = mAdapterService.getA2dpService();
-        final var bassClient = mAdapterService.getBassClientService();
-        final var battery = mAdapterService.getBatteryService();
+        final var a2dp = mAdapterService.getProfileManager().getA2dp();
+        final var bassClient = mAdapterService.getProfileManager().getBassClient();
+        final var battery = mAdapterService.getProfileManager().getBattery();
         final var csipSetCoordinator = mAdapterService.getCsipSetCoordinatorService();
         final var hapClient = mAdapterService.getHapClientService();
         final var headset = mAdapterService.getHeadsetService();
         final var hidHost = mAdapterService.getHidHostService();
         final var leAudio = mAdapterService.getLeAudioService();
-        final var pan = mAdapterService.getPanService();
+        final var pan = mAdapterService.getProfileManager().getPan();
         final var volumeControl = mAdapterService.getVolumeControlService();
 
         if (headset.isPresent()) {

@@ -84,7 +84,8 @@ public class HeadsetPhoneStateTest {
         mHandlerThread = new HandlerThread("HeadsetStateMachineTestHandlerThread");
         mHandlerThread.start();
         mHeadsetPhoneState =
-                new HeadsetPhoneState(mAdapterService, mHeadsetService, mHandlerThread.getLooper());
+                new CellularPhoneState(
+                        mAdapterService, mHeadsetService, mHandlerThread.getLooper());
     }
 
     @After

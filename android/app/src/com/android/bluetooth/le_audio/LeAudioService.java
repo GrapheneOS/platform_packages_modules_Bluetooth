@@ -1590,7 +1590,7 @@ public class LeAudioService extends ConnectableProfile {
         int[] preferredQualityArray =
                 settingsList.stream().mapToInt(s -> s.getPreferredQuality()).toArray();
 
-        final var bassClient = getAdapterService().getBassClientService();
+        final var bassClient = getAdapterService().getProfileManager().getBassClient();
         if (bassClient.isEmpty()) {
             return preferredQualityArray;
         }
@@ -1751,7 +1751,7 @@ public class LeAudioService extends ConnectableProfile {
 
         // log group size before stop
         LeAudioBroadcastSessionStats sessionStats = mBroadcastSessionStats.get(broadcastId);
-        final var bassClient = getAdapterService().getBassClientService();
+        final var bassClient = getAdapterService().getProfileManager().getBassClient();
         if (bassClient.isPresent() && sessionStats != null) {
             sessionStats.updateGroupSize(bassClient.get().getSyncedBroadcastSinks().size());
         }
@@ -1925,7 +1925,7 @@ public class LeAudioService extends ConnectableProfile {
 
     /** Active Broadcast Assistant notification handler */
     public void activeBroadcastAssistantNotification(boolean active) {
-        if (getAdapterService().getBassClientService().isEmpty()) {
+        if (getAdapterService().getProfileManager().getBassClient().isEmpty()) {
             Log.w(TAG, "Ignore active Broadcast Assistant notification");
             return;
         }
@@ -1979,7 +1979,7 @@ public class LeAudioService extends ConnectableProfile {
 
     /** Get local broadcast receiving devices */
     public Set<BluetoothDevice> getLocalBroadcastReceivers() {
-        final var bassClient = getAdapterService().getBassClientService();
+        final var bassClient = getAdapterService().getProfileManager().getBassClient();
         if (bassClient.isEmpty()) {
             Log.e(TAG, "getLocalBroadcastReceivers: Bass service not available");
             return Collections.emptySet();
@@ -3205,7 +3205,7 @@ public class LeAudioService extends ConnectableProfile {
                 "Disabling LE Audio for group: "
                         + groupId
                         + " and falling back to legacy profiles");
-        final var a2dp = getAdapterService().getA2dpService();
+        final var a2dp = getAdapterService().getProfileManager().getA2dp();
         final var headset = getAdapterService().getHeadsetService();
         final var hearingAid = getAdapterService().getHearingAidService();
         boolean isDualMode = Util.isDualModeAudioEnabled();
@@ -3512,7 +3512,7 @@ public class LeAudioService extends ConnectableProfile {
     }
 
     private void handleSourceStreamStatusChange(int status) {
-        final var bassClient = getAdapterService().getBassClientService();
+        final var bassClient = getAdapterService().getProfileManager().getBassClient();
         if (bassClient.isEmpty()) {
             Log.e(TAG, "handleSourceStreamStatusChange: BASS Client service is not available");
 
@@ -3534,7 +3534,7 @@ public class LeAudioService extends ConnectableProfile {
     }
 
     private boolean isGroupReceivingBroadcast(int groupId) {
-        final var bassClient = getAdapterService().getBassClientService();
+        final var bassClient = getAdapterService().getProfileManager().getBassClient();
         if (bassClient.isEmpty()) {
             return false;
         }
@@ -3643,7 +3643,7 @@ public class LeAudioService extends ConnectableProfile {
             return;
         }
 
-        final var tbsService = getAdapterService().getTbsService();
+        final var tbsService = getAdapterService().getProfileManager().getTbs();
         if (tbsService.isEmpty()) {
             Log.w(TAG, "updateInbandRingtoneForTheGroup, tbsService not available");
             return;
@@ -4511,7 +4511,8 @@ public class LeAudioService extends ConnectableProfile {
 
                     if (groupStatus == LeAudioStackEvent.GROUP_STATUS_AUTONOMOUS_INACTIVE) {
                         getAdapterService()
-                                .getBassClientService()
+                                .getProfileManager()
+                                .getBassClient()
                                 .ifPresent(
                                         bassClient ->
                                                 bassClient.notifyLeAudioGroupAutonomousInactivated(
@@ -4637,7 +4638,8 @@ public class LeAudioService extends ConnectableProfile {
                             notifyOnBroadcastStopped(
                                     broadcastId, BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST));
             getAdapterService()
-                    .getBassClientService()
+                    .getProfileManager()
+                    .getBassClient()
                     .ifPresent(
                             bassClient ->
                                     bassClient.stopReceiversSourceSynchronization(broadcastId));
@@ -4667,7 +4669,7 @@ public class LeAudioService extends ConnectableProfile {
             previousState = descriptor.mState;
             descriptor.mState = state;
 
-            final var bassClient = getAdapterService().getBassClientService();
+            final var bassClient = getAdapterService().getProfileManager().getBassClient();
             switch (descriptor.mState) {
                 case LeAudioStackEvent.BROADCAST_STATE_STOPPED -> {
                     Log.d(TAG, "Broadcast broadcastId: " + broadcastId + " stopped.");
@@ -5336,7 +5338,8 @@ public class LeAudioService extends ConnectableProfile {
                         .ifPresent(vcp -> vcp.disconnect(device));
                 getAdapterService().getHapClientService().ifPresent(hap -> hap.disconnect(device));
                 getAdapterService()
-                        .getBassClientService()
+                        .getProfileManager()
+                        .getBassClient()
                         .ifPresent(bass -> bass.disconnect(device));
             }
         }
@@ -5382,7 +5385,7 @@ public class LeAudioService extends ConnectableProfile {
             csipSetCoordinator.get().setConnectionPolicy(device, connectionPolicy);
         }
 
-        final var bassClient = getAdapterService().getBassClientService();
+        final var bassClient = getAdapterService().getProfileManager().getBassClient();
         if (bassClient.isPresent()
                 && bassClient.get().isEnabled()
                 && Util.arrayContains(featureUuids, BluetoothUuid.BASS)) {
@@ -5576,7 +5579,7 @@ public class LeAudioService extends ConnectableProfile {
         List<BluetoothDevice> activeBroadcastSinks = new ArrayList<>();
 
         if (currentlyActiveGroupId == LE_AUDIO_GROUP_ID_INVALID) {
-            final var bassClient = getAdapterService().getBassClientService();
+            final var bassClient = getAdapterService().getProfileManager().getBassClient();
             if (bassClient.isPresent()) {
                 activeBroadcastSinks = bassClient.get().getSyncedBroadcastSinks();
             }
@@ -5635,11 +5638,13 @@ public class LeAudioService extends ConnectableProfile {
 
     private void setAuthorizationForRelatedProfiles(BluetoothDevice device, boolean authorize) {
         getAdapterService()
-                .getMcpService()
+                .getProfileManager()
+                .getMcp()
                 .ifPresent(mcp -> mcp.setDeviceAuthorized(device, authorize));
 
         getAdapterService()
-                .getTbsService()
+                .getProfileManager()
+                .getTbs()
                 .ifPresent(tbsService -> tbsService.setDeviceAuthorized(device, authorize));
 
         getAdapterService()
@@ -5651,11 +5656,13 @@ public class LeAudioService extends ConnectableProfile {
 
     private void removeAuthorizationInfoForRelatedProfiles(BluetoothDevice device) {
         getAdapterService()
-                .getMcpService()
+                .getProfileManager()
+                .getMcp()
                 .ifPresent(mcp -> mcp.removeDeviceAuthorizationInfo(device));
 
         getAdapterService()
-                .getTbsService()
+                .getProfileManager()
+                .getTbs()
                 .ifPresent(tbsService -> tbsService.removeDeviceAuthorizationInfo(device));
     }
 

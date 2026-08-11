@@ -58,6 +58,7 @@ using packet::RawBuilder;
 
 // TODO(b/459944050): Delete BTM logs when scan multiplexing feature is done and logs are migrated.
 tBTM_CB btm_cb;
+bluetooth::common::TimestamperInMilliseconds timestamper_in_milliseconds;
 
 namespace {
 

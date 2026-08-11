@@ -265,7 +265,11 @@ public class AvrcpTargetService extends ProfileService {
 
     /** Returns the active A2DP {@link BluetoothDevice} */
     private BluetoothDevice getA2dpActiveDevice() {
-        return getAdapterService().getA2dpService().map(A2dpService::getActiveDevice).orElse(null);
+        return getAdapterService()
+                .getProfileManager()
+                .getA2dp()
+                .map(A2dpService::getActiveDevice)
+                .orElse(null);
     }
 
     /**
@@ -555,7 +559,8 @@ public class AvrcpTargetService extends ProfileService {
     private boolean isA2dpConnectionForbidden(BluetoothDevice device) {
         return BluetoothProfile.CONNECTION_POLICY_FORBIDDEN
                 == getAdapterService()
-                        .getA2dpService()
+                        .getProfileManager()
+                        .getA2dp()
                         .map(a2dp -> a2dp.getConnectionPolicy(device))
                         .orElse(BluetoothProfile.CONNECTION_POLICY_UNKNOWN);
     }

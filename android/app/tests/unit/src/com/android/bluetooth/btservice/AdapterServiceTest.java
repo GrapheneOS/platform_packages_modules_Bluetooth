@@ -27,6 +27,9 @@ import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
 
 import static com.android.bluetooth.TestUtils.getTestDevice;
 import static com.android.bluetooth.TestUtils.mockGetSystemService;
+import static com.android.bluetooth.btservice.AdapterService.MESSAGE_PROFILE_SERVICE_REGISTERED;
+import static com.android.bluetooth.btservice.AdapterService.MESSAGE_PROFILE_SERVICE_STATE_CHANGED;
+import static com.android.bluetooth.btservice.AdapterService.MESSAGE_PROFILE_SERVICE_UNREGISTERED;
 
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
@@ -59,7 +62,6 @@ import android.bluetooth.IBluetoothTakCallback;
 import android.bluetooth.State;
 import android.bluetooth.TakStatus;
 import android.companion.CompanionDeviceManager;
-import android.content.AttributionSource;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
@@ -98,7 +100,6 @@ import com.android.bluetooth.R;
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.TestUtils;
 import com.android.bluetooth.Util;
-import com.android.bluetooth.btservice.DeviceProperties;
 import com.android.bluetooth.btservice.bluetoothkeystore.BluetoothKeystoreNativeInterface;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.gatt.AdvertiseManagerNativeInterface;
@@ -175,10 +176,6 @@ public class AdapterServiceTest {
 
     private static final String TEST_BT_ADDR_1 = "00:11:22:33:44:55";
     private static final String TEST_BT_ADDR_2 = "00:11:22:33:44:66";
-
-    private static final int MESSAGE_PROFILE_SERVICE_STATE_CHANGED = 1;
-    private static final int MESSAGE_PROFILE_SERVICE_REGISTERED = 2;
-    private static final int MESSAGE_PROFILE_SERVICE_UNREGISTERED = 3;
 
     private final BluetoothDevice mDevice1 = getTestDevice(0);
     private final BluetoothDevice mDevice2 = getTestDevice(2);
@@ -1820,8 +1817,7 @@ public class AdapterServiceTest {
         TakStatus status =
                 new TakStatus(
                         uuid, BluetoothDevice.TAK_STATE_ENCRYPTED, BluetoothStatusCodes.SUCCESS);
-        DeviceProperties.TakSession session =
-                new DeviceProperties.TakSession(status, callback);
+        DeviceProperties.TakSession session = new DeviceProperties.TakSession(status, callback);
         deviceProp.setLeTakSession(session);
 
         assertThat(mAdapter.startTakSession(mDevice1, key, uuid, callback))

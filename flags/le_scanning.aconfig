@@ -12,13 +12,6 @@ flag {
 }
 
 flag {
-    name: "support_native_pa_callback"
-    namespace: "bluetooth"
-    description: "Support native pa callback"
-    bug: "462892602"
-}
-
-flag {
     name: "scan_allowance_throttling_enabled"
     namespace: "bluetooth"
     description: "The flag enables scan throttling using allowance."

@@ -17,7 +17,6 @@
 package com.android.bluetooth.btservice;
 
 import static android.Manifest.permission.BLUETOOTH_CONNECT;
-import static android.bluetooth.BluetoothDevice.BATTERY_LEVEL_UNKNOWN;
 import static android.bluetooth.BluetoothDevice.TRANSPORT_AUTO;
 import static android.bluetooth.BluetoothDevice.TRANSPORT_BREDR;
 import static android.bluetooth.BluetoothDevice.TRANSPORT_LE;
@@ -28,7 +27,6 @@ import static android.bluetooth.BluetoothUtils.toAnonymizedAddress;
 import static java.util.Objects.requireNonNullElseGet;
 
 import android.annotation.NonNull;
-import android.annotation.Nullable;
 import android.app.Activity;
 import android.app.BroadcastOptions;
 import android.app.admin.SecurityLog;
@@ -36,19 +34,13 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothAssignedNumbers;
 import android.bluetooth.BluetoothClass;
 import android.bluetooth.BluetoothDevice;
-import android.bluetooth.BluetoothDevice.AddressType;
 import android.bluetooth.BluetoothDevice.BluetoothAddress;
 import android.bluetooth.BluetoothDevice.TakState;
 import android.bluetooth.BluetoothHeadset;
 import android.bluetooth.BluetoothManager;
-import android.bluetooth.BluetoothProfile;
 import android.bluetooth.BluetoothProtoEnums;
-import android.bluetooth.BluetoothSinkAudioPolicy;
 import android.bluetooth.BluetoothStatusCodes;
-import android.bluetooth.BondStatus;
-import android.bluetooth.EncryptionStatus;
 import android.bluetooth.IBluetoothConnectionCallback;
-import android.bluetooth.IBluetoothTakCallback;
 import android.bluetooth.State;
 import android.bluetooth.TakStatus;
 import android.content.Intent;
@@ -71,19 +63,15 @@ import com.android.internal.annotations.VisibleForTesting;
 import com.android.modules.utils.build.SdkLevel;
 
 import java.io.PrintWriter;
-import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
 
 /** Remote device manager. This class is currently mostly used for HF and AG remote devices. */
 public class RemoteDevices {
@@ -423,8 +411,6 @@ public class RemoteDevices {
     DeviceProperties addDeviceProperties(byte[] address) {
         return addDeviceProperties(address, BluetoothDevice.ADDRESS_TYPE_PUBLIC);
     }
-
-
 
     /**
      * When bonding is initiated to remote device that we have never seen, i.e Out Of Band pairing,
@@ -958,7 +944,8 @@ public class RemoteDevices {
             intent = new Intent(BluetoothDevice.ACTION_ACL_CONNECTED);
             intent.putExtra(BluetoothDevice.EXTRA_TRANSPORT, transport);
             mAdapterService
-                    .getBatteryService()
+                    .getProfileManager()
+                    .getBattery()
                     .filter(battery -> transport == TRANSPORT_LE)
                     .ifPresent(battery -> battery.connectIfPossible(device));
             SecurityLog.writeEvent(
@@ -986,14 +973,15 @@ public class RemoteDevices {
             // Reset battery level on complete disconnection
             if (mAdapterService.getConnectionState(device) == 0) {
                 mAdapterService
-                        .getBatteryService()
+                        .getProfileManager()
+                        .getBattery()
                         .filter(battery -> transport == TRANSPORT_LE)
                         .filter(battery -> battery.getConnectionState(device) != STATE_DISCONNECTED)
                         .ifPresent(battery -> battery.disconnect(device));
                 resetBatteryLevel(device, /* isBas= */ true);
             }
 
-            if (mAdapterService.isAllProfilesUnknown(device)) {
+            if (mAdapterService.getProfileManager().areAllConnectionPoliciesUnknown(device)) {
                 DeviceProperties deviceProp = getDeviceProperties(device);
                 if (deviceProp != null && deviceProp.isBondingInitiatedLocally()) {
                     // Reset bonding initiator state if both transports are disconnected

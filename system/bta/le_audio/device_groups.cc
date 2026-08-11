@@ -694,7 +694,7 @@ std::optional<types::CigQosConfig> LeAudioDeviceGroup::GetActiveCigQosConfig(voi
   // Use 1M Phy for the ACK packet from remote device to phone for better
   // sensitivity
   if (asymmetric_phy_for_unidirectional_cis_supported && config.sdu_interval_p_to_c == 0 &&
-      (config.phy_p_to_c & bluetooth::hci::kIsoCigPhy1M) != 0) {
+      (source_phy_bitmask & bluetooth::hci::kIsoCigPhy1M) != 0) {
     log::info("Use asymmetric PHY for unidirectional CIS");
     config.phy_p_to_c = bluetooth::hci::kIsoCigPhy1M;
   }

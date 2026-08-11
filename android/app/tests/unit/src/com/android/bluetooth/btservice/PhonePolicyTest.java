@@ -26,6 +26,7 @@ import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTING;
 
 import static com.android.bluetooth.TestUtils.getTestDevice;
 import static com.android.bluetooth.TestUtils.mockGetRemoteDevice;
+import static com.android.bluetooth.TestUtils.mockProfiles;
 import static com.android.bluetooth.TestUtils.mockSystemPropertyGet;
 import static com.android.bluetooth.btservice.PhonePolicy.BYPASS_LE_AUDIO_ALLOWLIST_PROPERTY;
 
@@ -130,7 +131,7 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
         doReturn(mAdapterService).when(mAdapterService).createDeviceProtectedStorageContext();
         doReturn(State.ON).when(mAdapterService).getState();
         doReturn(MAX_CONNECTED_AUDIO_DEVICES).when(mAdapterService).getMaxConnectedAudioDevices();
-        doReturn(Optional.of(mA2dpService)).when(mAdapterService).getA2dpService();
+        mockProfiles(mAdapterService, mA2dpService, mMcpClientService, mSapService);
         doReturn(Optional.of(mCsipSetCoordinatorService))
                 .when(mAdapterService)
                 .getCsipSetCoordinatorService();
@@ -138,8 +139,6 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
         doReturn(Optional.of(mHearingAidService)).when(mAdapterService).getHearingAidService();
         doReturn(Optional.of(mHapClientService)).when(mAdapterService).getHapClientService();
         doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
-        doReturn(Optional.of(mMcpClientService)).when(mAdapterService).getMcpClientService();
-        doReturn(Optional.of(mSapService)).when(mAdapterService).getSapService();
 
         // Most common default
         doReturn(CONNECTION_POLICY_UNKNOWN).when(mHeadsetService).getConnectionPolicy(any());

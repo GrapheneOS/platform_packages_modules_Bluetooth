@@ -118,6 +118,23 @@ TEST_F(BtmServiceAccessTest, AbortAccessReq) {
   EXPECT_FALSE(g_callback_called);
 }
 
+TEST_F(BtmServiceAccessTest, AbortAccessReq_NonIdleState) {
+  RawAddress bd_addr("11:22:33:44:55:66");
+
+  BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
+  ASSERT_NE(p_device, nullptr);
+
+  p_device->sec_rec.classic_link = tSECURITY_STATE::DELAY_FOR_ENC;
+  p_device->sec_rec.p_callback = DummyCallback;
+
+  BtmServiceAccess::Get().AbortAccessReq(bd_addr);
+
+  EXPECT_EQ(p_device->sec_rec.classic_link, tSECURITY_STATE::IDLE);
+  EXPECT_EQ(p_device->sec_rec.p_callback, nullptr);
+  EXPECT_FALSE(g_callback_called);
+}
+
+
 TEST_F(BtmServiceAccessTest, L2capAccessReq_Unsupported) {
   RawAddress bd_addr("11:22:33:44:55:66");
   uint16_t psm = BT_PSM_RFCOMM;

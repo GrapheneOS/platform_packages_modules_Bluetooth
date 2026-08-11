@@ -1,0 +1,109 @@
+syntax = "proto3";
+
+option java_outer_classname = "TelecomProto";
+
+package pandora;
+
+import "google/protobuf/empty.proto";
+
+// Service to trigger Telecom procedures using MockConnectionService.
+service Telecom {
+  // Create a new connection/call (incoming or outgoing) in MockConnectionService.
+  rpc CreateConnection(CreateConnectionRequest) returns (CreateConnectionResponse);
+  // Answer a connection/call from the remote side in MockConnectionService.
+  rpc AnswerConnection(AnswerConnectionRequest) returns (AnswerConnectionResponse);
+  // Make a call
+  rpc MakeCall(MakeCallRequest) returns (MakeCallResponse);
+  // Answer a call
+  rpc AnswerCall(AnswerCallRequest) returns (AnswerCallResponse);
+  // Decline a call
+  rpc DeclineCall(DeclineCallRequest) returns (DeclineCallResponse);
+  // Set the audio path
+  rpc SetAudioPath(SetAudioPathRequest) returns (SetAudioPathResponse);
+  // Swap the active and held call
+  rpc SwapActiveCall(SwapActiveCallRequest) returns (SwapActiveCallResponse);
+  // Clear the call history
+  rpc ClearCallHistory(ClearCallHistoryRequest) returns (ClearCallHistoryResponse);
+  // Wait for a call to reach a specific state
+  rpc WaitCallState(WaitCallStateRequest) returns (WaitCallStateResponse);
+}
+
+// Request of the `CreateConnection` method.
+message CreateConnectionRequest {
+  // Phone number of the remote party.
+  string number = 1;
+  // Connection / Call direction.
+  ConnectionDirection direction = 2;
+}
+
+message CreateConnectionResponse {}
+
+enum ConnectionDirection {
+  DIRECTION_UNKNOWN = 0;
+  DIRECTION_INCOMING = 1;
+  DIRECTION_OUTGOING = 2;
+}
+
+// Request of the `AnswerConnection` method.
+message AnswerConnectionRequest {
+  // Phone number of the connection to answer. If empty, answers the latest connection.
+  string number = 1;
+}
+
+message AnswerConnectionResponse {}
+
+message MakeCallRequest {
+  string number = 1;
+}
+
+message MakeCallResponse {}
+
+message AnswerCallRequest {}
+
+message AnswerCallResponse {}
+
+message DeclineCallRequest {}
+
+message DeclineCallResponse {}
+
+enum AudioPath {
+  AUDIO_PATH_UNKNOWN = 0;
+  AUDIO_PATH_SPEAKERS = 1;
+  AUDIO_PATH_HANDSFREE = 2;
+}
+
+message SetAudioPathRequest {
+  AudioPath audio_path = 1;
+}
+
+message SetAudioPathResponse {}
+
+message SwapActiveCallRequest {}
+
+message SwapActiveCallResponse {}
+
+message ClearCallHistoryRequest {}
+
+message ClearCallHistoryResponse {}
+
+enum CallState {
+  CALL_STATE_UNKNOWN = 0;
+  CALL_STATE_NEW = 1;
+  CALL_STATE_DIALING = 2;
+  CALL_STATE_RINGING = 3;
+  CALL_STATE_HOLDING = 4;
+  CALL_STATE_ACTIVE = 5;
+  CALL_STATE_DISCONNECTED = 6;
+  CALL_STATE_CONNECTING = 7;
+  CALL_STATE_DISCONNECTING = 8;
+}
+
+message WaitCallStateRequest {
+  CallState state = 1;
+  string number = 2;
+}
+
+message WaitCallStateResponse {
+  CallState state = 1;
+  string number = 2;
+}

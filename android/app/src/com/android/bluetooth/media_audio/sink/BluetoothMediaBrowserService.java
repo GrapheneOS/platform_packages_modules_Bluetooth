@@ -310,7 +310,7 @@ public class BluetoothMediaBrowserService extends MediaBrowserServiceCompat {
     BrowseResult getContents(final String parentMediaId) {
         final var avrcpController =
                 Optional.ofNullable(AdapterService.deprecatedGetAdapterService())
-                        .flatMap(AdapterService::getAvrcpControllerService);
+                        .flatMap(aS -> aS.getProfileManager().getAvrcpController());
         if (avrcpController.isEmpty()) {
             Log.w(TAG, "getContents(id=" + parentMediaId + "): AVRCP Controller Service not ready");
             return new BrowseResult(null, BrowseResult.ERROR_NO_AVRCP_SERVICE);

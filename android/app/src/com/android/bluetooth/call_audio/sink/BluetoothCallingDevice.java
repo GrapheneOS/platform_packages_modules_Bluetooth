@@ -29,10 +29,10 @@ import android.telecom.TelecomManager;
 import android.util.Log;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * This object manages the per-device account, list of calls, conference, and audio state on behalf
@@ -54,7 +54,7 @@ class BluetoothCallingDevice {
     private final BluetoothDevice mDevice;
     private final PhoneAccount mPhoneAccount;
     private final PhoneAccountHandle mPhoneAccountHandle;
-    private final Map<UUID, BluetoothConnection> mConnections = new HashMap<>();
+    private final Map<UUID, BluetoothConnection> mConnections = new ConcurrentHashMap<>();
     private BluetoothConference mConference;
 
     private final TelecomManager mTelecomManager;

@@ -34,6 +34,7 @@ import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
 
 import static com.android.bluetooth.TestUtils.getRealDevice;
+import static com.android.bluetooth.TestUtils.mockProfiles;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -151,7 +152,7 @@ public class VolumeControlServiceTest {
 
         doReturn(Optional.of(mCsipService)).when(mAdapterService).getCsipSetCoordinatorService();
         doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
-        doReturn(Optional.of(mBassClientService)).when(mAdapterService).getBassClientService();
+        mockProfiles(mAdapterService, mBassClientService);
 
         doReturn(MEDIA_MIN_VOL)
                 .when(mAudioManager)

@@ -220,7 +220,10 @@ public class SilenceDeviceManager {
         final var stateFinal = state;
         mSilenceDevices.replace(device, stateFinal);
 
-        mAdapterService.getA2dpService().ifPresent(a2dp -> a2dp.setSilenceMode(device, stateFinal));
+        mAdapterService
+                .getProfileManager()
+                .getA2dp()
+                .ifPresent(a2dp -> a2dp.setSilenceMode(device, stateFinal));
         mAdapterService
                 .getHeadsetService()
                 .ifPresent(headset -> headset.setSilenceMode(device, stateFinal));

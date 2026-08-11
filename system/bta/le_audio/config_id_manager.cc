@@ -150,9 +150,7 @@ struct ConfigIdManager::impl {
         }
         config_id_info_[config_id].tl_group_id = tl_group_id;
         config_id_info_[config_id].config_group_id = config_group_id;
-        if (updated_sdu.has_value()) {
-          config_id_info_[config_id].sdu_size = updated_sdu.value();
-        }
+        config_id_info_[config_id].sdu_size = key.sdu;
 
         auto entry = MakeConfigIdEntry(config_id);
         log::debug("group_id: {}, config_name: {}, config_id: {}, tl_group_id: {}, state: {}",

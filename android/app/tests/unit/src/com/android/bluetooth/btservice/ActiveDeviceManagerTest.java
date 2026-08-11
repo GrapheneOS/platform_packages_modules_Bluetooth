@@ -25,6 +25,7 @@ import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 import static com.android.bluetooth.TestUtils.getTestDevice;
 import static com.android.bluetooth.TestUtils.getTestDeviceInfo;
 import static com.android.bluetooth.TestUtils.mockGetSystemService;
+import static com.android.bluetooth.TestUtils.mockProfiles;
 
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
@@ -254,7 +255,7 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
         doReturn(true).when(mAdapterService).isAvailable();
 
         mockGetSystemService(mAdapterService, AudioManager.class, mAudioManager);
-        doReturn(Optional.of(mA2dpService)).when(mAdapterService).getA2dpService();
+        mockProfiles(mAdapterService, mA2dpService);
         doReturn(Optional.of(mHeadsetService)).when(mAdapterService).getHeadsetService();
         doReturn(Optional.of(mHearingAidService)).when(mAdapterService).getHearingAidService();
         doReturn(mEmptyDevices).when(mHearingAidService).getActiveDevices();

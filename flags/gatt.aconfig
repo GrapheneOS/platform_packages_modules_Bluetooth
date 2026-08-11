@@ -194,3 +194,10 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "restrict_conn_param_update"
+    namespace: "bluetooth"
+    description: "Restrict LE connection parameter updates to companion device manager associated applications or system apps"
+    bug: "542214640"
+}

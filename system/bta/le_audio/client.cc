@@ -6989,7 +6989,9 @@ public:
     }
 
     if (audio_sender_state_ == AudioState::READY_TO_START ||
-        audio_sender_state_ == AudioState::STARTED) {
+        audio_sender_state_ == AudioState::STARTED ||
+        (audio_sender_state_ == AudioState::ISO_PARAMETER_UPDATE_TRANSITION &&
+         group->GetTargetState() == AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING)) {
       enabled_remote_directions |= bluetooth::le_audio::types::kLeAudioDirectionSink;
     }
 

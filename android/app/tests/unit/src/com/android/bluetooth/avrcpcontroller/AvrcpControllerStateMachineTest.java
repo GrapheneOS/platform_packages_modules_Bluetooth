@@ -21,6 +21,7 @@ import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 
 import static com.android.bluetooth.TestUtils.getTestDevice;
 import static com.android.bluetooth.TestUtils.mockGetSystemService;
+import static com.android.bluetooth.TestUtils.mockProfiles;
 import static com.android.bluetooth.Util.getBytesFromAddress;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -87,7 +88,6 @@ import org.mockito.Mock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.UUID;
 
 /** Test cases for {@link AvrcpControllerStateMachine}. */
@@ -157,7 +157,7 @@ public class AvrcpControllerStateMachineTest {
         mLooper = new TestLooper();
 
         // TODO(Flag.media_audio_server): Remove this mock call once flag is removed
-        doReturn(Optional.of(mA2dpSinkService)).when(mAdapterService).getA2dpSinkService();
+        mockProfiles(mAdapterService, mA2dpSinkService);
 
         // Start the Bluetooth Media Browser Service
         // TODO(Flag.media_audio_server): Remove this start service and the following reset once the

@@ -684,5 +684,48 @@ TEST_F(ConfigIdManagerTest, AcquireAbrConfigEntry_SameGroup) {
   EXPECT_EQ(entry_abr2->tl_group_id, 0);
 }
 
+TEST_F(ConfigIdManagerTest, IsValidAbrUpdate_BackToDefault) {
+  EXPECT_CALL(*hci::testing::mock_controller_, GetCisUpdateCapabilities()).WillOnce(Return(4));
+  ConfigIdManager::GetInstance()->Start();
+
+  LeAudioDeviceGroup group(1);
+  auto dummy_device = AddDummyDevice(&group);
+
+  // 1. Initialize default config (ID 0)
+  auto config0 = CreateDummyConfig("Config0", 10000, 1);
+  config0->confs.sink[0].qos.maxSdu = 120;  // Default SDU: sink=120, source=0
+
+  EXPECT_CALL(*MockCodecManager::GetInstance(), GetCodecConfig(_, _))
+          .WillOnce(Return(::testing::ByMove(std::move(config0))));
+  group.UpdateAudioSetConfigurationCache(types::LeAudioContextType::MEDIA);
+  group.SetConfigurationContextType(types::LeAudioContextType::MEDIA);
+  group.stream_conf.conf = group.GetConfiguration(types::LeAudioContextType::MEDIA);
+
+  ConfigIdManager::GetInstance()->InitDefaultConfigEntry(&group);
+
+  // Transition config_id 0 to CREATED (required for IsValidAbrUpdate)
+  ConfigIdManager::GetInstance()->SetCisConfigIdState(&group, 0, types::ConfigIdState::CREATED,
+                                                      0x0041);
+
+  // 2. Acquire ABR config (ID 1) with SDU 100
+  types::BidirectionalPair<uint16_t> abr_sdu = {.sink = 100, .source = 0};
+  auto entry_abr = ConfigIdManager::GetInstance()->AcquireAbrConfigEntry(&group, abr_sdu);
+  ASSERT_TRUE(entry_abr.has_value());
+  EXPECT_EQ(*entry_abr->config_id, 1);
+
+  // Update group's active SDU
+  group.SetCurrentActiveSdu(abr_sdu);
+
+  // 3. Validate update back to default config (ID 0) with SDU 120
+  types::BidirectionalPair<uint16_t> event_sdu = {.sink = 120, .source = 0};
+
+  // With the fix, this should be true because config_id 0 stored SDU is (120, 0)
+  EXPECT_TRUE(ConfigIdManager::GetInstance()->IsValidAbrUpdate(&group, 0, event_sdu));
+
+  // Validation with wrong SDU should still fail
+  types::BidirectionalPair<uint16_t> wrong_sdu = {.sink = 99, .source = 0};
+  EXPECT_FALSE(ConfigIdManager::GetInstance()->IsValidAbrUpdate(&group, 0, wrong_sdu));
+}
+
 }  // namespace
 }  // namespace bluetooth::le_audio

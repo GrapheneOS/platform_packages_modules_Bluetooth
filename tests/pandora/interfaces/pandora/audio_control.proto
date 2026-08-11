@@ -4,8 +4,59 @@ option java_outer_classname = "AudioControlProto";
 package pandora;
 
 import "google/protobuf/empty.proto";
+import "pandora/host.proto";
+import "pandora/le_audio.proto";
 
 service AudioControl {
   rpc VolumeUp(google.protobuf.Empty) returns (google.protobuf.Empty);
   rpc VolumeDown(google.protobuf.Empty) returns (google.protobuf.Empty);
+  rpc StartRecording(StartRecordingRequest) returns (google.protobuf.Empty);
+  rpc StopRecording(google.protobuf.Empty) returns (google.protobuf.Empty);
+  rpc GetRingerMode(google.protobuf.Empty) returns (GetRingerModeResponse);
+  rpc SetRingerMode(SetRingerModeRequest) returns (google.protobuf.Empty);
+  rpc GetAudioMode(google.protobuf.Empty) returns (GetAudioModeResponse);
+  rpc SetAudioMode(SetAudioModeRequest) returns (google.protobuf.Empty);
+  rpc SetCommunicationDevice(SetCommunicationDeviceRequest) returns (google.protobuf.Empty);
+  rpc ClearCommunicationDevice(google.protobuf.Empty) returns (google.protobuf.Empty);
+}
+
+enum RingerMode {
+  RINGER_MODE_SILENT = 0;
+  RINGER_MODE_VIBRATE = 1;
+  RINGER_MODE_NORMAL = 2;
+}
+
+enum AudioMode {
+  AUDIO_MODE_NORMAL = 0;
+  AUDIO_MODE_RINGTONE = 1;
+  AUDIO_MODE_IN_CALL = 2;
+  AUDIO_MODE_IN_COMMUNICATION = 3;
+  AUDIO_MODE_CALL_SCREENING = 4;
+}
+
+message StartRecordingRequest {
+  Connection connection = 1;
+  AudioSource audio_source = 2;
+  uint32 sample_rate = 3;
+  uint32 channel_count = 4;
+}
+
+message GetRingerModeResponse {
+  RingerMode ringer_mode = 1;
+}
+
+message SetRingerModeRequest {
+  RingerMode ringer_mode = 1;
+}
+
+message GetAudioModeResponse {
+  AudioMode audio_mode = 1;
+}
+
+message SetAudioModeRequest {
+  AudioMode audio_mode = 1;
+}
+
+message SetCommunicationDeviceRequest {
+  Connection connection = 1;
 }

@@ -12,12 +12,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import contextlib
 import threading
 import time
-from typing import cast
 
 import grpc
 from pandora._utils import StreamStream
+from pandora.audio_control_grpc import AudioControl
+from pandora.audio_control_pb2 import (
+    AUDIO_MODE_IN_COMMUNICATION,
+    AUDIO_MODE_NORMAL,
+)
 from pandora.gatt_grpc import GATT
 from pandora.hfp_grpc import HFP
 from pandora.host_grpc import Host
@@ -26,58 +31,65 @@ from pandora.le_audio_grpc import LeAudio
 from pandora.le_audio_pb2 import (
     AUDIO_SOURCE_VOICE_COMMUNICATION,
     AUDIO_USAGE_MEDIA,
-    AUDIO_USAGE_NOTIFICATION_RINGTONE,
     AUDIO_USAGE_VOICE_COMMUNICATION,
-    GROUP_STREAM_STATUS_STREAMING,
-    AudioUsage,
-    LeAudioPlaybackAudioRequest,
 )
+from pandora.mediaplayer_grpc import MediaPlayer
+from pandora.mediaplayer_pb2 import REPEAT_ALL
 from pandora.security_grpc import Security, SecurityStorage
 from pandora.security_pb2 import LE_LEVEL3, PairingEvent, PairingEventAnswer
+from pandora.telecom_grpc import Telecom
+from pandora.telecom_pb2 import (
+    CALL_STATE_RINGING,
+    DIRECTION_INCOMING,
+)
 from pandora.vcp_grpc import VCP
 from pandora.vcp_pb2 import CONNECTION_POLICY_ALLOWED, CONNECTION_POLICY_FORBIDDEN
 
-from mmi2grpc._audio import AudioSignal
 from mmi2grpc._helpers import assert_description, match_description
-from mmi2grpc._modem import Modem
 from mmi2grpc._proxy import ProfileProxy
 from mmi2grpc._rootcanal import Dongle, RootCanal
 
 IXIT_PHONE_NUMBER = 1234567890
-AUDIO_SIGNAL_AMPLITUDE = 0.8
-AUDIO_SIGNAL_SAMPLING_RATE = 44100
 
 
 class TMAPProxy(ProfileProxy):
 
-    def __init__(self, channel: grpc.Channel, rootcanal: RootCanal, modem: Modem) -> None:
+    def __init__(self, channel: grpc.Channel, rootcanal: RootCanal) -> None:
         super().__init__(channel)
         self.security_storage: SecurityStorage = SecurityStorage(channel)
         self.rootcanal: RootCanal = rootcanal
         self.gatt: GATT = GATT(channel)
         self.host: Host = Host(channel)
         self.le_audio: LeAudio = LeAudio(channel)
+        self.audio_control: AudioControl = AudioControl(channel)
         self.hfp: HFP = HFP(channel)
         self.vcp: VCP = VCP(channel)
+        self.mediaplayer: MediaPlayer = MediaPlayer(channel)
         self.security: Security = Security(channel)
         self.pairing_events: StreamStream[PairingEventAnswer,
                                           PairingEvent] = self.security.OnPairing()
         self.connection: Connection | None = None
-        self.modem: Modem = modem
-        self.capture_stream: Stream[LeAudioCaptureAudioResponse] = None
-
-        def convert_frame(data: bytes) -> LeAudioPlaybackAudioRequest:
-            return LeAudioPlaybackAudioRequest(data=data)
-
-        self.audio: AudioSignal = AudioSignal(
-            lambda frames: self.le_audio.LeAudioPlaybackAudio(map(convert_frame, frames)),
-            AUDIO_SIGNAL_AMPLITUDE,
-            AUDIO_SIGNAL_SAMPLING_RATE,
-        )
+        self.telecom: Telecom = Telecom(channel)
 
     def test_started(self, test: str, **kwargs) -> str:
         self.rootcanal.select_pts_dongle(Dongle.LAIRD_BL654)
         return "OK"
+
+    def __del__(self) -> None:
+        if self.connection is not None:
+            with contextlib.suppress(Exception):
+                self.host.Disconnect(connection=self.connection)
+            self.connection = None
+        with contextlib.suppress(Exception):
+            self.hfp.DeclineCall()
+        with contextlib.suppress(Exception):
+            self.mediaplayer.StopTestPlayback()
+        with contextlib.suppress(Exception):
+            self.audio_control.StopRecording()
+        with contextlib.suppress(Exception):
+            self.audio_control.ClearCommunicationDevice()
+        with contextlib.suppress(Exception):
+            self.audio_control.SetAudioMode(audio_mode=AUDIO_MODE_NORMAL)
 
     @assert_description
     def _mmi_20100(self, test: str, pts_addr: bytes, **kwargs) -> str:
@@ -90,6 +102,10 @@ class TMAPProxy(ProfileProxy):
         """
 
         self.security_storage.DeleteBond(public=pts_addr)
+        if self.connection is not None:
+            with contextlib.suppress(Exception):
+                self.host.Disconnect(connection=self.connection)
+            self.connection = None
         self.connection = self.host.ConnectLE(own_address_type=RANDOM, public=pts_addr).connection
         assert self.connection is not None
 
@@ -141,33 +157,19 @@ class TMAPProxy(ProfileProxy):
         establishes the call with confirmation from the Upper Tester.
         """
 
-        def start_playback() -> None:
-            self.audio.start()
-
-        def start_capture() -> None:
-            self.capture_stream = self.le_audio.LeAudioCaptureAudio(connection=self.connection)
-
-        capture_thread = threading.Thread(target=start_capture, daemon=True)
-        playback_thread = threading.Thread(target=start_playback, daemon=True)
         assert self.connection is not None
         self.le_audio.Open(connection=self.connection)
-        self.le_audio.LeAudioStart(connection=self.connection,
-                                   audioUsage=cast(
-                                       AudioUsage,
-                                       AUDIO_USAGE_VOICE_COMMUNICATION |
-                                       AUDIO_USAGE_NOTIFICATION_RINGTONE,
-                                   ),
-                                   metadataTag="VX_AOSP_bidirectional")
-        playback_thread.start()
-        playback_thread.join()
-        self.log("Waiting for the group to enter the streaming state.")
-        self.le_audio.LeAudioWaitGroupStreamStatusChanged(
-            connection=self.connection, groupStreamStatus=GROUP_STREAM_STATUS_STREAMING)
-        self.log("The group is in the streaming state.")
-        self.le_audio.LeAudioPrepareRecorder(connection=self.connection,
-                                             audioSource=AUDIO_SOURCE_VOICE_COMMUNICATION)
-        capture_thread.start()
-        capture_thread.join()
+        self.mediaplayer.SetRepeatMode(mode=REPEAT_ALL)
+        self.mediaplayer.StartTestPlayback(
+            audio_usage=AUDIO_USAGE_VOICE_COMMUNICATION,
+            metadata_tag="VX_AOSP_BIDIRECTIONAL",
+        )
+        self.audio_control.StartRecording(
+            connection=self.connection,
+            audio_source=AUDIO_SOURCE_VOICE_COMMUNICATION,
+        )
+        self.audio_control.SetAudioMode(audio_mode=AUDIO_MODE_IN_COMMUNICATION)
+        self.audio_control.SetCommunicationDevice(connection=self.connection)
 
         return "OK"
 
@@ -188,13 +190,13 @@ class TMAPProxy(ProfileProxy):
         """
 
         def enable_call() -> None:
-            self.modem.call(IXIT_PHONE_NUMBER)
+            self.telecom.CreateConnection(number=str(IXIT_PHONE_NUMBER),
+                                          direction=DIRECTION_INCOMING)
 
         threading.Thread(target=enable_call, daemon=True).start()
-        # Give Android some time to process the incoming call to ensure
-        # the 'Incoming' call state is notified before we answer.
-        time.sleep(5)
-        self.hfp.AnswerCall()
+        self.telecom.WaitCallState(state=CALL_STATE_RINGING)
+        time.sleep(2)
+        self.telecom.AnswerCall()
         return "OK"
 
     @assert_description
@@ -204,15 +206,10 @@ class TMAPProxy(ProfileProxy):
         Procedure.
         """
 
-        def start_playback() -> None:
-            self.audio.start()
-
-        playback_thread = threading.Thread(target=start_playback, daemon=True)
         assert self.connection is not None
         self.le_audio.Open(connection=self.connection)
-        self.le_audio.LeAudioStart(connection=self.connection, audioUsage=AUDIO_USAGE_MEDIA)
-        playback_thread.start()
-        playback_thread.join()
+        self.mediaplayer.SetRepeatMode(mode=REPEAT_ALL)
+        self.mediaplayer.StartTestPlayback(audio_usage=AUDIO_USAGE_MEDIA)
         return "OK"
 
     @match_description
@@ -224,15 +221,10 @@ class TMAPProxy(ProfileProxy):
         After that, configure to streaming state.
         """
 
-        def start_playback() -> None:
-            self.audio.start()
-
-        playback_thread = threading.Thread(target=start_playback, daemon=True)
         assert self.connection is not None
         self.le_audio.Open(connection=self.connection)
-        self.le_audio.LeAudioStart(connection=self.connection, audioUsage=AUDIO_USAGE_MEDIA)
-        playback_thread.start()
-        playback_thread.join()
+        self.mediaplayer.SetRepeatMode(mode=REPEAT_ALL)
+        self.mediaplayer.StartTestPlayback(audio_usage=AUDIO_USAGE_MEDIA)
         return "OK"
 
     @assert_description
@@ -264,20 +256,20 @@ class TMAPProxy(ProfileProxy):
     @match_description
     def _mmi_20110(self, volume_setting: str, **kwargs) -> str:
         r"""
-        Please send write request to handle 0x024A with following value.
+        Please send write request to handle 0x[0-9A-Fa-f]{4} with following value.
         Volume Control Point:
             Op Code: \[4 \(0x04\)]\ Set Absolute Volume
             Change
             Counter: <WildCard: Exists>
             Volume Setting: \[(?P<volume_setting>\d+) \(0x[0-9a-fA-F]+\)\].*
         """
-        # Wait a couple seconds so the VCP is ready
-        # (subscriptions and reads are completed)
-        time.sleep(4)
+        assert self.connection is not None
+        self.vcp.SetConnectionPolicy(connection=self.connection, policy=CONNECTION_POLICY_ALLOWED)
+        self.vcp.WaitConnect(connection=self.connection)
         volume_value = int(volume_setting)
         self.log(f"Set device volume={volume_value}")
-        assert self.connection is not None
         self.vcp.SetDeviceVolume(connection=self.connection, volume=volume_value)
+        time.sleep(2)
 
         return "OK"
 
@@ -293,5 +285,13 @@ class TMAPProxy(ProfileProxy):
         """
         Please order IUT to hang up the call
         """
-        self.hfp.DeclineCall()
+        self.telecom.DeclineCall()
+        with contextlib.suppress(Exception):
+            self.mediaplayer.StopTestPlayback()
+        with contextlib.suppress(Exception):
+            self.audio_control.StopRecording()
+        with contextlib.suppress(Exception):
+            self.audio_control.ClearCommunicationDevice()
+        with contextlib.suppress(Exception):
+            self.audio_control.SetAudioMode(audio_mode=AUDIO_MODE_NORMAL)
         return "OK"

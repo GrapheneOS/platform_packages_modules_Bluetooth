@@ -62,16 +62,16 @@ TEST_F(StackBtmDevTest, btm_consolidate_dev__same_bd_addr) {
   // Allocate first device (will act as p_device to be consolidated and removed)
   BtmDevice* dev1 = btm_sec_allocate_dev_rec(bd_addr);
   ASSERT_NE(nullptr, dev1);
-  dev1->sec_rec.bond_type = BOND_TYPE_UNKNOWN;
-  dev1->device_type = BT_DEVICE_TYPE_BLE;
-  dev1->sec_rec.sec_flags = BTM_SEC_IN_USE | BTM_SEC_LE_LINK_KEY_KNOWN;
+  dev1->sec_rec.bond_type = BOND_TYPE_PERSISTENT;
+  dev1->device_type = BT_DEVICE_TYPE_BREDR;
+  dev1->sec_rec.sec_flags = BTM_SEC_IN_USE | BTM_SEC_LINK_KEY_KNOWN;
 
   // Allocate second device (will act as p_target to consolidate into)
   BtmDevice* dev2 = btm_sec_allocate_dev_rec(bd_addr);
   ASSERT_NE(nullptr, dev2);
-  dev2->sec_rec.bond_type = BOND_TYPE_PERSISTENT;
-  dev2->device_type = BT_DEVICE_TYPE_BREDR;
-  dev2->sec_rec.sec_flags = BTM_SEC_IN_USE | BTM_SEC_LINK_KEY_KNOWN;
+  dev2->sec_rec.bond_type = BOND_TYPE_UNKNOWN;
+  dev2->device_type = BT_DEVICE_TYPE_BLE;
+  dev2->sec_rec.sec_flags = BTM_SEC_IN_USE | BTM_SEC_LE_LINK_KEY_KNOWN;
 
   // Consolidate dev1 into dev2
   btm_consolidate_dev(dev2);
@@ -99,16 +99,16 @@ TEST_F(StackBtmDevTest, btm_consolidate_dev__preserve_callback) {
   // Allocate first device (old record)
   BtmDevice* dev1 = btm_sec_allocate_dev_rec(bd_addr);
   ASSERT_NE(nullptr, dev1);
-  dev1->sec_rec.bond_type = BOND_TYPE_UNKNOWN;
-  dev1->device_type = BT_DEVICE_TYPE_BLE;
-  dev1->sec_rec.sec_flags = BTM_SEC_IN_USE | BTM_SEC_LE_LINK_KEY_KNOWN;
+  dev1->sec_rec.bond_type = BOND_TYPE_PERSISTENT;
+  dev1->device_type = BT_DEVICE_TYPE_BREDR;
+  dev1->sec_rec.sec_flags = BTM_SEC_IN_USE | BTM_SEC_LINK_KEY_KNOWN;
 
   // Allocate second device (new record)
   BtmDevice* dev2 = btm_sec_allocate_dev_rec(bd_addr);
   ASSERT_NE(nullptr, dev2);
-  dev2->sec_rec.bond_type = BOND_TYPE_PERSISTENT;
-  dev2->device_type = BT_DEVICE_TYPE_BREDR;
-  dev2->sec_rec.sec_flags = BTM_SEC_IN_USE | BTM_SEC_LINK_KEY_KNOWN;
+  dev2->sec_rec.bond_type = BOND_TYPE_UNKNOWN;
+  dev2->device_type = BT_DEVICE_TYPE_BLE;
+  dev2->sec_rec.sec_flags = BTM_SEC_IN_USE | BTM_SEC_LE_LINK_KEY_KNOWN;
 
   // Set callback on dev2 (new record)
   int callback_called = 0;

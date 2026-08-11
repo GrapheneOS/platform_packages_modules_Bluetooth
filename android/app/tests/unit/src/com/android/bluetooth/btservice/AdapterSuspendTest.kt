@@ -35,6 +35,7 @@ import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.gatt.AdvertiseManager
 import com.android.bluetooth.gatt.GattService
 import com.android.bluetooth.hid.HidHostService
+import com.android.bluetooth.mockProfiles
 import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import java.util.Optional
@@ -74,10 +75,10 @@ class AdapterSuspendTest {
     @Before
     fun setUp() {
         doReturn(adapterNativeInterface).whenever(adapterService).native
-        doReturn(Optional.of(gattService)).whenever(adapterService).gattService
         doReturn(advertiseManager).whenever(gattService).advertiseManager
         doReturn(remoteDevices).whenever(adapterService).remoteDevices
         doReturn(Optional.of(hidHostService)).whenever(adapterService).hidHostService
+        adapterService.mockProfiles(gattService)
 
         testLooper = TestLooper()
 

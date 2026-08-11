@@ -405,10 +405,6 @@ public class ObexServerSockets {
                                     new ObexRejectServer(
                                             ResponseCodes.OBEX_HTTP_UNAVAILABLE, connSocket),
                                     null);
-                            // Close the connection socket to prevent resource leaks.
-
-                            connSocket.close();
-
                             // now wait for a new connect
                         } else {
                             // now wait for a new connect

@@ -3620,7 +3620,7 @@ public final class BluetoothAdapter {
     }
 
     private void getProfile(int profile, IBluetoothProfileCallback callback) {
-        callServiceIfEnabled(s -> s.getProfileOneway(profile, callback));
+        callServiceIfEnabled(s -> s.getProfile(profile, callback));
     }
 
     void removeServiceStateCallback(IBluetoothManagerCallback cb) {

@@ -277,8 +277,6 @@ public final class BluetoothLeAudioCodecConfig implements Parcelable {
     private final int mMinOctetsPerFrame;
     private final int mMaxOctetsPerFrame;
 
-
-
     private BluetoothLeAudioCodecConfig(
             @SourceCodecType int codecType,
             long codecId,

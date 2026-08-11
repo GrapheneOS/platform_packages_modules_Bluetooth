@@ -895,22 +895,6 @@ std::optional<bluetooth::Uuid> GATTS_LookupServiceUuidByStartHandle(uint16_t sta
  ******************************************************************************/
 void GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu);
 
-/*******************************************************************************
- * Function         GATTC_UpdateUserAttMtuIfNeeded
- *
- * Description      This function to be called when user requested MTU after
- *                  MTU Exchange has been already done. This will update data
- *                  length in the controller.
- *
- * Parameters        remote_bda : peer device address. (input)
- *                   transport  : physical transport of the GATT connection
- *                                 (BR/EDR or LE) (input)
- *                   user_mtu: user request mtu
- *
- ******************************************************************************/
-void GATTC_UpdateUserAttMtuIfNeeded(const RawAddress& remote_bda, tBT_TRANSPORT transport,
-                                    uint16_t user_mtu);
-
 [[nodiscard]] std::list<tCONN_ID> GATTC_GetAndRemoveListOfConnIdsWaitingForMtuRequest(
         const RawAddress& remote_bda);
 /*******************************************************************************

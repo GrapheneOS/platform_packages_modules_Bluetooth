@@ -12,26 +12,9 @@ service LeAudio {
   rpc Open(OpenRequest) returns (google.protobuf.Empty);
   // Set connection policy for the profile
   rpc LeAudioSetConnectionPolicy(LeAudioSetConnectionPolicyRequest) returns (google.protobuf.Empty);
-  // Playback audio
-  rpc LeAudioPlaybackAudio(stream LeAudioPlaybackAudioRequest)
-      returns (LeAudioPlaybackAudioResponse);
-  // Start an opened stream.
-  rpc LeAudioStart(LeAudioStartRequest) returns (google.protobuf.Empty);
-  // Stop an opened stream.
-  rpc LeAudioStop(LeAudioStopRequest) returns (google.protobuf.Empty);
-  // Stop an opened recorder.
-  rpc LeAudioStopRecorder(LeAudioStopRecorderRequest) returns (google.protobuf.Empty);
-  // Capture audio
-  rpc LeAudioCaptureAudio(LeAudioCaptureAudioRequest) returns (stream LeAudioCaptureAudioResponse);
-  // Prepare recorder
-  rpc LeAudioPrepareRecorder(LeAudioPrepareRecorderRequest) returns (google.protobuf.Empty);
   // Wait for a group stream status change
   rpc LeAudioWaitGroupStreamStatusChanged(LeAudioWaitGroupStreamStatusChangedRequest)
       returns (google.protobuf.Empty);
-  // Get ringer mode
-  rpc LeAudioGetRingerMode(google.protobuf.Empty) returns (LeAudioGetRingerModeResponse);
-  // Set ringer mode
-  rpc LeAudioSetRingerMode(LeAudioSetRingerModeRequest) returns (google.protobuf.Empty);
 }
 
 enum LeAudioConnectionPolicy {
@@ -79,12 +62,6 @@ enum GroupStreamStatus {
   GROUP_STREAM_STATUS_STREAMING = 1;
 }
 
-enum RingerMode {
-  RINGER_MODE_SILENT = 0;
-  RINGER_MODE_VIBRATE = 1;
-  RINGER_MODE_NORMAL = 2;
-}
-
 message OpenRequest {
   Connection connection = 1;
 }
@@ -95,60 +72,8 @@ message LeAudioSetConnectionPolicyRequest {
   LeAudioConnectionPolicy policy = 2;
 }
 
-// Request for the `LeAudioStart` method.
-message LeAudioStartRequest {
-  Connection connection = 1;
-  AudioUsage audioUsage = 2;
-  string metadataTag = 3;
-}
-
-// Request of the `PlaybackAudio` method.
-message LeAudioPlaybackAudioRequest {
-  // Audio data to playback.
-  bytes data = 1;
-}
-
-// Response of the `LeAudioPlaybackAudio` method.
-message LeAudioPlaybackAudioResponse {}
-
-// Request of the `LeAudioStop` method.
-message LeAudioStopRequest {
-  Connection connection = 1;
-}
-
-// Request of the `LeAudioCaptureAudio` method.
-message LeAudioCaptureAudioRequest {
-  Connection connection = 1;
-}
-
-// Response of the `LeAudioCaptureAudio` method.
-message LeAudioCaptureAudioResponse {
-  bytes data = 1;
-}
-
-// Request of the `LeAudioPrepareRecorder` method.
-message LeAudioPrepareRecorderRequest {
-  Connection connection = 1;
-  AudioSource audioSource = 2;
-}
-
-// Request of the `LeAudioStopRecorder` method.
-message LeAudioStopRecorderRequest {
-  Connection connection = 1;
-}
-
 // Request of the `LeAudioWaitGroupStreamStatusChanged` method.
 message LeAudioWaitGroupStreamStatusChangedRequest {
   Connection connection = 1;
   GroupStreamStatus groupStreamStatus = 2;
-}
-
-// Response of the `LeAudioGetSilentMode` method.
-message LeAudioGetRingerModeResponse {
-  RingerMode ringerMode = 1;
-}
-
-// Request of the `LeAudioSetRingerMode` method.
-message LeAudioSetRingerModeRequest {
-  RingerMode ringerMode = 1;
 }

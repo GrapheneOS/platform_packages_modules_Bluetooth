@@ -78,8 +78,8 @@ constructor(
 
     override fun onDiscovered() = dispatchToCurrentState { it.onDiscovered() }
 
-    override fun onCallState(calls: Array<CcpCall>) = dispatchToCurrentState {
-        it.onCallState(calls)
+    override fun onCallState(callsList: Array<CcpCall>) = dispatchToCurrentState {
+        it.onCallState(callsList)
     }
 
     override fun onCallControlResult(opcode: Int, callIndex: Int, result: Int) =

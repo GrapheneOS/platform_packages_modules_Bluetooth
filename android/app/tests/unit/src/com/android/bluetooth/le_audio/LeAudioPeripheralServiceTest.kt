@@ -16,22 +16,27 @@
 
 package com.android.bluetooth.le_audio
 
-import android.Manifest
+import android.Manifest.permission.BLUETOOTH_CONNECT
+import android.Manifest.permission.BLUETOOTH_PRIVILEGED
 import android.app.BroadcastOptions
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothLeAudioPeripheral
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothProfile.STATE_CONNECTED
+import android.bluetooth.BluetoothProfile.STATE_DISCONNECTED
 import android.bluetooth.IBluetoothLeAudioPeripheralCallback
-import android.content.Intent
 import android.media.AudioManager
 import android.os.IBinder
 import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.TestLooper
 import com.android.bluetooth.TestUtils.getTestDevice
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
+import com.android.bluetooth.intentThat
 import com.android.bluetooth.le_audio.LeAudioPeripheralNativeCallback.Companion.CONNECTION_STATE_CONNECTED
 import com.android.bluetooth.le_audio.LeAudioPeripheralNativeCallback.Companion.CONNECTION_STATE_DISCONNECTED
 import com.android.bluetooth.mockGetSystemService
@@ -46,7 +51,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
-import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doThrow
@@ -164,16 +168,16 @@ class LeAudioPeripheralServiceTest {
 
         // Test cases
         // 1. Requesting only connected devices
-        var states = intArrayOf(BluetoothProfile.STATE_CONNECTED)
+        var states = intArrayOf(STATE_CONNECTED)
         assertThat(service.getDevicesMatchingConnectionStates(states))
             .containsExactly(connectedDevice)
 
         // 2. Requesting only disconnected devices
-        states = intArrayOf(BluetoothProfile.STATE_DISCONNECTED)
+        states = intArrayOf(STATE_DISCONNECTED)
         assertThat(service.getDevicesMatchingConnectionStates(states)).containsExactly(bondedDevice)
 
         // 3. Requesting both connected and disconnected devices
-        states = intArrayOf(BluetoothProfile.STATE_CONNECTED, BluetoothProfile.STATE_DISCONNECTED)
+        states = intArrayOf(STATE_CONNECTED, STATE_DISCONNECTED)
         assertThat(service.getDevicesMatchingConnectionStates(states))
             .containsExactly(connectedDevice, bondedDevice)
 
@@ -194,9 +198,8 @@ class LeAudioPeripheralServiceTest {
 
         service.setPolicyManagerForTesting(mockPolicyManager)
 
-        assertThat(service.getConnectionState(device1)).isEqualTo(BluetoothProfile.STATE_CONNECTED)
-        assertThat(service.getConnectionState(device2))
-            .isEqualTo(BluetoothProfile.STATE_DISCONNECTED)
+        assertThat(service.getConnectionState(device1)).isEqualTo(STATE_CONNECTED)
+        assertThat(service.getConnectionState(device2)).isEqualTo(STATE_DISCONNECTED)
     }
 
     @Test
@@ -295,8 +298,6 @@ class LeAudioPeripheralServiceTest {
     @Test
     @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
     fun onConnectionStateChanged_sendsBroadcastOnConnection() {
-        val intentCaptor = argumentCaptor<Intent>()
-        val permissionCaptor = argumentCaptor<Array<String>>()
         val peerStreams = mutableMapOf<BluetoothDevice, MutableMap<Int, LeAudioStream>>()
 
         doReturn(peerStreams).whenever(mockPolicyManager).peerStreams
@@ -314,35 +315,20 @@ class LeAudioPeripheralServiceTest {
         // Then
         verify(adapterService)
             .sendBroadcastMultiplePermissions(
-                intentCaptor.capture(),
-                permissionCaptor.capture(),
+                intentThat(
+                    hasAction(BluetoothLeAudioPeripheral.ACTION_CONNECTION_STATE_CHANGED),
+                    hasExtra(BluetoothDevice.EXTRA_DEVICE, device1),
+                    hasExtra(BluetoothProfile.EXTRA_STATE, STATE_CONNECTED),
+                    hasExtra(BluetoothProfile.EXTRA_PREVIOUS_STATE, STATE_DISCONNECTED),
+                ),
+                eq(arrayOf(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)),
                 anyOrNull<BroadcastOptions>(),
-            )
-
-        val intent = intentCaptor.firstValue
-        assertThat(intent.action)
-            .isEqualTo(BluetoothLeAudioPeripheral.ACTION_CONNECTION_STATE_CHANGED)
-        assertThat(
-                intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
-            )
-            .isEqualTo(device1)
-        assertThat(intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1))
-            .isEqualTo(BluetoothProfile.STATE_CONNECTED)
-        assertThat(intent.getIntExtra(BluetoothProfile.EXTRA_PREVIOUS_STATE, -1))
-            .isEqualTo(BluetoothProfile.STATE_DISCONNECTED)
-        assertThat(permissionCaptor.firstValue)
-            .asList()
-            .containsExactly(
-                Manifest.permission.BLUETOOTH_CONNECT,
-                Manifest.permission.BLUETOOTH_PRIVILEGED,
             )
     }
 
     @Test
     @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
     fun onConnectionStateChanged_sendsBroadcastOnDisconnection() {
-        val intentCaptor = argumentCaptor<Intent>()
-        val permissionCaptor = argumentCaptor<Array<String>>()
         val peerStreams =
             mutableMapOf<BluetoothDevice, MutableMap<Int, LeAudioStream>>(device1 to mutableMapOf())
 
@@ -361,27 +347,14 @@ class LeAudioPeripheralServiceTest {
         // Then
         verify(adapterService)
             .sendBroadcastMultiplePermissions(
-                intentCaptor.capture(),
-                permissionCaptor.capture(),
+                intentThat(
+                    hasAction(BluetoothLeAudioPeripheral.ACTION_CONNECTION_STATE_CHANGED),
+                    hasExtra(BluetoothDevice.EXTRA_DEVICE, device1),
+                    hasExtra(BluetoothProfile.EXTRA_STATE, STATE_DISCONNECTED),
+                    hasExtra(BluetoothProfile.EXTRA_PREVIOUS_STATE, STATE_CONNECTED),
+                ),
+                eq(arrayOf(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)),
                 anyOrNull<BroadcastOptions>(),
-            )
-
-        val intent = intentCaptor.firstValue
-        assertThat(intent.action)
-            .isEqualTo(BluetoothLeAudioPeripheral.ACTION_CONNECTION_STATE_CHANGED)
-        assertThat(
-                intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
-            )
-            .isEqualTo(device1)
-        assertThat(intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1))
-            .isEqualTo(BluetoothProfile.STATE_DISCONNECTED)
-        assertThat(intent.getIntExtra(BluetoothProfile.EXTRA_PREVIOUS_STATE, -1))
-            .isEqualTo(BluetoothProfile.STATE_CONNECTED)
-        assertThat(permissionCaptor.firstValue)
-            .asList()
-            .containsExactly(
-                Manifest.permission.BLUETOOTH_CONNECT,
-                Manifest.permission.BLUETOOTH_PRIVILEGED,
             )
     }
 

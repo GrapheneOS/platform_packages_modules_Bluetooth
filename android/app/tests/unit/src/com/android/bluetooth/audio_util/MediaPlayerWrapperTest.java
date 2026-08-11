@@ -250,10 +250,11 @@ public class MediaPlayerWrapperTest {
 
         // Test isMetadataSynced() is false when the playback state points
         // to a song that's not in the queue
-        PlaybackState invalidState = new PlaybackState.Builder()
-                .setActiveQueueItemId(200)
-                .setState(PlaybackState.STATE_PAUSED, 0, 1.0f)
-                .build();
+        PlaybackState invalidState =
+                new PlaybackState.Builder()
+                        .setActiveQueueItemId(200)
+                        .setState(PlaybackState.STATE_PAUSED, 0, 1.0f)
+                        .build();
         doReturn(invalidState).when(mMockController).getPlaybackState();
         callback.onPlaybackStateChanged(invalidState);
         assertThat(wrapper.isMetadataSynced()).isFalse();

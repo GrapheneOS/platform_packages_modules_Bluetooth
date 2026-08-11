@@ -436,7 +436,8 @@ public class A2dpService extends ConnectableProfile {
 
             // Make sure the volume is stored before the device is removed from active status.
             getAdapterService()
-                    .getAvrcpTargetService()
+                    .getProfileManager()
+                    .getAvrcpTarget()
                     .ifPresent(avrcpTarget -> avrcpTarget.handleA2dpActiveDeviceChanged(null));
 
             updateAndBroadcastActiveDevice(null);
@@ -587,7 +588,7 @@ public class A2dpService extends ConnectableProfile {
 
             // Tasks of Bluetooth are done, and now restore the AudioManager side.
             int rememberedVolume = -1;
-            final var avrcpTarget = getAdapterService().getAvrcpTargetService();
+            final var avrcpTarget = getAdapterService().getProfileManager().getAvrcpTarget();
             if (avrcpTarget.isPresent()) {
                 rememberedVolume = avrcpTarget.get().getRememberedVolumeForDevice(newActiveDevice);
                 // Make sure the volume is stored before the device is set to active.
@@ -660,7 +661,8 @@ public class A2dpService extends ConnectableProfile {
 
     public void setAvrcpAbsoluteVolume(int volume) {
         getAdapterService()
-                .getAvrcpTargetService()
+                .getProfileManager()
+                .getAvrcpTarget()
                 .ifPresent(avrcpTarget -> avrcpTarget.sendVolumeChanged(volume));
     }
 
@@ -1371,7 +1373,8 @@ public class A2dpService extends ConnectableProfile {
             }
         }
         getAdapterService()
-                .getAvrcpTargetService()
+                .getProfileManager()
+                .getAvrcpTarget()
                 .ifPresent(
                         avrcpTarget ->
                                 avrcpTarget.handleA2dpConnectionStateChanged(device, toState));

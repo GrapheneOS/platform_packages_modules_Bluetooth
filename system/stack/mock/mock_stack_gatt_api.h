@@ -58,21 +58,6 @@ extern struct GATTC_GetAndRemoveListOfConnIdsWaitingForMtuRequest
 
 // Shared state between mocked functions and tests
 // Name: GATTC_ConfigureMTU
-// Params: RawAddress& remote_bda, tBT_TRANSPORT transport,
-//         uint16_t user_mtu
-// Return: void
-struct GATTC_UpdateUserAttMtuIfNeeded {
-  std::function<void(const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t user_mtu)>
-          body{[](const RawAddress& /* remote_bda */, tBT_TRANSPORT /* transport */,
-                  uint16_t /* user_mtu */) {}};
-  void operator()(const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t user_mtu) {
-    body(remote_bda, transport, user_mtu);
-  }
-};
-extern struct GATTC_UpdateUserAttMtuIfNeeded GATTC_UpdateUserAttMtuIfNeeded;
-
-// Shared state between mocked functions and tests
-// Name: GATTC_ConfigureMTU
 // Params: uint16_t conn_id, uint16_t mtu
 // Return: void
 struct GATTC_ConfigureMTU {

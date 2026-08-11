@@ -19,6 +19,7 @@ package com.android.bluetooth.avrcp;
 import static android.Manifest.permission.MEDIA_CONTENT_CONTROL;
 
 import static com.android.bluetooth.TestUtils.mockGetSystemService;
+import static com.android.bluetooth.TestUtils.mockProfiles;
 import static com.android.bluetooth.TestUtils.mockSystemPropertyGet;
 import static com.android.bluetooth.avrcp.AvrcpVersion.AVRCP_VERSION_1_5_STRING;
 import static com.android.bluetooth.avrcp.AvrcpVersion.AVRCP_VERSION_PROPERTY;
@@ -71,7 +72,6 @@ import org.mockito.Mockito;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 
 /** Test cases for {@link AvrcpTargetService}. */
 @SmallTest
@@ -116,6 +116,7 @@ public class AvrcpTargetServiceTest extends BaseRealStorageManagerTest {
         mockSystemPropertyGet(AVRCP_VERSION_PROPERTY, AVRCP_VERSION_1_5_STRING);
         mockGetSystemService(mAdapterService, AudioManager.class, mAudioManager);
         mockGetSystemService(mAdapterService, MediaSessionManager.class, mMediaSessionManager);
+        mockProfiles(mAdapterService, mA2dpService);
 
         doReturn(mLooper.getNewExecutor()).when(mAdapterService).getMainExecutor();
 
@@ -127,7 +128,6 @@ public class AvrcpTargetServiceTest extends BaseRealStorageManagerTest {
                 .when(mAdapterService)
                 .getSharedPreferences(anyString(), anyInt());
 
-        doReturn(Optional.of(mA2dpService)).when(mAdapterService).getA2dpService();
         doReturn(BluetoothProfile.CONNECTION_POLICY_ALLOWED)
                 .when(mA2dpService)
                 .getConnectionPolicy(any());

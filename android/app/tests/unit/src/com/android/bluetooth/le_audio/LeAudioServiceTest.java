@@ -37,6 +37,7 @@ import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
 
 import static com.android.bluetooth.TestUtils.getTestDevice;
 import static com.android.bluetooth.TestUtils.mockGetSystemService;
+import static com.android.bluetooth.TestUtils.mockProfiles;
 import static com.android.bluetooth.le_audio.LeAudioStateMachine.CONNECT_TIMEOUT;
 import static com.android.bluetooth.le_audio.LeAudioTmapGattServer.TMAP_ROLE_FLAG_BMS;
 import static com.android.bluetooth.le_audio.LeAudioTmapGattServer.TMAP_ROLE_FLAG_CG;
@@ -297,8 +298,6 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         ExtendedMockito.doReturn(true)
                 .when(() -> Config.isProfileSupported(BluetoothProfile.LE_AUDIO));
 
-        doReturn(Optional.of(mTbsService)).when(mAdapterService).getTbsService();
-
         doAnswer(invocation -> mBondedDevices).when(mAdapterService).getBondedDevices();
         doAnswer(
                         invocation -> {
@@ -331,8 +330,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
                 .when(mAdapterService)
                 .getDeviceFromByte(Util.getBytesFromAddress("FF:FF:FF:FF:FF:FF"));
 
-        doReturn(Optional.of(mA2dpService)).when(mAdapterService).getA2dpService();
-        doReturn(Optional.of(mBassClientService)).when(mAdapterService).getBassClientService();
+        mockProfiles(mAdapterService, mA2dpService, mBassClientService, mMcpService, mTbsService);
         doReturn(Optional.of(mCsipSetCoordinatorService))
                 .when(mAdapterService)
                 .getCsipSetCoordinatorService();
@@ -340,7 +338,6 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         doReturn(Optional.of(mHeadsetService)).when(mAdapterService).getHeadsetService();
         doReturn(Optional.of(mHidHostService)).when(mAdapterService).getHidHostService();
         doReturn(Optional.of(mHearingAidService)).when(mAdapterService).getHearingAidService();
-        doReturn(Optional.of(mMcpService)).when(mAdapterService).getMcpService();
         doReturn(Optional.of(mVolumeControlService))
                 .when(mAdapterService)
                 .getVolumeControlService();

@@ -19,6 +19,7 @@ package com.android.bluetooth.telephony;
 import static android.platform.test.flag.junit.DeviceFlagsValueProvider.createCheckFlagsRule;
 
 import static com.android.bluetooth.TestUtils.mockGetSystemService;
+import static com.android.bluetooth.TestUtils.mockProfiles;
 import static com.android.bluetooth.telephony.BluetoothInCallService.Result;
 import static com.android.bluetooth.telephony.BluetoothInCallService.TerminationReason;
 
@@ -133,7 +134,7 @@ public class BluetoothInCallServiceTest {
     public void setUp() {
         ExtendedMockito.doReturn(mAdapterService)
                 .when(() -> AdapterService.deprecatedGetAdapterService());
-        doReturn(Optional.of(mTbsService)).when(mAdapterService).getTbsService();
+        mockProfiles(mAdapterService, mTbsService);
         doReturn(Optional.of(mHeadsetService)).when(mAdapterService).getHeadsetService();
         doReturn(true).when(mCallInfo).isNullCall(null);
         doReturn(false).when(mCallInfo).isNullCall(notNull());

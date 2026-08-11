@@ -611,6 +611,27 @@ class MediaAudioDeviceTest {
         verifyNoMoreInteractions(audioSourceClassic)
     }
 
+    @Test
+    fun setActive_toTrueWhenAlreadyActive_noOp() {
+        addMediaSource(expectedCount = 1, mediaSourceClassic)
+        addAudioSource(expectedCount = 1, audioSourceClassic)
+
+        mediaAudioDevice.setActiveSource(true)
+
+        assertThat(mediaAudioDevice.isActiveSource()).isTrue()
+        verify(audioSourceClassic).prepare()
+
+        clearInvocations(mediaSourceClassic, audioSourceClassic)
+
+        // Act: set active again
+        mediaAudioDevice.setActiveSource(true)
+
+        // There should be no repeated preparation or pause
+        assertThat(mediaAudioDevice.isActiveSource()).isTrue()
+        verifyNoMoreInteractions(mediaSourceClassic)
+        verifyNoMoreInteractions(audioSourceClassic)
+    }
+
     /* Test: When becoming inactive, the preferred audio stream should be released and the preferred
      * Media source should be paused
      */

@@ -39,6 +39,7 @@ bool source_client_write_called = false;
 bool stream_started_called = false;
 bool stream_suspended_called = false;
 bluetooth::audio::aidl::BluetoothAudioCtrlAck stream_started_ack;
+bluetooth::audio::aidl::BluetoothAudioCtrlAck stream_suspended_ack;
 bool update_audio_config_called = false;
 bool start_session_called = false;
 bool end_session_called = false;
@@ -120,8 +121,9 @@ int BluetoothAudioClientInterface::EndSession() {
   return 0;
 }
 
-void BluetoothAudioClientInterface::StreamSuspended(const BluetoothAudioCtrlAck& /*ack*/) {
+void BluetoothAudioClientInterface::StreamSuspended(const BluetoothAudioCtrlAck& ack) {
   stream_suspended_called = true;
+  stream_suspended_ack = ack;
 }
 
 std::vector<AudioCapabilities> BluetoothAudioClientInterface::GetAudioCapabilities(
@@ -304,9 +306,13 @@ protected:
     SetEncodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
     SetDecodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
     SetHalVersion(bluetooth::audio::BluetoothAudioHalTransport::AIDL, 4, 0);
+    com_android_bluetooth_flags_reset_flags();
   }
 
-  virtual void TearDown() override { cleanup_message_loop_thread(); }
+  virtual void TearDown() override {
+    com_android_bluetooth_flags_reset_flags();
+    cleanup_message_loop_thread();
+  }
 };
 
 TEST_F(HfpClientInterfaceTest, InitEncodeInterfaceAndRead) {
@@ -505,11 +511,47 @@ TEST_F(HfpClientInterfaceTest, EncodeCancelStreamingRequest) {
   ASSERT_EQ(bluetooth::audio::aidl::hfp::hfp_encoding_transport_pending_cmd,
             bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
 
-  // Test case: pending_cmd is HFP_CTRL_CMD_SUSPEND
+  // Test case: pending_cmd is HFP_CTRL_CMD_SUSPEND (flag disabled)
   stream_suspended_called = false;
+  set_com_android_bluetooth_flags_hfp_aidl_suspend_pending_ack(false);
   SetEncodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_SUSPEND);
   encode_->CancelStreamingRequest();
   ASSERT_TRUE(stream_suspended_called);
+  ASSERT_EQ(stream_suspended_ack, bluetooth::audio::aidl::BluetoothAudioCtrlAck::SUCCESS_FINISHED);
+  ASSERT_EQ(bluetooth::audio::aidl::hfp::hfp_encoding_transport_pending_cmd,
+            bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
+
+  HfpClientInterface::Get()->ReleaseEncode(encode_);
+}
+
+TEST_F(HfpClientInterfaceTest, EncodeCancelStreamingRequest_FlagEnabled_StreamActive) {
+  set_com_android_bluetooth_flags_hfp_aidl_suspend_pending_ack(true);
+  HfpClientInterface::Encode* encode_ = HfpClientInterface::Get()->GetEncode(&message_loop_thread);
+  ASSERT_NE(nullptr, encode_);
+
+  stream_suspended_called = false;
+  bluetooth::audio::aidl::hfp::encoding_transport_is_stream_active_ret = true;
+  SetEncodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_SUSPEND);
+  encode_->CancelStreamingRequest();
+  ASSERT_TRUE(stream_suspended_called);
+  ASSERT_EQ(stream_suspended_ack, bluetooth::audio::aidl::BluetoothAudioCtrlAck::FAILURE);
+  ASSERT_EQ(bluetooth::audio::aidl::hfp::hfp_encoding_transport_pending_cmd,
+            bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
+
+  HfpClientInterface::Get()->ReleaseEncode(encode_);
+}
+
+TEST_F(HfpClientInterfaceTest, EncodeCancelStreamingRequest_FlagEnabled_StreamInactive) {
+  set_com_android_bluetooth_flags_hfp_aidl_suspend_pending_ack(true);
+  HfpClientInterface::Encode* encode_ = HfpClientInterface::Get()->GetEncode(&message_loop_thread);
+  ASSERT_NE(nullptr, encode_);
+
+  stream_suspended_called = false;
+  bluetooth::audio::aidl::hfp::encoding_transport_is_stream_active_ret = false;
+  SetEncodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_SUSPEND);
+  encode_->CancelStreamingRequest();
+  ASSERT_TRUE(stream_suspended_called);
+  ASSERT_EQ(stream_suspended_ack, bluetooth::audio::aidl::BluetoothAudioCtrlAck::SUCCESS_FINISHED);
   ASSERT_EQ(bluetooth::audio::aidl::hfp::hfp_encoding_transport_pending_cmd,
             bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
 
@@ -629,11 +671,47 @@ TEST_F(HfpClientInterfaceTest, DecodeCancelStreamingRequest) {
   ASSERT_EQ(bluetooth::audio::aidl::hfp::hfp_decoding_transport_pending_cmd,
             bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
 
-  // Test case: pending_cmd is HFP_CTRL_CMD_SUSPEND
+  // Test case: pending_cmd is HFP_CTRL_CMD_SUSPEND (flag disabled)
   stream_suspended_called = false;
+  set_com_android_bluetooth_flags_hfp_aidl_suspend_pending_ack(false);
   SetDecodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_SUSPEND);
   decode_->CancelStreamingRequest();
   ASSERT_TRUE(stream_suspended_called);
+  ASSERT_EQ(stream_suspended_ack, bluetooth::audio::aidl::BluetoothAudioCtrlAck::SUCCESS_FINISHED);
+  ASSERT_EQ(bluetooth::audio::aidl::hfp::hfp_decoding_transport_pending_cmd,
+            bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
+
+  HfpClientInterface::Get()->ReleaseDecode(decode_);
+}
+
+TEST_F(HfpClientInterfaceTest, DecodeCancelStreamingRequest_FlagEnabled_StreamActive) {
+  set_com_android_bluetooth_flags_hfp_aidl_suspend_pending_ack(true);
+  HfpClientInterface::Decode* decode_ = HfpClientInterface::Get()->GetDecode(&message_loop_thread);
+  ASSERT_NE(nullptr, decode_);
+
+  stream_suspended_called = false;
+  bluetooth::audio::aidl::hfp::decoding_transport_is_stream_active_ret = true;
+  SetDecodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_SUSPEND);
+  decode_->CancelStreamingRequest();
+  ASSERT_TRUE(stream_suspended_called);
+  ASSERT_EQ(stream_suspended_ack, bluetooth::audio::aidl::BluetoothAudioCtrlAck::FAILURE);
+  ASSERT_EQ(bluetooth::audio::aidl::hfp::hfp_decoding_transport_pending_cmd,
+            bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
+
+  HfpClientInterface::Get()->ReleaseDecode(decode_);
+}
+
+TEST_F(HfpClientInterfaceTest, DecodeCancelStreamingRequest_FlagEnabled_StreamInactive) {
+  set_com_android_bluetooth_flags_hfp_aidl_suspend_pending_ack(true);
+  HfpClientInterface::Decode* decode_ = HfpClientInterface::Get()->GetDecode(&message_loop_thread);
+  ASSERT_NE(nullptr, decode_);
+
+  stream_suspended_called = false;
+  bluetooth::audio::aidl::hfp::decoding_transport_is_stream_active_ret = false;
+  SetDecodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_SUSPEND);
+  decode_->CancelStreamingRequest();
+  ASSERT_TRUE(stream_suspended_called);
+  ASSERT_EQ(stream_suspended_ack, bluetooth::audio::aidl::BluetoothAudioCtrlAck::SUCCESS_FINISHED);
   ASSERT_EQ(bluetooth::audio::aidl::hfp::hfp_decoding_transport_pending_cmd,
             bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
 
@@ -730,11 +808,49 @@ TEST_F(HfpClientInterfaceTest, OffloadCancelStreamingRequest) {
   ASSERT_EQ(bluetooth::audio::aidl::hfp::hfp_encoding_transport_pending_cmd,
             bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
 
-  // Test case: pending_cmd is HFP_CTRL_CMD_SUSPEND
+  // Test case: pending_cmd is HFP_CTRL_CMD_SUSPEND (flag disabled)
   stream_suspended_called = false;
+  set_com_android_bluetooth_flags_hfp_aidl_suspend_pending_ack(false);
   SetEncodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_SUSPEND);
   offload_->CancelStreamingRequest();
   ASSERT_TRUE(stream_suspended_called);
+  ASSERT_EQ(stream_suspended_ack, bluetooth::audio::aidl::BluetoothAudioCtrlAck::SUCCESS_FINISHED);
+  ASSERT_EQ(bluetooth::audio::aidl::hfp::hfp_encoding_transport_pending_cmd,
+            bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
+
+  HfpClientInterface::Get()->ReleaseOffload(offload_);
+}
+
+TEST_F(HfpClientInterfaceTest, OffloadCancelStreamingRequest_FlagEnabled_StreamActive) {
+  set_com_android_bluetooth_flags_hfp_aidl_suspend_pending_ack(true);
+  HfpClientInterface::Offload* offload_ =
+          HfpClientInterface::Get()->GetOffload(&message_loop_thread);
+  ASSERT_NE(nullptr, offload_);
+
+  stream_suspended_called = false;
+  bluetooth::audio::aidl::hfp::encoding_transport_is_stream_active_ret = true;
+  SetEncodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_SUSPEND);
+  offload_->CancelStreamingRequest();
+  ASSERT_TRUE(stream_suspended_called);
+  ASSERT_EQ(stream_suspended_ack, bluetooth::audio::aidl::BluetoothAudioCtrlAck::FAILURE);
+  ASSERT_EQ(bluetooth::audio::aidl::hfp::hfp_encoding_transport_pending_cmd,
+            bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
+
+  HfpClientInterface::Get()->ReleaseOffload(offload_);
+}
+
+TEST_F(HfpClientInterfaceTest, OffloadCancelStreamingRequest_FlagEnabled_StreamInactive) {
+  set_com_android_bluetooth_flags_hfp_aidl_suspend_pending_ack(true);
+  HfpClientInterface::Offload* offload_ =
+          HfpClientInterface::Get()->GetOffload(&message_loop_thread);
+  ASSERT_NE(nullptr, offload_);
+
+  stream_suspended_called = false;
+  bluetooth::audio::aidl::hfp::encoding_transport_is_stream_active_ret = false;
+  SetEncodingPendingCmd(bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_SUSPEND);
+  offload_->CancelStreamingRequest();
+  ASSERT_TRUE(stream_suspended_called);
+  ASSERT_EQ(stream_suspended_ack, bluetooth::audio::aidl::BluetoothAudioCtrlAck::SUCCESS_FINISHED);
   ASSERT_EQ(bluetooth::audio::aidl::hfp::hfp_encoding_transport_pending_cmd,
             bluetooth::audio::aidl::hfp::HFP_CTRL_CMD_NONE);
 

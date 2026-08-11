@@ -42,7 +42,6 @@ import android.util.Log;
 
 import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.Util;
-import com.android.bluetooth.btservice.DeviceProperties;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.metrics.MetricsLogger;
 import com.android.bluetooth.profile.ConnectableProfile;
@@ -1183,20 +1182,17 @@ public final class BondStateMachine extends StateMachine {
         // Clear profile policies
         Stream.of(
                         mAdapterService.getHidHostService(),
-                        mAdapterService.getA2dpService(),
+                        mAdapterService.getProfileManager().getA2dp(),
                         mAdapterService.getHeadsetService(),
                         mAdapterService.getHeadsetClientService(),
-                        mAdapterService.getA2dpSinkService(),
+                        mAdapterService.getProfileManager().getA2dpSink(),
                         mAdapterService.getPbapClientService(),
                         mAdapterService.getLeAudioService(),
                         mAdapterService.getCsipSetCoordinatorService(),
                         mAdapterService.getVolumeControlService(),
                         mAdapterService.getHapClientService())
                 .flatMap(Optional::stream)
-                .forEach(
-                        profile -> {
-                            profile.setConnectionPolicy(device, CONNECTION_POLICY_UNKNOWN);
-                        });
+                .forEach(profile -> profile.setConnectionPolicy(device, CONNECTION_POLICY_UNKNOWN));
     }
 
     /**
@@ -1231,10 +1227,10 @@ public final class BondStateMachine extends StateMachine {
             mAdapterService.setPhonebookAccessPermission(device, BluetoothDevice.ACCESS_UNKNOWN);
             mAdapterService.setMessageAccessPermission(device, BluetoothDevice.ACCESS_UNKNOWN);
             mAdapterService.setSimAccessPermission(device, BluetoothDevice.ACCESS_UNKNOWN);
-            connectableProfiles.add(mAdapterService.getA2dpService());
+            connectableProfiles.add(mAdapterService.getProfileManager().getA2dp());
             connectableProfiles.add(mAdapterService.getHeadsetService());
             connectableProfiles.add(mAdapterService.getHeadsetClientService());
-            connectableProfiles.add(mAdapterService.getA2dpSinkService());
+            connectableProfiles.add(mAdapterService.getProfileManager().getA2dpSink());
             connectableProfiles.add(mAdapterService.getPbapClientService());
         }
 

@@ -28,7 +28,7 @@ void FuzzHciHal::registerIncomingPacketCallback(HciHalCallbacks* callbacks) {
   callbacks_ = callbacks;
 }
 
-void FuzzHciHal::unregisterIncomingPacketCallback() { callbacks_ = nullptr; }
+void FuzzHciHal::unregisterIncomingPacketCallback() { callbacks_ = &null_callbacks_; }
 
 void FuzzHciHal::injectArbitrary(FuzzedDataProvider& fdp) {
   const uint8_t action = fdp.ConsumeIntegralInRange(0, 4);

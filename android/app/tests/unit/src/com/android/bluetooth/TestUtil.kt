@@ -23,19 +23,27 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothDevice.AddressType
 import android.bluetooth.BluetoothManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Resources
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bluetooth.btservice.AdapterService
+import com.android.bluetooth.btservice.ProfileManager
 import com.android.bluetooth.le_scan.ScannerId
+import com.android.bluetooth.profile.ProfileService
 import com.google.common.truth.Truth.assertThat
+import java.util.Optional
+import org.hamcrest.Matcher
+import org.hamcrest.core.AllOf.allOf
 import org.mockito.Mockito
 import org.mockito.Mockito.lenient
+import org.mockito.hamcrest.MockitoHamcrest
 import org.mockito.kotlin.KStubbing
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.spy
 import org.mockito.kotlin.whenever
 
 private val context: Context
@@ -122,6 +130,15 @@ internal fun Context.mockPrivilegedPermission(granted: Boolean) {
     doReturn(res).whenever(this).checkCallingOrSelfPermission(eq(BLUETOOTH_PRIVILEGED))
 }
 
+internal fun AdapterService.mockProfiles(vararg profiles: ProfileService) {
+    val profileManager = spy(ProfileManager())
+    doReturn(profileManager).whenever(this).profileManager
+    profiles.forEach { profile ->
+        val klass = profile.javaClass
+        doReturn(Optional.of(profile)).whenever(profileManager).findStarted(klass)
+    }
+}
+
 /**
  * Workarounds to support equality matching of value classes in Mockito-Kotlin < 6.2.0.
  * https://github.com/mockito/mockito-kotlin/issues/456
@@ -148,3 +165,5 @@ fun anyScannerId(): ScannerId {
     Mockito.anyInt()
     return ScannerId(0)
 }
+
+fun intentThat(vararg matchers: Matcher<Intent>) = MockitoHamcrest.argThat(allOf(*matchers))

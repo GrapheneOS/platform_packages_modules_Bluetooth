@@ -29,7 +29,6 @@ import static android.bluetooth.BluetoothDevice.BOND_BONDING;
 import static android.bluetooth.BluetoothDevice.TRANSPORT_LE;
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED;
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN;
-import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTING;
 import static android.bluetooth.BluetoothProfile.getProfileName;
@@ -137,9 +136,8 @@ import com.android.bluetooth.avrcpcontroller.AvrcpControllerService;
 import com.android.bluetooth.bas.BatteryService;
 import com.android.bluetooth.bass_client.BassClientService;
 import com.android.bluetooth.broadcastsink.BroadcastSinkService;
-import com.android.bluetooth.btservice.InteropUtil.InteropFeature;
-import com.android.bluetooth.btservice.DeviceProperties;
 import com.android.bluetooth.btservice.DeviceProperties.TakSession;
+import com.android.bluetooth.btservice.InteropUtil.InteropFeature;
 import com.android.bluetooth.btservice.bluetoothkeystore.BluetoothKeystoreNativeInterface;
 import com.android.bluetooth.btservice.bluetoothkeystore.BluetoothKeystoreService;
 import com.android.bluetooth.call_audio.sink.CallAudioServer;
@@ -227,14 +225,13 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 public class AdapterService extends Service {
     private static final String TAG = Util.BT_PREFIX + AdapterService.class.getSimpleName();
 
-    private static final int MESSAGE_PROFILE_SERVICE_STATE_CHANGED = 1;
-    private static final int MESSAGE_PROFILE_SERVICE_REGISTERED = 2;
-    private static final int MESSAGE_PROFILE_SERVICE_UNREGISTERED = 3;
+    @VisibleForTesting static final int MESSAGE_PROFILE_SERVICE_STATE_CHANGED = 1;
+    @VisibleForTesting static final int MESSAGE_PROFILE_SERVICE_REGISTERED = 2;
+    @VisibleForTesting static final int MESSAGE_PROFILE_SERVICE_UNREGISTERED = 3;
     private static final int MESSAGE_PREFERRED_AUDIO_PROFILES_AUDIO_FRAMEWORK_TIMEOUT = 4;
 
     private static final int CONTROLLER_ENERGY_UPDATE_TIMEOUT_MILLIS = 100;
@@ -253,9 +250,7 @@ public class AdapterService extends Service {
     private final Object mEnergyInfoLock = new Object();
     private final SparseArray<UidTraffic> mUidTraffic = new SparseArray<>();
 
-    private final Map<Integer, ProfileService> mStartedProfiles = new HashMap<>();
-    private final List<ProfileService> mRegisteredProfiles = new ArrayList<>();
-    private final List<ProfileService> mRunningProfiles = new ArrayList<>();
+    private final ProfileManager mProfileManager = new ProfileManager();
 
     private final Map<BluetoothDevice, RemoteCallbackList<IBluetoothMetadataListener>>
             mMetadataListeners = new HashMap<>();
@@ -598,12 +593,12 @@ public class AdapterService extends Service {
                 case MESSAGE_PROFILE_SERVICE_REGISTERED -> {
                     var profile = (ProfileService) msg.obj;
                     Log.v(TAG, header + "MESSAGE_PROFILE_SERVICE_REGISTERED for " + profile);
-                    registerProfileService(profile);
+                    mProfileManager.register(profile);
                 }
                 case MESSAGE_PROFILE_SERVICE_UNREGISTERED -> {
                     var profile = (ProfileService) msg.obj;
                     Log.v(TAG, header + "MESSAGE_PROFILE_SERVICE_UNREGISTERED for " + profile);
-                    unregisterProfileService(profile);
+                    mProfileManager.unregister(profile);
                 }
                 case MESSAGE_PREFERRED_AUDIO_PROFILES_AUDIO_FRAMEWORK_TIMEOUT -> {
                     Log.e(TAG, header + "MESSAGE_PREFERRED_PROFILE_CHANGE_AUDIO_FRAMEWORK_TIMEOUT");
@@ -627,45 +622,28 @@ public class AdapterService extends Service {
             }
         }
 
-        private void registerProfileService(ProfileService profile) {
-            if (mRegisteredProfiles.contains(profile)) {
-                Log.e(TAG, profile + " already registered.");
-                return;
-            }
-            mRegisteredProfiles.add(profile);
-        }
-
-        private void unregisterProfileService(ProfileService profile) {
-            if (!mRegisteredProfiles.contains(profile)) {
-                Log.e(TAG, profile + " not registered (UNREGISTER).");
-                return;
-            }
-            mRegisteredProfiles.remove(profile);
-        }
-
         private void processProfileServiceStateChanged(ProfileService profile, int state) {
             switch (state) {
                 case State.ON -> {
-                    if (!mRegisteredProfiles.contains(profile)) {
+                    if (!mProfileManager.isRegistered(profile)) {
                         Log.e(TAG, profile + " not registered (STATE_ON).");
                         return;
                     }
-                    if (mRunningProfiles.contains(profile)) {
+                    if (mProfileManager.isRunning(profile)) {
                         Log.e(TAG, profile + " already running.");
                         return;
                     }
-                    mRunningProfiles.add(profile);
+                    mProfileManager.addRunning(profile);
                     // TODO(b/228875190): GATT is assumed supported. GATT starting triggers hardware
                     // initialization. Configuring a device without GATT causes start up failures.
                     if (!Flags.onlyStartScanDuringBleOn()
                             && profile.getProfileId() == BluetoothProfile.GATT
-                            && mRunningProfiles.size() == 1) {
+                            && mProfileManager.runningCount() == 1) {
                         mAdapterState.sendMessage(AdapterState.BLE_STARTED);
                     }
                     if (!(profile.getProfileId() == BluetoothProfile.GATT
                                     && !Flags.onlyStartScanDuringBleOn())
-                            && mRegisteredProfiles.size() == Config.getSupportedProfiles().length
-                            && mRegisteredProfiles.size() == mRunningProfiles.size()) {
+                            && mProfileManager.areAllSupportedProfilesRegisteredAndRunning()) {
                         setScanMode(SCAN_MODE_CONNECTABLE, "processProfileServiceStateChanged");
                         refreshBondedDeviceUuids();
                         mNativeInterface.getAdapterProperty(
@@ -675,26 +653,26 @@ public class AdapterService extends Service {
                     }
                 }
                 case State.OFF -> {
-                    if (!mRegisteredProfiles.contains(profile)) {
+                    if (!mProfileManager.isRegistered(profile)) {
                         Log.e(TAG, profile + " not registered (STATE_OFF).");
                         return;
                     }
-                    if (!mRunningProfiles.contains(profile)) {
+                    if (!mProfileManager.isRunning(profile)) {
                         Log.e(TAG, profile + " not running.");
                         return;
                     }
-                    mRunningProfiles.remove(profile);
+                    mProfileManager.removeRunning(profile);
 
                     if (Flags.onlyStartScanDuringBleOn()) {
-                        if (mRunningProfiles.size() == 0) {
+                        if (mProfileManager.runningCount() == 0) {
                             mAdapterState.sendMessage(AdapterState.BREDR_STOPPED);
                         }
                     } else {
                         // TODO(b/228875190): GATT is assumed supported. GATT is expected to be the
                         // only profile available in the "BLE ON" state. If only GATT is left, send
                         // BREDR_STOPPED. If GATT is stopped, deinitialize the hardware.
-                        if (mRunningProfiles.size() == 1
-                                && mRunningProfiles.get(0).getProfileId()
+                        if (mProfileManager.runningCount() == 1
+                                && mProfileManager.runningFirst().getProfileId()
                                         == BluetoothProfile.GATT) {
                             mAdapterState.sendMessage(AdapterState.BREDR_STOPPED);
                         }
@@ -819,6 +797,10 @@ public class AdapterService extends Service {
         return mAdapterProperties;
     }
 
+    public ProfileManager getProfileManager() {
+        return mProfileManager;
+    }
+
     Map<BluetoothDevice, RemoteCallbackList<IBluetoothMetadataListener>> getMetadataListeners() {
         return mMetadataListeners;
     }
@@ -873,154 +855,42 @@ public class AdapterService extends Service {
         return mDisplayListener;
     }
 
-    public Optional<A2dpService> getA2dpService() {
-        return getStartedProfile(BluetoothProfile.A2DP, A2dpService.class);
-    }
-
-    public Optional<A2dpSinkService> getA2dpSinkService() {
-        return getStartedProfile(BluetoothProfile.A2DP_SINK, A2dpSinkService.class);
-    }
-
-    public Optional<AvrcpTargetService> getAvrcpTargetService() {
-        return getStartedProfile(BluetoothProfile.AVRCP, AvrcpTargetService.class);
-    }
-
-    public Optional<AvrcpControllerService> getAvrcpControllerService() {
-        return getStartedProfile(BluetoothProfile.AVRCP_CONTROLLER, AvrcpControllerService.class);
-    }
-
-    public Optional<BassClientService> getBassClientService() {
-        return getStartedProfile(
-                BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT, BassClientService.class);
-    }
-
-    public Optional<BatteryService> getBatteryService() {
-        return getStartedProfile(BluetoothProfile.BATTERY, BatteryService.class);
-    }
-
     public Optional<CsipSetCoordinatorService> getCsipSetCoordinatorService() {
-        return getStartedProfile(
-                BluetoothProfile.CSIP_SET_COORDINATOR, CsipSetCoordinatorService.class);
+        return mProfileManager.findStarted(CsipSetCoordinatorService.class);
     }
 
     public Optional<HapClientService> getHapClientService() {
-        return getStartedProfile(BluetoothProfile.HAP_CLIENT, HapClientService.class);
+        return mProfileManager.findStarted(HapClientService.class);
     }
 
     public Optional<HeadsetService> getHeadsetService() {
-        return getStartedProfile(BluetoothProfile.HEADSET, HeadsetService.class);
+        return mProfileManager.findStarted(HeadsetService.class);
     }
 
     public Optional<HeadsetClientService> getHeadsetClientService() {
-        return getStartedProfile(BluetoothProfile.HEADSET_CLIENT, HeadsetClientService.class);
+        return mProfileManager.findStarted(HeadsetClientService.class);
     }
 
     public Optional<HearingAidService> getHearingAidService() {
-        return getStartedProfile(BluetoothProfile.HEARING_AID, HearingAidService.class);
-    }
-
-    public Optional<HidDeviceService> getHidDeviceService() {
-        return getStartedProfile(BluetoothProfile.HID_DEVICE, HidDeviceService.class);
+        return mProfileManager.findStarted(HearingAidService.class);
     }
 
     public Optional<HidHostService> getHidHostService() {
-        return getStartedProfile(BluetoothProfile.HID_HOST, HidHostService.class);
-    }
-
-    public Optional<GattService> getGattService() {
-        return getStartedProfile(BluetoothProfile.GATT, GattService.class);
+        return mProfileManager.findStarted(HidHostService.class);
     }
 
     public Optional<LeAudioService> getLeAudioService() {
-        return getStartedProfile(BluetoothProfile.LE_AUDIO, LeAudioService.class);
-    }
-
-    public Optional<TbsService> getTbsService() {
-        return getStartedProfile(BluetoothProfile.LE_CALL_CONTROL, TbsService.class);
-    }
-
-    public Optional<CcpClientService> getCcpClientService() {
-        return getStartedProfile(BluetoothProfile.CCP_CLIENT, CcpClientService.class);
-    }
-
-    public Optional<BluetoothMapService> getMapService() {
-        return getStartedProfile(BluetoothProfile.MAP, BluetoothMapService.class)
-                .filter(ProfileService::isAvailable);
-    }
-
-    public Optional<MapClientService> getMapClientService() {
-        return getStartedProfile(BluetoothProfile.MAP_CLIENT, MapClientService.class)
-                .filter(ProfileService::isAvailable);
-    }
-
-    public Optional<McpService> getMcpService() {
-        return getStartedProfile(BluetoothProfile.MCP_SERVER, McpService.class);
-    }
-
-    public Optional<BluetoothOppService> getOppService() {
-        return getStartedProfile(BluetoothProfile.OPP, BluetoothOppService.class);
-    }
-
-    public Optional<PanService> getPanService() {
-        return getStartedProfile(BluetoothProfile.PAN, PanService.class);
-    }
-
-    public Optional<BluetoothPbapService> getPbapService() {
-        return getStartedProfile(BluetoothProfile.PBAP, BluetoothPbapService.class);
+        return mProfileManager.findStarted(LeAudioService.class);
     }
 
     public Optional<PbapClientService> getPbapClientService() {
-        return getStartedProfile(BluetoothProfile.PBAP_CLIENT, PbapClientService.class)
-                .filter(ProfileService::isAvailable);
-    }
-
-    public Optional<SapService> getSapService() {
-        return getStartedProfile(BluetoothProfile.SAP, SapService.class)
+        return mProfileManager
+                .findStarted(PbapClientService.class)
                 .filter(ProfileService::isAvailable);
     }
 
     public Optional<VolumeControlService> getVolumeControlService() {
-        return getStartedProfile(BluetoothProfile.VOLUME_CONTROL, VolumeControlService.class);
-    }
-
-    public Optional<VapServerService> getVapServerService() {
-        return getStartedProfile(BluetoothProfile.VAP_SERVER, VapServerService.class);
-    }
-
-    public Optional<LeAudioPeripheralService> getLeAudioPeripheralService() {
-        return getStartedProfile(
-                BluetoothProfile.LE_AUDIO_PERIPHERAL, LeAudioPeripheralService.class);
-    }
-
-    public Optional<McpClientService> getMcpClientService() {
-        return getStartedProfile(BluetoothProfile.MCP_CLIENT, McpClientService.class);
-    }
-
-    public Optional<VcpRendererService> getVcpRendererService() {
-        return getStartedProfile(BluetoothProfile.VCP_RENDERER, VcpRendererService.class);
-    }
-
-    public Optional<BroadcastSinkService> getBroadcastSinkService() {
-        return getStartedProfile(
-                BluetoothProfile.LE_AUDIO_BROADCAST_SINK, BroadcastSinkService.class);
-    }
-
-    public Optional<ConnectableProfile> getStartedConnectableProfile(int id) {
-        return getStartedProfile(id, ConnectableProfile.class);
-    }
-
-    private Stream<ConnectableProfile> getStartedConnectableProfiles() {
-        return mStartedProfiles.values().stream()
-                .filter(ConnectableProfile.class::isInstance)
-                .map(ConnectableProfile.class::cast);
-    }
-
-    private <T extends ProfileService> Optional<T> getStartedProfile(int id, Class<T> profile) {
-        return getStartedProfile(id).filter(profile::isInstance).map(profile::cast);
-    }
-
-    private Optional<ProfileService> getStartedProfile(int id) {
-        return Optional.ofNullable(mStartedProfiles.get(id));
+        return mProfileManager.findStarted(VolumeControlService.class);
     }
 
     Optional<String> getCallingPackageName(String address) {
@@ -1047,7 +917,10 @@ public class AdapterService extends Service {
     }
 
     void onToBleOn() {
-        Log.d(TAG, "onToBleOn(): Called with mRunningProfiles.size()=" + mRunningProfiles.size());
+        Log.d(
+                TAG,
+                "onToBleOn(): Called with number of running profiles="
+                        + mProfileManager.runningCount());
         mAdapterState.sendMessage(AdapterState.USER_TURN_OFF);
     }
 
@@ -1307,7 +1180,7 @@ public class AdapterService extends Service {
         var header = "startGattProfileService(): ";
         Log.i(TAG, header + "Starting…");
         constructProfile(BluetoothProfile.GATT);
-        mStartedProfiles.put(BluetoothProfile.GATT, mGattService);
+        mProfileManager.addStarted(BluetoothProfile.GATT, mGattService);
         addProfile(mGattService);
         mGattService.setAvailable(true);
         onProfileServiceStateChanged(mGattService, State.ON);
@@ -1424,18 +1297,18 @@ public class AdapterService extends Service {
         var header = "setProfileServiceState(" + profile + ", " + nameForState(state) + "): ";
 
         if (state == State.ON) {
-            if (mStartedProfiles.containsKey(profileId)) {
+            if (mProfileManager.isStarted(profileId)) {
                 Log.wtf(TAG, header + "Profile is already started");
                 return;
             }
             Log.i(TAG, header + "Starting profile…");
             final var profileService = constructProfile(profileId);
-            mStartedProfiles.put(profileId, profileService);
+            mProfileManager.addStarted(profileId, profileService);
             addProfile(profileService);
             profileService.setAvailable(true);
             onProfileServiceStateChanged(profileService, State.ON);
         } else if (state == State.OFF) {
-            ProfileService profileService = mStartedProfiles.remove(profileId);
+            ProfileService profileService = mProfileManager.removeStarted(profileId);
             if (profileService == null) {
                 Log.wtf(TAG, header + "Profile is already stopped");
                 return;
@@ -1517,7 +1390,7 @@ public class AdapterService extends Service {
         Log.i(TAG, header + "Stopping…");
         setScanMode(SCAN_MODE_NONE, "stopGattProfileService");
 
-        mStartedProfiles.remove(BluetoothProfile.GATT);
+        mProfileManager.removeStarted(BluetoothProfile.GATT);
         final var gattService = mGattService;
         if (gattService != null) {
             mGattService = null;
@@ -1549,8 +1422,8 @@ public class AdapterService extends Service {
             // TODO(b/228875190): GATT is assumed supported. If we support no profiles then just
             // move on to BREDR_STOPPED
             if (supportedProfiles.length == 1
-                    && mRunningProfiles.size() == 1
-                    && mRunningProfiles.get(0).getProfileId() == BluetoothProfile.GATT) {
+                    && mProfileManager.runningCount() == 1
+                    && mProfileManager.runningFirst().getProfileId() == BluetoothProfile.GATT) {
                 Log.d(
                         TAG,
                         "stopProfileServices(): No profiles services to stop or already stopped.");
@@ -1796,7 +1669,7 @@ public class AdapterService extends Service {
         // Disable the non-supported profiles service
         for (int profileId : nonSupportedProfiles) {
             Config.setProfileEnabled(profileId, false);
-            if (mStartedProfiles.containsKey(profileId)) {
+            if (mProfileManager.isStarted(profileId)) {
                 setProfileServiceState(profileId, State.OFF);
             }
         }
@@ -1980,18 +1853,6 @@ public class AdapterService extends Service {
     }
 
     /**
-     * Checks if the connection policy of all profiles are unknown for the given device
-     *
-     * @param device is the device for which we are checking if the connection policy of all
-     *     profiles are unknown
-     * @return false if one of profile is enabled or disabled, true otherwise
-     */
-    boolean isAllProfilesUnknown(BluetoothDevice device) {
-        return !getStartedConnectableProfiles()
-                .anyMatch(p -> p.getConnectionPolicy(device) != CONNECTION_POLICY_UNKNOWN);
-    }
-
-    /**
      * Connects only available profiles (those with {@link
      * BluetoothProfile#CONNECTION_POLICY_ALLOWED})
      *
@@ -2021,7 +1882,8 @@ public class AdapterService extends Service {
     }
 
     private void connectEnabledProfile(int id, BluetoothDevice device) {
-        getStartedConnectableProfile(id)
+        mProfileManager
+                .findStartedConnectable(id)
                 .filter(profile -> isProfileSupported(device, id))
                 .filter(prof -> prof.getConnectionPolicy(device) > CONNECTION_POLICY_FORBIDDEN)
                 .ifPresent(
@@ -2029,21 +1891,6 @@ public class AdapterService extends Service {
                             Log.i(TAG, "connectEnabledProfile(" + profile + ")");
                             profile.connect(device);
                         });
-    }
-
-    /**
-     * Verifies that all bluetooth profile services are running
-     *
-     * @return true if all bluetooth profile services running, false otherwise
-     */
-    private boolean profileServicesRunning() {
-        if (mRegisteredProfiles.size() == Config.getSupportedProfiles().length
-                && mRegisteredProfiles.size() == mRunningProfiles.size()) {
-            return true;
-        }
-
-        Log.e(TAG, "profileServicesRunning(): One or more supported services not running");
-        return false;
     }
 
     @BluetoothAdapter.RfcommListenerResult
@@ -2684,7 +2531,7 @@ public class AdapterService extends Service {
         }
 
         synchronized (mCsipGroupsPendingAudioProfileChanges) {
-            final var a2dp = getA2dpService();
+            final var a2dp = mProfileManager.getA2dp();
             if (previousOutput != newOutput) {
                 if (newOutput == BluetoothProfile.A2DP
                         && a2dp.isPresent()
@@ -3213,7 +3060,8 @@ public class AdapterService extends Service {
 
         for (BluetoothDevice dev : devices) {
             mBondAttemptCallerInfo.remove(dev.getAddress());
-            getStartedConnectableProfiles()
+            mProfileManager
+                    .getStartedConnectables()
                     .filter(p -> p.getConnectionPolicy(dev) == CONNECTION_POLICY_ALLOWED)
                     .forEach(
                             p -> {
@@ -3718,7 +3566,7 @@ public class AdapterService extends Service {
                 return false;
             }
         }
-        final var a2dp = getA2dpService();
+        final var a2dp = mProfileManager.getA2dp();
         if (a2dpSupported && a2dp.isPresent()) {
             BluetoothDevice activeA2dpDevice = a2dp.get().getActiveDevice();
             if (activeA2dpDevice == null || !groupDevices.contains(activeA2dpDevice)) {
@@ -3753,7 +3601,7 @@ public class AdapterService extends Service {
                 Log.i(TAG, "getActiveDevices: Headset device: " + device);
             }
             case BluetoothProfile.A2DP -> {
-                final var a2dp = getA2dpService();
+                final var a2dp = mProfileManager.getA2dp();
                 if (!a2dp.isPresent()) {
                     Log.e(TAG, "getActiveDevices: A2dpService is null");
                     break;
@@ -3791,7 +3639,7 @@ public class AdapterService extends Service {
                                 + (" member_1[" + activeDevices.get(1) + "]"));
             }
             case BluetoothProfile.LE_AUDIO_PERIPHERAL -> {
-                final var leAudioPeripheral = getLeAudioPeripheralService();
+                final var leAudioPeripheral = mProfileManager.getLeAudioPeripheral();
                 if (!leAudioPeripheral.isPresent()) {
                     Log.e(TAG, "getActiveDevices: LeAudioPeripheralService is null");
                     break;
@@ -3814,7 +3662,7 @@ public class AdapterService extends Service {
      *     if an error occurred
      */
     public int connectAllEnabledProfiles(BluetoothDevice device) {
-        if (!profileServicesRunning()) {
+        if (!mProfileManager.areAllSupportedProfilesRegisteredAndRunning()) {
             Log.e(TAG, "connectAllEnabledProfiles: Not all profile services running");
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED;
         }
@@ -3822,7 +3670,7 @@ public class AdapterService extends Service {
         device = requireNonNullElse(mRemoteDevices.getDevice(device.getAddress()), device);
 
         // Checks if any profiles are enabled or disabled and if so, only connect enabled profiles
-        if (!isAllProfilesUnknown(device)) {
+        if (!mProfileManager.areAllConnectionPoliciesUnknown(device)) {
             return connectEnabledProfiles(device);
         }
 
@@ -3888,7 +3736,8 @@ public class AdapterService extends Service {
     }
 
     private boolean connectIfProfileSupported(int id, BluetoothDevice device) {
-        return getStartedConnectableProfile(id)
+        return mProfileManager
+                .findStartedConnectable(id)
                 .filter(profile -> isProfileSupported(device, id))
                 .map(
                         profile -> {
@@ -3915,7 +3764,7 @@ public class AdapterService extends Service {
             return BluetoothStatusCodes.SUCCESS;
         }
 
-        if (!profileServicesRunning()) {
+        if (!mProfileManager.areAllSupportedProfilesRegisteredAndRunning()) {
             Log.e(TAG, "disconnectAllEnabledProfiles: Not all profile services bound");
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED;
         }
@@ -3961,7 +3810,8 @@ public class AdapterService extends Service {
     }
 
     private void disconnectEnabledProfile(int id, BluetoothDevice device) {
-        getStartedConnectableProfile(id)
+        mProfileManager
+                .findStartedConnectable(id)
                 .filter(
                         profile -> {
                             final int state = profile.getConnectionState(device);
@@ -3977,7 +3827,8 @@ public class AdapterService extends Service {
     // HidDevice as a weird situation of being 'connectable' without implementing the whole feature
     // of other connectable profiles such as connectionPolicy.
     private void disconnectHidDevice(BluetoothDevice device) {
-        getHidDeviceService()
+        mProfileManager
+                .getHidDevice()
                 .filter(
                         profile -> {
                             final int state = profile.getConnectionState(device);
@@ -3998,7 +3849,8 @@ public class AdapterService extends Service {
      * @param device is the remote device with which to disconnect this profile
      */
     private void disconnectEnabledA2dpProfile(BluetoothDevice device) {
-        getStartedConnectableProfile(BluetoothProfile.A2DP)
+        mProfileManager
+                .getA2dp()
                 .filter(
                         profile -> {
                             final int state = profile.getConnectionState(device);
@@ -4457,13 +4309,17 @@ public class AdapterService extends Service {
             id = BluetoothProfile.LE_AUDIO;
         }
 
-        getStartedProfile(id)
+        mProfileManager
+                .findStarted(id)
                 .flatMap(ProfileService::getBinder)
                 .ifPresent(binder -> callbackToApp(() -> callback.getProfileReply(binder)));
     }
 
     private boolean isMediaProfileConnected() {
-        if (getA2dpService().map(a2dp -> a2dp.getConnectedDevices().size() > 0).orElse(false)) {
+        if (mProfileManager
+                .getA2dp()
+                .map(a2dp -> a2dp.getConnectedDevices().size() > 0)
+                .orElse(false)) {
             Log.d(TAG, "isMediaProfileConnected. A2dp is connected");
             return true;
         }
@@ -4482,7 +4338,7 @@ public class AdapterService extends Service {
         Log.d(
                 TAG,
                 "isMediaProfileConnected: no Media connected."
-                        + (" A2dp=" + getA2dpService())
+                        + (" A2dp=" + mProfileManager.getA2dp())
                         + (" HearingAid=" + getHearingAidService())
                         + (" LeAudio=" + getLeAudioService()));
         return false;
@@ -4492,7 +4348,7 @@ public class AdapterService extends Service {
         List<BluetoothDevice> connectedDevices = new ArrayList<>();
         switch (profile) {
             case BluetoothProfile.A2DP -> {
-                final var a2dp = getA2dpService();
+                final var a2dp = mProfileManager.getA2dp();
                 if (a2dp.isPresent()) {
                     connectedDevices = a2dp.get().getConnectedDevices();
                 }
@@ -4527,9 +4383,11 @@ public class AdapterService extends Service {
     public void notifyAclDisconnected(BluetoothDevice device, int transport) {
         mAdapterSuspend.ifPresent(
                 adapterSuspend -> adapterSuspend.aclDisconnected(device, transport));
-        getMapService().ifPresent(profile -> profile.aclDisconnected(device));
-        getMapClientService().ifPresent(profile -> profile.aclDisconnected(device, transport));
-        getSapService().ifPresent(profile -> profile.aclDisconnected(device));
+        mProfileManager.getMap().ifPresent(profile -> profile.aclDisconnected(device));
+        mProfileManager
+                .getMapClient()
+                .ifPresent(profile -> profile.aclDisconnected(device, transport));
+        mProfileManager.getSap().ifPresent(profile -> profile.aclDisconnected(device));
         getPbapClientService().ifPresent(profile -> profile.aclDisconnected(device, transport));
     }
 
@@ -4588,8 +4446,11 @@ public class AdapterService extends Service {
     /** Notify MAP and Pbap when a new sdp search record is found. */
     public void sendSdpSearchRecord(
             BluetoothDevice device, int status, Parcelable record, ParcelUuid uuid) {
-        getMapService().ifPresent(profile -> profile.receiveSdpSearchRecord(status, record, uuid));
-        getMapClientService()
+        mProfileManager
+                .getMap()
+                .ifPresent(profile -> profile.receiveSdpSearchRecord(status, record, uuid));
+        mProfileManager
+                .getMapClient()
                 .ifPresent(profile -> profile.receiveSdpSearchRecord(device, status, record, uuid));
         getPbapClientService()
                 .ifPresent(profile -> profile.receiveSdpSearchRecord(device, status, record, uuid));
@@ -4631,7 +4492,8 @@ public class AdapterService extends Service {
 
     private void handleBondStateChange(
             int id, BluetoothDevice device, int fromState, int toState, int transport) {
-        getStartedConnectableProfile(id)
+        mProfileManager
+                .findStartedConnectable(id)
                 .filter(ConnectableProfile::isAvailable)
                 .ifPresent(
                         profile ->
@@ -4888,10 +4750,7 @@ public class AdapterService extends Service {
         mStorage.dump(stringBuilder);
         stringBuilder.append("\n");
 
-        for (ProfileService profile : mRegisteredProfiles) {
-            profile.dump(stringBuilder);
-            stringBuilder.append("\n");
-        }
+        mProfileManager.dump(stringBuilder);
 
         if (Flags.mediaAudioServer()) {
             if (mMediaAudioServer.isPresent()) {

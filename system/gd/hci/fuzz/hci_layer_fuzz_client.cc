@@ -55,6 +55,7 @@ HciLayerFuzzClient::HciLayerFuzzClient(os::Handler* handler, HciInterface* hci)
 }
 
 HciLayerFuzzClient::~HciLayerFuzzClient() {
+  aclDevNull_->Stop();
   // HciDataRouter destructor will unregister our queue
   delete aclDevNull_;
   delete aclInject_;

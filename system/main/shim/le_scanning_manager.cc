@@ -570,77 +570,61 @@ void BleScannerInterfaceImpl::OnPeriodicSyncStarted(
     btm_identity_addr_to_random_pseudo(&raw_address, &ble_addr_type, true);
   }
 
-  if (com_android_bluetooth_flags_support_native_pa_callback()) {
-    auto it = periodic_sync_reg_id_to_client_map_.find(reg_id);
-    if (it != periodic_sync_reg_id_to_client_map_.end()) {
-      uint8_t app_id = it->second;
-      periodic_sync_reg_id_to_client_map_.erase(it);
-
-      if (status == 0) {  // Success
-        periodic_sync_handle_to_client_map_[sync_handle] = app_id;
-      }
-
-      auto callback_it = native_client_to_callbacks_map_.find(app_id);
-      if (callback_it != native_client_to_callbacks_map_.end()) {
-        do_in_jni_thread(base::BindOnce(
-                &ScanningCallbacks::OnPeriodicSyncStarted, base::Unretained(callback_it->second),
-                reg_id, status, sync_handle, advertising_sid, static_cast<int>(ble_addr_type),
-                raw_address, phy, interval));
-      }
-      return;
-    }
+  auto it = periodic_sync_reg_id_to_client_map_.find(reg_id);
+  if (it == periodic_sync_reg_id_to_client_map_.end()) {
     log::warn("OnPeriodicSyncStarted: Unknown reg_id={}", reg_id);
     return;
   }
-  do_in_jni_thread(base::BindOnce(&ScanningCallbacks::OnPeriodicSyncStarted,
-                                  base::Unretained(scanning_callbacks_), reg_id, status,
-                                  sync_handle, advertising_sid, static_cast<int>(ble_addr_type),
-                                  raw_address, phy, interval));
+
+  uint8_t app_id = it->second;
+  periodic_sync_reg_id_to_client_map_.erase(it);
+
+  if (status == 0) {  // Success
+    periodic_sync_handle_to_client_map_[sync_handle] = app_id;
+  }
+
+  auto callback_it = native_client_to_callbacks_map_.find(app_id);
+  if (callback_it != native_client_to_callbacks_map_.end()) {
+    do_in_jni_thread(base::BindOnce(&ScanningCallbacks::OnPeriodicSyncStarted,
+                                    base::Unretained(callback_it->second), reg_id, status,
+                                    sync_handle, advertising_sid, static_cast<int>(ble_addr_type),
+                                    raw_address, phy, interval));
+  }
 }
 
 void BleScannerInterfaceImpl::OnPeriodicSyncReport(uint16_t sync_handle, int8_t tx_power,
                                                    int8_t rssi, uint8_t status,
                                                    std::vector<uint8_t> data) {
-  if (com_android_bluetooth_flags_support_native_pa_callback()) {
-    auto it = periodic_sync_handle_to_client_map_.find(sync_handle);
-    if (it != periodic_sync_handle_to_client_map_.end()) {
-      uint8_t app_id = it->second;
-      auto callback_it = native_client_to_callbacks_map_.find(app_id);
-      if (callback_it != native_client_to_callbacks_map_.end()) {
-        do_in_jni_thread(base::BindOnce(&ScanningCallbacks::OnPeriodicSyncReport,
-                                        base::Unretained(callback_it->second),
-                                        sync_handle, tx_power, rssi, status, data));
-      }
-      return;
-    }
+  auto it = periodic_sync_handle_to_client_map_.find(sync_handle);
+  if (it == periodic_sync_handle_to_client_map_.end()) {
     log::warn("OnPeriodicSyncReport: Unknown sync_handle={}", sync_handle);
     return;
   }
-  do_in_jni_thread(base::BindOnce(&ScanningCallbacks::OnPeriodicSyncReport,
-                                  base::Unretained(scanning_callbacks_), sync_handle, tx_power,
-                                  rssi, status, std::move(data)));
+
+  uint8_t app_id = it->second;
+  auto callback_it = native_client_to_callbacks_map_.find(app_id);
+  if (callback_it != native_client_to_callbacks_map_.end()) {
+    do_in_jni_thread(base::BindOnce(&ScanningCallbacks::OnPeriodicSyncReport,
+                                    base::Unretained(callback_it->second), sync_handle, tx_power,
+                                    rssi, status, data));
+  }
 }
 
 void BleScannerInterfaceImpl::OnPeriodicSyncLost(uint16_t sync_handle) {
-  if (com_android_bluetooth_flags_support_native_pa_callback()) {
-    auto it = periodic_sync_handle_to_client_map_.find(sync_handle);
-    if (it != periodic_sync_handle_to_client_map_.end()) {
-      uint8_t app_id = it->second;
-      periodic_sync_handle_to_client_map_.erase(it);
-
-      auto callback_it = native_client_to_callbacks_map_.find(app_id);
-      if (callback_it != native_client_to_callbacks_map_.end()) {
-        do_in_jni_thread(base::BindOnce(&ScanningCallbacks::OnPeriodicSyncLost,
-                                        base::Unretained(callback_it->second),
-                                        sync_handle));
-      }
-      return;
-    }
+  auto it = periodic_sync_handle_to_client_map_.find(sync_handle);
+  if (it == periodic_sync_handle_to_client_map_.end()) {
     log::warn("OnPeriodicSyncLost: Unknown sync_handle={}", sync_handle);
     return;
   }
-  do_in_jni_thread(base::BindOnce(&ScanningCallbacks::OnPeriodicSyncLost,
-                                  base::Unretained(scanning_callbacks_), sync_handle));
+
+  uint8_t app_id = it->second;
+  periodic_sync_handle_to_client_map_.erase(it);
+
+  auto callback_it = native_client_to_callbacks_map_.find(app_id);
+  if (callback_it != native_client_to_callbacks_map_.end()) {
+    do_in_jni_thread(base::BindOnce(&ScanningCallbacks::OnPeriodicSyncLost,
+                                    base::Unretained(callback_it->second), sync_handle));
+  }
 }
 
 void BleScannerInterfaceImpl::OnPeriodicSyncTransferred(int pa_source, uint8_t status,
@@ -669,23 +653,18 @@ void BleScannerInterfaceImpl::OnPeriodicSyncTransferred(int pa_source, uint8_t s
 }
 
 void BleScannerInterfaceImpl::OnBigInfoReport(uint16_t sync_handle, bool encrypted) {
-  if (com_android_bluetooth_flags_support_native_pa_callback()) {
-    auto it = periodic_sync_handle_to_client_map_.find(sync_handle);
-    if (it != periodic_sync_handle_to_client_map_.end()) {
-      uint8_t app_id = it->second;
-      auto callback_it = native_client_to_callbacks_map_.find(app_id);
-      if (callback_it != native_client_to_callbacks_map_.end()) {
-        do_in_jni_thread(base::BindOnce(&ScanningCallbacks::OnBigInfoReport,
-                                        base::Unretained(callback_it->second),
-                                        sync_handle, encrypted));
-      }
-      return;
-    }
+  auto it = periodic_sync_handle_to_client_map_.find(sync_handle);
+  if (it == periodic_sync_handle_to_client_map_.end()) {
     log::warn("OnBigInfoReport: Unknown sync_handle={}", sync_handle);
     return;
   }
-  do_in_jni_thread(base::BindOnce(&ScanningCallbacks::OnBigInfoReport,
-                                  base::Unretained(scanning_callbacks_), sync_handle, encrypted));
+
+  uint8_t app_id = it->second;
+  auto callback_it = native_client_to_callbacks_map_.find(app_id);
+  if (callback_it != native_client_to_callbacks_map_.end()) {
+    do_in_jni_thread(base::BindOnce(&ScanningCallbacks::OnBigInfoReport,
+                                    base::Unretained(callback_it->second), sync_handle, encrypted));
+  }
 }
 
 void BleScannerInterfaceImpl::OnTimeout() {}

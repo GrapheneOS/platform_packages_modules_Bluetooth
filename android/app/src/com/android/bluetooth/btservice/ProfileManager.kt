@@ -1,0 +1,312 @@
+/*
+ * Copyright (C) 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.bluetooth.btservice
+
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothProfile
+import android.util.Log
+import com.android.bluetooth.Util
+import com.android.bluetooth.a2dp.A2dpService
+import com.android.bluetooth.a2dpsink.A2dpSinkService
+import com.android.bluetooth.avrcp.AvrcpTargetService
+import com.android.bluetooth.avrcpcontroller.AvrcpControllerService
+import com.android.bluetooth.bas.BatteryService
+import com.android.bluetooth.bass_client.BassClientService
+import com.android.bluetooth.broadcastsink.BroadcastSinkService
+import com.android.bluetooth.ccp.CcpClientService
+import com.android.bluetooth.csip.CsipSetCoordinatorService
+import com.android.bluetooth.gatt.GattService
+import com.android.bluetooth.hap.HapClientService
+import com.android.bluetooth.hearingaid.HearingAidService
+import com.android.bluetooth.hfp.HeadsetService
+import com.android.bluetooth.hfpclient.HeadsetClientService
+import com.android.bluetooth.hid.HidDeviceService
+import com.android.bluetooth.hid.HidHostService
+import com.android.bluetooth.le_audio.LeAudioPeripheralService
+import com.android.bluetooth.le_audio.LeAudioService
+import com.android.bluetooth.map.BluetoothMapService
+import com.android.bluetooth.mapclient.MapClientService
+import com.android.bluetooth.mcp.McpClientService
+import com.android.bluetooth.mcp.McpService
+import com.android.bluetooth.opp.BluetoothOppService
+import com.android.bluetooth.pan.PanService
+import com.android.bluetooth.pbap.BluetoothPbapService
+import com.android.bluetooth.pbapclient.PbapClientService
+import com.android.bluetooth.profile.ConnectableProfile
+import com.android.bluetooth.profile.ProfileService
+import com.android.bluetooth.sap.SapService
+import com.android.bluetooth.tbs.TbsService
+import com.android.bluetooth.vap.VapServerService
+import com.android.bluetooth.vc.VolumeControlService
+import com.android.bluetooth.vcp.VcpRendererService
+import java.util.Optional
+import java.util.stream.Stream
+
+private const val TAG = Util.BT_PREFIX + "ProfileManager"
+
+class ProfileManager {
+
+    // Profiles go from Registered -> Started -> Running
+    private val registered = mutableListOf<ProfileService>()
+    private val started = hashMapOf<Int, ProfileService>()
+    private val running = mutableListOf<ProfileService>()
+
+    // [Profile Getters Start]
+    // Profile getters are provided in two forms:
+    // 1. **Kotlin callers:** A property returning a native nullable type (`ProfileService?`).
+    //   These will have their JvmNames explicitly suffixed with a clear do-not-use to prevent
+    //   accidental usage that may lead to unchecked nulls within Java leading to NPE.
+    // 2. **Java callers:** A method returning an `Optional<Service>` for explicit null safety.
+    // In the future, when all profiles are in Kotlin, we can safely remove the Java getters :)
+
+    @get:JvmName("a2dp_DO_NOT_USE_FROM_JAVA")
+    val a2dp: A2dpService?
+        get() = findStarted<A2dpService>()
+
+    fun getA2dp() = findStarted(A2dpService::class.java)
+
+    @get:JvmName("a2dpSink_DO_NOT_USE_FROM_JAVA")
+    val a2dpSink: A2dpSinkService?
+        get() = findStarted<A2dpSinkService>()
+
+    fun getA2dpSink() = findStarted(A2dpSinkService::class.java)
+
+    @get:JvmName("avrcpController_DO_NOT_USE_FROM_JAVA")
+    val avrcpController: AvrcpControllerService?
+        get() = findStarted<AvrcpControllerService>()
+
+    fun getAvrcpController() = findStarted(AvrcpControllerService::class.java)
+
+    @get:JvmName("avrcpTarget_DO_NOT_USE_FROM_JAVA")
+    val avrcpTarget: AvrcpTargetService?
+        get() = findStarted<AvrcpTargetService>()
+
+    fun getAvrcpTarget() = findStarted(AvrcpTargetService::class.java)
+
+    @get:JvmName("bassClient_DO_NOT_USE_FROM_JAVA")
+    val bassClient: BassClientService?
+        get() = findStarted<BassClientService>()
+
+    fun getBassClient() = findStarted(BassClientService::class.java)
+
+    @get:JvmName("battery_DO_NOT_USE_FROM_JAVA")
+    val battery: BatteryService?
+        get() = findStarted<BatteryService>()
+
+    fun getBattery() = findStarted(BatteryService::class.java)
+
+    @get:JvmName("ccpClient_DO_NOT_USE_FROM_JAVA")
+    val ccpClient: CcpClientService?
+        get() = findStarted<CcpClientService>()
+
+    fun getCcpClient() = findStarted(CcpClientService::class.java)
+
+    @get:JvmName("gatt_DO_NOT_USE_FROM_JAVA")
+    val gatt: GattService?
+        get() = findStarted<GattService>()
+
+    fun getGatt() = findStarted(GattService::class.java)
+
+    @get:JvmName("mcpClient_DO_NOT_USE_FROM_JAVA")
+    val mcpClient: McpClientService?
+        get() = findStarted<McpClientService>()
+
+    fun getMcpClient() = findStarted(McpClientService::class.java)
+
+    @get:JvmName("hidDevice_DO_NOT_USE_FROM_JAVA")
+    val hidDevice: HidDeviceService?
+        get() = findStarted<HidDeviceService>()
+
+    fun getHidDevice() = findStarted(HidDeviceService::class.java)
+
+    @get:JvmName("leAudioPeripheral_DO_NOT_USE_FROM_JAVA")
+    val leAudioPeripheral: LeAudioPeripheralService?
+        get() = findStarted<LeAudioPeripheralService>()
+
+    fun getLeAudioPeripheral() = findStarted(LeAudioPeripheralService::class.java)
+
+    // TODO(b/543538260): Remove check of `isAvailable` after verifying its redundancy
+    @get:JvmName("mapClient_DO_NOT_USE_FROM_JAVA")
+    val mapClient: MapClientService?
+        get() = findStarted<MapClientService>()?.takeIf { it.isAvailable }
+
+    // TODO(b/543538260): Remove check of `isAvailable` after verifying its redundancy
+    fun getMapClient() = findStarted(MapClientService::class.java).filter { it.isAvailable }
+
+    // TODO(b/543538260): Remove check of `isAvailable` after verifying its redundancy
+    @get:JvmName("map_DO_NOT_USE_FROM_JAVA")
+    val map: BluetoothMapService?
+        get() = findStarted<BluetoothMapService>()?.takeIf { it.isAvailable }
+
+    // TODO(b/543538260): Remove check of `isAvailable` after verifying its redundancy
+    fun getMap() = findStarted(BluetoothMapService::class.java).filter { it.isAvailable }
+
+    @get:JvmName("mcp_DO_NOT_USE_FROM_JAVA")
+    val mcp: McpService?
+        get() = findStarted<McpService>()
+
+    fun getMcp() = findStarted(McpService::class.java)
+
+    @get:JvmName("pan_DO_NOT_USE_FROM_JAVA")
+    val pan: PanService?
+        get() = findStarted<PanService>()
+
+    fun getPan() = findStarted(PanService::class.java)
+
+    @get:JvmName("pbap_DO_NOT_USE_FROM_JAVA")
+    val pbap: BluetoothPbapService?
+        get() = findStarted<BluetoothPbapService>()
+
+    fun getPbap() = findStarted(BluetoothPbapService::class.java)
+
+    @get:JvmName("sap_DO_NOT_USE_FROM_JAVA")
+    val sap: SapService?
+        get() = findStarted<SapService>()
+
+    fun getSap() = findStarted(SapService::class.java)
+
+    @get:JvmName("tbs_DO_NOT_USE_FROM_JAVA")
+    val tbs: TbsService?
+        get() = findStarted<TbsService>()
+
+    fun getTbs() = findStarted(TbsService::class.java)
+
+    // [Profile Getters End]
+
+    fun register(profile: ProfileService) {
+        if (registered.contains(profile)) {
+            Log.e(TAG, "register: $profile already registered.")
+            return
+        }
+        registered.add(profile)
+    }
+
+    fun unregister(profile: ProfileService) {
+        if (!registered.contains(profile)) {
+            Log.e(TAG, "unregister: $profile not registered")
+            return
+        }
+        registered.remove(profile)
+    }
+
+    fun isRegistered(profile: ProfileService) = registered.contains(profile)
+
+    fun areAllSupportedProfilesRegisteredAndRunning(): Boolean {
+        val supportedSize = Config.getSupportedProfiles().size
+        if (supportedSize == registered.size && supportedSize == running.size) {
+            return true
+        }
+
+        Log.e(
+            TAG,
+            "areAllSupportedProfilesRegisteredAndRunning(): Not all supported profiles are" +
+                " registered and running; supported=$supportedSize, registered=${registered.size}" +
+                ", running=${running.size})",
+        )
+        return false
+    }
+
+    fun isStarted(id: Int) = started.contains(id)
+
+    fun findStarted(id: Int) = Optional.ofNullable(started[id])
+
+    // This is convenience Optional wrapper for Java callers
+    fun <T : ProfileService> findStarted(klass: Class<T>): Optional<T> {
+        val id = PROFILE_CLASS_TO_ID[klass] ?: return Optional.empty()
+        return findStarted(id).filter(klass::isInstance).map(klass::cast)
+    }
+
+    private inline fun <reified T : ProfileService> findStarted(): T? {
+        val id = PROFILE_CLASS_TO_ID[T::class.java] ?: return null
+        return started[id] as? T
+    }
+
+    fun findStartedConnectable(id: Int): Optional<ConnectableProfile> =
+        Optional.ofNullable(started[id] as? ConnectableProfile)
+
+    fun getStartedConnectables(): Stream<ConnectableProfile> =
+        started.values.filterIsInstance<ConnectableProfile>().stream()
+
+    fun addStarted(id: Int, profile: ProfileService) {
+        started[id] = profile
+    }
+
+    fun removeStarted(id: Int) = started.remove(id)
+
+    fun isRunning(profile: ProfileService) = running.contains(profile)
+
+    fun addRunning(profile: ProfileService) = running.add(profile)
+
+    fun removeRunning(profile: ProfileService) = running.remove(profile)
+
+    fun runningCount() = running.size
+
+    fun runningFirst() = running[0]
+
+    /**
+     * Checks if the connection policy of all connectable profiles is unknown for the given device.
+     *
+     * @param device is the device for which we are checking the connection policies
+     * @return true if all connection policies are unknown, false otherwise
+     */
+    fun areAllConnectionPoliciesUnknown(device: BluetoothDevice): Boolean =
+        !getStartedConnectables().anyMatch {
+            it.getConnectionPolicy(device) != BluetoothProfile.CONNECTION_POLICY_UNKNOWN
+        }
+
+    fun dump(stringBuilder: StringBuilder) = registered.forEach { profile ->
+        profile.dump(stringBuilder)
+        stringBuilder.append("\n")
+    }
+
+    private companion object {
+        private val PROFILE_CLASS_TO_ID: Map<Class<out ProfileService>, Int> =
+            mapOf(
+                A2dpService::class.java to BluetoothProfile.A2DP,
+                A2dpSinkService::class.java to BluetoothProfile.A2DP_SINK,
+                AvrcpControllerService::class.java to BluetoothProfile.AVRCP_CONTROLLER,
+                AvrcpTargetService::class.java to BluetoothProfile.AVRCP,
+                BassClientService::class.java to BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT,
+                BatteryService::class.java to BluetoothProfile.BATTERY,
+                BluetoothMapService::class.java to BluetoothProfile.MAP,
+                BluetoothOppService::class.java to BluetoothProfile.OPP,
+                BluetoothPbapService::class.java to BluetoothProfile.PBAP,
+                BroadcastSinkService::class.java to BluetoothProfile.LE_AUDIO_BROADCAST_SINK,
+                CcpClientService::class.java to BluetoothProfile.CCP_CLIENT,
+                CsipSetCoordinatorService::class.java to BluetoothProfile.CSIP_SET_COORDINATOR,
+                GattService::class.java to BluetoothProfile.GATT,
+                HapClientService::class.java to BluetoothProfile.HAP_CLIENT,
+                HeadsetClientService::class.java to BluetoothProfile.HEADSET_CLIENT,
+                HeadsetService::class.java to BluetoothProfile.HEADSET,
+                HearingAidService::class.java to BluetoothProfile.HEARING_AID,
+                HidDeviceService::class.java to BluetoothProfile.HID_DEVICE,
+                HidHostService::class.java to BluetoothProfile.HID_HOST,
+                LeAudioPeripheralService::class.java to BluetoothProfile.LE_AUDIO_PERIPHERAL,
+                LeAudioService::class.java to BluetoothProfile.LE_AUDIO,
+                MapClientService::class.java to BluetoothProfile.MAP_CLIENT,
+                McpClientService::class.java to BluetoothProfile.MCP_CLIENT,
+                McpService::class.java to BluetoothProfile.MCP_SERVER,
+                PanService::class.java to BluetoothProfile.PAN,
+                PbapClientService::class.java to BluetoothProfile.PBAP_CLIENT,
+                SapService::class.java to BluetoothProfile.SAP,
+                TbsService::class.java to BluetoothProfile.LE_CALL_CONTROL,
+                VapServerService::class.java to BluetoothProfile.VAP_SERVER,
+                VcpRendererService::class.java to BluetoothProfile.VCP_RENDERER,
+                VolumeControlService::class.java to BluetoothProfile.VOLUME_CONTROL,
+            )
+    }
+}

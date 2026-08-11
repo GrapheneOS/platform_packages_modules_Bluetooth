@@ -19,7 +19,7 @@ package com.android.bluetooth.ccp
 interface CcpClientEvents {
     fun onDiscovered() {}
 
-    fun onCallState(calls: Array<CcpCall>) {}
+    fun onCallState(callsList: Array<CcpCall>) {}
 
     fun onCallControlResult(opcode: Int, callIndex: Int, result: Int) {}
 

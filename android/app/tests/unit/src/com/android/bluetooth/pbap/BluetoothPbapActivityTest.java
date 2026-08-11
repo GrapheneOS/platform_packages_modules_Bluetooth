@@ -21,6 +21,9 @@ import static android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT;
 import static android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
 import static android.content.pm.PackageManager.DONT_KILL_APP;
 
+import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
+
+import static com.android.bluetooth.TestUtilKt.intentThat;
 import static com.android.bluetooth.pbap.BluetoothPbapActivity.DISMISS_TIMEOUT_DIALOG;
 import static com.android.bluetooth.pbap.BluetoothPbapActivity.DISMISS_TIMEOUT_DIALOG_DELAY_MS;
 
@@ -52,7 +55,6 @@ import org.junit.BeforeClass;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -132,10 +134,9 @@ public class BluetoothPbapActivityTest {
         }
 
         assertThat(finishCalled.get()).isTrue();
-        ArgumentCaptor<Intent> argument = ArgumentCaptor.forClass(Intent.class);
-        verify(mMethodProxy).contextSendBroadcast(any(), argument.capture());
-        assertThat(argument.getValue().getAction())
-                .isEqualTo(BluetoothPbapService.AUTH_RESPONSE_ACTION);
+        verify(mMethodProxy)
+                .contextSendBroadcast(
+                        any(), intentThat(hasAction(BluetoothPbapService.AUTH_RESPONSE_ACTION)));
     }
 
     @Test
@@ -151,10 +152,9 @@ public class BluetoothPbapActivityTest {
         }
 
         assertThat(finishCalled.get()).isTrue();
-        ArgumentCaptor<Intent> argument = ArgumentCaptor.forClass(Intent.class);
-        verify(mMethodProxy).contextSendBroadcast(any(), argument.capture());
-        assertThat(argument.getValue().getAction())
-                .isEqualTo(BluetoothPbapService.AUTH_CANCELLED_ACTION);
+        verify(mMethodProxy)
+                .contextSendBroadcast(
+                        any(), intentThat(hasAction(BluetoothPbapService.AUTH_CANCELLED_ACTION)));
     }
 
     @Test

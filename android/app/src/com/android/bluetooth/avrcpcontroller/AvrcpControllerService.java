@@ -263,7 +263,7 @@ public class AvrcpControllerService extends ProfileService {
             return false;
         }
 
-        final var a2dpSink = getAdapterService().getA2dpSinkService();
+        final var a2dpSink = getAdapterService().getProfileManager().getA2dpSink();
         if (a2dpSink.isEmpty()) {
             Log.w(TAG, "setActiveDevice(device=" + device + "): A2DP Sink not available");
             return false;

@@ -16,6 +16,18 @@
 
 package com.android.bluetooth.hfpclient;
 
+import static android.bluetooth.BluetoothHeadsetClient.ACTION_AG_EVENT;
+import static android.bluetooth.BluetoothHeadsetClient.ACTION_CALL_CHANGED;
+import static android.bluetooth.BluetoothHeadsetClient.ACTION_VENDOR_SPECIFIC_HEADSETCLIENT_EVENT;
+import static android.bluetooth.BluetoothHeadsetClient.EXTRA_CALL;
+import static android.bluetooth.BluetoothHeadsetClient.EXTRA_IN_BAND_RING;
+import static android.bluetooth.BluetoothHeadsetClient.EXTRA_VENDOR_EVENT_CODE;
+import static android.bluetooth.BluetoothHeadsetClient.EXTRA_VENDOR_EVENT_FULL_ARGS;
+import static android.bluetooth.BluetoothHeadsetClient.EXTRA_VENDOR_ID;
+import static android.bluetooth.BluetoothHeadsetClient.EXTRA_VOICE_RECOGNITION;
+import static android.bluetooth.BluetoothHeadsetClient.STATE_AUDIO_CONNECTED;
+import static android.bluetooth.BluetoothHeadsetClient.STATE_AUDIO_CONNECTING;
+import static android.bluetooth.BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED;
 import static android.bluetooth.BluetoothProfile.EXTRA_PREVIOUS_STATE;
 import static android.bluetooth.BluetoothProfile.EXTRA_STATE;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
@@ -64,20 +76,17 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.atMost;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import android.app.BroadcastOptions;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothAssignedNumbers;
 import android.bluetooth.BluetoothDevice;
-import android.bluetooth.BluetoothHeadsetClient;
 import android.bluetooth.BluetoothHeadsetClient.NetworkServiceState;
 import android.bluetooth.BluetoothHeadsetClientCall;
 import android.bluetooth.BluetoothSinkAudioPolicy;
@@ -211,537 +220,579 @@ public class HeadsetClientStateMachineTest {
         mTestLooper.dispatchAll();
         mHeadsetClientStateMachine.doQuit();
         mTestLooper.dispatchAll();
-        verifyNoMoreInteractions(mHeadsetService);
     }
 
-    private void sendAndroidSlcResponse(String response) {
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_UNKNOWN_EVENT);
-        event.valueString = response;
-        event.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-    }
-
+    // ---------------------------------------------------------------------------------------------
+    // Connection State Changes
+    // ---------------------------------------------------------------------------------------------
     @Test
-    public void testProcessAndroidSlcResponse_sinkAudioPolicySupported_featureSupported() {
-        initToConnectingState();
+    public void connect_whileInConnected_noOp() {
+        initToConnectedState();
 
-        sendAndroidSlcResponse("+ANDROID: (SINKAUDIOPOLICY)");
-
-        assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
-                .isEqualTo(BluetoothStatusCodes.FEATURE_SUPPORTED);
-
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
-    }
-
-    @Test
-    public void testProcessAndroidSlcResponse_sinkAudioPolicySupportedWithList_featureSupported() {
-        initToConnectingState();
-
-        sendAndroidSlcResponse("+ANDROID: (SINKAUDIOPOLICY,,)");
-
-        assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
-                .isEqualTo(BluetoothStatusCodes.FEATURE_SUPPORTED);
-
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
-    }
-
-    @Test
-    public void testProcessAndroidSlcResponse_multipleFeaturesSupported_featureSupported() {
-        initToConnectingState();
-
-        sendAndroidSlcResponse("+ANDROID: (SINKAUDIOPOLICY),(OTHERFEATURE)");
-
-        assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
-                .isEqualTo(BluetoothStatusCodes.FEATURE_SUPPORTED);
-
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
-    }
-
-    @Test
-    public void testProcessAndroidSlcResponse_multipleFeaturesSupportedWithList_featureSupported() {
-        initToConnectingState();
-
-        sendAndroidSlcResponse("+ANDROID: (SINKAUDIOPOLICY),(OTHERFEATURE,1,2,3),(1,2,3)");
-
-        assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
-                .isEqualTo(BluetoothStatusCodes.FEATURE_SUPPORTED);
-
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
-    }
-
-    @Test
-    public void testProcessAndroidSlcResponse_emptyFeature_featureSupported() {
-        initToConnectingState();
-
-        sendAndroidSlcResponse("+ANDROID: ()");
-
-        assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
-                .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
-
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
-    }
-
-    @Test
-    public void testProcessAndroidSlcResponse_emptyFeatureWithList_featureSupported() {
-        initToConnectingState();
-
-        sendAndroidSlcResponse("+ANDROID: (,,,)");
-
-        assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
-                .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
-
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
-    }
-
-    @Test
-    public void testProcessAndroidSlcResponse_correctFormatEmptyResponse_featureSupported() {
-        initToConnectingState();
-
-        sendAndroidSlcResponse("+ANDROID: ");
-
-        assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
-                .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
-
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
-    }
-
-    @Test
-    public void testProcessAndroidSlcResponse_equalsNotColon_featureNotSupported() {
-        initToConnectingState();
-
-        sendAndroidSlcResponse("+ANDROID= (SINKAUDIOPOLICY)");
-
-        assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
-                .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
-    }
-
-    @Test
-    public void testProcessAndroidSlcResponse_veryWrongString_featureNotSupported() {
-        initToConnectingState();
-
-        sendAndroidSlcResponse("RANDOM ^%$# STRING");
-
-        assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
-                .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
-    }
-
-    /** Test that In Band Ringtone information is relayed from phone. */
-    @Test
-    public void testInBandRingtone() {
-        assertThat(mHeadsetClientStateMachine.isInBandRinging()).isFalse();
-
-        setUpServiceLevelConnection();
-
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_IN_BAND_RINGTONE);
-        event.valueInt = HeadsetClientHalConstants.IN_BAND_RING_NOT_PROVIDED;
-        event.device = mDevice;
-
-        // Enable In Band Ring and verify state gets propagated.
-        StackEvent eventInBandRing = new StackEvent(StackEvent.EVENT_TYPE_IN_BAND_RINGTONE);
-        eventInBandRing.valueInt = HeadsetClientHalConstants.IN_BAND_RING_PROVIDED;
-        eventInBandRing.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(eventInBandRing);
-        mTestLooper.dispatchAll();
-        verifySendBroadcast(hasExtra(BluetoothHeadsetClient.EXTRA_IN_BAND_RING, 1));
-        assertThat(mHeadsetClientStateMachine.isInBandRinging()).isTrue();
-
-        // Simulate a new incoming phone call
-        StackEvent eventCallStatusUpdated = new StackEvent(StackEvent.EVENT_TYPE_CLIP);
-        mHeadsetClientStateMachine.onStackEvent(eventCallStatusUpdated);
-        mTestLooper.dispatchAll();
-        mInOrderOnService
-                .verify(mHeadsetClientService, never())
-                .sendBroadcast(any(Intent.class), anyString(), any(Bundle.class));
-
-        // Provide information about the new call
-        StackEvent eventIncomingCall = new StackEvent(StackEvent.EVENT_TYPE_CURRENT_CALLS);
-        eventIncomingCall.valueInt = 1; // index
-        eventIncomingCall.valueInt2 = 1; // direction
-        eventIncomingCall.valueInt3 = 4; // state
-        eventIncomingCall.valueInt4 = 0; // multi party
-        eventIncomingCall.valueString = "5551212"; // phone number
-        eventIncomingCall.device = mDevice;
-
-        mHeadsetClientStateMachine.onStackEvent(eventIncomingCall);
-        mTestLooper.dispatchAll();
-        mInOrderOnService
-                .verify(mHeadsetClientService, never())
-                .sendBroadcast(any(Intent.class), anyString(), any(Bundle.class));
-
-        // Signal that the complete list of calls was received.
-        StackEvent eventCommandStatus = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
-        eventCommandStatus.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
-        mHeadsetClientStateMachine.onStackEvent(eventCommandStatus);
+        mHeadsetClientStateMachine.connect();
         mTestLooper.dispatchAll();
 
-        // Get the call added, assert it knows we're inband ringing
-        HfpClientCall clientCall = mHeadsetClientStateMachine.getCurrentCalls().get(0);
-        assertThat(clientCall.supportsFeature(Call.Feature.IN_BAND_RING)).isTrue();
-
-        // Disable In Band Ring and verify state gets propagated.
-        eventInBandRing.valueInt = 0;
-        mHeadsetClientStateMachine.onStackEvent(eventInBandRing);
-        mTestLooper.dispatchAll();
-        verifySendBroadcast(hasExtra(BluetoothHeadsetClient.EXTRA_IN_BAND_RING, 0));
-        assertThat(mHeadsetClientStateMachine.isInBandRinging()).isFalse();
+        verify(mHeadsetClientService, never())
+                .sendBroadcastMultiplePermissions(
+                        MockitoHamcrest.argThat(
+                                AllOf.allOf(
+                                        hasExtra(EXTRA_PREVIOUS_STATE, STATE_CONNECTED),
+                                        hasExtra(EXTRA_STATE, STATE_CONNECTED))),
+                        any(String[].class),
+                        any(BroadcastOptions.class));
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_CONNECTED);
     }
 
-    /** Test that wearables use {@code BluetoothHeadsetClientCall} in intent. */
     @Test
-    public void testWearablesUseBluetoothHeadsetClientCallInIntent() {
-        // Specify the watch form factor when package manager is asked
-        doReturn(true).when(mPackageManager).hasSystemFeature(FEATURE_WATCH);
-
-        // Skip over the Android AT commands to test this code path
-        doReturn(false).when(mNativeInterface).sendAndroidAt(any(), anyString());
-
-        // Send an incoming connection event
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
-        event.device = mDevice;
-        event.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        // Send a message to trigger service level connection using the required ECS feature
-        event = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
-        event.device = mDevice;
-        event.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_SLC_CONNECTED;
-        event.valueInt2 = PEER_FEAT_ENHANCED_CALL_STATUS;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        // Dial a phone call, which will fail as @{code dial} method is mocked to fail. This will
-        // trigger a call state change broadcast for Wear OS devices, first for the add, then for
-        // the remove
-        doReturn(false).when(mNativeInterface).dial(any(), anyString());
-        mHeadsetClientStateMachine.dial(/* phone number= */ "1");
-        mTestLooper.dispatchAll();
-
-        // Verify that the dial command is sent to native interface
-        verify(mNativeInterface).dial(mDevice, "1");
-
-        // Verify the adding of a dialing call broadcast
-        mInOrderOnService
-                .verify(mHeadsetClientService)
-                .sendBroadcast(
-                        argThat(
-                                intent -> {
-                                    if (!BluetoothHeadsetClient.ACTION_CALL_CHANGED.equals(
-                                            intent.getAction())) {
-                                        return false;
-                                    }
-                                    BluetoothHeadsetClientCall call =
-                                            intent.getParcelableExtra(
-                                                    BluetoothHeadsetClient.EXTRA_CALL,
-                                                    BluetoothHeadsetClientCall.class);
-                                    if (call == null) {
-                                        return false;
-                                    }
-                                    return call.getState()
-                                            == BluetoothHeadsetClientCall.CALL_STATE_DIALING;
-                                }),
-                        anyString(),
-                        any(Bundle.class));
-
-        // Verify the removal of the failed dialing call broadcast
-        mInOrderOnService
-                .verify(mHeadsetClientService)
-                .sendBroadcast(
-                        argThat(
-                                intent -> {
-                                    if (!BluetoothHeadsetClient.ACTION_CALL_CHANGED.equals(
-                                            intent.getAction())) {
-                                        return false;
-                                    }
-                                    BluetoothHeadsetClientCall call =
-                                            intent.getParcelableExtra(
-                                                    BluetoothHeadsetClient.EXTRA_CALL,
-                                                    BluetoothHeadsetClientCall.class);
-                                    if (call == null) {
-                                        return false;
-                                    }
-                                    return call.getState()
-                                            == BluetoothHeadsetClientCall.CALL_STATE_TERMINATED;
-                                }),
-                        anyString(),
-                        any(Bundle.class));
-
-        // To satisfy the @After verification
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
-    }
-
-    /* Utility function to simulate HfpClient is connected. */
-    private void setUpHfpClientConnection() {
-        // Trigger an incoming connection is requested
-        StackEvent connStCh = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
-        connStCh.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED;
-        connStCh.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(connStCh);
+    public void connect_whileInDisconnected_deviceConnects() {
+        mHeadsetClientStateMachine.connect();
         mTestLooper.dispatchAll();
 
         verifyStateChange(STATE_DISCONNECTED, STATE_CONNECTING);
     }
 
-    /* Utility function to simulate SLC connection. */
-    private void setUpServiceLevelConnection() {
-        setUpServiceLevelConnection(false);
-    }
+    @Test
+    public void connect_whileInConnecting_deferredAndProcessedUponConnectFailure() {
+        initToConnectingState();
 
-    private void setUpServiceLevelConnection(boolean androidAtSupported) {
-        int peerFeatures = PEER_FEAT_ENHANCED_CALL_STATUS | PEER_FEAT_HF_INDICATORS;
-        setUpServiceLevelConnection(peerFeatures, 0, androidAtSupported);
-    }
-
-    private void setUpServiceLevelConnection(
-            int peerFeatures, int chldFeatures, boolean androidAtSupported) {
-        // Setup underlying connection
-        setUpHfpClientConnection();
-
-        // Trigger SLC connection
-        StackEvent slcEvent = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
-        slcEvent.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_SLC_CONNECTED;
-        slcEvent.valueInt2 = peerFeatures;
-        slcEvent.valueInt3 = chldFeatures;
-        slcEvent.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(slcEvent);
+        mHeadsetClientStateMachine.connect();
         mTestLooper.dispatchAll();
 
-        // Trigger Android SLC connection
-        setUpAndroidAt(androidAtSupported);
+        sendConnectionStateChanged(HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED);
 
-        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
+        verifySendBroadcastMultiplePermissions(
+                hasExtra(EXTRA_PREVIOUS_STATE, STATE_CONNECTING),
+                hasExtra(EXTRA_STATE, STATE_DISCONNECTED));
+        verify(mNativeInterface, times(2)).connect(mDevice);
+        verifyStateChange(STATE_DISCONNECTED, STATE_CONNECTING);
+    }
 
-        // Close out the speaker volume and subscriber info queries that happen after becoming
-        // connected
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
-        event.device = mDevice;
-        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
-        mHeadsetClientStateMachine.onStackEvent(event); // SET_SPEAKER_VOLUME
-        mHeadsetClientStateMachine.onStackEvent(event); // SET_MIC_VOLUME
-        mHeadsetClientStateMachine.onStackEvent(event); // GET_SUBSCRIBER_INFO
+    @Test
+    public void connect_whileInDisconnecting_deferredAndProcessedInDisconnected() {
+        initToDisconnectingState();
+
+        mHeadsetClientStateMachine.connect();
         mTestLooper.dispatchAll();
 
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
+        verifyNoStateChange(STATE_DISCONNECTING, STATE_CONNECTING);
+
+        sendConnectionStateChanged(HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED);
+
+        verifySendBroadcastMultiplePermissions(
+                hasExtra(EXTRA_PREVIOUS_STATE, STATE_DISCONNECTING),
+                hasExtra(EXTRA_STATE, STATE_DISCONNECTED));
+        verify(mNativeInterface).connect(mDevice);
+        verifyStateChange(STATE_DISCONNECTED, STATE_CONNECTING);
+    }
+
+    @Test
+    public void disconnect_whileRfcommAndAudioConnected_everythingDisconnects() {
+        initToAudioOnState(/* codec=cvsd */ HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
+
+        // Send profile level disconnect
+        mHeadsetClientStateMachine.disconnect();
+        mTestLooper.dispatchAll();
+
+        // verify it disconnects audio and awaits an audio state of disconnected before requesting
+        // an RFCOMM disconnect
+        verify(mNativeInterface).disconnectAudio(any(BluetoothDevice.class));
+        verify(mNativeInterface, never()).disconnect(any(BluetoothDevice.class));
+        verify(mAudioManager).setHfpEnabled(false);
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_CONNECTED);
+
+        // Send audio state disconnected event
+        sendAudioStateChanged(HeadsetClientHalConstants.AUDIO_STATE_DISCONNECTED);
+
+        assertThat(mHeadsetClientStateMachine.getAudioState()).isEqualTo(STATE_AUDIO_DISCONNECTED);
+
+        // Verify that the RFCOMM disconnect is sent after audio is disconnected
+        verify(mNativeInterface).disconnect(any(BluetoothDevice.class));
+    }
+
+    @Test
+    public void disconnect_whileInConnected_transitionToDisconnecting() {
+        initToDisconnectingState();
+    }
+
+    @Test
+    public void disconnect_whileInDisconnecting_deferredAndProcessedInConnected() {
+        initToDisconnectingState();
+
+        // Enqueue a connect, disconnect
+        mHeadsetClientStateMachine.connect();
+        mHeadsetClientStateMachine.disconnect();
+        mTestLooper.dispatchAll();
+
+        verifyNoStateChange(STATE_DISCONNECTING, STATE_CONNECTING);
+
+        // Finish disconnecting
+        sendConnectionStateChanged(HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED);
+
+        verifySendBroadcastMultiplePermissions(
+                hasExtra(EXTRA_PREVIOUS_STATE, STATE_DISCONNECTING),
+                hasExtra(EXTRA_STATE, STATE_DISCONNECTED));
+
+        // Verify we request to connect
+        verify(mNativeInterface).connect(mDevice);
+        verifyStateChange(STATE_DISCONNECTED, STATE_CONNECTING);
+
+        // Push us to the connected state
+        sendAndroidSlcResponse("+ANDROID: (SINKAUDIOPOLICY)");
+        verifySendBroadcastMultiplePermissions(
+                hasExtra(EXTRA_PREVIOUS_STATE, STATE_CONNECTING),
+                hasExtra(EXTRA_STATE, STATE_CONNECTED));
+
+        // Verify we request to disconnect after processing the connect request
+        verify(mNativeInterface, times(2)).disconnect(mDevice);
+    }
+
+    @Test
+    public void disconnect_whileInDisconnected_noOp() {
+        mHeadsetClientStateMachine.disconnect();
+        mTestLooper.dispatchAll();
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTED);
+    }
+
+    @Test
+    public void onConnectionStateChanged_toConnectingWhileDisconnected_stateIsConnecting() {
+        sendConnectionStateChanged(HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED);
+
+        verifyStateChange(STATE_DISCONNECTED, STATE_CONNECTING);
+    }
+
+    @Test
+    public void onConnectionStateChanged_toConnectingWhileConnecting_noOp() {
+        initToConnectingState();
+        sendConnectionStateChanged(HeadsetClientHalConstants.CONNECTION_STATE_CONNECTING);
+
+        verifyNoStateChange(STATE_CONNECTING, STATE_CONNECTED);
     }
 
     /**
-     * Set up and verify AT Android related commands and events. Make sure this method is invoked
-     * after SLC is setup.
+     * Test that an incoming connection request for a device that's allowed to connect is accepted
      */
-    private void setUpAndroidAt(boolean androidAtSupported) {
-        verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=?");
-
-        // Remove the invocation for sending +ANDROID=? so verify + never() works
-        clearInvocations(mNativeInterface);
-
-        if (androidAtSupported) {
-            // inject Android AT features
-            StackEvent unknownEvt = new StackEvent(StackEvent.EVENT_TYPE_UNKNOWN_EVENT);
-            unknownEvt.valueString = "+ANDROID: (SINKAUDIOPOLICY)";
-            unknownEvt.device = mDevice;
-            mHeadsetClientStateMachine.onStackEvent(unknownEvt);
-            mTestLooper.dispatchAll();
-
-            // receive CMD_RESULT OK after the Android AT command from remote
-            StackEvent cmdResEvt = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
-            cmdResEvt.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
-            cmdResEvt.device = mDevice;
-            mHeadsetClientStateMachine.onStackEvent(cmdResEvt);
-            mTestLooper.dispatchAll();
-
-            assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
-                    .isEqualTo(BluetoothStatusCodes.FEATURE_SUPPORTED);
-        } else {
-            // receive CMD_RESULT CME_ERROR due to remote not supporting Android AT
-            StackEvent cmdResEvt = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
-            cmdResEvt.valueInt = StackEvent.CMD_RESULT_TYPE_CME_ERROR;
-            cmdResEvt.device = mDevice;
-            mHeadsetClientStateMachine.onStackEvent(cmdResEvt);
-            mTestLooper.dispatchAll();
-
-            assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
-                    .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
-        }
-    }
-
-    /** Test: supported vendor specific command: set operation */
     @Test
-    public void testSupportedVendorAtCommandSet() {
-        setUpServiceLevelConnection();
+    public void onConnectionStateChanged_toConnectedWhileDisconnectedOkToConnect_accepted() {
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTED);
 
-        // Note the usage of "=" indicating a set operation
-        int vendorId = BluetoothAssignedNumbers.APPLE;
-        String atCommand = "+XAPL=ABCD-1234-0100,100";
-        mHeadsetClientStateMachine.sendVendorAtCommand(vendorId, atCommand);
-        mTestLooper.dispatchAll();
+        // Inject an event for when incoming connection is requested
+        sendConnectionStateChanged(HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED);
 
-        int commandCode = HeadsetClientHalConstants.HANDSFREECLIENT_AT_CMD_VENDOR_SPECIFIC_CMD;
-        verify(mNativeInterface).sendATCmd(mDevice, commandCode, 0, 0, atCommand);
+        // Verify that one connection state broadcast is executed
+        verifyStateChange(STATE_DISCONNECTED, STATE_CONNECTING);
+
+        // Send a message to trigger SLC connection
+        sendConnectionStateChanged(
+                HeadsetClientHalConstants.CONNECTION_STATE_SLC_CONNECTED,
+                PEER_FEAT_ENHANCED_CALL_STATUS);
+
+        setUpAndroidAt(false);
+
+        // Verify that one connection state broadcast is executed
+        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
     }
 
-    /** Test: supported vendor specific command: read operation */
-    @Test
-    public void testSupportedVendorAtCommandRead() {
-        setUpServiceLevelConnection();
-
-        // Note the usage of "?" indicating a read operation
-        int vendorId = BluetoothAssignedNumbers.APPLE;
-        String atCommand = "+APLSIRI?";
-        mHeadsetClientStateMachine.sendVendorAtCommand(vendorId, atCommand);
-        mTestLooper.dispatchAll();
-
-        int commandCode = HeadsetClientHalConstants.HANDSFREECLIENT_AT_CMD_VENDOR_SPECIFIC_CMD;
-        verify(mNativeInterface).sendATCmd(mDevice, commandCode, 0, 0, atCommand);
-    }
-
-    /** Test: unsupported vendor specific command shall be filtered: bad command code */
-    @Test
-    public void testUnsupportedVendorAtCommandBadCode() {
-        setUpServiceLevelConnection();
-
-        String atCommand = "+XAAPL=ABCD-1234-0100,100";
-        int vendorId = BluetoothAssignedNumbers.APPLE;
-        mHeadsetClientStateMachine.sendVendorAtCommand(vendorId, atCommand);
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface, never()).sendATCmd(any(), anyInt(), anyInt(), anyInt(), any());
-    }
-
-    /** Test: unsupported vendor specific command shall be filtered: no back to back command */
-    @Test
-    public void testUnsupportedVendorAtCommandBackToBack() {
-        setUpServiceLevelConnection();
-
-        String atCommand = "+XAPL=ABCD-1234-0100,100; +XAPL=ab";
-        int vendorId = BluetoothAssignedNumbers.APPLE;
-        mHeadsetClientStateMachine.sendVendorAtCommand(vendorId, atCommand);
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface, never()).sendATCmd(any(), anyInt(), anyInt(), anyInt(), any());
-    }
-
-    /* Utility test function: supported vendor specific event
-     * shall lead to broadcast intent
+    /**
+     * Test that an incoming connection request for a device that's *not* allowed to connect is
+     * rejected
      */
-    private void runSupportedVendorEvent(
-            int vendorId, String vendorEventCode, String vendorEventArgument) {
-        setUpServiceLevelConnection();
-
-        // Simulate a known event arrive
-        String vendorEvent = vendorEventCode + vendorEventArgument;
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_UNKNOWN_EVENT);
-        event.device = mDevice;
-        event.valueString = vendorEvent;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        // Validate broadcast intent
-        verifySendBroadcast(
-                hasAction(BluetoothHeadsetClient.ACTION_VENDOR_SPECIFIC_HEADSETCLIENT_EVENT),
-                hasExtra(BluetoothHeadsetClient.EXTRA_VENDOR_ID, vendorId),
-                hasExtra(BluetoothHeadsetClient.EXTRA_VENDOR_EVENT_CODE, vendorEventCode),
-                hasExtra(BluetoothHeadsetClient.EXTRA_VENDOR_EVENT_FULL_ARGS, vendorEvent));
-    }
-
-    /** Test: supported vendor specific response: response to read command */
     @Test
-    public void testSupportedVendorEventReadResponse() {
-        final int vendorId = BluetoothAssignedNumbers.APPLE;
-        final String vendorResponseCode = "+XAPL=";
-        final String vendorResponseArgument = "iPhone,2";
-        runSupportedVendorEvent(vendorId, vendorResponseCode, vendorResponseArgument);
+    public void onConnectionStateChanged_toConnectedWhileDisconnectedNotOkToConnect_rejected() {
+        doReturn(false).when(mHeadsetClientService).okToConnect(mDevice);
+
+        sendConnectionStateChanged(HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED);
+
+        verifyNoStateChange(STATE_DISCONNECTED, STATE_CONNECTING);
     }
 
-    /** Test: supported vendor specific response: response to test command */
     @Test
-    public void testSupportedVendorEventTestResponse() {
-        final int vendorId = BluetoothAssignedNumbers.APPLE;
-        final String vendorResponseCode = "+APLSIRI:";
-        final String vendorResponseArgumentWithSpace = "  2";
-        runSupportedVendorEvent(vendorId, vendorResponseCode, vendorResponseArgumentWithSpace);
+    public void onConnectionStateChanged_toConnectedWhileConnecting_awaitsAndroidSlcResponse() {
+        initToConnectingState();
+
+        sendConnectionStateChanged(HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED);
+
+        verifyNoStateChange(STATE_CONNECTING, STATE_CONNECTED);
     }
 
-    /* Utility test function: unsupported vendor specific response shall be filtered out*/
-    public void runUnsupportedVendorEvent(
-            int vendorId, String vendorEventCode, String vendorEventArgument) {
-        setUpServiceLevelConnection();
-
-        // Simulate an unknown event arrive
-        String vendorEvent = vendorEventCode + vendorEventArgument;
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_UNKNOWN_EVENT);
-        event.device = mDevice;
-        event.valueString = vendorEvent;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        // Validate no broadcast intent
-        verify(mHeadsetClientService, atMost(2))
-                .sendBroadcast(any(), anyString(), any(Bundle.class));
-    }
-
-    /** Test unsupported vendor response: bad read response */
     @Test
-    public void testUnsupportedVendorEventBadReadResponse() {
-        final int vendorId = BluetoothAssignedNumbers.APPLE;
-        final String vendorResponseCode = "+XAAPL=";
-        final String vendorResponseArgument = "iPhone,2";
-        runUnsupportedVendorEvent(vendorId, vendorResponseCode, vendorResponseArgument);
+    public void onConnectionStateChanged_toDisconnectedWhileAudioIsConnected_audioCleanedUp() {
+        initToAudioOnState(/* codec=cvsd */ HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
+
+        sendConnectionStateChanged(HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED);
+
+        // Assume audio is disconnected when the RFCOMM service level connection is torn down. Do
+        // not call disconnectAudio. Just clean up audio state and progress to DISCONNECTED
+        verify(mNativeInterface, never()).disconnectAudio(any(BluetoothDevice.class));
+        verify(mAudioManager).setHfpEnabled(false);
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTED);
+        assertThat(mHeadsetClientStateMachine.getAudioState()).isEqualTo(STATE_AUDIO_DISCONNECTED);
     }
 
-    /** Test unsupported vendor response: bad test response */
     @Test
-    public void testUnsupportedVendorEventBadTestResponse() {
-        final int vendorId = BluetoothAssignedNumbers.APPLE;
-        final String vendorResponseCode = "+AAPLSIRI:";
-        final String vendorResponseArgument = "2";
-        runUnsupportedVendorEvent(vendorId, vendorResponseCode, vendorResponseArgument);
+    public void onConnectionStateChanged_toDisconnectedWhileConnected_stateIsDisconnected() {
+        initToConnectedState();
+        sendConnectionStateChanged(HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED);
+
+        verifyStateChange(STATE_DISCONNECTING, STATE_DISCONNECTED);
     }
 
-    /** Test voice recognition state change broadcast. */
     @Test
-    public void testVoiceRecognitionStateChange() {
-        setUpServiceLevelConnection();
+    public void onConnectionStateChanged_toDisconnectedWhileConnecting_stateIsDisconnected() {
+        initToConnectingState();
+        sendConnectionStateChanged(HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED);
 
-        // Simulate a voice recognition start
-        mHeadsetClientStateMachine.startVoiceRecognition();
+        verifyStateChange(STATE_CONNECTING, STATE_DISCONNECTED);
+    }
+
+    @Test
+    public void onConnectionStateChanged_toDisconnectedFromDisconnecting_stateIsDisconnected() {
+        initToDisconnectingState();
+
+        sendConnectionStateChanged(HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED);
+
+        verifyStateChange(STATE_DISCONNECTING, STATE_DISCONNECTED);
+    }
+
+    @Test
+    public void connect_connectionTimeout_transitionToDisconnected() {
+        initToConnectingState();
+
+        mTestLooper.moveTimeForward(FIVE_MINUTES_MS);
         mTestLooper.dispatchAll();
 
-        // Signal that the complete list of actions was received.
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
-        event.device = mDevice;
-        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
-        mHeadsetClientStateMachine.onStackEvent(event);
+        verify(mNativeInterface).disconnect(mDevice);
+        verifyStateChange(STATE_CONNECTING, STATE_DISCONNECTED);
+    }
+
+    @Test
+    public void disconnect_disconnectionTimeout_transitionToDisconnected() {
+        initToDisconnectingState();
+        // Trigger timeout
+        mTestLooper.moveTimeForward(FIVE_MINUTES_MS);
         mTestLooper.dispatchAll();
 
-        verifySendBroadcast(
-                hasAction(BluetoothHeadsetClient.ACTION_AG_EVENT),
-                hasExtra(
-                        BluetoothHeadsetClient.EXTRA_VOICE_RECOGNITION,
-                        HeadsetClientHalConstants.VR_STATE_STARTED));
+        verifyStateChange(STATE_DISCONNECTING, STATE_DISCONNECTED);
+    }
 
-        // Simulate a voice recognition stop
-        mHeadsetClientStateMachine.stopVoiceRecognition();
-        mTestLooper.dispatchAll();
+    // TODO(Flags.FLAG_CALL_AUDIO_SERVER): Roll these into the existing test helpers when we
+    // transition to connected or disconnecting and remove these tests.
 
-        // Signal that the complete list of actions was received.
-        event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
-        event.device = mDevice;
-        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
+    @Test
+    @EnableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void transitionToConnectedState_registersCallSource() {
+        initToConnectedState();
+        verify(mCallAudioServer).registerCallSource(any());
+    }
 
-        verifySendBroadcast(
-                hasAction(BluetoothHeadsetClient.ACTION_AG_EVENT),
-                hasExtra(
-                        BluetoothHeadsetClient.EXTRA_VOICE_RECOGNITION,
-                        HeadsetClientHalConstants.VR_STATE_STOPPED));
+    @Test
+    @DisableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
+    public void transitionToConnectedState_doesNotRegisterCallSource() {
+        initToConnectedState();
+        verify(mCallAudioServer, never()).registerCallSource(any());
+    }
+
+    @Test
+    @EnableFlags({Flags.FLAG_CALL_AUDIO_SERVER})
+    public void transitionToDisconnectingState_unregistersCallSource() {
+        initToDisconnectingState();
+        verify(mCallAudioServer).unregisterCallSource(any());
+    }
+
+    @Test
+    @DisableFlags({Flags.FLAG_CALL_AUDIO_SERVER})
+    public void transitionToDisconnectingState_doesNotUnregistersCallSource() {
+        initToDisconnectingState();
+        verify(mCallAudioServer, never()).unregisterCallSource(any());
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Android SLC
+    // ---------------------------------------------------------------------------------------------
+
+    @Test
+    public void receiveEvent_whileAwaitingAndroidSlc_deferredAndProcessedInConnected() {
+        initToConnectingState();
+
+        sendActiveCallChangedNotification();
+
+        verify(mNativeInterface, never()).queryCurrentCalls(any(BluetoothDevice.class));
+
+        sendConnectionStateChanged(
+                HeadsetClientHalConstants.CONNECTION_STATE_SLC_CONNECTED,
+                PEER_FEAT_ENHANCED_CALL_STATUS);
+
+        setUpAndroidAt(false);
+
+        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
+        verify(mNativeInterface).queryCurrentCalls(any(BluetoothDevice.class));
+    }
+
+    @Test
+    public void onAndroidSlcResponse_policySupported_connectedWithFeatureSupported() {
+        initToConnectingState();
+
+        sendAndroidSlcResponse("+ANDROID: (SINKAUDIOPOLICY)");
+
+        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
+        assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
+                .isEqualTo(BluetoothStatusCodes.FEATURE_SUPPORTED);
+    }
+
+    @Test
+    public void onAndroidSlcResponse_policySupportedWithList_connectedWithFeatureSupported() {
+        initToConnectingState();
+
+        sendAndroidSlcResponse("+ANDROID: (SINKAUDIOPOLICY,,)");
+
+        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
+        assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
+                .isEqualTo(BluetoothStatusCodes.FEATURE_SUPPORTED);
+    }
+
+    @Test
+    public void onAndroidSlcResponse_multipleFeaturesSupported_connectedWithFeatureSupported() {
+        initToConnectingState();
+
+        sendAndroidSlcResponse("+ANDROID: (SINKAUDIOPOLICY),(OTHERFEATURE)");
+
+        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
+        assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
+                .isEqualTo(BluetoothStatusCodes.FEATURE_SUPPORTED);
+    }
+
+    @Test
+    public void
+            onAndroidSlcResponse_multipleFeaturesSupportedWithList_connectedWithFeatureSupported() {
+        initToConnectingState();
+
+        sendAndroidSlcResponse("+ANDROID: (SINKAUDIOPOLICY),(OTHERFEATURE,1,2,3),(1,2,3)");
+
+        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
+        assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
+                .isEqualTo(BluetoothStatusCodes.FEATURE_SUPPORTED);
+    }
+
+    @Test
+    public void onAndroidSlcResponse_emptyFeature_connectedWithFeatureNotSupported() {
+        initToConnectingState();
+
+        sendAndroidSlcResponse("+ANDROID: ()");
+
+        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
+        assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
+                .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
+    }
+
+    @Test
+    public void onAndroidSlcResponse_emptyFeatureWithList_connectedWithFeatureNotSupported() {
+        initToConnectingState();
+
+        sendAndroidSlcResponse("+ANDROID: (,,,)");
+
+        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
+        assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
+                .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
+    }
+
+    @Test
+    public void onAndroidSlcResponse_correctFormatEmptyResponse_connectedWithFeatureNotSupported() {
+        initToConnectingState();
+
+        sendAndroidSlcResponse("+ANDROID: ");
+
+        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
+        assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
+                .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
+    }
+
+    @Test
+    public void onAndroidSlcResponse_equalsNotColon_awaitsResponseInConnecting() {
+        initToConnectingState();
+
+        sendAndroidSlcResponse("+ANDROID= (SINKAUDIOPOLICY)");
+
+        verifyNoStateChange(STATE_CONNECTING, STATE_CONNECTED);
+        assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
+                .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
+    }
+
+    @Test
+    public void onAndroidSlcResponse_veryWrongString_awaitsResponseInConnecting() {
+        initToConnectingState();
+
+        sendAndroidSlcResponse("RANDOM ^%$# STRING");
+
+        verifyNoStateChange(STATE_CONNECTING, STATE_CONNECTED);
+        assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
+                .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
+    }
+
+    @Test
+    public void receiveOk_whileAwaitingAndroidSlcWithNoQueuedActions_noOp() {
+        initToConnectingState();
+        sendResultOk();
+
+        verifyNoStateChange(STATE_CONNECTING, STATE_CONNECTED);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Peer and CHLD Features
+    // ---------------------------------------------------------------------------------------------
+
+    // AG Features (Peer + CHLD)
+
+    @Test
+    public void getCurrentAgFeatures_whileDisconnected_returnsEmpty() {
+        Set<Integer> features = mHeadsetClientStateMachine.getCurrentAgFeatures();
+        assertThat(features).isEmpty();
+    }
+
+    @Test
+    public void getCurrentAgFeatures_whileConnected_returnsSupportedFeatures() {
+        int chldFeatures = 0;
+        int peerFeatures =
+                PEER_FEAT_3WAY_CALLING
+                        | PEER_FEAT_ECHO_CANCELLATION_NOISE_REDUCTION
+                        | PEER_FEAT_VOICE_RECOGNITION
+                        | PEER_FEAT_INBAND
+                        | PEER_FEAT_VOICE_TAG
+                        | PEER_FEAT_REJECT_CALL
+                        | PEER_FEAT_ENHANCED_CALL_STATUS
+                        | PEER_FEAT_ENHANCED_CALL_CONTROL
+                        | PEER_FEAT_EXTENDED_ERROR_CODES
+                        | PEER_FEAT_CODEC_NEGOTIATION
+                        | PEER_FEAT_HF_INDICATORS
+                        | PEER_FEAT_ESCO_S4;
+
+        initToConnectedState(peerFeatures, chldFeatures, false);
+
+        assertThat(mHeadsetClientStateMachine.getCurrentAgFeatures())
+                .containsExactly(
+                        PEER_FEAT_3WAY_CALLING,
+                        PEER_FEAT_ECHO_CANCELLATION_NOISE_REDUCTION,
+                        PEER_FEAT_VOICE_RECOGNITION,
+                        PEER_FEAT_INBAND,
+                        PEER_FEAT_VOICE_TAG,
+                        PEER_FEAT_REJECT_CALL,
+                        PEER_FEAT_ENHANCED_CALL_STATUS,
+                        PEER_FEAT_ENHANCED_CALL_CONTROL,
+                        PEER_FEAT_EXTENDED_ERROR_CODES,
+                        PEER_FEAT_CODEC_NEGOTIATION,
+                        PEER_FEAT_HF_INDICATORS,
+                        PEER_FEAT_ESCO_S4);
+    }
+
+    @Test
+    public void getCurrentAgChldFeatures_whileConnected_returnsSupportedFeatures() {
+        // Required to proceed to connected
+        int peerFeatures = PEER_FEAT_ENHANCED_CALL_STATUS | PEER_FEAT_HF_INDICATORS;
+
+        int chldFeatures =
+                CHLD_FEAT_RELEASE_HELD_OR_WAITING_CALL
+                        | CHLD_FEAT_RELEASE_AND_ACCEPT_CALL
+                        | CHLD_FEAT_RELEASE_SPECIFIC_CALL
+                        | CHLD_FEAT_HOLD_AND_ACCEPT_CALL
+                        | CHLD_FEAT_PRIVATE_CONSULTATION_MODE
+                        | CHLD_FEAT_MERGE
+                        | CHLD_FEAT_MERGE_AND_DETACH;
+
+        initToConnectedState(peerFeatures, chldFeatures, false);
+
+        assertThat(mHeadsetClientStateMachine.getCurrentAgChldFeatures())
+                .containsExactly(
+                        CHLD_FEAT_RELEASE_HELD_OR_WAITING_CALL,
+                        CHLD_FEAT_RELEASE_AND_ACCEPT_CALL,
+                        CHLD_FEAT_RELEASE_SPECIFIC_CALL,
+                        CHLD_FEAT_HOLD_AND_ACCEPT_CALL,
+                        CHLD_FEAT_PRIVATE_CONSULTATION_MODE,
+                        CHLD_FEAT_MERGE,
+                        CHLD_FEAT_MERGE_AND_DETACH);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Metadata Change Events (Network State, In-Band Ring, Battery, Volume, etc)
+    // ---------------------------------------------------------------------------------------------
+
+    @Test
+    public void onConnectionStateChanged_toConnected_agNotifiedOfInBandRingingTrue() {
+        initToConnectedState();
+        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
+    }
+
+    @Test
+    public void onConnectionStateChanged_toDisconnected_agNotifiedOfInBandRingingFalse() {
+        initToDisconnectingState();
+        sendConnectionStateChanged(HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED);
+        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
+    }
+
+    @Test
+    public void onInBandRingtoneChanged_toSupported_updatesAndNotifiesState() {
+        assertThat(mHeadsetClientStateMachine.isInBandRinging()).isFalse();
+        initToConnectedState();
+        setInBandRingtoneSupported(false);
+
+        // Enable In Band Ring and verify state gets propagated.
+        setInBandRingtoneSupported(true);
+        verifySendBroadcast(hasExtra(EXTRA_IN_BAND_RING, 1));
+        assertThat(mHeadsetClientStateMachine.isInBandRinging()).isTrue();
+    }
+
+    @Test
+    public void onInBandRingtoneChanged_toUnsupported_updatesAndNotifiesState() {
+        onInBandRingtoneChanged_toSupported_updatesAndNotifiesState();
+
+        // Disable In Band Ring and verify state gets propagated.
+        setInBandRingtoneSupported(false);
+        verifySendBroadcast(hasExtra(EXTRA_IN_BAND_RING, 0));
+        assertThat(mHeadsetClientStateMachine.isInBandRinging()).isFalse();
+    }
+
+    @Test
+    public void onInBandRingtoneChanged_toSupportedWithIncomingCall_callSupportsInBandRing() {
+        onInBandRingtoneChanged_toSupported_updatesAndNotifiesState();
+
+        sendIncomingCallNotification();
+        sendCurrentCallsList(createCall(1, CALL_STATE_INCOMING, "5551212", false, false));
+
+        HfpClientCall clientCall = mHeadsetClientStateMachine.getCurrentCalls().get(0);
+        assertThat(clientCall.supportsFeature(Call.Feature.IN_BAND_RING)).isTrue();
+    }
+
+    @Test
+    public void
+            onInBandRingtoneChanged_toUnsupportedWithIncomingCall_callDoesntSupportInBandRing() {
+        onInBandRingtoneChanged_toUnsupported_updatesAndNotifiesState();
+
+        sendIncomingCallNotification();
+        sendCurrentCallsList(createCall(1, CALL_STATE_INCOMING, "5551212", false, false));
+
+        HfpClientCall clientCall = mHeadsetClientStateMachine.getCurrentCalls().get(0);
+        assertThat(clientCall.supportsFeature(Call.Feature.IN_BAND_RING)).isFalse();
+    }
+
+    @Test
+    public void onInBandRingtoneChanged_whileInConnecting_deferredAndProcessedInConnected() {
+        initToConnectingState();
+
+        setInBandRingtoneSupported(true);
+
+        assertThat(mHeadsetClientStateMachine.isInBandRinging()).isFalse();
+
+        sendConnectionStateChanged(
+                HeadsetClientHalConstants.CONNECTION_STATE_SLC_CONNECTED,
+                PEER_FEAT_ENHANCED_CALL_STATUS);
+
+        setUpAndroidAt(false);
+
+        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
+        assertThat(mHeadsetClientStateMachine.isInBandRinging()).isTrue();
     }
 
     /** Test send BIEV command */
     @Test
-    public void testSendBIEVCommand() {
-        setUpServiceLevelConnection();
+    public void onLocalBatteryLevelChanged_whileConnected_sendBievCommand() {
+        initToConnectedState();
 
         int indicator_id = 2;
         int indicator_value = 50;
@@ -758,60 +809,210 @@ public class HeadsetClientStateMachineTest {
                         null);
     }
 
-    /**
-     * Test state machine shall try to send AT+BIEV command to AG to update an init battery level.
-     */
     @Test
-    public void testSendBatteryUpdateIndicatorWhenConnect() {
-        setUpServiceLevelConnection();
+    public void onConnectionStateChanged_toConnectedWithMicrophoneMuted_atVgmZeroSent() {
+        doReturn(true).when(mAudioManager).isMicrophoneMute();
+        initToConnectedState();
 
-        verify(mHeadsetClientService).updateBatteryLevel();
+        verify(mNativeInterface).setVolume(mDevice, VOLUME_TYPE_MIC, 0);
     }
 
     @Test
-    public void testEnterPrivateMode() {
-        HfpClientCall call = createCall(0, CALL_STATE_ACTIVE, "1", true, false);
+    public void onConnectionStateChanged_toConnectedWithMicrophoneUnmuted_atVgmFifteenSent() {
+        doReturn(false).when(mAudioManager).isMicrophoneMute();
+        initToConnectedState();
 
+        verify(mNativeInterface).setVolume(mDevice, VOLUME_TYPE_MIC, 15);
+    }
+
+    @Test
+    public void onMicrophoneMuteChanged_toMuted_atVgmZeroSent() {
+        doReturn(false).when(mAudioManager).isMicrophoneMute();
+        initToConnectedState();
+
+        doReturn(true).when(mAudioManager).isMicrophoneMute();
+        mHeadsetClientStateMachine.onMicrophoneMuteChanged(true);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface).setVolume(mDevice, VOLUME_TYPE_MIC, 0);
+    }
+
+    @Test
+    public void onMicrophoneMuteChanged_toUnmuted_atVgmFifteenSent() {
+        doReturn(true).when(mAudioManager).isMicrophoneMute();
+        initToConnectedState();
+
+        doReturn(false).when(mAudioManager).isMicrophoneMute();
+        mHeadsetClientStateMachine.onMicrophoneMuteChanged(false);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface).setVolume(mDevice, VOLUME_TYPE_MIC, 15);
+    }
+
+    @Test
+    public void onRemoteMicrophoneVolumeChanged_toZero_microphoneMutedAtVgmNotSent() {
+        doReturn(false).when(mAudioManager).isMicrophoneMute();
+        initToConnectedState();
+
+        sendRemoteVolumeChange(VOLUME_TYPE_MIC, 0);
+
+        verify(mAudioManager).setMicrophoneMute(true);
+
+        doReturn(true).when(mAudioManager).isMicrophoneMute();
+        mHeadsetClientStateMachine.onMicrophoneMuteChanged(true);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, never()).setVolume(mDevice, VOLUME_TYPE_MIC, 0);
+    }
+
+    @Test
+    public void onRemoteMicrophoneVolumeChanged_toFifteen_microphoneUnmutedAtVgmNotSent() {
+        doReturn(true).when(mAudioManager).isMicrophoneMute();
+        initToConnectedState();
+
+        sendRemoteVolumeChange(VOLUME_TYPE_MIC, 15);
+
+        verify(mAudioManager).setMicrophoneMute(false);
+
+        doReturn(false).when(mAudioManager).isMicrophoneMute();
+        mHeadsetClientStateMachine.onMicrophoneMuteChanged(false);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, never()).setVolume(mDevice, VOLUME_TYPE_MIC, 15);
+    }
+
+    @Test
+    public void
+            onRemoteMicrophoneVolumeChanged_toOneThroughFourteen_microphoneUnmutedAtVgmNotSent() {
+        doReturn(true).when(mAudioManager).isMicrophoneMute();
+        initToConnectedState();
+
+        for (int i = 1; i <= 14; i++) {
+            sendRemoteVolumeChange(VOLUME_TYPE_MIC, i);
+            verify(mAudioManager, times(i)).setMicrophoneMute(false);
+        }
+
+        verify(mNativeInterface, never()).setVolume(mDevice, VOLUME_TYPE_MIC, 15);
+    }
+
+    // AG Subscriber Info
+
+    @Test
+    public void getSubscriberInfo_whileInDisconnected_returnsNullAsDefault() {
+        assertThat(mHeadsetClientStateMachine.getSubscriberInfo()).isNull();
+    }
+
+    @Test
+    public void setSubscriberInfo_whileInConnected_getSubscriberInfoReturnsSetValues() {
+        initToConnectedState();
+        setSubscriberInfo("1234567890");
+        assertThat(mHeadsetClientStateMachine.getSubscriberInfo()).isEqualTo("1234567890");
+    }
+
+    // AG Battery Level
+
+    @Test
+    public void getRemoteBatteryLevel_whileInDisconnected_returnsZero() {
+        assertThat(mHeadsetClientStateMachine.getRemoteBatteryLevel()).isEqualTo(0);
+    }
+
+    @Test
+    public void setBatteryLevel_whileInConnected_getRemoteBatteryLevelReturnsSetValues() {
+        initToConnectedState();
+        setBatteryLevel(3);
+        assertThat(mHeadsetClientStateMachine.getRemoteBatteryLevel()).isEqualTo(3);
+    }
+
+    // AG Network Service State
+
+    @Test
+    public void getNetworkServiceState_whileInDisconnected_returnsDefaults() {
+        NetworkServiceState state = mHeadsetClientStateMachine.getNetworkServiceState();
+
+        assertThat(state.getDevice()).isEqualTo(mDevice);
+        assertThat(state.isServiceAvailable()).isFalse();
+        assertThat(state.getNetworkOperatorName()).isNull();
+        assertThat(state.getSignalStrength()).isEqualTo(0);
+        assertThat(state.isRoaming()).isFalse();
+    }
+
+    @Test
+    public void
+            onNetworkServiceStateChanged_whileInConnected_getNetworkServiceStateReturnsSetValues() {
+        initToConnectedState();
+
+        setNetworkState(HeadsetClientHalConstants.NETWORK_STATE_AVAILABLE);
+        setRoamingState(HeadsetClientHalConstants.SERVICE_TYPE_ROAMING);
+        setNetworkSignal(5);
+        setOperatorName("Test Operator");
+
+        NetworkServiceState state = mHeadsetClientStateMachine.getNetworkServiceState();
+
+        assertThat(state.getDevice()).isEqualTo(mDevice);
+        assertThat(state.isServiceAvailable()).isTrue();
+        assertThat(state.getNetworkOperatorName()).isEqualTo("Test Operator");
+        assertThat(state.getSignalStrength()).isEqualTo(5);
+        assertThat(state.isRoaming()).isTrue();
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Call Controls
+    // ---------------------------------------------------------------------------------------------
+
+    @Test
+    public void holdCall_callIsActive_callHeld() {
         doReturn(true)
                 .when(mNativeInterface)
-                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_CHLD_2X, 0);
+                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_CHLD_2, 0);
 
-        setUpServiceLevelConnection();
+        initToConnectedState();
+
+        HfpClientCall call = createCall(0, CALL_STATE_ACTIVE, "1", true, false);
         addCalls(call);
 
-        mHeadsetClientStateMachine.enterPrivateMode(0);
+        mHeadsetClientStateMachine.holdCall();
         mTestLooper.dispatchAll();
 
         verify(mNativeInterface)
-                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_CHLD_2X, 0);
+                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_CHLD_2, 0);
     }
 
     @Test
-    public void testExplicitCallTransfer() {
-        HfpClientCall callOne = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
-        HfpClientCall callTwo = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
-
+    public void holdCall_callIsIncoming_callRespondedToAndHeld() {
         doReturn(true)
                 .when(mNativeInterface)
-                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_CHLD_4, -1);
+                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_BTRH_0, 0);
 
-        setUpServiceLevelConnection();
-        addCalls(callOne, callTwo);
+        initToConnectedState();
 
-        mHeadsetClientStateMachine.transferCall();
+        HfpClientCall call = createCall(0, CALL_STATE_INCOMING, "1", true, false);
+        addCalls(call);
+
+        mHeadsetClientStateMachine.holdCall();
         mTestLooper.dispatchAll();
 
         verify(mNativeInterface)
-                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_CHLD_4, -1);
+                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_BTRH_0, 0);
+    }
+
+    @Test
+    public void holdCall_noCalls_noCommandSent() {
+        initToConnectedState();
+
+        mHeadsetClientStateMachine.holdCall();
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, never())
+                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_BTRH_0, 0);
     }
 
     @Test
     @EnableFlags(Flags.FLAG_HFP_CLIENT_TERMINATE_SPECIFIC_CALL)
-    public void testTerminateCall_eccAndChld1xSupported_specificCallTerminated() {
+    public void terminateCall_eccAndChld1xSupported_specificCallTerminated() {
         // ECS is mandatory for the connection to persist
         int peerFeatures = PEER_FEAT_ENHANCED_CALL_CONTROL | PEER_FEAT_ENHANCED_CALL_STATUS;
         int chldFeatures = CHLD_FEAT_RELEASE_SPECIFIC_CALL;
-        setUpServiceLevelConnection(peerFeatures, chldFeatures, false);
+        initToConnectedState(peerFeatures, chldFeatures, false);
 
         HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
         HfpClientCall call2 = createCall(2, CALL_STATE_HELD, "2", false, false);
@@ -834,10 +1035,10 @@ public class HeadsetClientStateMachineTest {
 
     @Test
     @EnableFlags(Flags.FLAG_HFP_CLIENT_TERMINATE_SPECIFIC_CALL)
-    public void testTerminateCall_eccNotSupported_fallsBack() {
+    public void terminateCall_eccNotSupported_fallsBack() {
         int peerFeatures = PEER_FEAT_ENHANCED_CALL_STATUS; // ECC not supported
         int chldFeatures = CHLD_FEAT_RELEASE_SPECIFIC_CALL;
-        setUpServiceLevelConnection(peerFeatures, chldFeatures, false);
+        initToConnectedState(peerFeatures, chldFeatures, false);
 
         HfpClientCall call = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
         addCalls(call);
@@ -858,10 +1059,10 @@ public class HeadsetClientStateMachineTest {
 
     @Test
     @EnableFlags(Flags.FLAG_HFP_CLIENT_TERMINATE_SPECIFIC_CALL)
-    public void testTerminateCall_chld1xNotSupported_fallsBack() {
+    public void terminateCall_chld1xNotSupported_fallsBack() {
         int peerFeatures = PEER_FEAT_ENHANCED_CALL_CONTROL | PEER_FEAT_ENHANCED_CALL_STATUS;
         int chldFeatures = 0; // CHLD_FEAT_REL_X not supported
-        setUpServiceLevelConnection(peerFeatures, chldFeatures, false);
+        initToConnectedState(peerFeatures, chldFeatures, false);
 
         HfpClientCall call = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
         addCalls(call);
@@ -882,10 +1083,10 @@ public class HeadsetClientStateMachineTest {
 
     @Test
     @EnableFlags(Flags.FLAG_HFP_CLIENT_TERMINATE_SPECIFIC_CALL)
-    public void testTerminateCall_uuidNotFound_fallsBack() {
+    public void terminateCall_uuidNotFound_fallsBack() {
         int peerFeatures = PEER_FEAT_ENHANCED_CALL_CONTROL | PEER_FEAT_ENHANCED_CALL_STATUS;
         int chldFeatures = CHLD_FEAT_RELEASE_SPECIFIC_CALL;
-        setUpServiceLevelConnection(peerFeatures, chldFeatures, false);
+        initToConnectedState(peerFeatures, chldFeatures, false);
 
         HfpClientCall call = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
         addCalls(call);
@@ -902,8 +1103,8 @@ public class HeadsetClientStateMachineTest {
 
     @Test
     @DisableFlags(Flags.FLAG_HFP_CLIENT_TERMINATE_SPECIFIC_CALL)
-    public void testTerminateCall_activeCall_chupSent() {
-        setUpServiceLevelConnection();
+    public void terminateCall_activeCall_chupSent() {
+        initToConnectedState();
         HfpClientCall call = createCall(0, CALL_STATE_ACTIVE, "1", true, false);
         addCalls(call);
         mTestLooper.dispatchAll();
@@ -920,8 +1121,8 @@ public class HeadsetClientStateMachineTest {
 
     @Test
     @DisableFlags(Flags.FLAG_HFP_CLIENT_TERMINATE_SPECIFIC_CALL)
-    public void testTerminateCall_heldCall_chld0Sent() {
-        setUpServiceLevelConnection();
+    public void terminateCall_heldCall_chld0Sent() {
+        initToConnectedState();
         HfpClientCall call = createCall(0, CALL_STATE_HELD, "1", true, false);
         addCalls(call);
         mTestLooper.dispatchAll();
@@ -938,8 +1139,8 @@ public class HeadsetClientStateMachineTest {
 
     @Test
     @DisableFlags(Flags.FLAG_HFP_CLIENT_TERMINATE_SPECIFIC_CALL)
-    public void testTerminateCall_noRelevantCall_noCommandSent() {
-        setUpServiceLevelConnection();
+    public void terminateCall_noRelevantCall_noCommandSent() {
+        initToConnectedState();
         HfpClientCall call = createCall(0, CALL_STATE_INCOMING, "1", true, false);
         addCalls(call);
         mTestLooper.dispatchAll();
@@ -953,8 +1154,8 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testTerminateCall_cmdResultOk_queriesCalls() {
-        setUpServiceLevelConnection();
+    public void terminateCall_cmdResultOk_queriesCalls() {
+        initToConnectedState();
         HfpClientCall call = createCall(0, CALL_STATE_ACTIVE, "1", true, false);
         addCalls(call);
         mTestLooper.dispatchAll();
@@ -967,18 +1168,14 @@ public class HeadsetClientStateMachineTest {
         mHeadsetClientStateMachine.terminateCall(actualCall.getUuid());
         mTestLooper.dispatchAll();
 
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
-        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
-        event.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
+        sendResultOk();
 
         verify(mNativeInterface).queryCurrentCalls(mDevice);
     }
 
     @Test
-    public void testTerminateCall_cmdResultError_doesNotQueryCalls() {
-        setUpServiceLevelConnection();
+    public void terminateCall_cmdResultError_doesNotQueryCalls() {
+        initToConnectedState();
         HfpClientCall call = createCall(0, CALL_STATE_ACTIVE, "1", true, false);
         addCalls(call);
         mTestLooper.dispatchAll();
@@ -991,20 +1188,1202 @@ public class HeadsetClientStateMachineTest {
         mHeadsetClientStateMachine.terminateCall(actualCall.getUuid());
         mTestLooper.dispatchAll();
 
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
-        event.valueInt = StackEvent.CMD_RESULT_TYPE_CME_ERROR;
-        event.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
+        sendResultError();
 
         verify(mNativeInterface, never()).queryCurrentCalls(mDevice);
     }
 
+    @Test
+    public void enterPrivateMode_validCallIndex_sendsChld2X() {
+        HfpClientCall call = createCall(0, CALL_STATE_ACTIVE, "1", true, false);
+
+        doReturn(true)
+                .when(mNativeInterface)
+                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_CHLD_2X, 0);
+
+        initToConnectedState();
+        addCalls(call);
+
+        mHeadsetClientStateMachine.enterPrivateMode(0);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface)
+                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_CHLD_2X, 0);
+    }
+
+    @Test
+    public void explicitCallTransfer_validCalls_sendsChld4() {
+        HfpClientCall callOne = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
+        HfpClientCall callTwo = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
+
+        doReturn(true)
+                .when(mNativeInterface)
+                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_CHLD_4, -1);
+
+        initToConnectedState();
+        addCalls(callOne, callTwo);
+
+        mHeadsetClientStateMachine.transferCall();
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface)
+                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_CHLD_4, -1);
+    }
+
+    // conference -> requestConference
+
+    @Test
+    public void conference_validCalls_sendsChld3() {
+        initToConnectedState();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
+        HfpClientCall call2 = createCall(2, CALL_STATE_HELD, "2", false, false);
+        addCalls(call1, call2);
+
+        HfpClientCall actualCall1 = getCallAtId(call1.getProtocolId());
+        HfpClientCall actualCall2 = getCallAtId(call2.getProtocolId());
+
+        mHeadsetClientStateMachine.conference(actualCall1.getUuid(), actualCall2.getUuid());
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface)
+                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_CHLD_3, 0);
+    }
+
+    @Test
+    public void conference_missingCall_noCommandSent() {
+        initToConnectedState();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
+        addCalls(call1);
+
+        HfpClientCall actualCall1 = getCallAtId(call1.getProtocolId());
+
+        mHeadsetClientStateMachine.conference(actualCall1.getUuid(), UUID.randomUUID());
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, never()).handleCallAction(any(), anyInt(), anyInt());
+    }
+
+    @Test
+    public void conference_callAlreadyInConference_noCommandSent() {
+        initToConnectedState();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false); // multiparty=true
+        HfpClientCall call2 = createCall(2, CALL_STATE_HELD, "2", false, false);
+        addCalls(call1, call2);
+
+        HfpClientCall actualCall1 = getCallAtId(call1.getProtocolId());
+        HfpClientCall actualCall2 = getCallAtId(call2.getProtocolId());
+
+        mHeadsetClientStateMachine.conference(actualCall1.getUuid(), actualCall2.getUuid());
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, never()).handleCallAction(any(), anyInt(), anyInt());
+    }
+
+    // merge -> requestMerge
+
+    @Test
+    public void merge_activeConferenceAndHeldCall_sendsChld3() {
+        initToConnectedState();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
+        HfpClientCall call2 = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
+        HfpClientCall call3 = createCall(3, CALL_STATE_HELD, "3", false, false);
+        addCalls(call1, call2, call3);
+
+        HfpClientConferenceCall conference = mHeadsetClientStateMachine.getCurrentConferenceCall();
+        assertThat(conference).isNotNull();
+        assertThat(conference.getHfpState()).isEqualTo(CALL_STATE_ACTIVE);
+
+        HfpClientCall actualCall3 = getCallAtId(call3.getProtocolId());
+
+        mHeadsetClientStateMachine.merge(actualCall3.getUuid());
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface)
+                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_CHLD_3, 0);
+    }
+
+    @Test
+    public void merge_heldConferenceAndActiveCall_sendsChld3() {
+        initToConnectedState();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_HELD, "1", true, false);
+        HfpClientCall call2 = createCall(2, CALL_STATE_HELD, "2", true, false);
+        HfpClientCall call3 = createCall(3, CALL_STATE_ACTIVE, "3", false, false);
+        addCalls(call1, call2, call3);
+
+        HfpClientConferenceCall conference = mHeadsetClientStateMachine.getCurrentConferenceCall();
+        assertThat(conference).isNotNull();
+        assertThat(conference.getHfpState()).isEqualTo(CALL_STATE_HELD);
+
+        HfpClientCall actualCall3 = getCallAtId(call3.getProtocolId());
+
+        mHeadsetClientStateMachine.merge(actualCall3.getUuid());
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface)
+                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_CHLD_3, 0);
+    }
+
+    @Test
+    public void merge_noActiveConference_returnsFalse() {
+        initToConnectedState();
+
+        HfpClientCall call = createCall(1, CALL_STATE_HELD, "1", false, false);
+        addCalls(call);
+
+        assertThat(mHeadsetClientStateMachine.getCurrentConferenceCall()).isNull();
+
+        HfpClientCall actualCall = getCallAtId(call.getProtocolId());
+
+        mHeadsetClientStateMachine.merge(actualCall.getUuid());
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, never()).handleCallAction(any(), anyInt(), anyInt());
+    }
+
+    @Test
+    public void merge_callDoesNotExist_returnsFalse() {
+        initToConnectedState();
+
+        HfpClientCall call = createCall(1, CALL_STATE_HELD, "1", true, false);
+        addCalls(call);
+
+        assertThat(mHeadsetClientStateMachine.getCurrentConferenceCall()).isNotNull();
+
+        mHeadsetClientStateMachine.merge(UUID.randomUUID());
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, never()).handleCallAction(any(), anyInt(), anyInt());
+    }
+
+    @Test
+    public void merge_invalidCallState_returnsFalse() {
+        initToConnectedState();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
+        HfpClientCall call2 = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
+        HfpClientCall call3 = createCall(3, CALL_STATE_INCOMING, "3", false, false);
+        addCalls(call1, call2, call3);
+
+        HfpClientConferenceCall conference = mHeadsetClientStateMachine.getCurrentConferenceCall();
+        assertThat(conference).isNotNull();
+        assertThat(conference.getHfpState()).isEqualTo(CALL_STATE_ACTIVE);
+
+        HfpClientCall actualCall3 = getCallAtId(call3.getProtocolId());
+
+        mHeadsetClientStateMachine.merge(actualCall3.getUuid());
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, never()).handleCallAction(any(), anyInt(), anyInt());
+    }
+
+    @Test
+    public void merge_callAlreadyInConference_returnsFalse() {
+        initToConnectedState();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
+        HfpClientCall call2 = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
+        addCalls(call1, call2);
+
+        HfpClientConferenceCall conference = mHeadsetClientStateMachine.getCurrentConferenceCall();
+        assertThat(conference).isNotNull();
+
+        HfpClientCall actualCall1 = getCallAtId(call1.getProtocolId());
+
+        mHeadsetClientStateMachine.merge(actualCall1.getUuid());
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, never()).handleCallAction(any(), anyInt(), anyInt());
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Call and Conference List
+    // ---------------------------------------------------------------------------------------------
+
+    @Test
+    public void getCurrentCalls_withACall_returnsCallsList() {
+        HfpClientCall call = createCall(0, CALL_STATE_WAITING, "1", true, false);
+        initToConnectedState();
+        addCalls(call);
+
+        List<HfpClientCall> currentCalls = mHeadsetClientStateMachine.getCurrentCalls();
+
+        // UUIDs can differ, so just check the fields
+        assertThat(currentCalls.get(0).getDevice()).isEqualTo(mDevice);
+        assertThat(currentCalls.get(0).getProtocolId()).isEqualTo(0);
+        assertThat(currentCalls.get(0).getHfpState()).isEqualTo(CALL_STATE_WAITING);
+        assertThat(currentCalls.get(0).getUri()).isEqualTo("1");
+        assertThat(currentCalls.get(0).isMultiparty()).isTrue();
+        assertThat(currentCalls.get(0).isOutgoing()).isFalse();
+    }
+
+    @Test
+    public void queryCurrentCalls_noCalls_noQueryCallsListScheduled() {
+        initToConnectedState();
+
+        sendActiveCallChangedNotification();
+
+        verify(mNativeInterface).queryCurrentCalls(mDevice);
+
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, times(1)).queryCurrentCalls(mDevice);
+    }
+
+    @Test
+    public void queryCurrentCalls_withIncomingCall_queryCallsListScheduled() {
+        setCallsListPollDuringCallProperty(false);
+        setupClassUnderTest();
+        initToConnectedState();
+
+        addCalls(createCall(0, CALL_STATE_INCOMING, "1", true, false));
+
+        sendActiveCallChangedNotification();
+
+        verify(mNativeInterface, times(2)).queryCurrentCalls(mDevice);
+
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+
+        // One call to queryCurrentCalls happens after seeding the calls list with an incoming call.
+        // Another is _scheduled_ after processing the calls list. The EVENT_TYPE_CALL will happen
+        // before the scheduled call and replace it, calling it once and scheduling a new one.
+        // Forwaring time should result in exactly 3 queryCurrentCalls triggered
+        verify(mNativeInterface, times(3)).queryCurrentCalls(mDevice);
+    }
+
+    @Test
+    public void queryCurrentCalls_withOutgoingCall_queryCallsListScheduled() {
+        setCallsListPollDuringCallProperty(false);
+        setupClassUnderTest();
+        initToConnectedState();
+
+        mHeadsetClientStateMachine.dial(/* phone number= */ "1");
+        mTestLooper.dispatchAll();
+        verify(mNativeInterface).dial(mDevice, "1");
+        verify(mNativeInterface, times(1)).queryCurrentCalls(mDevice);
+
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, times(2)).queryCurrentCalls(mDevice);
+    }
+
+    @Test
+    public void queryCurrentCalls_withActiveCallPollingNotAllowed_noQueryCallsListScheduled() {
+        setCallsListPollDuringCallProperty(false);
+        setupClassUnderTest();
+        initToConnectedState();
+
+        addCalls(createCall(0, CALL_STATE_ACTIVE, "1", true, false));
+
+        sendActiveCallChangedNotification();
+
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+
+        // One call to queryCurrentCalls happens after seeding the calls list with an active call.
+        // Another is called when processing EVENT_TYPE_CALL. This test asserts we don't schedule
+        // another one. We don't want any _additional_ calls, i.e. times(2)
+        verify(mNativeInterface, times(2)).queryCurrentCalls(mDevice);
+    }
+
+    @Test
+    public void queryCurrentCalls_withActiveCallPollingAllowed_queryCallsListScheduled() {
+        setCallsListPollDuringCallProperty(true);
+        setupClassUnderTest();
+        initToConnectedState();
+
+        addCalls(createCall(0, CALL_STATE_ACTIVE, "1", true, false));
+
+        sendActiveCallChangedNotification();
+
+        // One call to queryCurrentCalls happens after seeding the calls list with an active call.
+        // Another is _scheduled_ after processing the calls list. The EVENT_TYPE_CALL will happen
+        // before the scheduled call and replace it, calling it once and scheduling a new one.
+        // Forwaring time should result in exactly 3 queryCurrentCalls triggered
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+        verify(mNativeInterface, times(3)).queryCurrentCalls(mDevice);
+    }
+
+    @Test
+    public void onCallsListUpdated_withPendingDialedCall_outgoingCall_callAssociated() {
+        initToConnectedState();
+
+        // place an outgoing call
+        HfpClientCall dialedCall = mHeadsetClientStateMachine.dial(/* phone number= */ "1");
+        mTestLooper.dispatchAll();
+        verify(mNativeInterface).dial(mDevice, "1");
+        verify(mNativeInterface).queryCurrentCalls(mDevice);
+
+        // Assert pending outgoing call with a request for the calls list too
+        assertThat(dialedCall).isNotNull();
+        assertThat(dialedCall.getProtocolId()).isEqualTo(/* HF_ORIGINATED_CALL_ID= */ -1);
+        assertThat(dialedCall.getHfpState()).isEqualTo(CALL_STATE_DIALING);
+        assertThat(mHeadsetClientStateMachine.getCurrentCalls()).contains(dialedCall);
+
+        // Send an OK for dialing
+        sendResultOk();
+
+        // Send an outgoing call as a response to the CLCC request that comes from the dial
+        sendCurrentCallsList(createCall(5, CALL_STATE_DIALING, "1", false, true));
+
+        // Verify that the outgoing call is associated with our pending dialed call
+        assertThat(dialedCall.getProtocolId()).isEqualTo(5);
+    }
+
+    @Test
+    public void onCallsListUpdated_withPendingDialedCall_incomingCall_callNotAssociated() {
+        initToConnectedState();
+
+        // place an outgoing call
+        HfpClientCall dialedCall = mHeadsetClientStateMachine.dial(/* phone number= */ "1");
+        mTestLooper.dispatchAll();
+        verify(mNativeInterface).dial(mDevice, "1");
+        verify(mNativeInterface).queryCurrentCalls(mDevice);
+
+        // Assert pending outgoing call with a request for the calls list too
+        assertThat(dialedCall).isNotNull();
+        assertThat(dialedCall.getProtocolId()).isEqualTo(/* HF_ORIGINATED_CALL_ID= */ -1);
+        assertThat(dialedCall.getHfpState()).isEqualTo(CALL_STATE_DIALING);
+        assertThat(mHeadsetClientStateMachine.getCurrentCalls()).contains(dialedCall);
+
+        // Send an OK for dialing
+        sendResultOk();
+
+        // Send an incoming call as a response to the CLCC request that comes from the dial
+        sendCurrentCallsList(createCall(5, CALL_STATE_INCOMING, "1", false, false));
+
+        // Verify that the incoming call is not associated with our pending dialed call
+        assertThat(dialedCall.getProtocolId()).isEqualTo(/* HF_ORIGINATED_CALL_ID */ -1);
+    }
+
+    @Test
+    public void onCallsListUpdated_withPendingDialedCall_manyCalls_callAssociated() {
+        initToConnectedState();
+
+        // place an outgoing call
+        HfpClientCall dialedCall = mHeadsetClientStateMachine.dial(/* phone number= */ "1");
+        mTestLooper.dispatchAll();
+        verify(mNativeInterface).dial(mDevice, "1");
+        verify(mNativeInterface).queryCurrentCalls(mDevice);
+
+        // Assert pending outgoing call with a request for the calls list too
+        assertThat(dialedCall).isNotNull();
+        assertThat(dialedCall.getProtocolId()).isEqualTo(/* HF_ORIGINATED_CALL_ID= */ -1);
+        assertThat(dialedCall.getHfpState()).isEqualTo(CALL_STATE_DIALING);
+        assertThat(mHeadsetClientStateMachine.getCurrentCalls()).contains(dialedCall);
+
+        // Send an OK for dialing
+        sendResultOk();
+
+        // Send an incoming and outgoing call as a response to the CLCC request that comes from the
+        // dial
+        sendCurrentCallsList(
+                createCall(1, CALL_STATE_INCOMING, "2", false, false),
+                createCall(5, CALL_STATE_ACTIVE, "1", false, true));
+
+        // Verify that the outgoing call is associated with our pending dialed call
+        assertThat(dialedCall.getProtocolId()).isEqualTo(5);
+    }
+
+    @Test
+    public void onCallsListUpdated_withPendingDialedCall_twoOutgoingCalls_firstIsAssociated() {
+        initToConnectedState();
+
+        // place an outgoing call
+        HfpClientCall dialedCall = mHeadsetClientStateMachine.dial(/* phone number= */ "1");
+        mTestLooper.dispatchAll();
+        verify(mNativeInterface).dial(mDevice, "1");
+        verify(mNativeInterface).queryCurrentCalls(mDevice);
+
+        // Assert pending outgoing call with a request for the calls list too
+        assertThat(dialedCall).isNotNull();
+        assertThat(dialedCall.getProtocolId()).isEqualTo(/* HF_ORIGINATED_CALL_ID= */ -1);
+        assertThat(dialedCall.getHfpState()).isEqualTo(CALL_STATE_DIALING);
+        assertThat(mHeadsetClientStateMachine.getCurrentCalls()).contains(dialedCall);
+
+        // Send an OK for dialing
+        sendResultOk();
+
+        // Send two outgoing calls as a response to the CLCC request that comes from the dial
+        sendCurrentCallsList(
+                createCall(1, CALL_STATE_ACTIVE, "2", false, true),
+                createCall(5, CALL_STATE_ACTIVE, "1", false, true));
+
+        // Verify that the first outgoing call is associated with our pending dialed call
+        assertThat(dialedCall.getProtocolId()).isEqualTo(1);
+    }
+
+    @Test
+    public void onCallsListUpdated_withPendingDialedCallAndExistingOutgoingCall_associateNew() {
+        initToConnectedState();
+
+        // Add an existing outgoing call. Note we do not have a dialed call pending
+        HfpClientCall existingOutgoingCall = createCall(1, CALL_STATE_HELD, "1", true, true);
+        addCalls(existingOutgoingCall);
+        clearInvocations(mNativeInterface);
+
+        // Now, place an outgoing call
+        HfpClientCall dialedCall = mHeadsetClientStateMachine.dial(/* phone number= */ "1");
+        mTestLooper.dispatchAll();
+        verify(mNativeInterface).dial(mDevice, "1");
+        verify(mNativeInterface).queryCurrentCalls(mDevice);
+
+        // Assert pending outgoing call with a request for the calls list too
+        assertThat(dialedCall).isNotNull();
+        assertThat(dialedCall.getProtocolId()).isEqualTo(/* HF_ORIGINATED_CALL_ID= */ -1);
+        assertThat(dialedCall.getHfpState()).isEqualTo(CALL_STATE_DIALING);
+        assertThat(mHeadsetClientStateMachine.getCurrentCalls()).contains(dialedCall);
+
+        // Send an OK for dialing
+        sendResultOk();
+
+        // Send an a new outgoing call plus the existing call as a response to the CLCC request that
+        // comes from the dial
+        sendCurrentCallsList(
+                createCall(1, CALL_STATE_HELD, "1", false, true),
+                createCall(5, CALL_STATE_ACTIVE, "2", false, true));
+
+        // Verify that the first outgoing call is associated with our pending dialed call
+        assertThat(dialedCall.getProtocolId()).isEqualTo(5);
+    }
+
+    @Test
+    public void onCallsListUpdated_noMultipartyCalls_noConferenceCreated() {
+        initToConnectedState();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
+        HfpClientCall call2 = createCall(2, CALL_STATE_ACTIVE, "2", false, false);
+        addCalls(call1, call2);
+
+        assertCallAndConferenceState(List.of(call1, call2), null);
+    }
+
+    @Test
+    public void onCallsListUpdated_newActiveConference_createsConference() {
+        initToConnectedState();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
+        HfpClientCall call2 = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
+        addCalls(call1, call2);
+
+        List<HfpClientCall> members = List.of(call1, call2);
+        HfpClientConferenceCall conference = createConference(CALL_STATE_ACTIVE, members);
+
+        assertCallAndConferenceState(List.of(call1, call2), conference);
+    }
+
+    @Test
+    public void onCallsListUpdated_newHeldConference_createsConference() {
+        initToConnectedState();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_HELD, "1", true, false);
+        HfpClientCall call2 = createCall(2, CALL_STATE_HELD, "2", true, false);
+        addCalls(call1, call2);
+
+        List<HfpClientCall> members = List.of(call1, call2);
+        HfpClientConferenceCall conference = createConference(CALL_STATE_HELD, members);
+
+        assertCallAndConferenceState(List.of(call1, call2), conference);
+    }
+
+    @Test
+    public void onCallsListUpdated_existingConferenceStateChanged_updatesConferenceState() {
+        initToConnectedState();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
+        HfpClientCall call2 = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
+        addCalls(call1, call2);
+
+        List<HfpClientCall> members = List.of(call1, call2);
+        HfpClientConferenceCall conference = createConference(CALL_STATE_ACTIVE, members);
+
+        assertCallAndConferenceState(List.of(call1, call2), conference);
+
+        // Update state to held
+        call1 = createCall(1, CALL_STATE_HELD, "1", true, false);
+        call2 = createCall(2, CALL_STATE_HELD, "2", true, false);
+        addCalls(call1, call2);
+
+        conference.setHfpState(CALL_STATE_HELD);
+
+        assertCallAndConferenceState(List.of(call1, call2), conference);
+    }
+
+    @Test
+    public void onCallsListUpdated_existingConferenceMemberAdded_updatesMembers() {
+        initToConnectedState();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
+        HfpClientCall call2 = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
+        addCalls(call1, call2);
+
+        List<HfpClientCall> members = List.of(call1, call2);
+        HfpClientConferenceCall conference = createConference(CALL_STATE_ACTIVE, members);
+
+        assertCallAndConferenceState(List.of(call1, call2), conference);
+
+        // Add a third member
+        HfpClientCall call3 = createCall(3, CALL_STATE_ACTIVE, "3", true, false);
+        addCalls(call1, call2, call3);
+
+        conference.addCall(call3);
+
+        assertCallAndConferenceState(List.of(call1, call2, call3), conference);
+    }
+
+    @Test
+    public void onCallsListUpdated_existingConferenceMemberRemoved_updatesMembers() {
+        initToConnectedState();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
+        HfpClientCall call2 = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
+        HfpClientCall call3 = createCall(3, CALL_STATE_ACTIVE, "3", true, false);
+        addCalls(call1, call2, call3);
+
+        List<HfpClientCall> members = List.of(call1, call2, call3);
+        HfpClientConferenceCall conference = createConference(CALL_STATE_ACTIVE, members);
+        assertCallAndConferenceState(List.of(call1, call2, call3), conference);
+
+        // Remove call 3 from conference
+        call3.setParent(null);
+        call3.setHfpState(CALL_STATE_HELD);
+
+        addCalls(call1, call2, call3);
+
+        conference.removeCall(call3);
+
+        assertCallAndConferenceState(List.of(call1, call2, call3), conference);
+    }
+
+    @Test
+    public void onCallsListUpdated_existingConferenceMemberTerminated_updatesMembers() {
+        initToConnectedState();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
+        HfpClientCall call2 = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
+        HfpClientCall call3 = createCall(3, CALL_STATE_ACTIVE, "3", true, false);
+        addCalls(call1, call2, call3);
+
+        List<HfpClientCall> members = List.of(call1, call2, call3);
+        HfpClientConferenceCall conference = createConference(CALL_STATE_ACTIVE, members);
+        assertCallAndConferenceState(List.of(call1, call2, call3), conference);
+
+        // Remove call 3
+        addCalls(call1, call2);
+
+        conference.removeCall(call3);
+
+        assertCallAndConferenceState(List.of(call1, call2), conference);
+    }
+
+    @Test
+    public void onCallsListUpdated_existingConferenceLastMemberRemoved_removesConference() {
+        initToConnectedState();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
+        HfpClientCall call2 = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
+        addCalls(call1, call2);
+
+        List<HfpClientCall> members = List.of(call1, call2);
+        HfpClientConferenceCall conference = createConference(CALL_STATE_ACTIVE, members);
+        assertCallAndConferenceState(List.of(call1, call2), conference);
+
+        // Send update with no multiparty calls
+        call1 = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
+        call2 = createCall(2, CALL_STATE_HELD, "2", false, false);
+        addCalls(call1, call2);
+
+        assertCallAndConferenceState(List.of(call1, call2), null);
+    }
+
+    @Test
+    public void onCallsListUpdated_noMoreCalls_noQueryCallsListScheduled() {
+        initToConnectedState();
+
+        addCalls(/* empty list */ );
+
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, times(1)).queryCurrentCalls(mDevice);
+    }
+
+    @Test
+    public void onCallsListUpdated_withIncomingCall_queryCallsListScheduled() {
+        setCallsListPollDuringCallProperty(false);
+        setupClassUnderTest();
+        initToConnectedState();
+
+        addCalls(createCall(0, CALL_STATE_INCOMING, "1", true, false));
+
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+
+        // Adding an incoming call will trigger one queryCurrentCalls to get the list. Another one
+        // will be _scheduled_ because have an incoming call now (what we're testing). Moving time
+        // forward should then invoke the scheduled queryCurrentCalls, for a total of two calls.
+        verify(mNativeInterface, times(2)).queryCurrentCalls(mDevice);
+    }
+
+    @Test
+    public void onCallsListUpdated_withOutgoingCall_queryCallsListScheduled() {
+        setCallsListPollDuringCallProperty(false);
+        setupClassUnderTest();
+        initToConnectedState();
+
+        mHeadsetClientStateMachine.dial(/* phone number= */ "1");
+        mTestLooper.dispatchAll();
+        verify(mNativeInterface).dial(mDevice, "1");
+        verify(mNativeInterface, times(1)).queryCurrentCalls(mDevice);
+
+        // Indicate empty list of calls, so outgoing call is still pending
+        sendResultOk();
+
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+
+        // Dialing a call will trigger one queryCurrentCalls to get the list. Another one
+        // will be _scheduled_ because have an outgoing call now (what we're testing). Moving time
+        // forward should then invoke the scheduled queryCurrentCalls, for a total of two calls.
+        verify(mNativeInterface, times(2)).queryCurrentCalls(mDevice);
+    }
+
+    @Test
+    public void onCallsListUpdated_withActiveCallPollingNotAllowed_noQueryCallsListScheduled() {
+        setCallsListPollDuringCallProperty(false);
+        setupClassUnderTest();
+        initToConnectedState();
+
+        addCalls(createCall(0, CALL_STATE_ACTIVE, "1", true, false));
+
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+
+        // Adding an active call will trigger one queryCurrentCalls to get the list. Since polling
+        // is disabled and we don't have an incoming or outgoing call, no new queryCurrentCalls
+        // should be scheduled. Moving forward time should not call queryCurrentCalls again.
+        verify(mNativeInterface, times(1)).queryCurrentCalls(mDevice);
+    }
+
+    @Test
+    public void onCallsListUpdated_withActiveCallPollingAllowed_queryCallsListScheduled() {
+        setCallsListPollDuringCallProperty(true);
+        setupClassUnderTest();
+        initToConnectedState();
+
+        addCalls(createCall(0, CALL_STATE_ACTIVE, "1", true, false));
+
+        // Adding an active call will trigger one queryCurrentCalls to get the list. Since polling
+        // is enabled, we should schedule another update. Moving forward time should call
+        // queryCurrentCalls again once that scheduled update is processed, for total of two calls
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+        verify(mNativeInterface, times(2)).queryCurrentCalls(mDevice);
+    }
+
+    @Test
+    public void onCallsListUpdated_singleCall_emptyConferenceables() {
+        initToConnectedState();
+
+        HfpClientCall call = createCall(1, CALL_STATE_ACTIVE, "123", false, false);
+        addCalls(call);
+
+        HfpClientCall actualCall = getCallAtId(1);
+        assertConferenceables(actualCall, Collections.emptyList());
+    }
+
+    @Test
+    public void onCallsListUpdated_twoCalls_mutuallyConferenceable() {
+        initToConnectedState();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
+        HfpClientCall call2 = createCall(2, CALL_STATE_HELD, "2", false, false);
+        addCalls(call1, call2);
+
+        HfpClientCall actualCall1 = getCallAtId(1);
+        HfpClientCall actualCall2 = getCallAtId(2);
+
+        assertConferenceables(actualCall1, List.of(actualCall2));
+        assertConferenceables(actualCall2, List.of(actualCall1));
+    }
+
+    @Test
+    public void onCallsListUpdated_manyCalls_activeWithAllHeldAndHeldWithActive() {
+        initToConnectedState();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
+        HfpClientCall call2 = createCall(2, CALL_STATE_HELD, "2", false, false);
+        HfpClientCall call3 = createCall(3, CALL_STATE_HELD, "3", false, false);
+        HfpClientCall call4 = createCall(4, CALL_STATE_HELD, "4", false, false);
+        addCalls(call1, call2, call3, call4);
+
+        HfpClientCall actualCall1 = getCallAtId(1);
+        HfpClientCall actualCall2 = getCallAtId(2);
+        HfpClientCall actualCall3 = getCallAtId(3);
+        HfpClientCall actualCall4 = getCallAtId(4);
+
+        assertConferenceables(actualCall1, List.of(actualCall2, actualCall3, actualCall4));
+        assertConferenceables(actualCall2, List.of(actualCall1));
+        assertConferenceables(actualCall3, List.of(actualCall1));
+        assertConferenceables(actualCall4, List.of(actualCall1));
+    }
+
+    @Test
+    public void onCallsListUpdated_conferenceAndCall_membersNoneCallAndConferenceConferenceable() {
+        initToConnectedState();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
+        HfpClientCall call2 = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
+        HfpClientCall call3 = createCall(3, CALL_STATE_HELD, "3", false, false);
+        addCalls(call1, call2, call3);
+
+        HfpClientCall actualCall1 = getCallAtId(1);
+        HfpClientCall actualCall2 = getCallAtId(2);
+        HfpClientCall actualCall3 = getCallAtId(3);
+        HfpClientConferenceCall actualConference =
+                mHeadsetClientStateMachine.getCurrentConferenceCall();
+
+        assertConferenceables(actualCall1, Collections.emptyList());
+        assertConferenceables(actualCall2, Collections.emptyList());
+        assertConferenceables(actualCall3, List.of(actualConference));
+        assertConferenceables(actualConference, List.of(actualCall3));
+    }
+
+    @Test
+    public void onCallsListUpdated_transitionToConference_allConferenceablesEmpty() {
+        initToConnectedState();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
+        HfpClientCall call2 = createCall(2, CALL_STATE_HELD, "2", false, false);
+        addCalls(call1, call2);
+
+        HfpClientCall actualCall1 = getCallAtId(1);
+        HfpClientCall actualCall2 = getCallAtId(2);
+
+        assertConferenceables(actualCall1, List.of(actualCall2));
+        assertConferenceables(actualCall2, List.of(actualCall1));
+
+        HfpClientCall confCall1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
+        HfpClientCall confCall2 = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
+        addCalls(confCall1, confCall2);
+
+        actualCall1 = getCallAtId(1);
+        actualCall2 = getCallAtId(2);
+        HfpClientConferenceCall actualConference =
+                mHeadsetClientStateMachine.getCurrentConferenceCall();
+
+        assertConferenceables(actualCall1, Collections.emptyList());
+        assertConferenceables(actualCall2, Collections.emptyList());
+        assertConferenceables(actualConference, Collections.emptyList());
+    }
+
+    /** Test that wearables use {@code BluetoothHeadsetClientCall} in intent. */
+    @Test
+    public void onCallsListUpdated_onWearOs_useBluetoothHeadsetClientCallIntent() {
+        // Specify the watch form factor when package manager is asked
+        doReturn(true).when(mPackageManager).hasSystemFeature(FEATURE_WATCH);
+
+        // Skip over the Android AT commands to test this code path
+        doReturn(false).when(mNativeInterface).sendAndroidAt(any(), anyString());
+
+        // Send an incoming connection event
+        sendConnectionStateChanged(HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED);
+
+        // Send a message to trigger service level connection using the required ECS feature
+        sendConnectionStateChanged(
+                HeadsetClientHalConstants.CONNECTION_STATE_SLC_CONNECTED,
+                PEER_FEAT_ENHANCED_CALL_STATUS);
+
+        // Dial a phone call, which will fail as @{code dial} method is mocked to fail. This will
+        // trigger a call state change broadcast for Wear OS devices, first for the add, then for
+        // the remove
+        doReturn(false).when(mNativeInterface).dial(any(), anyString());
+        mHeadsetClientStateMachine.dial(/* phone number= */ "1");
+        mTestLooper.dispatchAll();
+
+        // Verify that the dial command is sent to native interface
+        verify(mNativeInterface).dial(mDevice, "1");
+
+        // Verify the adding of a dialing call broadcast
+        mInOrderOnService
+                .verify(mHeadsetClientService)
+                .sendBroadcast(
+                        argThat(
+                                intent -> {
+                                    if (!ACTION_CALL_CHANGED.equals(intent.getAction())) {
+                                        return false;
+                                    }
+                                    BluetoothHeadsetClientCall call =
+                                            intent.getParcelableExtra(
+                                                    EXTRA_CALL, BluetoothHeadsetClientCall.class);
+                                    if (call == null) {
+                                        return false;
+                                    }
+                                    return call.getState()
+                                            == BluetoothHeadsetClientCall.CALL_STATE_DIALING;
+                                }),
+                        anyString(),
+                        any(Bundle.class));
+
+        // Verify the removal of the failed dialing call broadcast
+        mInOrderOnService
+                .verify(mHeadsetClientService)
+                .sendBroadcast(
+                        argThat(
+                                intent -> {
+                                    if (!ACTION_CALL_CHANGED.equals(intent.getAction())) {
+                                        return false;
+                                    }
+                                    BluetoothHeadsetClientCall call =
+                                            intent.getParcelableExtra(
+                                                    EXTRA_CALL, BluetoothHeadsetClientCall.class);
+                                    if (call == null) {
+                                        return false;
+                                    }
+                                    return call.getState()
+                                            == BluetoothHeadsetClientCall.CALL_STATE_TERMINATED;
+                                }),
+                        anyString(),
+                        any(Bundle.class));
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Audio Route and State
+    // ---------------------------------------------------------------------------------------------
+
+    @Test
+    public void connectAudio_whileRfcommConnectedAndAudioOff_updatesAudioStateToConnecting() {
+        initToConnectedState();
+
+        mHeadsetClientStateMachine.connectAudio();
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface).connectAudio(any(BluetoothDevice.class));
+        assertThat(mHeadsetClientStateMachine.getAudioState()).isEqualTo(STATE_AUDIO_CONNECTING);
+    }
+
+    @Test
+    public void disconnectAudio_whileRfcommConnectedAndAudioOff_disconnectAudioRequested() {
+        initToConnectedState();
+
+        mHeadsetClientStateMachine.disconnectAudio();
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface).disconnectAudio(any(BluetoothDevice.class));
+    }
+
+    @Test
+    public void disconnectAudio_whileRfcommAndAudioConnected_disconnectsAudio() {
+        initToAudioOnState(/* codec=cvsd */ HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
+
+        mHeadsetClientStateMachine.disconnectAudio();
+        mTestLooper.dispatchAll();
+
+        // Requests to disconnect audio only, we remain connected
+        verify(mNativeInterface).disconnectAudio(any(BluetoothDevice.class));
+        verify(mNativeInterface, never()).disconnect(any(BluetoothDevice.class));
+        verify(mAudioManager).setHfpEnabled(false);
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_CONNECTED);
+
+        // Send audio state disconnected event
+        sendAudioStateChanged(HeadsetClientHalConstants.AUDIO_STATE_DISCONNECTED);
+
+        // Audio is disconnect. We're still connected and did not issue a profile disconnect.
+        assertThat(mHeadsetClientStateMachine.getAudioState()).isEqualTo(STATE_AUDIO_DISCONNECTED);
+        verify(mNativeInterface, never()).disconnect(any(BluetoothDevice.class));
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_CONNECTED);
+    }
+
+    @Test
+    public void connectAudio_whileInDisconnecting_deferredAndProcessedInConnected() {
+        initToDisconnectingState();
+
+        // Enqueue a connect and connect audio
+        mHeadsetClientStateMachine.connect();
+        mHeadsetClientStateMachine.connectAudio();
+        mTestLooper.dispatchAll();
+
+        verifyNoStateChange(STATE_DISCONNECTING, STATE_CONNECTING);
+
+        // Finish disconnecting
+        sendConnectionStateChanged(HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED);
+
+        verifySendBroadcastMultiplePermissions(
+                hasExtra(EXTRA_PREVIOUS_STATE, STATE_DISCONNECTING),
+                hasExtra(EXTRA_STATE, STATE_DISCONNECTED));
+
+        // Verify we request to connect
+        verify(mNativeInterface).connect(mDevice);
+        verifyStateChange(STATE_DISCONNECTED, STATE_CONNECTING);
+
+        // Push us to the connected state
+        sendAndroidSlcResponse("+ANDROID: (SINKAUDIOPOLICY)");
+        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
+
+        // Verify we request to connect audio after processing the connect request
+        verify(mNativeInterface).connectAudio(mDevice);
+    }
+
+    @Test
+    public void disconnectAudio_whileInDisconnecting_deferredAndProcessedInConnected() {
+        initToDisconnectingState();
+
+        // Enqueue a connect, connect audio, disconnect audio
+        mHeadsetClientStateMachine.connect();
+        mHeadsetClientStateMachine.connectAudio();
+        mHeadsetClientStateMachine.disconnectAudio();
+        mTestLooper.dispatchAll();
+
+        verifyNoStateChange(STATE_DISCONNECTING, STATE_CONNECTING);
+
+        // Finish disconnecting
+        sendConnectionStateChanged(HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED);
+
+        verifySendBroadcastMultiplePermissions(
+                hasExtra(EXTRA_PREVIOUS_STATE, STATE_DISCONNECTING),
+                hasExtra(EXTRA_STATE, STATE_DISCONNECTED));
+
+        // Verify we request to connect
+        verify(mNativeInterface).connect(mDevice);
+        verifyStateChange(STATE_DISCONNECTED, STATE_CONNECTING);
+
+        // Push us to the connected state
+        sendAndroidSlcResponse("+ANDROID: (SINKAUDIOPOLICY)");
+        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
+
+        // Verify we request to connect audio after processing the connect request, then disconnect
+        verify(mNativeInterface).connectAudio(mDevice);
+        verify(mNativeInterface).disconnectAudio(mDevice);
+    }
+
+    @Test
+    public void onAudioStateChanged_toConnectedUsingCodecCvsd_stateAndCodecSet() {
+        initToAudioOnState(/* codec=cvsd */ HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
+        mInOrderOnService.verify(mHeadsetClientService).sendBroadcast(any(), any(), any());
+    }
+
+    @Test
+    public void onAudioStateChanged_toConnectedUsingCodecMsbc_stateAndCodecSet() {
+        initToAudioOnState(HeadsetClientHalConstants.AUDIO_STATE_CONNECTED_MSBC);
+        mInOrderOnService.verify(mHeadsetClientService).sendBroadcast(any(), any(), any());
+    }
+
+    @Test
+    public void onAudioStateChanged_toConnectedUsingCodecLc3_stateAndCodecSet() {
+        initToAudioOnState(HeadsetClientHalConstants.AUDIO_STATE_CONNECTED_LC3);
+        mInOrderOnService.verify(mHeadsetClientService).sendBroadcast(any(), any(), any());
+    }
+
+    @Test
+    public void onAudioStateChanged_toConnectedWhenCallEstablishNotAllowed_disconnectsAudio() {
+        // Mock the call establishment setting and recreate the class under tests
+        setCallEstablishAllowedPolicyProperty(false);
+        setupClassUnderTest();
+
+        initToConnectedState();
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_CONNECTED);
+
+        // Audio is connected, using the provided codec
+        sendAudioStateChanged(HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
+
+        // Verify that we disconnect audio because we're not allowed, but remain connected
+        verify(mNativeInterface).disconnectAudio(any(BluetoothDevice.class));
+        verify(mAudioManager).setHfpEnabled(false);
+        assertThat(mHeadsetClientStateMachine.getAudioState()).isEqualTo(STATE_AUDIO_DISCONNECTED);
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_CONNECTED);
+    }
+
+    @Test
+    public void onAudioStateChanged_toDisconnectedAudioIsConnected_stateUpdatedNoDisconnect() {
+        initToAudioOnState(/* codec=cvsd */ HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
+
+        // Audio is disconnected
+        sendAudioStateChanged(HeadsetClientHalConstants.AUDIO_STATE_DISCONNECTED);
+
+        // Verify that we clean up audio state, but don't call disconnect again since it's already
+        // disconnected at the stack level. We should remain connected
+        verify(mNativeInterface, never()).disconnectAudio(any(BluetoothDevice.class));
+        verify(mAudioManager).setHfpEnabled(false);
+        assertThat(mHeadsetClientStateMachine.getAudioState()).isEqualTo(STATE_AUDIO_DISCONNECTED);
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_CONNECTED);
+        verify(mNativeInterface, never()).disconnect(any(BluetoothDevice.class));
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // BVRA
+    // ---------------------------------------------------------------------------------------------
+    @Test
+    public void startVoiceRecognition_whileInConnected_bvraStartRequested() {
+        initToConnectedState();
+
+        mHeadsetClientStateMachine.startVoiceRecognition();
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface).startVoiceRecognition(any(BluetoothDevice.class));
+
+        // Signal that the action was acknowledged
+        sendResultOk();
+
+        verifySendBroadcast(
+                hasAction(ACTION_AG_EVENT),
+                hasExtra(EXTRA_VOICE_RECOGNITION, HeadsetClientHalConstants.VR_STATE_STARTED));
+    }
+
+    @Test
+    public void stopVoiceRecognition_whileInConnected_bvraStopRequested() {
+        initToConnectedState();
+
+        // Put voice recognition into started state
+        mHeadsetClientStateMachine.startVoiceRecognition();
+        mTestLooper.dispatchAll();
+        sendResultOk();
+
+        // Clear mock interactions from setup/start
+        clearInvocations(mNativeInterface);
+
+        mHeadsetClientStateMachine.stopVoiceRecognition();
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface).stopVoiceRecognition(any(BluetoothDevice.class));
+
+        // Signal that the action was acknowledged
+        sendResultOk();
+
+        verifySendBroadcast(
+                hasAction(ACTION_AG_EVENT),
+                hasExtra(EXTRA_VOICE_RECOGNITION, HeadsetClientHalConstants.VR_STATE_STOPPED));
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Vendor AT Commands
+    // ---------------------------------------------------------------------------------------------
+
+    /** Test: supported vendor specific command: set operation */
+    @Test
+    public void sendVendorAtCommand_supportedVendorAtCommandSet_atCommandSetIsSent() {
+        initToConnectedState();
+
+        // Note the usage of "=" indicating a set operation
+        sendVendorSpecificCommand(BluetoothAssignedNumbers.APPLE, "+XAPL=ABCD-1234-0100,100");
+
+        int commandCode = HeadsetClientHalConstants.HANDSFREECLIENT_AT_CMD_VENDOR_SPECIFIC_CMD;
+        verify(mNativeInterface).sendATCmd(mDevice, commandCode, 0, 0, "+XAPL=ABCD-1234-0100,100");
+    }
+
+    /** Test: supported vendor specific command: read operation */
+    @Test
+    public void sendVendorAtCommand_supportedVendorAtCommandRead_atCommandSetIsSent() {
+        initToConnectedState();
+
+        // Note the usage of "?" indicating a read operation
+        sendVendorSpecificCommand(BluetoothAssignedNumbers.APPLE, "+APLSIRI?");
+
+        int commandCode = HeadsetClientHalConstants.HANDSFREECLIENT_AT_CMD_VENDOR_SPECIFIC_CMD;
+        verify(mNativeInterface).sendATCmd(mDevice, commandCode, 0, 0, "+APLSIRI?");
+    }
+
+    /** Test: unsupported vendor specific command shall be filtered: bad command code */
+    @Test
+    public void sendVendorAtCommand_unsupportedVendorAtCommandBadCode_atCommandIgnored() {
+        initToConnectedState();
+
+        sendVendorSpecificCommand(BluetoothAssignedNumbers.APPLE, "+XAAPL=ABCD-1234-0100,100");
+
+        verify(mNativeInterface, never()).sendATCmd(any(), anyInt(), anyInt(), anyInt(), any());
+    }
+
+    /** Test: unsupported vendor specific command shall be filtered: no back to back command */
+    @Test
+    public void sendVendorAtCommand_unsupportedVendorAtCommandBackToBack_atCommandIgnored() {
+        initToConnectedState();
+
+        sendVendorSpecificCommand(
+                BluetoothAssignedNumbers.APPLE, "+XAPL=ABCD-1234-0100,100; +XAPL=ab");
+
+        verify(mNativeInterface, never()).sendATCmd(any(), anyInt(), anyInt(), anyInt(), any());
+    }
+
+    /** Test: supported vendor specific response: response to read command */
+    @Test
+    public void sendVendorAtCommand_supportedVendorEventReadResponse_responseIsNotifiedOn() {
+        initToConnectedState();
+
+        sendVendorSpecificResponse("+XAPL=", "iPhone,2");
+
+        verifySendBroadcast(
+                hasAction(ACTION_VENDOR_SPECIFIC_HEADSETCLIENT_EVENT),
+                hasExtra(EXTRA_VENDOR_ID, BluetoothAssignedNumbers.APPLE),
+                hasExtra(EXTRA_VENDOR_EVENT_CODE, "+XAPL="),
+                hasExtra(EXTRA_VENDOR_EVENT_FULL_ARGS, "+XAPL=iPhone,2"));
+    }
+
+    /** Test: supported vendor specific response: response to test command */
+    @Test
+    public void sendVendorAtCommand_supportedVendorEventTestResponse_responseIsNotifiedOn() {
+        initToConnectedState();
+
+        sendVendorSpecificResponse("+APLSIRI:", "  2");
+
+        verifySendBroadcast(
+                hasAction(ACTION_VENDOR_SPECIFIC_HEADSETCLIENT_EVENT),
+                hasExtra(EXTRA_VENDOR_ID, BluetoothAssignedNumbers.APPLE),
+                hasExtra(EXTRA_VENDOR_EVENT_CODE, "+APLSIRI:"),
+                hasExtra(EXTRA_VENDOR_EVENT_FULL_ARGS, "+APLSIRI:  2"));
+    }
+
+    /** Test unsupported vendor response: bad read response */
+    @Test
+    public void sendVendorAtCommand_unsupportedVendorEventBadReadResponse_responseIgnored() {
+        initToConnectedState();
+
+        sendVendorSpecificResponse("+XAAPL=", "iPhone,2");
+
+        verify(mHeadsetClientService, never())
+                .sendBroadcast(
+                        MockitoHamcrest.argThat(
+                                AllOf.allOf(
+                                        hasAction(ACTION_VENDOR_SPECIFIC_HEADSETCLIENT_EVENT),
+                                        hasExtra(EXTRA_VENDOR_ID, BluetoothAssignedNumbers.APPLE),
+                                        hasExtra(EXTRA_VENDOR_EVENT_CODE, "+XAAPL="))),
+                        anyString(),
+                        any(Bundle.class));
+    }
+
+    /** Test unsupported vendor response: bad test response */
+    @Test
+    public void sendVendorAtCommand_unsupportedVendorEventBadTestResponse_responseIgnored() {
+        initToConnectedState();
+
+        sendVendorSpecificResponse("+AAPLSIRI:", "2");
+
+        verify(mHeadsetClientService, never())
+                .sendBroadcast(
+                        MockitoHamcrest.argThat(
+                                AllOf.allOf(
+                                        hasAction(ACTION_VENDOR_SPECIFIC_HEADSETCLIENT_EVENT),
+                                        hasExtra(EXTRA_VENDOR_ID, BluetoothAssignedNumbers.APPLE),
+                                        hasExtra(EXTRA_VENDOR_EVENT_CODE, "+AAPLSIRI:"))),
+                        anyString(),
+                        any(Bundle.class));
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Audio Route Policy
+    // ---------------------------------------------------------------------------------------------
+
     // Case 1: if remote is not supported
     // Expect: Should not send +ANDROID to remote
     @Test
-    public void testLegacySetAudioRouteAllowed_toTrue_remoteDoesntSupport_noCommandSent() {
-        setUpServiceLevelConnection(false);
+    public void legacySetAudioRouteAllowed_toTrue_remoteDoesntSupport_noCommandSent() {
+        initToConnectedState(false);
 
         mHeadsetClientStateMachine.setLegacyAudioRouteAllowed(true);
         mTestLooper.dispatchAll();
@@ -1018,10 +2397,10 @@ public class HeadsetClientStateMachineTest {
     //         ignore any set defaults. The existing BluetoothSinkAudioPolicy values should be used
     //         once call establishment has been set to the given value
     @Test
-    public void testLegacySetAudioRouteAllowed_toTrue_remoteSupport_forceDisabled_commandSent() {
+    public void legacySetAudioRouteAllowed_toTrue_remoteSupport_forceDisabled_commandSent() {
         setForceSetAudioPolicyProperty(false);
         setupClassUnderTest();
-        setUpServiceLevelConnection(true);
+        initToConnectedState(true);
 
         mHeadsetClientStateMachine.setLegacyAudioRouteAllowed(true);
         mTestLooper.dispatchAll();
@@ -1033,10 +2412,10 @@ public class HeadsetClientStateMachineTest {
     // Case 3: if remote is supported and mForceSetAudioPolicyProperty is true
     // Expect: Should send +ANDROID=SINKAUDIOPOLICY,1,0,0 to remote
     @Test
-    public void testLegacySetAudioRouteAllowed_remoteSupport_forceEnabled_commandSent() {
+    public void legacySetAudioRouteAllowed_remoteSupport_forceEnabled_commandSent() {
         setForceSetAudioPolicyProperty(true);
         setupClassUnderTest();
-        setUpServiceLevelConnection(true);
+        initToConnectedState(true);
 
         mHeadsetClientStateMachine.setLegacyAudioRouteAllowed(true);
         mTestLooper.dispatchAll();
@@ -1047,8 +2426,8 @@ public class HeadsetClientStateMachineTest {
 
     // Case 4: Ensure that we can update from default -> true -> false
     @Test
-    public void testLegacySetAudioRouteAllowed_changeValueTwice_remoteSupport_commandsSent() {
-        testLegacySetAudioRouteAllowed_toTrue_remoteSupport_forceDisabled_commandSent();
+    public void legacySetAudioRouteAllowed_changeValueTwice_remoteSupport_commandsSent() {
+        legacySetAudioRouteAllowed_toTrue_remoteSupport_forceDisabled_commandSent();
 
         mHeadsetClientStateMachine.setLegacyAudioRouteAllowed(false);
         mTestLooper.dispatchAll();
@@ -1064,11 +2443,10 @@ public class HeadsetClientStateMachineTest {
     //           connecting time if its true, otherwise use the default, and update in-band to
     //           whatever the default value is
     @Test
-    public void
-            testLegacySetAudioRouteAllowed_toTrue_policyPreSet_forceEnabled_compatRulesApplied() {
+    public void legacySetAudioRouteAllowed_toTrue_policyPreSet_forceEnabled_compatRulesApplied() {
         setForceSetAudioPolicyProperty(true);
         setupClassUnderTest();
-        setUpServiceLevelConnection(true);
+        initToConnectedState(true);
 
         BluetoothSinkAudioPolicy policy =
                 new BluetoothSinkAudioPolicy.Builder()
@@ -1107,11 +2485,10 @@ public class HeadsetClientStateMachineTest {
     //           connecting time if its true, otherwise use the default, and update in-band to
     //           whatever the default value is
     @Test
-    public void
-            testLegacySetAudioRouteAllowed_toFalse_policyPreSet_forceEnabled_compatRulesApplied() {
+    public void legacySetAudioRouteAllowed_toFalse_policyPreSet_forceEnabled_compatRulesApplied() {
         setForceSetAudioPolicyProperty(true);
         setupClassUnderTest();
-        setUpServiceLevelConnection(true);
+        initToConnectedState(true);
 
         BluetoothSinkAudioPolicy policy =
                 new BluetoothSinkAudioPolicy.Builder()
@@ -1148,11 +2525,10 @@ public class HeadsetClientStateMachineTest {
     //         enabled true.
     // Expected: The legacy method only updates the call establish policy, others are unchanged
     @Test
-    public void
-            testLegacySetAudioRouteAllowed_toTrue_policyPreSet_forceDisabled_compatRulesApplied() {
+    public void legacySetAudioRouteAllowed_toTrue_policyPreSet_forceDisabled_compatRulesApplied() {
         setForceSetAudioPolicyProperty(false);
         setupClassUnderTest();
-        setUpServiceLevelConnection(true);
+        initToConnectedState(true);
 
         BluetoothSinkAudioPolicy policy =
                 new BluetoothSinkAudioPolicy.Builder()
@@ -1189,11 +2565,10 @@ public class HeadsetClientStateMachineTest {
     //         enabled false.
     // Expected: The legacy method only updates the call establish policy, others are unchanged
     @Test
-    public void
-            testLegacySetAudioRouteAllowed_toFalse_policyPreSet_forceDisabled_compatRulesApplied() {
+    public void legacySetAudioRouteAllowed_toFalse_policyPreSet_forceDisabled_compatRulesApplied() {
         setForceSetAudioPolicyProperty(false);
         setupClassUnderTest();
-        setUpServiceLevelConnection(true);
+        initToConnectedState(true);
 
         BluetoothSinkAudioPolicy policy =
                 new BluetoothSinkAudioPolicy.Builder()
@@ -1226,180 +2601,10 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testGetConnectionState_withNonNullDevice() {
-        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTED);
-    }
-
-    @Test
-    public void testGetConnectionStateFromAudioState() {
-        assertThat(
-                        HeadsetClientStateMachine.getConnectionStateFromAudioState(
-                                BluetoothHeadsetClient.STATE_AUDIO_CONNECTED))
-                .isEqualTo(BluetoothAdapter.STATE_CONNECTED);
-        assertThat(
-                        HeadsetClientStateMachine.getConnectionStateFromAudioState(
-                                BluetoothHeadsetClient.STATE_AUDIO_CONNECTING))
-                .isEqualTo(BluetoothAdapter.STATE_CONNECTING);
-        assertThat(
-                        HeadsetClientStateMachine.getConnectionStateFromAudioState(
-                                BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED))
-                .isEqualTo(BluetoothAdapter.STATE_DISCONNECTED);
-        int invalidAudioState = 3;
-        assertThat(HeadsetClientStateMachine.getConnectionStateFromAudioState(invalidAudioState))
-                .isEqualTo(BluetoothAdapter.STATE_DISCONNECTED);
-    }
-
-    // AG Subscriber Info
-
-    @Test
-    public void testDisconnected_getSubscriberInfo_returnsNullAsDefault() {
-        assertThat(mHeadsetClientStateMachine.getSubscriberInfo()).isNull();
-    }
-
-    @Test
-    public void testConnected_setSubscriberInfo_getSubscriberInfoReturnsSetValues() {
-        initToConnectedState();
-        setSubscriberInfo("1234567890");
-        assertThat(mHeadsetClientStateMachine.getSubscriberInfo()).isEqualTo("1234567890");
-    }
-
-    // AG Battery Level
-
-    @Test
-    public void testDisconnected_getRemoteBatteryLevel_returnsZero() {
-        assertThat(mHeadsetClientStateMachine.getRemoteBatteryLevel()).isEqualTo(0);
-    }
-
-    @Test
-    public void testConnected_setBatteryLevel_getRemoteBatteryLevelReturnsSetValues() {
-        initToConnectedState();
-        setBatteryLevel(3);
-        assertThat(mHeadsetClientStateMachine.getRemoteBatteryLevel()).isEqualTo(3);
-    }
-
-    // AG Network Service State
-
-    @Test
-    public void testDisconnected_getNetworkServiceState_returnsDefaults() {
-        NetworkServiceState state = mHeadsetClientStateMachine.getNetworkServiceState();
-
-        assertThat(state.getDevice()).isEqualTo(mDevice);
-        assertThat(state.isServiceAvailable()).isFalse();
-        assertThat(state.getNetworkOperatorName()).isNull();
-        assertThat(state.getSignalStrength()).isEqualTo(0);
-        assertThat(state.isRoaming()).isFalse();
-    }
-
-    @Test
-    public void testConnected_setAllEvents_getNetworkServiceStateReturnsSetValues() {
-        initToConnectedState();
-
-        setNetworkState(HeadsetClientHalConstants.NETWORK_STATE_AVAILABLE);
-        setRoamingState(HeadsetClientHalConstants.SERVICE_TYPE_ROAMING);
-        setNetworkSignal(5);
-        setOperatorName("Test Operator");
-
-        NetworkServiceState state = mHeadsetClientStateMachine.getNetworkServiceState();
-
-        assertThat(state.getDevice()).isEqualTo(mDevice);
-        assertThat(state.isServiceAvailable()).isTrue();
-        assertThat(state.getNetworkOperatorName()).isEqualTo("Test Operator");
-        assertThat(state.getSignalStrength()).isEqualTo(5);
-        assertThat(state.isRoaming()).isTrue();
-    }
-
-    // AG Features (Peer + CHLD)
-
-    @Test
-    public void testDisconnected_getCurrentAgFeatures_returnsEmpty() {
-        Set<Integer> features = mHeadsetClientStateMachine.getCurrentAgFeatures();
-        assertThat(features).isEmpty();
-    }
-
-    @Test
-    public void testConnected_getCurrentAgFeatures_returnsSupportedFeatures() {
-        int chldFeatures = 0;
-        int peerFeatures =
-                PEER_FEAT_3WAY_CALLING
-                        | PEER_FEAT_ECHO_CANCELLATION_NOISE_REDUCTION
-                        | PEER_FEAT_VOICE_RECOGNITION
-                        | PEER_FEAT_INBAND
-                        | PEER_FEAT_VOICE_TAG
-                        | PEER_FEAT_REJECT_CALL
-                        | PEER_FEAT_ENHANCED_CALL_STATUS
-                        | PEER_FEAT_ENHANCED_CALL_CONTROL
-                        | PEER_FEAT_EXTENDED_ERROR_CODES
-                        | PEER_FEAT_CODEC_NEGOTIATION
-                        | PEER_FEAT_HF_INDICATORS
-                        | PEER_FEAT_ESCO_S4;
-
-        setUpServiceLevelConnection(peerFeatures, chldFeatures, false);
-
-        assertThat(mHeadsetClientStateMachine.getCurrentAgFeatures())
-                .containsExactly(
-                        PEER_FEAT_3WAY_CALLING,
-                        PEER_FEAT_ECHO_CANCELLATION_NOISE_REDUCTION,
-                        PEER_FEAT_VOICE_RECOGNITION,
-                        PEER_FEAT_INBAND,
-                        PEER_FEAT_VOICE_TAG,
-                        PEER_FEAT_REJECT_CALL,
-                        PEER_FEAT_ENHANCED_CALL_STATUS,
-                        PEER_FEAT_ENHANCED_CALL_CONTROL,
-                        PEER_FEAT_EXTENDED_ERROR_CODES,
-                        PEER_FEAT_CODEC_NEGOTIATION,
-                        PEER_FEAT_HF_INDICATORS,
-                        PEER_FEAT_ESCO_S4);
-    }
-
-    @Test
-    public void testConnected_getCurrentAgChldFeatures_returnsSupportedFeatures() {
-        // Required to proceed to connected
-        int peerFeatures = PEER_FEAT_ENHANCED_CALL_STATUS | PEER_FEAT_HF_INDICATORS;
-
-        int chldFeatures =
-                CHLD_FEAT_RELEASE_HELD_OR_WAITING_CALL
-                        | CHLD_FEAT_RELEASE_AND_ACCEPT_CALL
-                        | CHLD_FEAT_RELEASE_SPECIFIC_CALL
-                        | CHLD_FEAT_HOLD_AND_ACCEPT_CALL
-                        | CHLD_FEAT_PRIVATE_CONSULTATION_MODE
-                        | CHLD_FEAT_MERGE
-                        | CHLD_FEAT_MERGE_AND_DETACH;
-
-        setUpServiceLevelConnection(peerFeatures, chldFeatures, false);
-
-        assertThat(mHeadsetClientStateMachine.getCurrentAgChldFeatures())
-                .containsExactly(
-                        CHLD_FEAT_RELEASE_HELD_OR_WAITING_CALL,
-                        CHLD_FEAT_RELEASE_AND_ACCEPT_CALL,
-                        CHLD_FEAT_RELEASE_SPECIFIC_CALL,
-                        CHLD_FEAT_HOLD_AND_ACCEPT_CALL,
-                        CHLD_FEAT_PRIVATE_CONSULTATION_MODE,
-                        CHLD_FEAT_MERGE,
-                        CHLD_FEAT_MERGE_AND_DETACH);
-    }
-
-    @Test
-    public void testGetCurrentCalls() {
-        HfpClientCall call = createCall(0, CALL_STATE_WAITING, "1", true, false);
-        setUpServiceLevelConnection();
-        addCalls(call);
-
-        List<HfpClientCall> currentCalls = mHeadsetClientStateMachine.getCurrentCalls();
-
-        // UUIDs can differ, so just check the fields
-        assertThat(currentCalls.get(0).getDevice()).isEqualTo(mDevice);
-        assertThat(currentCalls.get(0).getProtocolId()).isEqualTo(0);
-        assertThat(currentCalls.get(0).getHfpState()).isEqualTo(CALL_STATE_WAITING);
-        assertThat(currentCalls.get(0).getUri()).isEqualTo("1");
-        assertThat(currentCalls.get(0).isMultiparty()).isTrue();
-        assertThat(currentCalls.get(0).isOutgoing()).isFalse();
-    }
-
-    @Test
-    public void testDefaultAudioPolicy_forceEnabled_policySentToRemote() {
+    public void defaultAudioPolicy_forceEnabled_policySentToRemote() {
         setForceSetAudioPolicyProperty(true);
         setupClassUnderTest();
-        setUpServiceLevelConnection(true);
+        initToConnectedState(true);
 
         assertThat(mHeadsetClientStateMachine.getLegacyAudioRouteAllowed()).isTrue();
 
@@ -1407,10 +2612,10 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testDefaultAudioPolicy_forceNotEnabled_policyNotSentToRemote() {
+    public void defaultAudioPolicy_forceNotEnabled_policyNotSentToRemote() {
         setForceSetAudioPolicyProperty(false);
         setupClassUnderTest();
-        setUpServiceLevelConnection(true);
+        initToConnectedState(true);
 
         assertThat(mHeadsetClientStateMachine.getLegacyAudioRouteAllowed()).isTrue();
 
@@ -1418,7 +2623,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testGetAudioPolicy_defaultValue() {
+    public void getAudioPolicy_defaultValue() {
         BluetoothSinkAudioPolicy expected =
                 new BluetoothSinkAudioPolicy.Builder()
                         .setCallEstablishPolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
@@ -1431,8 +2636,8 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testSetAudioPolicy_remoteSupportsIt_policySent() {
-        setUpServiceLevelConnection(true);
+    public void setAudioPolicy_remoteSupportsIt_policySent() {
+        initToConnectedState(true);
 
         BluetoothSinkAudioPolicy policy =
                 new BluetoothSinkAudioPolicy.Builder()
@@ -1450,8 +2655,8 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testSetAudioPolicy_remoteDoesntSupportIt_policyNotSent() {
-        setUpServiceLevelConnection(false);
+    public void setAudioPolicy_remoteDoesntSupportIt_policyNotSent() {
+        initToConnectedState(false);
 
         BluetoothSinkAudioPolicy policy =
                 new BluetoothSinkAudioPolicy.Builder()
@@ -1470,8 +2675,8 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testSetAudioPolicy_remoteSupportsItButSendFails_failsGracefully() {
-        setUpServiceLevelConnection(true);
+    public void setAudioPolicy_remoteSupportsItButSendFails_failsGracefully() {
+        initToConnectedState(true);
 
         BluetoothSinkAudioPolicy policy =
                 new BluetoothSinkAudioPolicy.Builder()
@@ -1491,7 +2696,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testSetAudioPolicy_deviceNotFullyConnectedYet_policySetCommandNotSent() {
+    public void setAudioPolicy_deviceNotFullyConnectedYet_policySetCommandNotSent() {
         BluetoothSinkAudioPolicy policy =
                 new BluetoothSinkAudioPolicy.Builder()
                         .setCallEstablishPolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
@@ -1508,1642 +2713,12 @@ public class HeadsetClientStateMachineTest {
         verify(mNativeInterface, never()).sendAndroidAt(eq(mDevice), anyString());
     }
 
-    @Test
-    public void testDumpDoesNotCrash() {
-        mHeadsetClientStateMachine.dump(new StringBuilder());
-    }
-
-    @Test
-    public void testProcessDisconnectMessage_onDisconnectedState() {
-        mHeadsetClientStateMachine.disconnect();
-        mTestLooper.dispatchAll();
-        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTED);
-    }
-
-    @Test
-    public void testProcessConnectMessage_onDisconnectedState() {
-        mHeadsetClientStateMachine.connect();
-        mTestLooper.dispatchAll();
-
-        verifyStateChange(STATE_DISCONNECTED, STATE_CONNECTING);
-    }
-
-    @Test
-    public void testStackEvent_toConnectingState_onDisconnectedState() {
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
-        event.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED;
-        event.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        verifyStateChange(STATE_DISCONNECTED, STATE_CONNECTING);
-    }
-
-    /**
-     * Test that an incoming connection request for a device that's allowed to connect is accepted
-     */
-    @Test
-    public void testOnConnectionStateChanged_toConnectedWhileDisconnectedOkToConnect_accepted() {
-        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTED);
-
-        // Inject an event for when incoming connection is requested
-        StackEvent connStCh = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
-        connStCh.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED;
-        connStCh.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(connStCh);
-        mTestLooper.dispatchAll();
-
-        // Verify that one connection state broadcast is executed
-        verifyStateChange(STATE_DISCONNECTED, STATE_CONNECTING);
-
-        // Send a message to trigger SLC connection
-        StackEvent slcEvent = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
-        slcEvent.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_SLC_CONNECTED;
-        slcEvent.valueInt2 = PEER_FEAT_ENHANCED_CALL_STATUS;
-        slcEvent.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(slcEvent);
-        mTestLooper.dispatchAll();
-
-        setUpAndroidAt(false);
-
-        // Verify that one connection state broadcast is executed
-        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
-
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
-    }
-
-    /**
-     * Test that an incoming connection request for a device that's *not* allowed to connect is
-     * rejected
-     */
-    @Test
-    public void testOnConnectionStateChanged_toConnectedWhileDisconnectedNotOkToConnect_rejected() {
-        doReturn(false).when(mHeadsetClientService).okToConnect(mDevice);
-
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
-        event.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED;
-        event.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        verifyNoStateChange(STATE_DISCONNECTED, STATE_CONNECTING);
-    }
-
-    @Test
-    public void testConnecting_receiveConnectRequest_deferredAndProcessedUponConnectFailure() {
-        initToConnectingState();
-
-        mHeadsetClientStateMachine.connect();
-        mTestLooper.dispatchAll();
-
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
-        event.device = mDevice;
-        event.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        verifySendBroadcastMultiplePermissions(
-                hasExtra(EXTRA_PREVIOUS_STATE, STATE_CONNECTING),
-                hasExtra(EXTRA_STATE, STATE_DISCONNECTED));
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
-        verify(mNativeInterface, times(2)).connect(mDevice);
-        verifyStateChange(STATE_DISCONNECTED, STATE_CONNECTING);
-    }
-
-    @Test
-    public void testProcessStackEvent_ConnectionStateChanged_Disconnected_onConnectingState() {
-        initToConnectingState();
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
-        event.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED;
-        event.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        verifyStateChange(STATE_CONNECTING, STATE_DISCONNECTED);
-
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
-    }
-
-    @Test
-    public void testProcessStackEvent_ConnectionStateChanged_Connected_onConnectingState() {
-        initToConnectingState();
-
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
-        event.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED;
-        event.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        verifyNoStateChange(STATE_CONNECTING, STATE_CONNECTED);
-    }
-
-    @Test
-    public void testProcessStackEvent_ConnectionStateChanged_Connecting_onConnectingState() {
-        initToConnectingState();
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
-        event.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_CONNECTING;
-        event.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        verifyNoStateChange(STATE_CONNECTING, STATE_CONNECTED);
-    }
-
-    @Test
-    public void testConnecting_receiveEvent_deferredAndProcessedInConnected() {
-        initToConnectingState();
-
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CALL);
-        event.valueInt = StackEvent.EVENT_TYPE_CALL;
-        event.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface, never()).queryCurrentCalls(any(BluetoothDevice.class));
-
-        event = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
-        event.device = mDevice;
-        event.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_SLC_CONNECTED;
-        event.valueInt2 = PEER_FEAT_ENHANCED_CALL_STATUS;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        setUpAndroidAt(false);
-
-        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
-        verify(mNativeInterface).queryCurrentCalls(any(BluetoothDevice.class));
-    }
-
-    @Test
-    public void testProcessStackEvent_CmdResultWithEmptyQueuedActions_onConnectingState() {
-        initToConnectingState();
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
-        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
-        event.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        verifyNoStateChange(STATE_CONNECTING, STATE_CONNECTED);
-    }
-
-    @Test
-    public void testProcessStackEvent_Unknown_onConnectingState() {
-        String atCommand = "+ANDROID: (SINKAUDIOPOLICY)";
-
-        initToConnectingState();
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_UNKNOWN_EVENT);
-        event.valueString = atCommand;
-        event.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
-
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
-    }
-
-    @Test
-    public void testConnecting_connectionTimeout_transistionToDisconnected() {
-        initToConnectingState();
-
-        mTestLooper.moveTimeForward(FIVE_MINUTES_MS);
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface).disconnect(mDevice);
-        verifyStateChange(STATE_CONNECTING, STATE_DISCONNECTED);
-
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
-    }
-
-    @Test
-    public void testConnecting_receivedInBandRingToneEvent_deferredAndProcessedInConnected() {
-        initToConnectingState();
-
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_IN_BAND_RINGTONE);
-        event.device = mDevice;
-        event.valueInt = HeadsetClientHalConstants.IN_BAND_RING_NOT_PROVIDED;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        assertThat(mHeadsetClientStateMachine.isInBandRinging()).isFalse();
-
-        event = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
-        event.device = mDevice;
-        event.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_SLC_CONNECTED;
-        event.valueInt2 = PEER_FEAT_ENHANCED_CALL_STATUS;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        setUpAndroidAt(false);
-
-        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
-    }
-
-    @Test
-    public void testProcessConnectMessage_onConnectedState() {
-        initToConnectedState();
-
-        mHeadsetClientStateMachine.connect();
-        mTestLooper.dispatchAll();
-
-        verify(mHeadsetClientService, never())
-                .sendBroadcastMultiplePermissions(
-                        MockitoHamcrest.argThat(
-                                AllOf.allOf(
-                                        hasExtra(EXTRA_PREVIOUS_STATE, STATE_CONNECTED),
-                                        hasExtra(EXTRA_STATE, STATE_CONNECTED))),
-                        any(String[].class),
-                        any(BroadcastOptions.class));
-        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_CONNECTED);
-    }
-
-    @Test
-    public void testProcessDisconnectMessage_onConnectedState() {
-        initToConnectedState();
-
-        mHeadsetClientStateMachine.disconnect();
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface).disconnect(any(BluetoothDevice.class));
-    }
-
-    @Test
-    public void testConnectedState_ProcessDisconnectMessage_TransitionToDisconnecting() {
-        initToDisconnectingState();
-    }
-
-    @Test
-    public void testProcessStackEvent_ConnectionStateChanged_Disconnected_onConnectedState() {
-        initToConnectedState();
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
-        event.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED;
-        event.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        verifyStateChange(STATE_DISCONNECTING, STATE_DISCONNECTED);
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
-    }
-
-    @Test
-    public void testProcessVoiceRecognitionStartMessage_onConnectedState() {
-        initToConnectedState();
-
-        mHeadsetClientStateMachine.startVoiceRecognition();
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface).startVoiceRecognition(any(BluetoothDevice.class));
-    }
-
-    @Test
-    public void testConnectAudio_whileRfcommConnectedAndAudioOff_updatesAudioStateToConnecting() {
-        initToConnectedState();
-
-        mHeadsetClientStateMachine.connectAudio();
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface).connectAudio(any(BluetoothDevice.class));
-        assertThat(mHeadsetClientStateMachine.getAudioState())
-                .isEqualTo(BluetoothHeadsetClient.STATE_AUDIO_CONNECTING);
-    }
-
-    @Test
-    public void testDisconnectAudio_whileRfcommConnectedAndAudioOff_disconnectAudioRequested() {
-        initToConnectedState();
-
-        mHeadsetClientStateMachine.disconnectAudio();
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface).disconnectAudio(any(BluetoothDevice.class));
-    }
-
-    @Test
-    public void testDisconnectAudio_whileRfcommAndAudioConnected_disconnectsAudio() {
-        initToAudioOnState(/* codec=cvsd */ HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
-
-        mHeadsetClientStateMachine.disconnectAudio();
-        mTestLooper.dispatchAll();
-
-        // Requests to disconnect audio only, we remain connected
-        verify(mNativeInterface).disconnectAudio(any(BluetoothDevice.class));
-        verify(mNativeInterface, never()).disconnect(any(BluetoothDevice.class));
-        verify(mAudioManager).setHfpEnabled(false);
-        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_CONNECTED);
-
-        // Send audio state disconnected event
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_AUDIO_STATE_CHANGED);
-        event.valueInt = HeadsetClientHalConstants.AUDIO_STATE_DISCONNECTED;
-        event.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        // Audio is disconnect. We're still connected and did not issue a profile disconnect.
-        assertThat(mHeadsetClientStateMachine.getAudioState())
-                .isEqualTo(BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED);
-        verify(mNativeInterface, never()).disconnect(any(BluetoothDevice.class));
-        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_CONNECTED);
-    }
-
-    @Test
-    public void testDisconnect_whileRfcommAndAudioConnected_everythingDisconnects() {
-        initToAudioOnState(/* codec=cvsd */ HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
-
-        // Send profile level disconnect
-        mHeadsetClientStateMachine.disconnect();
-        mTestLooper.dispatchAll();
-
-        // verify it disconnects audio and awaits an audio state of disconnected before requesting
-        // an RFCOMM disconnect
-        verify(mNativeInterface).disconnectAudio(any(BluetoothDevice.class));
-        verify(mNativeInterface, never()).disconnect(any(BluetoothDevice.class));
-        verify(mAudioManager).setHfpEnabled(false);
-        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_CONNECTED);
-
-        // Send audio state disconnected event
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_AUDIO_STATE_CHANGED);
-        event.valueInt = HeadsetClientHalConstants.AUDIO_STATE_DISCONNECTED;
-        event.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        assertThat(mHeadsetClientStateMachine.getAudioState())
-                .isEqualTo(BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED);
-
-        // Verify that the RFCOMM disconnect is sent after audio is disconnected
-        verify(mNativeInterface).disconnect(any(BluetoothDevice.class));
-    }
-
-    @Test
-    public void testHoldCall_callIsActive_callHeld() {
-        doReturn(true)
-                .when(mNativeInterface)
-                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_CHLD_2, 0);
-
-        setUpServiceLevelConnection();
-
-        HfpClientCall call = createCall(0, CALL_STATE_ACTIVE, "1", true, false);
-        addCalls(call);
-
-        mHeadsetClientStateMachine.holdCall();
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface)
-                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_CHLD_2, 0);
-    }
-
-    @Test
-    public void testHoldCall_callIsIncoming_callRespondedToAndHeld() {
-        doReturn(true)
-                .when(mNativeInterface)
-                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_BTRH_0, 0);
-
-        setUpServiceLevelConnection();
-
-        HfpClientCall call = createCall(0, CALL_STATE_INCOMING, "1", true, false);
-        addCalls(call);
-
-        mHeadsetClientStateMachine.holdCall();
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface)
-                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_BTRH_0, 0);
-    }
-
-    @Test
-    public void testHoldCall_noCalls_noCommandSent() {
-        setUpServiceLevelConnection();
-
-        mHeadsetClientStateMachine.holdCall();
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface, never())
-                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_BTRH_0, 0);
-    }
-
-    @Test
-    public void testQueryCurrentCalls_noCalls_noQueryCallsListScheduled() {
-        setUpServiceLevelConnection();
-
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CALL);
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface).queryCurrentCalls(mDevice);
-
-        mTestLooper.moveTimeForward(120_000);
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface, times(1)).queryCurrentCalls(mDevice);
-    }
-
-    @Test
-    public void testQueryCurrentCalls_withIncomingCall_queryCallsListScheduled() {
-        setCallsListPollDuringCallProperty(false);
-        setupClassUnderTest();
-        setUpServiceLevelConnection();
-
-        addCalls(createCall(0, CALL_STATE_INCOMING, "1", true, false));
-
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CALL);
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface, times(2)).queryCurrentCalls(mDevice);
-
-        mTestLooper.moveTimeForward(120_000);
-        mTestLooper.dispatchAll();
-
-        // One call to queryCurrentCalls happens after seeding the calls list with an incoming call.
-        // Another is _scheduled_ after processing the calls list. The EVENT_TYPE_CALL will happen
-        // before the scheduled call and replace it, calling it once and scheduling a new one.
-        // Forwaring time should result in exactly 3 queryCurrentCalls triggered
-        verify(mNativeInterface, times(3)).queryCurrentCalls(mDevice);
-    }
-
-    @Test
-    public void testQueryCurrentCalls_withOutgoingCall_queryCallsListScheduled() {
-        setCallsListPollDuringCallProperty(false);
-        setupClassUnderTest();
-        setUpServiceLevelConnection();
-
-        mHeadsetClientStateMachine.dial(/* phone number= */ "1");
-        mTestLooper.dispatchAll();
-        verify(mNativeInterface).dial(mDevice, "1");
-        verify(mNativeInterface, times(1)).queryCurrentCalls(mDevice);
-
-        mTestLooper.moveTimeForward(120_000);
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface, times(2)).queryCurrentCalls(mDevice);
-    }
-
-    @Test
-    public void testQueryCurrentCalls_withActiveCallPollingNotAllowed_noQueryCallsListScheduled() {
-        setCallsListPollDuringCallProperty(false);
-        setupClassUnderTest();
-        setUpServiceLevelConnection();
-
-        addCalls(createCall(0, CALL_STATE_ACTIVE, "1", true, false));
-
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CALL);
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        mTestLooper.moveTimeForward(120_000);
-        mTestLooper.dispatchAll();
-
-        // One call to queryCurrentCalls happens after seeding the calls list with an active call.
-        // Another is called when processing EVENT_TYPE_CALL. This test asserts we don't schedule
-        // another one. We don't want any _additional_ calls, i.e. times(2)
-        verify(mNativeInterface, times(2)).queryCurrentCalls(mDevice);
-    }
-
-    @Test
-    public void testQueryCurrentCalls_withActiveCallPollingAllowed_queryCallsListScheduled() {
-        setCallsListPollDuringCallProperty(true);
-        setupClassUnderTest();
-        setUpServiceLevelConnection();
-
-        addCalls(createCall(0, CALL_STATE_ACTIVE, "1", true, false));
-
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CALL);
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        // One call to queryCurrentCalls happens after seeding the calls list with an active call.
-        // Another is _scheduled_ after processing the calls list. The EVENT_TYPE_CALL will happen
-        // before the scheduled call and replace it, calling it once and scheduling a new one.
-        // Forwaring time should result in exactly 3 queryCurrentCalls triggered
-        mTestLooper.moveTimeForward(120_000);
-        mTestLooper.dispatchAll();
-        verify(mNativeInterface, times(3)).queryCurrentCalls(mDevice);
-    }
-
-    @Test
-    public void testOnCallsListUpdated_withPendingDialedCall_outgoingCall_callAssociated() {
-        setUpServiceLevelConnection();
-
-        // place an outgoing call
-        HfpClientCall dialedCall = mHeadsetClientStateMachine.dial(/* phone number= */ "1");
-        mTestLooper.dispatchAll();
-        verify(mNativeInterface).dial(mDevice, "1");
-        verify(mNativeInterface).queryCurrentCalls(mDevice);
-
-        // Assert pending outgoing call with a request for the calls list too
-        assertThat(dialedCall).isNotNull();
-        assertThat(dialedCall.getProtocolId()).isEqualTo(/* HF_ORIGINATED_CALL_ID= */ -1);
-        assertThat(dialedCall.getHfpState()).isEqualTo(CALL_STATE_DIALING);
-        assertThat(mHeadsetClientStateMachine.getCurrentCalls()).contains(dialedCall);
-
-        // Send an OK for dialing
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
-        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
-        mHeadsetClientStateMachine.onStackEvent(event);
-
-        // Send an outgoing call as a response to the CLCC request
-        event = new StackEvent(StackEvent.EVENT_TYPE_CURRENT_CALLS);
-        event.valueInt = 5;
-        event.valueInt3 = CALL_STATE_DIALING;
-        event.valueString = "1";
-        event.valueInt4 = HeadsetClientHalConstants.CALL_MPTY_TYPE_SINGLE;
-        event.valueInt2 = HeadsetClientHalConstants.CALL_DIRECTION_OUTGOING;
-        mHeadsetClientStateMachine.onStackEvent(event);
-
-        // Send the AT_OK to indicate the calls list is complete
-        event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
-        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
-        mHeadsetClientStateMachine.onStackEvent(event);
-
-        mTestLooper.dispatchAll();
-
-        // Verify that the outgoing call is associated with our pending dialed call
-        assertThat(dialedCall.getProtocolId()).isEqualTo(5);
-    }
-
-    @Test
-    public void testOnCallsListUpdated_withPendingDialedCall_incomingCall_callNotAssociated() {
-        setUpServiceLevelConnection();
-
-        // place an outgoing call
-        HfpClientCall dialedCall = mHeadsetClientStateMachine.dial(/* phone number= */ "1");
-        mTestLooper.dispatchAll();
-        verify(mNativeInterface).dial(mDevice, "1");
-        verify(mNativeInterface).queryCurrentCalls(mDevice);
-
-        // Assert pending outgoing call with a request for the calls list too
-        assertThat(dialedCall).isNotNull();
-        assertThat(dialedCall.getProtocolId()).isEqualTo(/* HF_ORIGINATED_CALL_ID= */ -1);
-        assertThat(dialedCall.getHfpState()).isEqualTo(CALL_STATE_DIALING);
-        assertThat(mHeadsetClientStateMachine.getCurrentCalls()).contains(dialedCall);
-
-        // Send an OK for dialing
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
-        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
-        mHeadsetClientStateMachine.onStackEvent(event);
-
-        // Send an incoming call as a response to the CLCC request
-        event = new StackEvent(StackEvent.EVENT_TYPE_CURRENT_CALLS);
-        event.valueInt = 5;
-        event.valueInt3 = CALL_STATE_INCOMING;
-        event.valueString = "1";
-        event.valueInt4 = HeadsetClientHalConstants.CALL_MPTY_TYPE_SINGLE;
-        event.valueInt2 = HeadsetClientHalConstants.CALL_DIRECTION_INCOMING;
-        mHeadsetClientStateMachine.onStackEvent(event);
-
-        // Send the AT_OK to indicate the calls list is complete
-        event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
-        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
-        mHeadsetClientStateMachine.onStackEvent(event);
-
-        mTestLooper.dispatchAll();
-
-        // Verify that the incoming call is not associated with our pending dialed call
-        assertThat(dialedCall.getProtocolId()).isEqualTo(/* HF_ORIGINATED_CALL_ID */ -1);
-    }
-
-    @Test
-    public void testOnCallsListUpdated_withPendingDialedCall_manyCalls_callAssociated() {
-        setUpServiceLevelConnection();
-
-        // place an outgoing call
-        HfpClientCall dialedCall = mHeadsetClientStateMachine.dial(/* phone number= */ "1");
-        mTestLooper.dispatchAll();
-        verify(mNativeInterface).dial(mDevice, "1");
-        verify(mNativeInterface).queryCurrentCalls(mDevice);
-
-        // Assert pending outgoing call with a request for the calls list too
-        assertThat(dialedCall).isNotNull();
-        assertThat(dialedCall.getProtocolId()).isEqualTo(/* HF_ORIGINATED_CALL_ID= */ -1);
-        assertThat(dialedCall.getHfpState()).isEqualTo(CALL_STATE_DIALING);
-        assertThat(mHeadsetClientStateMachine.getCurrentCalls()).contains(dialedCall);
-
-        // Send an OK for dialing
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
-        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
-        mHeadsetClientStateMachine.onStackEvent(event);
-
-        // Send an incoming and outgoing call as a response to the CLCC request
-        event = new StackEvent(StackEvent.EVENT_TYPE_CURRENT_CALLS);
-        event.valueInt = 1;
-        event.valueInt3 = CALL_STATE_INCOMING;
-        event.valueString = "2";
-        event.valueInt4 = HeadsetClientHalConstants.CALL_MPTY_TYPE_SINGLE;
-        event.valueInt2 = HeadsetClientHalConstants.CALL_DIRECTION_INCOMING;
-        mHeadsetClientStateMachine.onStackEvent(event);
-
-        event = new StackEvent(StackEvent.EVENT_TYPE_CURRENT_CALLS);
-        event.valueInt = 5;
-        event.valueInt3 = CALL_STATE_ACTIVE;
-        event.valueString = "1";
-        event.valueInt4 = HeadsetClientHalConstants.CALL_MPTY_TYPE_SINGLE;
-        event.valueInt2 = HeadsetClientHalConstants.CALL_DIRECTION_OUTGOING;
-        mHeadsetClientStateMachine.onStackEvent(event);
-
-        // Send the AT_OK to indicate the calls list is complete
-        event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
-        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
-        mHeadsetClientStateMachine.onStackEvent(event);
-
-        mTestLooper.dispatchAll();
-
-        // Verify that the outgoing call is associated with our pending dialed call
-        assertThat(dialedCall.getProtocolId()).isEqualTo(5);
-    }
-
-    @Test
-    public void testOnCallsListUpdated_withPendingDialedCall_twoOutgoingCalls_firstIsAssociated() {
-        setUpServiceLevelConnection();
-
-        // place an outgoing call
-        HfpClientCall dialedCall = mHeadsetClientStateMachine.dial(/* phone number= */ "1");
-        mTestLooper.dispatchAll();
-        verify(mNativeInterface).dial(mDevice, "1");
-        verify(mNativeInterface).queryCurrentCalls(mDevice);
-
-        // Assert pending outgoing call with a request for the calls list too
-        assertThat(dialedCall).isNotNull();
-        assertThat(dialedCall.getProtocolId()).isEqualTo(/* HF_ORIGINATED_CALL_ID= */ -1);
-        assertThat(dialedCall.getHfpState()).isEqualTo(CALL_STATE_DIALING);
-        assertThat(mHeadsetClientStateMachine.getCurrentCalls()).contains(dialedCall);
-
-        // Send an OK for dialing
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
-        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
-        mHeadsetClientStateMachine.onStackEvent(event);
-
-        // Send two outgoing calls as a response to the CLCC request
-        event = new StackEvent(StackEvent.EVENT_TYPE_CURRENT_CALLS);
-        event.valueInt = 1;
-        event.valueInt3 = CALL_STATE_ACTIVE;
-        event.valueString = "2";
-        event.valueInt4 = HeadsetClientHalConstants.CALL_MPTY_TYPE_SINGLE;
-        event.valueInt2 = HeadsetClientHalConstants.CALL_DIRECTION_OUTGOING;
-        mHeadsetClientStateMachine.onStackEvent(event);
-
-        event = new StackEvent(StackEvent.EVENT_TYPE_CURRENT_CALLS);
-        event.valueInt = 5;
-        event.valueInt3 = CALL_STATE_ACTIVE;
-        event.valueString = "1";
-        event.valueInt4 = HeadsetClientHalConstants.CALL_MPTY_TYPE_SINGLE;
-        event.valueInt2 = HeadsetClientHalConstants.CALL_DIRECTION_OUTGOING;
-        mHeadsetClientStateMachine.onStackEvent(event);
-
-        // Send the AT_OK to indicate the calls list is complete
-        event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
-        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
-        mHeadsetClientStateMachine.onStackEvent(event);
-
-        mTestLooper.dispatchAll();
-
-        // Verify that the first outgoing call is associated with our pending dialed call
-        assertThat(dialedCall.getProtocolId()).isEqualTo(1);
-    }
-
-    @Test
-    public void testOnCallsListUpdated_withPendingDialedCallAndExistingOutgoingCall_associateNew() {
-        setUpServiceLevelConnection();
-
-        // Add an existing outgoing call. Note we do not have a dialed call pending
-        HfpClientCall existingOutgoingCall = createCall(1, CALL_STATE_HELD, "1", true, true);
-        addCalls(existingOutgoingCall);
-        clearInvocations(mNativeInterface);
-
-        // Now, place an outgoing call
-        HfpClientCall dialedCall = mHeadsetClientStateMachine.dial(/* phone number= */ "1");
-        mTestLooper.dispatchAll();
-        verify(mNativeInterface).dial(mDevice, "1");
-        verify(mNativeInterface).queryCurrentCalls(mDevice);
-
-        // Assert pending outgoing call with a request for the calls list too
-        assertThat(dialedCall).isNotNull();
-        assertThat(dialedCall.getProtocolId()).isEqualTo(/* HF_ORIGINATED_CALL_ID= */ -1);
-        assertThat(dialedCall.getHfpState()).isEqualTo(CALL_STATE_DIALING);
-        assertThat(mHeadsetClientStateMachine.getCurrentCalls()).contains(dialedCall);
-
-        // Send an OK for dialing
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
-        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
-        mHeadsetClientStateMachine.onStackEvent(event);
-
-        // Send an a new outgoing call plus the existing call as a response to the CLCC request
-        event = new StackEvent(StackEvent.EVENT_TYPE_CURRENT_CALLS);
-        event.valueInt = 1;
-        event.valueInt3 = CALL_STATE_HELD;
-        event.valueString = "1";
-        event.valueInt4 = HeadsetClientHalConstants.CALL_MPTY_TYPE_SINGLE;
-        event.valueInt2 = HeadsetClientHalConstants.CALL_DIRECTION_OUTGOING;
-        mHeadsetClientStateMachine.onStackEvent(event);
-
-        event = new StackEvent(StackEvent.EVENT_TYPE_CURRENT_CALLS);
-        event.valueInt = 5;
-        event.valueInt3 = CALL_STATE_ACTIVE;
-        event.valueString = "2";
-        event.valueInt4 = HeadsetClientHalConstants.CALL_MPTY_TYPE_SINGLE;
-        event.valueInt2 = HeadsetClientHalConstants.CALL_DIRECTION_OUTGOING;
-        mHeadsetClientStateMachine.onStackEvent(event);
-
-        // Send the AT_OK to indicate the calls list is complete
-        event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
-        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
-        mHeadsetClientStateMachine.onStackEvent(event);
-
-        mTestLooper.dispatchAll();
-
-        // Verify that the first outgoing call is associated with our pending dialed call
-        assertThat(dialedCall.getProtocolId()).isEqualTo(5);
-    }
-
-    @Test
-    public void testOnCallsListUpdated_noMultipartyCalls_noConferenceCreated() {
-        setUpServiceLevelConnection();
-
-        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
-        HfpClientCall call2 = createCall(2, CALL_STATE_ACTIVE, "2", false, false);
-        addCalls(call1, call2);
-
-        assertCallAndConferenceState(List.of(call1, call2), null);
-    }
-
-    @Test
-    public void testOnCallsListUpdated_newActiveConference_createsConference() {
-        setUpServiceLevelConnection();
-
-        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
-        HfpClientCall call2 = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
-        addCalls(call1, call2);
-
-        List<HfpClientCall> members = List.of(call1, call2);
-        HfpClientConferenceCall conference = createConference(CALL_STATE_ACTIVE, members);
-
-        assertCallAndConferenceState(List.of(call1, call2), conference);
-    }
-
-    @Test
-    public void testOnCallsListUpdated_newHeldConference_createsConference() {
-        setUpServiceLevelConnection();
-
-        HfpClientCall call1 = createCall(1, CALL_STATE_HELD, "1", true, false);
-        HfpClientCall call2 = createCall(2, CALL_STATE_HELD, "2", true, false);
-        addCalls(call1, call2);
-
-        List<HfpClientCall> members = List.of(call1, call2);
-        HfpClientConferenceCall conference = createConference(CALL_STATE_HELD, members);
-
-        assertCallAndConferenceState(List.of(call1, call2), conference);
-    }
-
-    @Test
-    public void testOnCallsListUpdated_existingConferenceStateChanged_updatesConferenceState() {
-        setUpServiceLevelConnection();
-
-        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
-        HfpClientCall call2 = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
-        addCalls(call1, call2);
-
-        List<HfpClientCall> members = List.of(call1, call2);
-        HfpClientConferenceCall conference = createConference(CALL_STATE_ACTIVE, members);
-
-        assertCallAndConferenceState(List.of(call1, call2), conference);
-
-        // Update state to held
-        call1 = createCall(1, CALL_STATE_HELD, "1", true, false);
-        call2 = createCall(2, CALL_STATE_HELD, "2", true, false);
-        addCalls(call1, call2);
-
-        conference.setHfpState(CALL_STATE_HELD);
-
-        assertCallAndConferenceState(List.of(call1, call2), conference);
-    }
-
-    @Test
-    public void testOnCallsListUpdated_existingConferenceMemberAdded_updatesMembers() {
-        setUpServiceLevelConnection();
-
-        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
-        HfpClientCall call2 = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
-        addCalls(call1, call2);
-
-        List<HfpClientCall> members = List.of(call1, call2);
-        HfpClientConferenceCall conference = createConference(CALL_STATE_ACTIVE, members);
-
-        assertCallAndConferenceState(List.of(call1, call2), conference);
-
-        // Add a third member
-        HfpClientCall call3 = createCall(3, CALL_STATE_ACTIVE, "3", true, false);
-        addCalls(call1, call2, call3);
-
-        conference.addCall(call3);
-
-        assertCallAndConferenceState(List.of(call1, call2, call3), conference);
-    }
-
-    @Test
-    public void testOnCallsListUpdated_existingConferenceMemberRemoved_updatesMembers() {
-        setUpServiceLevelConnection();
-
-        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
-        HfpClientCall call2 = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
-        HfpClientCall call3 = createCall(3, CALL_STATE_ACTIVE, "3", true, false);
-        addCalls(call1, call2, call3);
-
-        List<HfpClientCall> members = List.of(call1, call2, call3);
-        HfpClientConferenceCall conference = createConference(CALL_STATE_ACTIVE, members);
-        assertCallAndConferenceState(List.of(call1, call2, call3), conference);
-
-        // Remove call 3 from conference
-        call3.setParent(null);
-        call3.setHfpState(CALL_STATE_HELD);
-
-        addCalls(call1, call2, call3);
-
-        conference.removeCall(call3);
-
-        assertCallAndConferenceState(List.of(call1, call2, call3), conference);
-    }
-
-    @Test
-    public void testOnCallsListUpdated_existingConferenceMemberTerminated_updatesMembers() {
-        setUpServiceLevelConnection();
-
-        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
-        HfpClientCall call2 = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
-        HfpClientCall call3 = createCall(3, CALL_STATE_ACTIVE, "3", true, false);
-        addCalls(call1, call2, call3);
-
-        List<HfpClientCall> members = List.of(call1, call2, call3);
-        HfpClientConferenceCall conference = createConference(CALL_STATE_ACTIVE, members);
-        assertCallAndConferenceState(List.of(call1, call2, call3), conference);
-
-        // Remove call 3
-        addCalls(call1, call2);
-
-        conference.removeCall(call3);
-
-        assertCallAndConferenceState(List.of(call1, call2), conference);
-    }
-
-    @Test
-    public void testOnCallsListUpdated_existingConferenceLastMemberRemoved_removesConference() {
-        setUpServiceLevelConnection();
-
-        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
-        HfpClientCall call2 = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
-        addCalls(call1, call2);
-
-        List<HfpClientCall> members = List.of(call1, call2);
-        HfpClientConferenceCall conference = createConference(CALL_STATE_ACTIVE, members);
-        assertCallAndConferenceState(List.of(call1, call2), conference);
-
-        // Send update with no multiparty calls
-        call1 = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
-        call2 = createCall(2, CALL_STATE_HELD, "2", false, false);
-        addCalls(call1, call2);
-
-        assertCallAndConferenceState(List.of(call1, call2), null);
-    }
-
-    @Test
-    public void testOnCallsListUpdated_noMoreCalls_noQueryCallsListScheduled() {
-        setUpServiceLevelConnection();
-
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CALL);
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface).queryCurrentCalls(mDevice);
-
-        event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
-        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        mTestLooper.moveTimeForward(120_000);
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface, times(1)).queryCurrentCalls(mDevice);
-    }
-
-    @Test
-    public void testOnCallsListUpdated_withIncomingCall_queryCallsListScheduled() {
-        setCallsListPollDuringCallProperty(false);
-        setupClassUnderTest();
-        setUpServiceLevelConnection();
-
-        addCalls(createCall(0, CALL_STATE_INCOMING, "1", true, false));
-
-        mTestLooper.moveTimeForward(120_000);
-        mTestLooper.dispatchAll();
-
-        // Adding an incoming call will trigger one queryCurrentCalls to get the list. Another one
-        // will be _scheduled_ because have an incoming call now (what we're testing). Moving time
-        // forward should then invoke the scheduled queryCurrentCalls, for a total of two calls.
-        verify(mNativeInterface, times(2)).queryCurrentCalls(mDevice);
-    }
-
-    @Test
-    public void testOnCallsListUpdated_withOutgoingCall_queryCallsListScheduled() {
-        setCallsListPollDuringCallProperty(false);
-        setupClassUnderTest();
-        setUpServiceLevelConnection();
-
-        mHeadsetClientStateMachine.dial(/* phone number= */ "1");
-        mTestLooper.dispatchAll();
-        verify(mNativeInterface).dial(mDevice, "1");
-        verify(mNativeInterface, times(1)).queryCurrentCalls(mDevice);
-
-        // Indicate empty list of calls, so outgoing call is still pending
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
-        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        mTestLooper.moveTimeForward(120_000);
-        mTestLooper.dispatchAll();
-
-        // Dialing a call will trigger one queryCurrentCalls to get the list. Another one
-        // will be _scheduled_ because have an outgoing call now (what we're testing). Moving time
-        // forward should then invoke the scheduled queryCurrentCalls, for a total of two calls.
-        verify(mNativeInterface, times(2)).queryCurrentCalls(mDevice);
-    }
-
-    @Test
-    public void testOnCallsListUpdated_withActiveCallPollingNotAllowed_noQueryCallsListScheduled() {
-        setCallsListPollDuringCallProperty(false);
-        setupClassUnderTest();
-        setUpServiceLevelConnection();
-
-        addCalls(createCall(0, CALL_STATE_ACTIVE, "1", true, false));
-
-        mTestLooper.moveTimeForward(120_000);
-        mTestLooper.dispatchAll();
-
-        // Adding an active call will trigger one queryCurrentCalls to get the list. Since polling
-        // is disabled and we don't have an incoming or outgoing call, no new queryCurrentCalls
-        // should be scheduled. Moving forward time should not call queryCurrentCalls again.
-        verify(mNativeInterface, times(1)).queryCurrentCalls(mDevice);
-    }
-
-    @Test
-    public void testOnCallsListUpdated_withActiveCallPollingAllowed_queryCallsListScheduled() {
-        setCallsListPollDuringCallProperty(true);
-        setupClassUnderTest();
-        setUpServiceLevelConnection();
-
-        addCalls(createCall(0, CALL_STATE_ACTIVE, "1", true, false));
-
-        // Adding an active call will trigger one queryCurrentCalls to get the list. Since polling
-        // is enabled, we should schedule another update. Moving forward time should call
-        // queryCurrentCalls again once that scheduled update is processed, for total of two calls
-        mTestLooper.moveTimeForward(120_000);
-        mTestLooper.dispatchAll();
-        verify(mNativeInterface, times(2)).queryCurrentCalls(mDevice);
-    }
-
-    // conference -> requestConference
-
-    @Test
-    public void testConference_validCalls_sendsChld3() {
-        setUpServiceLevelConnection();
-
-        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
-        HfpClientCall call2 = createCall(2, CALL_STATE_HELD, "2", false, false);
-        addCalls(call1, call2);
-
-        HfpClientCall actualCall1 = getCallAtId(call1.getProtocolId());
-        HfpClientCall actualCall2 = getCallAtId(call2.getProtocolId());
-
-        mHeadsetClientStateMachine.conference(actualCall1.getUuid(), actualCall2.getUuid());
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface)
-                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_CHLD_3, 0);
-    }
-
-    @Test
-    public void testConference_missingCall_noCommandSent() {
-        setUpServiceLevelConnection();
-
-        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
-        addCalls(call1);
-
-        HfpClientCall actualCall1 = getCallAtId(call1.getProtocolId());
-
-        mHeadsetClientStateMachine.conference(actualCall1.getUuid(), UUID.randomUUID());
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface, never()).handleCallAction(any(), anyInt(), anyInt());
-    }
-
-    @Test
-    public void testConference_callAlreadyInConference_noCommandSent() {
-        setUpServiceLevelConnection();
-
-        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false); // multiparty=true
-        HfpClientCall call2 = createCall(2, CALL_STATE_HELD, "2", false, false);
-        addCalls(call1, call2);
-
-        HfpClientCall actualCall1 = getCallAtId(call1.getProtocolId());
-        HfpClientCall actualCall2 = getCallAtId(call2.getProtocolId());
-
-        mHeadsetClientStateMachine.conference(actualCall1.getUuid(), actualCall2.getUuid());
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface, never()).handleCallAction(any(), anyInt(), anyInt());
-    }
-
-    // merge -> requestMerge
-
-    @Test
-    public void testMerge_activeConferenceAndHeldCall_sendsChld3() {
-        setUpServiceLevelConnection();
-
-        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
-        HfpClientCall call2 = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
-        HfpClientCall call3 = createCall(3, CALL_STATE_HELD, "3", false, false);
-        addCalls(call1, call2, call3);
-
-        HfpClientConferenceCall conference = mHeadsetClientStateMachine.getCurrentConferenceCall();
-        assertThat(conference).isNotNull();
-        assertThat(conference.getHfpState()).isEqualTo(CALL_STATE_ACTIVE);
-
-        HfpClientCall actualCall3 = getCallAtId(call3.getProtocolId());
-
-        mHeadsetClientStateMachine.merge(actualCall3.getUuid());
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface)
-                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_CHLD_3, 0);
-    }
-
-    @Test
-    public void testMerge_heldConferenceAndActiveCall_sendsChld3() {
-        setUpServiceLevelConnection();
-
-        HfpClientCall call1 = createCall(1, CALL_STATE_HELD, "1", true, false);
-        HfpClientCall call2 = createCall(2, CALL_STATE_HELD, "2", true, false);
-        HfpClientCall call3 = createCall(3, CALL_STATE_ACTIVE, "3", false, false);
-        addCalls(call1, call2, call3);
-
-        HfpClientConferenceCall conference = mHeadsetClientStateMachine.getCurrentConferenceCall();
-        assertThat(conference).isNotNull();
-        assertThat(conference.getHfpState()).isEqualTo(CALL_STATE_HELD);
-
-        HfpClientCall actualCall3 = getCallAtId(call3.getProtocolId());
-
-        mHeadsetClientStateMachine.merge(actualCall3.getUuid());
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface)
-                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_CHLD_3, 0);
-    }
-
-    @Test
-    public void testMerge_noActiveConference_returnsFalse() {
-        setUpServiceLevelConnection();
-
-        HfpClientCall call = createCall(1, CALL_STATE_HELD, "1", false, false);
-        addCalls(call);
-
-        assertThat(mHeadsetClientStateMachine.getCurrentConferenceCall()).isNull();
-
-        HfpClientCall actualCall = getCallAtId(call.getProtocolId());
-
-        mHeadsetClientStateMachine.merge(actualCall.getUuid());
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface, never()).handleCallAction(any(), anyInt(), anyInt());
-    }
-
-    @Test
-    public void testMerge_callDoesNotExist_returnsFalse() {
-        setUpServiceLevelConnection();
-
-        HfpClientCall call = createCall(1, CALL_STATE_HELD, "1", true, false);
-        addCalls(call);
-
-        assertThat(mHeadsetClientStateMachine.getCurrentConferenceCall()).isNotNull();
-
-        mHeadsetClientStateMachine.merge(UUID.randomUUID());
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface, never()).handleCallAction(any(), anyInt(), anyInt());
-    }
-
-    @Test
-    public void testMerge_invalidCallState_returnsFalse() {
-        setUpServiceLevelConnection();
-
-        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
-        HfpClientCall call2 = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
-        HfpClientCall call3 = createCall(3, CALL_STATE_INCOMING, "3", false, false);
-        addCalls(call1, call2, call3);
-
-        HfpClientConferenceCall conference = mHeadsetClientStateMachine.getCurrentConferenceCall();
-        assertThat(conference).isNotNull();
-        assertThat(conference.getHfpState()).isEqualTo(CALL_STATE_ACTIVE);
-
-        HfpClientCall actualCall3 = getCallAtId(call3.getProtocolId());
-
-        mHeadsetClientStateMachine.merge(actualCall3.getUuid());
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface, never()).handleCallAction(any(), anyInt(), anyInt());
-    }
-
-    @Test
-    public void testMerge_callAlreadyInConference_returnsFalse() {
-        setUpServiceLevelConnection();
-
-        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
-        HfpClientCall call2 = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
-        addCalls(call1, call2);
-
-        HfpClientConferenceCall conference = mHeadsetClientStateMachine.getCurrentConferenceCall();
-        assertThat(conference).isNotNull();
-
-        HfpClientCall actualCall1 = getCallAtId(call1.getProtocolId());
-
-        mHeadsetClientStateMachine.merge(actualCall1.getUuid());
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface, never()).handleCallAction(any(), anyInt(), anyInt());
-    }
-
-    @Test
-    public void testConferenceables_singleCall_emptyConferenceables() {
-        setUpServiceLevelConnection();
-
-        HfpClientCall call = createCall(1, CALL_STATE_ACTIVE, "123", false, false);
-        addCalls(call);
-
-        HfpClientCall actualCall = getCallAtId(1);
-        assertConferenceables(actualCall, Collections.emptyList());
-    }
-
-    @Test
-    public void testConferenceables_twoCalls_mutuallyConferenceable() {
-        setUpServiceLevelConnection();
-
-        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
-        HfpClientCall call2 = createCall(2, CALL_STATE_HELD, "2", false, false);
-        addCalls(call1, call2);
-
-        HfpClientCall actualCall1 = getCallAtId(1);
-        HfpClientCall actualCall2 = getCallAtId(2);
-
-        assertConferenceables(actualCall1, List.of(actualCall2));
-        assertConferenceables(actualCall2, List.of(actualCall1));
-    }
-
-    @Test
-    public void testConferenceables_manyCalls_activeWithAllHeldAndHeldWithActive() {
-        setUpServiceLevelConnection();
-
-        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
-        HfpClientCall call2 = createCall(2, CALL_STATE_HELD, "2", false, false);
-        HfpClientCall call3 = createCall(3, CALL_STATE_HELD, "3", false, false);
-        HfpClientCall call4 = createCall(4, CALL_STATE_HELD, "4", false, false);
-        addCalls(call1, call2, call3, call4);
-
-        HfpClientCall actualCall1 = getCallAtId(1);
-        HfpClientCall actualCall2 = getCallAtId(2);
-        HfpClientCall actualCall3 = getCallAtId(3);
-        HfpClientCall actualCall4 = getCallAtId(4);
-
-        assertConferenceables(actualCall1, List.of(actualCall2, actualCall3, actualCall4));
-        assertConferenceables(actualCall2, List.of(actualCall1));
-        assertConferenceables(actualCall3, List.of(actualCall1));
-        assertConferenceables(actualCall4, List.of(actualCall1));
-    }
-
-    @Test
-    public void testConferenceables_conferenceAndCall_membersNoneCallAndConferenceConferenceable() {
-        setUpServiceLevelConnection();
-
-        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
-        HfpClientCall call2 = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
-        HfpClientCall call3 = createCall(3, CALL_STATE_HELD, "3", false, false);
-        addCalls(call1, call2, call3);
-
-        HfpClientCall actualCall1 = getCallAtId(1);
-        HfpClientCall actualCall2 = getCallAtId(2);
-        HfpClientCall actualCall3 = getCallAtId(3);
-        HfpClientConferenceCall actualConference =
-                mHeadsetClientStateMachine.getCurrentConferenceCall();
-
-        assertConferenceables(actualCall1, Collections.emptyList());
-        assertConferenceables(actualCall2, Collections.emptyList());
-        assertConferenceables(actualCall3, List.of(actualConference));
-        assertConferenceables(actualConference, List.of(actualCall3));
-    }
-
-    @Test
-    public void testConferenceables_transitionToConference_allConferenceablesEmpty() {
-        setUpServiceLevelConnection();
-
-        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
-        HfpClientCall call2 = createCall(2, CALL_STATE_HELD, "2", false, false);
-        addCalls(call1, call2);
-
-        HfpClientCall actualCall1 = getCallAtId(1);
-        HfpClientCall actualCall2 = getCallAtId(2);
-
-        assertConferenceables(actualCall1, List.of(actualCall2));
-        assertConferenceables(actualCall2, List.of(actualCall1));
-
-        HfpClientCall confCall1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
-        HfpClientCall confCall2 = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
-        addCalls(confCall1, confCall2);
-
-        actualCall1 = getCallAtId(1);
-        actualCall2 = getCallAtId(2);
-        HfpClientConferenceCall actualConference =
-                mHeadsetClientStateMachine.getCurrentConferenceCall();
-
-        assertConferenceables(actualCall1, Collections.emptyList());
-        assertConferenceables(actualCall2, Collections.emptyList());
-        assertConferenceables(actualConference, Collections.emptyList());
-    }
-
-    @Test
-    public void testConnected_withMicrophoneMuted_atVgmZeroSent() {
-        doReturn(true).when(mAudioManager).isMicrophoneMute();
-        setUpServiceLevelConnection();
-
-        verify(mNativeInterface).setVolume(mDevice, VOLUME_TYPE_MIC, 0);
-    }
-
-    @Test
-    public void testConnected_withMicrophoneUnmuted_atVgmFifteenSent() {
-        doReturn(false).when(mAudioManager).isMicrophoneMute();
-        setUpServiceLevelConnection();
-
-        verify(mNativeInterface).setVolume(mDevice, VOLUME_TYPE_MIC, 15);
-    }
-
-    @Test
-    public void testMicrophoneMuteChanged_toMuted_atVgmZeroSent() {
-        doReturn(false).when(mAudioManager).isMicrophoneMute();
-        setUpServiceLevelConnection();
-
-        doReturn(true).when(mAudioManager).isMicrophoneMute();
-        mHeadsetClientStateMachine.onMicrophoneMuteChanged(true);
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface).setVolume(mDevice, VOLUME_TYPE_MIC, 0);
-    }
-
-    @Test
-    public void testMicrophoneMuteChanged_toUnmuted_atVgmFifteenSent() {
-        doReturn(true).when(mAudioManager).isMicrophoneMute();
-        setUpServiceLevelConnection();
-
-        doReturn(false).when(mAudioManager).isMicrophoneMute();
-        mHeadsetClientStateMachine.onMicrophoneMuteChanged(false);
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface).setVolume(mDevice, VOLUME_TYPE_MIC, 15);
-    }
-
-    @Test
-    public void testRemoteMicrophoneVolumeChanged_toZero_microphoneMutedAtVgmNotSent() {
-        doReturn(false).when(mAudioManager).isMicrophoneMute();
-        setUpServiceLevelConnection();
-
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_VOLUME_CHANGED);
-        event.device = mDevice;
-        event.valueInt = VOLUME_TYPE_MIC;
-        event.valueInt2 = 0;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        verify(mAudioManager).setMicrophoneMute(true);
-
-        doReturn(true).when(mAudioManager).isMicrophoneMute();
-        mHeadsetClientStateMachine.onMicrophoneMuteChanged(true);
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface, never()).setVolume(mDevice, VOLUME_TYPE_MIC, 0);
-    }
-
-    @Test
-    public void testRemoteMicrophoneVolumeChanged_toFifteen_microphoneUnmutedAtVgmNotSent() {
-        doReturn(true).when(mAudioManager).isMicrophoneMute();
-        setUpServiceLevelConnection();
-
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_VOLUME_CHANGED);
-        event.device = mDevice;
-        event.valueInt = VOLUME_TYPE_MIC;
-        event.valueInt2 = 15;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        verify(mAudioManager).setMicrophoneMute(false);
-
-        doReturn(false).when(mAudioManager).isMicrophoneMute();
-        mHeadsetClientStateMachine.onMicrophoneMuteChanged(false);
-        mTestLooper.dispatchAll();
-
-        verify(mNativeInterface, never()).setVolume(mDevice, VOLUME_TYPE_MIC, 15);
-    }
-
-    @Test
-    public void
-            testRemoteMicrophoneVolumeChanged_toOneThroughFourteen_microphoneUnmutedAtVgmNotSent() {
-        doReturn(true).when(mAudioManager).isMicrophoneMute();
-        setUpServiceLevelConnection();
-
-        for (int i = 1; i <= 14; i++) {
-            StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_VOLUME_CHANGED);
-            event.device = mDevice;
-            event.valueInt = VOLUME_TYPE_MIC;
-            event.valueInt2 = i;
-            mHeadsetClientStateMachine.onStackEvent(event);
-            mTestLooper.dispatchAll();
-            verify(mAudioManager, times(i)).setMicrophoneMute(false);
-        }
-
-        verify(mNativeInterface, never()).setVolume(mDevice, VOLUME_TYPE_MIC, 15);
-    }
-
-    @Test
-    public void testOnConnectionStateChanged_toDisconnectedWhileAudioIsConnected_audioCleanedUp() {
-        initToAudioOnState(/* codec=cvsd */ HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
-
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
-        event.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED;
-        event.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        // Assume audio is disconnected when the RFCOMM service level connection is torn down. Do
-        // not call disconnectAudio. Just clean up audio state and progress to DISCONNECTED
-        verify(mNativeInterface, never()).disconnectAudio(any(BluetoothDevice.class));
-        verify(mAudioManager).setHfpEnabled(false);
-        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTED);
-        assertThat(mHeadsetClientStateMachine.getAudioState())
-                .isEqualTo(BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED);
-
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
-    }
-
-    @Test
-    public void testOnAudioStateChanged_toConnectedUsingCodecCvsd_stateAndCodecSet() {
-        initToAudioOnState(/* codec=cvsd */ HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
-        mInOrderOnService.verify(mHeadsetClientService).sendBroadcast(any(), any(), any());
-    }
-
-    @Test
-    public void testOnAudioStateChanged_toConnectedUsingCodecMsbc_stateAndCodecSet() {
-        initToAudioOnState(HeadsetClientHalConstants.AUDIO_STATE_CONNECTED_MSBC);
-        mInOrderOnService.verify(mHeadsetClientService).sendBroadcast(any(), any(), any());
-    }
-
-    @Test
-    public void testOnAudioStateChanged_toConnectedUsingCodecLc3_stateAndCodecSet() {
-        initToAudioOnState(HeadsetClientHalConstants.AUDIO_STATE_CONNECTED_LC3);
-        mInOrderOnService.verify(mHeadsetClientService).sendBroadcast(any(), any(), any());
-    }
-
-    @Test
-    public void testOnAudioStateChanged_toConnectedWhenCallEstablishNotAllowed_disconnectsAudio() {
-        // Mock the call establishment setting and recreate the class under tests
-        setCallEstablishAllowedPolicyProperty(false);
-        setupClassUnderTest();
-
-        initToConnectedState();
-        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_CONNECTED);
-
-        // Audio is connected, using the provided codec
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_AUDIO_STATE_CHANGED);
-        event.valueInt = HeadsetClientHalConstants.AUDIO_STATE_CONNECTED;
-        event.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        // Verify that we disconnect audio because we're not allowed, but remain connected
-        verify(mNativeInterface).disconnectAudio(any(BluetoothDevice.class));
-        verify(mAudioManager).setHfpEnabled(false);
-        assertThat(mHeadsetClientStateMachine.getAudioState())
-                .isEqualTo(BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED);
-        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_CONNECTED);
-    }
-
-    @Test
-    public void testOnAudioStateChanged_toDisconnectedAudioIsConnected_stateUpdatedNoDisconnect() {
-        initToAudioOnState(/* codec=cvsd */ HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
-
-        // Audio is disconnected
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_AUDIO_STATE_CHANGED);
-        event.valueInt = HeadsetClientHalConstants.AUDIO_STATE_DISCONNECTED;
-        event.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        // Verify that we clean up audio state, but don't call disconnect again since it's already
-        // disconnected at the stack level. We should remain connected
-        verify(mNativeInterface, never()).disconnectAudio(any(BluetoothDevice.class));
-        verify(mAudioManager).setHfpEnabled(false);
-        assertThat(mHeadsetClientStateMachine.getAudioState())
-                .isEqualTo(BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED);
-        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_CONNECTED);
-        verify(mNativeInterface, never()).disconnect(any(BluetoothDevice.class));
-    }
-
-    @Test
-    @EnableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
-    public void testConnectedState_registersCallSource() {
-        setUpServiceLevelConnection();
-        verify(mCallAudioServer).registerCallSource(any());
-    }
-
-    @Test
-    @DisableFlags(Flags.FLAG_CALL_AUDIO_SERVER)
-    public void testConnectedState_doesNotRegisterCallSource() {
-        setUpServiceLevelConnection();
-        verify(mCallAudioServer, never()).registerCallSource(any());
-    }
-
-    @Test
-    @EnableFlags({Flags.FLAG_CALL_AUDIO_SERVER})
-    public void testDisconnectingState_unregistersCallSource() {
-        initToDisconnectingState();
-        verify(mCallAudioServer).unregisterCallSource(any());
-    }
-
-    @Test
-    @DisableFlags({Flags.FLAG_CALL_AUDIO_SERVER})
-    public void testDisconnectingState_doesNotUnregistersCallSource() {
-        initToDisconnectingState();
-        verify(mCallAudioServer, never()).unregisterCallSource(any());
-    }
-
-    @Test
-    public void testDisconnectingState_TransitionToDisconnected() {
-        initToDisconnectingState();
-
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
-        event.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED;
-        event.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        verifyStateChange(STATE_DISCONNECTING, STATE_DISCONNECTED);
-
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
-    }
-
-    @Test
-    public void testDisconnecting_receiveConnect_deferredAndProcessedInDisconnected() {
-        initToDisconnectingState();
-
-        mHeadsetClientStateMachine.connect();
-        mTestLooper.dispatchAll();
-
-        verifyNoStateChange(STATE_DISCONNECTING, STATE_CONNECTING);
-
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
-        event.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED;
-        event.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        verifySendBroadcastMultiplePermissions(
-                hasExtra(EXTRA_PREVIOUS_STATE, STATE_DISCONNECTING),
-                hasExtra(EXTRA_STATE, STATE_DISCONNECTED));
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
-        verify(mNativeInterface, times(2)).connect(mDevice);
-        verifyStateChange(STATE_DISCONNECTED, STATE_CONNECTING);
-    }
-
-    @Test
-    public void testDisconnecting_receiveConnectAudio_deferredAndProcessedInConnected() {
-        initToDisconnectingState();
-
-        // Enqueue a connect and connect audio
-        mHeadsetClientStateMachine.connect();
-        mHeadsetClientStateMachine.connectAudio();
-        mTestLooper.dispatchAll();
-
-        verifyNoStateChange(STATE_DISCONNECTING, STATE_CONNECTING);
-
-        // Finish disconnecting
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
-        event.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED;
-        event.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        verifySendBroadcastMultiplePermissions(
-                hasExtra(EXTRA_PREVIOUS_STATE, STATE_DISCONNECTING),
-                hasExtra(EXTRA_STATE, STATE_DISCONNECTED));
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
-
-        // Verify we request to connect
-        verify(mNativeInterface, times(2)).connect(mDevice);
-        verifyStateChange(STATE_DISCONNECTED, STATE_CONNECTING);
-
-        // Push us to the connected state
-        event = new StackEvent(StackEvent.EVENT_TYPE_UNKNOWN_EVENT);
-        event.valueString = "+ANDROID: (SINKAUDIOPOLICY)";
-        event.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
-        verify(mHeadsetService, times(2)).updateInbandRinging(eq(mDevice), eq(true));
-
-        // Verify we request to connect audio after processing the connect request
-        verify(mNativeInterface).connectAudio(mDevice);
-    }
-
-    @Test
-    public void testDisconnecting_receiveDisconnect_deferredAndProcessedInConnected() {
-        initToDisconnectingState();
-
-        // Enqueue a connect, disconnect
-        mHeadsetClientStateMachine.connect();
-        mHeadsetClientStateMachine.disconnect();
-        mTestLooper.dispatchAll();
-
-        verifyNoStateChange(STATE_DISCONNECTING, STATE_CONNECTING);
-
-        // Finish disconnecting
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
-        event.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED;
-        event.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        verifySendBroadcastMultiplePermissions(
-                hasExtra(EXTRA_PREVIOUS_STATE, STATE_DISCONNECTING),
-                hasExtra(EXTRA_STATE, STATE_DISCONNECTED));
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
-
-        // Verify we request to connect
-        verify(mNativeInterface, times(2)).connect(mDevice);
-        verifyStateChange(STATE_DISCONNECTED, STATE_CONNECTING);
-
-        // Push us to the connected state
-        event = new StackEvent(StackEvent.EVENT_TYPE_UNKNOWN_EVENT);
-        event.valueString = "+ANDROID: (SINKAUDIOPOLICY)";
-        event.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-        verifySendBroadcastMultiplePermissions(
-                hasExtra(EXTRA_PREVIOUS_STATE, STATE_CONNECTING),
-                hasExtra(EXTRA_STATE, STATE_CONNECTED));
-        verify(mHeadsetService, times(2)).updateInbandRinging(eq(mDevice), eq(true));
-
-        // Verify we request to disconnect after processing the connect request
-        verify(mNativeInterface, times(2)).disconnect(mDevice);
-    }
-
-    @Test
-    public void testDisconnecting_receiveDisconnectAudio_deferredAndProcessedInConnected() {
-        initToDisconnectingState();
-
-        // Enqueue a connect, connect audio, disconnect audio
-        mHeadsetClientStateMachine.connect();
-        mHeadsetClientStateMachine.connectAudio();
-        mHeadsetClientStateMachine.disconnectAudio();
-        mTestLooper.dispatchAll();
-
-        verifyNoStateChange(STATE_DISCONNECTING, STATE_CONNECTING);
-
-        // Finish disconnecting
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
-        event.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED;
-        event.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
-        verifySendBroadcastMultiplePermissions(
-                hasExtra(EXTRA_PREVIOUS_STATE, STATE_DISCONNECTING),
-                hasExtra(EXTRA_STATE, STATE_DISCONNECTED));
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
-
-        // Verify we request to connect
-        verify(mNativeInterface, times(2)).connect(mDevice);
-        verifyStateChange(STATE_DISCONNECTED, STATE_CONNECTING);
-
-        // Push us to the connected state
-        event = new StackEvent(StackEvent.EVENT_TYPE_UNKNOWN_EVENT);
-        event.valueString = "+ANDROID: (SINKAUDIOPOLICY)";
-        event.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
-        verify(mHeadsetService, times(2)).updateInbandRinging(eq(mDevice), eq(true));
-
-        // Verify we request to connect audio after processing the connect request, then disconnect
-        verify(mNativeInterface).connectAudio(mDevice);
-        verify(mNativeInterface).disconnectAudio(mDevice);
-    }
+    // ---------------------------------------------------------------------------------------------
+    // Unhandled Messages and Other Error Cases
+    // ---------------------------------------------------------------------------------------------
 
     @Test
-    public void testDisconnectingState_ReceiveUnexpectedMsg_NotHandled() {
+    public void receiveUnexpectedMsg_whileInDisconnecting_NotHandled() {
         initToDisconnectingState();
 
         // Not processed in Disconnecting state
@@ -3154,27 +2729,45 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testDisconnectingState_ReceiveUnexpectedStackEvent_NotHandled() {
+    public void receiveUnexpectedStackEvent_whileInDisconnecting_NotHandled() {
         initToDisconnectingState();
 
         // Not processed in Disconnecting state
-        mHeadsetClientStateMachine.onStackEvent(new StackEvent(StackEvent.EVENT_TYPE_CALL));
-        mTestLooper.dispatchAll();
+        sendActiveCallChangedNotification();
 
         assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTING);
     }
 
+    // ---------------------------------------------------------------------------------------------
+    // Utility and Debug Functions
+    // ---------------------------------------------------------------------------------------------
+
     @Test
-    public void testDisconnectingState_DisconnectingTimeout_TransitionToDisconnected() {
-        initToDisconnectingState();
-        // Trigger timeout
-        mTestLooper.moveTimeForward(FIVE_MINUTES_MS);
-        mTestLooper.dispatchAll();
+    public void getConnectionStateFromAudioState() {
+        int state =
+                HeadsetClientStateMachine.getConnectionStateFromAudioState(STATE_AUDIO_CONNECTED);
+        assertThat(state).isEqualTo(BluetoothAdapter.STATE_CONNECTED);
 
-        verifyStateChange(STATE_DISCONNECTING, STATE_DISCONNECTED);
+        state = HeadsetClientStateMachine.getConnectionStateFromAudioState(STATE_AUDIO_CONNECTING);
+        assertThat(state).isEqualTo(BluetoothAdapter.STATE_CONNECTING);
 
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
+        state =
+                HeadsetClientStateMachine.getConnectionStateFromAudioState(
+                        STATE_AUDIO_DISCONNECTED);
+        assertThat(state).isEqualTo(BluetoothAdapter.STATE_DISCONNECTED);
+
+        state = HeadsetClientStateMachine.getConnectionStateFromAudioState(/* invalid= */ 3);
+        assertThat(state).isEqualTo(BluetoothAdapter.STATE_DISCONNECTED);
     }
+
+    @Test
+    public void dump_doesNotCrash() {
+        mHeadsetClientStateMachine.dump(new StringBuilder());
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Utilities
+    // ---------------------------------------------------------------------------------------------
 
     private void setupClassUnderTest() {
         mHeadsetClientStateMachine =
@@ -3189,6 +2782,89 @@ public class HeadsetClientStateMachineTest {
         mTestLooper.dispatchAll();
     }
 
+    private void sendStackEvent(StackEvent event) {
+        event.device = mDevice;
+        mHeadsetClientStateMachine.onStackEvent(event);
+        mTestLooper.dispatchAll();
+    }
+
+    private void sendStackEvent(int type, int valueInt) {
+        StackEvent event = new StackEvent(type);
+        event.valueInt = valueInt;
+        sendStackEvent(event);
+    }
+
+    private void sendStackEvent(int type, String valueString) {
+        StackEvent event = new StackEvent(type);
+        event.valueString = valueString;
+        sendStackEvent(event);
+    }
+
+    private void sendConnectionStateChanged(int state) {
+        sendStackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED, state);
+    }
+
+    private void sendConnectionStateChanged(int state, int peerFeatures) {
+        sendConnectionStateChanged(state, peerFeatures, 0);
+    }
+
+    private void sendConnectionStateChanged(int state, int peerFeatures, int chldFeatures) {
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
+        event.valueInt = state;
+        event.valueInt2 = peerFeatures;
+        event.valueInt3 = chldFeatures;
+        sendStackEvent(event);
+    }
+
+    private void sendAudioStateChanged(int state) {
+        sendStackEvent(StackEvent.EVENT_TYPE_AUDIO_STATE_CHANGED, state);
+    }
+
+    private void setInBandRingtoneSupported(boolean supported) {
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_IN_BAND_RINGTONE);
+        event.valueInt =
+                supported
+                        ? HeadsetClientHalConstants.IN_BAND_RING_PROVIDED
+                        : HeadsetClientHalConstants.IN_BAND_RING_NOT_PROVIDED;
+        sendStackEvent(event);
+    }
+
+    private void sendRemoteVolumeChange(int type, int volume) {
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_VOLUME_CHANGED);
+        event.valueInt = type;
+        event.valueInt2 = volume;
+        sendStackEvent(event);
+    }
+
+    private void sendActiveCallChangedNotification() {
+        sendStackEvent(new StackEvent(StackEvent.EVENT_TYPE_CALL));
+    }
+
+    private void sendIncomingCallNotification() {
+        sendStackEvent(new StackEvent(StackEvent.EVENT_TYPE_CLIP));
+    }
+
+    private void sendResultOk() {
+        sendStackEvent(StackEvent.EVENT_TYPE_CMD_RESULT, StackEvent.CMD_RESULT_TYPE_OK);
+    }
+
+    private void sendResultError() {
+        sendStackEvent(StackEvent.EVENT_TYPE_CMD_RESULT, StackEvent.CMD_RESULT_TYPE_CME_ERROR);
+    }
+
+    private void sendAndroidSlcResponse(String response) {
+        sendStackEvent(StackEvent.EVENT_TYPE_UNKNOWN_EVENT, response);
+    }
+
+    private void sendVendorSpecificResponse(String code, String args) {
+        sendStackEvent(StackEvent.EVENT_TYPE_UNKNOWN_EVENT, code + args);
+    }
+
+    private void sendVendorSpecificCommand(int vendorId, String command) {
+        mHeadsetClientStateMachine.sendVendorAtCommand(vendorId, command);
+        mTestLooper.dispatchAll();
+    }
+
     private void initToConnectingState() {
         mHeadsetClientStateMachine.connect();
         mTestLooper.dispatchAll();
@@ -3196,15 +2872,60 @@ public class HeadsetClientStateMachineTest {
     }
 
     private void initToConnectedState() {
-        String atCommand = "+ANDROID: (SINKAUDIOPOLICY)";
+        initToConnectedState(true /* androidAtSupported */);
+    }
+
+    private void initToConnectedState(boolean androidAtSupported) {
+        int peerFeatures = PEER_FEAT_ENHANCED_CALL_STATUS | PEER_FEAT_HF_INDICATORS;
+        initToConnectedState(peerFeatures, 0, androidAtSupported);
+    }
+
+    private void initToConnectedState(
+            int peerFeatures, int chldFeatures, boolean androidAtSupported) {
         initToConnectingState();
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_UNKNOWN_EVENT);
-        event.valueString = atCommand;
-        event.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
+
+        // Trigger SLC connection
+        sendConnectionStateChanged(
+                HeadsetClientHalConstants.CONNECTION_STATE_SLC_CONNECTED,
+                peerFeatures,
+                chldFeatures);
+
+        // Trigger Android SLC connection
+        setUpAndroidAt(androidAtSupported);
+
         verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
+
+        // Close out the speaker volume and subscriber info queries that happen after becoming
+        // connected
+        sendResultOk(); // SET_SPEAKER_VOLUME
+        sendResultOk(); // SET_MIC_VOLUME
+        sendResultOk(); // GET_SUBSCRIBER_INFO
+
+        verify(mHeadsetClientService).updateBatteryLevel();
+    }
+
+    private void setUpAndroidAt(boolean androidAtSupported) {
+        verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=?");
+
+        // Remove the invocation for sending +ANDROID=? so verify + never() works
+        clearInvocations(mNativeInterface);
+
+        if (androidAtSupported) {
+            // inject Android AT features
+            sendAndroidSlcResponse("+ANDROID: (SINKAUDIOPOLICY)");
+
+            // receive CMD_RESULT OK after the Android AT command from remote
+            sendResultOk();
+
+            assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
+                    .isEqualTo(BluetoothStatusCodes.FEATURE_SUPPORTED);
+        } else {
+            // receive CMD_RESULT CME_ERROR due to remote not supporting Android AT
+            sendResultError();
+
+            assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
+                    .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
+        }
     }
 
     private void initToAudioOnState(int codecState) {
@@ -3220,27 +2941,17 @@ public class HeadsetClientStateMachineTest {
         initToConnectedState();
 
         // Audio is connecting
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_AUDIO_STATE_CHANGED);
-        event.valueInt = HeadsetClientHalConstants.AUDIO_STATE_CONNECTING;
-        event.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
+        sendAudioStateChanged(HeadsetClientHalConstants.AUDIO_STATE_CONNECTING);
 
-        assertThat(mHeadsetClientStateMachine.getAudioState())
-                .isEqualTo(BluetoothHeadsetClient.STATE_AUDIO_CONNECTING);
+        assertThat(mHeadsetClientStateMachine.getAudioState()).isEqualTo(STATE_AUDIO_CONNECTING);
         assertThat(mHeadsetClientStateMachine.getAudioCodec())
                 .isEqualTo(HeadsetClientHalConstants.CODEC_NONE);
 
         // Audio is connected, using the provided codec
-        event = new StackEvent(StackEvent.EVENT_TYPE_AUDIO_STATE_CHANGED);
-        event.valueInt = codecState;
-        event.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
+        sendAudioStateChanged(codecState);
 
         // Verify audio is connected
-        assertThat(mHeadsetClientStateMachine.getAudioState())
-                .isEqualTo(BluetoothHeadsetClient.STATE_AUDIO_CONNECTED);
+        assertThat(mHeadsetClientStateMachine.getAudioState()).isEqualTo(STATE_AUDIO_CONNECTED);
         assertThat(mHeadsetClientStateMachine.getAudioCodec()).isEqualTo(codec);
         verify(mAudioManager).setHfpEnabled(true);
     }
@@ -3252,6 +2963,7 @@ public class HeadsetClientStateMachineTest {
         mTestLooper.dispatchAll();
 
         verifyStateChange(STATE_CONNECTED, STATE_DISCONNECTING);
+        verify(mNativeInterface).disconnect(any(BluetoothDevice.class));
     }
 
     private static void setCallsListPollDuringCallProperty(Boolean value) {
@@ -3300,58 +3012,40 @@ public class HeadsetClientStateMachineTest {
     }
 
     private void setNetworkState(int state) {
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_NETWORK_STATE);
-        event.valueInt = state;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
+        sendStackEvent(StackEvent.EVENT_TYPE_NETWORK_STATE, state);
     }
 
     private void setRoamingState(int state) {
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_ROAMING_STATE);
-        event.valueInt = state;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
+        sendStackEvent(StackEvent.EVENT_TYPE_ROAMING_STATE, state);
     }
 
     private void setNetworkSignal(int state) {
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_NETWORK_SIGNAL);
-        event.valueInt = state;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
+        sendStackEvent(StackEvent.EVENT_TYPE_NETWORK_SIGNAL, state);
     }
 
     private void setSubscriberInfo(String info) {
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_SUBSCRIBER_INFO);
-        event.valueString = info;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
+        sendStackEvent(StackEvent.EVENT_TYPE_SUBSCRIBER_INFO, info);
     }
 
     private void setOperatorName(String name) {
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_OPERATOR_NAME);
-        event.valueString = name;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
+        sendStackEvent(StackEvent.EVENT_TYPE_OPERATOR_NAME, name);
     }
 
     private void setBatteryLevel(int state) {
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_BATTERY_LEVEL);
-        event.valueInt = state;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
+        sendStackEvent(StackEvent.EVENT_TYPE_BATTERY_LEVEL, state);
     }
 
     private void addCalls(HfpClientCall... calls) {
         // Simulate receiving a call list from AG
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CALL);
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
-
+        sendActiveCallChangedNotification();
         mInOrderOnNativeInterface.verify(mNativeInterface).queryCurrentCalls(mDevice);
+        sendCurrentCallsList(calls);
+    }
 
+    private void sendCurrentCallsList(HfpClientCall... calls) {
         // Send each call to the HF
         for (HfpClientCall call : calls) {
-            event = new StackEvent(StackEvent.EVENT_TYPE_CURRENT_CALLS);
+            StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CURRENT_CALLS);
             event.valueInt = call.getProtocolId();
             event.valueInt3 = call.getHfpState();
             event.valueString = call.getUri();
@@ -3369,10 +3063,36 @@ public class HeadsetClientStateMachineTest {
         mTestLooper.dispatchAll();
 
         // Indicate that the complete list of calls was received with an AT_OK command result
-        event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
-        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
-        mHeadsetClientStateMachine.onStackEvent(event);
-        mTestLooper.dispatchAll();
+        sendResultOk();
+    }
+
+    private HfpClientCall getCallAtId(int hfpId) {
+        return mHeadsetClientStateMachine.getCurrentCalls().stream()
+                .filter(c -> c.getProtocolId() == hfpId)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Call not found with ID: " + hfpId));
+    }
+
+    private HfpClientCall createCall(
+            int id, int state, String number, boolean isMultiparty, boolean isOutgoing) {
+        HfpClientCall call =
+                new HfpClientCall(
+                        mDevice, id, state, number, isOutgoing, false, mHeadsetClientStateMachine);
+        if (isMultiparty) {
+            HfpClientConferenceCall parent =
+                    new HfpClientConferenceCall(
+                            mDevice, -2, state, false, mHeadsetClientStateMachine);
+            call.setParent(parent);
+        }
+        return call;
+    }
+
+    private HfpClientConferenceCall createConference(int state, List<HfpClientCall> members) {
+        // Use -2 to match the internal constant for a conference call's ID
+        HfpClientConferenceCall conference =
+                new HfpClientConferenceCall(mDevice, -2, state, false, mHeadsetClientStateMachine);
+        conference.setConferencedCalls(members);
+        return conference;
     }
 
     private void verifySendBroadcastMultiplePermissions(Matcher<Intent>... matchers) {
@@ -3409,35 +3129,6 @@ public class HeadsetClientStateMachineTest {
                         any(String[].class),
                         any(BroadcastOptions.class));
         assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(previousState);
-    }
-
-    private HfpClientCall getCallAtId(int hfpId) {
-        return mHeadsetClientStateMachine.getCurrentCalls().stream()
-                .filter(c -> c.getProtocolId() == hfpId)
-                .findFirst()
-                .orElseThrow(() -> new AssertionError("Call not found with ID: " + hfpId));
-    }
-
-    private HfpClientCall createCall(
-            int id, int state, String number, boolean isMultiparty, boolean isOutgoing) {
-        HfpClientCall call =
-                new HfpClientCall(
-                        mDevice, id, state, number, isOutgoing, false, mHeadsetClientStateMachine);
-        if (isMultiparty) {
-            HfpClientConferenceCall parent =
-                    new HfpClientConferenceCall(
-                            mDevice, -2, state, false, mHeadsetClientStateMachine);
-            call.setParent(parent);
-        }
-        return call;
-    }
-
-    private HfpClientConferenceCall createConference(int state, List<HfpClientCall> members) {
-        // Use -2 to match the internal constant for a conference call's ID
-        HfpClientConferenceCall conference =
-                new HfpClientConferenceCall(mDevice, -2, state, false, mHeadsetClientStateMachine);
-        conference.setConferencedCalls(members);
-        return conference;
     }
 
     private static void assertCall(HfpClientCall expectedCall, HfpClientCall actualCall) {

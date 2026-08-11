@@ -70,7 +70,9 @@ protected:
     storage_.reset();
     DeleteConfigFiles();
 
-    handler_->ClearAndWaitUntilStopped();
+    if (!handler_->IsCleared()) {
+      handler_->ClearAndWaitUntilStopped();
+    }
     delete handler_;
     delete thread_;
     handler_ = nullptr;
@@ -265,6 +267,25 @@ TEST_F(StorageModuleTest, startModule_onEmptyConfig_noWriteOnDisk) {
   storage_.reset();
 
   ASSERT_FALSE(std::filesystem::exists(temp_config_));
+}
+
+TEST_F(StorageModuleTest, shutdown_immediately_after_change_causes_a_write) {
+  ASSERT_TRUE(bluetooth::os::WriteToFile(temp_config_.string(), kReadTestConfig));
+  storage_ = std::unique_ptr<StorageModule>(new StorageModuleImpl(
+          handler_, temp_config_.string(), kTestConfigSaveDelay, kTestTempDevicesCapacity));
+  DeleteConfigFiles();
+
+  // Simulate handler being cleared (like in main_thread_suspend)
+  handler_->ClearAndWaitUntilStopped();
+
+  // Set a persistent property.
+  SetProperty("01:02:03:ab:cd:ea", BTIF_STORAGE_KEY_NAME, "foo");
+
+  // Reset immediately.
+  storage_.reset();
+
+  // Verify that the config was saved.
+  EXPECT_TRUE(std::filesystem::exists(temp_config_));
 }
 
 }  // namespace bluetooth::storage

@@ -823,7 +823,7 @@ public class VolumeControlService extends ConnectableProfile {
         if (leAudio.isPresent()) {
             int currentlyActiveGroupId = leAudio.get().getActiveGroupId();
             if (currentlyActiveGroupId == GROUP_ID_INVALID || groupId != currentlyActiveGroupId) {
-                final var bassClient = getAdapterService().getBassClientService();
+                final var bassClient = getAdapterService().getProfileManager().getBassClient();
                 if (bassClient.isEmpty()
                         || bassClient.get().getSyncedBroadcastSinks().stream()
                                 .map(this::getGroupId)

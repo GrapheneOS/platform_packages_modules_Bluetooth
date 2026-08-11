@@ -66,7 +66,13 @@ public class ObexRejectServer extends ServerRequestHandler implements Handler.Ca
         return mResult;
     }
 
-    public void shutdown() {
+    @Override
+    public void onClose() {
+        shutdown();
+    }
+
+    /** Shut down the handler thread and close the socket. */
+    public synchronized void shutdown() {
         mMessageHandler.removeCallbacksAndMessages(null);
         mHandlerThread.quit();
         try {

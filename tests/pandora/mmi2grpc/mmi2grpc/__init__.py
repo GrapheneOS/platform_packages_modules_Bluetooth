@@ -25,7 +25,6 @@ import grpc
 from pandora.host_grpc import Host
 
 from mmi2grpc._helpers import format_proxy
-from mmi2grpc._modem import Modem
 from mmi2grpc._rootcanal import RootCanal
 from mmi2grpc.a2dp import A2DPProxy
 from mmi2grpc.avrcp import AVRCPProxy
@@ -52,7 +51,6 @@ from mmi2grpc.vcp import VCPProxy
 
 PANDORA_SERVER_PORT = 8999
 ROOTCANAL_CONTROL_PORT = 6212
-MODEM_SIMULATOR_PORT = 4242
 MAX_RETRIES = 10
 GRPC_SERVER_INIT_TIMEOUT = 10  # seconds
 
@@ -69,10 +67,8 @@ class IUT:
 
     pandora_server_port: int
     rootcanal_control_port: int
-    modem_simulator_port: int
     test: str
     rootcanal: RootCanal | None
-    modem: Modem | None
 
     # Profile proxies.
     _a2dp: A2DPProxy | None
@@ -108,11 +104,9 @@ class IUT:
         """
         self.pandora_server_port = int(args[0]) if len(args) > 0 else PANDORA_SERVER_PORT
         self.rootcanal_control_port = int(args[1]) if len(args) > 1 else ROOTCANAL_CONTROL_PORT
-        self.modem_simulator_port = int(args[2]) if len(args) > 2 else MODEM_SIMULATOR_PORT
 
         self.test = test
         self.rootcanal = None
-        self.modem = None
 
         # Profile proxies.
         self._a2dp = None
@@ -146,9 +140,6 @@ class IUT:
         self.rootcanal = RootCanal(port=self.rootcanal_control_port)
         self.rootcanal.move_in_range()
 
-        print(f"Connecting to Modem at port {self.modem_simulator_port}", file=sys.stderr)
-        self.modem = Modem(port=self.modem_simulator_port)
-
         try:
             # Note: we don't keep a single gRPC channel instance in the IUT class
             # because reset is allowed to close the gRPC server.
@@ -172,10 +163,6 @@ class IUT:
         if self.rootcanal is not None:
             self.rootcanal.close()
             self.rootcanal = None
-
-        if self.modem is not None:
-            self.modem.close()
-            self.modem = None
 
         self._a2dp = None
         self._avrcp = None
@@ -310,8 +297,7 @@ class IUT:
         if profile in ("GTBS",):
             if not self._gtbs:
                 self._gtbs = GTBSProxy(
-                    grpc.insecure_channel(f"localhost:{self.pandora_server_port}"), self.rootcanal,
-                    self.modem)
+                    grpc.insecure_channel(f"localhost:{self.pandora_server_port}"), self.rootcanal)
             return self._gtbs.interact(test, interaction, description, pts_address)
         # Handles GAP MMIs.
         if profile in ("HAP"):
@@ -322,12 +308,9 @@ class IUT:
         # Handles HFP MMIs.
         if profile in ("HFP"):
             if not self._hfp:
-                self._hfp = HFPProxy(
-                    test,
-                    grpc.insecure_channel(f"localhost:{self.pandora_server_port}"),
-                    self.rootcanal,
-                    self.modem,
-                )
+                self._hfp = HFPProxy(test,
+                                     grpc.insecure_channel(f"localhost:{self.pandora_server_port}"),
+                                     self.rootcanal)
             return self._hfp.interact(test, interaction, description, pts_address)
         # Handles HID MMIs.
         if profile in ("HID"):
@@ -391,8 +374,7 @@ class IUT:
         if profile in ("TMAP",):
             if not self._tmap:
                 self._tmap = TMAPProxy(
-                    grpc.insecure_channel(f"localhost:{self.pandora_server_port}"), self.rootcanal,
-                    self.modem)
+                    grpc.insecure_channel(f"localhost:{self.pandora_server_port}"), self.rootcanal)
             return self._tmap.interact(test, interaction, description, pts_address)
         # HandlesVCP MMIs.
         if profile in ("VCP"):

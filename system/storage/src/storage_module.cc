@@ -83,8 +83,10 @@ StorageModuleImpl::StorageModuleImpl(os::Handler* handler, std::string config_fi
     config.emplace(temp_devices_capacity_, Device::kLinkKeyProperties);
   }
   cache_ = std::move(config.value());
-  cache_.SetPersistentConfigChangedCallback(
-          [this] { handler_->CallOn(this, &StorageModuleImpl::SaveDelayed); });
+  cache_.SetPersistentConfigChangedCallback([this] {
+    is_dirty_ = true;
+    handler_->CallOn(this, &StorageModuleImpl::SaveDelayed);
+  });
   cache_.FixDeviceTypeInconsistencies();
 
   log::verbose("Storage module started !!");
@@ -92,7 +94,7 @@ StorageModuleImpl::StorageModuleImpl(os::Handler* handler, std::string config_fi
 
 StorageModuleImpl::~StorageModuleImpl() {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  if (has_pending_config_save_) {
+  if (is_dirty_) {
     // Save pending changes before stopping the module.
     SaveImmediately();
   }
@@ -120,6 +122,7 @@ void StorageModuleImpl::SaveImmediately() {
     config_save_alarm_.Cancel();
     has_pending_config_save_ = false;
   }
+  is_dirty_ = false;
   auto start_time = std::chrono::steady_clock::now();
 #ifndef TARGET_FLOSS
   log::assert_that(LegacyConfigFile::FromPath(config_file_path_).Write(cache_),

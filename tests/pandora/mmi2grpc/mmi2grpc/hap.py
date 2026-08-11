@@ -26,11 +26,11 @@ from pandora.hap_pb2 import PresetRecord
 from pandora.host_grpc import Host
 from pandora.host_pb2 import RANDOM, Connection
 from pandora.le_audio_grpc import LeAudio
-from pandora.le_audio_pb2 import LeAudioPlaybackAudioRequest
+from pandora.mediaplayer_grpc import MediaPlayer
+from pandora.mediaplayer_pb2 import REPEAT_ALL
 from pandora.security_grpc import Security
 from pandora.security_pb2 import LE_LEVEL3, PairingEvent, PairingEventAnswer
 
-from mmi2grpc._audio import AudioSignal
 from mmi2grpc._helpers import assert_description, match_description
 from mmi2grpc._proxy import ProfileProxy
 from mmi2grpc._rootcanal import Dongle, RootCanal
@@ -41,9 +41,6 @@ ASE_CONTROL_POINT_UUID = 0x2BC6
 HEARING_AID_PRESET_CONTROL_POINT_UUID = 0x2BDB
 ACTIVE_PRESET_INDEX_UUID = 0x2BDC
 CCCD_UUID = 0x2902
-
-AUDIO_SIGNAL_AMPLITUDE = 0.8
-AUDIO_SIGNAL_SAMPLING_RATE = 44100
 
 
 def short_uuid(full: str) -> int:
@@ -59,23 +56,19 @@ class HAPProxy(ProfileProxy):
         self.host: Host = Host(channel)
         self.security: Security = Security(channel)
         self.le_audio: LeAudio = LeAudio(channel)
+        self.mediaplayer: MediaPlayer = MediaPlayer(channel)
         self.pairing_events: StreamStream[PairingEventAnswer,
                                           PairingEvent] = self.security.OnPairing()
         self.preset_list: list[PresetRecord] | None = None
         self.rootcanal: RootCanal = rootcanal
         self.connection: Connection | None = None
 
-        def convert_frame(data: bytes) -> LeAudioPlaybackAudioRequest:
-            return LeAudioPlaybackAudioRequest(data=data)
-
-        self.audio: AudioSignal = AudioSignal(
-            lambda frames: self.le_audio.LeAudioPlaybackAudio(map(convert_frame, frames)),
-            AUDIO_SIGNAL_AMPLITUDE,
-            AUDIO_SIGNAL_SAMPLING_RATE,
-        )
-
     def test_started(self, test: str, *args: Any, **kwargs: Any) -> str:
         self.rootcanal.select_pts_dongle(Dongle.LAIRD_BL654)
+        try:
+            self.mediaplayer.StopTestPlayback()
+        except Exception:
+            pass
         return "OK"
 
     @assert_description
@@ -178,7 +171,8 @@ class HAPProxy(ProfileProxy):
         Please configure to Streaming state.
         """
 
-        self.audio.start()
+        self.mediaplayer.SetRepeatMode(mode=REPEAT_ALL)
+        self.mediaplayer.StartTestPlayback()
 
         return "OK"
 

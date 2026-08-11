@@ -28,6 +28,8 @@ import android.content.IntentFilter
 import android.media.AudioManager
 import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasPackage
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
@@ -38,6 +40,7 @@ import com.android.bluetooth.bass_client.BassClientService
 import com.android.bluetooth.bass_client.BassClientService.BassClientScanCallback
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
+import com.android.bluetooth.intentThat
 import com.android.bluetooth.mockGetSystemService
 import com.android.bluetooth.storage.BaseRealStorageManagerTest
 import com.android.tests.bluetooth.MockitoRule
@@ -374,13 +377,13 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
         verify(mockNotificationManager).cancel(AuracastUtils.NOTIFICATION_ID)
         verify(mockBassClientService).stopSearchingForSources()
 
-        val launchIntentCaptor = argumentCaptor<Intent>()
-        verify(mockContext).startActivity(launchIntentCaptor.capture())
-
-        val launchIntent = launchIntentCaptor.firstValue
-        assertThat(launchIntent.action)
-            .isEqualTo(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)
-        assertThat(launchIntent.`package`).isEqualTo(SETTINGS_PACKAGE)
+        verify(mockContext)
+            .startActivity(
+                intentThat(
+                    hasAction(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS),
+                    hasPackage(SETTINGS_PACKAGE),
+                )
+            )
     }
 
     @Test
@@ -422,11 +425,13 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
         verify(mockNotificationManager).cancel(AuracastUtils.NOTIFICATION_ID)
         verify(mockBassClientService).stopSearchingForSources()
 
-        val launchIntentCaptor = argumentCaptor<Intent>()
-        verify(mockContext).startActivity(launchIntentCaptor.capture())
-        val launchIntent = launchIntentCaptor.firstValue
-        assertThat(launchIntent.action).isEqualTo(ACTION_BLUETOOTH_AUDIO_STREAMS_SETTINGS)
-        assertThat(launchIntent.`package`).isEqualTo(SETTINGS_PACKAGE)
+        verify(mockContext)
+            .startActivity(
+                intentThat(
+                    hasAction(ACTION_BLUETOOTH_AUDIO_STREAMS_SETTINGS),
+                    hasPackage(SETTINGS_PACKAGE),
+                )
+            )
 
         // Verify blocklist is empty immediately after tap
         var blocklist = storage.getAuracastBlocklistedBroadcastNames()
@@ -439,6 +444,63 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
         // Verify blocklist is still empty
         blocklist = storage.getAuracastBlocklistedBroadcastNames()
         assertThat(blocklist).isEmpty()
+    }
+
+    @Test
+    fun actionNotificationTappedSettings_audioStreamsNotSupported_fallsBackToBluetoothSettings() {
+        manager.start()
+
+        val receiverCaptor = argumentCaptor<BroadcastReceiver>()
+        verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), any<Int>())
+        val screenStateReceiver = receiverCaptor.allValues[0]
+        val actionReceiver = receiverCaptor.allValues[1]
+
+        val callbackCaptor = argumentCaptor<BassClientScanCallback>()
+        verify(mockBassClientService).registerInternalScanCallback(callbackCaptor.capture())
+        val scanCallback = callbackCaptor.firstValue
+
+        val mockDevice = mock<BluetoothDevice>()
+        val mockMetadata = mock<BluetoothLeBroadcastMetadata>()
+        doReturn(42).whenever(mockMetadata).broadcastId
+        doReturn(false).whenever(mockMetadata).isEncrypted
+        doReturn("TestStream").whenever(mockMetadata).broadcastName
+
+        val mockTarget = BassClientService.AuracastReceiverGroup(emptyList(), "MockDevice")
+        doReturn(mockTarget).whenever(mockBassClientService).findTargetGroupDevicesForAuracastJoin()
+
+        // 1. Unlock to start scan
+        screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
+
+        // 2. Find source to trigger notification
+        scanCallback.onSourceFound(mockDevice, mockMetadata)
+        looper.dispatchAll()
+        looper.moveTimeForward(30000)
+        looper.dispatchAll()
+
+        // Mock startActivity to throw ActivityNotFoundException for
+        // ACTION_BLUETOOTH_AUDIO_STREAMS_SETTINGS
+        org.mockito.kotlin
+            .doThrow(android.content.ActivityNotFoundException())
+            .whenever(mockContext)
+            .startActivity(
+                intentThat(
+                    hasAction(ACTION_BLUETOOTH_AUDIO_STREAMS_SETTINGS),
+                    hasPackage(SETTINGS_PACKAGE),
+                )
+            )
+
+        // 3. Tap notification
+        val intent = Intent(AuracastDiscoveryManager.ACTION_NOTIFICATION_TAPPED_SETTINGS)
+        actionReceiver.onReceive(mockContext, intent)
+
+        // Verify fallback was attempted
+        verify(mockContext)
+            .startActivity(
+                intentThat(
+                    hasAction(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS),
+                    hasPackage(SETTINGS_PACKAGE),
+                )
+            )
     }
 
     @Test
