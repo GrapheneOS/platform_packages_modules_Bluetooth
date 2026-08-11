@@ -28,8 +28,6 @@
 #include "stack/include/btm_iso_api_types.h"
 
 using aidl::android::hardware::bluetooth::audio::AudioConfiguration;
-using aidl::android::hardware::bluetooth::audio::ChannelMode;
-using aidl::android::hardware::bluetooth::audio::IBluetoothAudioPort;
 using aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider;
 using aidl::android::hardware::bluetooth::audio::LeAudioConfiguration;
 using aidl::android::hardware::bluetooth::audio::SessionType;
