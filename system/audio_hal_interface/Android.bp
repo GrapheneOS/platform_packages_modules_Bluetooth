@@ -386,3 +386,41 @@ cc_test {
         },
     },
 }
+
+// HFP AIDL transport library unit tests
+cc_test {
+    name: "bluetooth-test-audio-hal-hfp-transport",
+    test_suites: ["general-tests"],
+    host_supported: true,
+    defaults: [
+        "libbt_audio_hal_interface_test_defaults",
+        "mts_defaults",
+    ],
+    include_dirs: [
+        "packages/modules/Bluetooth/system/audio_hal_interface",
+        "packages/modules/Bluetooth/system/audio_hal_interface/aidl",
+        "packages/modules/Bluetooth/system/bta",
+    ],
+    srcs: [
+        ":TestCommonMockFunctions",
+        ":TestMockAudioHalInterface",
+        "aidl/hfp_client_interface_aidl.cc",
+        "test/hfp_transport_unittest.cc",
+    ],
+    static_libs: [
+        "bluetooth_flags_c_lib_for_test",
+        "libbt-bta-mock",
+        "server_configurable_flags",
+    ],
+    header_libs: ["libbluetooth_headers"],
+    cflags: [
+        "-DBUILDCFG",
+    ],
+    target: {
+        host: {
+            sanitize: {
+                address: true,
+            },
+        },
+    },
+}

@@ -20,6 +20,7 @@
 
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/bluetooth_event.h>
+#include <com_android_bluetooth_flags.h>
 
 #include "aidl/client_interface_aidl.h"
 #include "aidl/hfp_client_interface_aidl.h"
@@ -234,9 +235,21 @@ void HfpClientInterface::Decode::CancelStreamingRequest() {
       log::warn("no pending start stream request");
       return;
     case aidl::hfp::HFP_CTRL_CMD_SUSPEND:
-      log::info("suspends");
-      aidl::hfp::HfpDecodingTransport::software_hal_interface->StreamSuspended(
-              aidl::BluetoothAudioCtrlAck::SUCCESS_FINISHED);
+      if (com_android_bluetooth_flags_hfp_aidl_suspend_pending_ack()) {
+        if (instance->IsStreamActive()) {
+          log::warn("suspends: failed, SCO stream still active");
+          aidl::hfp::HfpDecodingTransport::software_hal_interface->StreamSuspended(
+                  aidl::BluetoothAudioCtrlAck::FAILURE);
+        } else {
+          log::info("suspends: success");
+          aidl::hfp::HfpDecodingTransport::software_hal_interface->StreamSuspended(
+                  aidl::BluetoothAudioCtrlAck::SUCCESS_FINISHED);
+        }
+      } else {
+        log::info("suspends");
+        aidl::hfp::HfpDecodingTransport::software_hal_interface->StreamSuspended(
+                aidl::BluetoothAudioCtrlAck::SUCCESS_FINISHED);
+      }
       instance->ResetPendingCmd();
       return;
     default:
@@ -403,9 +416,21 @@ void HfpClientInterface::Encode::CancelStreamingRequest() {
       log::warn("no pending start stream request");
       return;
     case aidl::hfp::HFP_CTRL_CMD_SUSPEND:
-      log::info("suspends");
-      aidl::hfp::HfpEncodingTransport::software_hal_interface->StreamSuspended(
-              aidl::BluetoothAudioCtrlAck::SUCCESS_FINISHED);
+      if (com_android_bluetooth_flags_hfp_aidl_suspend_pending_ack()) {
+        if (instance->IsStreamActive()) {
+          log::warn("suspends: failed, SCO stream still active");
+          aidl::hfp::HfpEncodingTransport::software_hal_interface->StreamSuspended(
+                  aidl::BluetoothAudioCtrlAck::FAILURE);
+        } else {
+          log::info("suspends: success");
+          aidl::hfp::HfpEncodingTransport::software_hal_interface->StreamSuspended(
+                  aidl::BluetoothAudioCtrlAck::SUCCESS_FINISHED);
+        }
+      } else {
+        log::info("suspends");
+        aidl::hfp::HfpEncodingTransport::software_hal_interface->StreamSuspended(
+                aidl::BluetoothAudioCtrlAck::SUCCESS_FINISHED);
+      }
       instance->ResetPendingCmd();
       return;
     default:
@@ -559,9 +584,21 @@ void HfpClientInterface::Offload::CancelStreamingRequest() {
       log::info("no pending start stream request");
       return;
     case aidl::hfp::HFP_CTRL_CMD_SUSPEND:
-      log::info("suspends");
-      aidl::hfp::HfpEncodingTransport::offloading_hal_interface->StreamSuspended(
-              aidl::BluetoothAudioCtrlAck::SUCCESS_FINISHED);
+      if (com_android_bluetooth_flags_hfp_aidl_suspend_pending_ack()) {
+        if (instance->IsStreamActive()) {
+          log::warn("suspends: failed, SCO stream still active");
+          aidl::hfp::HfpEncodingTransport::offloading_hal_interface->StreamSuspended(
+                  aidl::BluetoothAudioCtrlAck::FAILURE);
+        } else {
+          log::info("suspends: success");
+          aidl::hfp::HfpEncodingTransport::offloading_hal_interface->StreamSuspended(
+                  aidl::BluetoothAudioCtrlAck::SUCCESS_FINISHED);
+        }
+      } else {
+        log::info("suspends");
+        aidl::hfp::HfpEncodingTransport::offloading_hal_interface->StreamSuspended(
+                aidl::BluetoothAudioCtrlAck::SUCCESS_FINISHED);
+      }
       instance->ResetPendingCmd();
       return;
     default:
