@@ -146,7 +146,7 @@ public class McpService extends ProfileService {
             return authorization;
         }
 
-        final var leAudio = getAdapterService().getLeAudioService();
+        final var leAudio = getAdapterService().getProfileManager().getLeAudio();
         if (leAudio.isEmpty()) {
             Log.e(TAG, "MCS access not permitted. LeAudioService not available");
             return BluetoothDevice.ACCESS_UNKNOWN;

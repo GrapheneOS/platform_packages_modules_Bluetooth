@@ -32,6 +32,7 @@ import androidx.test.filters.SmallTest
 import com.android.bluetooth.TestLooper
 import com.android.bluetooth.TestUtils.mockSystemPropertyGet
 import com.android.bluetooth.btservice.AdapterService
+import com.android.bluetooth.btservice.ProfileManager
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.getTestDevice
 import com.android.bluetooth.mockGetSystemService
@@ -62,6 +63,7 @@ class AudioProxyTest {
     @get:Rule val setFlagsRule = SetFlagsRule()
 
     @Mock private lateinit var context: Context
+    @Mock private lateinit var profileManager: ProfileManager
     @Mock private lateinit var audioManager: AudioManager
     @Mock private lateinit var adapterService: AdapterService
     @Mock private lateinit var policyManager: PeripheralPolicyManager
@@ -99,6 +101,7 @@ class AudioProxyTest {
     @Before
     fun setUp() {
         context.mockGetSystemService(audioManager)
+        doReturn(profileManager).whenever(adapterService).profileManager
         testLooper = TestLooper()
         audioProxy =
             AudioProxyTestable(context, Handler(testLooper.looper), adapterService, policyManager)
@@ -258,7 +261,7 @@ class AudioProxyTest {
         doReturn(null).whenever(policyManager).activeSinkDevice
         val mockLeAudioService = mock<LeAudioService>()
         doReturn(1).whenever(mockLeAudioService).getGroupId(device)
-        doReturn(java.util.Optional.of(mockLeAudioService)).whenever(adapterService).leAudioService
+        doReturn(mockLeAudioService).whenever(profileManager).leAudio
 
         // Action: Audio device is added
         deviceCallbackCaptor.value.onAudioDevicesAdded(arrayOf(mockPlaybackDeviceInfo))

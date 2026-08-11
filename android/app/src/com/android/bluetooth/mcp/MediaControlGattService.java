@@ -1313,7 +1313,8 @@ public class MediaControlGattService implements MediaControlGattServiceInterface
                         .ifPresent(hearingAid -> hearingAid.removeActiveDevice(false));
             }
             mAdapterService
-                    .getLeAudioService()
+                    .getProfileManager()
+                    .getLeAudio()
                     .ifPresent(leAudio -> leAudio.setActiveDevice(device));
         }
         mCallbacks.onMediaControlRequest(req);
@@ -2117,7 +2118,8 @@ public class MediaControlGattService implements MediaControlGattServiceInterface
      */
     private boolean isBroadcastActive() {
         return mAdapterService
-                .getLeAudioService()
+                .getProfileManager()
+                .getLeAudio()
                 .map(LeAudioService::isBroadcastActive)
                 .orElse(false);
     }

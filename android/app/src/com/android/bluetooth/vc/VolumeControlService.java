@@ -819,7 +819,7 @@ public class VolumeControlService extends ConnectableProfile {
                         + (", mGroupVolumeCache: " + mGroupVolumeCache)
                         + (", mGroupMuteCache: " + mGroupMuteCache));
 
-        final var leAudio = getAdapterService().getLeAudioService();
+        final var leAudio = getAdapterService().getProfileManager().getLeAudio();
         if (leAudio.isPresent()) {
             int currentlyActiveGroupId = leAudio.get().getActiveGroupId();
             if (currentlyActiveGroupId == GROUP_ID_INVALID || groupId != currentlyActiveGroupId) {
@@ -884,7 +884,7 @@ public class VolumeControlService extends ConnectableProfile {
      */
     private void updateIgnoreSetVolumeFromAFFlag(boolean value) {
         boolean broadcastActive = false;
-        final var leAudio = getAdapterService().getLeAudioService();
+        final var leAudio = getAdapterService().getProfileManager().getLeAudio();
         if (leAudio.isPresent()) {
             broadcastActive = leAudio.get().isBroadcastActive();
         }

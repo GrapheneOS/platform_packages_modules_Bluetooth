@@ -21,10 +21,10 @@ import android.os.ParcelUuid
 import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.filters.MediumTest
 import com.android.bluetooth.btservice.AdapterService
+import com.android.bluetooth.mockProfiles
 import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
-import java.util.Optional
 import java.util.UUID
 import org.junit.Before
 import org.junit.Rule
@@ -32,11 +32,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mock
 import org.mockito.kotlin.any
-import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
-import org.mockito.kotlin.whenever
 
 /** Test cases for [ContentControlIdKeeper]. */
 @MediumTest
@@ -50,7 +48,7 @@ class ContentControlIdKeeperTest {
 
     @Before
     fun setUp() {
-        doReturn(Optional.of(leAudioService)).whenever(adapterService).leAudioService
+        adapterService.mockProfiles(leAudioService)
         ContentControlIdKeeper.initForTesting()
     }
 

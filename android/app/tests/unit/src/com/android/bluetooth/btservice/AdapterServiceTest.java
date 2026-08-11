@@ -137,7 +137,6 @@ import java.io.PrintWriter;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 /** Test cases for {@link AdapterService}. */
 @MediumTest
@@ -187,7 +186,6 @@ public class AdapterServiceTest {
     private MockAdapterService mAdapter;
 
     private static class MockAdapterService extends AdapterService {
-        private final LeAudioService mTestLeAudio;
         int mSetProfileServiceStateCounter = 0;
         int mSendUuidsInternalCounter = 0;
         final Map<BluetoothDevice, Integer> mConnectionStateOverlay = new HashMap<>();
@@ -205,8 +203,7 @@ public class AdapterServiceTest {
                 GattNativeInterface gattNativeInterface,
                 AdvertiseManagerNativeInterface advertiseManagerNativeInterface,
                 DistanceMeasurementNativeInterface distanceMeasurementNativeInterface,
-                SdpManagerNativeInterface sdpNativeInterface,
-                LeAudioService leAudio) {
+                SdpManagerNativeInterface sdpNativeInterface) {
             super(
                     looper,
                     ctx,
@@ -221,12 +218,6 @@ public class AdapterServiceTest {
                     advertiseManagerNativeInterface,
                     distanceMeasurementNativeInterface,
                     sdpNativeInterface);
-            mTestLeAudio = leAudio;
-        }
-
-        @Override
-        public Optional<LeAudioService> getLeAudioService() {
-            return Optional.ofNullable(mTestLeAudio);
         }
 
         @Override
@@ -295,8 +286,8 @@ public class AdapterServiceTest {
                         mGattNativeInterface,
                         mAdvertiseNativeInterface,
                         mDistanceNativeInterface,
-                        mSdpNativeInterface,
-                        mMockLeAudioService);
+                        mSdpNativeInterface);
+        mAdapter.getProfileManager().addStarted(BluetoothProfile.LE_AUDIO, mMockLeAudioService);
 
         mMockPackageManager = mock(PackageManager.class);
         try {

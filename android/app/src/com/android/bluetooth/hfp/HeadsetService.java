@@ -1227,7 +1227,8 @@ public class HeadsetService extends ConnectableProfile {
              */
             if (mSystemInterface.isInCall() || mSystemInterface.isRinging()) {
                 getAdapterService()
-                        .getLeAudioService()
+                        .getProfileManager()
+                        .getLeAudio()
                         .filter(leAudio -> !leAudio.getConnectedDevices().isEmpty())
                         .ifPresent(
                                 leAudio -> {
@@ -2250,7 +2251,7 @@ public class HeadsetService extends ConnectableProfile {
                 // Do it here because some controllers cannot handle SCO and CIS
                 // co-existence see {@link LeAudioService#setInactiveForHfpHandover}
 
-                final var leAudio = getAdapterService().getLeAudioService();
+                final var leAudio = getAdapterService().getProfileManager().getLeAudio();
                 boolean isLeAudioConnectedDeviceNotActive =
                         leAudio.isPresent()
                                 && !leAudio.get().getConnectedDevices().isEmpty()

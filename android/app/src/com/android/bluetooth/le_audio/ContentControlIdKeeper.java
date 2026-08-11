@@ -96,7 +96,8 @@ public class ContentControlIdKeeper {
             // Notify LeAudioService about new ccid
             final var ccidFinal = ccid;
             adapterService
-                    .getLeAudioService()
+                    .getProfileManager()
+                    .getLeAudio()
                     .ifPresent(
                             leAudio ->
                                     leAudio.setCcidInformation(userUuid, ccidFinal, contextType));
@@ -127,7 +128,8 @@ public class ContentControlIdKeeper {
             // Notify LeAudioService about new value
             final var uuidFinal = uuid;
             adapterService
-                    .getLeAudioService()
+                    .getProfileManager()
+                    .getLeAudio()
                     .ifPresent(leAudio -> leAudio.setCcidInformation(uuidFinal, value, 0));
 
             sAssignedCcidList.remove(value);

@@ -227,7 +227,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                         && (device == null
                                 || a2dp.get().getConnectionPolicy(device)
                                         == CONNECTION_POLICY_ALLOWED);
-        final var leAudio = mAdapterService.getLeAudioService();
+        final var leAudio = mAdapterService.getProfileManager().getLeAudio();
         boolean leAudioSupported =
                 leAudio.isPresent()
                         && (device == null
@@ -612,7 +612,8 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                 setA2dpActiveDevice(null, /* stopAudio= */ false);
                 setHfpActiveDevice(null);
                 mAdapterService
-                        .getLeAudioService()
+                        .getProfileManager()
+                        .getLeAudio()
                         .ifPresentOrElse(
                                 leAudio ->
                                         setLeAudioActiveDevice(
@@ -628,7 +629,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
         synchronized (mLock) {
             Log.i(TAG, "handleLeAudioConnected: " + device);
 
-            final var leAudio = mAdapterService.getLeAudioService();
+            final var leAudio = mAdapterService.getProfileManager().getLeAudio();
             if (leAudio.isEmpty() || device == null) {
                 Log.e(TAG, "Le Audio available: " + !leAudio.isEmpty());
                 return;
@@ -756,7 +757,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                     mPendingActiveDevice = null;
                 }
             }
-            final var leAudio = mAdapterService.getLeAudioService();
+            final var leAudio = mAdapterService.getProfileManager().getLeAudio();
             if (leAudio.isEmpty() || device == null) {
                 Log.e(TAG, "Le Audio available: " + !leAudio.isEmpty());
                 return;
@@ -1119,7 +1120,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
 
         String log = "setConnectionPoliciesForLeAudioGroup(" + device + ") ";
 
-        final var leAudio = mAdapterService.getLeAudioService();
+        final var leAudio = mAdapterService.getProfileManager().getLeAudio();
         if (leAudio.isEmpty()) {
             Log.d(TAG, log + "LeAudioService is null");
             return;
@@ -1256,7 +1257,8 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                             AudioDeviceInfo.TYPE_BLE_SPEAKER,
                             AudioDeviceInfo.TYPE_BLE_HEARING_AID -> {
                         mAdapterService
-                                .getLeAudioService()
+                                .getProfileManager()
+                                .getLeAudio()
                                 .ifPresent(
                                         s -> {
                                             if (s.handleAudioDeviceAdded(
@@ -1341,7 +1343,8 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                             AudioDeviceInfo.TYPE_BLE_SPEAKER,
                             AudioDeviceInfo.TYPE_BLE_HEARING_AID -> {
                         mAdapterService
-                                .getLeAudioService()
+                                .getProfileManager()
+                                .getLeAudio()
                                 .ifPresent(
                                         s ->
                                                 s.handleAudioDeviceRemoved(
@@ -1486,7 +1489,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                         + ")"
                         + (device == null ? " stopAudio=" + stopAudio : ""));
         synchronized (mLock) {
-            final var leAudio = mAdapterService.getLeAudioService();
+            final var leAudio = mAdapterService.getProfileManager().getLeAudio();
             if (leAudio.isEmpty()) {
                 Log.e(TAG, "setLeAudioActiveDevice: Le Audio service not available");
                 return false;
@@ -1523,7 +1526,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
             return false;
         }
 
-        final var leAudio = mAdapterService.getLeAudioService();
+        final var leAudio = mAdapterService.getProfileManager().getLeAudio();
         if (leAudio.isEmpty()) {
             Log.e(TAG, "LeAudioService not available");
             return false;
@@ -1560,7 +1563,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
         }
 
         List<BluetoothDevice> connectedHearingAidDevices = new ArrayList<>();
-        final var leAudio = mAdapterService.getLeAudioService();
+        final var leAudio = mAdapterService.getProfileManager().getLeAudio();
         if (!mHearingAidConnectedDevices.isEmpty()) {
             connectedHearingAidDevices.addAll(mHearingAidConnectedDevices);
         }
@@ -1848,7 +1851,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
      * @return {@code true} if is broadcasting audio, {@code false} otherwise
      */
     private boolean isBroadcastingAudio() {
-        final var leAudio = mAdapterService.getLeAudioService();
+        final var leAudio = mAdapterService.getProfileManager().getLeAudio();
         if (leAudio.isEmpty()) {
             Log.d(TAG, "isBroadcastingAudio: false - there is no LeAudioService");
             return false;

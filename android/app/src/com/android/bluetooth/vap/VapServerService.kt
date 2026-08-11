@@ -220,7 +220,7 @@ constructor(
             return true
         }
 
-        val leAudioService = adapterService.getLeAudioService().orElse(null)
+        val leAudioService = adapterService.profileManager.leAudio
         if (leAudioService == null) {
             Log.e(TAG, "LeAudioService is not available, cannot process VA request for $device")
             return true

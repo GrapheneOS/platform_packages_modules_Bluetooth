@@ -89,7 +89,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 
 /** Test cases for {@link ActiveDeviceManager}. */
 @MediumTest
@@ -255,10 +254,14 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
         doReturn(true).when(mAdapterService).isAvailable();
 
         mockGetSystemService(mAdapterService, AudioManager.class, mAudioManager);
-        mockProfiles(mAdapterService, mA2dpService, mHeadsetService, mHearingAidService);
+        mockProfiles(
+                mAdapterService,
+                mA2dpService,
+                mHeadsetService,
+                mHearingAidService,
+                mLeAudioService);
         doReturn(mEmptyDevices).when(mHearingAidService).getActiveDevices();
         doReturn(mEmptyDevices).when(mLeAudioService).getActiveDevices();
-        doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
         doReturn(true)
                 .when(mAdapterService)
                 .isProfileSupported(mLeHearingAidDevice, BluetoothProfile.HAP_CLIENT);

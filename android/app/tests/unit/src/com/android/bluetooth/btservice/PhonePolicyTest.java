@@ -82,7 +82,6 @@ import org.mockito.Mock;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 /** Test cases for {@link PhonePolicy}. */
@@ -138,9 +137,9 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
                 mHapClientService,
                 mHeadsetService,
                 mHearingAidService,
+                mLeAudioService,
                 mMcpClientService,
                 mSapService);
-        doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
 
         // Most common default
         doReturn(CONNECTION_POLICY_UNKNOWN).when(mHeadsetService).getConnectionPolicy(any());

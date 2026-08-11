@@ -461,8 +461,7 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
                         mAdapterService, mStorage, mScanController, mLooper.getLooper());
         mBassClientService.setAvailable(true);
 
-        doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
-        mockProfiles(mAdapterService, mCsipService, mMcpService);
+        mockProfiles(mAdapterService, mCsipService, mLeAudioService, mMcpService);
 
         mBassScanCallbackCaptor = ArgumentCaptor.forClass(IScannerCallback.class);
         doAnswer(invocation -> null)
@@ -9895,7 +9894,6 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
     public void testLocalNotifySourceAdded_clearsPendingNfcDevices() {
         // Preparation: A connected device and a mock LeAudioService.
         prepareConnectedDeviceGroup();
-        doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
         doReturn(new ArrayList<>()).when(mLeAudioService).getConnectedDevices();
         doReturn(mBroadcastMetadata1).when(mLeAudioService).getBroadcastMetadata(TEST_BROADCAST_ID);
         doReturn(true).when(mLeAudioService).isPlaying(TEST_BROADCAST_ID);

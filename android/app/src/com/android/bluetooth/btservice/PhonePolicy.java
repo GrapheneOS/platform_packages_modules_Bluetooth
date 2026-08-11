@@ -259,7 +259,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         final var headset = mAdapterService.getProfileManager().getHeadset();
         final var hearingAid = mAdapterService.getProfileManager().getHearingAid();
         final var hidHost = mAdapterService.getProfileManager().getHidHost();
-        final var leAudio = mAdapterService.getLeAudioService();
+        final var leAudio = mAdapterService.getProfileManager().getLeAudio();
         final var pan = mAdapterService.getProfileManager().getPan();
         final var volumeControl = mAdapterService.getProfileManager().getVolumeControl();
         final var mcpClient = mAdapterService.getProfileManager().getMcpClient();
@@ -520,7 +520,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
     void handleConnectionPolicyAfterCsipConnect(BluetoothDevice device) {
         String log = "handleConnectionPolicyAfterCsipConnect(" + device + "): ";
 
-        final var leAudio = mAdapterService.getLeAudioService();
+        final var leAudio = mAdapterService.getProfileManager().getLeAudio();
         if (leAudio.isEmpty()
                 || (leAudio.get().getConnectionPolicy(device) == CONNECTION_POLICY_ALLOWED)
                 || !mAdapterService.isProfileSupported(device, BluetoothProfile.LE_AUDIO)) {
@@ -693,7 +693,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         if (profile == BluetoothProfile.LE_AUDIO) {
             final var a2dp = mAdapterService.getProfileManager().getA2dp();
             final var headset = mAdapterService.getProfileManager().getHeadset();
-            final var leAudio = mAdapterService.getLeAudioService();
+            final var leAudio = mAdapterService.getProfileManager().getLeAudio();
             final var hearingAid = mAdapterService.getProfileManager().getHearingAid();
 
             if (leAudio.isEmpty()) {
@@ -729,7 +729,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         boolean allProfilesEmpty = true;
         final var a2dp = mAdapterService.getProfileManager().getA2dp();
         final var headset = mAdapterService.getProfileManager().getHeadset();
-        final var leAudio = mAdapterService.getLeAudioService();
+        final var leAudio = mAdapterService.getProfileManager().getLeAudio();
         final var pan = mAdapterService.getProfileManager().getPan();
         final var csipSetCoordinator = mAdapterService.getProfileManager().getCsipSetCoordinator();
 
@@ -905,7 +905,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
 
     private void autoConnectLeAudio(BluetoothDevice device) {
         String log = "autoConnectLeAudio(" + device + "): ";
-        final var leAudio = mAdapterService.getLeAudioService();
+        final var leAudio = mAdapterService.getProfileManager().getLeAudio();
         if (leAudio.isEmpty()) {
             Log.w(TAG, log + "Failed to connect, LE_AUDIO service is null");
             return;
@@ -985,7 +985,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         final var hapClient = mAdapterService.getProfileManager().getHapClient();
         final var headset = mAdapterService.getProfileManager().getHeadset();
         final var hidHost = mAdapterService.getProfileManager().getHidHost();
-        final var leAudio = mAdapterService.getLeAudioService();
+        final var leAudio = mAdapterService.getProfileManager().getLeAudio();
         final var pan = mAdapterService.getProfileManager().getPan();
         final var volumeControl = mAdapterService.getProfileManager().getVolumeControl();
 

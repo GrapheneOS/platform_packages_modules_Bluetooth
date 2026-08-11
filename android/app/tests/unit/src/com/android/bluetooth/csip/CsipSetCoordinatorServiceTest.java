@@ -35,6 +35,7 @@ import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
 
 import static com.android.bluetooth.TestUtils.getTestDevice;
 import static com.android.bluetooth.TestUtils.mockGetRemoteDevice;
+import static com.android.bluetooth.TestUtils.mockProfiles;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -80,7 +81,6 @@ import org.mockito.Mock;
 import org.mockito.hamcrest.MockitoHamcrest;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 /** Test cases for {@link CsipSetCoordinatorService}. */
@@ -119,8 +119,7 @@ public class CsipSetCoordinatorServiceTest {
         doReturn(new ParcelUuid[] {BluetoothUuid.COORDINATED_SET})
                 .when(mAdapterService)
                 .getRemoteUuids(any());
-
-        doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
+        mockProfiles(mAdapterService, mLeAudioService);
 
         mInOrder = inOrder(mAdapterService);
         mLooper = new TestLooper();

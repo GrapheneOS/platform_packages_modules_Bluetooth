@@ -747,7 +747,7 @@ public class TbsGeneric {
 
                 @Override
                 public boolean isInbandRingtoneEnabled(BluetoothDevice device) {
-                    final var leAudio = mAdapterService.getLeAudioService();
+                    final var leAudio = mAdapterService.getProfileManager().getLeAudio();
                     if (leAudio.isEmpty()) {
                         Log.i(TAG, "LeAudio service not available");
                         return false;
@@ -1068,7 +1068,8 @@ public class TbsGeneric {
         Log.v(TAG, "notifyCclc");
 
         mAdapterService
-                .getLeAudioService()
+                .getProfileManager()
+                .getLeAudio()
                 .ifPresent(
                         leAudio -> {
                             if (mCurrentCallsList.size() > 0) {
@@ -1136,7 +1137,7 @@ public class TbsGeneric {
             return false;
         }
 
-        final var leAudio = mAdapterService.getLeAudioService();
+        final var leAudio = mAdapterService.getProfileManager().getLeAudio();
         if (leAudio.isEmpty()) {
             Log.w(TAG, "shouldBlockTbsForBroadcastReceiver: LeAudioService is not available");
             return false;

@@ -278,7 +278,8 @@ public class AdapterSuspend {
 
         if (mDisconnectAclOnSuspend) {
             mAdapterService
-                    .getLeAudioService()
+                    .getProfileManager()
+                    .getLeAudio()
                     .ifPresent(leAudio -> leAudio.setSystemSuspended(true));
             mAdapterNativeInterface.setSuspendState(true);
             mAdapterNativeInterface.clearEventFilter();
@@ -320,7 +321,8 @@ public class AdapterSuspend {
             mAdapterNativeInterface.setSuspendState(false);
             manageHidHostConnection(false);
             mAdapterService
-                    .getLeAudioService()
+                    .getProfileManager()
+                    .getLeAudio()
                     .ifPresent(leAudio -> leAudio.setSystemSuspended(false));
             for (BluetoothDevice device : mLastActiveAudioDevices) {
                 Log.i(TAG, "Reconnect to=" + device);
