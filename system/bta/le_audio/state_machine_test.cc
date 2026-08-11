@@ -87,7 +87,6 @@ static bool get_pts_force_eatt_for_notifications(void) { return false; }
 static bool get_pts_connect_eatt_unconditionally(void) { return false; }
 static bool get_pts_connect_eatt_before_encryption(void) { return false; }
 static bool get_pts_unencrypt_broadcast(void) { return false; }
-static bool get_pts_eatt_peripheral_collision_support(void) { return false; }
 static bool get_pts_force_le_audio_multiple_contexts_metadata(void) { return false; }
 static bool get_pts_le_audio_disable_ases_before_stopping(void) { return false; }
 
@@ -102,7 +101,6 @@ stack_config_t mock_stack_config{
         .get_pts_connect_eatt_unconditionally = get_pts_connect_eatt_unconditionally,
         .get_pts_connect_eatt_before_encryption = get_pts_connect_eatt_before_encryption,
         .get_pts_unencrypt_broadcast = get_pts_unencrypt_broadcast,
-        .get_pts_eatt_peripheral_collision_support = get_pts_eatt_peripheral_collision_support,
         .get_pts_force_le_audio_multiple_contexts_metadata =
                 get_pts_force_le_audio_multiple_contexts_metadata,
         .get_pts_le_audio_disable_ases_before_stopping =

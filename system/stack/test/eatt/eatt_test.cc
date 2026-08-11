@@ -21,19 +21,26 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <chrono>
+#include <thread>
 #include <vector>
 
 #include "hci/controller_mock.h"
+#include "internal_include/stack_config.h"
 #include "osi/stub/stub_osi.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_psm_types.h"
 #include "stack/include/l2cdefs.h"
+#include "stack/include/main_thread.h"
 #include "stack/mock/mock_stack_btm_interface.h"
 #include "stack/mock/mock_stack_l2cap_interface.h"
 #include "stack/mock/mock_stack_security_client_interface.h"
 #include "stack/test/common/mock_eatt.h"
 #include "stack/test/common/mock_gatt_layer.h"
+#include "test/common/sync_main_handler.h"
 #include "test/mock/mock_main_shim_entry.h"
+
+extern stack_config_t mock_stack_config;
 
 using testing::_;
 using testing::DoAll;
@@ -210,6 +217,7 @@ protected:
   }
 
   void SetUp() override {
+    main_thread_start_up();
     bluetooth::testing::stack::l2cap::set_interface(&mock_stack_l2cap_interface_);
 
     le_buffer_size_.le_data_packet_length_ = 128;
@@ -230,7 +238,8 @@ protected:
     hci_role_ = HCI_ROLE_CENTRAL;
 
     EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_GetBleConnRole(_))
-            .WillRepeatedly(DoAll(Return(hci_role_)));
+            .WillRepeatedly(
+                    ::testing::Invoke([this](const RawAddress& /*bda*/) { return hci_role_; }));
 
     eatt_instance_ = EattExtension::GetInstance();
     eatt_instance_->Start();
@@ -240,6 +249,9 @@ protected:
 
   void TearDown() override {
     com_android_bluetooth_flags_reset_flags();
+
+    mock_stack_config.get_pts_l2cap_ecoc_upper_tester = [](void) { return false; };
+    mock_stack_config.get_pts_l2cap_ecoc_connect_remaining = [](void) { return false; };
 
     EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_DeregisterLECoc(BT_PSM_EATT)).Times(1);
 
@@ -254,6 +266,7 @@ protected:
     reset_mock_btm_client_interface();
 
     Test::TearDown();
+    main_thread_shut_down();
   }
 
   tL2CAP_APPL_INFO reg_info_;
@@ -638,6 +651,304 @@ TEST_F(EattTest, DisconnectChannelOnIndicationConfirmationTimeout) {
 
   EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_DisconnectReq(test_local_cids[0])).Times(1);
   fake_osi_alarm_expired(fake_osi_alarm_set_on_mloop_);
+}
+
+TEST_F(EattTest, ConnectSucceedPeripheralWhenFlagEnabled) {
+  set_com_android_bluetooth_flags_eatt_peripheral_initiate_connection(true);
+
+  hci_role_ = HCI_ROLE_PERIPHERAL;
+  ConnectDeviceEattSupported(1);
+  DisconnectEattDevice(connected_cids_);
+
+  /* Back to default */
+  hci_role_ = HCI_ROLE_CENTRAL;
+}
+
+TEST_F(EattTest, ConnectKnownDevicePeripheralFlagDisabledAndEnabled) {
+  ConnectDeviceEattSupported(1);
+
+  hci_role_ = HCI_ROLE_PERIPHERAL;
+
+  // When flag is disabled (default): known device connect in peripheral mode returns early
+  EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_ConnectCreditBasedReq(BT_PSM_EATT, test_address, _))
+          .Times(0);
+  eatt_instance_->Connect(test_address);
+
+  // When flag is enabled: known device connect in peripheral mode connects remaining channels
+  set_com_android_bluetooth_flags_eatt_peripheral_initiate_connection(true);
+  std::vector<uint16_t> remaining_cids{62, 63, 64, 65};
+  EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_ConnectCreditBasedReq(BT_PSM_EATT, test_address, _))
+          .WillOnce(Return(remaining_cids));
+  eatt_instance_->Connect(test_address);
+
+  for (uint16_t cid : remaining_cids) {
+    l2cap_app_info_.pL2CA_CreditBasedConnectCfm_Cb(test_address, cid, EATT_MIN_MTU_MPS,
+                                                   tL2CAP_LE_RESULT_CODE::CONN_OK);
+    connected_cids_.push_back(cid);
+  }
+
+  DisconnectEattDevice(connected_cids_);
+  hci_role_ = HCI_ROLE_CENTRAL;
+}
+
+TEST_F(EattTest, IncomingEattConnectionPeripheralWhenFlagEnabled) {
+  set_com_android_bluetooth_flags_eatt_peripheral_initiate_connection(true);
+  hci_role_ = HCI_ROLE_PERIPHERAL;
+
+  std::vector<uint16_t> incoming_cids{71, 72, 73, 74, 75};
+
+  ON_CALL(mock_btm_security_, BTM_IsEncrypted(_, _)).WillByDefault(Return(true));
+  EXPECT_CALL(mock_stack_l2cap_interface_,
+              L2CA_ConnectCreditBasedRsp(test_address, 1, incoming_cids,
+                                         tL2CAP_LE_RESULT_CODE::CONN_OK, _))
+          .WillOnce(Return(true));
+
+  l2cap_app_info_.pL2CA_CreditBasedConnectInd_Cb(test_address, incoming_cids, BT_PSM_EATT,
+                                                 EATT_MIN_MTU_MPS, 1);
+
+  // With flag enabled, delay_connect(bda, 500) was scheduled; execute delayed callback
+  std::this_thread::sleep_for(std::chrono::milliseconds(550));
+  sync_main_handler();
+
+  DisconnectEattDevice(incoming_cids);
+  hci_role_ = HCI_ROLE_CENTRAL;
+}
+
+TEST_F(EattTest, IncomingEattConnectionRejected) {
+  std::vector<uint16_t> incoming_cids{71, 72, 73, 74, 75};
+
+  ON_CALL(mock_btm_security_, BTM_IsEncrypted(_, _)).WillByDefault(Return(true));
+  EXPECT_CALL(mock_stack_l2cap_interface_,
+              L2CA_ConnectCreditBasedRsp(test_address, 1, incoming_cids,
+                                         tL2CAP_LE_RESULT_CODE::CONN_OK, _))
+          .WillOnce(Return(false));
+
+  l2cap_app_info_.pL2CA_CreditBasedConnectInd_Cb(test_address, incoming_cids, BT_PSM_EATT,
+                                                 EATT_MIN_MTU_MPS, 1);
+}
+
+TEST_F(EattTest, PeripheralCollisionHandlingWhenFlagEnabled) {
+  set_com_android_bluetooth_flags_eatt_peripheral_initiate_connection(true);
+  hci_role_ = HCI_ROLE_PERIPHERAL;
+
+  ON_CALL(gatt_interface_, ClientReadSupportedFeatures)
+          .WillByDefault([](const RawAddress& addr,
+                            base::OnceCallback<void(const RawAddress&, uint8_t)> cb) {
+            std::move(cb).Run(addr, BLE_GATT_SVR_SUP_FEAT_EATT_BITMASK);
+            return true;
+          });
+  EXPECT_CALL(gatt_interface_, GetEattSupport).WillRepeatedly([](const RawAddress& /*addr*/) {
+    return true;
+  });
+
+  EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_ConnectCreditBasedReq(BT_PSM_EATT, test_address, _))
+          .WillOnce(Return(test_local_cids));
+  ON_CALL(mock_stack_l2cap_interface_, L2CA_DisconnectReq(test_local_cids[0]))
+          .WillByDefault(Return(true));
+
+  eatt_instance_->Connect(test_address);
+
+  l2cap_app_info_.pL2CA_CreditBasedCollisionInd_Cb(test_address);
+
+  // Error callbacks trigger collision retry check
+  for (uint16_t cid : test_local_cids) {
+    l2cap_app_info_.pL2CA_Error_Cb(cid, tL2CAP_CONN::NO_RESOURCES);
+  }
+
+  // Under flag protection, peripheral retry connects via delay_connect(500ms)
+  EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_ConnectCreditBasedReq(BT_PSM_EATT, test_address, _))
+          .WillOnce(Return(test_local_cids));
+
+  std::this_thread::sleep_for(std::chrono::milliseconds(550));
+  sync_main_handler();
+
+  for (uint16_t cid : test_local_cids) {
+    l2cap_app_info_.pL2CA_CreditBasedConnectCfm_Cb(test_address, cid, EATT_MIN_MTU_MPS,
+                                                   tL2CAP_LE_RESULT_CODE::CONN_OK);
+    connected_cids_.push_back(cid);
+  }
+
+  DisconnectEattDevice(connected_cids_);
+  hci_role_ = HCI_ROLE_CENTRAL;
+}
+
+TEST_F(EattTest, UpperTesterDelayConnectWhenFlagEnabled) {
+  set_com_android_bluetooth_flags_eatt_peripheral_initiate_connection(true);
+  mock_stack_config.get_pts_l2cap_ecoc_upper_tester = [](void) { return true; };
+  mock_stack_config.get_pts_l2cap_ecoc_connect_remaining = [](void) { return true; };
+
+  std::vector<uint16_t> incoming_cids{71};
+
+  ON_CALL(mock_btm_security_, BTM_IsEncrypted(_, _)).WillByDefault(Return(true));
+  EXPECT_CALL(mock_stack_l2cap_interface_,
+              L2CA_ConnectCreditBasedRsp(test_address, 1, incoming_cids,
+                                         tL2CAP_LE_RESULT_CODE::CONN_OK, _))
+          .WillOnce(Return(true));
+
+  l2cap_app_info_.pL2CA_CreditBasedConnectInd_Cb(test_address, incoming_cids, BT_PSM_EATT,
+                                                 EATT_MIN_MTU_MPS, 1);
+
+  // When delay_connect_cb runs, connect_eatt_wrap connects remaining channels
+  std::vector<uint16_t> remaining_cids{61, 62, 63, 64};
+  EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_ConnectCreditBasedReq(BT_PSM_EATT, test_address, _))
+          .WillOnce(Return(remaining_cids));
+
+  std::this_thread::sleep_for(std::chrono::milliseconds(550));
+  sync_main_handler();
+
+  for (uint16_t cid : remaining_cids) {
+    l2cap_app_info_.pL2CA_CreditBasedConnectCfm_Cb(test_address, cid, EATT_MIN_MTU_MPS,
+                                                   tL2CAP_LE_RESULT_CODE::CONN_OK);
+    incoming_cids.push_back(cid);
+  }
+
+  l2cap_app_info_.pL2CA_CreditBasedConnectCfm_Cb(test_address, 71, EATT_MIN_MTU_MPS,
+                                                 tL2CAP_LE_RESULT_CODE::CONN_OK);
+
+  DisconnectEattDevice(incoming_cids);
+}
+
+TEST_F(EattTest, ConnectKnownDeviceAllChannelsAlreadyConnectedWhenFlagEnabled) {
+  set_com_android_bluetooth_flags_eatt_peripheral_initiate_connection(true);
+  ConnectDeviceEattSupported(5);
+
+  hci_role_ = HCI_ROLE_PERIPHERAL;
+
+  // When all 5 channels already exist, connect_eatt_wrap calculates channels_to_connect = 0 and
+  // does not request more
+  EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_ConnectCreditBasedReq(BT_PSM_EATT, test_address, _))
+          .Times(0);
+  eatt_instance_->Connect(test_address);
+
+  DisconnectEattDevice(connected_cids_);
+  hci_role_ = HCI_ROLE_CENTRAL;
+}
+
+TEST_F(EattTest, ConnectUnknownDevicePeripheralFlagDisabled) {
+  hci_role_ = HCI_ROLE_PERIPHERAL;
+
+  EXPECT_CALL(gatt_interface_, GetEattSupport).Times(0);
+  EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_ConnectCreditBasedReq(BT_PSM_EATT, test_address, _))
+          .Times(0);
+  eatt_instance_->Connect(test_address);
+
+  hci_role_ = HCI_ROLE_CENTRAL;
+}
+
+TEST_F(EattTest, IncomingEattConnectionPeripheralWhenFlagDisabled) {
+  hci_role_ = HCI_ROLE_PERIPHERAL;
+
+  std::vector<uint16_t> incoming_cids{71, 72, 73, 74, 75};
+
+  ON_CALL(mock_btm_security_, BTM_IsEncrypted(_, _)).WillByDefault(Return(true));
+  EXPECT_CALL(mock_stack_l2cap_interface_,
+              L2CA_ConnectCreditBasedRsp(test_address, 1, incoming_cids,
+                                         tL2CAP_LE_RESULT_CODE::CONN_OK, _))
+          .WillOnce(Return(true));
+
+  l2cap_app_info_.pL2CA_CreditBasedConnectInd_Cb(test_address, incoming_cids, BT_PSM_EATT,
+                                                 EATT_MIN_MTU_MPS, 1);
+
+  DisconnectEattDevice(incoming_cids);
+  hci_role_ = HCI_ROLE_CENTRAL;
+}
+
+TEST_F(EattTest, PeripheralCollisionHandlingWhenFlagDisabled) {
+  hci_role_ = HCI_ROLE_PERIPHERAL;
+
+  set_com_android_bluetooth_flags_eatt_peripheral_initiate_connection(true);
+  ON_CALL(gatt_interface_, ClientReadSupportedFeatures)
+          .WillByDefault([](const RawAddress& addr,
+                            base::OnceCallback<void(const RawAddress&, uint8_t)> cb) {
+            std::move(cb).Run(addr, BLE_GATT_SVR_SUP_FEAT_EATT_BITMASK);
+            return true;
+          });
+  EXPECT_CALL(gatt_interface_, GetEattSupport).WillRepeatedly([](const RawAddress& /*addr*/) {
+    return true;
+  });
+
+  EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_ConnectCreditBasedReq(BT_PSM_EATT, test_address, _))
+          .WillOnce(Return(test_local_cids));
+  ON_CALL(mock_stack_l2cap_interface_, L2CA_DisconnectReq(test_local_cids[0]))
+          .WillByDefault(Return(true));
+
+  eatt_instance_->Connect(test_address);
+
+  l2cap_app_info_.pL2CA_CreditBasedCollisionInd_Cb(test_address);
+
+  set_com_android_bluetooth_flags_eatt_peripheral_initiate_connection(false);
+
+  // When flag is disabled, peripheral does not retry connection on error
+  EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_ConnectCreditBasedReq(BT_PSM_EATT, test_address, _))
+          .Times(0);
+  for (uint16_t cid : test_local_cids) {
+    l2cap_app_info_.pL2CA_Error_Cb(cid, tL2CAP_CONN::NO_RESOURCES);
+  }
+
+  std::this_thread::sleep_for(std::chrono::milliseconds(550));
+  sync_main_handler();
+
+  hci_role_ = HCI_ROLE_CENTRAL;
+}
+
+TEST_F(EattTest, UpperTesterL2CapConnectIndRejected) {
+  mock_stack_config.get_pts_l2cap_ecoc_upper_tester = [](void) { return true; };
+
+  std::vector<uint16_t> incoming_cids{71};
+
+  ON_CALL(mock_btm_security_, BTM_IsEncrypted(_, _)).WillByDefault(Return(true));
+  EXPECT_CALL(mock_stack_l2cap_interface_,
+              L2CA_ConnectCreditBasedRsp(test_address, 1, incoming_cids,
+                                         tL2CAP_LE_RESULT_CODE::CONN_OK, _))
+          .WillOnce(Return(false));
+
+  l2cap_app_info_.pL2CA_CreditBasedConnectInd_Cb(test_address, incoming_cids, BT_PSM_EATT,
+                                                 EATT_MIN_MTU_MPS, 1);
+}
+
+TEST_F(EattTest, UpperTesterL2CapConnectIndWhenFlagDisabled) {
+  mock_stack_config.get_pts_l2cap_ecoc_upper_tester = [](void) { return true; };
+
+  std::vector<uint16_t> incoming_cids{71};
+
+  ON_CALL(mock_btm_security_, BTM_IsEncrypted(_, _)).WillByDefault(Return(true));
+  EXPECT_CALL(mock_stack_l2cap_interface_,
+              L2CA_ConnectCreditBasedRsp(test_address, 1, incoming_cids,
+                                         tL2CAP_LE_RESULT_CODE::CONN_OK, _))
+          .WillOnce(Return(true));
+
+  l2cap_app_info_.pL2CA_CreditBasedConnectInd_Cb(test_address, incoming_cids, BT_PSM_EATT,
+                                                 EATT_MIN_MTU_MPS, 1);
+
+  DisconnectEattDevice(incoming_cids);
+}
+
+TEST_F(EattTest, SupportedFeaturesCbPeripheralWhenFlagDisabled) {
+  hci_role_ = HCI_ROLE_PERIPHERAL;
+
+  base::OnceCallback<void(const RawAddress&, uint8_t)> feat_cb;
+  ON_CALL(gatt_interface_, ClientReadSupportedFeatures)
+          .WillByDefault([&feat_cb](const RawAddress& /*addr*/,
+                                    base::OnceCallback<void(const RawAddress&, uint8_t)> cb) {
+            feat_cb = std::move(cb);
+            return true;
+          });
+  EXPECT_CALL(gatt_interface_, GetEattSupport).WillRepeatedly([](const RawAddress& /*addr*/) {
+    return false;
+  });
+
+  set_com_android_bluetooth_flags_eatt_peripheral_initiate_connection(true);
+  eatt_instance_->Connect(test_address);
+
+  set_com_android_bluetooth_flags_eatt_peripheral_initiate_connection(false);
+
+  // When callback runs with flag disabled in peripheral mode, it should not connect EATT
+  EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_ConnectCreditBasedReq(BT_PSM_EATT, test_address, _))
+          .Times(0);
+  ASSERT_TRUE(feat_cb);
+  std::move(feat_cb).Run(test_address, BLE_GATT_SVR_SUP_FEAT_EATT_BITMASK);
+
+  hci_role_ = HCI_ROLE_CENTRAL;
 }
 
 }  // namespace

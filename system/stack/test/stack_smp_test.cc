@@ -57,7 +57,6 @@ static bool get_pts_force_eatt_for_notifications(void) { return false; }
 static bool get_pts_connect_eatt_unconditionally(void) { return false; }
 static bool get_pts_connect_eatt_before_encryption(void) { return false; }
 static bool get_pts_unencrypt_broadcast(void) { return false; }
-static bool get_pts_eatt_peripheral_collision_support(void) { return false; }
 static bool get_pts_use_eatt_for_all_services(void) { return false; }
 static bool get_pts_force_le_audio_multiple_contexts_metadata(void) { return false; }
 static bool get_pts_l2cap_ecoc_upper_tester(void) { return false; }
@@ -83,7 +82,6 @@ stack_config_t mock_stack_config{
         .get_pts_connect_eatt_unconditionally = get_pts_connect_eatt_unconditionally,
         .get_pts_connect_eatt_before_encryption = get_pts_connect_eatt_before_encryption,
         .get_pts_unencrypt_broadcast = get_pts_unencrypt_broadcast,
-        .get_pts_eatt_peripheral_collision_support = get_pts_eatt_peripheral_collision_support,
         .get_pts_use_eatt_for_all_services = get_pts_use_eatt_for_all_services,
         .get_pts_force_le_audio_multiple_contexts_metadata =
                 get_pts_force_le_audio_multiple_contexts_metadata,
@@ -130,7 +128,7 @@ const stack_config_t* stack_config_get_interface(void) { return &mock_stack_conf
 
 static void dump_uint128_reverse(const Octet16& a, char* buffer) {
   for (int i = (int)(kOctet16Length - 1); i >= 0; --i) {
-    snprintf(buffer, 3, "%02x", a[i]);
+    snprintf(buffer, 3, "%02x", a[i]);  // NOLINT(runtime/printf)
     buffer += 2;
   }
   *buffer = '\0';

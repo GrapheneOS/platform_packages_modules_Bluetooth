@@ -237,8 +237,7 @@ struct eatt_impl {
     }
   }
 
-  /* This is for the L2CAP ECoC Testing. */
-  void upper_tester_delay_connect_cb(const RawAddress& bda) {
+  void delay_connect_cb(const RawAddress& bda) {
     log::info("device {}", bda);
     eatt_device* eatt_dev = find_device_by_address(bda);
     if (eatt_dev == nullptr) {
@@ -249,11 +248,10 @@ struct eatt_impl {
     connect_eatt_wrap(eatt_dev);
   }
 
-  void upper_tester_delay_connect(const RawAddress& bda, int timeout_ms) {
-    BtStatus status =
-            do_in_main_thread_delayed(base::BindOnce(&eatt_impl::upper_tester_delay_connect_cb,
-                                                     weak_factory_.GetWeakPtr(), bda),
-                                      std::chrono::milliseconds(timeout_ms));
+  void delay_connect(const RawAddress& bda, int timeout_ms) {
+    BtStatus status = do_in_main_thread_delayed(
+            base::BindOnce(&eatt_impl::delay_connect_cb, weak_factory_.GetWeakPtr(), bda),
+            std::chrono::milliseconds(timeout_ms));
 
     log::info("Scheduled peripheral connect eatt for device with status: {}", (int)status);
   }
@@ -281,11 +279,11 @@ struct eatt_impl {
       return;
     }
 
-    /* Android let Central to create EATT (PTS initiates EATT). Some PTS test
-     * cases wants Android to do it anyway (Android initiates EATT).
+    /* Android lets Central create EATT. If eatt_peripheral_initiate_connection is enabled,
+     * allow initiating EATT setup after delay.
      */
-    if (stack_config_get_interface()->get_pts_eatt_peripheral_collision_support()) {
-      upper_tester_delay_connect(bda, 500);
+    if (com_android_bluetooth_flags_eatt_peripheral_initiate_connection()) {
+      delay_connect(bda, 500);
       return;
     }
 
@@ -325,7 +323,18 @@ struct eatt_impl {
       return upper_tester_l2cap_connect_ind(bda, lcids, psm, peer_mtu, identifier);
     }
 
-    eatt_l2cap_connect_ind_common(bda, lcids, psm, peer_mtu, identifier);
+    if (!eatt_l2cap_connect_ind_common(bda, lcids, psm, peer_mtu, identifier)) {
+      log::debug("Reject L2CAP Connection request.");
+      return;
+    }
+
+    /* Android lets Central create EATT. If eatt_peripheral_initiate_connection is enabled,
+     * allow initiating EATT setup after delay.
+     */
+    if (com_android_bluetooth_flags_eatt_peripheral_initiate_connection()) {
+      delay_connect(bda, 500);
+      return;
+    }
   }
 
   void eatt_retry_after_collision_if_needed(eatt_device* eatt_dev) {
@@ -344,11 +353,9 @@ struct eatt_impl {
     if (role == HCI_ROLE_CENTRAL) {
       log::info("Retrying EATT setup due to previous collision for device {}", eatt_dev->bda_);
       connect_eatt_wrap(eatt_dev);
-    } else if (stack_config_get_interface()->get_pts_eatt_peripheral_collision_support()) {
-      /* This is only for the PTS. Android does not setup EATT when is a
-       * peripheral.
-       */
-      upper_tester_delay_connect(eatt_dev->bda_, 500);
+    } else if (com_android_bluetooth_flags_eatt_peripheral_initiate_connection()) {
+      /* Android is peripheral: wait 500ms before retrying to follow GATT Section 5.4 backoff */
+      delay_connect(eatt_dev->bda_, 500);
     }
   }
 
@@ -364,7 +371,7 @@ struct eatt_impl {
         (static_cast<int>(eatt_dev->eatt_channels.size()) < L2CAP_CREDIT_BASED_MAX_CIDS)) {
       log::info("Connecting remaining channels {}",
                 L2CAP_CREDIT_BASED_MAX_CIDS - static_cast<int>(eatt_dev->eatt_channels.size()));
-      upper_tester_delay_connect(eatt_dev->bda_, 1000);
+      delay_connect(eatt_dev->bda_, 1000);
       return;
     }
     upper_tester_send_data_if_needed(eatt_dev->bda_);
@@ -535,10 +542,13 @@ struct eatt_impl {
   }
 
   void connect_eatt_wrap(eatt_device* eatt_dev) {
-    if (stack_config_get_interface()->get_pts_eatt_peripheral_collision_support()) {
-      /* For PTS case, lets assume we support only 5 channels */
+    if (com_android_bluetooth_flags_eatt_peripheral_initiate_connection()) {
       log::info("Number of existing channels {}", (int)eatt_dev->eatt_channels.size());
-      connect_eatt(eatt_dev, L2CAP_CREDIT_BASED_MAX_CIDS - (int)eatt_dev->eatt_channels.size());
+      int channels_to_connect =
+              L2CAP_CREDIT_BASED_MAX_CIDS - static_cast<int>(eatt_dev->eatt_channels.size());
+      if (channels_to_connect > 0) {
+        connect_eatt(eatt_dev, channels_to_connect);
+      }
       return;
     }
 
@@ -859,7 +869,8 @@ struct eatt_impl {
       eatt_dev = add_eatt_device(bd_addr);
     }
 
-    if (role != HCI_ROLE_CENTRAL) {
+    if (role != HCI_ROLE_CENTRAL &&
+        !com_android_bluetooth_flags_eatt_peripheral_initiate_connection()) {
       /* TODO For now do nothing, we could run a timer here and start EATT if
        * not started by central */
       log::info("EATT Should be connected by the central. Let's wait for it.");
@@ -974,7 +985,8 @@ struct eatt_impl {
        */
       log::info("Known device, connect eCoC");
 
-      if (role != HCI_ROLE_CENTRAL) {
+      if (role != HCI_ROLE_CENTRAL &&
+          !com_android_bluetooth_flags_eatt_peripheral_initiate_connection()) {
         log::info("EATT Should be connected by the central. Let's wait for it.");
         return;
       }
@@ -983,7 +995,8 @@ struct eatt_impl {
       return;
     }
 
-    if (role != HCI_ROLE_CENTRAL) {
+    if (role != HCI_ROLE_CENTRAL &&
+        !com_android_bluetooth_flags_eatt_peripheral_initiate_connection()) {
       return;
     }
 
