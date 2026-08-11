@@ -503,7 +503,7 @@ public class RemoteDevicesTest {
         mRemoteDevices.resetBatteryLevel(mDevice, /* fromBas= */ false);
         verifyBatteryLevelUpdate(BATTERY_LEVEL_UNKNOWN);
 
-        doReturn(Optional.empty()).when(mAdapterService).getBatteryService();
+        doReturn(Optional.empty()).when(mProfileManager).getBattery();
         verifyNoMoreInteractions(mAdapterService);
     }
 
@@ -534,7 +534,7 @@ public class RemoteDevicesTest {
         mRemoteDevices.updateBatteryLevel(mDevice, batteryLevelHfp2, /* fromBas= */ false);
         verifyBatteryLevelUpdate(batteryLevelHfp2);
 
-        doReturn(Optional.empty()).when(mAdapterService).getBatteryService();
+        doReturn(Optional.empty()).when(mProfileManager).getBattery();
         verifyNoMoreInteractions(mAdapterService);
     }
 
@@ -579,7 +579,7 @@ public class RemoteDevicesTest {
                 .isEqualTo(batteryLevel);
         verifyNoMoreInteractions(mAdapterService);
 
-        doReturn(Optional.empty()).when(mAdapterService).getBatteryService();
+        doReturn(Optional.empty()).when(mProfileManager).getBattery();
         verifyNoMoreInteractions(mAdapterService);
     }
 
@@ -1056,7 +1056,7 @@ public class RemoteDevicesTest {
     private void makeBatteryServiceAvailable(BluetoothDevice device) {
         BatteryService batteryService = mock(BatteryService.class);
         doReturn(STATE_CONNECTED).when(batteryService).getConnectionState(device);
-        doReturn(Optional.of(batteryService)).when(mAdapterService).getBatteryService();
+        doReturn(Optional.of(batteryService)).when(mProfileManager).getBattery();
     }
 
     private void verifyBatteryLevelUpdate(int batteryLevel) {

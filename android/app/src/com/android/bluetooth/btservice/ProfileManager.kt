@@ -103,6 +103,12 @@ class ProfileManager {
 
     fun getBassClient() = findStarted(BassClientService::class.java)
 
+    @get:JvmName("battery_DO_NOT_USE_FROM_JAVA")
+    val battery: BatteryService?
+        get() = findStarted<BatteryService>()
+
+    fun getBattery() = findStarted(BatteryService::class.java)
+
     @get:JvmName("ccpClient_DO_NOT_USE_FROM_JAVA")
     val ccpClient: CcpClientService?
         get() = findStarted<CcpClientService>()

@@ -855,10 +855,6 @@ public class AdapterService extends Service {
         return mDisplayListener;
     }
 
-    public Optional<BatteryService> getBatteryService() {
-        return mProfileManager.findStarted(BatteryService.class);
-    }
-
     public Optional<CsipSetCoordinatorService> getCsipSetCoordinatorService() {
         return mProfileManager.findStarted(CsipSetCoordinatorService.class);
     }

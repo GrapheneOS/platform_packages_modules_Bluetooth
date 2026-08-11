@@ -944,7 +944,8 @@ public class RemoteDevices {
             intent = new Intent(BluetoothDevice.ACTION_ACL_CONNECTED);
             intent.putExtra(BluetoothDevice.EXTRA_TRANSPORT, transport);
             mAdapterService
-                    .getBatteryService()
+                    .getProfileManager()
+                    .getBattery()
                     .filter(battery -> transport == TRANSPORT_LE)
                     .ifPresent(battery -> battery.connectIfPossible(device));
             SecurityLog.writeEvent(
@@ -972,7 +973,8 @@ public class RemoteDevices {
             // Reset battery level on complete disconnection
             if (mAdapterService.getConnectionState(device) == 0) {
                 mAdapterService
-                        .getBatteryService()
+                        .getProfileManager()
+                        .getBattery()
                         .filter(battery -> transport == TRANSPORT_LE)
                         .filter(battery -> battery.getConnectionState(device) != STATE_DISCONNECTED)
                         .ifPresent(battery -> battery.disconnect(device));
