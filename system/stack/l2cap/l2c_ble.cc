@@ -352,10 +352,14 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
   STREAM_TO_UINT8(id, p);
   STREAM_TO_UINT16(cmd_len, p);
 
-  /* Check command length does not exceed packet length */
-  if ((p + cmd_len) > p_pkt_end) {
+  /* On LE Signaling Channel (CID 0x0005), exactly one command per PDU is allowed.
+   * Check command length strictly matches remaining packet length. */
+  if (cmd_len != (p_pkt_end - p)) {
     log::warn("L2CAP - LE - format error, pkt_len: {}  cmd_len: {}  code: {}", pkt_len, cmd_len,
               cmd_code);
+    if (cmd_code != L2CAP_CMD_REJECT) {
+      l2cu_send_peer_cmd_reject(p_lcb, L2CAP_CMD_REJ_NOT_UNDERSTOOD, id, 0, 0);
+    }
     return;
   }
 
