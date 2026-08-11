@@ -151,6 +151,12 @@ class ProfileManager {
 
     fun getHeadsetClient() = findStarted(HeadsetClientService::class.java)
 
+    @get:JvmName("hidHost_DO_NOT_USE_FROM_JAVA")
+    val hidHost: HidHostService?
+        get() = findStarted<HidHostService>()
+
+    fun getHidHost() = findStarted(HidHostService::class.java)
+
     @get:JvmName("leAudioPeripheral_DO_NOT_USE_FROM_JAVA")
     val leAudioPeripheral: LeAudioPeripheralService?
         get() = findStarted<LeAudioPeripheralService>()

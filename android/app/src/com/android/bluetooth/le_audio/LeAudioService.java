@@ -5654,7 +5654,8 @@ public class LeAudioService extends ConnectableProfile {
                 .ifPresent(tbsService -> tbsService.setDeviceAuthorized(device, authorize));
 
         getAdapterService()
-                .getHidHostService()
+                .getProfileManager()
+                .getHidHost()
                 .ifPresent(
                         hidHostService ->
                                 hidHostService.setAndroidHeadTrackerEnabled(device, authorize));

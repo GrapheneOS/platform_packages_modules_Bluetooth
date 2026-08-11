@@ -1181,7 +1181,7 @@ public final class BondStateMachine extends StateMachine {
 
         // Clear profile policies
         Stream.of(
-                        mAdapterService.getHidHostService(),
+                        mAdapterService.getProfileManager().getHidHost(),
                         mAdapterService.getProfileManager().getA2dp(),
                         mAdapterService.getHeadsetService(),
                         mAdapterService.getProfileManager().getHeadsetClient(),
@@ -1242,7 +1242,7 @@ public final class BondStateMachine extends StateMachine {
         }
 
         if (bredrBondRemoved && leBondRemoved) {
-            connectableProfiles.add(mAdapterService.getHidHostService());
+            connectableProfiles.add(mAdapterService.getProfileManager().getHidHost());
         }
 
         connectableProfiles.stream()

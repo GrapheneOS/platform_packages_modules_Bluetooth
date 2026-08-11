@@ -258,7 +258,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         final var hapClient = mAdapterService.getProfileManager().getHapClient();
         final var headset = mAdapterService.getHeadsetService();
         final var hearingAid = mAdapterService.getHearingAidService();
-        final var hidHost = mAdapterService.getHidHostService();
+        final var hidHost = mAdapterService.getProfileManager().getHidHost();
         final var leAudio = mAdapterService.getLeAudioService();
         final var pan = mAdapterService.getProfileManager().getPan();
         final var volumeControl = mAdapterService.getProfileManager().getVolumeControl();
@@ -921,7 +921,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
 
     private void autoConnectHidHost(BluetoothDevice device) {
         String log = "autoConnectHidHost(" + device + "): ";
-        final var hidHost = mAdapterService.getHidHostService();
+        final var hidHost = mAdapterService.getProfileManager().getHidHost();
         if (hidHost.isEmpty()) {
             Log.w(TAG, log + "Failed to connect, HID service is null");
             return;
@@ -984,7 +984,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         final var csipSetCoordinator = mAdapterService.getProfileManager().getCsipSetCoordinator();
         final var hapClient = mAdapterService.getProfileManager().getHapClient();
         final var headset = mAdapterService.getHeadsetService();
-        final var hidHost = mAdapterService.getHidHostService();
+        final var hidHost = mAdapterService.getProfileManager().getHidHost();
         final var leAudio = mAdapterService.getLeAudioService();
         final var pan = mAdapterService.getProfileManager().getPan();
         final var volumeControl = mAdapterService.getProfileManager().getVolumeControl();

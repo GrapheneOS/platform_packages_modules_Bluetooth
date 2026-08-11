@@ -863,10 +863,6 @@ public class AdapterService extends Service {
         return mProfileManager.findStarted(HearingAidService.class);
     }
 
-    public Optional<HidHostService> getHidHostService() {
-        return mProfileManager.findStarted(HidHostService.class);
-    }
-
     public Optional<LeAudioService> getLeAudioService() {
         return mProfileManager.findStarted(LeAudioService.class);
     }
@@ -4341,7 +4337,7 @@ public class AdapterService extends Service {
                 }
             }
             case BluetoothProfile.HID_HOST -> {
-                final var hh = getHidHostService();
+                final var hh = mProfileManager.getHidHost();
                 if (hh.isPresent()) {
                     connectedDevices = hh.get().getConnectedDevices();
                 }

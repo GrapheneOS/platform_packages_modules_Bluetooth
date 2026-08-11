@@ -729,7 +729,6 @@ public class BondStateMachineTest {
 
     @Test
     public void clearProfilePriority() {
-        doReturn(Optional.of(mHidHostService)).when(mAdapterService).getHidHostService();
         var profileManager =
                 mockProfiles(
                         mAdapterService,
@@ -737,6 +736,7 @@ public class BondStateMachineTest {
                         mA2dpSinkService,
                         mCsipSetCoordinatorService,
                         mHeadsetClientService,
+                        mHidHostService,
                         mVolumeControlService);
         // Random profile intentionally left out to test empty case
         doReturn(Optional.empty()).when(mAdapterService).getHeadsetService();
@@ -1048,7 +1048,6 @@ public class BondStateMachineTest {
         deviceProperties.setBondState(BOND_BONDED);
 
         // Mock profile services to be present
-        doReturn(Optional.of(mHidHostService)).when(mAdapterService).getHidHostService();
         mockProfiles(
                 mAdapterService,
                 mA2dpService,
@@ -1056,6 +1055,7 @@ public class BondStateMachineTest {
                 mCsipSetCoordinatorService,
                 mHapClientService,
                 mHeadsetClientService,
+                mHidHostService,
                 mPbapClientService,
                 mVolumeControlService);
         doReturn(Optional.of(mHeadsetService)).when(mAdapterService).getHeadsetService();
