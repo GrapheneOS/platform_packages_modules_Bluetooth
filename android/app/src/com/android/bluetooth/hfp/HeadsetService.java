@@ -2040,7 +2040,8 @@ public class HeadsetService extends ConnectableProfile {
 
     private boolean isHeadsetClientConnected() {
         return getAdapterService()
-                .getHeadsetClientService()
+                .getProfileManager()
+                .getHeadsetClient()
                 .map(headsetClient -> !headsetClient.getConnectedDevices().isEmpty())
                 .orElse(false);
     }

@@ -859,10 +859,6 @@ public class AdapterService extends Service {
         return mProfileManager.findStarted(HeadsetService.class);
     }
 
-    public Optional<HeadsetClientService> getHeadsetClientService() {
-        return mProfileManager.findStarted(HeadsetClientService.class);
-    }
-
     public Optional<HearingAidService> getHearingAidService() {
         return mProfileManager.findStarted(HearingAidService.class);
     }
@@ -5097,7 +5093,7 @@ public class AdapterService extends Service {
      * @return int status of the remote support for audio policy feature
      */
     int isRequestAudioPolicyAsSinkSupported(BluetoothDevice device) {
-        var headsetClient = getHeadsetClientService();
+        var headsetClient = mProfileManager.getHeadsetClient();
         if (headsetClient.isEmpty()) {
             Log.e(TAG, "No audio transport connected");
             return BluetoothStatusCodes.FEATURE_NOT_CONFIGURED;
@@ -5118,7 +5114,7 @@ public class AdapterService extends Service {
             return BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED;
         }
 
-        var headsetClient = getHeadsetClientService();
+        var headsetClient = mProfileManager.getHeadsetClient();
         if (headsetClient.isEmpty()) {
             Log.e(TAG, "HeadsetClient not connected");
             return BluetoothStatusCodes.ERROR_PROFILE_NOT_CONNECTED;
@@ -5146,7 +5142,7 @@ public class AdapterService extends Service {
             return null;
         }
 
-        if (getHeadsetClientService().isEmpty()) {
+        if (mProfileManager.getHeadsetClient().isEmpty()) {
             Log.e(TAG, "HeadsetClient not connected");
             return null;
         } else {

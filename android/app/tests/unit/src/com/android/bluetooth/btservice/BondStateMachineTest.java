@@ -735,12 +735,10 @@ public class BondStateMachineTest {
                         mAdapterService,
                         mA2dpService,
                         mA2dpSinkService,
-                        mCsipSetCoordinatorService);
+                        mCsipSetCoordinatorService,
+                        mHeadsetClientService);
         // Random profile intentionally left out to test empty case
         doReturn(Optional.empty()).when(mAdapterService).getHeadsetService();
-        doReturn(Optional.of(mHeadsetClientService))
-                .when(mAdapterService)
-                .getHeadsetClientService();
         // Random profile intentionally left out to test empty case
         doReturn(Optional.empty()).when(mAdapterService).getPbapClientService();
         doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
@@ -1058,11 +1056,9 @@ public class BondStateMachineTest {
                 mA2dpService,
                 mA2dpSinkService,
                 mCsipSetCoordinatorService,
-                mHapClientService);
+                mHapClientService,
+                mHeadsetClientService);
         doReturn(Optional.of(mHeadsetService)).when(mAdapterService).getHeadsetService();
-        doReturn(Optional.of(mHeadsetClientService))
-                .when(mAdapterService)
-                .getHeadsetClientService();
         doReturn(Optional.of(mPbapClientService)).when(mAdapterService).getPbapClientService();
         doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
         doReturn(Optional.of(mVolumeControlService))

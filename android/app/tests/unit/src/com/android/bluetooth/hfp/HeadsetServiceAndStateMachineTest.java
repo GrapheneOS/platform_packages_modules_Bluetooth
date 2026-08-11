@@ -80,6 +80,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.ActiveDeviceManager;
+import com.android.bluetooth.btservice.ProfileManager;
 import com.android.bluetooth.btservice.RemoteDevices;
 import com.android.bluetooth.btservice.SilenceDeviceManager;
 import com.android.bluetooth.flags.Flags;
@@ -112,7 +113,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-/** Test cases for {@link HeadsetServiceAndStateMachine}. */
+/** Test cases for {@link HeadsetService} and StateMachine. */
 @MediumTest
 @RunWith(BluetoothTestRunner.class)
 public class HeadsetServiceAndStateMachineTest extends BaseRealStorageManagerTest {
@@ -124,6 +125,7 @@ public class HeadsetServiceAndStateMachineTest extends BaseRealStorageManagerTes
 
     @Spy private HeadsetObjectsFactory mObjectsFactory = HeadsetObjectsFactory.getInstance();
 
+    @Mock private ProfileManager mProfileManager;
     @Mock private BluetoothSinkAudioPolicy sinkAudioPolicy;
     @Mock private HeadsetNativeInterface mNativeInterface;
     @Mock private LeAudioService mLeAudioService;
@@ -138,8 +140,6 @@ public class HeadsetServiceAndStateMachineTest extends BaseRealStorageManagerTes
     @Mock private AudioDeviceInfo mAudioDeviceInfo2;
 
     @Captor private ArgumentCaptor<AudioDeviceCallback> mAudioDeviceCallbackArgumentCaptor;
-
-    private static final String TAG = HeadsetServiceAndStateMachineTest.class.getSimpleName();
 
     private static final int MAX_HEADSET_CONNECTIONS = 5;
     private static final ParcelUuid[] FAKE_HEADSET_UUID = {BluetoothUuid.HFP};
@@ -171,6 +171,7 @@ public class HeadsetServiceAndStateMachineTest extends BaseRealStorageManagerTes
         doReturn(mContext.getPackageManager()).when(mAdapterService).getPackageManager();
         doReturn(mContext.getResources()).when(mAdapterService).getResources();
         doReturn(mContext.getContentResolver()).when(mAdapterService).getContentResolver();
+        doReturn(mProfileManager).when(mAdapterService).getProfileManager();
 
         PowerManager powerManager = mContext.getSystemService(PowerManager.class);
         mVoiceRecognitionWakeLock =
@@ -242,7 +243,6 @@ public class HeadsetServiceAndStateMachineTest extends BaseRealStorageManagerTes
                                 mAudioDeviceCallbackArgumentCaptor.capture(), any());
             }
         }
-
         verify(mNativeInterface).init(MAX_HEADSET_CONNECTIONS + 1, true /* inband ringtone */);
         verify(mNativeInterface).setIsScoManagedByAudio(SdkLevel.isAtLeastC());
 

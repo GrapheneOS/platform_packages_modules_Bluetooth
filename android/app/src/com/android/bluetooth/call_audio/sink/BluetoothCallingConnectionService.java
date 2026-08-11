@@ -120,7 +120,9 @@ public class BluetoothCallingConnectionService extends ConnectionService {
             Function<HeadsetClientService, T> action, T defaultValue) {
         var headsetClient =
                 Optional.ofNullable(AdapterService.deprecatedGetAdapterService())
-                        .flatMap(AdapterService::getHeadsetClientService)
+                        .flatMap(
+                                adapterService ->
+                                        adapterService.getProfileManager().getHeadsetClient())
                         .orElse(null);
         if (headsetClient == null) {
             Log.w(TAG, "HeadsetClientService is not available");
