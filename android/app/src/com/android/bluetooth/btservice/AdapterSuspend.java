@@ -297,7 +297,8 @@ public class AdapterSuspend {
 
         if (mPauseAdvertisementOnSuspend) {
             mAdapterService
-                    .getGattService()
+                    .getProfileManager()
+                    .getGatt()
                     .ifPresent(
                             gatt -> {
                                 mDelayedSuspendTasks.add(SuspendTasks.ADVERTISEMENT);
@@ -346,7 +347,8 @@ public class AdapterSuspend {
 
         if (mPauseAdvertisementOnSuspend) {
             mAdapterService
-                    .getGattService()
+                    .getProfileManager()
+                    .getGatt()
                     .ifPresent(gatt -> gatt.getAdvertiseManager().exitSuspend());
         }
         notifyAdapterResumed();

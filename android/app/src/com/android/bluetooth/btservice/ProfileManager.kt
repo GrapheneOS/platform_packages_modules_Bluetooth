@@ -103,6 +103,12 @@ class ProfileManager {
 
     fun getCcpClient() = findStarted(CcpClientService::class.java)
 
+    @get:JvmName("gatt_DO_NOT_USE_FROM_JAVA")
+    val gatt: GattService?
+        get() = findStarted<GattService>()
+
+    fun getGatt() = findStarted(GattService::class.java)
+
     @get:JvmName("mcpClient_DO_NOT_USE_FROM_JAVA")
     val mcpClient: McpClientService?
         get() = findStarted<McpClientService>()

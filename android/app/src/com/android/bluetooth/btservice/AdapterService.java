@@ -887,10 +887,6 @@ public class AdapterService extends Service {
         return mProfileManager.findStarted(HidHostService.class);
     }
 
-    public Optional<GattService> getGattService() {
-        return mProfileManager.findStarted(GattService.class);
-    }
-
     public Optional<LeAudioService> getLeAudioService() {
         return mProfileManager.findStarted(LeAudioService.class);
     }
