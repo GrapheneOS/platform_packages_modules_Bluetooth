@@ -27,6 +27,7 @@ import android.telecom.PhoneAccount;
 import android.telecom.TelecomManager;
 import android.util.Log;
 
+import java.util.Objects;
 import java.util.UUID;
 
 class BluetoothConnection extends Connection {
@@ -69,8 +70,6 @@ class BluetoothConnection extends Connection {
         mCurrentCall = requireNonNull(call);
 
         setAudioModeIsVoip(false);
-        Uri number = Uri.fromParts(PhoneAccount.SCHEME_TEL, mCurrentCall.getUri(), null);
-        setAddress(number, TelecomManager.PRESENTATION_ALLOWED);
         handleCallChanged();
     }
 
@@ -116,6 +115,13 @@ class BluetoothConnection extends Connection {
     }
 
     void handleCallChanged() {
+        String uri = mCurrentCall.getUri();
+        Uri number = uri != null ? Uri.fromParts(PhoneAccount.SCHEME_TEL, uri, null) : null;
+        if (!Objects.equals(getAddress(), number)) {
+            debug("Call address changed from " + getAddress() + " to " + number);
+            setAddress(number, TelecomManager.PRESENTATION_ALLOWED);
+        }
+
         Call.State state = mCurrentCall.getState();
         Call.AudioRoute route = mCurrentCall.getAudioRoute();
 
