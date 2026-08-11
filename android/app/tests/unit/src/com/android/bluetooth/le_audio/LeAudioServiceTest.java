@@ -339,12 +339,12 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
                         mBassClientService,
                         mCsipSetCoordinatorService,
                         mHapClientService,
+                        mHearingAidService,
                         mHidHostService,
                         mMcpService,
                         mTbsService,
                         mVolumeControlService);
         doReturn(Optional.of(mHeadsetService)).when(mAdapterService).getHeadsetService();
-        doReturn(Optional.of(mHearingAidService)).when(mAdapterService).getHearingAidService();
 
         mLooper = new TestLooper();
 

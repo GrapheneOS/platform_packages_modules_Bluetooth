@@ -859,10 +859,6 @@ public class AdapterService extends Service {
         return mProfileManager.findStarted(HeadsetService.class);
     }
 
-    public Optional<HearingAidService> getHearingAidService() {
-        return mProfileManager.findStarted(HearingAidService.class);
-    }
-
     public Optional<LeAudioService> getLeAudioService() {
         return mProfileManager.findStarted(LeAudioService.class);
     }
@@ -3584,7 +3580,7 @@ public class AdapterService extends Service {
                 Log.i(TAG, "getActiveDevices: A2dp device: " + device);
             }
             case BluetoothProfile.HEARING_AID -> {
-                final var hearingAid = getHearingAidService();
+                final var hearingAid = mProfileManager.getHearingAid();
                 if (!hearingAid.isPresent()) {
                     Log.e(TAG, "getActiveDevices: HearingAidService is null");
                     break;
@@ -4294,7 +4290,8 @@ public class AdapterService extends Service {
             Log.d(TAG, "isMediaProfileConnected. A2dp is connected");
             return true;
         }
-        if (getHearingAidService()
+        if (mProfileManager
+                .getHearingAid()
                 .map(hearingAid -> hearingAid.getConnectedDevices().size() > 0)
                 .orElse(false)) {
             Log.d(TAG, "isMediaProfileConnected. HearingAid is connected");
@@ -4310,7 +4307,7 @@ public class AdapterService extends Service {
                 TAG,
                 "isMediaProfileConnected: no Media connected."
                         + (" A2dp=" + mProfileManager.getA2dp())
-                        + (" HearingAid=" + getHearingAidService())
+                        + (" HearingAid=" + mProfileManager.getHearingAid())
                         + (" LeAudio=" + getLeAudioService()));
         return false;
     }
@@ -4325,7 +4322,7 @@ public class AdapterService extends Service {
                 }
             }
             case BluetoothProfile.HEARING_AID -> {
-                final var hearingAid = getHearingAidService();
+                final var hearingAid = mProfileManager.getHearingAid();
                 if (hearingAid.isPresent()) {
                     connectedDevices = hearingAid.get().getConnectedDevices();
                 }

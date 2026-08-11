@@ -3207,7 +3207,7 @@ public class LeAudioService extends ConnectableProfile {
                         + " and falling back to legacy profiles");
         final var a2dp = getAdapterService().getProfileManager().getA2dp();
         final var headset = getAdapterService().getHeadsetService();
-        final var hearingAid = getAdapterService().getHearingAidService();
+        final var hearingAid = getAdapterService().getProfileManager().getHearingAid();
         boolean isDualMode = Util.isDualModeAudioEnabled();
 
         if (Flags.softLeaudioHealthDisable()) {

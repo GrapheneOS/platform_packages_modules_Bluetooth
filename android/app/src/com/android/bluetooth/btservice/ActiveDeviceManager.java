@@ -233,7 +233,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                         && (device == null
                                 || leAudio.get().getConnectionPolicy(device)
                                         == CONNECTION_POLICY_ALLOWED);
-        final var hearingAid = mAdapterService.getHearingAidService();
+        final var hearingAid = mAdapterService.getProfileManager().getHearingAid();
         synchronized (mLock) {
             mPendingActiveDevice = device;
         }
@@ -1023,7 +1023,8 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
             }
 
             mAdapterService
-                    .getHearingAidService()
+                    .getProfileManager()
+                    .getHearingAid()
                     .ifPresent(
                             hearingAid -> {
                                 // Just assign locally the new value
@@ -1125,7 +1126,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
         }
         final var a2dp = mAdapterService.getProfileManager().getA2dp();
         final var headset = mAdapterService.getHeadsetService();
-        final var hearingAid = mAdapterService.getHearingAidService();
+        final var hearingAid = mAdapterService.getProfileManager().getHearingAid();
 
         boolean isDualMode = Util.isDualModeAudioEnabled();
         Log.d(TAG, log + "isDualMode=" + isDualMode);
@@ -1241,7 +1242,8 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                     }
                     case AudioDeviceInfo.TYPE_HEARING_AID -> {
                         mAdapterService
-                                .getHearingAidService()
+                                .getProfileManager()
+                                .getHearingAid()
                                 .ifPresent(
                                         s -> {
                                             if (s.handleAudioDeviceAdded()) {
@@ -1324,7 +1326,8 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                     }
                     case AudioDeviceInfo.TYPE_HEARING_AID -> {
                         mAdapterService
-                                .getHearingAidService()
+                                .getProfileManager()
+                                .getHearingAid()
                                 .ifPresent(
                                         s -> {
                                             if (s.handleAudioDeviceRemoved()) {
@@ -1436,7 +1439,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                         + ")"
                         + (device == null ? " stopAudio=" + stopAudio : ""));
 
-        final var hearingAid = mAdapterService.getHearingAidService();
+        final var hearingAid = mAdapterService.getProfileManager().getHearingAid();
         if (hearingAid.isEmpty()) {
             Log.e(TAG, "setHearingAidActiveDevice: Hearing Aid service not available");
             return false;
@@ -1830,7 +1833,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
 
     @GuardedBy("mLock")
     private long getHearingAidActiveHiSyncIdLocked() {
-        final var hearingAid = mAdapterService.getHearingAidService();
+        final var hearingAid = mAdapterService.getProfileManager().getHearingAid();
         if (hearingAid.isPresent() && !mHearingAidActiveDevices.isEmpty()) {
             return hearingAid.get().getHiSyncId(mHearingAidActiveDevices.iterator().next());
         }

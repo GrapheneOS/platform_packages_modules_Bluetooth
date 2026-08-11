@@ -151,6 +151,12 @@ class ProfileManager {
 
     fun getHeadsetClient() = findStarted(HeadsetClientService::class.java)
 
+    @get:JvmName("hearingAid_DO_NOT_USE_FROM_JAVA")
+    val hearingAid: HearingAidService?
+        get() = findStarted<HearingAidService>()
+
+    fun getHearingAid() = findStarted(HearingAidService::class.java)
+
     @get:JvmName("hidHost_DO_NOT_USE_FROM_JAVA")
     val hidHost: HidHostService?
         get() = findStarted<HidHostService>()

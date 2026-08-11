@@ -257,7 +257,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         final var csipSetCoordinator = mAdapterService.getProfileManager().getCsipSetCoordinator();
         final var hapClient = mAdapterService.getProfileManager().getHapClient();
         final var headset = mAdapterService.getHeadsetService();
-        final var hearingAid = mAdapterService.getHearingAidService();
+        final var hearingAid = mAdapterService.getProfileManager().getHearingAid();
         final var hidHost = mAdapterService.getProfileManager().getHidHost();
         final var leAudio = mAdapterService.getLeAudioService();
         final var pan = mAdapterService.getProfileManager().getPan();
@@ -694,7 +694,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
             final var a2dp = mAdapterService.getProfileManager().getA2dp();
             final var headset = mAdapterService.getHeadsetService();
             final var leAudio = mAdapterService.getLeAudioService();
-            final var hearingAid = mAdapterService.getHearingAidService();
+            final var hearingAid = mAdapterService.getProfileManager().getHearingAid();
 
             if (leAudio.isEmpty()) {
                 Log.d(TAG, log + "LeAudioService is null");

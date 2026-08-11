@@ -1308,7 +1308,8 @@ public class MediaControlGattService implements MediaControlGattServiceInterface
             }
             if (mAdapterService.getActiveDevices(BluetoothProfile.HEARING_AID).size() > 0) {
                 mAdapterService
-                        .getHearingAidService()
+                        .getProfileManager()
+                        .getHearingAid()
                         .ifPresent(hearingAid -> hearingAid.removeActiveDevice(false));
             }
             mAdapterService

@@ -255,9 +255,8 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
         doReturn(true).when(mAdapterService).isAvailable();
 
         mockGetSystemService(mAdapterService, AudioManager.class, mAudioManager);
-        mockProfiles(mAdapterService, mA2dpService);
+        mockProfiles(mAdapterService, mA2dpService, mHearingAidService);
         doReturn(Optional.of(mHeadsetService)).when(mAdapterService).getHeadsetService();
-        doReturn(Optional.of(mHearingAidService)).when(mAdapterService).getHearingAidService();
         doReturn(mEmptyDevices).when(mHearingAidService).getActiveDevices();
         doReturn(mEmptyDevices).when(mLeAudioService).getActiveDevices();
         doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();

@@ -136,10 +136,10 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
                 mA2dpService,
                 mCsipSetCoordinatorService,
                 mHapClientService,
+                mHearingAidService,
                 mMcpClientService,
                 mSapService);
         doReturn(Optional.of(mHeadsetService)).when(mAdapterService).getHeadsetService();
-        doReturn(Optional.of(mHearingAidService)).when(mAdapterService).getHearingAidService();
         doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
 
         // Most common default
