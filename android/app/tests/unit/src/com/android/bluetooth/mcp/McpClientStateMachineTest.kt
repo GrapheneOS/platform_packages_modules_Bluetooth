@@ -345,55 +345,40 @@ class McpClientStateMachineTest {
         val registeredSource = captor.firstValue
 
         // 1. Update Title
-        val titleEvent = McpStackEvent(McpStackEvent.EVENT_TYPE_TRACK_TITLE_CHANGED)
-        titleEvent.device = device
-        titleEvent.valueInt1 = GMCS_ID
-        titleEvent.valueString1 = "New Title"
+        val titleEvent = McpStackEvent.TrackTitleChanged(device, GMCS_ID, "New Title")
         sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, titleEvent)
         assertThat(registeredSource.getMetadata()?.title).isEqualTo("New Title")
 
         // 2. Update Duration
-        val durationEvent = McpStackEvent(McpStackEvent.EVENT_TYPE_TRACK_DURATION_CHANGED)
-        durationEvent.device = device
-        durationEvent.valueInt1 = GMCS_ID
-        durationEvent.valueInt2 = 60000 // ms
+        val durationEvent = McpStackEvent.TrackDurationChanged(device, GMCS_ID, 60000)
         sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, durationEvent)
         assertThat(registeredSource.getMetadata()?.duration).isEqualTo(60000L)
 
         // 3. Update State (Playing)
-        val stateEvent = McpStackEvent(McpStackEvent.EVENT_TYPE_MEDIA_STATE_CHANGED)
-        stateEvent.device = device
-        stateEvent.valueInt1 = GMCS_ID
-        stateEvent.valueInt2 = MediaState.PLAYING.value
+        val stateEvent = McpStackEvent.MediaStateChanged(device, GMCS_ID, MediaState.PLAYING.value)
         sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, stateEvent)
         assertThat(registeredSource.getPlaybackStatus()?.state)
             .isEqualTo(MediaSource.PlaybackState.PLAYING)
 
         // 4. Update Position
-        val posEvent = McpStackEvent(McpStackEvent.EVENT_TYPE_TRACK_POSITION_CHANGED)
-        posEvent.device = device
-        posEvent.valueInt1 = GMCS_ID
-        posEvent.valueInt2 = 5000 // ms
+        val posEvent = McpStackEvent.TrackPositionChanged(device, GMCS_ID, 5000)
         sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, posEvent)
         assertThat(registeredSource.getPlaybackStatus()?.playbackPosition).isEqualTo(5000L)
 
         // 5. Update Playback Speed
-        val speedEvent = McpStackEvent(McpStackEvent.EVENT_TYPE_PLAYBACK_SPEED_CHANGED)
-        speedEvent.device = device
-        speedEvent.valueInt1 = GMCS_ID
-        speedEvent.valueInt2 = 150 // 1.5x
+        val speedEvent = McpStackEvent.PlaybackSpeedChanged(device, GMCS_ID, 150)
         sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, speedEvent)
         assertThat(registeredSource.getPlaybackStatus()?.playbackSpeed).isEqualTo(1.5f)
 
         // 6. Update Supported Opcodes -> PlayerActions
-        val opcodeEvent = McpStackEvent(McpStackEvent.EVENT_TYPE_OPCODES_SUPPORTED_CHANGED)
-        opcodeEvent.device = device
-        opcodeEvent.valueInt1 = GMCS_ID
-        // Enable PLAY(bit 0), PAUSE(bit 1), STOP(bit 4)
-        opcodeEvent.valueInt2 =
-            (1 shl McpOpcode.PLAY.supportedOpcodeBit) or
-                (1 shl McpOpcode.PAUSE.supportedOpcodeBit) or
-                (1 shl McpOpcode.STOP.supportedOpcodeBit)
+        val opcodeEvent =
+            McpStackEvent.OpcodesSupportedChanged(
+                device,
+                GMCS_ID,
+                (1 shl McpOpcode.PLAY.supportedOpcodeBit) or
+                    (1 shl McpOpcode.PAUSE.supportedOpcodeBit) or
+                    (1 shl McpOpcode.STOP.supportedOpcodeBit),
+            )
         sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, opcodeEvent)
         val actions = registeredSource.getPlaybackStatus()?.availableActions
         assertThat(actions).contains(MediaSource.PlayerAction.PLAY)
@@ -402,10 +387,8 @@ class McpClientStateMachineTest {
         assertThat(actions).doesNotContain(MediaSource.PlayerAction.NEXT)
 
         // 7. Update Playing Order -> Shuffle/Repeat Mode
-        val orderEvent = McpStackEvent(McpStackEvent.EVENT_TYPE_PLAYING_ORDER_CHANGED)
-        orderEvent.device = device
-        orderEvent.valueInt1 = GMCS_ID
-        orderEvent.valueInt2 = PlayingOrder.SHUFFLE_REPEAT.value
+        val orderEvent =
+            McpStackEvent.PlayingOrderChanged(device, GMCS_ID, PlayingOrder.SHUFFLE_REPEAT.value)
         sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, orderEvent)
         assertThat(registeredSource.getPlaybackStatus()?.shuffleMode)
             .isEqualTo(MediaSource.ShuffleMode.ALL)

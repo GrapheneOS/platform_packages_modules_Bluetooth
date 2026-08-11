@@ -214,11 +214,6 @@ constructor(
     fun messageFromNative(event: McpStackEvent) {
         Log.d(TAG, "messageFromNative: $event")
         val device = event.device
-        if (device == null) {
-            Log.e(TAG, "Event device is null: $event")
-            return
-        }
-
         synchronized(stateMachines) {
             val sm = stateMachines[device]
             if (sm == null) {
