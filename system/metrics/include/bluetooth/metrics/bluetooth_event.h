@@ -99,6 +99,13 @@ void LogMetricLeConnectionRejected(hci::Address address);
 void LogMetricHfpAgVersion(hci::Address address, uint16_t version);
 
 /**
+ * Logs TAK session failures using the given BTM status
+ * @param address Address of the device
+ * @param status BTM status code
+ */
+void LogTakSessionFailEvent(hci::Address address, tBTM_STATUS status);
+
+/**
  * Logs the HF version in a HFP session
  * @param address of a device
  * @param version HF HFP Version

@@ -1465,6 +1465,16 @@ public class RemoteDevices {
                 new DeviceProperties.TakSession(newStatus, takSession.getCallback());
         prop.setLeTakSession(newSession);
 
+        if (takState == BluetoothDevice.TAK_STATE_ENCRYPTED) {
+            MetricsLogger.getInstance()
+                    .logBluetoothEvent(
+                            device,
+                            BluetoothStatsLog
+                                    .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__TAK_SESSION,
+                            BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__SUCCESS,
+                            0);
+        }
+
         try {
             newSession.getCallback().onTakSessionStatusChanged(device, newStatus.getParcel());
         } catch (RemoteException e) {

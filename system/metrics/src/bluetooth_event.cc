@@ -880,4 +880,7 @@ void LogA2dpRoleSwitchFailed(const RawAddress& address) {
   LogBluetoothEvent(address, EventType::A2DP_ROLE_SWITCH, State::A2DP_ROLE_SWITCH_FAILED);
 }
 
+void LogTakSessionFailEvent(hci::Address address, tBTM_STATUS status) {
+  LogBluetoothEvent(address, EventType::TAK_SESSION_FAIL, MapBtmStatusToState(status));
+}
 }  // namespace bluetooth::metrics

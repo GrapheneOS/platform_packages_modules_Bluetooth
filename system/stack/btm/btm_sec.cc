@@ -502,10 +502,15 @@ tBTM_STATUS btm_sec_bond_by_transport(const RawAddress& bd_addr, tBLE_ADDR_TYPE 
       // If LE link is already encrypted with TAK, reject pairing.
       if (p_device->sec_rec.tak_info->state == TAK_STATE_ENCRYPTED) {
         log::warn("TAK encrypted, rejecting pairing {}", bd_addr);
+        bluetooth::metrics::LogBluetoothEvent(bd_addr, bluetooth::metrics::EventType::TAK_SESSION,
+                                              bluetooth::metrics::State::TAK_REJECTS_LOCAL_PAIRING);
         return tBTM_STATUS::BTM_BUSY;
       }
       // If TAK is in progress, abort it in favor of pairing.
       log::info("TAK in progress, aborting for pairing {}", bd_addr);
+      bluetooth::metrics::LogBluetoothEvent(
+              bd_addr, bluetooth::metrics::EventType::TAK_SESSION,
+              bluetooth::metrics::State::TAK_CANCELED_PAIRING_ALREADY);
       p_device->sec_rec.tak_info.reset();
       BtmSecurity::Get().app_->tak_callback(bd_addr, TAK_STATE_NONE, tBTM_STATUS::BTM_BUSY);
     }
@@ -1319,8 +1324,8 @@ void btm_sec_conn_req(const RawAddress& bda, const DEV_CLASS dc) {
   // Update CoD if cached value does not match
   if (effective_dc != kDevClassEmpty && effective_dc != kDevClassUnclassified &&
       p_device->dev_class != effective_dc) {
-    log::debug("Updating CoD for {} to [0x{:x}, 0x{:x}, 0x{:x}]", bda,
-               effective_dc[0], effective_dc[1], effective_dc[2]);
+    log::debug("Updating CoD for {} to [0x{:x}, 0x{:x}, 0x{:x}]", bda, effective_dc[0],
+               effective_dc[1], effective_dc[2]);
     p_device->dev_class = effective_dc;
     btif_update_remote_properties(bda, p_device->sec_bd_name, p_device->dev_class,
                                   p_device->device_type);
@@ -2667,8 +2672,7 @@ void btm_sec_encrypt_change(uint16_t handle, tHCI_STATUS status, uint8_t encr_en
 
   if (transport == BT_TRANSPORT_LE &&
       (!com_android_bluetooth_flags_encryption_using_transient_application_key() ||
-       !p_device->sec_rec.tak_info ||
-       p_device->sec_rec.tak_info->state == TAK_STATE_NONE)) {
+       !p_device->sec_rec.tak_info || p_device->sec_rec.tak_info->state == TAK_STATE_NONE)) {
     key_size = p_device->sec_rec.ble_keys.key_size;
     if (key_size == 0 && status == HCI_SUCCESS && encr_enable == HCI_ENCRYPT_MODE_ON) {
       /* Only case when key size is 0 during successfull encryption is pairing - for this case look
@@ -2891,6 +2895,11 @@ static bool btm_sec_tak_encryption_change_evt(uint16_t handle, tHCI_STATUS statu
       p_device->sec_rec.tak_info->retry_count < BTM_TAK_MAX_RETRIES) {
     p_device->sec_rec.tak_info->retry_count++;
     log::warn("TAK encryption failed, retrying({})...", p_device->sec_rec.tak_info->retry_count);
+
+    bluetooth::metrics::LogBluetoothEvent(
+            p_device->bd_addr, bluetooth::metrics::EventType::TAK_SESSION,
+            bluetooth::metrics::State::TAK_CENTRAL_RETRY_AGAIN_ENCRYPT);
+
     tBTM_STATUS enc_status =
             btm_ble_start_encrypt(p_device->bd_addr, true, &p_device->sec_rec.tak_info->key);
     if (enc_status == tBTM_STATUS::BTM_CMD_STARTED) {

@@ -5373,7 +5373,7 @@ public class AdapterService extends Service {
      * @return {@link BluetoothStatusCodes#SUCCESS} if the process was initiated successfully.
      *     Returns a {@link BluetoothStatusCodes} error code starting with ERROR_TAK_UNAVAILABLE_ on
      *     failure to initiate. Subsequent success or failure of the encryption process is delivered
-     *     via the tak callback.
+     *     via the TAK callback.
      */
     public int startTakSession(
             BluetoothDevice device, byte[] key, ParcelUuid uuid, IBluetoothTakCallback callback) {
@@ -5383,15 +5383,12 @@ public class AdapterService extends Service {
         }
 
         int bondState = prop.getBondState();
-
         if (bondState == BluetoothDevice.BOND_BONDED) {
             return BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_BONDED;
         }
-
         if (bondState == BluetoothDevice.BOND_BONDING) {
             return BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_PAIRING_IN_PROGRESS;
         }
-
         if (prop.getLeTakSession() != null) {
             if (prop.getLeTakSession().getTakStatus().getState()
                     == BluetoothDevice.TAK_STATE_ENCRYPTED) {
@@ -5413,7 +5410,7 @@ public class AdapterService extends Service {
     }
 
     /**
-     * Get the status of the Tak session.
+     * Get the status of the TAK session.
      *
      * @param device the remote device to get the status for
      * @return the status including the UUID, tak state, and status code

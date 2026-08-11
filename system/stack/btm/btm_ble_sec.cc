@@ -20,12 +20,13 @@
 #include "stack/btm/btm_ble_sec.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/metrics/os_metrics.h>
 #include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/bt_octets.h>
 #include <com_android_bluetooth_flags.h>
+#include <frameworks/proto_logging/stats/enums/bluetooth/enums.pb.h>
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -57,7 +58,6 @@
 #include "stack/include/btm_ble_privacy.h"
 #include "stack/include/btm_client_interface.h"
 #include "stack/include/btm_log_history.h"
-#include "stack/include/btm_sec_api.h"
 #include "stack/include/btm_status.h"
 #include "stack/include/gatt_api.h"
 #include "stack/include/l2cap_interface.h"
@@ -65,7 +65,6 @@
 #include "stack/include/main_thread.h"
 #include "stack/include/smp_api.h"
 #include "stack/include/smp_api_types.h"
-#include "stack/l2cap/l2c_int.h"
 
 #ifdef TARGET_FLOSS
 #include <openssl/crypto.h>
@@ -93,6 +92,11 @@ static void btm_tak_timeout(void* data) {
   BtmDevice* p_device = (BtmDevice*)data;
   if (p_device->sec_rec.tak_info && p_device->sec_rec.tak_info->state == TAK_STATE_WAITING) {
     log::warn("TAK timeout for {}", p_device->bd_addr);
+
+    bluetooth::metrics::LogBluetoothEvent(
+            p_device->bd_addr, bluetooth::metrics::EventType::TAK_SESSION,
+            bluetooth::metrics::State::TAK_PERIPHERAL_TIMEOUT_WAITING_FOR_CENTRAL);
+
     BtmSecurity::Get().app_->tak_callback(p_device->bd_addr, TAK_STATE_NONE,
                                           tBTM_STATUS::BTM_DEVICE_TIMEOUT);
     p_device->sec_rec.tak_info.reset();
@@ -742,6 +746,9 @@ tBTM_STATUS btm_ble_set_encryption(const RawAddress& bd_addr, tBTM_BLE_SEC_ACT s
   if (com_android_bluetooth_flags_encryption_using_transient_application_key() &&
       p_device->sec_rec.tak_info && p_device->sec_rec.tak_info->state != TAK_STATE_NONE) {
     log::warn("TAK encryption in {} state", p_device->sec_rec.tak_info->state);
+    bluetooth::metrics::LogBluetoothEvent(
+            bd_addr, bluetooth::metrics::EventType::TAK_SESSION,
+            bluetooth::metrics::State::TAK_REJECTS_PAIRING_REQUEST);
     return tBTM_STATUS::BTM_BUSY;
   }
 
@@ -1646,6 +1653,8 @@ static bool btm_ble_check_tak_pairing_collision(BtmDevice* p_device, const RawAd
   }
   if (p_device->sec_rec.tak_info->state == TAK_STATE_ENCRYPTED) {
     log::warn("TAK encrypted, rejecting incoming pairing request from {}", bd_addr);
+    bluetooth::metrics::LogBluetoothEvent(bd_addr, bluetooth::metrics::EventType::TAK_SESSION,
+                                          bluetooth::metrics::State::TAK_REJECTS_INCOMING_PAIRING);
     SMP_PairCancel(bd_addr);
     return true;
   }
@@ -1655,6 +1664,8 @@ static bool btm_ble_check_tak_pairing_collision(BtmDevice* p_device, const RawAd
   if (p_device->sec_rec.tak_info->state != TAK_STATE_NONE) {
     log::info("TAK in {} state, aborting TAK in favor of incoming pairing from {}",
               p_device->sec_rec.tak_info->state, bd_addr);
+    bluetooth::metrics::LogBluetoothEvent(bd_addr, bluetooth::metrics::EventType::TAK_SESSION,
+                                          bluetooth::metrics::State::TAK_CANCELED_PAIRING_ALREADY);
     BtmSecurity::Get().app_->tak_callback(bd_addr, TAK_STATE_NONE, tBTM_STATUS::BTM_BUSY);
     p_device->sec_rec.tak_info.reset();
     return false;

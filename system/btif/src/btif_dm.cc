@@ -3091,6 +3091,10 @@ void btif_dm_sec_evt(tBTA_DM_SEC_EVT event, tBTA_DM_SEC* p_data) {
       break;
 
     case BTA_DM_TAK_STATE_CHANGE_EVT:
+      if (p_data->tak_state_change.status != tBTM_STATUS::BTM_SUCCESS) {
+        bluetooth::metrics::LogTakSessionFailEvent(p_data->tak_state_change.bd_addr,
+                                                   p_data->tak_state_change.status);
+      }
       GetInterfaceToProfiles()->events->invoke_tak_session_status_change_cb(
               p_data->tak_state_change.bd_addr, p_data->tak_state_change.state,
               static_cast<int>(p_data->tak_state_change.status));
