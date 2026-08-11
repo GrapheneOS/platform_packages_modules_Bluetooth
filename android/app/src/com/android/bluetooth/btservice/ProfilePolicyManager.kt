@@ -22,6 +22,8 @@ import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED
 import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN
 import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN
+import android.bluetooth.BluetoothProfile.getConnectionStateName
+import android.bluetooth.BluetoothProfile.getProfileName
 import android.bluetooth.BluetoothProtoEnums
 import android.bluetooth.BluetoothUuid
 import android.bluetooth.State
@@ -364,6 +366,110 @@ class ProfilePolicyManager(private val adapterService: AdapterService) {
                 BluetoothProfile.CCP_CLIENT,
                 CONNECTION_POLICY_ALLOWED,
             )
+        }
+    }
+
+    /**
+     * Handles profile connection state changes to update related profile connection policies.
+     *
+     * @param profile the profile whose connection state changed
+     * @param device the remote device whose profile connection state changed
+     * @param fromState the previous connection state
+     * @param toState the new connection state
+     */
+    fun handleProfileConnectionStateChange(
+        profile: Int,
+        device: BluetoothDevice,
+        fromState: Int,
+        toState: Int,
+    ) {
+        Log.d(
+            TAG,
+            "handleProfileConnectionStateChange(${getProfileName(profile)}, $device): " +
+                "${getConnectionStateName(fromState)} -> ${getConnectionStateName(toState)}",
+        )
+
+        if (
+            toState == BluetoothProfile.STATE_CONNECTED &&
+                profile == BluetoothProfile.CSIP_SET_COORDINATOR
+        ) {
+            handleConnectionPolicyAfterCsipConnect(device)
+        }
+    }
+
+    /**
+     * Handles connection policy updates for group members after a CSIP connection is established.
+     *
+     * If the connected device is part of an LE Audio only group or a dual-mode group with an active
+     * member, all bonded members in the CSIP set will have their LE Audio connection policy updated
+     * to [CONNECTION_POLICY_ALLOWED].
+     *
+     * @param device the remote device that connected to the CSIP coordinator service
+     */
+    private fun handleConnectionPolicyAfterCsipConnect(device: BluetoothDevice) {
+        val log = "handleConnectionPolicyAfterCsipConnect($device): "
+
+        val leAudio = adapterService.profileManager.leAudio
+        if (
+            leAudio == null ||
+                leAudio.getConnectionPolicy(device) == CONNECTION_POLICY_ALLOWED ||
+                !adapterService.isProfileSupported(device, BluetoothProfile.LE_AUDIO)
+        ) {
+            Log.d(TAG, "${log}Nothing to do")
+            return
+        }
+
+        var groupDevices: List<BluetoothDevice> = emptyList()
+        var isAnyOtherGroupMemberAllowed = false
+
+        val csipSetCoordinator = adapterService.profileManager.csipSetCoordinator
+        if (csipSetCoordinator != null) {
+            val groupId = csipSetCoordinator.getGroupId(device, BluetoothUuid.CAP)
+            groupDevices = csipSetCoordinator.getGroupDevicesOrdered(groupId)
+            for (dev in groupDevices) {
+                if (leAudio.getConnectionPolicy(dev) == CONNECTION_POLICY_ALLOWED) {
+                    isAnyOtherGroupMemberAllowed = true
+                    break
+                }
+            }
+        }
+
+        val isLeAudioOnlyGroup = isLeAudioOnlyGroup(device)
+        Log.d(
+            TAG,
+            "${log}isAnyOtherGroupMemberAllowed=$isAnyOtherGroupMemberAllowed" +
+                " isLeAudioOnlyGroup=$isLeAudioOnlyGroup",
+        )
+
+        /* This is the key check for Dual Mode devices.
+         * If the group is dual mode and no other member has an active ALLOWED policy, we return
+         * early to avoid enabling all profiles for the entire group.
+         */
+        if (!isAnyOtherGroupMemberAllowed && !isLeAudioOnlyGroup) {
+            /* Log not needed as above function will log on error. */
+            return
+        }
+
+        /* For LE Audio Only groups, or for a Dual Mode group that already has an active member,
+         * iterate through all members and ensure their LE Audio connection policy is set to
+         * ALLOWED.
+         */
+        for (dev in groupDevices) {
+            if (leAudio.getConnectionPolicy(dev) != CONNECTION_POLICY_ALLOWED) {
+                val bondState = adapterService.getBondState(dev)
+                if (bondState != BluetoothDevice.BOND_BONDED) {
+                    Log.w(
+                        TAG,
+                        "${log}member $dev not bonded, do not set LE Audio policy to ALLOWED.",
+                    )
+                } else {
+                    /* Setting LeAudio service as allowed is sufficient, because other LeAudio
+                     * services e.g. VC will be enabled by LeAudio service automatically.
+                     */
+                    Log.d(TAG, "$log....$dev")
+                    leAudio.setConnectionPolicy(dev, CONNECTION_POLICY_ALLOWED)
+                }
+            }
         }
     }
 

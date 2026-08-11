@@ -4284,6 +4284,9 @@ public class AdapterService extends Service {
      */
     public void handleProfileConnectionStateChange(
             int profile, BluetoothDevice device, int fromState, int toState) {
+        mProfilePolicyManager.handleProfileConnectionStateChange(
+                profile, device, fromState, toState);
+
         mPhonePolicy.ifPresent(
                 policy ->
                         policy.profileConnectionStateChanged(profile, device, fromState, toState));

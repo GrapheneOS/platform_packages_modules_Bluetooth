@@ -85,6 +85,7 @@ class ProfilePolicyManagerTest : BaseRealStorageManagerTest() {
     @Mock private lateinit var resources: Resources
 
     private val device1 = getTestDevice(0)
+    private val device2 = getTestDevice(2)
 
     private lateinit var profilePolicyManager: ProfilePolicyManager
 
@@ -653,6 +654,126 @@ class ProfilePolicyManagerTest : BaseRealStorageManagerTest() {
             )
     }
 
+    // handleProfileConnectionStateChange
+
+    @Test
+    fun handleProfileConnectionStateChange_CsipConnect_LeAudioOnlyGroup_NoAllowedMember_AllowsAllMembers() {
+        // An LE Audio-only group (all members are DEVICE_TYPE_LE, support LE_AUDIO, no ASHA) allows
+        // LE Audio for all bonded members upon CSIP connection, even if no member was previously
+        // allowed
+        doReturn(BluetoothDevice.BOND_BONDED).whenever(adapterService).getBondState(any())
+        doReturn(BluetoothDevice.DEVICE_TYPE_LE).whenever(adapterService).getRemoteType(any())
+        doReturn(true)
+            .whenever(adapterService)
+            .isProfileSupported(any(), eq(BluetoothProfile.LE_AUDIO))
+        doReturn(false)
+            .whenever(adapterService)
+            .isProfileSupported(any(), eq(BluetoothProfile.HEARING_AID))
+
+        setupCsipGroup(listOf(device1, device2))
+
+        profilePolicyManager.handleProfileConnectionStateChange(
+            BluetoothProfile.CSIP_SET_COORDINATOR,
+            device1,
+            BluetoothProfile.STATE_DISCONNECTED,
+            BluetoothProfile.STATE_CONNECTED,
+        )
+
+        verify(leAudioService).setConnectionPolicy(device1, CONNECTION_POLICY_ALLOWED)
+        verify(leAudioService).setConnectionPolicy(device2, CONNECTION_POLICY_ALLOWED)
+    }
+
+    @Test
+    fun handleProfileConnectionStateChange_CsipConnect_DualModeGroup_NoAllowedMember_NoPolicyChange() {
+        // A dual-mode group (DEVICE_TYPE_DUAL) without an existing allowed member will not allow
+        // LE Audio upon CSIP connection
+        doReturn(BluetoothDevice.BOND_BONDED).whenever(adapterService).getBondState(any())
+        doReturn(BluetoothDevice.DEVICE_TYPE_DUAL).whenever(adapterService).getRemoteType(any())
+        doReturn(true)
+            .whenever(adapterService)
+            .isProfileSupported(any(), eq(BluetoothProfile.LE_AUDIO))
+        doReturn(false)
+            .whenever(adapterService)
+            .isProfileSupported(any(), eq(BluetoothProfile.HEARING_AID))
+
+        setupCsipGroup(listOf(device1, device2))
+
+        profilePolicyManager.handleProfileConnectionStateChange(
+            BluetoothProfile.CSIP_SET_COORDINATOR,
+            device1,
+            BluetoothProfile.STATE_DISCONNECTED,
+            BluetoothProfile.STATE_CONNECTED,
+        )
+
+        verify(leAudioService, never()).setConnectionPolicy(any(), any())
+    }
+
+    @Test
+    fun handleProfileConnectionStateChange_CsipConnect_WithExistingAllowedMember_AllowsOtherMembers() {
+        // When a CSIP group has an existing member with LE Audio allowed, connecting CSIP on a
+        // second member propagates ALLOWED connection policy to that member
+        doReturn(BluetoothDevice.BOND_BONDED).whenever(adapterService).getBondState(any())
+        doReturn(true)
+            .whenever(adapterService)
+            .isProfileSupported(any(), eq(BluetoothProfile.LE_AUDIO))
+
+        doReturn(CONNECTION_POLICY_ALLOWED).whenever(leAudioService).getConnectionPolicy(device1)
+        doReturn(CONNECTION_POLICY_UNKNOWN).whenever(leAudioService).getConnectionPolicy(device2)
+
+        setupCsipGroup(listOf(device1, device2))
+
+        profilePolicyManager.handleProfileConnectionStateChange(
+            BluetoothProfile.CSIP_SET_COORDINATOR,
+            device2,
+            BluetoothProfile.STATE_DISCONNECTED,
+            BluetoothProfile.STATE_CONNECTED,
+        )
+
+        verify(leAudioService).setConnectionPolicy(device2, CONNECTION_POLICY_ALLOWED)
+    }
+
+    @Test
+    fun handleProfileConnectionStateChange_CsipConnect_UnbondedMember_NotAllowed() {
+        // In an LE Audio-only group, unbonded members are skipped and not set to ALLOWED
+        doReturn(BluetoothDevice.DEVICE_TYPE_LE).whenever(adapterService).getRemoteType(any())
+        doReturn(true)
+            .whenever(adapterService)
+            .isProfileSupported(any(), eq(BluetoothProfile.LE_AUDIO))
+        doReturn(false)
+            .whenever(adapterService)
+            .isProfileSupported(any(), eq(BluetoothProfile.HEARING_AID))
+
+        doReturn(BluetoothDevice.BOND_BONDED).whenever(adapterService).getBondState(device1)
+        doReturn(BluetoothDevice.BOND_NONE).whenever(adapterService).getBondState(device2)
+
+        setupCsipGroup(listOf(device1, device2))
+
+        profilePolicyManager.handleProfileConnectionStateChange(
+            BluetoothProfile.CSIP_SET_COORDINATOR,
+            device1,
+            BluetoothProfile.STATE_DISCONNECTED,
+            BluetoothProfile.STATE_CONNECTED,
+        )
+
+        verify(leAudioService).setConnectionPolicy(device1, CONNECTION_POLICY_ALLOWED)
+        verify(leAudioService, never()).setConnectionPolicy(eq(device2), any())
+    }
+
+    @Test
+    fun handleProfileConnectionStateChange_CsipDisconnect_Ignored() {
+        // Disconnecting CSIP does not trigger connection policy updates
+        setupCsipGroup(listOf(device1, device2))
+
+        profilePolicyManager.handleProfileConnectionStateChange(
+            BluetoothProfile.CSIP_SET_COORDINATOR,
+            device1,
+            BluetoothProfile.STATE_CONNECTED,
+            BluetoothProfile.STATE_DISCONNECTED,
+        )
+
+        verify(leAudioService, never()).setConnectionPolicy(any(), any())
+    }
+
     // *********************************************************************************************
     // * Test Utilities
     // *********************************************************************************************
@@ -673,5 +794,13 @@ class ProfilePolicyManagerTest : BaseRealStorageManagerTest() {
         )
 
         return ProfilePolicyManager(adapterService)
+    }
+
+    private fun setupCsipGroup(members: List<BluetoothDevice>, groupId: Int = 1) {
+        doReturn(groupId)
+            .whenever(csipSetCoordinatorService)
+            .getGroupId(any(), eq(BluetoothUuid.CAP))
+        doReturn(members.size).whenever(csipSetCoordinatorService).getDesiredGroupSize(eq(groupId))
+        doReturn(members).whenever(csipSetCoordinatorService).getGroupDevicesOrdered(eq(groupId))
     }
 }

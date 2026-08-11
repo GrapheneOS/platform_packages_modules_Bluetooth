@@ -33,7 +33,6 @@ import static java.util.Objects.requireNonNull;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothProfile;
-import android.bluetooth.BluetoothUuid;
 import android.bluetooth.State;
 import android.os.Handler;
 import android.os.Looper;
@@ -49,7 +48,6 @@ import com.android.bluetooth.storage.BluetoothStorageManager;
 import com.android.internal.annotations.VisibleForTesting;
 
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -129,79 +127,6 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         resetStates();
     }
 
-    void handleConnectionPolicyAfterCsipConnect(BluetoothDevice device) {
-        String log = "handleConnectionPolicyAfterCsipConnect(" + device + "): ";
-
-        final var leAudio = mAdapterService.getProfileManager().getLeAudio();
-        if (leAudio.isEmpty()
-                || (leAudio.get().getConnectionPolicy(device) == CONNECTION_POLICY_ALLOWED)
-                || !mAdapterService.isProfileSupported(device, BluetoothProfile.LE_AUDIO)) {
-            Log.d(TAG, log + "Nothing to do");
-            return;
-        }
-
-        List<BluetoothDevice> groupDevices = new ArrayList<>();
-        boolean isAnyOtherGroupMemberAllowed = false;
-
-        /* isLeAudioOnlyGroup returning true implies csipSetCoordinatorService is valid */
-        final var csipSetCoordinator = mAdapterService.getProfileManager().getCsipSetCoordinator();
-        if (csipSetCoordinator.isPresent()) {
-            /* Since isLeAudioOnlyGroup return true it means csipSetCoordinatorService is valid */
-            groupDevices =
-                    csipSetCoordinator
-                            .get()
-                            .getGroupDevicesOrdered(
-                                    csipSetCoordinator.get().getGroupId(device, BluetoothUuid.CAP));
-            for (BluetoothDevice dev : groupDevices) {
-                if (leAudio.get().getConnectionPolicy(dev) == CONNECTION_POLICY_ALLOWED) {
-                    isAnyOtherGroupMemberAllowed = true;
-                    break;
-                }
-            }
-        }
-
-        boolean isLeAudioOnlyGroup = isLeAudioOnlyGroup(device);
-        Log.d(
-                TAG,
-                log
-                        + ("isAnyOtherGroupMemberAllowed=" + isAnyOtherGroupMemberAllowed)
-                        + (" isLeAudioOnlyGroup=" + isLeAudioOnlyGroup));
-
-        /* This is the key check for Dual Mode devices.
-         * If the group is dual mode and no other member has an active ALLOWED policy,
-         * we return early to avoid enabling all profiles for the entire group.
-         */
-        if (!isAnyOtherGroupMemberAllowed && !isLeAudioOnlyGroup) {
-            /* Log no needed as above function will log on error. */
-            return;
-        }
-
-        /* For LE Audio Only groups, or for a Dual Mode group that already has an active member,
-         * iterate through all members and ensure their LE Audio connection policy is set to
-         * ALLOWED.
-         */
-        for (BluetoothDevice dev : groupDevices) {
-            if (leAudio.get().getConnectionPolicy(dev) != CONNECTION_POLICY_ALLOWED) {
-                int bondState = mAdapterService.getBondState(dev);
-                if (bondState != BluetoothDevice.BOND_BONDED) {
-                    Log.w(
-                            TAG,
-                            log
-                                    + "member"
-                                    + dev
-                                    + " not bonded, do not set LEA policy to ALLOWED.");
-                } else {
-                    /* Setting LeAudio service as allowed is sufficient,
-                     * because other LeAudio services e.g. VC will
-                     * be enabled by LeAudio service automatically.
-                     */
-                    Log.d(TAG, log + "...." + dev);
-                    leAudio.get().setConnectionPolicy(dev, CONNECTION_POLICY_ALLOWED);
-                }
-            }
-        }
-    }
-
     private void disconnectSapOnOtherDevice(BluetoothDevice connectingDevice) {
         if (!Flags.disconnectSapOnOtherDeviceConnection()) {
             return;
@@ -243,8 +168,6 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
                     disconnectSapOnOtherDevice(device);
                 }
                 case BluetoothProfile.LE_AUDIO -> disconnectSapOnOtherDevice(device);
-                case BluetoothProfile.CSIP_SET_COORDINATOR ->
-                        handleConnectionPolicyAfterCsipConnect(device);
                 default -> {} // Nothing to do
             }
             connectOtherProfile(device);
