@@ -233,7 +233,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
 
     // return true if device support Hearing Access Service and it has not been manually disabled
     private boolean shouldEnableHapByDefault(BluetoothDevice device, ParcelUuid[] uuids) {
-        final var hap = mAdapterService.getHapClientService();
+        final var hap = mAdapterService.getProfileManager().getHapClient();
         if (hap.isEmpty()) {
             Log.e(TAG, "shouldEnableHapByDefault: No HapClientService");
             return false;
@@ -255,7 +255,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         final var battery = mAdapterService.getProfileManager().getBattery();
         final var bassClient = mAdapterService.getProfileManager().getBassClient();
         final var csipSetCoordinator = mAdapterService.getProfileManager().getCsipSetCoordinator();
-        final var hapClient = mAdapterService.getHapClientService();
+        final var hapClient = mAdapterService.getProfileManager().getHapClient();
         final var headset = mAdapterService.getHeadsetService();
         final var hearingAid = mAdapterService.getHearingAidService();
         final var hidHost = mAdapterService.getHidHostService();
@@ -982,7 +982,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         final var bassClient = mAdapterService.getProfileManager().getBassClient();
         final var battery = mAdapterService.getProfileManager().getBattery();
         final var csipSetCoordinator = mAdapterService.getProfileManager().getCsipSetCoordinator();
-        final var hapClient = mAdapterService.getHapClientService();
+        final var hapClient = mAdapterService.getProfileManager().getHapClient();
         final var headset = mAdapterService.getHeadsetService();
         final var hidHost = mAdapterService.getHidHostService();
         final var leAudio = mAdapterService.getLeAudioService();

@@ -133,6 +133,12 @@ class ProfileManager {
 
     fun getMcpClient() = findStarted(McpClientService::class.java)
 
+    @get:JvmName("hapClient_DO_NOT_USE_FROM_JAVA")
+    val hapClient: HapClientService?
+        get() = findStarted<HapClientService>()
+
+    fun getHapClient() = findStarted(HapClientService::class.java)
+
     @get:JvmName("hidDevice_DO_NOT_USE_FROM_JAVA")
     val hidDevice: HidDeviceService?
         get() = findStarted<HidDeviceService>()

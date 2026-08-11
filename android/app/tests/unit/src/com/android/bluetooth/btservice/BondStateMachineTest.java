@@ -730,7 +730,12 @@ public class BondStateMachineTest {
     @Test
     public void clearProfilePriority() {
         doReturn(Optional.of(mHidHostService)).when(mAdapterService).getHidHostService();
-        mockProfiles(mAdapterService, mA2dpService, mA2dpSinkService, mCsipSetCoordinatorService);
+        var profileManager =
+                mockProfiles(
+                        mAdapterService,
+                        mA2dpService,
+                        mA2dpSinkService,
+                        mCsipSetCoordinatorService);
         // Random profile intentionally left out to test empty case
         doReturn(Optional.empty()).when(mAdapterService).getHeadsetService();
         doReturn(Optional.of(mHeadsetClientService))
@@ -743,7 +748,7 @@ public class BondStateMachineTest {
                 .when(mAdapterService)
                 .getVolumeControlService();
         // Random profile intentionally left out to test empty case
-        doReturn(Optional.empty()).when(mAdapterService).getHapClientService();
+        doReturn(Optional.empty()).when(profileManager).getHapClient();
 
         mStateMachine.clearPermissionsAndPolicies(mDevice, BluetoothDevice.TRANSPORT_AUTO);
 
@@ -1048,7 +1053,12 @@ public class BondStateMachineTest {
 
         // Mock profile services to be present
         doReturn(Optional.of(mHidHostService)).when(mAdapterService).getHidHostService();
-        mockProfiles(mAdapterService, mA2dpService, mA2dpSinkService, mCsipSetCoordinatorService);
+        mockProfiles(
+                mAdapterService,
+                mA2dpService,
+                mA2dpSinkService,
+                mCsipSetCoordinatorService,
+                mHapClientService);
         doReturn(Optional.of(mHeadsetService)).when(mAdapterService).getHeadsetService();
         doReturn(Optional.of(mHeadsetClientService))
                 .when(mAdapterService)
@@ -1058,7 +1068,6 @@ public class BondStateMachineTest {
         doReturn(Optional.of(mVolumeControlService))
                 .when(mAdapterService)
                 .getVolumeControlService();
-        doReturn(Optional.of(mHapClientService)).when(mAdapterService).getHapClientService();
 
         // Simulate native callback for bond removal success
         mStateMachine.bondStateChangeCallback(

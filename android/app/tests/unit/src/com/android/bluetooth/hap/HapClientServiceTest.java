@@ -92,7 +92,6 @@ import platform.test.runner.parameterized.Parameters;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 /** Test cases for {@link HapClientService}. */
 @MediumTest

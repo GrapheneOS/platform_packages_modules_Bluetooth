@@ -110,13 +110,15 @@ public class TestUtils {
         }
     }
 
-    public static void mockProfiles(AdapterService adapterService, ProfileService... profiles) {
+    public static ProfileManager mockProfiles(
+            AdapterService adapterService, ProfileService... profiles) {
         ProfileManager profileManager = spy(new ProfileManager());
         doReturn(profileManager).when(adapterService).getProfileManager();
         for (ProfileService profile : profiles) {
             Class<? extends ProfileService> klass = profile.getClass();
             doReturn(Optional.of(profile)).when(profileManager).findStarted(klass);
         }
+        return profileManager;
     }
 
     /**

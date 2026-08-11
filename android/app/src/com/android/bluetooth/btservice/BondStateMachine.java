@@ -1190,7 +1190,7 @@ public final class BondStateMachine extends StateMachine {
                         mAdapterService.getLeAudioService(),
                         mAdapterService.getProfileManager().getCsipSetCoordinator(),
                         mAdapterService.getVolumeControlService(),
-                        mAdapterService.getHapClientService())
+                        mAdapterService.getProfileManager().getHapClient())
                 .flatMap(Optional::stream)
                 .forEach(profile -> profile.setConnectionPolicy(device, CONNECTION_POLICY_UNKNOWN));
     }
@@ -1238,7 +1238,7 @@ public final class BondStateMachine extends StateMachine {
             connectableProfiles.add(mAdapterService.getLeAudioService());
             connectableProfiles.add(mAdapterService.getProfileManager().getCsipSetCoordinator());
             connectableProfiles.add(mAdapterService.getVolumeControlService());
-            connectableProfiles.add(mAdapterService.getHapClientService());
+            connectableProfiles.add(mAdapterService.getProfileManager().getHapClient());
         }
 
         if (bredrBondRemoved && leBondRemoved) {

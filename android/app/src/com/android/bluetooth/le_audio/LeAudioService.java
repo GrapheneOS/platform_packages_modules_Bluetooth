@@ -5337,7 +5337,10 @@ public class LeAudioService extends ConnectableProfile {
                 getAdapterService()
                         .getVolumeControlService()
                         .ifPresent(vcp -> vcp.disconnect(device));
-                getAdapterService().getHapClientService().ifPresent(hap -> hap.disconnect(device));
+                getAdapterService()
+                        .getProfileManager()
+                        .getHapClient()
+                        .ifPresent(hap -> hap.disconnect(device));
                 getAdapterService()
                         .getProfileManager()
                         .getBassClient()
@@ -5370,7 +5373,7 @@ public class LeAudioService extends ConnectableProfile {
             vcs.get().setConnectionPolicy(device, connectionPolicy);
         }
 
-        final var hapClient = getAdapterService().getHapClientService();
+        final var hapClient = getAdapterService().getProfileManager().getHapClient();
         if (hapClient.isPresent() && Util.arrayContains(featureUuids, BluetoothUuid.HAS)) {
             if (Flags.hapOnMainLooper()) {
                 hapClient.get().post(h -> h.setConnectionPolicy(device, connectionPolicy));

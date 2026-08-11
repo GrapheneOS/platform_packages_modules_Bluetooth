@@ -855,10 +855,6 @@ public class AdapterService extends Service {
         return mDisplayListener;
     }
 
-    public Optional<HapClientService> getHapClientService() {
-        return mProfileManager.findStarted(HapClientService.class);
-    }
-
     public Optional<HeadsetService> getHeadsetService() {
         return mProfileManager.findStarted(HeadsetService.class);
     }
