@@ -233,14 +233,12 @@ public class LeAudioBroadcastServiceTest extends BaseRealStorageManagerTest {
         ExtendedMockito.doReturn(true)
                 .when(() -> Config.isProfileSupported(BluetoothProfile.LE_AUDIO));
 
-        doReturn(Optional.of(mTbsService)).when(mAdapterService).getTbsService();
-
         MetricsLogger.setInstanceForTesting(mMetricsLogger);
 
         mockGetSystemService(mAdapterService, AudioManager.class, mAudioManager);
         mockGetSystemService(mAdapterService, MediaSessionManager.class, mMediaSessionManager);
 
-        mockProfiles(mAdapterService, mBassClientService);
+        mockProfiles(mAdapterService, mBassClientService, mTbsService);
 
         mLooper = new TestLooper();
 

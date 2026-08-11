@@ -3643,7 +3643,7 @@ public class LeAudioService extends ConnectableProfile {
             return;
         }
 
-        final var tbsService = getAdapterService().getTbsService();
+        final var tbsService = getAdapterService().getProfileManager().getTbs();
         if (tbsService.isEmpty()) {
             Log.w(TAG, "updateInbandRingtoneForTheGroup, tbsService not available");
             return;
@@ -5642,7 +5642,8 @@ public class LeAudioService extends ConnectableProfile {
                 .ifPresent(mcp -> mcp.setDeviceAuthorized(device, authorize));
 
         getAdapterService()
-                .getTbsService()
+                .getProfileManager()
+                .getTbs()
                 .ifPresent(tbsService -> tbsService.setDeviceAuthorized(device, authorize));
 
         getAdapterService()
@@ -5658,7 +5659,8 @@ public class LeAudioService extends ConnectableProfile {
                 .ifPresent(mcp -> mcp.removeDeviceAuthorizationInfo(device));
 
         getAdapterService()
-                .getTbsService()
+                .getProfileManager()
+                .getTbs()
                 .ifPresent(tbsService -> tbsService.removeDeviceAuthorizationInfo(device));
     }
 

@@ -298,8 +298,6 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         ExtendedMockito.doReturn(true)
                 .when(() -> Config.isProfileSupported(BluetoothProfile.LE_AUDIO));
 
-        doReturn(Optional.of(mTbsService)).when(mAdapterService).getTbsService();
-
         doAnswer(invocation -> mBondedDevices).when(mAdapterService).getBondedDevices();
         doAnswer(
                         invocation -> {
@@ -332,7 +330,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
                 .when(mAdapterService)
                 .getDeviceFromByte(Util.getBytesFromAddress("FF:FF:FF:FF:FF:FF"));
 
-        mockProfiles(mAdapterService, mA2dpService, mBassClientService);
+        mockProfiles(mAdapterService, mA2dpService, mBassClientService, mTbsService);
         doReturn(Optional.of(mCsipSetCoordinatorService))
                 .when(mAdapterService)
                 .getCsipSetCoordinatorService();

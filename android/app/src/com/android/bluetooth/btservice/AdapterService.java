@@ -883,10 +883,6 @@ public class AdapterService extends Service {
         return mProfileManager.findStarted(LeAudioService.class);
     }
 
-    public Optional<TbsService> getTbsService() {
-        return mProfileManager.findStarted(TbsService.class);
-    }
-
     public Optional<BluetoothMapService> getMapService() {
         return mProfileManager
                 .findStarted(BluetoothMapService.class)

@@ -165,6 +165,12 @@ class ProfileManager {
 
     fun getSap() = findStarted(SapService::class.java)
 
+    @get:JvmName("tbs_DO_NOT_USE_FROM_JAVA")
+    val tbs: TbsService?
+        get() = findStarted<TbsService>()
+
+    fun getTbs() = findStarted(TbsService::class.java)
+
     // [Profile Getters End]
 
     fun register(profile: ProfileService) {
