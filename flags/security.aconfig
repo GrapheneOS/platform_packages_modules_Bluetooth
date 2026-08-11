@@ -31,4 +31,14 @@ flag {
     }
 }
 
+flag {
+    name: "validate_attribution_source_disavowal_leaf_only"
+    namespace: "bluetooth"
+    description: "Validate Bluetooth scan location disavowal against caller AttributionSource leaf node instead of terminal next node"
+    bug: "545270470"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
 
