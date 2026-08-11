@@ -526,7 +526,8 @@ public class HapClientService extends ConnectableProfile {
     }
 
     int getHapGroup(BluetoothDevice device) {
-        final var csipSetCoordinator = getAdapterService().getCsipSetCoordinatorService();
+        final var csipSetCoordinator =
+                getAdapterService().getProfileManager().getCsipSetCoordinator();
         if (csipSetCoordinator.isPresent()) {
             final Map<Integer, ParcelUuid> groups =
                     csipSetCoordinator.get().getGroupUuidMapByDevice(device);
@@ -695,7 +696,8 @@ public class HapClientService extends ConnectableProfile {
         }
 
         return getAdapterService()
-                .getCsipSetCoordinatorService()
+                .getProfileManager()
+                .getCsipSetCoordinator()
                 .map(csipClient -> csipClient.getAllGroupIds(BluetoothUuid.CAP).contains(groupId))
                 .orElse(false);
     }
@@ -779,7 +781,8 @@ public class HapClientService extends ConnectableProfile {
         }
 
         return getAdapterService()
-                .getCsipSetCoordinatorService()
+                .getProfileManager()
+                .getCsipSetCoordinator()
                 .map(csipClient -> csipClient.getGroupDevicesOrdered(groupId))
                 .orElse(emptyList());
     }

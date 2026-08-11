@@ -5331,7 +5331,8 @@ public class LeAudioService extends ConnectableProfile {
             if (Flags.softLeaudioHealthDisable() && isLeAudioSuppressed(device)) {
                 // Disconnect other related profiles
                 getAdapterService()
-                        .getCsipSetCoordinatorService()
+                        .getProfileManager()
+                        .getCsipSetCoordinator()
                         .ifPresent(csis -> csis.disconnect(device));
                 getAdapterService()
                         .getVolumeControlService()
@@ -5378,7 +5379,8 @@ public class LeAudioService extends ConnectableProfile {
             }
         }
 
-        final var csipSetCoordinator = getAdapterService().getCsipSetCoordinatorService();
+        final var csipSetCoordinator =
+                getAdapterService().getProfileManager().getCsipSetCoordinator();
         // Disallow setting CSIP to forbidden until characteristic reads are complete
         if (csipSetCoordinator.isPresent()
                 && Util.arrayContains(featureUuids, BluetoothUuid.COORDINATED_SET)) {

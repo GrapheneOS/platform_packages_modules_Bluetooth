@@ -1188,7 +1188,7 @@ public final class BondStateMachine extends StateMachine {
                         mAdapterService.getProfileManager().getA2dpSink(),
                         mAdapterService.getPbapClientService(),
                         mAdapterService.getLeAudioService(),
-                        mAdapterService.getCsipSetCoordinatorService(),
+                        mAdapterService.getProfileManager().getCsipSetCoordinator(),
                         mAdapterService.getVolumeControlService(),
                         mAdapterService.getHapClientService())
                 .flatMap(Optional::stream)
@@ -1236,7 +1236,7 @@ public final class BondStateMachine extends StateMachine {
 
         if (leBondRemoved) {
             connectableProfiles.add(mAdapterService.getLeAudioService());
-            connectableProfiles.add(mAdapterService.getCsipSetCoordinatorService());
+            connectableProfiles.add(mAdapterService.getProfileManager().getCsipSetCoordinator());
             connectableProfiles.add(mAdapterService.getVolumeControlService());
             connectableProfiles.add(mAdapterService.getHapClientService());
         }

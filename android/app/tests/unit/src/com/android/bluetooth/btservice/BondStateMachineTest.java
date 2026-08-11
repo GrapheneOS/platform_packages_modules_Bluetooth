@@ -730,7 +730,7 @@ public class BondStateMachineTest {
     @Test
     public void clearProfilePriority() {
         doReturn(Optional.of(mHidHostService)).when(mAdapterService).getHidHostService();
-        mockProfiles(mAdapterService, mA2dpService, mA2dpSinkService);
+        mockProfiles(mAdapterService, mA2dpService, mA2dpSinkService, mCsipSetCoordinatorService);
         // Random profile intentionally left out to test empty case
         doReturn(Optional.empty()).when(mAdapterService).getHeadsetService();
         doReturn(Optional.of(mHeadsetClientService))
@@ -739,9 +739,6 @@ public class BondStateMachineTest {
         // Random profile intentionally left out to test empty case
         doReturn(Optional.empty()).when(mAdapterService).getPbapClientService();
         doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
-        doReturn(Optional.of(mCsipSetCoordinatorService))
-                .when(mAdapterService)
-                .getCsipSetCoordinatorService();
         doReturn(Optional.of(mVolumeControlService))
                 .when(mAdapterService)
                 .getVolumeControlService();
@@ -1051,16 +1048,13 @@ public class BondStateMachineTest {
 
         // Mock profile services to be present
         doReturn(Optional.of(mHidHostService)).when(mAdapterService).getHidHostService();
-        mockProfiles(mAdapterService, mA2dpService, mA2dpSinkService);
+        mockProfiles(mAdapterService, mA2dpService, mA2dpSinkService, mCsipSetCoordinatorService);
         doReturn(Optional.of(mHeadsetService)).when(mAdapterService).getHeadsetService();
         doReturn(Optional.of(mHeadsetClientService))
                 .when(mAdapterService)
                 .getHeadsetClientService();
         doReturn(Optional.of(mPbapClientService)).when(mAdapterService).getPbapClientService();
         doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
-        doReturn(Optional.of(mCsipSetCoordinatorService))
-                .when(mAdapterService)
-                .getCsipSetCoordinatorService();
         doReturn(Optional.of(mVolumeControlService))
                 .when(mAdapterService)
                 .getVolumeControlService();

@@ -1954,7 +1954,7 @@ public class BassClientService extends ConnectableProfile {
 
     private List<BluetoothDevice> getTargetDeviceList(BluetoothDevice device, boolean isGroupOp) {
         if (isGroupOp) {
-            final var csipClient = getAdapterService().getCsipSetCoordinatorService();
+            final var csipClient = getAdapterService().getProfileManager().getCsipSetCoordinator();
             if (csipClient.isPresent()) {
                 // Check for coordinated set of devices in the context of CAP
                 List<BluetoothDevice> csipDevices =

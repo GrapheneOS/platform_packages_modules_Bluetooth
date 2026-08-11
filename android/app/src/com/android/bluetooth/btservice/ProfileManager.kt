@@ -115,6 +115,12 @@ class ProfileManager {
 
     fun getCcpClient() = findStarted(CcpClientService::class.java)
 
+    @get:JvmName("csipSetCoordinator_DO_NOT_USE_FROM_JAVA")
+    val csipSetCoordinator: CsipSetCoordinatorService?
+        get() = findStarted<CsipSetCoordinatorService>()
+
+    fun getCsipSetCoordinator() = findStarted(CsipSetCoordinatorService::class.java)
+
     @get:JvmName("gatt_DO_NOT_USE_FROM_JAVA")
     val gatt: GattService?
         get() = findStarted<GattService>()

@@ -855,10 +855,6 @@ public class AdapterService extends Service {
         return mDisplayListener;
     }
 
-    public Optional<CsipSetCoordinatorService> getCsipSetCoordinatorService() {
-        return mProfileManager.findStarted(CsipSetCoordinatorService.class);
-    }
-
     public Optional<HapClientService> getHapClientService() {
         return mProfileManager.findStarted(HapClientService.class);
     }
@@ -3045,13 +3041,10 @@ public class AdapterService extends Service {
         deviceProp.setBondingInitiatedLocally(false);
 
         Set<BluetoothDevice> devices = new HashSet<BluetoothDevice>(List.of(device));
-        Optional<CsipSetCoordinatorService> csipSetCoordinatorService =
-                getCsipSetCoordinatorService();
-        if (csipSetCoordinatorService.isPresent()) {
+        final var csipSetCoordinator = mProfileManager.getCsipSetCoordinator();
+        if (csipSetCoordinator.isPresent()) {
             List<BluetoothDevice> groupDevices =
-                    csipSetCoordinatorService
-                            .get()
-                            .getGroupDevicesOrdered(device, BluetoothUuid.CAP);
+                    csipSetCoordinator.get().getGroupDevicesOrdered(device, BluetoothUuid.CAP);
             if (!groupDevices.isEmpty()) {
                 Log.i(TAG, header + "Group devices found: " + groupDevices);
                 devices.addAll(groupDevices);

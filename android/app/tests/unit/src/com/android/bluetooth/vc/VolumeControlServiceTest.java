@@ -150,9 +150,8 @@ public class VolumeControlServiceTest {
                 .when(mAdapterService)
                 .getRemoteUuids(any(BluetoothDevice.class));
 
-        doReturn(Optional.of(mCsipService)).when(mAdapterService).getCsipSetCoordinatorService();
         doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
-        mockProfiles(mAdapterService, mBassClientService);
+        mockProfiles(mAdapterService, mBassClientService, mCsipService);
 
         doReturn(MEDIA_MIN_VOL)
                 .when(mAudioManager)

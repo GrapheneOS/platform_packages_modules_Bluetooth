@@ -461,9 +461,8 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
                         mAdapterService, mStorage, mScanController, mLooper.getLooper());
         mBassClientService.setAvailable(true);
 
-        doReturn(Optional.of(mCsipService)).when(mAdapterService).getCsipSetCoordinatorService();
         doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
-        mockProfiles(mAdapterService, mMcpService);
+        mockProfiles(mAdapterService, mCsipService, mMcpService);
 
         mBassScanCallbackCaptor = ArgumentCaptor.forClass(IScannerCallback.class);
         doAnswer(invocation -> null)
