@@ -1713,16 +1713,25 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void dial_nullNumber_callCreatedWithEmptyStringAndDialCommandSent() {
+    public void dial_nullNumber_returnsNull() {
         initToConnectedState();
 
         HfpClientCall call = mHeadsetClientStateMachine.dial(null);
         mTestLooper.dispatchAll();
 
-        assertThat(call).isNotNull();
-        assertThat(call.getUri()).isEqualTo("");
-        assertThat(call.isOutgoing()).isTrue();
-        verify(mNativeInterface).dial(mDevice, "");
+        assertThat(call).isNull();
+        verify(mNativeInterface, never()).dial(any(), anyString());
+    }
+
+    @Test
+    public void dial_emptyNumber_returnsNull() {
+        initToConnectedState();
+
+        HfpClientCall call = mHeadsetClientStateMachine.dial("");
+        mTestLooper.dispatchAll();
+
+        assertThat(call).isNull();
+        verify(mNativeInterface, never()).dial(any(), anyString());
     }
 
     @Test
