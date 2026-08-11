@@ -24,6 +24,8 @@ import com.android.internal.annotations.VisibleForTesting
 import java.util.Objects
 import java.util.function.Consumer
 
+private const val TAG = "VapServerNativeCallback"
+
 /** Voice Assistant Profile Server Native Callback (from native to Java). */
 class VapServerNativeCallback(adapterService: AdapterService, vapServerService: VapServerService) :
     NativeCallback(adapterService) {
@@ -62,9 +64,5 @@ class VapServerNativeCallback(adapterService: AdapterService, vapServerService: 
         val device = getDevice(address)
         Log.d(TAG, "onStopVaSession: device=$device")
         sendMessageToService { service: VapServerService -> service.onStopVaSession(device) }
-    }
-
-    companion object {
-        private val TAG = VapServerNativeCallback::class.java.simpleName
     }
 }

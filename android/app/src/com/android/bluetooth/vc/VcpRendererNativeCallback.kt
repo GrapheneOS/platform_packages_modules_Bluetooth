@@ -20,6 +20,8 @@ import android.util.Log
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.profile.NativeCallback
 
+private const val TAG = "VcpRendererNativeCallback"
+
 /**
  * Callback interface for the VCP Renderer Native Interface. These methods are called from the
  * native layer.
@@ -43,9 +45,5 @@ class VcpRendererNativeCallback(
     fun onVolumeStateChangeRequest(volume: Int, muteState: Int) {
         Log.d(TAG, "onVolumeStateChangeRequest: volume=$volume, muteState=$muteState")
         service.post { service.onVolumeStateChangeRequest(volume, muteState) }
-    }
-
-    companion object {
-        private val TAG = VcpRendererNativeCallback::class.java.simpleName
     }
 }

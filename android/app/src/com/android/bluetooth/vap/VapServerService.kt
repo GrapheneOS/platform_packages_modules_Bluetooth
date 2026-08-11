@@ -38,6 +38,8 @@ import com.android.bluetooth.profile.ProfileService
 import com.android.internal.annotations.VisibleForTesting
 import java.util.Objects
 
+private const val TAG = "VapServerService"
+
 /** Provides Bluetooth Voice Assistant profile, as a service. */
 class VapServerService
 @JvmOverloads
@@ -250,8 +252,6 @@ constructor(
     }
 
     companion object {
-        private val TAG = VapServerService::class.java.simpleName
-
         @JvmStatic
         fun isEnabled(): Boolean {
             return SystemProperties.getBoolean("bluetooth.profile.vap.server.enabled", false)

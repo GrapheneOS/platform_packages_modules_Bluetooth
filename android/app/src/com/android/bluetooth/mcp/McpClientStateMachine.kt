@@ -29,6 +29,8 @@ import com.android.internal.util.StateMachine
 import java.time.Duration
 import java.util.HashMap
 
+private const val TAG = "McpClientStateMachine"
+
 class McpClientStateMachine(
     private val service: McpClientService,
     private val device: BluetoothDevice,
@@ -386,8 +388,6 @@ class McpClientStateMachine(
     }
 
     companion object {
-        private val TAG = McpClientStateMachine::class.java.simpleName
-
         const val MESSAGE_CONNECT = 1
         const val MESSAGE_DISCONNECT = 2
         const val MESSAGE_CONNECTION_STATE_CHANGED = 101

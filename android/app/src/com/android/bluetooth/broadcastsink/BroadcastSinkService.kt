@@ -65,6 +65,8 @@ import java.util.ArrayDeque
 import java.util.HashMap
 import java.util.HashSet
 
+private const val TAG = "BroadcastSinkService"
+
 /**
  * Provides Bluetooth LE Broadcast Sink profile, as a service. This service enables the device to
  * act as a Broadcast Sink, allowing it to scan for, synchronize with, and receive audio from LE
@@ -1944,8 +1946,6 @@ class BroadcastSinkService(
 
     // Message constants for Handler
     companion object {
-        private val TAG = BroadcastSinkService::class.java.simpleName
-
         // Virtual/Sentinel MAC address used as a workaround to represent the local Broadcast
         // Sink device as a virtual remote active device for AudioManager routing. This value
         // is defined locally in the Bluetooth module and does not depend on external HAL configs.

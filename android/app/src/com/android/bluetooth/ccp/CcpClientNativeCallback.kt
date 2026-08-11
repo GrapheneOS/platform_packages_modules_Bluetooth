@@ -21,6 +21,8 @@ import android.util.Log
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.profile.NativeCallback
 
+private const val TAG = "CcpClientNativeCallback"
+
 /** Callbacks from the CcpClientNativeInterface back to the Android Kotlin layer. */
 class CcpClientNativeCallback(
     adapterService: AdapterService,
@@ -139,9 +141,5 @@ class CcpClientNativeCallback(
         val device = getDevice(address)
         Log.d(TAG, "onBearerSignalStrength: device=$device, strength=$strength")
         service.executeOnStateMachine(device) { sm -> sm.onBearerSignalStrength(strength) }
-    }
-
-    companion object {
-        private val TAG = CcpClientNativeCallback::class.java.simpleName
     }
 }

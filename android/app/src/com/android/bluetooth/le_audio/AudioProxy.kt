@@ -36,6 +36,8 @@ import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
 import com.android.modules.utils.build.SdkLevel
 
+private const val TAG = "AudioProxy"
+
 /**
  * Abstracts away all interactions with the Android Audio framework.
  *
@@ -464,7 +466,6 @@ open class AudioProxy(
     }
 
     companion object {
-        private val TAG = AudioProxy::class.java.simpleName
         private const val ACTIVE_AUDIO_DEVICE_DEBUG_TAG = "[DEVICE_INFO_DEBUG]"
         private const val USE_AUDIO_PERIPHERAL_INFO_PROP =
             "bluetooth.profile.leaudio_peripheral.dedicated_audio_device.enabled"

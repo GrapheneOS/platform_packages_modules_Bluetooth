@@ -37,6 +37,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import kotlin.jvm.JvmOverloads
 
+private const val TAG = "LeAudioPeripheralService"
+
 /**
  * Provides Bluetooth LE Audio Peripheral services to the system.
  *
@@ -324,8 +326,6 @@ constructor(
     }
 
     companion object {
-        private val TAG = LeAudioPeripheralService::class.java.simpleName
-
         @JvmStatic
         fun isEnabled(): Boolean {
             val isTmapCtEnabled =

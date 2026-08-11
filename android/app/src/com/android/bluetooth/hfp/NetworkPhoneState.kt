@@ -27,6 +27,8 @@ import android.util.Log
 import com.android.bluetooth.btservice.AdapterService
 import com.android.internal.annotations.GuardedBy
 
+private const val TAG = "NetworkPhoneState"
+
 /**
  * Class that manages Network states for non-cellular devices (e.g., Desktop, TV)
  *
@@ -284,8 +286,6 @@ class NetworkPhoneState(
     }
 
     companion object {
-        private val TAG = NetworkPhoneState::class.java.simpleName
-
         // PhoneStateListener.LISTEN_NONE is 0. Defined locally to avoid deprecation warnings
         // from PhoneStateListener.
         private const val LISTEN_NONE = 0

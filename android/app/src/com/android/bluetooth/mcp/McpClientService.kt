@@ -28,6 +28,8 @@ import com.android.bluetooth.media_audio.sink.MediaAudioServer
 import com.android.bluetooth.profile.ConnectableProfile
 import java.util.HashMap
 
+private const val TAG = "McpClientService"
+
 /** Service for the Media Control Profile (MCP) Client. */
 class McpClientService
 @JvmOverloads
@@ -237,8 +239,6 @@ constructor(
     }
 
     companion object {
-        private val TAG = McpClientService::class.java.simpleName
-
         @JvmStatic
         fun isEnabled(): Boolean {
             return Flags.leaudioPeripheralMcpLinkAbstractionLayer() &&

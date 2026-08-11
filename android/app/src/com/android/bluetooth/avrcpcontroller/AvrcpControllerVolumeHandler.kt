@@ -31,6 +31,8 @@ import androidx.annotation.VisibleForTesting
 import com.android.bluetooth.util.registerReceiver
 import kotlin.math.roundToInt
 
+private const val TAG = "AvrcpControllerVolumeHandler"
+
 /**
  * Handler for [AvrcpControllerStateMachine] volume operations, which are handled differently
  * depending on volume strategy.
@@ -324,8 +326,6 @@ class AvrcpControllerVolumeHandler(
     }
 
     companion object {
-        private val TAG: String = AvrcpControllerVolumeHandler::class.java.getSimpleName()
-
         // Absolute Volume domain is [0, 127], with 0 -> 0% and 127 -> 100%. See Bluetooth AVRCP
         // specification, section 6.13.1, "Absolute Volume"
         private const val ABS_VOL_MAX = 127

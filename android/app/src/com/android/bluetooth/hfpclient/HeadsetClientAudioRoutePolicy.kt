@@ -27,6 +27,8 @@ import android.os.SystemProperties
 import android.util.Log
 import com.android.bluetooth.Util.isWatch
 
+private const val TAG: String = "HeadsetClientAudioRoutePolicy"
+
 /**
  * Maintains the audio routing policy for a Headset Client device.
  *
@@ -219,8 +221,6 @@ class HeadsetClientAudioRoutePolicy(val device: BluetoothDevice, context: Contex
     }
 
     companion object {
-        private val TAG: String = HeadsetClientAudioRoutePolicy::class.java.getSimpleName()
-
         /** handles the value of [BluetoothSinkAudioPolicy] from system property */
         private fun getAudioPolicySystemProp(propKey: String): Int {
             var prop = SystemProperties.getInt(propKey, POLICY_UNCONFIGURED)

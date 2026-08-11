@@ -32,6 +32,8 @@ import com.android.bluetooth.profile.ProfileService
 import com.android.bluetooth.util.registerReceiver
 import kotlin.math.roundToInt
 
+private const val TAG = "VcpRendererService"
+
 /** Service for the Volume Control Profile (VCP) Renderer. */
 class VcpRendererService
 @JvmOverloads
@@ -194,8 +196,6 @@ constructor(
     }
 
     companion object {
-        private val TAG = VcpRendererService::class.java.simpleName
-
         @JvmStatic
         fun isEnabled(): Boolean {
             return Flags.leaudioPeripheralVcpLinkAbstractionLayer() &&
