@@ -5638,7 +5638,8 @@ public class LeAudioService extends ConnectableProfile {
 
     private void setAuthorizationForRelatedProfiles(BluetoothDevice device, boolean authorize) {
         getAdapterService()
-                .getMcpService()
+                .getProfileManager()
+                .getMcp()
                 .ifPresent(mcp -> mcp.setDeviceAuthorized(device, authorize));
 
         getAdapterService()
@@ -5655,7 +5656,8 @@ public class LeAudioService extends ConnectableProfile {
 
     private void removeAuthorizationInfoForRelatedProfiles(BluetoothDevice device) {
         getAdapterService()
-                .getMcpService()
+                .getProfileManager()
+                .getMcp()
                 .ifPresent(mcp -> mcp.removeDeviceAuthorizationInfo(device));
 
         getAdapterService()

@@ -33,6 +33,7 @@ import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
 import static com.android.bluetooth.TestUtils.getRealDevice;
 import static com.android.bluetooth.TestUtils.getTestDevice;
 import static com.android.bluetooth.TestUtils.mockGetSystemService;
+import static com.android.bluetooth.TestUtils.mockProfiles;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -462,7 +463,7 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
 
         doReturn(Optional.of(mCsipService)).when(mAdapterService).getCsipSetCoordinatorService();
         doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
-        doReturn(Optional.of(mMcpService)).when(mAdapterService).getMcpService();
+        mockProfiles(mAdapterService, mMcpService);
 
         mBassScanCallbackCaptor = ArgumentCaptor.forClass(IScannerCallback.class);
         doAnswer(invocation -> null)

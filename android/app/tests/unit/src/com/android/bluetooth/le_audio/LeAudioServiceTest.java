@@ -330,7 +330,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
                 .when(mAdapterService)
                 .getDeviceFromByte(Util.getBytesFromAddress("FF:FF:FF:FF:FF:FF"));
 
-        mockProfiles(mAdapterService, mA2dpService, mBassClientService, mTbsService);
+        mockProfiles(mAdapterService, mA2dpService, mBassClientService, mMcpService, mTbsService);
         doReturn(Optional.of(mCsipSetCoordinatorService))
                 .when(mAdapterService)
                 .getCsipSetCoordinatorService();
@@ -338,7 +338,6 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         doReturn(Optional.of(mHeadsetService)).when(mAdapterService).getHeadsetService();
         doReturn(Optional.of(mHidHostService)).when(mAdapterService).getHidHostService();
         doReturn(Optional.of(mHearingAidService)).when(mAdapterService).getHearingAidService();
-        doReturn(Optional.of(mMcpService)).when(mAdapterService).getMcpService();
         doReturn(Optional.of(mVolumeControlService))
                 .when(mAdapterService)
                 .getVolumeControlService();

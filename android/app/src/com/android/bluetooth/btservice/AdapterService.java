@@ -883,10 +883,6 @@ public class AdapterService extends Service {
         return mProfileManager.findStarted(LeAudioService.class);
     }
 
-    public Optional<McpService> getMcpService() {
-        return mProfileManager.findStarted(McpService.class);
-    }
-
     public Optional<PbapClientService> getPbapClientService() {
         return mProfileManager
                 .findStarted(PbapClientService.class)

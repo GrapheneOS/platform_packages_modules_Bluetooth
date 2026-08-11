@@ -155,6 +155,12 @@ class ProfileManager {
     // TODO(b/543538260): Remove check of `isAvailable` after verifying its redundancy
     fun getMap() = findStarted(BluetoothMapService::class.java).filter { it.isAvailable }
 
+    @get:JvmName("mcp_DO_NOT_USE_FROM_JAVA")
+    val mcp: McpService?
+        get() = findStarted<McpService>()
+
+    fun getMcp() = findStarted(McpService::class.java)
+
     @get:JvmName("pan_DO_NOT_USE_FROM_JAVA")
     val pan: PanService?
         get() = findStarted<PanService>()
