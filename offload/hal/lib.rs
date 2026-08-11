@@ -63,7 +63,7 @@ pub extern "C" fn __add_bluetooth_hci_service(cintf: CInterface, inherit_rt: boo
     android_logger::init_once(
         android_logger::Config::default()
             .with_tag("swoff_hal")
-            .with_max_level(log::LevelFilter::Info),
+            .with_max_level(log::LevelFilter::Debug),
     );
     let features = binder::BinderFeatures { set_inherit_rt: inherit_rt, ..Default::default() };
     binder::add_service(
