@@ -917,8 +917,9 @@ bool L2CA_ReconfigCreditBasedConnsReq(const RawAddress& /* bda */, std::vector<u
       return false;
     }
 
-    if ((p_ccb->local_conn_cfg.mtu > p_cfg->mtu) || (p_ccb->local_conn_cfg.mps > p_cfg->mps)) {
-      log::warn("L2CAP - MPS or MTU reduction, CID: {}", cid);
+    if ((p_ccb->local_conn_cfg.mtu > p_cfg->mtu) ||
+        ((p_ccb->local_conn_cfg.mps > p_cfg->mps) && (lcids.size() > 1))) {
+      log::warn("L2CAP - MTU reduction or multi-channel MPS reduction, CID: {}", cid);
       return false;
     }
   }
