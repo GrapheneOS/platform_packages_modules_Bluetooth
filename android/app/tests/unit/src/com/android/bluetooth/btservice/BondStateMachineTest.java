@@ -736,15 +736,13 @@ public class BondStateMachineTest {
                         mA2dpService,
                         mA2dpSinkService,
                         mCsipSetCoordinatorService,
-                        mHeadsetClientService);
+                        mHeadsetClientService,
+                        mVolumeControlService);
         // Random profile intentionally left out to test empty case
         doReturn(Optional.empty()).when(mAdapterService).getHeadsetService();
         // Random profile intentionally left out to test empty case
         doReturn(Optional.empty()).when(profileManager).getPbapClient();
         doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
-        doReturn(Optional.of(mVolumeControlService))
-                .when(mAdapterService)
-                .getVolumeControlService();
         // Random profile intentionally left out to test empty case
         doReturn(Optional.empty()).when(profileManager).getHapClient();
 
@@ -1058,12 +1056,10 @@ public class BondStateMachineTest {
                 mCsipSetCoordinatorService,
                 mHapClientService,
                 mHeadsetClientService,
-                mPbapClientService);
+                mPbapClientService,
+                mVolumeControlService);
         doReturn(Optional.of(mHeadsetService)).when(mAdapterService).getHeadsetService();
         doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
-        doReturn(Optional.of(mVolumeControlService))
-                .when(mAdapterService)
-                .getVolumeControlService();
 
         // Simulate native callback for bond removal success
         mStateMachine.bondStateChangeCallback(

@@ -124,7 +124,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 /** Test cases for {@link LeAudioBroadcastService}. */
@@ -238,7 +237,7 @@ public class LeAudioBroadcastServiceTest extends BaseRealStorageManagerTest {
         mockGetSystemService(mAdapterService, AudioManager.class, mAudioManager);
         mockGetSystemService(mAdapterService, MediaSessionManager.class, mMediaSessionManager);
 
-        mockProfiles(mAdapterService, mBassClientService, mTbsService);
+        mockProfiles(mAdapterService, mBassClientService, mTbsService, mVolumeControlService);
 
         mLooper = new TestLooper();
 
@@ -256,10 +255,6 @@ public class LeAudioBroadcastServiceTest extends BaseRealStorageManagerTest {
                         mActivityManager,
                         mPackageManager);
         mService.setAvailable(true);
-
-        doReturn(Optional.of(mVolumeControlService))
-                .when(mAdapterService)
-                .getVolumeControlService();
 
         // Set up the State Changed receiver
         doReturn(mBroadcastDevice)

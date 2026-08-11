@@ -211,6 +211,12 @@ class ProfileManager {
 
     fun getTbs() = findStarted(TbsService::class.java)
 
+    @get:JvmName("volumeControl_DO_NOT_USE_FROM_JAVA")
+    val volumeControl: VolumeControlService?
+        get() = findStarted<VolumeControlService>()
+
+    fun getVolumeControl() = findStarted(VolumeControlService::class.java)
+
     // [Profile Getters End]
 
     fun register(profile: ProfileService) {

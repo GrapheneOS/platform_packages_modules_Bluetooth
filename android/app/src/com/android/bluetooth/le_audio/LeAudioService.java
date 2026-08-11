@@ -1116,7 +1116,7 @@ public class LeAudioService extends ConnectableProfile {
 
     @VisibleForTesting
     int getAudioDeviceGroupVolume(int groupId) {
-        final var volumeControl = getAdapterService().getVolumeControlService();
+        final var volumeControl = getAdapterService().getProfileManager().getVolumeControl();
         if (volumeControl.isEmpty()) {
             return IBluetoothVolumeControl.VOLUME_CONTROL_UNKNOWN_VOLUME;
         }
@@ -2324,7 +2324,7 @@ public class LeAudioService extends ConnectableProfile {
     }
 
     private void notifyVolumeControlServiceAboutActiveGroup(BluetoothDevice device) {
-        final var vcs = getAdapterService().getVolumeControlService();
+        final var vcs = getAdapterService().getProfileManager().getVolumeControl();
         if (vcs.isEmpty()) {
             return;
         }
@@ -5335,7 +5335,8 @@ public class LeAudioService extends ConnectableProfile {
                         .getCsipSetCoordinator()
                         .ifPresent(csis -> csis.disconnect(device));
                 getAdapterService()
-                        .getVolumeControlService()
+                        .getProfileManager()
+                        .getVolumeControl()
                         .ifPresent(vcp -> vcp.disconnect(device));
                 getAdapterService()
                         .getProfileManager()
@@ -5368,7 +5369,7 @@ public class LeAudioService extends ConnectableProfile {
                         + connectionPolicy);
         final ParcelUuid[] featureUuids = getAdapterService().getRemoteUuids(device);
 
-        final var vcs = getAdapterService().getVolumeControlService();
+        final var vcs = getAdapterService().getProfileManager().getVolumeControl();
         if (vcs.isPresent() && Util.arrayContains(featureUuids, BluetoothUuid.VOLUME_CONTROL)) {
             vcs.get().setConnectionPolicy(device, connectionPolicy);
         }
@@ -5595,7 +5596,7 @@ public class LeAudioService extends ConnectableProfile {
             }
         }
 
-        final var vcs = getAdapterService().getVolumeControlService();
+        final var vcs = getAdapterService().getProfileManager().getVolumeControl();
         if (vcs.isEmpty()) {
             return;
         }
@@ -5837,7 +5838,8 @@ public class LeAudioService extends ConnectableProfile {
 
     private void notifyGroupNodeAdded(BluetoothDevice device, int groupId) {
         getAdapterService()
-                .getVolumeControlService()
+                .getProfileManager()
+                .getVolumeControl()
                 .ifPresent(vcs -> vcs.handleGroupNodeAdded(groupId, device));
 
         synchronized (mLeAudioCallbacks) {

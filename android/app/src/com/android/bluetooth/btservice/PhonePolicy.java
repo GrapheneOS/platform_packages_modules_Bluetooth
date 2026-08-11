@@ -261,7 +261,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         final var hidHost = mAdapterService.getHidHostService();
         final var leAudio = mAdapterService.getLeAudioService();
         final var pan = mAdapterService.getProfileManager().getPan();
-        final var volumeControl = mAdapterService.getVolumeControlService();
+        final var volumeControl = mAdapterService.getProfileManager().getVolumeControl();
         final var mcpClient = mAdapterService.getProfileManager().getMcpClient();
         final var ccpClient = mAdapterService.getProfileManager().getCcpClient();
 
@@ -987,7 +987,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         final var hidHost = mAdapterService.getHidHostService();
         final var leAudio = mAdapterService.getLeAudioService();
         final var pan = mAdapterService.getProfileManager().getPan();
-        final var volumeControl = mAdapterService.getVolumeControlService();
+        final var volumeControl = mAdapterService.getProfileManager().getVolumeControl();
 
         if (headset.isPresent()) {
             if (!mHeadsetRetrySet.contains(device)

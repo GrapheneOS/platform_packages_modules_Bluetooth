@@ -871,10 +871,6 @@ public class AdapterService extends Service {
         return mProfileManager.findStarted(LeAudioService.class);
     }
 
-    public Optional<VolumeControlService> getVolumeControlService() {
-        return mProfileManager.findStarted(VolumeControlService.class);
-    }
-
     Optional<String> getCallingPackageName(String address) {
         CallerInfo info = mBondAttemptCallerInfo.get(address);
         if (info == null) {
