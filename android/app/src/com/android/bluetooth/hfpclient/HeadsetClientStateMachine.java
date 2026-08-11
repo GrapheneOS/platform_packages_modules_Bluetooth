@@ -2496,7 +2496,8 @@ public class HeadsetClientStateMachine extends StateMachine {
         mAdapterService.notifyProfileConnectionStateChangeToScan(
                 BluetoothProfile.HEADSET_CLIENT, prevState, newState);
         mAdapterService
-                .getPbapClientService()
+                .getProfileManager()
+                .getPbapClient()
                 .ifPresent(
                         pC ->
                                 pC.handleHeadsetClientConnectionStateChanged(

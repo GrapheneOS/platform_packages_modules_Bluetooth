@@ -871,12 +871,6 @@ public class AdapterService extends Service {
         return mProfileManager.findStarted(LeAudioService.class);
     }
 
-    public Optional<PbapClientService> getPbapClientService() {
-        return mProfileManager
-                .findStarted(PbapClientService.class)
-                .filter(ProfileService::isAvailable);
-    }
-
     public Optional<VolumeControlService> getVolumeControlService() {
         return mProfileManager.findStarted(VolumeControlService.class);
     }
@@ -4373,7 +4367,9 @@ public class AdapterService extends Service {
                 .getMapClient()
                 .ifPresent(profile -> profile.aclDisconnected(device, transport));
         mProfileManager.getSap().ifPresent(profile -> profile.aclDisconnected(device));
-        getPbapClientService().ifPresent(profile -> profile.aclDisconnected(device, transport));
+        mProfileManager
+                .getPbapClient()
+                .ifPresent(profile -> profile.aclDisconnected(device, transport));
     }
 
     /**
@@ -4437,7 +4433,8 @@ public class AdapterService extends Service {
         mProfileManager
                 .getMapClient()
                 .ifPresent(profile -> profile.receiveSdpSearchRecord(device, status, record, uuid));
-        getPbapClientService()
+        mProfileManager
+                .getPbapClient()
                 .ifPresent(profile -> profile.receiveSdpSearchRecord(device, status, record, uuid));
     }
 

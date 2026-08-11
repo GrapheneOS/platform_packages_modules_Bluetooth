@@ -41,6 +41,7 @@ import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
 
 import static com.android.bluetooth.TestUtils.getTestDevice;
 import static com.android.bluetooth.TestUtils.mockGetSystemService;
+import static com.android.bluetooth.TestUtils.mockProfiles;
 import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_ACTIVE;
 import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_DIALING;
 import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_HELD;
@@ -188,7 +189,7 @@ public class HeadsetClientStateMachineTest {
 
         setForceSetAudioPolicyProperty(null /* Unset, use provided default */);
 
-        doReturn(Optional.of(mPbapClientService)).when(mAdapterService).getPbapClientService();
+        mockProfiles(mAdapterService, mPbapClientService);
 
         doReturn(mRemoteDevices).when(mAdapterService).getRemoteDevices();
 
