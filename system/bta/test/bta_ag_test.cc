@@ -442,6 +442,25 @@ TEST_F(BtaAgScoTest, ag_sco_shutdown) {
   ASSERT_EQ(bta_ag_cb.sco.p_curr_scb, nullptr);
 }
 
+TEST_F_WITH_FLAGS(BtaAgScoTest, ag_sco_close_in_opening_st_inactive_device,
+                  REQUIRES_FLAGS_ENABLED(ACONFIG_FLAG(TEST_BT,
+                                                      hfp_cleanup_orphaned_sco_on_disconnect))) {
+  tBTA_AG_SCB* p_scb = &bta_ag_cb.scb[0];
+  p_scb->peer_addr = addr;
+  p_scb->sco_idx = 1;
+  bta_ag_cb.sco.state = BTA_AG_SCO_OPENING_ST;
+  bta_ag_cb.sco.p_curr_scb = p_scb;
+
+  bta_clear_active_device();
+
+  EXPECT_CALL(btm_client_interface_, BTM_RemoveSco(p_scb->sco_idx))
+          .WillOnce(Return(tBTM_STATUS::BTM_SUCCESS));
+
+  bta_ag_sco_close(p_scb, tBTA_AG_DATA::kEmpty);
+
+  ASSERT_EQ(bta_ag_cb.sco.state, BTA_AG_SCO_OPEN_CL_ST);
+}
+
 // Regression test for b/476894641
 TEST_F_WITH_FLAGS(BtaAgTest, bta_ag_at_parse_InvalidCommandPrefix,
                   REQUIRES_FLAGS_ENABLED(ACONFIG_FLAG(TEST_BT, handle_abnormal_at_command))) {

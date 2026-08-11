@@ -203,6 +203,7 @@ typedef enum : uint16_t {
   SCO_ST_PEND_UNSNIFF = 6,
   SCO_ST_PEND_ROLECHANGE = 7,
   SCO_ST_PEND_MODECHANGE = 8,
+  SCO_ST_PEND_DISCONNECT = 9,
 } tSCO_STATE;
 
 inline std::string sco_state_text(const tSCO_STATE& state) {
@@ -216,6 +217,7 @@ inline std::string sco_state_text(const tSCO_STATE& state) {
     CASE_RETURN_TEXT(SCO_ST_PEND_UNSNIFF);
     CASE_RETURN_TEXT(SCO_ST_PEND_ROLECHANGE);
     CASE_RETURN_TEXT(SCO_ST_PEND_MODECHANGE);
+    CASE_RETURN_TEXT(SCO_ST_PEND_DISCONNECT);
     default:
       return std::string("unknown_sco_state: ") + std::to_string(static_cast<uint16_t>(state));
   }

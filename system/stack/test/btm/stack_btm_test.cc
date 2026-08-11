@@ -40,6 +40,7 @@
 #include "stack/include/acl_hci_link_interface.h"
 #include "stack/include/btm_ble_api.h"
 #include "stack/include/btm_client_interface.h"
+#include "stack/include/sco_hci_link_interface.h"
 #include "stack/l2cap/l2c_int.h"
 #include "stack/mock/mock_stack_hcic_layer.h"
 #include "stack/rnr/remote_name_request.h"
@@ -361,6 +362,7 @@ TEST_F(StackBtmTest, sco_state_text) {
           std::make_pair(SCO_ST_PEND_UNSNIFF, "SCO_ST_PEND_UNSNIFF"),
           std::make_pair(SCO_ST_PEND_ROLECHANGE, "SCO_ST_PEND_ROLECHANGE"),
           std::make_pair(SCO_ST_PEND_MODECHANGE, "SCO_ST_PEND_MODECHANGE"),
+          std::make_pair(SCO_ST_PEND_DISCONNECT, "SCO_ST_PEND_DISCONNECT"),
   };
   for (const auto& state : states) {
     ASSERT_STREQ(state.second.c_str(), sco_state_text(state.first).c_str());
@@ -373,6 +375,122 @@ TEST_F(StackBtmTest, sco_state_text) {
 }
 
 TEST_F(StackBtmWithInitFreeTest, Init) { ASSERT_FALSE(btm_cb.rnr.remname_active); }
+
+TEST_F(StackBtmWithInitFreeTest, btm_remove_sco_connecting_transitions_to_pend_disconnect) {
+  set_com_android_bluetooth_flags_hfp_cleanup_orphaned_sco_on_disconnect(true);
+  uint16_t sco_inx = 0;
+  tSCO_CONN* p_sco = &btm_cb.sco_cb.sco_db[sco_inx];
+  p_sco->state = SCO_ST_CONNECTING;
+  p_sco->hci_handle = HCI_INVALID_HANDLE;
+
+  ASSERT_EQ(tBTM_STATUS::BTM_SUCCESS, get_btm_client_interface().sco.BTM_RemoveSco(sco_inx));
+  ASSERT_EQ(SCO_ST_PEND_DISCONNECT, p_sco->state);
+}
+
+TEST_F(StackBtmWithInitFreeTest, btm_remove_sco_w4_conn_rsp_transitions_to_pend_disconnect) {
+  set_com_android_bluetooth_flags_hfp_cleanup_orphaned_sco_on_disconnect(true);
+  uint16_t sco_inx = 0;
+  tSCO_CONN* p_sco = &btm_cb.sco_cb.sco_db[sco_inx];
+  p_sco->state = SCO_ST_W4_CONN_RSP;
+  p_sco->hci_handle = HCI_INVALID_HANDLE;
+
+  ASSERT_EQ(tBTM_STATUS::BTM_SUCCESS, get_btm_client_interface().sco.BTM_RemoveSco(sco_inx));
+  ASSERT_EQ(SCO_ST_PEND_DISCONNECT, p_sco->state);
+}
+
+TEST_F(StackBtmWithInitFreeTest, btm_remove_sco_pend_disconnect_idempotent) {
+  set_com_android_bluetooth_flags_hfp_cleanup_orphaned_sco_on_disconnect(true);
+  uint16_t sco_inx = 0;
+  tSCO_CONN* p_sco = &btm_cb.sco_cb.sco_db[sco_inx];
+  p_sco->state = SCO_ST_PEND_DISCONNECT;
+  p_sco->hci_handle = HCI_INVALID_HANDLE;
+
+  ASSERT_EQ(tBTM_STATUS::BTM_SUCCESS, get_btm_client_interface().sco.BTM_RemoveSco(sco_inx));
+  ASSERT_EQ(SCO_ST_PEND_DISCONNECT, p_sco->state);
+}
+
+TEST_F(StackBtmWithInitFreeTest, btm_create_sco_busy_when_in_pend_disconnect) {
+  RawAddress bda("11:22:33:44:55:66");
+  uint16_t sco_inx = 0;
+  tSCO_CONN* p_sco = &btm_cb.sco_cb.sco_db[0];
+  p_sco->state = SCO_ST_PEND_DISCONNECT;
+  p_sco->rem_bd_known = true;
+  p_sco->esco.data.bd_addr = bda;
+
+  ASSERT_EQ(tBTM_STATUS::BTM_BUSY, get_btm_client_interface().sco.BTM_CreateSco(
+                                           &bda, false, 0, &sco_inx, nullptr, nullptr));
+}
+
+TEST_F(StackBtmWithInitFreeTest, btm_sco_connected_in_pend_disconnect_disconnects) {
+  set_com_android_bluetooth_flags_hfp_cleanup_orphaned_sco_on_disconnect(true);
+  RawAddress bda("11:22:33:44:55:66");
+  uint16_t sco_inx = 0;
+  uint16_t hci_handle = 0x0042;
+  tSCO_CONN* p_sco = &btm_cb.sco_cb.sco_db[sco_inx];
+  p_sco->state = SCO_ST_PEND_DISCONNECT;
+  p_sco->rem_bd_known = true;
+  p_sco->esco.data.bd_addr = bda;
+
+  EXPECT_CALL(legacy_hci_mock_, Disconnect(hci_handle, HCI_ERR_PEER_USER)).Times(1);
+
+  tBTM_ESCO_DATA esco_data = {};
+  esco_data.bd_addr = bda;
+  btm_sco_connected(bda, hci_handle, &esco_data);
+
+  ASSERT_EQ(SCO_ST_DISCONNECTING, p_sco->state);
+  ASSERT_EQ(hci_handle, p_sco->hci_handle);
+}
+
+TEST_F(StackBtmWithInitFreeTest, btm_sco_connection_failed_in_pend_disconnect_terminates) {
+  set_com_android_bluetooth_flags_hfp_cleanup_orphaned_sco_on_disconnect(true);
+  RawAddress bda("11:22:33:44:55:66");
+  uint16_t sco_inx = 0;
+  uint16_t hci_handle = 0x0042;
+  tSCO_CONN* p_sco = &btm_cb.sco_cb.sco_db[sco_inx];
+  p_sco->state = SCO_ST_PEND_DISCONNECT;
+  p_sco->rem_bd_known = true;
+  p_sco->is_orig = true;
+  p_sco->esco.data.bd_addr = bda;
+
+  static bool disc_cb_called = false;
+  static SCO_CONNECTION_FAILURES disc_reason = NO_FAILURE;
+  disc_cb_called = false;
+  p_sco->p_disc_cb = [](uint16_t /* sco_inx */, SCO_CONNECTION_FAILURES reason) {
+    disc_cb_called = true;
+    disc_reason = reason;
+  };
+
+  tBTM_ESCO_DATA esco_data = {};
+  esco_data.bd_addr = bda;
+  btm_sco_connection_failed(HCI_ERR_ROLE_SWITCH_PENDING, bda, hci_handle, &esco_data);
+
+  ASSERT_TRUE(disc_cb_called);
+  ASSERT_EQ(INTERNAL_ERROR, disc_reason);
+  ASSERT_EQ(SCO_ST_UNUSED, p_sco->state);
+  ASSERT_EQ(HCI_INVALID_HANDLE, p_sco->hci_handle);
+  ASSERT_FALSE(p_sco->rem_bd_known);
+}
+
+TEST_F(StackBtmWithInitFreeTest,
+       btm_sco_create_command_status_failed_in_pend_disconnect_cleans_up) {
+  RawAddress bda("11:22:33:44:55:66");
+  uint16_t sco_inx = 0;
+  tSCO_CONN* p_sco = &btm_cb.sco_cb.sco_db[sco_inx];
+  p_sco->state = SCO_ST_PEND_DISCONNECT;
+  p_sco->is_orig = true;
+  p_sco->esco.data.bd_addr = bda;
+
+  static bool disc_cb_called = false;
+  disc_cb_called = false;
+  p_sco->p_disc_cb = [](uint16_t /* sco_inx */, SCO_CONNECTION_FAILURES /* reason */) {
+    disc_cb_called = true;
+  };
+
+  btm_sco_create_command_status_failed(HCI_ERR_COMMAND_DISALLOWED);
+
+  ASSERT_TRUE(disc_cb_called);
+  ASSERT_EQ(SCO_ST_UNUSED, p_sco->state);
+}
 
 using bluetooth::Uuid;
 
