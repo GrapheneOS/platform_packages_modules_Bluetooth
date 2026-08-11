@@ -855,10 +855,6 @@ public class AdapterService extends Service {
         return mDisplayListener;
     }
 
-    public Optional<BassClientService> getBassClientService() {
-        return mProfileManager.findStarted(BassClientService.class);
-    }
-
     public Optional<BatteryService> getBatteryService() {
         return mProfileManager.findStarted(BatteryService.class);
     }

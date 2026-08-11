@@ -97,6 +97,12 @@ class ProfileManager {
 
     fun getAvrcpTarget() = findStarted(AvrcpTargetService::class.java)
 
+    @get:JvmName("bassClient_DO_NOT_USE_FROM_JAVA")
+    val bassClient: BassClientService?
+        get() = findStarted<BassClientService>()
+
+    fun getBassClient() = findStarted(BassClientService::class.java)
+
     @get:JvmName("ccpClient_DO_NOT_USE_FROM_JAVA")
     val ccpClient: CcpClientService?
         get() = findStarted<CcpClientService>()

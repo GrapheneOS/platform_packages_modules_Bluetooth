@@ -33,6 +33,7 @@ import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
 import static com.android.bluetooth.TestUtils.getRealDevice;
 import static com.android.bluetooth.TestUtils.getTestDevice;
 import static com.android.bluetooth.TestUtils.mockGetSystemService;
+import static com.android.bluetooth.TestUtils.mockProfiles;
 import static com.android.bluetooth.le_audio.LeAudioConstants.INVALID_BROADCAST_ID;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -239,6 +240,8 @@ public class LeAudioBroadcastServiceTest extends BaseRealStorageManagerTest {
         mockGetSystemService(mAdapterService, AudioManager.class, mAudioManager);
         mockGetSystemService(mAdapterService, MediaSessionManager.class, mMediaSessionManager);
 
+        mockProfiles(mAdapterService, mBassClientService);
+
         mLooper = new TestLooper();
 
         doReturn("com.android.bluetooth").when(mAdapterService).getPackageName();
@@ -256,7 +259,6 @@ public class LeAudioBroadcastServiceTest extends BaseRealStorageManagerTest {
                         mPackageManager);
         mService.setAvailable(true);
 
-        doReturn(Optional.of(mBassClientService)).when(mAdapterService).getBassClientService();
         doReturn(Optional.of(mVolumeControlService))
                 .when(mAdapterService)
                 .getVolumeControlService();

@@ -253,7 +253,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         String log = "processInitProfilePriorities(" + device + "): ";
         final var a2dp = mAdapterService.getProfileManager().getA2dp();
         final var battery = mAdapterService.getBatteryService();
-        final var bassClient = mAdapterService.getBassClientService();
+        final var bassClient = mAdapterService.getProfileManager().getBassClient();
         final var csipSetCoordinator = mAdapterService.getCsipSetCoordinatorService();
         final var hapClient = mAdapterService.getHapClientService();
         final var headset = mAdapterService.getHeadsetService();
@@ -979,7 +979,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         }
 
         final var a2dp = mAdapterService.getProfileManager().getA2dp();
-        final var bassClient = mAdapterService.getBassClientService();
+        final var bassClient = mAdapterService.getProfileManager().getBassClient();
         final var battery = mAdapterService.getBatteryService();
         final var csipSetCoordinator = mAdapterService.getCsipSetCoordinatorService();
         final var hapClient = mAdapterService.getHapClientService();
