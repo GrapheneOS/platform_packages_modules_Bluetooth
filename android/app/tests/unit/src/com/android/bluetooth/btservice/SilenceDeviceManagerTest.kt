@@ -37,7 +37,6 @@ import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import com.google.testing.junit.testparameterinjector.TestParameter
-import java.util.Optional
 import org.hamcrest.Matcher
 import org.hamcrest.core.AllOf.allOf
 import org.junit.After
@@ -75,8 +74,7 @@ class SilenceDeviceManagerTest {
 
     @Before
     fun setUp() {
-        adapterService.mockProfiles(a2dpService)
-        doReturn(Optional.of(headsetService)).whenever(adapterService).headsetService
+        adapterService.mockProfiles(a2dpService, headsetService)
         inOrder = inOrder(adapterService)
         handlerThread = HandlerThread("SilenceManagerTestHandlerThread")
         handlerThread.start()

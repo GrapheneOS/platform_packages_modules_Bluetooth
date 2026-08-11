@@ -215,7 +215,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                         + ", setA2dp="
                         + setA2dp);
 
-        final var headset = mAdapterService.getHeadsetService();
+        final var headset = mAdapterService.getProfileManager().getHeadset();
         boolean hfpSupported =
                 headset.isPresent()
                         && (device == null
@@ -1125,7 +1125,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
             return;
         }
         final var a2dp = mAdapterService.getProfileManager().getA2dp();
-        final var headset = mAdapterService.getHeadsetService();
+        final var headset = mAdapterService.getProfileManager().getHeadset();
         final var hearingAid = mAdapterService.getProfileManager().getHearingAid();
 
         boolean isDualMode = Util.isDualModeAudioEnabled();
@@ -1270,7 +1270,8 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                     }
                     case AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> {
                         mAdapterService
-                                .getHeadsetService()
+                                .getProfileManager()
+                                .getHeadset()
                                 .ifPresent(
                                         s -> {
                                             if (s.handleAudioDeviceAdded(device)) {
@@ -1351,7 +1352,8 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                     }
                     case AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> {
                         mAdapterService
-                                .getHeadsetService()
+                                .getProfileManager()
+                                .getHeadset()
                                 .ifPresent(s -> s.handleAudioDeviceRemoved(device));
                     }
                     default -> {
@@ -1407,7 +1409,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                 mHandler.removeCallbacksAndMessages(mClassicA2dpHpfSyncDevice);
                 mClassicA2dpHpfSyncDevice = null;
             }
-            final var headset = mAdapterService.getHeadsetService();
+            final var headset = mAdapterService.getProfileManager().getHeadset();
             if (headset.isEmpty()) {
                 Log.e(TAG, "setHfpActiveDevice: Headset service not available");
                 return false;
@@ -1617,7 +1619,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
             Log.d(TAG, "a2dpFallbackDevice: " + a2dpFallbackDevice);
         }
 
-        final var headset = mAdapterService.getHeadsetService();
+        final var headset = mAdapterService.getProfileManager().getHeadset();
         BluetoothDevice headsetFallbackDevice = null;
         if (headset.isPresent()) {
             headsetFallbackDevice = headset.get().getFallbackDevice();
@@ -1945,7 +1947,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
             sb.append("    Active: ");
             getDevicesInfo(sb, mHfpActiveDevice);
             sb.append("    Fallback: ");
-            final var headset = mAdapterService.getHeadsetService();
+            final var headset = mAdapterService.getProfileManager().getHeadset();
             BluetoothDevice headsetFallbackDevice = null;
             if (headset.isPresent()) {
                 headsetFallbackDevice = headset.get().getFallbackDevice();

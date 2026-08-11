@@ -3206,7 +3206,7 @@ public class LeAudioService extends ConnectableProfile {
                         + groupId
                         + " and falling back to legacy profiles");
         final var a2dp = getAdapterService().getProfileManager().getA2dp();
-        final var headset = getAdapterService().getHeadsetService();
+        final var headset = getAdapterService().getProfileManager().getHeadset();
         final var hearingAid = getAdapterService().getProfileManager().getHearingAid();
         boolean isDualMode = Util.isDualModeAudioEnabled();
 
@@ -3610,7 +3610,7 @@ public class LeAudioService extends ConnectableProfile {
             Log.d(TAG, "There is no HFP handover");
             return;
         }
-        final var headset = getAdapterService().getHeadsetService();
+        final var headset = getAdapterService().getProfileManager().getHeadset();
         if (headset.isEmpty()) {
             Log.d(TAG, "There is no HFP service available");
             return;

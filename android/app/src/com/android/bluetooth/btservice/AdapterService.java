@@ -855,10 +855,6 @@ public class AdapterService extends Service {
         return mDisplayListener;
     }
 
-    public Optional<HeadsetService> getHeadsetService() {
-        return mProfileManager.findStarted(HeadsetService.class);
-    }
-
     public Optional<LeAudioService> getLeAudioService() {
         return mProfileManager.findStarted(LeAudioService.class);
     }
@@ -2519,7 +2515,7 @@ public class AdapterService extends Service {
             }
 
             if (previousDuplex != newDuplex) {
-                final var headset = getHeadsetService();
+                final var headset = mProfileManager.getHeadset();
                 if (newDuplex == BluetoothProfile.HEADSET
                         && headset.isPresent()
                         && headset.get().getActiveDevice() != null
@@ -3526,7 +3522,7 @@ public class AdapterService extends Service {
         boolean a2dpSupported = isProfileSupported(leAudioDevice, BluetoothProfile.A2DP);
 
         final List<BluetoothDevice> groupDevices = leAudio.get().getGroupDevices(leAudioDevice);
-        final var headset = getHeadsetService();
+        final var headset = mProfileManager.getHeadset();
         if (hfpSupported && headset.isPresent()) {
             BluetoothDevice activeHfpDevice = headset.get().getActiveDevice();
             if (activeHfpDevice == null || !groupDevices.contains(activeHfpDevice)) {
@@ -3556,7 +3552,7 @@ public class AdapterService extends Service {
 
         switch (profile) {
             case BluetoothProfile.HEADSET -> {
-                final var headset = getHeadsetService();
+                final var headset = mProfileManager.getHeadset();
                 if (!headset.isPresent()) {
                     Log.e(TAG, "getActiveDevices: HeadsetService is null");
                     break;
@@ -3826,7 +3822,7 @@ public class AdapterService extends Service {
                 .ifPresent(
                         profile -> {
                             if (shouldDelayA2dpDisconnection(device)) {
-                                final var headset = getHeadsetService();
+                                final var headset = mProfileManager.getHeadset();
                                 if (headset.isPresent()
                                         && (headset.get().isInCall()
                                                 || headset.get().isRinging())) {

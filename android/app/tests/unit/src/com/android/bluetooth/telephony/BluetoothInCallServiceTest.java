@@ -134,8 +134,7 @@ public class BluetoothInCallServiceTest {
     public void setUp() {
         ExtendedMockito.doReturn(mAdapterService)
                 .when(() -> AdapterService.deprecatedGetAdapterService());
-        mockProfiles(mAdapterService, mTbsService);
-        doReturn(Optional.of(mHeadsetService)).when(mAdapterService).getHeadsetService();
+        mockProfiles(mAdapterService, mHeadsetService, mTbsService);
         doReturn(true).when(mCallInfo).isNullCall(null);
         doReturn(false).when(mCallInfo).isNullCall(notNull());
 

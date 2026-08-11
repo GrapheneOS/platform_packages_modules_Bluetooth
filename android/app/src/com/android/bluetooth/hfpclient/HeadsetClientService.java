@@ -988,7 +988,7 @@ public class HeadsetClientService extends ConnectableProfile {
                             getAdapterService(),
                             this,
                             mCallAudioServer,
-                            getAdapterService().getHeadsetService(),
+                            getAdapterService().getProfileManager().getHeadset(),
                             mSmThread.getLooper(),
                             mNativeInterface);
             mStateMachineMap.put(device, sm);

@@ -339,12 +339,12 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
                         mBassClientService,
                         mCsipSetCoordinatorService,
                         mHapClientService,
+                        mHeadsetService,
                         mHearingAidService,
                         mHidHostService,
                         mMcpService,
                         mTbsService,
                         mVolumeControlService);
-        doReturn(Optional.of(mHeadsetService)).when(mAdapterService).getHeadsetService();
 
         mLooper = new TestLooper();
 
@@ -2701,23 +2701,21 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
     @Test
     public void testHandleGroupIdleDuringCall() {
         BluetoothDevice headsetDevice = getTestDevice(5);
-        HeadsetService headsetService = Mockito.mock(HeadsetService.class);
-        doReturn(Optional.of(headsetService)).when(mAdapterService).getHeadsetService();
 
         mService.mHfpHandoverDevice = null;
         mService.handleGroupIdleDuringCall();
-        verify(headsetService, never()).getActiveDevice();
+        verify(mHeadsetService, never()).getActiveDevice();
 
         mService.mHfpHandoverDevice = headsetDevice;
-        doReturn(headsetDevice).when(headsetService).getActiveDevice();
+        doReturn(headsetDevice).when(mHeadsetService).getActiveDevice();
         mService.handleGroupIdleDuringCall();
-        verify(headsetService).connectAudio();
+        verify(mHeadsetService).connectAudio();
         assertThat(mService.mHfpHandoverDevice).isNull();
 
         mService.mHfpHandoverDevice = headsetDevice;
-        doReturn(null).when(headsetService).getActiveDevice();
+        doReturn(null).when(mHeadsetService).getActiveDevice();
         mService.handleGroupIdleDuringCall();
-        verify(headsetService).setActiveDevice(headsetDevice);
+        verify(mHeadsetService).setActiveDevice(headsetDevice);
         assertThat(mService.mHfpHandoverDevice).isNull();
     }
 

@@ -145,6 +145,12 @@ class ProfileManager {
 
     fun getHidDevice() = findStarted(HidDeviceService::class.java)
 
+    @get:JvmName("headset_DO_NOT_USE_FROM_JAVA")
+    val headset: HeadsetService?
+        get() = findStarted<HeadsetService>()
+
+    fun getHeadset() = findStarted(HeadsetService::class.java)
+
     @get:JvmName("headsetClient_DO_NOT_USE_FROM_JAVA")
     val headsetClient: HeadsetClientService?
         get() = findStarted<HeadsetClientService>()
