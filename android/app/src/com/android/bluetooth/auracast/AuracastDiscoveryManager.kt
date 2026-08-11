@@ -432,7 +432,24 @@ constructor(
                 setPackage(SETTINGS_PACKAGE)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
-        context.startActivity(launchIntent)
+        try {
+            context.startActivity(launchIntent)
+        } catch (e: android.content.ActivityNotFoundException) {
+            Log.e(TAG, "Activity not found for intent: $settingsAction", e)
+            if (settingsAction != ACTION_BLUETOOTH_AUDIO_STREAMS_SETTINGS) {
+                return
+            }
+            val fallbackIntent =
+                Intent(Settings.ACTION_BLUETOOTH_SETTINGS).apply {
+                    setPackage(SETTINGS_PACKAGE)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                }
+            try {
+                context.startActivity(fallbackIntent)
+            } catch (ex: android.content.ActivityNotFoundException) {
+                Log.e(TAG, "Fallback activity also not found", ex)
+            }
+        }
     }
 
     private fun addNotifiedSessionSources(sources: Collection<BluetoothLeBroadcastMetadata>) {

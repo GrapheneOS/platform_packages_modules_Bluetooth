@@ -447,6 +447,63 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
     }
 
     @Test
+    fun actionNotificationTappedSettings_audioStreamsNotSupported_fallsBackToBluetoothSettings() {
+        manager.start()
+
+        val receiverCaptor = argumentCaptor<BroadcastReceiver>()
+        verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), any<Int>())
+        val screenStateReceiver = receiverCaptor.allValues[0]
+        val actionReceiver = receiverCaptor.allValues[1]
+
+        val callbackCaptor = argumentCaptor<BassClientScanCallback>()
+        verify(mockBassClientService).registerInternalScanCallback(callbackCaptor.capture())
+        val scanCallback = callbackCaptor.firstValue
+
+        val mockDevice = mock<BluetoothDevice>()
+        val mockMetadata = mock<BluetoothLeBroadcastMetadata>()
+        doReturn(42).whenever(mockMetadata).broadcastId
+        doReturn(false).whenever(mockMetadata).isEncrypted
+        doReturn("TestStream").whenever(mockMetadata).broadcastName
+
+        val mockTarget = BassClientService.AuracastReceiverGroup(emptyList(), "MockDevice")
+        doReturn(mockTarget).whenever(mockBassClientService).findTargetGroupDevicesForAuracastJoin()
+
+        // 1. Unlock to start scan
+        screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
+
+        // 2. Find source to trigger notification
+        scanCallback.onSourceFound(mockDevice, mockMetadata)
+        looper.dispatchAll()
+        looper.moveTimeForward(30000)
+        looper.dispatchAll()
+
+        // Mock startActivity to throw ActivityNotFoundException for
+        // ACTION_BLUETOOTH_AUDIO_STREAMS_SETTINGS
+        org.mockito.kotlin
+            .doThrow(android.content.ActivityNotFoundException())
+            .whenever(mockContext)
+            .startActivity(
+                intentThat(
+                    hasAction(ACTION_BLUETOOTH_AUDIO_STREAMS_SETTINGS),
+                    hasPackage(SETTINGS_PACKAGE),
+                )
+            )
+
+        // 3. Tap notification
+        val intent = Intent(AuracastDiscoveryManager.ACTION_NOTIFICATION_TAPPED_SETTINGS)
+        actionReceiver.onReceive(mockContext, intent)
+
+        // Verify fallback was attempted
+        verify(mockContext)
+            .startActivity(
+                intentThat(
+                    hasAction(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS),
+                    hasPackage(SETTINGS_PACKAGE),
+                )
+            )
+    }
+
+    @Test
     fun actionNotificationDismissed_stopsScanAndSetsRepeatDelay() {
         manager.start()
         looper.dispatchAll()
