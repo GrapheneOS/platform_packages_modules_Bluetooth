@@ -218,9 +218,7 @@ constructor(
                     adapterService.profileManager.hidDevice?.getConnectionState(device) ==
                         STATE_DISCONNECTED
                 MAP ->
-                    adapterService.mapService
-                        .filter { p -> p.getConnectionState(device) == STATE_CONNECTED }
-                        .isPresent
+                    adapterService.profileManager.map?.getConnectionState(device) == STATE_CONNECTED
                 PBAP ->
                     adapterService.profileManager.pbap?.getConnectionState(device) ==
                         STATE_CONNECTED

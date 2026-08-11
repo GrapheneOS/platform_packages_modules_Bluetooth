@@ -883,12 +883,6 @@ public class AdapterService extends Service {
         return mProfileManager.findStarted(LeAudioService.class);
     }
 
-    public Optional<BluetoothMapService> getMapService() {
-        return mProfileManager
-                .findStarted(BluetoothMapService.class)
-                .filter(ProfileService::isAvailable);
-    }
-
     public Optional<McpService> getMcpService() {
         return mProfileManager.findStarted(McpService.class);
     }
@@ -4393,7 +4387,7 @@ public class AdapterService extends Service {
     public void notifyAclDisconnected(BluetoothDevice device, int transport) {
         mAdapterSuspend.ifPresent(
                 adapterSuspend -> adapterSuspend.aclDisconnected(device, transport));
-        getMapService().ifPresent(profile -> profile.aclDisconnected(device));
+        mProfileManager.getMap().ifPresent(profile -> profile.aclDisconnected(device));
         mProfileManager
                 .getMapClient()
                 .ifPresent(profile -> profile.aclDisconnected(device, transport));
@@ -4456,7 +4450,9 @@ public class AdapterService extends Service {
     /** Notify MAP and Pbap when a new sdp search record is found. */
     public void sendSdpSearchRecord(
             BluetoothDevice device, int status, Parcelable record, ParcelUuid uuid) {
-        getMapService().ifPresent(profile -> profile.receiveSdpSearchRecord(status, record, uuid));
+        mProfileManager
+                .getMap()
+                .ifPresent(profile -> profile.receiveSdpSearchRecord(status, record, uuid));
         mProfileManager
                 .getMapClient()
                 .ifPresent(profile -> profile.receiveSdpSearchRecord(device, status, record, uuid));
