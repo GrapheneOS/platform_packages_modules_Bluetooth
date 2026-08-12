@@ -2220,6 +2220,11 @@ private:
       return false;
     }
 
+    if (ase == nullptr) {
+      log::error("No active ASEs for device {}", leAudioDevice->address_);
+      return false;
+    }
+
     std::stringstream extra_stream;
     do {
       /* First in ase pair is Sink, second Source */
