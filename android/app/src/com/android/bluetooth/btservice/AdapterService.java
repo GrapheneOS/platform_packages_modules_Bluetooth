@@ -389,7 +389,6 @@ public class AdapterService extends Service {
 
     private BluetoothSocketManagerBinder mBluetoothSocketManagerBinder;
 
-    private GattService mGattService;
     private ScanController mScanController;
 
     private volatile boolean mTestModeEnabled = false;
@@ -1141,11 +1140,11 @@ public class AdapterService extends Service {
         Instant start = Instant.now();
         var header = "startGattProfileService(): ";
         Log.i(TAG, header + "Starting…");
-        constructProfile(BluetoothProfile.GATT);
-        mProfileManager.addStarted(BluetoothProfile.GATT, mGattService);
-        addProfile(mGattService);
-        mGattService.setAvailable(true);
-        onProfileServiceStateChanged(mGattService, State.ON);
+        final var gatt = constructProfile(BluetoothProfile.GATT);
+        mProfileManager.addStarted(BluetoothProfile.GATT, gatt);
+        addProfile(gatt);
+        gatt.setAvailable(true);
+        onProfileServiceStateChanged(gatt, State.ON);
         Instant end = Instant.now();
         Log.i(TAG, header + "Completed in " + Duration.between(start, end).toMillis() + "ms");
     }
@@ -1200,16 +1199,13 @@ public class AdapterService extends Service {
      */
     private ProfileService constructProfile(int id) {
         return switch (id) {
-            case BluetoothProfile.GATT -> {
-                mGattService =
-                        new GattService(
-                                this,
-                                mGattNativeInterface,
-                                mAdvertiseManagerNativeInterface,
-                                mDistanceMeasurementNativeInterface,
-                                mCompanionDeviceManager);
-                yield mGattService;
-            }
+            case BluetoothProfile.GATT ->
+                    new GattService(
+                            this,
+                            mGattNativeInterface,
+                            mAdvertiseManagerNativeInterface,
+                            mDistanceMeasurementNativeInterface,
+                            mCompanionDeviceManager);
             case BluetoothProfile.A2DP ->
                     new A2dpService(this, mStorage, mActiveDeviceManager, mCompanionDeviceManager);
             case BluetoothProfile.A2DP_SINK -> new A2dpSinkService(this);
@@ -1229,7 +1225,7 @@ public class AdapterService extends Service {
             case BluetoothProfile.LE_AUDIO_BROADCAST -> new LeAudioBroadcast(this);
             case BluetoothProfile.LE_AUDIO ->
                     new LeAudioService(this, mStorage, mActiveDeviceManager, mScanController);
-            case BluetoothProfile.LE_CALL_CONTROL -> new TbsService(this, mGattService);
+            case BluetoothProfile.LE_CALL_CONTROL -> new TbsService(this);
             case BluetoothProfile.MAP_CLIENT -> new MapClientService(this);
             case BluetoothProfile.MAP -> new BluetoothMapService(this);
             case BluetoothProfile.MCP_SERVER -> new McpService(this);
@@ -1351,16 +1347,13 @@ public class AdapterService extends Service {
         var header = "stopGattProfileService(): ";
         Log.i(TAG, header + "Stopping…");
         setScanMode(SCAN_MODE_NONE, "stopGattProfileService");
-
-        mProfileManager.removeStarted(BluetoothProfile.GATT);
-        final var gattService = mGattService;
-        if (gattService != null) {
-            mGattService = null;
-            gattService.setAvailable(false);
-            onProfileServiceStateChanged(gattService, State.OFF);
-            removeProfile(gattService);
-            gattService.cleanup();
-            gattService.getBinder().ifPresent(ProfileService.IProfileServiceBinder::cleanup);
+        final var gatt = mProfileManager.removeStarted(BluetoothProfile.GATT);
+        if (gatt != null) {
+            gatt.setAvailable(false);
+            onProfileServiceStateChanged(gatt, State.OFF);
+            removeProfile(gatt);
+            gatt.cleanup();
+            gatt.getBinder().ifPresent(ProfileService.IProfileServiceBinder::cleanup);
         }
         Instant end = Instant.now();
         Log.i(TAG, header + "Completed in " + Duration.between(start, end).toMillis() + "ms");
@@ -4237,8 +4230,7 @@ public class AdapterService extends Service {
     }
 
     IBinder getBluetoothGatt() {
-        final var gattService = mGattService;
-        return gattService == null ? null : gattService.getBinder().orElse(null);
+        return getProfileManager().getGatt().flatMap(ProfileService::getBinder).orElse(null);
     }
 
     IBinder getBluetoothScan() {
@@ -4253,12 +4245,12 @@ public class AdapterService extends Service {
 
     @Nullable
     IBinder getBluetoothAdvertise() {
-        return mGattService == null ? null : mGattService.getBluetoothAdvertise();
+        return getProfileManager().getGatt().map(GattService::getBluetoothAdvertise).orElse(null);
     }
 
     @Nullable
     IBinder getDistanceMeasurement() {
-        return mGattService == null ? null : mGattService.getDistanceMeasurement();
+        return getProfileManager().getGatt().map(GattService::getDistanceMeasurement).orElse(null);
     }
 
     void getProfile(int id, IBluetoothProfileCallback callback) {

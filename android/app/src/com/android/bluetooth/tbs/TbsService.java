@@ -19,8 +19,6 @@ package com.android.bluetooth.tbs;
 
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN;
 
-import static java.util.Objects.requireNonNull;
-
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothLeCall;
 import android.bluetooth.BluetoothProfile;
@@ -29,7 +27,6 @@ import android.sysprop.bluetooth.Core;
 import android.util.Log;
 
 import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.gatt.GattService;
 import com.android.bluetooth.profile.ProfileService;
 
 import java.util.HashMap;
@@ -57,18 +54,11 @@ public class TbsService extends ProfileService {
         void onJoinCalls(int requestId, List<UUID> uuids);
     }
 
-    private final GattService unusedGattService;
     private final Map<BluetoothDevice, Integer> mDeviceAuthorizations = new HashMap<>();
     private final TbsGeneric mTbsGeneric;
 
     public TbsService(AdapterService adapterService) {
-        this(adapterService, null);
-    }
-
-    public TbsService(AdapterService adapterService, GattService gattService) {
         super(BluetoothProfile.LE_CALL_CONTROL, adapterService);
-        unusedGattService = requireNonNull(gattService);
-
         mTbsGeneric = new TbsGeneric(adapterService, new TbsGatt(adapterService, this));
     }
 
