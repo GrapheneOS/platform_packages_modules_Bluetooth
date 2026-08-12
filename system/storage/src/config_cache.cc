@@ -51,7 +51,8 @@ const std::unordered_set<std::string_view> kLePropertyNames = {
         "LE_KEY_PENC", "LE_KEY_PID", "LE_KEY_PCSRK", "LE_KEY_LENC", "LE_KEY_LCSRK"};
 
 const std::unordered_set<std::string_view> kClassicPropertyNames = {
-        "LinkKey", "SdpDiMaufacturer", "SdpDiModel", "SdpDiHardwareVersion", "SdpDiVendorSource"};
+        "LinkKey", "SdpDiManufacturer", "SdpDiModel", "SdpDiHardwareVersion",
+        "SdpDiVendorIdSource"};
 
 const std::string ConfigCache::kDefaultSectionName = "Global";
 static const std::string kEncryptedStr = "encrypted";
