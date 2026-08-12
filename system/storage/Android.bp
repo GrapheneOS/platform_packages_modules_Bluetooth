@@ -79,7 +79,6 @@ cc_test {
         "test/config_cache_helper_test.cc",
         "test/config_cache_test.cc",
         "test/device_test.cc",
-        "test/le_device_test.cc",
         "test/legacy_config_file_test.cc",
         "test/storage_module_test.cc",
     ],

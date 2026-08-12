@@ -23,7 +23,6 @@
 #include <bluetooth/log.h>
 #include <bluetooth/storage/btif_config.h>
 #include <bluetooth/storage/device.h>
-#include <bluetooth/storage/le_device.h>
 #include <bluetooth/storage/storage_module.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/ble_address_with_type.h>

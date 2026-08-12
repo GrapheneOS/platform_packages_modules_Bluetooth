@@ -17,18 +17,15 @@
 #include <bluetooth/log.h>
 #include <bluetooth/storage/config_cache_helper.h>
 #include <bluetooth/storage/device.h>
-#include <bluetooth/storage/le_device.h>
 
 #include <algorithm>
 #include <limits>
 
-namespace bluetooth {
-namespace storage {
+namespace bluetooth::storage {
 
 using hci::DeviceType;
 
 namespace {
-// TODO(siyuanh): also defined in storage/le_device.cc
 const std::string kLeIdentityAddressKey = "LeIdentityAddr";
 
 std::string GetConfigSection(ConfigCache* config, const hci::Address& key_address,
@@ -64,20 +61,11 @@ Device::Device(ConfigCache* config, const hci::Address& key_address,
                ConfigKeyAddressType key_address_type)
     : config_(config), section_(GetConfigSection(config, key_address, key_address_type)) {}
 
-LeDevice Device::Le() {
-  auto device_type = GetDeviceType();
-  log::assert_that(device_type.has_value(), "assert failed: device_type.has_value()");
-  log::assert_that(
-          device_type == DeviceType::LE || device_type == DeviceType::DUAL,
-          "assert failed: device_type == DeviceType::LE || device_type == DeviceType::DUAL");
-  return LeDevice(config_, section_);
-}
-
 void Device::SetDeviceTypeAndAddressType(hci::DeviceType device_type,
                                          hci::AddressType address_type) {
   std::lock_guard<std::recursive_mutex> lock(config_->mutex_);
   SetDeviceType(device_type);
-  Le().SetAddressType(address_type);
+  SetAddressType(address_type);
 }
-}  // namespace storage
-}  // namespace bluetooth
+
+}  // namespace bluetooth::storage

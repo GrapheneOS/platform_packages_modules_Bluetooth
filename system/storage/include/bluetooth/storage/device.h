@@ -36,8 +36,6 @@
 namespace bluetooth {
 namespace storage {
 
-class LeDevice;
-
 // Make sure our macro is used
 #ifdef GENERATE_PROPERTY_GETTER
 static_assert(false, "GENERATE_PROPERTY_GETTER() must be uniquely defined once in this file");
@@ -52,14 +50,13 @@ public:                                                                         
 // A thin wrapper of device in ConfigCache, allowing easy access to various predefined properties of
 // a Bluetooth device
 //
-// Device and LeDevice objects are fully copyable, comparable hashable
+// Device objects are fully copyable, comparable hashable
 //
 // A newly created device does not have any DeviceType information and user can only read or write
 // the values in this common Device abstraction layer.
 //
 // As soon as a user determines the type of device, they should call SetDeviceType() to assign
-// device to a type. After that, Le() will return interfaces that allow access to deeper layer
-// properties
+// device to a type.
 class Device {
 public:
   enum ConfigKeyAddressType {
@@ -74,10 +71,6 @@ public:
   // for copy
   Device(const Device& other) noexcept = default;
   Device& operator=(const Device& other) noexcept = default;
-
-  // Only works when GetDeviceType() returns LE or DUAL, will crash otherwise
-  // For first time use, please SetDeviceType() to the right value
-  LeDevice Le();
 
   // Property names that correspond to a link key used in Bluetooth Classic and LE device
   static const std::unordered_set<std::string_view> kLinkKeyProperties;
@@ -96,6 +89,15 @@ public:
     auto current_value = GetDeviceType().value_or(hci::DeviceType::UNKNOWN);
     config_->SetProperty(section_, BTIF_STORAGE_KEY_DEV_TYPE,
                          std::to_string(current_value | value));
+  }
+
+  std::optional<hci::AddressType> GetAddressType() const {
+    auto value = config_->GetProperty(section_, BTIF_STORAGE_KEY_ADDR_TYPE);
+    return value ? bluetooth::FromLegacyConfigString<hci::AddressType>(*value) : std::nullopt;
+  }
+
+  void SetAddressType(const hci::AddressType& value) {
+    config_->SetProperty(section_, BTIF_STORAGE_KEY_ADDR_TYPE, std::to_string(int(value)));
   }
 
   // Set both device type and address type atomically.

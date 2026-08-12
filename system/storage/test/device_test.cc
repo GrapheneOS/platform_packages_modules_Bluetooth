@@ -15,7 +15,6 @@
  */
 
 #include <bluetooth/storage/device.h>
-#include <bluetooth/storage/le_device.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -94,6 +93,18 @@ TEST(DeviceTest, set_device_type) {
   ASSERT_THAT(device.GetDeviceType(), Optional(Eq(DeviceType::DUAL)));
 }
 
+TEST(DeviceTest, set_address_type) {
+  ConfigCache config(10, Device::kLinkKeyProperties);
+
+  Address address = kTestAddress;
+  Device device(&config, address, Device::ConfigKeyAddressType::LEGACY_KEY_ADDRESS);
+  ASSERT_EQ(device.GetAddressType(), std::nullopt);
+
+  device.SetAddressType(bluetooth::hci::AddressType::RANDOM_DEVICE_ADDRESS);
+  ASSERT_THAT(device.GetAddressType(),
+              Optional(Eq(bluetooth::hci::AddressType::RANDOM_DEVICE_ADDRESS)));
+}
+
 TEST(DeviceTest, set_device_type_and_address_type) {
   ConfigCache config(10, Device::kLinkKeyProperties);
 
@@ -104,6 +115,6 @@ TEST(DeviceTest, set_device_type_and_address_type) {
   device.SetDeviceTypeAndAddressType(DeviceType::LE,
                                      bluetooth::hci::AddressType::PUBLIC_DEVICE_ADDRESS);
   ASSERT_THAT(device.GetDeviceType(), Optional(Eq(DeviceType::LE)));
-  ASSERT_THAT(device.Le().GetAddressType(),
+  ASSERT_THAT(device.GetAddressType(),
               Optional(Eq(bluetooth::hci::AddressType::PUBLIC_DEVICE_ADDRESS)));
 }
