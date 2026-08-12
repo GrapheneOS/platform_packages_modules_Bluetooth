@@ -2991,6 +2991,10 @@ public class HeadsetClientStateMachine extends StateMachine {
             case VOICE_RECOGNITION_START -> "VOICE_RECOGNITION_START";
             case VOICE_RECOGNITION_STOP -> "VOICE_RECOGNITION_STOP";
             case SUBSCRIBER_INFO -> "SUBSCRIBER_INFO";
+            case SET_MIC_VOLUME -> "SET_MIC_VOLUME";
+            case QUERY_OPERATOR_NAME -> "QUERY_OPERATOR_NAME";
+            case CONFERENCE -> "CONFERENCE";
+            case MERGE -> "MERGE";
             default -> "UNKNOWN(" + action + ")";
         };
     }
