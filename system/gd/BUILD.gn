@@ -72,7 +72,6 @@ static_library("libbluetooth_gd") {
     "hci/remote_name_request_impl.cc",
     "lpp/lpp_offload_manager.cc",
     "os/rand.cc",
-    "sysprops/sysprops_module.cc",
   ]
 
   if (use.floss_rootcanal) {

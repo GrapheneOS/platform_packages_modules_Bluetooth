@@ -31,9 +31,6 @@ public:
   // Return the path to the default snoop log directory location
   static std::string SnoopLogDirPath();
 
-  // Return the path to the default sysprops file
-  static std::string SyspropsFilePath();
-
   static bluetooth_keystore::BluetoothKeystoreInterface* GetBtKeystoreInterface();
 
   static void SetBtKeystoreInterface(bluetooth_keystore::BluetoothKeystoreInterface* bt_keystore);

@@ -35,10 +35,6 @@ std::string ParameterProvider::ConfigFilePath() { return "/var/lib/bluetooth/bt_
 
 std::string ParameterProvider::SnoopLogDirPath() { return "/var/log/bluetooth"; }
 
-std::string ParameterProvider::SyspropsFilePath() {
-  return "/var/lib/bluetooth/sysprops.conf";
-}
-
 bluetooth_keystore::BluetoothKeystoreInterface* ParameterProvider::GetBtKeystoreInterface() {
   return nullptr;
 }

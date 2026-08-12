@@ -24,11 +24,12 @@ sysprop("libcom.android.sysprop.bluetooth") {
 
 static_library("libsysprop") {
   sources = [
+    "src/system_properties_chromeos.cc",
     "src/system_properties_common.cc",
-    "src/system_properties_linux.cc",
   ]
   include_dirs = [
     "//bt/sysprop/include",
     "//bt/system/types/include",
   ]
+  deps = [ "//bt/system/types" ]
 }

@@ -26,7 +26,6 @@ namespace bluetooth {
 namespace os {
 
 namespace {
-std::mutex parameter_mutex;
 std::string hci_instance_name;
 }  // namespace
 
@@ -34,10 +33,6 @@ std::string hci_instance_name;
 std::string ParameterProvider::ConfigFilePath() { return "/var/lib/bluetooth/bt_config.conf"; }
 
 std::string ParameterProvider::SnoopLogDirPath() { return "/var/log/bluetooth"; }
-
-std::string ParameterProvider::SyspropsFilePath() {
-  return "/var/lib/bluetooth/sysprops.conf";
-}
 
 bluetooth_keystore::BluetoothKeystoreInterface* ParameterProvider::GetBtKeystoreInterface() {
   return nullptr;
