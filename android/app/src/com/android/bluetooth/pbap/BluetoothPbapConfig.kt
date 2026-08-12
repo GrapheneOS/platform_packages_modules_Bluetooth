@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2024 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,38 +14,31 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth.pbap;
+package com.android.bluetooth.pbap
 
-import android.content.Context;
-import android.content.res.Resources;
+import android.content.Context
+import com.android.bluetooth.R
+import com.android.internal.annotations.VisibleForTesting
 
-import com.android.bluetooth.R;
-import com.android.internal.annotations.VisibleForTesting;
+/** Configuration for PBAP profile. */
+object BluetoothPbapConfig {
 
-public class BluetoothPbapConfig {
-    private static boolean sUseProfileForOwnerVcard = true;
-    private static boolean sIncludePhotosInVcard = false;
+    /** If `true`, owner vcard will be generated from the "Me" profile */
+    @JvmStatic
+    var useProfileForOwnerVcard = true
+        private set
 
-    public static void init(Context ctx) {
-        Resources r = ctx.getResources();
+    /** If `true`, include photos in contact information returned to PCE */
+    @JvmStatic
+    var includePhotosInVcard = false
+        @VisibleForTesting set
+
+    @JvmStatic
+    fun init(ctx: Context) {
+        val r = ctx.resources
         if (r != null) {
-            sUseProfileForOwnerVcard = r.getBoolean(R.bool.pbap_use_profile_for_owner_vcard);
-            sIncludePhotosInVcard = r.getBoolean(R.bool.pbap_include_photos_in_vcard);
+            useProfileForOwnerVcard = r.getBoolean(R.bool.pbap_use_profile_for_owner_vcard)
+            includePhotosInVcard = r.getBoolean(R.bool.pbap_include_photos_in_vcard)
         }
-    }
-
-    /** If true, owner vcard will be generated from the "Me" profile */
-    public static boolean useProfileForOwnerVcard() {
-        return sUseProfileForOwnerVcard;
-    }
-
-    /** If true, include photos in contact information returned to PCE */
-    public static boolean includePhotosInVcard() {
-        return sIncludePhotosInVcard;
-    }
-
-    @VisibleForTesting
-    public static void setIncludePhotosInVcard(boolean includePhotosInVcard) {
-        sIncludePhotosInVcard = includePhotosInVcard;
     }
 }

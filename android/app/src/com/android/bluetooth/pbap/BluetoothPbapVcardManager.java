@@ -111,7 +111,7 @@ public class BluetoothPbapVcardManager {
             vcardType = VCardConfig.VCARD_TYPE_V30_GENERIC;
         }
 
-        if (!BluetoothPbapConfig.includePhotosInVcard()) {
+        if (!BluetoothPbapConfig.getIncludePhotosInVcard()) {
             vcardType |= VCardConfig.FLAG_REFRAIN_IMAGE_EXPORT;
         }
 
@@ -120,7 +120,7 @@ public class BluetoothPbapVcardManager {
 
     public final String getOwnerPhoneNumberVcard(final boolean vcardType21, final byte[] filter) {
         // Owner vCard enhancement: Use "ME" profile if configured
-        if (BluetoothPbapConfig.useProfileForOwnerVcard()) {
+        if (BluetoothPbapConfig.getUseProfileForOwnerVcard()) {
             String vcard = getOwnerPhoneNumberVcardFromProfile(vcardType21, filter);
             if (vcard != null && vcard.length() != 0) {
                 return vcard;
@@ -273,7 +273,7 @@ public class BluetoothPbapVcardManager {
         List<String> nameList = new ArrayList<>();
         // Owner vCard enhancement. Use "ME" profile if configured
         String ownerName = null;
-        if (BluetoothPbapConfig.useProfileForOwnerVcard()) {
+        if (BluetoothPbapConfig.getUseProfileForOwnerVcard()) {
             ownerName = BluetoothPbapUtils.getProfileName(mContext);
         }
         if (ownerName == null || ownerName.length() == 0) {
@@ -345,7 +345,7 @@ public class BluetoothPbapVcardManager {
 
         // Owner vCard enhancement. Use "ME" profile if configured
         String ownerName = null;
-        if (BluetoothPbapConfig.useProfileForOwnerVcard()) {
+        if (BluetoothPbapConfig.getUseProfileForOwnerVcard()) {
             ownerName = BluetoothPbapUtils.getProfileName(mContext);
         }
         if (ownerName == null || ownerName.length() == 0) {

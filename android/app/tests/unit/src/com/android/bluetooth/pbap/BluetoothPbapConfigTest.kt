@@ -51,7 +51,7 @@ class BluetoothPbapConfigTest {
         doReturn(true).whenever(resources).getBoolean(R.bool.pbap_use_profile_for_owner_vcard)
 
         BluetoothPbapConfig.init(context)
-        assertThat(BluetoothPbapConfig.useProfileForOwnerVcard()).isTrue()
+        assertThat(BluetoothPbapConfig.useProfileForOwnerVcard).isTrue()
     }
 
     @Test
@@ -59,7 +59,7 @@ class BluetoothPbapConfigTest {
         doReturn(false).whenever(resources).getBoolean(R.bool.pbap_use_profile_for_owner_vcard)
 
         BluetoothPbapConfig.init(context)
-        assertThat(BluetoothPbapConfig.useProfileForOwnerVcard()).isFalse()
+        assertThat(BluetoothPbapConfig.useProfileForOwnerVcard).isFalse()
     }
 
     @Test
@@ -67,7 +67,7 @@ class BluetoothPbapConfigTest {
         doReturn(true).whenever(resources).getBoolean(R.bool.pbap_include_photos_in_vcard)
 
         BluetoothPbapConfig.init(context)
-        assertThat(BluetoothPbapConfig.includePhotosInVcard()).isTrue()
+        assertThat(BluetoothPbapConfig.includePhotosInVcard).isTrue()
     }
 
     @Test
@@ -75,6 +75,6 @@ class BluetoothPbapConfigTest {
         doReturn(false).whenever(resources).getBoolean(R.bool.pbap_include_photos_in_vcard)
 
         BluetoothPbapConfig.init(context)
-        assertThat(BluetoothPbapConfig.includePhotosInVcard()).isFalse()
+        assertThat(BluetoothPbapConfig.includePhotosInVcard).isFalse()
     }
 }
