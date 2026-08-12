@@ -569,3 +569,13 @@ flag {
     bug: "537549619"
 }
 
+
+flag {
+    name: "leaudio_state_machine_improvement"
+    namespace: "bluetooth"
+    description: "Improve LE Audio state machine when remote device reports ASE state change on non-active ASE"
+    bug: "545466330"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
