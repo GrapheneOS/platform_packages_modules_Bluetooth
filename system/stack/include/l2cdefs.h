@@ -78,6 +78,8 @@
 #define L2CAP_ECHO_RSP_LEN 0
 /* Info type, result (data is optional) */
 #define L2CAP_INFO_RSP_LEN 4
+/* Info type */
+#define L2CAP_INFO_REQ_LEN 2
 
 /* Min and max interval, latency, tout  */
 #define L2CAP_CMD_BLE_UPD_REQ_LEN 8
