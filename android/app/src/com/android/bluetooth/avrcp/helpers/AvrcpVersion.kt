@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2020 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,62 +14,55 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth.avrcp;
+package com.android.bluetooth.avrcp
 
-import android.os.SystemProperties;
-
-import com.android.internal.annotations.VisibleForTesting;
+import android.os.SystemProperties
+import com.android.internal.annotations.VisibleForTesting
 
 /** A class to represent an AVRCP version */
-final class AvrcpVersion {
-    public static final AvrcpVersion AVRCP_VERSION_1_3 = new AvrcpVersion(1, 3);
-    public static final AvrcpVersion AVRCP_VERSION_1_4 = new AvrcpVersion(1, 4);
-    public static final AvrcpVersion AVRCP_VERSION_1_5 = new AvrcpVersion(1, 5);
-    public static final AvrcpVersion AVRCP_VERSION_1_6 = new AvrcpVersion(1, 6);
+class AvrcpVersion(private val major: Int, private val minor: Int) {
 
-    // System settings version strings
-    @VisibleForTesting static final String AVRCP_VERSION_1_3_STRING = "avrcp13";
-    @VisibleForTesting static final String AVRCP_VERSION_1_4_STRING = "avrcp14";
-    @VisibleForTesting static final String AVRCP_VERSION_1_5_STRING = "avrcp15";
-    @VisibleForTesting static final String AVRCP_VERSION_1_6_STRING = "avrcp16";
-
-    @VisibleForTesting
-    static final String AVRCP_VERSION_PROPERTY = "persist.bluetooth.avrcpversion";
-
-    public int major;
-    public int minor;
-
-    public static AvrcpVersion getCurrentSystemPropertiesValue() {
-        // Make sure this default version agrees with AVRCP_GetProfileVersion
-
-        String defaultVersion = AVRCP_VERSION_1_6_STRING;
-        String version = SystemProperties.get(AVRCP_VERSION_PROPERTY, defaultVersion);
-
-        return switch (version) {
-            case AVRCP_VERSION_1_3_STRING -> AVRCP_VERSION_1_3;
-            case AVRCP_VERSION_1_4_STRING -> AVRCP_VERSION_1_4;
-            case AVRCP_VERSION_1_5_STRING -> AVRCP_VERSION_1_5;
-            case AVRCP_VERSION_1_6_STRING -> AVRCP_VERSION_1_6;
-            default -> new AvrcpVersion(-1, -1);
-        };
+    override fun toString(): String {
+        if (major < 0 || minor < 0) return "Invalid"
+        return "$major.$minor"
     }
 
-    public boolean isAtLeastVersion(AvrcpVersion version) {
-        if (version == null) return true;
-        if (major < version.major) return false;
-        if (major > version.major) return true;
-        if (minor < version.minor) return false;
-        if (minor > version.minor) return true;
-        return true;
+    fun isAtLeastVersion(version: AvrcpVersion?): Boolean {
+        if (version == null) return true
+        if (major < version.major) return false
+        if (major > version.major) return true
+        if (minor < version.minor) return false
+        if (minor > version.minor) return true
+        return true
     }
 
-    AvrcpVersion(int majorVersion, int minorVersion) {
-        major = majorVersion;
-        minor = minorVersion;
-    }
+    companion object {
+        @JvmField val AVRCP_VERSION_1_3 = AvrcpVersion(1, 3)
+        @JvmField val AVRCP_VERSION_1_4 = AvrcpVersion(1, 4)
+        @JvmField val AVRCP_VERSION_1_5 = AvrcpVersion(1, 5)
+        @JvmField val AVRCP_VERSION_1_6 = AvrcpVersion(1, 6)
 
-    public String toString() {
-        if (major < 0 || minor < 0) return "Invalid";
-        return major + "." + minor;
+        // System settings version strings
+        @VisibleForTesting const val AVRCP_VERSION_1_3_STRING = "avrcp13"
+        @VisibleForTesting const val AVRCP_VERSION_1_4_STRING = "avrcp14"
+        @VisibleForTesting const val AVRCP_VERSION_1_5_STRING = "avrcp15"
+        @VisibleForTesting const val AVRCP_VERSION_1_6_STRING = "avrcp16"
+
+        @VisibleForTesting const val AVRCP_VERSION_PROPERTY = "persist.bluetooth.avrcpversion"
+
+        @JvmStatic
+        fun getCurrentSystemPropertiesValue(): AvrcpVersion {
+            // Make sure this default version agrees with AVRCP_GetProfileVersion
+            val defaultVersion = AVRCP_VERSION_1_6_STRING
+            val version = SystemProperties.get(AVRCP_VERSION_PROPERTY, defaultVersion)
+
+            return when (version) {
+                AVRCP_VERSION_1_3_STRING -> AVRCP_VERSION_1_3
+                AVRCP_VERSION_1_4_STRING -> AVRCP_VERSION_1_4
+                AVRCP_VERSION_1_5_STRING -> AVRCP_VERSION_1_5
+                AVRCP_VERSION_1_6_STRING -> AVRCP_VERSION_1_6
+                else -> AvrcpVersion(-1, -1)
+            }
+        }
     }
 }
