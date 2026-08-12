@@ -64,6 +64,7 @@ import android.os.Build;
 import android.os.ParcelUuid;
 import android.os.RemoteException;
 import android.os.SystemClock;
+import android.platform.test.annotations.EnableFlags;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.SetFlagsRule;
@@ -374,6 +375,62 @@ public class HeadsetServiceTest extends BaseRealStorageManagerTest {
                 IllegalStateException.class,
                 () -> mHeadsetService.messageFromNative(connectingEvent));
         verifyNoMoreInteractions(mObjectsFactory);
+    }
+
+    /** Test handleAudioDeviceAdded/Removed methods when sco is not managed by audio. */
+    @Test
+    @EnableFlags(Flags.FLAG_ADM_CENTRALIZE_ACTIVE_DEVICE_HANDLING)
+    public void testhandleAudioDeviceAddedRemoved_scoNotManagedByAudio() {
+        doReturn(false).when(mSystemInterface).isScoManagedByAudioEnabled();
+
+        // 1. Connect and set active a device
+        BluetoothDevice device = getTestDevice(0);
+        connectAndSetActiveDevice(device);
+
+        // 2. We do not rely on AudioManager callback here - device should already be set active
+        assertThat(mHeadsetService.getActiveDevice()).isEqualTo(device);
+
+        // 3. handleAudioDeviceAdded is no-op and shall return true - change was already successful
+        //    in step 1
+        assertThat(mHeadsetService.handleAudioDeviceAdded(device)).isTrue();
+        assertThat(mHeadsetService.getActiveDevice()).isEqualTo(device);
+
+        // 4. Remove active device
+        assertThat(mHeadsetService.setActiveDevice(null)).isTrue();
+
+        // 5. We do not rely on AudioManager callback here device should already be unset
+        assertThat(mHeadsetService.getActiveDevice()).isNull();
+    }
+
+    /** Test handleAudioDeviceAdded/Removed methods when sco is managed by audio. */
+    @Test
+    @EnableFlags(Flags.FLAG_ADM_CENTRALIZE_ACTIVE_DEVICE_HANDLING)
+    public void testhandleAudioDeviceAddedRemoved_scoManagedByAudio() {
+        doReturn(true).when(mSystemInterface).isScoManagedByAudioEnabled();
+
+        // 1. Connect device and set it active
+        BluetoothDevice device = getTestDevice(0);
+        connectTestDevice(device);
+        assertThat(mHeadsetService.setActiveDevice(device)).isTrue();
+
+        // 2. Active device should still be null - change wasn't confirmed yet
+        assertThat(mHeadsetService.getActiveDevice()).isNull();
+
+        // 3. handleAudioDeviceAdded confirms the change in AudioManager
+        assertThat(mHeadsetService.handleAudioDeviceAdded(device)).isTrue();
+
+        // 4. Device from step 1 should be  set active now
+        assertThat(mHeadsetService.getActiveDevice()).isEqualTo(device);
+
+        // 5. Remove active device 6. Active device should still be set: change wasn't confirmed yet
+        assertThat(mHeadsetService.setActiveDevice(null)).isTrue();
+        assertThat(mHeadsetService.getActiveDevice()).isEqualTo(device);
+
+        // 7. handleAudioDeviceRemoved confirms the change
+        mHeadsetService.handleAudioDeviceRemoved(device);
+
+        // 8. Active device should be null now
+        assertThat(mHeadsetService.getActiveDevice()).isNull();
     }
 
     /**

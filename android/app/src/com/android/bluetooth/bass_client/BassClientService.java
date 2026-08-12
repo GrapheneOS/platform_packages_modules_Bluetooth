@@ -1067,14 +1067,16 @@ public class BassClientService extends ConnectableProfile {
 
         if (mIsAssistantActive) {
             getAdapterService()
-                    .getLeAudioService()
+                    .getProfileManager()
+                    .getLeAudio()
                     .ifPresent(leAudio -> leAudio.activeBroadcastAssistantNotification(false));
             mIsAssistantActive = false;
         }
 
         if (mIsAllowedContextOfActiveGroupModified) {
             getAdapterService()
-                    .getLeAudioService()
+                    .getProfileManager()
+                    .getLeAudio()
                     .ifPresent(
                             leAudio ->
                                     leAudio.setActiveGroupAllowedContextMask(
@@ -1268,7 +1270,8 @@ public class BassClientService extends ConnectableProfile {
             mIsAssistantActive = false;
             mUnicastSourceStreamStatus = Optional.empty();
             getAdapterService()
-                    .getLeAudioService()
+                    .getProfileManager()
+                    .getLeAudio()
                     .ifPresent(leAudio -> leAudio.activeBroadcastAssistantNotification(false));
         }
     }
@@ -1293,7 +1296,7 @@ public class BassClientService extends ConnectableProfile {
     }
 
     private boolean isDevicePartOfActiveUnicastGroup(BluetoothDevice device) {
-        final var leAudio = getAdapterService().getLeAudioService();
+        final var leAudio = getAdapterService().getProfileManager().getLeAudio();
         if (leAudio.isEmpty()) {
             return false;
         }
@@ -1340,7 +1343,7 @@ public class BassClientService extends ConnectableProfile {
     }
 
     private void checkAndSetGroupAllowedContextMask(BluetoothDevice sink) {
-        final var leAudio = getAdapterService().getLeAudioService();
+        final var leAudio = getAdapterService().getProfileManager().getLeAudio();
         if (leAudio.isEmpty()) {
             return;
         }
@@ -1360,7 +1363,7 @@ public class BassClientService extends ConnectableProfile {
     }
 
     private void checkAndResetGroupAllowedContextMask() {
-        final var leAudio = getAdapterService().getLeAudioService();
+        final var leAudio = getAdapterService().getProfileManager().getLeAudio();
         if (leAudio.isEmpty()) {
             return;
         }
@@ -1405,7 +1408,7 @@ public class BassClientService extends ConnectableProfile {
     }
 
     private void startReactivateGroupMonitor(BluetoothDevice device, boolean inactivated) {
-        final var leAudio = getAdapterService().getLeAudioService();
+        final var leAudio = getAdapterService().getProfileManager().getLeAudio();
         if (leAudio.isEmpty()) {
             Log.v(TAG, "startReactivateGroupMonitor: LeAudioService is not available");
             return;
@@ -1567,7 +1570,7 @@ public class BassClientService extends ConnectableProfile {
         }
         if (isLocalBroadcast(broadcastId)) {
             Log.i(TAG, "syncRequestForMetadata: local broadcast, updateMetadata");
-            final var leAudio = getAdapterService().getLeAudioService();
+            final var leAudio = getAdapterService().getProfileManager().getLeAudio();
             if (leAudio.isPresent()) {
                 BluetoothLeBroadcastMetadata metadata =
                         leAudio.get().getBroadcastMetadata(broadcastId);
@@ -1736,7 +1739,7 @@ public class BassClientService extends ConnectableProfile {
                     checkPaSyncStatusForBigChannelMapClassification(
                             sink, broadcastId, receiveState);
             if (action != SetBigChannelMapClassificationAction.NO_ACTION.getValue()) {
-                final var leAudio = getAdapterService().getLeAudioService();
+                final var leAudio = getAdapterService().getProfileManager().getLeAudio();
                 leAudio.ifPresent(l -> l.setBigChannelMapClassification(action, sink, broadcastId));
             }
         }
@@ -1770,7 +1773,7 @@ public class BassClientService extends ConnectableProfile {
 
         updateMetadataFromReceiveState(sink, broadcastId, receiveState);
 
-        final var leAudio = getAdapterService().getLeAudioService();
+        final var leAudio = getAdapterService().getProfileManager().getLeAudio();
         if (leAudio.isEmpty()) {
             return;
         }
@@ -1954,7 +1957,7 @@ public class BassClientService extends ConnectableProfile {
 
     private List<BluetoothDevice> getTargetDeviceList(BluetoothDevice device, boolean isGroupOp) {
         if (isGroupOp) {
-            final var csipClient = getAdapterService().getCsipSetCoordinatorService();
+            final var csipClient = getAdapterService().getProfileManager().getCsipSetCoordinator();
             if (csipClient.isPresent()) {
                 // Check for coordinated set of devices in the context of CAP
                 List<BluetoothDevice> csipDevices =
@@ -2096,7 +2099,7 @@ public class BassClientService extends ConnectableProfile {
                 return;
             }
 
-            final var leAudio = getAdapterService().getLeAudioService();
+            final var leAudio = getAdapterService().getProfileManager().getLeAudio();
             if (leAudio.isEmpty()) {
                 Log.d(TAG, "DialingOutTimeoutEvent: No available LeAudioService");
                 return;
@@ -2207,7 +2210,7 @@ public class BassClientService extends ConnectableProfile {
             return BluetoothStatusCodes.ERROR_BAD_PARAMETERS;
         }
 
-        final var leAudio = getAdapterService().getLeAudioService();
+        final var leAudio = getAdapterService().getProfileManager().getLeAudio();
         if (leAudio.isPresent()) {
             boolean isOnlyHighQualityAvailable =
                     metadata.getAudioConfigQuality()
@@ -3150,7 +3153,7 @@ public class BassClientService extends ConnectableProfile {
             double smoothedRssi = alpha * rssi + (1.0 - alpha) * previousRssi;
             mBroadcastsSmoothedRssi.put(broadcastId, smoothedRssi);
 
-            final var leAudio = getAdapterService().getLeAudioService();
+            final var leAudio = getAdapterService().getProfileManager().getLeAudio();
             if (leAudio.isEmpty()) {
                 return;
             }
@@ -4062,7 +4065,7 @@ public class BassClientService extends ConnectableProfile {
 
     public AuracastReceiverGroup findTargetGroupDevicesForAuracastJoin() {
         final var defaultDeviceName = getFallbackDeviceName(null);
-        final var leAudio = getAdapterService().getLeAudioService();
+        final var leAudio = getAdapterService().getProfileManager().getLeAudio();
         if (leAudio.isEmpty()) {
             Log.e(TAG, "No available LeAudioService to determine primary device.");
             return new AuracastReceiverGroup(Collections.emptyList(), defaultDeviceName);
@@ -4111,7 +4114,7 @@ public class BassClientService extends ConnectableProfile {
         }
 
         if (isLocalBroadcast(sourceMetadata)) {
-            final var leAudio = getAdapterService().getLeAudioService();
+            final var leAudio = getAdapterService().getProfileManager().getLeAudio();
             if (leAudio.isEmpty()
                     || !(leAudio.get().isPaused(broadcastId)
                             || leAudio.get().isPlaying(broadcastId))) {
@@ -4350,7 +4353,8 @@ public class BassClientService extends ConnectableProfile {
                         if (removed) {
                             stopBackgroundSearching();
                             getAdapterService()
-                                    .getLeAudioService()
+                                    .getProfileManager()
+                                    .getLeAudio()
                                     .ifPresent(
                                             leAudio -> {
                                                 for (BluetoothDevice device :
@@ -4614,7 +4618,7 @@ public class BassClientService extends ConnectableProfile {
     }
 
     private boolean isLocalBroadcast(int broadcastId) {
-        final var leAudio = getAdapterService().getLeAudioService();
+        final var leAudio = getAdapterService().getProfileManager().getLeAudio();
         if (leAudio.isEmpty()) {
             return false;
         }
@@ -4682,7 +4686,7 @@ public class BassClientService extends ConnectableProfile {
         // corresponding deduplication alert triggers for its sinks, and cancel the notification.
         mBroadcastsSmoothedRssi.remove(broadcastId);
         if (mPoorQualityBroadcastsRssi.remove(broadcastId) != null) {
-            final var leAudio = getAdapterService().getLeAudioService();
+            final var leAudio = getAdapterService().getProfileManager().getLeAudio();
             if (leAudio.isEmpty()) {
                 return;
             }
@@ -4754,7 +4758,7 @@ public class BassClientService extends ConnectableProfile {
             return false;
         }
 
-        final var leAudio = getAdapterService().getLeAudioService();
+        final var leAudio = getAdapterService().getProfileManager().getLeAudio();
         if (leAudio.isEmpty()) {
             Log.d(TAG, "isAudioSharingModeOn: No available LeAudioService");
             return false;
@@ -4765,7 +4769,7 @@ public class BassClientService extends ConnectableProfile {
 
     /** Handle disconnection of potential broadcast sinks */
     public void handleDeviceDisconnection(BluetoothDevice sink, boolean isIntentional) {
-        final var leAudio = getAdapterService().getLeAudioService();
+        final var leAudio = getAdapterService().getProfileManager().getLeAudio();
         if (leAudio.isEmpty()) {
             Log.d(TAG, "BluetoothLeBroadcastReceiveState: No available LeAudioService");
             return;
@@ -5468,7 +5472,7 @@ public class BassClientService extends ConnectableProfile {
     }
 
     public boolean isPrimaryDeviceSyncedToExternalBroadcast() {
-        final var leAudio = getAdapterService().getLeAudioService();
+        final var leAudio = getAdapterService().getProfileManager().getLeAudio();
         if (leAudio.isEmpty()) {
             Log.e(TAG, "no LeAudioService");
             return false;
@@ -5730,7 +5734,7 @@ public class BassClientService extends ConnectableProfile {
     }
 
     private void updateDefaultBroadcastToUnicastFallbackGroup() {
-        final var leAudio = getAdapterService().getLeAudioService();
+        final var leAudio = getAdapterService().getProfileManager().getLeAudio();
         if (leAudio.isEmpty()) {
             Log.d(TAG, "updateDefaultBroadcastToUnicastFallbackGroup: No available LeAudioService");
             return;

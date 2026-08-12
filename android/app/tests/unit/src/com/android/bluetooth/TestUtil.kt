@@ -130,13 +130,14 @@ internal fun Context.mockPrivilegedPermission(granted: Boolean) {
     doReturn(res).whenever(this).checkCallingOrSelfPermission(eq(BLUETOOTH_PRIVILEGED))
 }
 
-internal fun AdapterService.mockProfiles(vararg profiles: ProfileService) {
+internal fun AdapterService.mockProfiles(vararg profiles: ProfileService): ProfileManager {
     val profileManager = spy(ProfileManager())
     doReturn(profileManager).whenever(this).profileManager
     profiles.forEach { profile ->
         val klass = profile.javaClass
         doReturn(Optional.of(profile)).whenever(profileManager).findStarted(klass)
     }
+    return profileManager
 }
 
 /**

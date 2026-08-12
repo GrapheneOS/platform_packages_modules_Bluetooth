@@ -215,7 +215,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                         + ", setA2dp="
                         + setA2dp);
 
-        final var headset = mAdapterService.getHeadsetService();
+        final var headset = mAdapterService.getProfileManager().getHeadset();
         boolean hfpSupported =
                 headset.isPresent()
                         && (device == null
@@ -227,13 +227,13 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                         && (device == null
                                 || a2dp.get().getConnectionPolicy(device)
                                         == CONNECTION_POLICY_ALLOWED);
-        final var leAudio = mAdapterService.getLeAudioService();
+        final var leAudio = mAdapterService.getProfileManager().getLeAudio();
         boolean leAudioSupported =
                 leAudio.isPresent()
                         && (device == null
                                 || leAudio.get().getConnectionPolicy(device)
                                         == CONNECTION_POLICY_ALLOWED);
-        final var hearingAid = mAdapterService.getHearingAidService();
+        final var hearingAid = mAdapterService.getProfileManager().getHearingAid();
         synchronized (mLock) {
             mPendingActiveDevice = device;
         }
@@ -612,7 +612,8 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                 setA2dpActiveDevice(null, /* stopAudio= */ false);
                 setHfpActiveDevice(null);
                 mAdapterService
-                        .getLeAudioService()
+                        .getProfileManager()
+                        .getLeAudio()
                         .ifPresentOrElse(
                                 leAudio ->
                                         setLeAudioActiveDevice(
@@ -628,7 +629,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
         synchronized (mLock) {
             Log.i(TAG, "handleLeAudioConnected: " + device);
 
-            final var leAudio = mAdapterService.getLeAudioService();
+            final var leAudio = mAdapterService.getProfileManager().getLeAudio();
             if (leAudio.isEmpty() || device == null) {
                 Log.e(TAG, "Le Audio available: " + !leAudio.isEmpty());
                 return;
@@ -756,7 +757,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                     mPendingActiveDevice = null;
                 }
             }
-            final var leAudio = mAdapterService.getLeAudioService();
+            final var leAudio = mAdapterService.getProfileManager().getLeAudio();
             if (leAudio.isEmpty() || device == null) {
                 Log.e(TAG, "Le Audio available: " + !leAudio.isEmpty());
                 return;
@@ -1023,7 +1024,8 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
             }
 
             mAdapterService
-                    .getHearingAidService()
+                    .getProfileManager()
+                    .getHearingAid()
                     .ifPresent(
                             hearingAid -> {
                                 // Just assign locally the new value
@@ -1118,14 +1120,14 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
 
         String log = "setConnectionPoliciesForLeAudioGroup(" + device + ") ";
 
-        final var leAudio = mAdapterService.getLeAudioService();
+        final var leAudio = mAdapterService.getProfileManager().getLeAudio();
         if (leAudio.isEmpty()) {
             Log.d(TAG, log + "LeAudioService is null");
             return;
         }
         final var a2dp = mAdapterService.getProfileManager().getA2dp();
-        final var headset = mAdapterService.getHeadsetService();
-        final var hearingAid = mAdapterService.getHearingAidService();
+        final var headset = mAdapterService.getProfileManager().getHeadset();
+        final var hearingAid = mAdapterService.getProfileManager().getHearingAid();
 
         boolean isDualMode = Util.isDualModeAudioEnabled();
         Log.d(TAG, log + "isDualMode=" + isDualMode);
@@ -1241,7 +1243,8 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                     }
                     case AudioDeviceInfo.TYPE_HEARING_AID -> {
                         mAdapterService
-                                .getHearingAidService()
+                                .getProfileManager()
+                                .getHearingAid()
                                 .ifPresent(
                                         s -> {
                                             if (s.handleAudioDeviceAdded()) {
@@ -1254,7 +1257,8 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                             AudioDeviceInfo.TYPE_BLE_SPEAKER,
                             AudioDeviceInfo.TYPE_BLE_HEARING_AID -> {
                         mAdapterService
-                                .getLeAudioService()
+                                .getProfileManager()
+                                .getLeAudio()
                                 .ifPresent(
                                         s -> {
                                             if (s.handleAudioDeviceAdded(
@@ -1268,7 +1272,8 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                     }
                     case AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> {
                         mAdapterService
-                                .getHeadsetService()
+                                .getProfileManager()
+                                .getHeadset()
                                 .ifPresent(
                                         s -> {
                                             if (s.handleAudioDeviceAdded(device)) {
@@ -1324,7 +1329,8 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                     }
                     case AudioDeviceInfo.TYPE_HEARING_AID -> {
                         mAdapterService
-                                .getHearingAidService()
+                                .getProfileManager()
+                                .getHearingAid()
                                 .ifPresent(
                                         s -> {
                                             if (s.handleAudioDeviceRemoved()) {
@@ -1337,7 +1343,8 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                             AudioDeviceInfo.TYPE_BLE_SPEAKER,
                             AudioDeviceInfo.TYPE_BLE_HEARING_AID -> {
                         mAdapterService
-                                .getLeAudioService()
+                                .getProfileManager()
+                                .getLeAudio()
                                 .ifPresent(
                                         s ->
                                                 s.handleAudioDeviceRemoved(
@@ -1348,7 +1355,8 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                     }
                     case AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> {
                         mAdapterService
-                                .getHeadsetService()
+                                .getProfileManager()
+                                .getHeadset()
                                 .ifPresent(s -> s.handleAudioDeviceRemoved(device));
                     }
                     default -> {
@@ -1404,7 +1412,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                 mHandler.removeCallbacksAndMessages(mClassicA2dpHpfSyncDevice);
                 mClassicA2dpHpfSyncDevice = null;
             }
-            final var headset = mAdapterService.getHeadsetService();
+            final var headset = mAdapterService.getProfileManager().getHeadset();
             if (headset.isEmpty()) {
                 Log.e(TAG, "setHfpActiveDevice: Headset service not available");
                 return false;
@@ -1436,7 +1444,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                         + ")"
                         + (device == null ? " stopAudio=" + stopAudio : ""));
 
-        final var hearingAid = mAdapterService.getHearingAidService();
+        final var hearingAid = mAdapterService.getProfileManager().getHearingAid();
         if (hearingAid.isEmpty()) {
             Log.e(TAG, "setHearingAidActiveDevice: Hearing Aid service not available");
             return false;
@@ -1481,7 +1489,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                         + ")"
                         + (device == null ? " stopAudio=" + stopAudio : ""));
         synchronized (mLock) {
-            final var leAudio = mAdapterService.getLeAudioService();
+            final var leAudio = mAdapterService.getProfileManager().getLeAudio();
             if (leAudio.isEmpty()) {
                 Log.e(TAG, "setLeAudioActiveDevice: Le Audio service not available");
                 return false;
@@ -1518,7 +1526,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
             return false;
         }
 
-        final var leAudio = mAdapterService.getLeAudioService();
+        final var leAudio = mAdapterService.getProfileManager().getLeAudio();
         if (leAudio.isEmpty()) {
             Log.e(TAG, "LeAudioService not available");
             return false;
@@ -1555,7 +1563,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
         }
 
         List<BluetoothDevice> connectedHearingAidDevices = new ArrayList<>();
-        final var leAudio = mAdapterService.getLeAudioService();
+        final var leAudio = mAdapterService.getProfileManager().getLeAudio();
         if (!mHearingAidConnectedDevices.isEmpty()) {
             connectedHearingAidDevices.addAll(mHearingAidConnectedDevices);
         }
@@ -1614,7 +1622,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
             Log.d(TAG, "a2dpFallbackDevice: " + a2dpFallbackDevice);
         }
 
-        final var headset = mAdapterService.getHeadsetService();
+        final var headset = mAdapterService.getProfileManager().getHeadset();
         BluetoothDevice headsetFallbackDevice = null;
         if (headset.isPresent()) {
             headsetFallbackDevice = headset.get().getFallbackDevice();
@@ -1830,7 +1838,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
 
     @GuardedBy("mLock")
     private long getHearingAidActiveHiSyncIdLocked() {
-        final var hearingAid = mAdapterService.getHearingAidService();
+        final var hearingAid = mAdapterService.getProfileManager().getHearingAid();
         if (hearingAid.isPresent() && !mHearingAidActiveDevices.isEmpty()) {
             return hearingAid.get().getHiSyncId(mHearingAidActiveDevices.iterator().next());
         }
@@ -1843,7 +1851,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
      * @return {@code true} if is broadcasting audio, {@code false} otherwise
      */
     private boolean isBroadcastingAudio() {
-        final var leAudio = mAdapterService.getLeAudioService();
+        final var leAudio = mAdapterService.getProfileManager().getLeAudio();
         if (leAudio.isEmpty()) {
             Log.d(TAG, "isBroadcastingAudio: false - there is no LeAudioService");
             return false;
@@ -1942,7 +1950,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
             sb.append("    Active: ");
             getDevicesInfo(sb, mHfpActiveDevice);
             sb.append("    Fallback: ");
-            final var headset = mAdapterService.getHeadsetService();
+            final var headset = mAdapterService.getProfileManager().getHeadset();
             BluetoothDevice headsetFallbackDevice = null;
             if (headset.isPresent()) {
                 headsetFallbackDevice = headset.get().getFallbackDevice();

@@ -82,7 +82,6 @@ import org.mockito.Mock;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 /** Test cases for {@link PhonePolicy}. */
@@ -131,14 +130,16 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
         doReturn(mAdapterService).when(mAdapterService).createDeviceProtectedStorageContext();
         doReturn(State.ON).when(mAdapterService).getState();
         doReturn(MAX_CONNECTED_AUDIO_DEVICES).when(mAdapterService).getMaxConnectedAudioDevices();
-        mockProfiles(mAdapterService, mA2dpService, mMcpClientService, mSapService);
-        doReturn(Optional.of(mCsipSetCoordinatorService))
-                .when(mAdapterService)
-                .getCsipSetCoordinatorService();
-        doReturn(Optional.of(mHeadsetService)).when(mAdapterService).getHeadsetService();
-        doReturn(Optional.of(mHearingAidService)).when(mAdapterService).getHearingAidService();
-        doReturn(Optional.of(mHapClientService)).when(mAdapterService).getHapClientService();
-        doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
+        mockProfiles(
+                mAdapterService,
+                mA2dpService,
+                mCsipSetCoordinatorService,
+                mHapClientService,
+                mHeadsetService,
+                mHearingAidService,
+                mLeAudioService,
+                mMcpClientService,
+                mSapService);
 
         // Most common default
         doReturn(CONNECTION_POLICY_UNKNOWN).when(mHeadsetService).getConnectionPolicy(any());

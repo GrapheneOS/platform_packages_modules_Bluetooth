@@ -729,24 +729,22 @@ public class BondStateMachineTest {
 
     @Test
     public void clearProfilePriority() {
-        doReturn(Optional.of(mHidHostService)).when(mAdapterService).getHidHostService();
-        mockProfiles(mAdapterService, mA2dpService, mA2dpSinkService);
+        var profileManager =
+                mockProfiles(
+                        mAdapterService,
+                        mA2dpService,
+                        mA2dpSinkService,
+                        mCsipSetCoordinatorService,
+                        mHeadsetClientService,
+                        mHidHostService,
+                        mLeAudioService,
+                        mVolumeControlService);
         // Random profile intentionally left out to test empty case
-        doReturn(Optional.empty()).when(mAdapterService).getHeadsetService();
-        doReturn(Optional.of(mHeadsetClientService))
-                .when(mAdapterService)
-                .getHeadsetClientService();
+        doReturn(Optional.empty()).when(profileManager).getHeadset();
         // Random profile intentionally left out to test empty case
-        doReturn(Optional.empty()).when(mAdapterService).getPbapClientService();
-        doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
-        doReturn(Optional.of(mCsipSetCoordinatorService))
-                .when(mAdapterService)
-                .getCsipSetCoordinatorService();
-        doReturn(Optional.of(mVolumeControlService))
-                .when(mAdapterService)
-                .getVolumeControlService();
+        doReturn(Optional.empty()).when(profileManager).getPbapClient();
         // Random profile intentionally left out to test empty case
-        doReturn(Optional.empty()).when(mAdapterService).getHapClientService();
+        doReturn(Optional.empty()).when(profileManager).getHapClient();
 
         mStateMachine.clearPermissionsAndPolicies(mDevice, BluetoothDevice.TRANSPORT_AUTO);
 
@@ -1050,21 +1048,18 @@ public class BondStateMachineTest {
         deviceProperties.setBondState(BOND_BONDED);
 
         // Mock profile services to be present
-        doReturn(Optional.of(mHidHostService)).when(mAdapterService).getHidHostService();
-        mockProfiles(mAdapterService, mA2dpService, mA2dpSinkService);
-        doReturn(Optional.of(mHeadsetService)).when(mAdapterService).getHeadsetService();
-        doReturn(Optional.of(mHeadsetClientService))
-                .when(mAdapterService)
-                .getHeadsetClientService();
-        doReturn(Optional.of(mPbapClientService)).when(mAdapterService).getPbapClientService();
-        doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
-        doReturn(Optional.of(mCsipSetCoordinatorService))
-                .when(mAdapterService)
-                .getCsipSetCoordinatorService();
-        doReturn(Optional.of(mVolumeControlService))
-                .when(mAdapterService)
-                .getVolumeControlService();
-        doReturn(Optional.of(mHapClientService)).when(mAdapterService).getHapClientService();
+        mockProfiles(
+                mAdapterService,
+                mA2dpService,
+                mA2dpSinkService,
+                mCsipSetCoordinatorService,
+                mHapClientService,
+                mHeadsetService,
+                mHeadsetClientService,
+                mHidHostService,
+                mLeAudioService,
+                mPbapClientService,
+                mVolumeControlService);
 
         // Simulate native callback for bond removal success
         mStateMachine.bondStateChangeCallback(
@@ -1411,8 +1406,7 @@ public class BondStateMachineTest {
         resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
         mDeviceProperties.setBondState(BOND_NONE);
 
-        mockProfiles(mAdapterService, mA2dpService);
-        doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
+        mockProfiles(mAdapterService, mA2dpService, mLeAudioService);
 
         // Simulate device is bonded on BREDR
         doReturn(mock(BondStatus.class))
@@ -1434,8 +1428,7 @@ public class BondStateMachineTest {
         resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
         mDeviceProperties.setBondState(BOND_NONE);
 
-        mockProfiles(mAdapterService, mA2dpService);
-        doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
+        mockProfiles(mAdapterService, mA2dpService, mLeAudioService);
 
         // Simulate device is bonded on LE
         doReturn(mock(BondStatus.class))

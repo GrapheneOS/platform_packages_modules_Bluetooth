@@ -2166,15 +2166,40 @@ protected:
     gatt_callback->p_notif_cb(conn_id, test_address, handle, value.size(), value.data(), true, 0,
                               false);
   }
+
+  void InitializeGroupDevices() {
+    TestConnect(test_address_1);
+    GetConnectedEvent(test_address_1, conn_id_1);
+    SetSampleDatabase(conn_id_1);
+    GetSearchCompleteEvent(conn_id_1);
+
+    TestConnect(test_address_2);
+    GetConnectedEvent(test_address_2, conn_id_2);
+    SetSampleDatabase(conn_id_2);
+    GetSearchCompleteEvent(conn_id_2);
+  }
+
+  void SetInitialGroupState(uint8_t volume = 0x00, uint8_t mute = 0x00,
+                            uint16_t vol_state_handle = 0x0021) {
+    uint8_t init_state[] = {volume, mute, 0x00};
+    GetNotificationEvent(conn_id_1, test_address_1, vol_state_handle,
+                         std::vector<uint8_t>(init_state, init_state + sizeof(init_state)));
+    GetNotificationEvent(conn_id_2, test_address_2, vol_state_handle,
+                         std::vector<uint8_t>(init_state, init_state + sizeof(init_state)));
+  }
+
+  void InjectGroupNotification(uint8_t volume, uint8_t mute, uint8_t change_counter,
+                               uint16_t vol_state_handle = 0x0021) {
+    uint8_t ntf[] = {volume, mute, change_counter};
+    GetNotificationEvent(conn_id_1, test_address_1, vol_state_handle,
+                         std::vector<uint8_t>(ntf, ntf + sizeof(ntf)));
+    GetNotificationEvent(conn_id_2, test_address_2, vol_state_handle,
+                         std::vector<uint8_t>(ntf, ntf + sizeof(ntf)));
+  }
 };
 
 TEST_F(VolumeControlGroupId, test_set_volume) {
-  TestConnect(test_address_1);
-  GetConnectedEvent(test_address_1, conn_id_1);
-  GetSearchCompleteEvent(conn_id_1);
-  TestConnect(test_address_2);
-  GetConnectedEvent(test_address_2, conn_id_2);
-  GetSearchCompleteEvent(conn_id_2);
+  InitializeGroupDevices();
 
   /* Set value for the group */
   EXPECT_CALL(gatt_queue, WriteCharacteristic(conn_id_1, 0x0024, _, GATT_WRITE, _, _));
@@ -2278,15 +2303,7 @@ TEST_F(VolumeControlGroupId, test_set_volume_device_not_ready_no_group) {
 }
 
 TEST_F(VolumeControlGroupId, autonomous_test_set_volume_forward_required) {
-  // Connect and ready
-  TestConnect(test_address_1);
-  GetConnectedEvent(test_address_1, conn_id_1);
-  GetSearchCompleteEvent(conn_id_1);
-
-  // Connect and ready
-  TestConnect(test_address_2);
-  GetConnectedEvent(test_address_2, conn_id_2);
-  GetSearchCompleteEvent(conn_id_2);
+  InitializeGroupDevices();
 
   const std::vector<uint8_t> vol({0x04, /*change_cnt*/ 0, 0x10});
   std::vector<uint8_t> ntf({0x10, 0, /*change_cnt*/ 1});
@@ -2306,15 +2323,7 @@ TEST_F(VolumeControlGroupId, autonomous_test_set_volume_forward_required) {
 }
 
 TEST_F(VolumeControlGroupId, autonomous_test_set_volume_and_unmute_both_forward_required) {
-  // Connect and ready
-  TestConnect(test_address_1);
-  GetConnectedEvent(test_address_1, conn_id_1);
-  GetSearchCompleteEvent(conn_id_1);
-
-  // Connect and ready
-  TestConnect(test_address_2);
-  GetConnectedEvent(test_address_2, conn_id_2);
-  GetSearchCompleteEvent(conn_id_2);
+  InitializeGroupDevices();
 
   // In this test we simulate notification coming later and operations will be queued
   ON_CALL(gatt_queue, WriteCharacteristic(_, 0x0024, _, GATT_WRITE, _, _))
@@ -2374,15 +2383,7 @@ TEST_F(VolumeControlGroupId, autonomous_test_set_volume_and_unmute_both_forward_
 }
 
 TEST_F(VolumeControlGroupId, autonomous_test_set_volume_and_unmute_one_forward_required) {
-  // Connect and ready
-  TestConnect(test_address_1);
-  GetConnectedEvent(test_address_1, conn_id_1);
-  GetSearchCompleteEvent(conn_id_1);
-
-  // Connect and ready
-  TestConnect(test_address_2);
-  GetConnectedEvent(test_address_2, conn_id_2);
-  GetSearchCompleteEvent(conn_id_2);
+  InitializeGroupDevices();
 
   // In this test we simulate notification coming later and operations will be queued but some could
   // be removed from the queue
@@ -2482,15 +2483,7 @@ TEST_F(VolumeControlGroupId, autonomous_test_set_volume_forward_not_required_sam
 }
 
 TEST_F(VolumeControlGroupId, autonomous_single_device_test_set_volume) {
-  // Connect and ready
-  TestConnect(test_address_1);
-  GetConnectedEvent(test_address_1, conn_id_1);
-  GetSearchCompleteEvent(conn_id_1);
-
-  // Connect and ready
-  TestConnect(test_address_2);
-  GetConnectedEvent(test_address_2, conn_id_2);
-  GetSearchCompleteEvent(conn_id_2);
+  InitializeGroupDevices();
 
   // Disconnect second device
   EXPECT_CALL(callbacks, OnConnectionState(ConnectionState::DISCONNECTED, test_address_1));
@@ -2503,6 +2496,143 @@ TEST_F(VolumeControlGroupId, autonomous_single_device_test_set_volume) {
   EXPECT_CALL(callbacks, OnGroupVolumeStateChanged(group_id, 0x10, false, true));
   std::vector<uint8_t> ntf({0x10, 0, /*change_cnt*/ 1});
   GetNotificationEvent(conn_id_2, test_address_2, 0x0021, ntf);
+}
+
+TEST_F(VolumeControlGroupId, test_queued_operation_and_duplicate_notification) {
+  const uint8_t target_volume = 0x0a;  // 10
+  const uint16_t vol_state_handle = 0x0021;
+  const uint16_t cp_handle = 0x0024;
+
+  InitializeGroupDevices();
+  ON_CALL(callbacks, OnGroupVolumeStateChanged(_, _, _, _)).WillByDefault(Return());
+  SetInitialGroupState(0x00, 0x01);
+
+  Mock::VerifyAndClearExpectations(&gatt_queue);
+
+  // Volume change requested, stack sends operations to both devices
+  EXPECT_CALL(gatt_queue, WriteCharacteristic(conn_id_1, cp_handle, _, GATT_WRITE, _, _)).Times(1);
+  EXPECT_CALL(gatt_queue, WriteCharacteristic(conn_id_2, cp_handle, _, GATT_WRITE, _, _)).Times(1);
+
+  // Send volume change request
+  VolumeController::Get()->SetVolume(group_id, target_volume);
+
+  // UnMute requested. Since the previous operation is still ongoing, it must be queued.
+  // Explicitly verify that no GATT write requests are dispatched immediately.
+  EXPECT_CALL(gatt_queue, WriteCharacteristic(_, cp_handle, _, GATT_WRITE, _, _)).Times(0);
+  VolumeController::Get()->UnMute(group_id);
+
+  Mock::VerifyAndClearExpectations(&gatt_queue);
+
+  // Notification from device A (volume 0xa, mute 0x1, change_counter 0x25)
+  uint8_t ntf_a1[] = {target_volume, 0x01, 0x25};
+  GetNotificationEvent(conn_id_1, test_address_1, vol_state_handle,
+                       std::vector<uint8_t>(ntf_a1, ntf_a1 + sizeof(ntf_a1)));
+
+  // Duplicate notification from device A with different change_counter (0x24)
+  // This should not trigger any state transitions or incorrectly close operations.
+  uint8_t ntf_a2[] = {target_volume, 0x01, 0x24};
+  GetNotificationEvent(conn_id_1, test_address_1, vol_state_handle,
+                       std::vector<uint8_t>(ntf_a2, ntf_a2 + sizeof(ntf_a2)));
+
+  // Expected behavior after all notifications for active SetVolume operation are received:
+  // Dequeue and dispatch UnMute operation to devices A and B.
+  EXPECT_CALL(gatt_queue, WriteCharacteristic(conn_id_1, cp_handle, _, GATT_WRITE, _, _)).Times(1);
+  EXPECT_CALL(gatt_queue, WriteCharacteristic(conn_id_2, cp_handle, _, GATT_WRITE, _, _)).Times(1);
+  EXPECT_CALL(callbacks, OnGroupVolumeStateChanged(group_id, target_volume, 0x01, false)).Times(1);
+
+  // Notification from device B (volume 0xa, mute 0x1, change_counter 0x24)
+  // Active SetVolume operation completes, triggering StartQueueOperation() to process the pending
+  // UnMute.
+  uint8_t ntf_b1[] = {target_volume, 0x01, 0x24};
+  GetNotificationEvent(conn_id_2, test_address_2, vol_state_handle,
+                       std::vector<uint8_t>(ntf_b1, ntf_b1 + sizeof(ntf_b1)));
+
+  // Verify that the queued UnMute requests were successfully dispatched to the GATT queue
+  Mock::VerifyAndClearExpectations(&gatt_queue);
+  Mock::VerifyAndClearExpectations(&callbacks);
+}
+
+TEST_F(VolumeControlGroupId, test_queued_operation_skipped_when_state_matches) {
+  const uint8_t target_volume = 0x0a;  // 10
+  const uint16_t cp_handle = 0x0024;
+
+  InitializeGroupDevices();
+  ON_CALL(callbacks, OnGroupVolumeStateChanged(_, _, _, _)).WillByDefault(Return());
+  SetInitialGroupState(0x00, 0x00);
+
+  Mock::VerifyAndClearExpectations(&gatt_queue);
+
+  // Dispatch initial active operation (SetVolume) to occupy active slot
+  EXPECT_CALL(gatt_queue, WriteCharacteristic(conn_id_1, cp_handle, _, GATT_WRITE, _, _)).Times(1);
+  EXPECT_CALL(gatt_queue, WriteCharacteristic(conn_id_2, cp_handle, _, GATT_WRITE, _, _)).Times(1);
+  VolumeController::Get()->SetVolume(group_id, target_volume);
+
+  // Queue UnMute (device is already unmuted) and SetVolume(10)
+  VolumeController::Get()->UnMute(group_id);
+  VolumeController::Get()->SetVolume(group_id, target_volume);
+
+  Mock::VerifyAndClearExpectations(&gatt_queue);
+
+  // Active operation completes with notification matching target volume 10 and mute 0
+  // Queued operations (UnMute, SetVolume(10)) should be skipped since state_matches evaluates to
+  // true
+  EXPECT_CALL(gatt_queue, WriteCharacteristic(_, cp_handle, _, GATT_WRITE, _, _)).Times(0);
+  InjectGroupNotification(target_volume, 0x00, 0x01);
+
+  Mock::VerifyAndClearExpectations(&gatt_queue);
+
+  // Dispatch another active operation (SetVolume) and queue a Mute operation
+  EXPECT_CALL(gatt_queue, WriteCharacteristic(conn_id_1, cp_handle, _, GATT_WRITE, _, _)).Times(1);
+  EXPECT_CALL(gatt_queue, WriteCharacteristic(conn_id_2, cp_handle, _, GATT_WRITE, _, _)).Times(1);
+  VolumeController::Get()->SetVolume(group_id, target_volume);
+  VolumeController::Get()->Mute(group_id);
+
+  Mock::VerifyAndClearExpectations(&gatt_queue);
+
+  // Intermediate notifications arrive with mute=1
+  // Queued Mute operation state_matches should evaluate to true
+  InjectGroupNotification(target_volume, 0x01, 0x02);
+
+  // Queued Mute should be skipped as devices are already muted
+  EXPECT_CALL(gatt_queue, WriteCharacteristic(_, cp_handle, _, GATT_WRITE, _, _)).Times(0);
+
+  Mock::VerifyAndClearExpectations(&gatt_queue);
+}
+
+TEST_F(VolumeControlGroupId, test_autonomous_change_triggered_when_no_active_operation_matches) {
+  const uint8_t initial_volume = 0x05;
+  const uint8_t autonomous_volume = 0x0f;  // 15
+  const uint16_t vol_state_handle = 0x0021;
+  const uint16_t cp_handle = 0x0024;
+
+  InitializeGroupDevices();
+  SetInitialGroupState(initial_volume, 0x00);
+
+  Mock::VerifyAndClearExpectations(&gatt_queue);
+
+  // Inject autonomous notification from device A when no active operations exist
+  // HandleAutonomousVolumeChange is triggered, generating a volume change command to sync device B
+  const std::vector<uint8_t> expected_vol_cmd({0x04, /*change_cnt*/ 0, autonomous_volume});
+  EXPECT_CALL(gatt_queue, WriteCharacteristic(conn_id_1, cp_handle, _, GATT_WRITE, _, _)).Times(0);
+  EXPECT_CALL(gatt_queue,
+              WriteCharacteristic(conn_id_2, cp_handle, expected_vol_cmd, GATT_WRITE, _, _));
+  EXPECT_CALL(callbacks, OnGroupVolumeStateChanged(_, _, _, _)).Times(0);
+
+  uint8_t auto_ntf_a[] = {autonomous_volume, 0x00, 0x01};
+  GetNotificationEvent(conn_id_1, test_address_1, vol_state_handle,
+                       std::vector<uint8_t>(auto_ntf_a, auto_ntf_a + sizeof(auto_ntf_a)));
+
+  Mock::VerifyAndClearExpectations(&gatt_queue);
+
+  // Second device (B) responds to autonomous sync, triggering OnGroupVolumeStateChanged(...,
+  // is_autonomous = true)
+  EXPECT_CALL(callbacks, OnGroupVolumeStateChanged(group_id, autonomous_volume, false, true));
+
+  uint8_t auto_ntf_b[] = {autonomous_volume, 0x00, 0x01};
+  GetNotificationEvent(conn_id_2, test_address_2, vol_state_handle,
+                       std::vector<uint8_t>(auto_ntf_b, auto_ntf_b + sizeof(auto_ntf_b)));
+
+  Mock::VerifyAndClearExpectations(&callbacks);
 }
 
 }  // namespace

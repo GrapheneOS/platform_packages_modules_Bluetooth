@@ -24,6 +24,7 @@
 #include <unistd.h>
 
 #include <chrono>
+#include <functional>
 #include <future>
 #include <mutex>
 #include <ostream>
@@ -213,61 +214,43 @@ public:
    */
   template <typename Functor, typename... Args>
   auto DoInThreadSynchronously(Functor&& func_ptr, Args&&... args) {
-    using resultType = decltype(std::declval<Functor>()(std::declval<Args>()...));
-    using promiseType = std::promise<resultType>;
+    using resultType = std::invoke_result_t<Functor, Args...>;
 
-    auto promise = std::make_shared<promiseType>();
-    std::future<resultType> future = promise->get_future();
-    auto task = [](Functor&& func, std::shared_ptr<promiseType> p, MessageLoopThread* self,
-                   int task_number, std::decay_t<Args>... a) {
-      if (self) {
-        log::info("Task#: {} started on thread: {}", task_number, self->GetName());
-      }
+    if (handler_ == nullptr) {
+      log::warn("handler_ is null, executing task on current thread");
       if constexpr (std::is_void_v<resultType>) {
-        std::move(func)(std::move(a)...);
-        p->set_value();
+        std::invoke(std::forward<Functor>(func_ptr), std::forward<Args>(args)...);
+        return;
       } else {
-        p->set_value(std::move(func)(std::move(a)...));
+        return std::invoke(std::forward<Functor>(func_ptr), std::forward<Args>(args)...);
       }
-    };
-
-    // If target thread is not same as current thread, and if the target thread is also not blocked.
-    auto target_thread_id = GetLinuxThreadId(this);
-    auto caller_thread_id = GetLinuxThreadId();
-    sync_task_posted_count_++;
-    if (target_thread_id != -1 && !blocked_threads_.blocked(target_thread_id)) {
-      if (!IsRunningOnSameThread()) {
-        // block current thread, currently its unblocked
-        blocked_threads_.testAndBlock(caller_thread_id);
-        log::info("Blocked current_thread id: {}, on the target thread: {}({}), for task#: {}",
-                  caller_thread_id, target_thread_id, thread_name_, sync_task_posted_count_);
-        std::optional<base::OnceClosure> posted_task = DoInThreadElseReturn(
-                base::BindOnce(task, std::forward<Functor>(func_ptr), std::move(promise), this,
-                               sync_task_posted_count_, std::forward<Args>(args)...));
-        if (!posted_task.has_value()) {
-          auto result = future.wait_for(kHandlerStopTimeout);
-          blocked_threads_.unblock(caller_thread_id);  // unblock current thread
-          log::assert_that(result == std::future_status::ready,
-                           "assert failed: Thread: {}, is not idle after waiting for: {} ms",
-                           thread_name_, kHandlerStopTimeout.count());
-        } else {
-          blocked_threads_.unblock(caller_thread_id);  // unblock current thread
-          log::warn(
-                  "Failed to post task#: {} on thread: {}, executing task on current thread "
-                  "instead.",
-                  sync_task_posted_count_, thread_name_);
-          std::move(posted_task.value()).Run();  // execute the task on current thread
-        }
-        return future.get();
-      }
-    } else {
-      log::warn("Target thread: {}(tid: {}) is blocked, executing task on current thread",
-                thread_name_, target_thread_id);
     }
 
-    task(std::forward<Functor>(func_ptr), std::move(promise), nullptr, sync_task_posted_count_,
-         std::forward<Args>(args)...);
-    return future.get();
+    if constexpr (std::is_void_v<resultType>) {
+      auto failed_task = handler_->CallSynchronously(std::forward<Functor>(func_ptr),
+                                                     std::forward<Args>(args)...);
+      if (failed_task.has_value()) {
+        log::warn("Failed to execute synchronously on thread, executing on current thread instead");
+        std::move(failed_task.value()).Run();
+      }
+    } else {
+      // Promise is only used to handle non-default constructible result types, this is completely
+      // non-blocking though.
+      std::promise<resultType> promise;
+      auto future = promise.get_future();
+
+      auto failed_task = handler_->CallSynchronously(base::BindOnce(
+              [](std::promise<resultType> p, Functor func, std::decay_t<Args>... a) {
+                p.set_value(std::invoke(std::move(func), std::move(a)...));
+              },
+              std::move(promise), std::forward<Functor>(func_ptr), std::forward<Args>(args)...));
+
+      if (failed_task.has_value()) {
+        log::warn("Failed to execute synchronously on thread, executing on current thread instead");
+        std::move(failed_task.value()).Run();
+      }
+      return future.get();
+    }
   }
 
   /**
@@ -288,8 +271,6 @@ private:
   os::Thread* handler_thread_;
   os::Handler* handler_;
   os::Thread::Priority handler_thread_priority_;
-  static os::BlockedThreads blocked_threads_;
-  static int sync_task_posted_count_;
 };
 
 inline std::ostream& operator<<(std::ostream& os, const bluetooth::common::MessageLoopThread& a) {

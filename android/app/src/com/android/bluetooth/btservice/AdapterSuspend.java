@@ -278,7 +278,8 @@ public class AdapterSuspend {
 
         if (mDisconnectAclOnSuspend) {
             mAdapterService
-                    .getLeAudioService()
+                    .getProfileManager()
+                    .getLeAudio()
                     .ifPresent(leAudio -> leAudio.setSystemSuspended(true));
             mAdapterNativeInterface.setSuspendState(true);
             mAdapterNativeInterface.clearEventFilter();
@@ -320,7 +321,8 @@ public class AdapterSuspend {
             mAdapterNativeInterface.setSuspendState(false);
             manageHidHostConnection(false);
             mAdapterService
-                    .getLeAudioService()
+                    .getProfileManager()
+                    .getLeAudio()
                     .ifPresent(leAudio -> leAudio.setSystemSuspended(false));
             for (BluetoothDevice device : mLastActiveAudioDevices) {
                 Log.i(TAG, "Reconnect to=" + device);
@@ -377,7 +379,8 @@ public class AdapterSuspend {
 
     private boolean isLeTransport(BluetoothDevice dev) {
         return mAdapterService
-                .getHidHostService()
+                .getProfileManager()
+                .getHidHost()
                 .map(s -> s.getPreferredTransport(dev) == BluetoothDevice.TRANSPORT_LE)
                 .orElse(false);
     }
@@ -476,21 +479,17 @@ public class AdapterSuspend {
             Log.i(TAG, "Configure allow wake by HID " + mAllowWakeByHid);
             int suspendState = mAllowWakeByHid ? SHALLOW_SLEEP : DEEP_SLEEP;
             mAdapterService
-                    .getHidHostService()
-                    .ifPresent(
-                            profile -> {
-                                profile.onSuspendStateChange(suspendState);
-                            });
+                    .getProfileManager()
+                    .getHidHost()
+                    .ifPresent(profile -> profile.onSuspendStateChange(suspendState));
             if (mAllowWakeByHid) {
                 mAdapterNativeInterface.allowWakeByHid();
             }
         } else {
             mAdapterService
-                    .getHidHostService()
-                    .ifPresent(
-                            profile -> {
-                                profile.onSuspendStateChange(AWAKE);
-                            });
+                    .getProfileManager()
+                    .getHidHost()
+                    .ifPresent(profile -> profile.onSuspendStateChange(AWAKE));
             mAdapterNativeInterface.clearEventFilter();
         }
     }

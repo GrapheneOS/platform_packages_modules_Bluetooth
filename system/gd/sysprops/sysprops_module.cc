@@ -68,6 +68,7 @@ void SyspropsModule::parse_config(std::string file_path) {
           "bluetooth.device_id.vendor_id_source",
           "persist.bluetooth.inq_by_rssi",
           // BR/EDR
+          "bluetooth.l2cap.socket.basic_mode.enabled",
           "bluetooth.core.classic.page_scan_type",
           "bluetooth.core.classic.page_scan_interval",
           "bluetooth.core.classic.page_scan_window",

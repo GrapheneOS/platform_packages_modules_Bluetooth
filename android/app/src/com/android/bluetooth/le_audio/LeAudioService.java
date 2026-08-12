@@ -1116,7 +1116,7 @@ public class LeAudioService extends ConnectableProfile {
 
     @VisibleForTesting
     int getAudioDeviceGroupVolume(int groupId) {
-        final var volumeControl = getAdapterService().getVolumeControlService();
+        final var volumeControl = getAdapterService().getProfileManager().getVolumeControl();
         if (volumeControl.isEmpty()) {
             return IBluetoothVolumeControl.VOLUME_CONTROL_UNKNOWN_VOLUME;
         }
@@ -2324,7 +2324,7 @@ public class LeAudioService extends ConnectableProfile {
     }
 
     private void notifyVolumeControlServiceAboutActiveGroup(BluetoothDevice device) {
-        final var vcs = getAdapterService().getVolumeControlService();
+        final var vcs = getAdapterService().getProfileManager().getVolumeControl();
         if (vcs.isEmpty()) {
             return;
         }
@@ -3206,8 +3206,8 @@ public class LeAudioService extends ConnectableProfile {
                         + groupId
                         + " and falling back to legacy profiles");
         final var a2dp = getAdapterService().getProfileManager().getA2dp();
-        final var headset = getAdapterService().getHeadsetService();
-        final var hearingAid = getAdapterService().getHearingAidService();
+        final var headset = getAdapterService().getProfileManager().getHeadset();
+        final var hearingAid = getAdapterService().getProfileManager().getHearingAid();
         boolean isDualMode = Util.isDualModeAudioEnabled();
 
         if (Flags.softLeaudioHealthDisable()) {
@@ -3610,7 +3610,7 @@ public class LeAudioService extends ConnectableProfile {
             Log.d(TAG, "There is no HFP handover");
             return;
         }
-        final var headset = getAdapterService().getHeadsetService();
+        final var headset = getAdapterService().getProfileManager().getHeadset();
         if (headset.isEmpty()) {
             Log.d(TAG, "There is no HFP service available");
             return;
@@ -5331,12 +5331,17 @@ public class LeAudioService extends ConnectableProfile {
             if (Flags.softLeaudioHealthDisable() && isLeAudioSuppressed(device)) {
                 // Disconnect other related profiles
                 getAdapterService()
-                        .getCsipSetCoordinatorService()
+                        .getProfileManager()
+                        .getCsipSetCoordinator()
                         .ifPresent(csis -> csis.disconnect(device));
                 getAdapterService()
-                        .getVolumeControlService()
+                        .getProfileManager()
+                        .getVolumeControl()
                         .ifPresent(vcp -> vcp.disconnect(device));
-                getAdapterService().getHapClientService().ifPresent(hap -> hap.disconnect(device));
+                getAdapterService()
+                        .getProfileManager()
+                        .getHapClient()
+                        .ifPresent(hap -> hap.disconnect(device));
                 getAdapterService()
                         .getProfileManager()
                         .getBassClient()
@@ -5364,12 +5369,12 @@ public class LeAudioService extends ConnectableProfile {
                         + connectionPolicy);
         final ParcelUuid[] featureUuids = getAdapterService().getRemoteUuids(device);
 
-        final var vcs = getAdapterService().getVolumeControlService();
+        final var vcs = getAdapterService().getProfileManager().getVolumeControl();
         if (vcs.isPresent() && Util.arrayContains(featureUuids, BluetoothUuid.VOLUME_CONTROL)) {
             vcs.get().setConnectionPolicy(device, connectionPolicy);
         }
 
-        final var hapClient = getAdapterService().getHapClientService();
+        final var hapClient = getAdapterService().getProfileManager().getHapClient();
         if (hapClient.isPresent() && Util.arrayContains(featureUuids, BluetoothUuid.HAS)) {
             if (Flags.hapOnMainLooper()) {
                 hapClient.get().post(h -> h.setConnectionPolicy(device, connectionPolicy));
@@ -5378,7 +5383,8 @@ public class LeAudioService extends ConnectableProfile {
             }
         }
 
-        final var csipSetCoordinator = getAdapterService().getCsipSetCoordinatorService();
+        final var csipSetCoordinator =
+                getAdapterService().getProfileManager().getCsipSetCoordinator();
         // Disallow setting CSIP to forbidden until characteristic reads are complete
         if (csipSetCoordinator.isPresent()
                 && Util.arrayContains(featureUuids, BluetoothUuid.COORDINATED_SET)) {
@@ -5590,7 +5596,7 @@ public class LeAudioService extends ConnectableProfile {
             }
         }
 
-        final var vcs = getAdapterService().getVolumeControlService();
+        final var vcs = getAdapterService().getProfileManager().getVolumeControl();
         if (vcs.isEmpty()) {
             return;
         }
@@ -5648,7 +5654,8 @@ public class LeAudioService extends ConnectableProfile {
                 .ifPresent(tbsService -> tbsService.setDeviceAuthorized(device, authorize));
 
         getAdapterService()
-                .getHidHostService()
+                .getProfileManager()
+                .getHidHost()
                 .ifPresent(
                         hidHostService ->
                                 hidHostService.setAndroidHeadTrackerEnabled(device, authorize));
@@ -5832,7 +5839,8 @@ public class LeAudioService extends ConnectableProfile {
 
     private void notifyGroupNodeAdded(BluetoothDevice device, int groupId) {
         getAdapterService()
-                .getVolumeControlService()
+                .getProfileManager()
+                .getVolumeControl()
                 .ifPresent(vcs -> vcs.handleGroupNodeAdded(groupId, device));
 
         synchronized (mLeAudioCallbacks) {

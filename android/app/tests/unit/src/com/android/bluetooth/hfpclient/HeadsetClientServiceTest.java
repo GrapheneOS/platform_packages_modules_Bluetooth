@@ -69,6 +69,7 @@ import android.platform.test.flag.junit.SetFlagsRule;
 import androidx.test.filters.MediumTest;
 
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.btservice.ProfileManager;
 import com.android.bluetooth.btservice.RemoteDevices;
 import com.android.bluetooth.call_audio.sink.CallAudioServer;
 import com.android.bluetooth.flags.Flags;
@@ -104,6 +105,7 @@ public class HeadsetClientServiceTest {
     @Mock private HeadsetClientStateMachine mStateMachine;
     @Mock private HeadsetClientNativeInterface mNativeInterface;
     @Mock private RemoteDevices mRemoteDevices;
+    @Mock private ProfileManager mProfileManager;
     @Mock private PackageManager mPackageManager;
     @Mock private BatteryManager mBatteryManager;
     @Mock private AudioManager mMockAudioManager;
@@ -120,6 +122,7 @@ public class HeadsetClientServiceTest {
         doReturn(mRemoteDevices).when(mAdapterService).getRemoteDevices();
         doReturn(Optional.of(mCallAudioServer)).when(mAdapterService).getCallAudioServer();
         doReturn(mPackageManager).when(mAdapterService).getPackageManager();
+        doReturn(mProfileManager).when(mAdapterService).getProfileManager();
     }
 
     // ---------------------------------------------------------------------------------------------

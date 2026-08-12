@@ -377,7 +377,7 @@ public class BluetoothInCallService extends InCallService {
 
     Optional<HeadsetService> getHeadsetService() {
         return Optional.ofNullable(AdapterService.deprecatedGetAdapterService())
-                .flatMap(AdapterService::getHeadsetService);
+                .flatMap(adapterService -> adapterService.getProfileManager().getHeadset());
     }
 
     public static BluetoothInCallService getInstance() {

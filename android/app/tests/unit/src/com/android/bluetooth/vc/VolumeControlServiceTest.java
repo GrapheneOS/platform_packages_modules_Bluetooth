@@ -91,7 +91,6 @@ import platform.test.runner.parameterized.Parameters;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.IntStream;
 
 /** Test cases for {@link VolumeControlService}. */
@@ -150,9 +149,7 @@ public class VolumeControlServiceTest {
                 .when(mAdapterService)
                 .getRemoteUuids(any(BluetoothDevice.class));
 
-        doReturn(Optional.of(mCsipService)).when(mAdapterService).getCsipSetCoordinatorService();
-        doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
-        mockProfiles(mAdapterService, mBassClientService);
+        mockProfiles(mAdapterService, mBassClientService, mCsipService, mLeAudioService);
 
         doReturn(MEDIA_MIN_VOL)
                 .when(mAudioManager)

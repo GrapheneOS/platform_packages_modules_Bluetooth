@@ -1181,16 +1181,16 @@ public final class BondStateMachine extends StateMachine {
 
         // Clear profile policies
         Stream.of(
-                        mAdapterService.getHidHostService(),
+                        mAdapterService.getProfileManager().getHidHost(),
                         mAdapterService.getProfileManager().getA2dp(),
-                        mAdapterService.getHeadsetService(),
-                        mAdapterService.getHeadsetClientService(),
+                        mAdapterService.getProfileManager().getHeadset(),
+                        mAdapterService.getProfileManager().getHeadsetClient(),
                         mAdapterService.getProfileManager().getA2dpSink(),
-                        mAdapterService.getPbapClientService(),
-                        mAdapterService.getLeAudioService(),
-                        mAdapterService.getCsipSetCoordinatorService(),
-                        mAdapterService.getVolumeControlService(),
-                        mAdapterService.getHapClientService())
+                        mAdapterService.getProfileManager().getPbapClient(),
+                        mAdapterService.getProfileManager().getLeAudio(),
+                        mAdapterService.getProfileManager().getCsipSetCoordinator(),
+                        mAdapterService.getProfileManager().getVolumeControl(),
+                        mAdapterService.getProfileManager().getHapClient())
                 .flatMap(Optional::stream)
                 .forEach(profile -> profile.setConnectionPolicy(device, CONNECTION_POLICY_UNKNOWN));
     }
@@ -1228,21 +1228,21 @@ public final class BondStateMachine extends StateMachine {
             mAdapterService.setMessageAccessPermission(device, BluetoothDevice.ACCESS_UNKNOWN);
             mAdapterService.setSimAccessPermission(device, BluetoothDevice.ACCESS_UNKNOWN);
             connectableProfiles.add(mAdapterService.getProfileManager().getA2dp());
-            connectableProfiles.add(mAdapterService.getHeadsetService());
-            connectableProfiles.add(mAdapterService.getHeadsetClientService());
+            connectableProfiles.add(mAdapterService.getProfileManager().getHeadset());
+            connectableProfiles.add(mAdapterService.getProfileManager().getHeadsetClient());
             connectableProfiles.add(mAdapterService.getProfileManager().getA2dpSink());
-            connectableProfiles.add(mAdapterService.getPbapClientService());
+            connectableProfiles.add(mAdapterService.getProfileManager().getPbapClient());
         }
 
         if (leBondRemoved) {
-            connectableProfiles.add(mAdapterService.getLeAudioService());
-            connectableProfiles.add(mAdapterService.getCsipSetCoordinatorService());
-            connectableProfiles.add(mAdapterService.getVolumeControlService());
-            connectableProfiles.add(mAdapterService.getHapClientService());
+            connectableProfiles.add(mAdapterService.getProfileManager().getLeAudio());
+            connectableProfiles.add(mAdapterService.getProfileManager().getCsipSetCoordinator());
+            connectableProfiles.add(mAdapterService.getProfileManager().getVolumeControl());
+            connectableProfiles.add(mAdapterService.getProfileManager().getHapClient());
         }
 
         if (bredrBondRemoved && leBondRemoved) {
-            connectableProfiles.add(mAdapterService.getHidHostService());
+            connectableProfiles.add(mAdapterService.getProfileManager().getHidHost());
         }
 
         connectableProfiles.stream()

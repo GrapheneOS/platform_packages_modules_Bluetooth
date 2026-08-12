@@ -518,6 +518,7 @@ static ::bluetooth::le_audio::types::CodecConfigSetting GetCodecConfigSettingFro
         const std::optional<::aidl::android::hardware::bluetooth::audio::LeAudioAseConfiguration>&
                 ase_config) {
   auto stack_config = ::bluetooth::le_audio::types::CodecConfigSetting();
+  stack_config.channel_count_per_iso_stream = 0;
 
   if (ase_config.has_value()) {
     if (ase_config->codecId.has_value()) {

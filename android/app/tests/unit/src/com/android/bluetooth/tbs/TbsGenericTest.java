@@ -16,6 +16,7 @@ package com.android.bluetooth.tbs;
 
 import static com.android.bluetooth.TestUtils.getTestDevice;
 import static com.android.bluetooth.TestUtils.mockGetSystemService;
+import static com.android.bluetooth.TestUtils.mockProfiles;
 import static com.android.bluetooth.telephony.BluetoothInCallService.Capability;
 import static com.android.bluetooth.telephony.BluetoothInCallService.Result;
 
@@ -59,7 +60,6 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 
 /** Test cases for {@link TbsGeneric}. */
@@ -120,7 +120,7 @@ public class TbsGenericTest {
         doReturn(true).when(mTbsGatt).clearFriendlyName();
 
         mockGetSystemService(mAdapterService, AudioManager.class, mAudioManager);
-        doReturn(Optional.of(mLeAudioService)).when(mAdapterService).getLeAudioService();
+        mockProfiles(mAdapterService, mLeAudioService);
 
         mTbsGeneric = new TbsGeneric(mAdapterService, mTbsGatt);
     }

@@ -148,7 +148,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
     boolean isLeAudioOnlyGroup(BluetoothDevice device) {
         String log = "isLeAudioOnlyGroup(" + device + "): ";
 
-        final var csipSetCoordinator = mAdapterService.getCsipSetCoordinatorService();
+        final var csipSetCoordinator = mAdapterService.getProfileManager().getCsipSetCoordinator();
         if (csipSetCoordinator.isEmpty()) {
             Log.d(TAG, log + "csipSetCoordinatorService is null");
             return false;
@@ -233,7 +233,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
 
     // return true if device support Hearing Access Service and it has not been manually disabled
     private boolean shouldEnableHapByDefault(BluetoothDevice device, ParcelUuid[] uuids) {
-        final var hap = mAdapterService.getHapClientService();
+        final var hap = mAdapterService.getProfileManager().getHapClient();
         if (hap.isEmpty()) {
             Log.e(TAG, "shouldEnableHapByDefault: No HapClientService");
             return false;
@@ -254,14 +254,14 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         final var a2dp = mAdapterService.getProfileManager().getA2dp();
         final var battery = mAdapterService.getProfileManager().getBattery();
         final var bassClient = mAdapterService.getProfileManager().getBassClient();
-        final var csipSetCoordinator = mAdapterService.getCsipSetCoordinatorService();
-        final var hapClient = mAdapterService.getHapClientService();
-        final var headset = mAdapterService.getHeadsetService();
-        final var hearingAid = mAdapterService.getHearingAidService();
-        final var hidHost = mAdapterService.getHidHostService();
-        final var leAudio = mAdapterService.getLeAudioService();
+        final var csipSetCoordinator = mAdapterService.getProfileManager().getCsipSetCoordinator();
+        final var hapClient = mAdapterService.getProfileManager().getHapClient();
+        final var headset = mAdapterService.getProfileManager().getHeadset();
+        final var hearingAid = mAdapterService.getProfileManager().getHearingAid();
+        final var hidHost = mAdapterService.getProfileManager().getHidHost();
+        final var leAudio = mAdapterService.getProfileManager().getLeAudio();
         final var pan = mAdapterService.getProfileManager().getPan();
-        final var volumeControl = mAdapterService.getVolumeControlService();
+        final var volumeControl = mAdapterService.getProfileManager().getVolumeControl();
         final var mcpClient = mAdapterService.getProfileManager().getMcpClient();
         final var ccpClient = mAdapterService.getProfileManager().getCcpClient();
 
@@ -520,7 +520,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
     void handleConnectionPolicyAfterCsipConnect(BluetoothDevice device) {
         String log = "handleConnectionPolicyAfterCsipConnect(" + device + "): ";
 
-        final var leAudio = mAdapterService.getLeAudioService();
+        final var leAudio = mAdapterService.getProfileManager().getLeAudio();
         if (leAudio.isEmpty()
                 || (leAudio.get().getConnectionPolicy(device) == CONNECTION_POLICY_ALLOWED)
                 || !mAdapterService.isProfileSupported(device, BluetoothProfile.LE_AUDIO)) {
@@ -532,7 +532,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         boolean isAnyOtherGroupMemberAllowed = false;
 
         /* isLeAudioOnlyGroup returning true implies csipSetCoordinatorService is valid */
-        final var csipSetCoordinator = mAdapterService.getCsipSetCoordinatorService();
+        final var csipSetCoordinator = mAdapterService.getProfileManager().getCsipSetCoordinator();
         if (csipSetCoordinator.isPresent()) {
             /* Since isLeAudioOnlyGroup return true it means csipSetCoordinatorService is valid */
             groupDevices =
@@ -692,9 +692,9 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
 
         if (profile == BluetoothProfile.LE_AUDIO) {
             final var a2dp = mAdapterService.getProfileManager().getA2dp();
-            final var headset = mAdapterService.getHeadsetService();
-            final var leAudio = mAdapterService.getLeAudioService();
-            final var hearingAid = mAdapterService.getHearingAidService();
+            final var headset = mAdapterService.getProfileManager().getHeadset();
+            final var leAudio = mAdapterService.getProfileManager().getLeAudio();
+            final var hearingAid = mAdapterService.getProfileManager().getHearingAid();
 
             if (leAudio.isEmpty()) {
                 Log.d(TAG, log + "LeAudioService is null");
@@ -728,10 +728,10 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         boolean atLeastOneProfileConnectedForDevice = false;
         boolean allProfilesEmpty = true;
         final var a2dp = mAdapterService.getProfileManager().getA2dp();
-        final var headset = mAdapterService.getHeadsetService();
-        final var leAudio = mAdapterService.getLeAudioService();
+        final var headset = mAdapterService.getProfileManager().getHeadset();
+        final var leAudio = mAdapterService.getProfileManager().getLeAudio();
         final var pan = mAdapterService.getProfileManager().getPan();
-        final var csipSetCoordinator = mAdapterService.getCsipSetCoordinatorService();
+        final var csipSetCoordinator = mAdapterService.getProfileManager().getCsipSetCoordinator();
 
         if (headset.isPresent()) {
             List<BluetoothDevice> hsConnDevList = headset.get().getConnectedDevices();
@@ -889,7 +889,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
 
     private void autoConnectHeadset(BluetoothDevice device) {
         String log = "autoConnectHeadset(" + device + "): ";
-        final var headset = mAdapterService.getHeadsetService();
+        final var headset = mAdapterService.getProfileManager().getHeadset();
         if (headset.isEmpty()) {
             Log.w(TAG, log + "Failed to connect, HFP service is null");
             return;
@@ -905,7 +905,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
 
     private void autoConnectLeAudio(BluetoothDevice device) {
         String log = "autoConnectLeAudio(" + device + "): ";
-        final var leAudio = mAdapterService.getLeAudioService();
+        final var leAudio = mAdapterService.getProfileManager().getLeAudio();
         if (leAudio.isEmpty()) {
             Log.w(TAG, log + "Failed to connect, LE_AUDIO service is null");
             return;
@@ -921,7 +921,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
 
     private void autoConnectHidHost(BluetoothDevice device) {
         String log = "autoConnectHidHost(" + device + "): ";
-        final var hidHost = mAdapterService.getHidHostService();
+        final var hidHost = mAdapterService.getProfileManager().getHidHost();
         if (hidHost.isEmpty()) {
             Log.w(TAG, log + "Failed to connect, HID service is null");
             return;
@@ -981,13 +981,13 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         final var a2dp = mAdapterService.getProfileManager().getA2dp();
         final var bassClient = mAdapterService.getProfileManager().getBassClient();
         final var battery = mAdapterService.getProfileManager().getBattery();
-        final var csipSetCoordinator = mAdapterService.getCsipSetCoordinatorService();
-        final var hapClient = mAdapterService.getHapClientService();
-        final var headset = mAdapterService.getHeadsetService();
-        final var hidHost = mAdapterService.getHidHostService();
-        final var leAudio = mAdapterService.getLeAudioService();
+        final var csipSetCoordinator = mAdapterService.getProfileManager().getCsipSetCoordinator();
+        final var hapClient = mAdapterService.getProfileManager().getHapClient();
+        final var headset = mAdapterService.getProfileManager().getHeadset();
+        final var hidHost = mAdapterService.getProfileManager().getHidHost();
+        final var leAudio = mAdapterService.getProfileManager().getLeAudio();
         final var pan = mAdapterService.getProfileManager().getPan();
-        final var volumeControl = mAdapterService.getVolumeControlService();
+        final var volumeControl = mAdapterService.getProfileManager().getVolumeControl();
 
         if (headset.isPresent()) {
             if (!mHeadsetRetrySet.contains(device)

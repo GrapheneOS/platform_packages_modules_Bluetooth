@@ -184,7 +184,6 @@ void bta_gattc_server_disconnected(tBTA_GATTC_SERV* p_srcb) {
   if (p_srcb && p_srcb->connected) {
     p_srcb->connected = false;
     p_srcb->discovery_in_progress = false;
-    p_srcb->mtu = 0;
 
     // clear reallocating
     p_srcb->gatt_database.Clear();
@@ -219,7 +218,6 @@ void bta_gattc_clcb_dealloc(tBTA_GATTC_CLCB* p_clcb) {
   if (p_srcb->num_clcb == 0) {
     p_srcb->connected = false;
     p_srcb->discovery_in_progress = false;
-    p_srcb->mtu = 0;
     p_srcb->in_use = false;
 
     // clear reallocating
@@ -757,7 +755,6 @@ void bta_gatt_client_dump(int fd) {
     }
     entry_count++;
     stream << "  server_address: " << p_known_server->server_bda.ToRedactedStringForLogging()
-           << "  mtu: " << p_known_server->mtu
            << "  num_clcb: " << +p_known_server->num_clcb
            << "  discovery_in_progress: " << p_known_server->discovery_in_progress
            << "  state: " << bta_clcb_state_text(p_known_server->state)

@@ -48,15 +48,13 @@ using namespace bluetooth;
 /* send open callback */
 static void bta_gattc_send_open_cback(tBTA_GATTC_RCB* p_clreg, tGATT_STATUS status,
                                       const RawAddress& remote_bda, tCONN_ID conn_id,
-                                      tBT_TRANSPORT transport, uint16_t mtu) {
+                                      tBT_TRANSPORT transport) {
   if (p_clreg->cback.p_open_cb) {
     p_clreg->cback.p_open_cb(conn_id, status, p_clreg->app_id, remote_bda, transport);
   }
 
-  if (GATT_DEF_BLE_MTU_SIZE != mtu && mtu) {
-    if (p_clreg->cback.p_cfg_mtu_cb) {
-      p_clreg->cback.p_cfg_mtu_cb(conn_id, status, mtu);
-    }
+  if (status == GATT_SUCCESS) {
+    GATTC_SendMtuChangedTo(conn_id);
   }
 }
 
@@ -110,8 +108,7 @@ void bta_gattc_process_api_open(AppId app_id, const RawAddress& remote_bda,
   if (transport == BT_TRANSPORT_BR_EDR) {
     if (!GATT_BR_Connect(app_id, remote_bda)) {
       log::warn("Cannot establish Connection to {}. Return GATT_ERROR({})", remote_bda, GATT_ERROR);
-      bta_gattc_send_open_cback(p_clreg, GATT_ERROR, remote_bda, GATT_INVALID_CONN_ID, transport,
-                                0);
+      bta_gattc_send_open_cback(p_clreg, GATT_ERROR, remote_bda, GATT_INVALID_CONN_ID, transport);
       return;
     }
   } else {
@@ -120,8 +117,7 @@ void bta_gattc_process_api_open(AppId app_id, const RawAddress& remote_bda,
                                     prefer_relax_mode, auto_mtu_enabled, path_loss_threshold,
                                     rssi_threshold)) {
       log::warn("Cannot establish Connection to {}. Return GATT_ERROR({})", remote_bda, GATT_ERROR);
-      bta_gattc_send_open_cback(p_clreg, GATT_ERROR, remote_bda, GATT_INVALID_CONN_ID, transport,
-                                0);
+      bta_gattc_send_open_cback(p_clreg, GATT_ERROR, remote_bda, GATT_INVALID_CONN_ID, transport);
       return;
     }
   }
@@ -140,7 +136,7 @@ void bta_gattc_process_api_open(AppId app_id, const RawAddress& remote_bda,
     if (p_clcb == nullptr) {
       log::error("No resources to open a new connection.");
       bta_gattc_send_open_cback(p_clreg, GATT_NO_RESOURCES, remote_bda, GATT_INVALID_CONN_ID,
-                                transport, 0);
+                                transport);
       return;
     }
 
@@ -188,14 +184,14 @@ static void bta_gattc_init_bk_conn(AppId app_id, const RawAddress& remote_bda,
   if (!bta_gattc_mark_bg_conn(app_id, remote_bda, true)) {
     log::warn("Unable to find space for accept list connection mask");
     bta_gattc_send_open_cback(p_clreg, GATT_NO_RESOURCES, remote_bda, GATT_INVALID_CONN_ID,
-                              BT_TRANSPORT_LE, 0);
+                              BT_TRANSPORT_LE);
     return;
   }
 
   if (transport != BT_TRANSPORT_LE) {
     log::error("Background connect is just for LE transport! bd_addr={}", remote_bda);
     bta_gattc_send_open_cback(p_clreg, GATT_ILLEGAL_PARAMETER, remote_bda, GATT_INVALID_CONN_ID,
-                              BT_TRANSPORT_LE, 0);
+                              BT_TRANSPORT_LE);
     return;
   }
 
@@ -205,7 +201,7 @@ static void bta_gattc_init_bk_conn(AppId app_id, const RawAddress& remote_bda,
                                   rssi_threshold)) {
     log::error("Unable to connect to remote bd_addr={}", remote_bda);
     bta_gattc_send_open_cback(p_clreg, GATT_ILLEGAL_PARAMETER, remote_bda, GATT_INVALID_CONN_ID,
-                              BT_TRANSPORT_LE, 0);
+                              BT_TRANSPORT_LE);
     return;
   }
 
@@ -294,12 +290,7 @@ void bta_gattc_conn(tBTA_GATTC_CLCB* p_clcb) {
 
   p_clcb->p_srcb->connected = true;
 
-  if (p_clcb->p_srcb->mtu == 0) {
-    log::verbose("MTU value being set to default MTU size");
-    p_clcb->p_srcb->mtu = GATT_DEF_BLE_MTU_SIZE;
-  }
-
-  if (p_clcb->p_srcb->mtu == GATT_DEF_BLE_MTU_SIZE) {
+  if (GATT_GetMtu(p_clcb->bda, p_clcb->transport) == GATT_DEF_BLE_MTU_SIZE) {
     // Set the default based on the APP's preference
     log::verbose("bd_addr: {}", p_clcb->bda);
     GATTC_SetDefaultMtu(p_clcb->bda);
@@ -318,7 +309,7 @@ void bta_gattc_conn(tBTA_GATTC_CLCB* p_clcb) {
 
   if (p_clcb->p_rcb) {
     bta_gattc_send_open_cback(p_clcb->p_rcb, GATT_SUCCESS, p_clcb->bda, p_clcb->bta_conn_id,
-                              p_clcb->transport, p_clcb->p_srcb->mtu);
+                              p_clcb->transport);
   }
 }
 
@@ -429,7 +420,7 @@ void bta_gattc_conn_cback(AppId app_id, const RawAddress& remote_bda, tCONN_ID c
     if (!p_clcb) {
       log::warn("Unable to allocate connection link for device:{}", remote_bda);
       bta_gattc_send_open_cback(p_clreg, GATT_NO_RESOURCES, remote_bda, GATT_INVALID_CONN_ID,
-                                transport, 0);
+                                transport);
       std::ignore = GATT_Disconnect(conn_id);
       return;
     }
@@ -461,10 +452,10 @@ void bta_gattc_conn_cback(AppId app_id, const RawAddress& remote_bda, tCONN_ID c
             "Connection timed out after 30 seconds. conn_id=0x{:x}. Return "
             "GATT_CONNECTION_TIMEOUT({})",
             conn_id, GATT_CONNECTION_TIMEOUT);
-    bta_gattc_send_open_cback(p_clreg, GATT_CONNECTION_TIMEOUT, remote_bda, conn_id, transport, 0);
+    bta_gattc_send_open_cback(p_clreg, GATT_CONNECTION_TIMEOUT, remote_bda, conn_id, transport);
   } else {
     log::warn("Cannot establish Connection. conn_id=0x{:x}. Return GATT_ERROR({})", conn_id,
               GATT_ERROR);
-    bta_gattc_send_open_cback(p_clreg, GATT_ERROR, remote_bda, conn_id, transport, 0);
+    bta_gattc_send_open_cback(p_clreg, GATT_ERROR, remote_bda, conn_id, transport);
   }
 }

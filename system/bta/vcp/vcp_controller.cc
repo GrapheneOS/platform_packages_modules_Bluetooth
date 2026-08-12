@@ -421,8 +421,8 @@ public:
     BtaGattQueue::ReadCharacteristic(conn_id, handle, chrc_read_callback_static, nullptr);
   }
 
-  void HandleAutonomusVolumeChange(VolumeControllerDevice* device, bool is_volume_change,
-                                   bool is_mute_change) {
+  void HandleAutonomousVolumeChange(VolumeControllerDevice* device, bool is_volume_change,
+                                    bool is_mute_change) {
     bluetooth::log::debug("{}, is volume change: {}, is mute change: {}", device->address,
                           is_volume_change, is_mute_change);
 
@@ -530,7 +530,8 @@ public:
     }
 
     auto addr = device->address;
-    bool first_operation_handled = false;
+    bool active_operation_handled = false;
+    std::vector<uint8_t> arg({device->volume});
 
     for (auto op = ongoing_operations_.begin(); op != ongoing_operations_.end();) {
       auto dev = std::find(op->devices_.begin(), op->devices_.end(), addr);
@@ -539,10 +540,18 @@ public:
         continue;
       }
 
-      if (!first_operation_handled) {
-        first_operation_handled = true;
+      /* Check if the new state already satisfies the operation's goal */
+      bool state_matches = false;
+      if ((op->opcode_ == kControlPointOpcodeMute && device->mute) ||
+          (op->opcode_ == kControlPointOpcodeUnmute && !device->mute) ||
+          (op->opcode_ == kControlPointOpcodeSetAbsoluteVolume &&
+           std::equal(op->arguments_.begin(), op->arguments_.end(), arg.begin()))) {
+        state_matches = true;
+      }
 
-        /* Received notification from the device we do expect */
+      /* Consider started operation */
+      if (!active_operation_handled && op->IsStarted()) {
+        active_operation_handled = true;
         op->devices_.erase(dev);
         if (!op->devices_.empty()) {
           bluetooth::log::debug("wait for more responses for operation_id: {}", op->operation_id_);
@@ -563,13 +572,9 @@ public:
         continue;
       }
 
-      /* Check if we should skip next ongoing operation (if same value as current) */
-      std::vector<uint8_t> arg({device->volume});
-      if ((op->opcode_ == kControlPointOpcodeMute && device->mute) ||
-          (op->opcode_ == kControlPointOpcodeUnmute && !device->mute) ||
-          (op->opcode_ == kControlPointOpcodeSetAbsoluteVolume &&
-           std::equal(op->arguments_.begin(), op->arguments_.end(), arg.begin()))) {
-        bluetooth::log::debug("Skip operation {} for device {}", op->operation_id_, *dev);
+      /* Queued operation optimization - if state already matches queued op, remove it */
+      if (state_matches && !op->IsStarted()) {
+        bluetooth::log::debug("Skip queued operation {} for device {}", op->operation_id_, *dev);
         op->devices_.erase(dev);
       }
       if (op->devices_.empty()) {
@@ -579,10 +584,11 @@ public:
       }
     }
 
-    if (!first_operation_handled) {
-      bluetooth::log::debug("Could not find operation id for device: {}. Autonomus change",
+    /* Consider autonomous change if op doesn't meet current or queued op */
+    if (!active_operation_handled) {
+      bluetooth::log::debug("Could not find started operation for device: {}. Autonomous change",
                             device->address);
-      HandleAutonomusVolumeChange(device, is_volume_change, is_mute_change);
+      HandleAutonomousVolumeChange(device, is_volume_change, is_mute_change);
       return;
     }
 
@@ -1079,8 +1085,8 @@ public:
       return;
     }
 
-    bluetooth::log::info("Write response handle: {:#x} status: {:#x}", handle,
-                         static_cast<int>(status));
+    bluetooth::log::info("Write response handle: {:#x} status: {:#x} connection id: {:#x}", handle,
+                         static_cast<int>(status), connection_id);
 
     if (status == GATT_SUCCESS) {
       return;

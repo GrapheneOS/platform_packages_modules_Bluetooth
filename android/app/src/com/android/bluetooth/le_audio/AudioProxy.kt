@@ -259,7 +259,7 @@ open class AudioProxy(
         // Note: This is a temporary fix until the proper Peripheral audio device type is used
         //       instead of currently used TYPE_BLE_HEADSET (b/480075117).
         val isManagedLeAudioDevice =
-            adapterService.leAudioService.orElse(null)?.let {
+            adapterService.profileManager.leAudio?.let {
                 it.getGroupId(device) != BluetoothLeAudio.GROUP_ID_INVALID
             } ?: false
 

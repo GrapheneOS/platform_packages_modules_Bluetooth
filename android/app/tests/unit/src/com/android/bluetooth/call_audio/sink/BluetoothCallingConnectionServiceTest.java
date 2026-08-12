@@ -55,6 +55,7 @@ import androidx.test.filters.MediumTest;
 
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.btservice.ProfileManager;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.hfpclient.HeadsetClientService;
 import com.android.bluetooth.hfpclient.HfpClientCall;
@@ -89,6 +90,8 @@ public class BluetoothCallingConnectionServiceTest {
             "com.android.bluetooth.call_audio.sink.AUDIO_ROUTE";
 
     @Mock private AdapterService mAdapterService;
+    // TODO (Flags.call_audio_server): Remove this once flag is removed
+    @Mock private ProfileManager mProfileManager;
     @Mock private CallAudioServer mCallAudioServer;
     @Mock private HeadsetClientService mHeadsetClientService;
     @Mock private TelecomManager mTelecomManager;
@@ -114,9 +117,8 @@ public class BluetoothCallingConnectionServiceTest {
 
         // Add HFP HF service so ConnectionService can find our mock
         // TODO (Flag.call_audio_server): Remove this mock once the flag is removed
-        doReturn(Optional.of(mHeadsetClientService))
-                .when(mAdapterService)
-                .getHeadsetClientService();
+        doReturn(mProfileManager).when(mAdapterService).getProfileManager();
+        doReturn(Optional.of(mHeadsetClientService)).when(mProfileManager).getHeadsetClient();
 
         // Add CallAudioServer mock to AdapterService
         doReturn(Optional.of(mCallAudioServer)).when(mAdapterService).getCallAudioServer();
@@ -1306,7 +1308,7 @@ public class BluetoothCallingConnectionServiceTest {
 
     // TODO (Flags.call_audio_server): Remove this once flag is removed
     private void makeHeadsetClientServiceUnavailable() {
-        doReturn(Optional.empty()).when(mAdapterService).getHeadsetClientService();
+        doReturn(Optional.empty()).when(mProfileManager).getHeadsetClient();
     }
 
     private static void makeCallAudioServerUnavailable() {

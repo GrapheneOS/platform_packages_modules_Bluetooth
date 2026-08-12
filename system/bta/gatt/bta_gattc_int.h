@@ -158,8 +158,6 @@ typedef struct {
   bool force_full_discovery; /* skip reading hash, do full discovery */
   uint8_t srvc_disc_count; /* current discovery retry count */
 
-  uint16_t mtu;
-
   bool disc_blocked_waiting_on_version;
 
   tCONN_ID discovery_conn_id;        /* conn_id used for service discovery */

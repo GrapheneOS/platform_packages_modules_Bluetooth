@@ -347,7 +347,7 @@ public class A2dpService extends ConnectableProfile {
             var matched = getAdapterService().interopMatchDevice(feature, device);
             Log.d(TAG, "INTEROP_DISABLE_PROFILE_FALLBACK: matched=" + matched);
             if (!isOutgoingRequest && !matched) {
-                final var headset = getAdapterService().getHeadsetService();
+                final var headset = getAdapterService().getProfileManager().getHeadset();
                 if (headset.isPresent() && headset.get().okToAcceptConnection(device, true)) {
                     Log.d(
                             TAG,

@@ -354,7 +354,7 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
 
         verify(mockBassClientService).addAuracastSource(mockMetadata, null)
         verify(mockNotificationManager).cancel(AuracastUtils.NOTIFICATION_ID)
-        verify(mockBassClientService).stopSearchingForSources()
+        verify(mockBassClientService, times(0)).stopSearchingForSources()
     }
 
     @Test
@@ -375,7 +375,7 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
         actionReceiver.onReceive(mockContext, intent)
 
         verify(mockNotificationManager).cancel(AuracastUtils.NOTIFICATION_ID)
-        verify(mockBassClientService).stopSearchingForSources()
+        verify(mockBassClientService, times(0)).stopSearchingForSources()
 
         verify(mockContext)
             .startActivity(
@@ -423,7 +423,7 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
 
         // Verify actions
         verify(mockNotificationManager).cancel(AuracastUtils.NOTIFICATION_ID)
-        verify(mockBassClientService).stopSearchingForSources()
+        verify(mockBassClientService, times(0)).stopSearchingForSources()
 
         verify(mockContext)
             .startActivity(
@@ -900,6 +900,12 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
     @Test
     fun notifySourceUpdate_suppressesIfAlreadyJoined() {
         manager.start()
+
+        val receiverCaptor = argumentCaptor<BroadcastReceiver>()
+        verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), any<Int>())
+        val screenStateReceiver = receiverCaptor.allValues[0]
+        screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
+
         val callbackCaptor = argumentCaptor<BassClientScanCallback>()
         verify(mockBassClientService).registerInternalScanCallback(callbackCaptor.capture())
         val scanCallback = callbackCaptor.firstValue
@@ -928,6 +934,107 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
 
         // Verify notification suppressed
         verify(mockNotificationManager, times(0)).notify(any(), any())
+    }
+
+    @Test
+    fun notifySourceUpdate_doesNotSuppressIfJoinedToOnlySomeSources() {
+        manager.start()
+
+        val receiverCaptor = argumentCaptor<BroadcastReceiver>()
+        verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), any<Int>())
+        val screenStateReceiver = receiverCaptor.allValues[0]
+        screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
+
+        val callbackCaptor = argumentCaptor<BassClientScanCallback>()
+        verify(mockBassClientService).registerInternalScanCallback(callbackCaptor.capture())
+        val scanCallback = callbackCaptor.firstValue
+
+        val mockDevice = mock<BluetoothDevice>()
+        val mockMetadata1 = mock<BluetoothLeBroadcastMetadata>()
+        doReturn(42).whenever(mockMetadata1).broadcastId
+        doReturn(false).whenever(mockMetadata1).isEncrypted
+        doReturn("Stream1").whenever(mockMetadata1).broadcastName
+
+        val mockMetadata2 = mock<BluetoothLeBroadcastMetadata>()
+        doReturn(43).whenever(mockMetadata2).broadcastId
+        doReturn(false).whenever(mockMetadata2).isEncrypted
+        doReturn("Stream2").whenever(mockMetadata2).broadcastName
+
+        // Mock target device group
+        val mockTargetDevice = mock<BluetoothDevice>()
+        val mockTarget =
+            BassClientService.AuracastReceiverGroup(listOf(mockTargetDevice), "MockDevice")
+        doReturn(mockTarget).whenever(mockBassClientService).findTargetGroupDevicesForAuracastJoin()
+
+        // Mock that it's joined to broadcastId 42 but NOT 43
+        val mockSourceState = mock<android.bluetooth.BluetoothLeBroadcastReceiveState>()
+        doReturn(42).whenever(mockSourceState).broadcastId
+        doReturn(listOf(mockSourceState))
+            .whenever(mockBassClientService)
+            .getAllSources(mockTargetDevice)
+
+        // Find both sources
+        scanCallback.onSourceFound(mockDevice, mockMetadata1)
+        scanCallback.onSourceFound(mockDevice, mockMetadata2)
+        looper.dispatchAll()
+
+        // Verify notification is NOT suppressed
+        verify(mockNotificationManager).notify(any(), any())
+    }
+
+    @Test
+    fun notifySourceUpdate_joinedSourcesNotAddedToBlocklist() {
+        manager.start()
+        val callbackCaptor = argumentCaptor<BassClientScanCallback>()
+        verify(mockBassClientService).registerInternalScanCallback(callbackCaptor.capture())
+        val scanCallback = callbackCaptor.firstValue
+
+        val receiverCaptor = argumentCaptor<BroadcastReceiver>()
+        verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), any<Int>())
+        val screenStateReceiver = receiverCaptor.allValues[0]
+        val actionReceiver = receiverCaptor.allValues[1]
+
+        val mockDevice = mock<BluetoothDevice>()
+        val mockMetadata1 = mock<BluetoothLeBroadcastMetadata>()
+        doReturn(42).whenever(mockMetadata1).broadcastId
+        doReturn(false).whenever(mockMetadata1).isEncrypted
+        doReturn("Stream1").whenever(mockMetadata1).broadcastName
+
+        val mockMetadata2 = mock<BluetoothLeBroadcastMetadata>()
+        doReturn(43).whenever(mockMetadata2).broadcastId
+        doReturn(false).whenever(mockMetadata2).isEncrypted
+        doReturn("Stream2").whenever(mockMetadata2).broadcastName
+
+        // Mock target device group
+        val mockTargetDevice = mock<BluetoothDevice>()
+        val mockTarget =
+            BassClientService.AuracastReceiverGroup(listOf(mockTargetDevice), "MockDevice")
+        doReturn(mockTarget).whenever(mockBassClientService).findTargetGroupDevicesForAuracastJoin()
+
+        // Mock that it's joined to broadcastId 42 but NOT 43
+        val mockSourceState = mock<android.bluetooth.BluetoothLeBroadcastReceiveState>()
+        doReturn(42).whenever(mockSourceState).broadcastId
+        doReturn(listOf(mockSourceState))
+            .whenever(mockBassClientService)
+            .getAllSources(mockTargetDevice)
+
+        // Unlock to start scan
+        screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
+
+        // Find both sources
+        scanCallback.onSourceFound(mockDevice, mockMetadata1)
+        scanCallback.onSourceFound(mockDevice, mockMetadata2)
+        looper.dispatchAll()
+
+        // Trigger dismissal
+        val dismissIntent = Intent(AuracastDiscoveryManager.ACTION_NOTIFICATION_DISMISSED)
+        actionReceiver.onReceive(mockContext, dismissIntent)
+        looper.dispatchAll()
+
+        // Verify only Stream2 (unjoined) is blocklisted, and Stream1 (joined) is NOT
+        val blocklist = storage.getAuracastBlocklistedBroadcastNames()
+        assertThat(blocklist).containsKey("Stream2")
+        assertThat(blocklist).doesNotContainKey("Stream1")
     }
 
     @Test

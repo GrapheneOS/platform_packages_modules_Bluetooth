@@ -855,44 +855,6 @@ public class AdapterService extends Service {
         return mDisplayListener;
     }
 
-    public Optional<CsipSetCoordinatorService> getCsipSetCoordinatorService() {
-        return mProfileManager.findStarted(CsipSetCoordinatorService.class);
-    }
-
-    public Optional<HapClientService> getHapClientService() {
-        return mProfileManager.findStarted(HapClientService.class);
-    }
-
-    public Optional<HeadsetService> getHeadsetService() {
-        return mProfileManager.findStarted(HeadsetService.class);
-    }
-
-    public Optional<HeadsetClientService> getHeadsetClientService() {
-        return mProfileManager.findStarted(HeadsetClientService.class);
-    }
-
-    public Optional<HearingAidService> getHearingAidService() {
-        return mProfileManager.findStarted(HearingAidService.class);
-    }
-
-    public Optional<HidHostService> getHidHostService() {
-        return mProfileManager.findStarted(HidHostService.class);
-    }
-
-    public Optional<LeAudioService> getLeAudioService() {
-        return mProfileManager.findStarted(LeAudioService.class);
-    }
-
-    public Optional<PbapClientService> getPbapClientService() {
-        return mProfileManager
-                .findStarted(PbapClientService.class)
-                .filter(ProfileService::isAvailable);
-    }
-
-    public Optional<VolumeControlService> getVolumeControlService() {
-        return mProfileManager.findStarted(VolumeControlService.class);
-    }
-
     Optional<String> getCallingPackageName(String address) {
         CallerInfo info = mBondAttemptCallerInfo.get(address);
         if (info == null) {
@@ -1783,7 +1745,7 @@ public class AdapterService extends Service {
      * @return {@code true} if it's a dual mode audio device, {@code false} otherwise
      */
     public boolean isDualModeAudioSinkDevice(BluetoothDevice device) {
-        final var leAudio = getLeAudioService();
+        final var leAudio = mProfileManager.getLeAudio();
         if (leAudio.isEmpty() || leAudio.get().getGroupId(device) == LE_AUDIO_GROUP_ID_INVALID) {
             return false;
         }
@@ -2094,7 +2056,7 @@ public class AdapterService extends Service {
     }
 
     public int getProfileConnectionPolicy(BluetoothDevice device, int profile) {
-        var leAudioService = getLeAudioService();
+        var leAudioService = mProfileManager.getLeAudio();
         boolean isLeAudioSuppressed =
                 leAudioService.isPresent() && leAudioService.get().isLeAudioSuppressed(device);
 
@@ -2326,7 +2288,7 @@ public class AdapterService extends Service {
      * @return a Bundle containing the preferred audio profiles for the device
      */
     public Bundle getPreferredAudioProfiles(BluetoothDevice device) {
-        final var leAudio = getLeAudioService();
+        final var leAudio = mProfileManager.getLeAudio();
         if (!isDualModeAudioEnabled() || leAudio.isEmpty() || !isDualModeAudioSinkDevice(device)) {
             return Bundle.EMPTY;
         }
@@ -2396,7 +2358,7 @@ public class AdapterService extends Service {
             Log.e(TAG, "setPreferredAudioProfiles called while sysprop is disabled");
             return BluetoothStatusCodes.FEATURE_NOT_SUPPORTED;
         }
-        final var leAudio = getLeAudioService();
+        final var leAudio = mProfileManager.getLeAudio();
         if (leAudio.isEmpty()) {
             Log.e(TAG, "setPreferredAudioProfiles: LEA service is not up");
             return BluetoothStatusCodes.ERROR_PROFILE_NOT_CONNECTED;
@@ -2511,7 +2473,7 @@ public class AdapterService extends Service {
 
         int numRequestsToAudioFw = 0;
 
-        final var leAudio = getLeAudioService();
+        final var leAudio = mProfileManager.getLeAudio();
         if (leAudio.isEmpty()) {
             return;
         }
@@ -2549,7 +2511,7 @@ public class AdapterService extends Service {
             }
 
             if (previousDuplex != newDuplex) {
-                final var headset = getHeadsetService();
+                final var headset = mProfileManager.getHeadset();
                 if (newDuplex == BluetoothProfile.HEADSET
                         && headset.isPresent()
                         && headset.get().getActiveDevice() != null
@@ -2619,7 +2581,7 @@ public class AdapterService extends Service {
      * @return whether the Bluetooth stack acknowledged the change successfully
      */
     int notifyActiveDeviceChangeApplied(BluetoothDevice device) {
-        final var leAudio = getLeAudioService();
+        final var leAudio = mProfileManager.getLeAudio();
         if (leAudio.isEmpty()) {
             Log.e(TAG, "LE Audio profile not enabled");
             return BluetoothStatusCodes.ERROR_PROFILE_NOT_CONNECTED;
@@ -3045,13 +3007,10 @@ public class AdapterService extends Service {
         deviceProp.setBondingInitiatedLocally(false);
 
         Set<BluetoothDevice> devices = new HashSet<BluetoothDevice>(List.of(device));
-        Optional<CsipSetCoordinatorService> csipSetCoordinatorService =
-                getCsipSetCoordinatorService();
-        if (csipSetCoordinatorService.isPresent()) {
+        final var csipSetCoordinator = mProfileManager.getCsipSetCoordinator();
+        if (csipSetCoordinator.isPresent()) {
             List<BluetoothDevice> groupDevices =
-                    csipSetCoordinatorService
-                            .get()
-                            .getGroupDevicesOrdered(device, BluetoothUuid.CAP);
+                    csipSetCoordinator.get().getGroupDevicesOrdered(device, BluetoothUuid.CAP);
             if (!groupDevices.isEmpty()) {
                 Log.i(TAG, header + "Group devices found: " + groupDevices);
                 devices.addAll(groupDevices);
@@ -3327,7 +3286,8 @@ public class AdapterService extends Service {
      * @param device device Remote device to connect
      */
     public void notifyDirectLeGattClientConnect(int clientIf, BluetoothDevice device) {
-        getLeAudioService()
+        mProfileManager
+                .getLeAudio()
                 .ifPresent(
                         leAudio -> addGattClientToControlAutoActiveMode(leAudio, clientIf, device));
     }
@@ -3409,7 +3369,8 @@ public class AdapterService extends Service {
      * @param device Remote device to which connection attempt failed
      */
     public void notifyGattClientConnectFailed(int clientIf, BluetoothDevice device) {
-        getLeAudioService()
+        mProfileManager
+                .getLeAudio()
                 .ifPresent(
                         leAudio ->
                                 removeGattClientFromControlAutoActiveMode(
@@ -3423,7 +3384,8 @@ public class AdapterService extends Service {
      * @param device Remote device which is disconnecting or is disconnected
      */
     public void notifyGattClientDisconnect(int clientIf, BluetoothDevice device) {
-        getLeAudioService()
+        mProfileManager
+                .getLeAudio()
                 .ifPresent(
                         leAudio ->
                                 removeGattClientFromControlAutoActiveMode(
@@ -3551,7 +3513,7 @@ public class AdapterService extends Service {
      *     {@code false} otherwise
      */
     public boolean isAllSupportedClassicAudioProfilesActive(BluetoothDevice leAudioDevice) {
-        final var leAudio = getLeAudioService();
+        final var leAudio = mProfileManager.getLeAudio();
         if (leAudio.isEmpty()) {
             return false;
         }
@@ -3559,7 +3521,7 @@ public class AdapterService extends Service {
         boolean a2dpSupported = isProfileSupported(leAudioDevice, BluetoothProfile.A2DP);
 
         final List<BluetoothDevice> groupDevices = leAudio.get().getGroupDevices(leAudioDevice);
-        final var headset = getHeadsetService();
+        final var headset = mProfileManager.getHeadset();
         if (hfpSupported && headset.isPresent()) {
             BluetoothDevice activeHfpDevice = headset.get().getActiveDevice();
             if (activeHfpDevice == null || !groupDevices.contains(activeHfpDevice)) {
@@ -3589,7 +3551,7 @@ public class AdapterService extends Service {
 
         switch (profile) {
             case BluetoothProfile.HEADSET -> {
-                final var headset = getHeadsetService();
+                final var headset = mProfileManager.getHeadset();
                 if (!headset.isPresent()) {
                     Log.e(TAG, "getActiveDevices: HeadsetService is null");
                     break;
@@ -3613,7 +3575,7 @@ public class AdapterService extends Service {
                 Log.i(TAG, "getActiveDevices: A2dp device: " + device);
             }
             case BluetoothProfile.HEARING_AID -> {
-                final var hearingAid = getHearingAidService();
+                final var hearingAid = mProfileManager.getHearingAid();
                 if (!hearingAid.isPresent()) {
                     Log.e(TAG, "getActiveDevices: HearingAidService is null");
                     break;
@@ -3626,7 +3588,7 @@ public class AdapterService extends Service {
                                 + (" Right[" + activeDevices.get(1) + "]"));
             }
             case BluetoothProfile.LE_AUDIO -> {
-                final var leAudio = getLeAudioService();
+                final var leAudio = mProfileManager.getLeAudio();
                 if (!leAudio.isPresent()) {
                     Log.e(TAG, "getActiveDevices: LeAudioService is null");
                     break;
@@ -3859,7 +3821,7 @@ public class AdapterService extends Service {
                 .ifPresent(
                         profile -> {
                             if (shouldDelayA2dpDisconnection(device)) {
-                                final var headset = getHeadsetService();
+                                final var headset = mProfileManager.getHeadset();
                                 if (headset.isPresent()
                                         && (headset.get().isInCall()
                                                 || headset.get().isRinging())) {
@@ -4323,13 +4285,15 @@ public class AdapterService extends Service {
             Log.d(TAG, "isMediaProfileConnected. A2dp is connected");
             return true;
         }
-        if (getHearingAidService()
+        if (mProfileManager
+                .getHearingAid()
                 .map(hearingAid -> hearingAid.getConnectedDevices().size() > 0)
                 .orElse(false)) {
             Log.d(TAG, "isMediaProfileConnected. HearingAid is connected");
             return true;
         }
-        if (getLeAudioService()
+        if (mProfileManager
+                .getLeAudio()
                 .map(leAudio -> leAudio.getConnectedDevices().size() > 0)
                 .orElse(false)) {
             Log.d(TAG, "isMediaProfileConnected. LeAudio is connected");
@@ -4339,8 +4303,8 @@ public class AdapterService extends Service {
                 TAG,
                 "isMediaProfileConnected: no Media connected."
                         + (" A2dp=" + mProfileManager.getA2dp())
-                        + (" HearingAid=" + getHearingAidService())
-                        + (" LeAudio=" + getLeAudioService()));
+                        + (" HearingAid=" + mProfileManager.getHearingAid())
+                        + (" LeAudio=" + mProfileManager.getLeAudio()));
         return false;
     }
 
@@ -4354,19 +4318,19 @@ public class AdapterService extends Service {
                 }
             }
             case BluetoothProfile.HEARING_AID -> {
-                final var hearingAid = getHearingAidService();
+                final var hearingAid = mProfileManager.getHearingAid();
                 if (hearingAid.isPresent()) {
                     connectedDevices = hearingAid.get().getConnectedDevices();
                 }
             }
             case BluetoothProfile.LE_AUDIO -> {
-                final var leAudio = getLeAudioService();
+                final var leAudio = mProfileManager.getLeAudio();
                 if (leAudio.isPresent()) {
                     connectedDevices = leAudio.get().getConnectedDevices();
                 }
             }
             case BluetoothProfile.HID_HOST -> {
-                final var hh = getHidHostService();
+                final var hh = mProfileManager.getHidHost();
                 if (hh.isPresent()) {
                     connectedDevices = hh.get().getConnectedDevices();
                 }
@@ -4388,7 +4352,9 @@ public class AdapterService extends Service {
                 .getMapClient()
                 .ifPresent(profile -> profile.aclDisconnected(device, transport));
         mProfileManager.getSap().ifPresent(profile -> profile.aclDisconnected(device));
-        getPbapClientService().ifPresent(profile -> profile.aclDisconnected(device, transport));
+        mProfileManager
+                .getPbapClient()
+                .ifPresent(profile -> profile.aclDisconnected(device, transport));
     }
 
     /**
@@ -4452,7 +4418,8 @@ public class AdapterService extends Service {
         mProfileManager
                 .getMapClient()
                 .ifPresent(profile -> profile.receiveSdpSearchRecord(device, status, record, uuid));
-        getPbapClientService()
+        mProfileManager
+                .getPbapClient()
                 .ifPresent(profile -> profile.receiveSdpSearchRecord(device, status, record, uuid));
     }
 
@@ -5108,7 +5075,7 @@ public class AdapterService extends Service {
      * @return int status of the remote support for audio policy feature
      */
     int isRequestAudioPolicyAsSinkSupported(BluetoothDevice device) {
-        var headsetClient = getHeadsetClientService();
+        var headsetClient = mProfileManager.getHeadsetClient();
         if (headsetClient.isEmpty()) {
             Log.e(TAG, "No audio transport connected");
             return BluetoothStatusCodes.FEATURE_NOT_CONFIGURED;
@@ -5129,7 +5096,7 @@ public class AdapterService extends Service {
             return BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED;
         }
 
-        var headsetClient = getHeadsetClientService();
+        var headsetClient = mProfileManager.getHeadsetClient();
         if (headsetClient.isEmpty()) {
             Log.e(TAG, "HeadsetClient not connected");
             return BluetoothStatusCodes.ERROR_PROFILE_NOT_CONNECTED;
@@ -5157,7 +5124,7 @@ public class AdapterService extends Service {
             return null;
         }
 
-        if (getHeadsetClientService().isEmpty()) {
+        if (mProfileManager.getHeadsetClient().isEmpty()) {
             Log.e(TAG, "HeadsetClient not connected");
             return null;
         } else {

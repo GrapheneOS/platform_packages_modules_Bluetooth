@@ -115,6 +115,12 @@ class ProfileManager {
 
     fun getCcpClient() = findStarted(CcpClientService::class.java)
 
+    @get:JvmName("csipSetCoordinator_DO_NOT_USE_FROM_JAVA")
+    val csipSetCoordinator: CsipSetCoordinatorService?
+        get() = findStarted<CsipSetCoordinatorService>()
+
+    fun getCsipSetCoordinator() = findStarted(CsipSetCoordinatorService::class.java)
+
     @get:JvmName("gatt_DO_NOT_USE_FROM_JAVA")
     val gatt: GattService?
         get() = findStarted<GattService>()
@@ -127,11 +133,47 @@ class ProfileManager {
 
     fun getMcpClient() = findStarted(McpClientService::class.java)
 
+    @get:JvmName("hapClient_DO_NOT_USE_FROM_JAVA")
+    val hapClient: HapClientService?
+        get() = findStarted<HapClientService>()
+
+    fun getHapClient() = findStarted(HapClientService::class.java)
+
     @get:JvmName("hidDevice_DO_NOT_USE_FROM_JAVA")
     val hidDevice: HidDeviceService?
         get() = findStarted<HidDeviceService>()
 
     fun getHidDevice() = findStarted(HidDeviceService::class.java)
+
+    @get:JvmName("headset_DO_NOT_USE_FROM_JAVA")
+    val headset: HeadsetService?
+        get() = findStarted<HeadsetService>()
+
+    fun getHeadset() = findStarted(HeadsetService::class.java)
+
+    @get:JvmName("headsetClient_DO_NOT_USE_FROM_JAVA")
+    val headsetClient: HeadsetClientService?
+        get() = findStarted<HeadsetClientService>()
+
+    fun getHeadsetClient() = findStarted(HeadsetClientService::class.java)
+
+    @get:JvmName("hearingAid_DO_NOT_USE_FROM_JAVA")
+    val hearingAid: HearingAidService?
+        get() = findStarted<HearingAidService>()
+
+    fun getHearingAid() = findStarted(HearingAidService::class.java)
+
+    @get:JvmName("hidHost_DO_NOT_USE_FROM_JAVA")
+    val hidHost: HidHostService?
+        get() = findStarted<HidHostService>()
+
+    fun getHidHost() = findStarted(HidHostService::class.java)
+
+    @get:JvmName("leAudio_DO_NOT_USE_FROM_JAVA")
+    val leAudio: LeAudioService?
+        get() = findStarted<LeAudioService>()
+
+    fun getLeAudio() = findStarted(LeAudioService::class.java)
 
     @get:JvmName("leAudioPeripheral_DO_NOT_USE_FROM_JAVA")
     val leAudioPeripheral: LeAudioPeripheralService?
@@ -173,6 +215,14 @@ class ProfileManager {
 
     fun getPbap() = findStarted(BluetoothPbapService::class.java)
 
+    // TODO(b/543538260): Remove check of `isAvailable` after verifying its redundancy
+    @get:JvmName("pbap_DO_NOT_USE_FROM_JAVA")
+    val pbapClient: PbapClientService?
+        get() = findStarted<PbapClientService>()?.takeIf { it.isAvailable }
+
+    // TODO(b/543538260): Remove check of `isAvailable` after verifying its redundancy
+    fun getPbapClient() = findStarted(PbapClientService::class.java).filter { it.isAvailable }
+
     @get:JvmName("sap_DO_NOT_USE_FROM_JAVA")
     val sap: SapService?
         get() = findStarted<SapService>()
@@ -184,6 +234,12 @@ class ProfileManager {
         get() = findStarted<TbsService>()
 
     fun getTbs() = findStarted(TbsService::class.java)
+
+    @get:JvmName("volumeControl_DO_NOT_USE_FROM_JAVA")
+    val volumeControl: VolumeControlService?
+        get() = findStarted<VolumeControlService>()
+
+    fun getVolumeControl() = findStarted(VolumeControlService::class.java)
 
     // [Profile Getters End]
 

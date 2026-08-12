@@ -395,10 +395,7 @@ void bta_gattc_mtu_changed_cback(tCONN_ID conn_id, uint16_t mtu, tGATT_STATUS st
   }
 
   if (status != GATT_SUCCESS) {
-    log::error("{} MTU configuration failed, status:{}",
-               p_clcb->p_srcb ? p_clcb->p_srcb->server_bda : RawAddress::kEmpty, status);
-  } else if (p_clcb->p_srcb) {
-    p_clcb->p_srcb->mtu = mtu;
+    log::error("{} MTU configuration failed, status:{}", p_clcb->bda, status);
   }
 
   if (p_clcb->p_rcb && p_clcb->p_rcb->cback.p_cfg_mtu_cb) {

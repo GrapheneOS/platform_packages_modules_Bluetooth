@@ -191,7 +191,7 @@ private:
           const fbs::le_audio::CodecId* flat_codec_id,
           const flatbuffers::Vector<flatbuffers::Offset<fbs::le_audio::CodecSpecificConfiguration>>*
                   flat_codec_specific_params) {
-    CodecConfigSetting codec;
+    CodecConfigSetting codec = {};
 
     /* Cache the bluetooth::le_audio::types::CodecId type value */
     codec.id = types::LeAudioCodecId({

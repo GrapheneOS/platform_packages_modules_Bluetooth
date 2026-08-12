@@ -1308,11 +1308,13 @@ public class MediaControlGattService implements MediaControlGattServiceInterface
             }
             if (mAdapterService.getActiveDevices(BluetoothProfile.HEARING_AID).size() > 0) {
                 mAdapterService
-                        .getHearingAidService()
+                        .getProfileManager()
+                        .getHearingAid()
                         .ifPresent(hearingAid -> hearingAid.removeActiveDevice(false));
             }
             mAdapterService
-                    .getLeAudioService()
+                    .getProfileManager()
+                    .getLeAudio()
                     .ifPresent(leAudio -> leAudio.setActiveDevice(device));
         }
         mCallbacks.onMediaControlRequest(req);
@@ -2116,7 +2118,8 @@ public class MediaControlGattService implements MediaControlGattServiceInterface
      */
     private boolean isBroadcastActive() {
         return mAdapterService
-                .getLeAudioService()
+                .getProfileManager()
+                .getLeAudio()
                 .map(LeAudioService::isBroadcastActive)
                 .orElse(false);
     }
