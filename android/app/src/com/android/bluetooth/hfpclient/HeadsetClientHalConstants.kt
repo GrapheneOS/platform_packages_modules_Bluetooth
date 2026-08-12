@@ -143,7 +143,7 @@ object HeadsetClientHalConstants {
     // Voice recognition
     const val PEER_FEAT_VOICE_RECOGNITION = 0x00000004
     // In-band ring tone
-    const val PEER_FEAT_INBAND = 0x00000008
+    const val PEER_FEAT_IN_BAND_RINGTONE = 0x00000008
     // Attach a phone number to a voice tag
     const val PEER_FEAT_VOICE_TAG = 0x00000010
     // Ability to reject incoming call

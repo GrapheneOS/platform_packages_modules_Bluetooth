@@ -769,8 +769,8 @@ public class HeadsetClientStateMachine extends StateMachine {
             if (isSupported(peerFeat, HeadsetClientHalConstants.PEER_FEAT_VOICE_RECOGNITION)) {
                 mPeerFeatures.add(HeadsetClientHalConstants.PEER_FEAT_VOICE_RECOGNITION);
             }
-            if (isSupported(peerFeat, HeadsetClientHalConstants.PEER_FEAT_INBAND)) {
-                mPeerFeatures.add(HeadsetClientHalConstants.PEER_FEAT_INBAND);
+            if (isSupported(peerFeat, HeadsetClientHalConstants.PEER_FEAT_IN_BAND_RINGTONE)) {
+                mPeerFeatures.add(HeadsetClientHalConstants.PEER_FEAT_IN_BAND_RINGTONE);
             }
             if (isSupported(peerFeat, HeadsetClientHalConstants.PEER_FEAT_VOICE_TAG)) {
                 mPeerFeatures.add(HeadsetClientHalConstants.PEER_FEAT_VOICE_TAG);
@@ -2899,7 +2899,7 @@ public class HeadsetClientStateMachine extends StateMachine {
             case HeadsetClientHalConstants.PEER_FEAT_ECHO_CANCELLATION_NOISE_REDUCTION ->
                     "ECHO_CANCELLATION_NOISE_REDUCTION";
             case HeadsetClientHalConstants.PEER_FEAT_VOICE_RECOGNITION -> "VOICE_RECOGNITION";
-            case HeadsetClientHalConstants.PEER_FEAT_INBAND -> "INBAND";
+            case HeadsetClientHalConstants.PEER_FEAT_IN_BAND_RINGTONE -> "IN_BAND_RINGTONE";
             case HeadsetClientHalConstants.PEER_FEAT_VOICE_TAG -> "VOICE_TAG";
             case HeadsetClientHalConstants.PEER_FEAT_REJECT_CALL -> "REJECT_CALL";
             case HeadsetClientHalConstants.PEER_FEAT_ENHANCED_CALL_STATUS -> "ENHANCED_CALL_STATUS";

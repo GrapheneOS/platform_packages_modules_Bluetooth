@@ -64,7 +64,7 @@ import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.PEER_FEA
 import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.PEER_FEAT_ESCO_S4;
 import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.PEER_FEAT_EXTENDED_ERROR_CODES;
 import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.PEER_FEAT_HF_INDICATORS;
-import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.PEER_FEAT_INBAND;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.PEER_FEAT_IN_BAND_RINGTONE;
 import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.PEER_FEAT_REJECT_CALL;
 import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.PEER_FEAT_VOICE_RECOGNITION;
 import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.PEER_FEAT_VOICE_TAG;
@@ -658,7 +658,7 @@ public class HeadsetClientStateMachineTest {
                 PEER_FEAT_3WAY_CALLING
                         | PEER_FEAT_ECHO_CANCELLATION_NOISE_REDUCTION
                         | PEER_FEAT_VOICE_RECOGNITION
-                        | PEER_FEAT_INBAND
+                        | PEER_FEAT_IN_BAND_RINGTONE
                         | PEER_FEAT_VOICE_TAG
                         | PEER_FEAT_REJECT_CALL
                         | PEER_FEAT_ENHANCED_CALL_STATUS
@@ -675,7 +675,7 @@ public class HeadsetClientStateMachineTest {
                         PEER_FEAT_3WAY_CALLING,
                         PEER_FEAT_ECHO_CANCELLATION_NOISE_REDUCTION,
                         PEER_FEAT_VOICE_RECOGNITION,
-                        PEER_FEAT_INBAND,
+                        PEER_FEAT_IN_BAND_RINGTONE,
                         PEER_FEAT_VOICE_TAG,
                         PEER_FEAT_REJECT_CALL,
                         PEER_FEAT_ENHANCED_CALL_STATUS,
