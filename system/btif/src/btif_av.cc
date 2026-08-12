@@ -1220,11 +1220,12 @@ void BtifAvSource::Init(btav_source_callbacks_t* callbacks, int max_connected_au
   CleanupAllPeers();
 
   auto a2dp_offload_enabled = GetInterfaceToProfiles()->config->isA2DPOffloadEnabled();
-  log::info("a2dp_offload.enable={}", a2dp_offload_enabled);
+  log::info("a2dp_offload_enabled={}", a2dp_offload_enabled);
 
   tBTM_BLE_VSC_CB vsc_cb = {};
   BTM_BleGetVendorCapabilities(&vsc_cb);
   bool offload_v2_supported = vsc_cb.version_supported >= 0x0104 && vsc_cb.a2dp_offload_v2_support;
+  log::info("offload_v2_supported={}", offload_v2_supported);
 
   btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates =
           com_android_bluetooth_flags_a2dp_get_supported_pcm_sample_rates()
