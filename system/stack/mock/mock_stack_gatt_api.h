@@ -44,17 +44,6 @@ namespace mock {
 namespace stack_gatt_api {
 
 // Shared state between mocked functions and tests
-// Name: GATTC_GetAndRemoveListOfConnIdsWaitingForMtuRequest
-// Params: RawAddress& remote_bda
-// Return: std::list<uint16_t>
-struct GATTC_GetAndRemoveListOfConnIdsWaitingForMtuRequest {
-  static std::list<uint16_t> return_value;
-  std::function<std::list<uint16_t>(const RawAddress& remote_bda)> body{
-          [](const RawAddress& /* remote_bda */) { return return_value; }};
-  std::list<uint16_t> operator()(const RawAddress& remote_bda) { return body(remote_bda); }
-};
-extern struct GATTC_GetAndRemoveListOfConnIdsWaitingForMtuRequest
-        GATTC_GetAndRemoveListOfConnIdsWaitingForMtuRequest;
 
 // Shared state between mocked functions and tests
 // Name: GATTC_SendMtuChangedTo

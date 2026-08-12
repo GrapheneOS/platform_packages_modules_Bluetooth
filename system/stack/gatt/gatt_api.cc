@@ -797,10 +797,7 @@ void GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
 
   if (gatt_is_pending_mtu_exchange(p_tcb)) {
     log::debug("Continue MTU pending for other client.");
-    /* MTU Exchange is in progress, started by other GATT Client.
-     * Wait until it is completed.
-     */
-    gatt_set_conn_id_waiting_for_mtu_exchange(p_tcb, conn_id);
+    // MTU Exchange is in progress, started by other GATT Client. Wait until it is completed.
     return;
   }
 
@@ -861,19 +858,6 @@ void GATTC_SendMtuChangedTo(uint16_t conn_id) {
   if (mtu != GATT_DEF_BLE_MTU_SIZE && p_reg->app_cb.p_mtu_changed_cb) {
     (*p_reg->app_cb.p_mtu_changed_cb)(conn_id, mtu, GATT_SUCCESS);
   }
-}
-
-std::list<tCONN_ID> GATTC_GetAndRemoveListOfConnIdsWaitingForMtuRequest(
-        const RawAddress& remote_bda) {
-  std::list result = std::list<tCONN_ID>();
-
-  tGATT_TCB* p_tcb = gatt_find_tcb_by_addr(remote_bda, BT_TRANSPORT_LE);
-  if (!p_tcb || p_tcb->conn_ids_waiting_for_mtu_exchange.empty()) {
-    return result;
-  }
-
-  result.swap(p_tcb->conn_ids_waiting_for_mtu_exchange);
-  return result;
 }
 
 tGATT_STATUS GATTC_Discover(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, uint16_t start_handle,

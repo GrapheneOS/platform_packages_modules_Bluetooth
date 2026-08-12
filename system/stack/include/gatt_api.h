@@ -25,7 +25,6 @@
 
 #include <cstdint>
 #include <future>
-#include <list>
 #include <string>
 
 #include "btm_ble_api.h"
@@ -900,8 +899,6 @@ void GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu);
 // If MTU == GATT_DEF_BLE_MTU_SIZE, subscribes this app to be notified when MTU is changed in future
 void GATTC_SendMtuChangedTo(uint16_t conn_id);
 
-[[nodiscard]] std::list<tCONN_ID> GATTC_GetAndRemoveListOfConnIdsWaitingForMtuRequest(
-        const RawAddress& remote_bda);
 /*******************************************************************************
  *
  * Function         GATTC_Discover
