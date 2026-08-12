@@ -2804,8 +2804,7 @@ class HeadsetStateMachine extends StateMachine {
                 .append(", arg2=")
                 .append(msg.arg2)
                 .append(", obj=");
-        if (msg.obj instanceof HeadsetMessageObject) {
-            HeadsetMessageObject object = (HeadsetMessageObject) msg.obj;
+        if (msg.obj instanceof HeadsetMessageObject object) {
             object.buildString(builder);
         } else {
             builder.append(msg.obj);
