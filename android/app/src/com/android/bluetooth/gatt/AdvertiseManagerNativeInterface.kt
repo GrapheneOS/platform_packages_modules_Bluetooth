@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2023 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,123 +14,115 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth.gatt;
+package com.android.bluetooth.gatt
 
-import static java.util.Objects.requireNonNull;
+import android.bluetooth.le.AdvertisingSetParameters
+import android.bluetooth.le.PeriodicAdvertisingParameters
+import com.android.bluetooth.profile.NativeInterface
 
-import android.bluetooth.le.AdvertisingSetParameters;
-import android.bluetooth.le.PeriodicAdvertisingParameters;
+class AdvertiseManagerNativeInterface(nativeCallback: AdvertiseManagerNativeCallback) :
+    NativeInterface<AdvertiseManagerNativeCallback>(nativeCallback) {
 
-import com.android.bluetooth.profile.NativeInterface;
+    fun init() = initializeNative()
 
-public class AdvertiseManagerNativeInterface
-        extends NativeInterface<AdvertiseManagerNativeCallback> {
+    override fun cleanup() = cleanupNative()
 
-    AdvertiseManagerNativeInterface(AdvertiseManagerNativeCallback nativeCallback) {
-        super(requireNonNull(nativeCallback));
-    }
-
-    void init() {
-        initializeNative();
-    }
-
-    @Override
-    public void cleanup() {
-        cleanupNative();
-    }
-
-    void startAdvertisingSet(
-            AdvertisingSetParameters parameters,
-            byte[] advertiseDataBytes,
-            byte[] scanResponseBytes,
-            PeriodicAdvertisingParameters periodicParameters,
-            byte[] periodicDataBytes,
-            int duration,
-            int maxExtAdvEvents,
-            int cbId,
-            int serverIf) {
+    fun startAdvertisingSet(
+        parameters: AdvertisingSetParameters?,
+        advertiseDataBytes: ByteArray?,
+        scanResponseBytes: ByteArray?,
+        periodicParameters: PeriodicAdvertisingParameters?,
+        periodicDataBytes: ByteArray?,
+        duration: Int,
+        maxExtAdvEvents: Int,
+        cbId: Int,
+        serverIf: Int,
+    ) =
         startAdvertisingSetNative(
-                parameters,
-                advertiseDataBytes,
-                scanResponseBytes,
-                periodicParameters,
-                periodicDataBytes,
-                duration,
-                maxExtAdvEvents,
-                cbId,
-                serverIf);
-    }
+            parameters,
+            advertiseDataBytes,
+            scanResponseBytes,
+            periodicParameters,
+            periodicDataBytes,
+            duration,
+            maxExtAdvEvents,
+            cbId,
+            serverIf,
+        )
 
-    void stopAdvertisingSet(int advertiserId) {
-        stopAdvertisingSetNative(advertiserId);
-    }
+    fun stopAdvertisingSet(advertiserId: Int) = stopAdvertisingSetNative(advertiserId)
 
-    void getOwnAddress(int advertiserId) {
-        getOwnAddressNative(advertiserId);
-    }
+    fun getOwnAddress(advertiserId: Int) = getOwnAddressNative(advertiserId)
 
-    void enableAdvertisingSet(int advertiserId, boolean enable, int duration, int maxExtAdvEvents) {
-        enableAdvertisingSetNative(advertiserId, enable, duration, maxExtAdvEvents);
-    }
+    fun enableAdvertisingSet(
+        advertiserId: Int,
+        enable: Boolean,
+        duration: Int,
+        maxExtAdvEvents: Int,
+    ) = enableAdvertisingSetNative(advertiserId, enable, duration, maxExtAdvEvents)
 
-    void setAdvertisingData(int advertiserId, byte[] advertiseDataBytes) {
-        setAdvertisingDataNative(advertiserId, advertiseDataBytes);
-    }
+    fun setAdvertisingData(advertiserId: Int, advertiseDataBytes: ByteArray?) =
+        setAdvertisingDataNative(advertiserId, advertiseDataBytes)
 
-    void setScanResponseData(int advertiserId, byte[] advertiseDataBytes) {
-        setScanResponseDataNative(advertiserId, advertiseDataBytes);
-    }
+    fun setScanResponseData(advertiserId: Int, advertiseDataBytes: ByteArray?) =
+        setScanResponseDataNative(advertiserId, advertiseDataBytes)
 
-    void setAdvertisingParameters(int advertiserId, AdvertisingSetParameters parameters) {
-        setAdvertisingParametersNative(advertiserId, parameters);
-    }
+    fun setAdvertisingParameters(advertiserId: Int, parameters: AdvertisingSetParameters?) =
+        setAdvertisingParametersNative(advertiserId, parameters)
 
-    void setPeriodicAdvertisingParameters(
-            int advertiserId, PeriodicAdvertisingParameters parameters) {
-        setPeriodicAdvertisingParametersNative(advertiserId, parameters);
-    }
+    fun setPeriodicAdvertisingParameters(
+        advertiserId: Int,
+        parameters: PeriodicAdvertisingParameters?,
+    ) = setPeriodicAdvertisingParametersNative(advertiserId, parameters)
 
-    void setPeriodicAdvertisingData(int advertiserId, byte[] advertiseDataBytes) {
-        setPeriodicAdvertisingDataNative(advertiserId, advertiseDataBytes);
-    }
+    fun setPeriodicAdvertisingData(advertiserId: Int, advertiseDataBytes: ByteArray?) =
+        setPeriodicAdvertisingDataNative(advertiserId, advertiseDataBytes)
 
-    void setPeriodicAdvertisingEnable(int advertiserId, boolean enable) {
-        setPeriodicAdvertisingEnableNative(advertiserId, enable);
-    }
+    fun setPeriodicAdvertisingEnable(advertiserId: Int, enable: Boolean) =
+        setPeriodicAdvertisingEnableNative(advertiserId, enable)
 
-    private native void initializeNative();
+    private external fun initializeNative()
 
-    private native void cleanupNative();
+    private external fun cleanupNative()
 
-    private native void startAdvertisingSetNative(
-            AdvertisingSetParameters parameters,
-            byte[] advertiseData,
-            byte[] scanResponse,
-            PeriodicAdvertisingParameters periodicParameters,
-            byte[] periodicData,
-            int duration,
-            int maxExtAdvEvents,
-            int regId,
-            int serverIf);
+    private external fun startAdvertisingSetNative(
+        parameters: AdvertisingSetParameters?,
+        advertiseData: ByteArray?,
+        scanResponse: ByteArray?,
+        periodicParameters: PeriodicAdvertisingParameters?,
+        periodicData: ByteArray?,
+        duration: Int,
+        maxExtAdvEvents: Int,
+        regId: Int,
+        serverIf: Int,
+    )
 
-    private native void stopAdvertisingSetNative(int advertiserId);
+    private external fun stopAdvertisingSetNative(advertiserId: Int)
 
-    private native void getOwnAddressNative(int advertiserId);
+    private external fun getOwnAddressNative(advertiserId: Int)
 
-    private native void enableAdvertisingSetNative(
-            int advertiserId, boolean enable, int duration, int maxExtAdvEvents);
+    private external fun enableAdvertisingSetNative(
+        advertiserId: Int,
+        enable: Boolean,
+        duration: Int,
+        maxExtAdvEvents: Int,
+    )
 
-    private native void setAdvertisingDataNative(int advertiserId, byte[] data);
+    private external fun setAdvertisingDataNative(advertiserId: Int, data: ByteArray?)
 
-    private native void setScanResponseDataNative(int advertiserId, byte[] data);
+    private external fun setScanResponseDataNative(advertiserId: Int, data: ByteArray?)
 
-    private native void setAdvertisingParametersNative(
-            int advertiserId, AdvertisingSetParameters parameters);
+    private external fun setAdvertisingParametersNative(
+        advertiserId: Int,
+        parameters: AdvertisingSetParameters?,
+    )
 
-    private native void setPeriodicAdvertisingParametersNative(
-            int advertiserId, PeriodicAdvertisingParameters parameters);
+    private external fun setPeriodicAdvertisingParametersNative(
+        advertiserId: Int,
+        parameters: PeriodicAdvertisingParameters?,
+    )
 
-    private native void setPeriodicAdvertisingDataNative(int advertiserId, byte[] data);
+    private external fun setPeriodicAdvertisingDataNative(advertiserId: Int, data: ByteArray?)
 
-    private native void setPeriodicAdvertisingEnableNative(int advertiserId, boolean enable);
+    private external fun setPeriodicAdvertisingEnableNative(advertiserId: Int, enable: Boolean)
 }
