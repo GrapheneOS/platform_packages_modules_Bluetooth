@@ -39,8 +39,6 @@
 
 #include "common/address_obfuscator.h"
 
-#define TEMPORARY_SECTION_CAPACITY 10000
-
 using bluetooth::common::AddressObfuscator;
 using namespace bluetooth;
 

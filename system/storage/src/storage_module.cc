@@ -152,16 +152,6 @@ Device StorageModuleImpl::GetDeviceByLegacyKey(hci::Address legacy_key_address) 
   return Device(&cache_, legacy_key_address, Device::ConfigKeyAddressType::LEGACY_KEY_ADDRESS);
 }
 
-Device StorageModuleImpl::GetDeviceByClassicMacAddress(hci::Address classic_address) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return Device(&cache_, classic_address, Device::ConfigKeyAddressType::CLASSIC_ADDRESS);
-}
-
-Device StorageModuleImpl::GetDeviceByLeIdentityAddress(hci::Address le_identity_address) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return Device(&cache_, le_identity_address, Device::ConfigKeyAddressType::LE_IDENTITY_ADDRESS);
-}
-
 bool StorageModuleImpl::IsBonded(const hci::Address& target_address) {
   std::string target_str = target_address.ToString();
 

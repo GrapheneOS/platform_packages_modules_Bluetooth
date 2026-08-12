@@ -30,7 +30,6 @@ using hci::DeviceType;
 namespace {
 // TODO(siyuanh): also defined in storage/le_device.cc
 const std::string kLeIdentityAddressKey = "LeIdentityAddr";
-const std::string kLeLegacyPseudoAddr = "LeLegacyPseudoAddr";
 
 std::string GetConfigSection(ConfigCache* config, const hci::Address& key_address,
                              Device::ConfigKeyAddressType key_address_type) {
@@ -50,15 +49,6 @@ std::string GetConfigSection(ConfigCache* config, const hci::Address& key_addres
         }
       }
       return key_address_string;
-    case Device::ConfigKeyAddressType::LE_LEGACY_PSEUDO_ADDRESS:
-      for (const auto& section_and_property :
-           config->GetSectionNamesWithProperty(kLeLegacyPseudoAddr)) {
-        if (section_and_property.property == key_address_string) {
-          return section_and_property.section;
-        }
-      }
-      // One cannot create a new device just using LE legacy pseudo address
-      [[fallthrough]];
     default:
       log::fatal("Unknown key_address_type {}", static_cast<int>(key_address_type));
       return "";

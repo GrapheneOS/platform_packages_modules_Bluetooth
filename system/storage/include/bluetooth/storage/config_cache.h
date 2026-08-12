@@ -69,10 +69,6 @@ public:
                                          const std::string& property) const;
   // Returns a copy of persistent device MAC addresses
   std::vector<std::string> GetPersistentSections() const;
-  // Return true if a section has one of the properties in |property_names|
-  bool HasAtLeastOneMatchingPropertiesInSection(
-          const std::string& section,
-          const std::unordered_set<std::string_view>& property_names) const;
   // Return true if a property is part of persistent_property_names_
   bool IsPersistentProperty(const std::string& property) const;
   // Serialize to legacy config format
