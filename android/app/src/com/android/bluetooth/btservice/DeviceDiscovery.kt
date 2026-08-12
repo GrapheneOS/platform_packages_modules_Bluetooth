@@ -114,7 +114,7 @@ class DeviceDiscovery(
                     CANCEL_DISCOVERY_API,
                     DISCOVERY_STARTED_CB,
                     DISCOVERY_FINISHED_CB -> {
-                        Log.e(TAG, "Unexpected message: ${msg.what}, ignoring in StateIdle")
+                        Log.i(TAG, "Unexpected message: ${msg.what}, ignoring in StateIdle")
                         HANDLED
                     }
                     else -> NOT_HANDLED
@@ -160,7 +160,7 @@ class DeviceDiscovery(
                         HANDLED
                     }
                     DISCOVERY_STARTED_CB -> {
-                        Log.e(
+                        Log.i(
                             TAG,
                             "Unexpected DISCOVERY_STARTED_CB received in StateDiscovering, ignoring",
                         )
@@ -198,10 +198,12 @@ class DeviceDiscovery(
                         HANDLED
                     }
                     DISCOVERY_FINISHED_CB -> {
-                        Log.e(
+                        Log.w(
                             TAG,
-                            "StateTransitionToStart: DISCOVERY_FINISHED_CB should not be received in this state, ignoring.",
+                            "StateTransitionToStart: Received DISCOVERY_FINISHED_CB, redirecting to StateTransitionToCancel",
                         )
+                        transitionTo(stateTransitionToCancel)
+                        deferMessage(msg)
                         HANDLED
                     }
                     else -> NOT_HANDLED
@@ -222,7 +224,7 @@ class DeviceDiscovery(
                     CANCEL_DISCOVERY_API,
                     DISCOVERY_STARTED_CB -> {
                         // Do nothing, already in transition to cancel.
-                        Log.e(
+                        Log.i(
                             TAG,
                             "StateTransitionToCancel: ${msg.what} should not be received in this state, ignoring.",
                         )
@@ -508,6 +510,7 @@ class DeviceDiscovery(
     private fun executeDiscoveryFinishedCb() {
         deviceDiscoveryLogger.logi(TAG, "Native discovery stopped")
         clearDiscoveryData()
+        synchronized(discoveringPackages) { discoveringPackagesInTransition.clear() }
         discoveryEndMs = System.currentTimeMillis()
 
         // Broadcast discovery finished intent

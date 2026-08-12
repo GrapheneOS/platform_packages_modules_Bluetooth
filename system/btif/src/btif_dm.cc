@@ -262,9 +262,6 @@ static skip_sdp_entry_t sdp_rejectlist[] = {{76}};  // Apple Mouse and Keyboard
 /* This flag will be true if HCI_Inquiry is in progress */
 static bool btif_dm_inquiry_in_progress = false;
 
-/* This variable is used to track the discovery state to be passed to the upper layer */
-static bt_discovery_state_t btif_dm_discovery_state = BT_DISCOVERY_STOPPED;
-
 /*******************************************************************************
  *  Static variables
  ******************************************************************************/
@@ -2882,11 +2879,6 @@ void BTIF_dm_report_inquiry_status_change(tBTM_INQUIRY_STATE status) {
 }
 
 static void btif_dm_report_discovery_state_change(bt_discovery_state_t state) {
-  if (state == btif_dm_discovery_state) {
-    log::info("Skipping discovery state change broadcast, already in the current state");
-    return;
-  }
-  btif_dm_discovery_state = state;
   GetInterfaceToProfiles()->events->invoke_discovery_state_changed_cb(state);
 }
 
@@ -3251,6 +3243,7 @@ void btif_dm_start_discovery(void) {
   /* no race here because we're guaranteed to be in the main thread */
   if (bta_dm_is_search_request_queued()) {
     log::info("skipping start discovery because a request is queued");
+    btif_dm_report_discovery_state_change(BT_DISCOVERY_STOPPED);
     return;
   }
 

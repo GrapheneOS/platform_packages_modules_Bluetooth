@@ -730,6 +730,9 @@ tBTM_STATUS BTM_StartInquiry(tBTM_INQ_RESULTS_CB* p_results_cb, tBTM_INQUIRY_CMP
               BTIF_dm_report_inquiry_status_change(tBTM_INQUIRY_STATE::BTM_INQUIRY_STARTED);
             } else {
               log::info("Inquiry failed to start status: {}", ErrorCodeText(status));
+              BTM_CancelLeScan();
+              btm_process_cancel_complete(to_hci_status_code(static_cast<uint8_t>(status)),
+                                          BTM_GENERAL_INQUIRY | BTM_BLE_GENERAL_INQUIRY);
             }
           }));
 
