@@ -140,13 +140,13 @@ typedef struct {
   bool in_use;
   RawAddress server_bda;
   bool connected;
+  gatt::Database gatt_database;
+  uint8_t num_clcb; /* number of associated CLCB */
 
   bool discovery_in_progress;
   tBTA_GATTC_STATE state;
 
-  gatt::Database gatt_database;
   uint8_t update_count; /* indication received */
-  uint8_t num_clcb;     /* number of associated CLCB */
 
   gatt::DatabaseBuilder pending_discovery;
 
