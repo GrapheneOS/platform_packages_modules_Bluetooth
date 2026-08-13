@@ -198,16 +198,20 @@ std::pair<uint16_t, uint16_t> DatabaseBuilder::NextDescriptorRangeToExplore() {
 
 static Descriptor* FindDescriptorByHandle(std::list<Service>& services, uint16_t handle) {
   Service* service = FindService(services, handle);
-  if (!service) {
+  if (!service || service->characteristics.empty()) {
     return nullptr;
   }
 
-  Characteristic* char_node = &service->characteristics.front();
+  Characteristic* char_node = nullptr;
   for (auto it = service->characteristics.begin(); it != service->characteristics.end(); it++) {
     if (it->declaration_handle > handle) {
       break;
     }
     char_node = &(*it);
+  }
+
+  if (!char_node) {
+    return nullptr;
   }
 
   for (auto& descriptor : char_node->descriptors) {

@@ -24,6 +24,8 @@
 #include <iterator>
 #include <utility>
 
+#include "stack/include/gattdefs.h"
+
 using bluetooth::Uuid;
 
 namespace gatt {
@@ -168,6 +170,56 @@ TEST(DatabaseBuilderTest, SecondaryServiceOutOfOrderTest) {
 
   service++;
   ASSERT_EQ(service, result.Services().end());
+}
+
+/* Verify SetValueOfDescriptors sets extended properties correctly */
+TEST(DatabaseBuilderTest, SetValueOfDescriptorsValidTest) {
+  DatabaseBuilder builder;
+
+  builder.AddService(0x0001, 0x000f, SERVICE_1_UUID, true);
+  builder.AddCharacteristic(0x0002, 0x0003, SERVICE_1_CHAR_1_UUID, 0x02);
+  builder.AddDescriptor(0x0004, Uuid::From16Bit(GATT_UUID_CHAR_EXT_PROP));
+
+  EXPECT_TRUE(builder.SetValueOfDescriptors({0x0001}));
+
+  Database result = builder.Build();
+  auto service = result.Services().begin();
+  ASSERT_EQ(service->characteristics[0].descriptors[0].characteristic_extended_properties, 0x0001);
+}
+
+/* Verify SetValueOfDescriptors does not crash when a service has no characteristics */
+TEST(DatabaseBuilderTest, SetValueOfDescriptorsEmptyCharacteristicsNoCrashTest) {
+  DatabaseBuilder builder;
+
+  // Add Service 1 with no characteristics (e.g. empty or not yet explored)
+  builder.AddService(0x0001, 0x000f, SERVICE_1_UUID, true);
+
+  // Add Service 2 with a characteristic and extended properties descriptor
+  builder.AddService(0x0010, 0x001f, SERVICE_2_UUID, true);
+  builder.AddCharacteristic(0x0011, 0x0012, SERVICE_1_CHAR_1_UUID, 0x02);
+  builder.AddDescriptor(0x0013, Uuid::From16Bit(GATT_UUID_CHAR_EXT_PROP));
+
+  // Setting value should search descriptors across services and not crash on Service 1
+  EXPECT_TRUE(builder.SetValueOfDescriptors({0x0002}));
+
+  Database result = builder.Build();
+  auto it = result.Services().begin();
+  ASSERT_EQ(it->handle, 0x0001);
+  it++;
+  ASSERT_EQ(it->handle, 0x0010);
+  ASSERT_EQ(it->characteristics[0].descriptors[0].characteristic_extended_properties, 0x0002);
+}
+
+/* Verify SetValueOfDescriptors returns false when values count is invalid */
+TEST(DatabaseBuilderTest, SetValueOfDescriptorsInvalidSizeTest) {
+  DatabaseBuilder builder;
+
+  builder.AddService(0x0001, 0x000f, SERVICE_1_UUID, true);
+  builder.AddCharacteristic(0x0002, 0x0003, SERVICE_1_CHAR_1_UUID, 0x02);
+  builder.AddDescriptor(0x0004, Uuid::From16Bit(GATT_UUID_CHAR_EXT_PROP));
+
+  // 2 values provided when only 1 descriptor handle queued -> should fail gracefully
+  EXPECT_FALSE(builder.SetValueOfDescriptors({0x0001, 0x0002}));
 }
 
 }  // namespace gatt
