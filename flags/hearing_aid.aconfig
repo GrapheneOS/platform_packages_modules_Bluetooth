@@ -1,2 +1,8 @@
 package: "com.android.bluetooth.flags"
 container: "com.android.bt"
+flag {
+    name: "asha_phy_update_and_conn_update_sequential"
+    namespace: "bluetooth"
+    description: "Make Phy and ConnParam updates sequential"
+    bug: "545853408"
+}
