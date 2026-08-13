@@ -141,7 +141,6 @@ import com.android.bluetooth.gatt.GattService;
 import com.android.bluetooth.le_audio.LeAudioService;
 import com.android.bluetooth.le_scan.PeriodicAdvertisingSyncNativeInterface;
 import com.android.bluetooth.le_scan.PeriodicScanNativeInterface;
-import com.android.bluetooth.le_scan.ScanController;
 import com.android.bluetooth.le_scan.ScanNativeInterface;
 import com.android.bluetooth.le_scan.ScanUtil;
 import com.android.bluetooth.media_audio.sink.MediaAudioServer;
@@ -279,9 +278,9 @@ public class AdapterService extends Service {
 
     // These are `null` in production; strictly used for injecting mocks during unit testing
 
-    @Nullable private final ScanNativeInterface mScanNativeInterface;
-    @Nullable private final PeriodicScanNativeInterface mLegacyPeriodicScanNativeInterface;
-    @Nullable private final PeriodicAdvertisingSyncNativeInterface mPaSyncNativeInterface;
+    @Nullable final ScanNativeInterface mScanNativeInterface;
+    @Nullable final PeriodicScanNativeInterface mLegacyPeriodicScanNativeInterface;
+    @Nullable final PeriodicAdvertisingSyncNativeInterface mPaSyncNativeInterface;
     @Nullable final GattNativeInterface mGattNativeInterface;
     @Nullable final AdvertiseManagerNativeInterface mAdvertiseManagerNativeInterface;
     @Nullable final DistanceMeasurementNativeInterface mDistanceMeasurementNativeInterface;
@@ -357,8 +356,6 @@ public class AdapterService extends Service {
     private AppOpsManager mAppOps;
 
     private BluetoothSocketManagerBinder mBluetoothSocketManagerBinder;
-
-    private ScanController mScanController;
 
     private volatile boolean mTestModeEnabled = false;
 
@@ -793,6 +790,10 @@ public class AdapterService extends Service {
         return mActiveDeviceManager;
     }
 
+    BatteryStatsManager getBatteryStatsManager() {
+        return mBatteryStatsManager;
+    }
+
     CompanionDeviceManager getCompanionDeviceManager() {
         return mCompanionDeviceManager;
     }
@@ -1103,14 +1104,7 @@ public class AdapterService extends Service {
         Instant start = Instant.now();
         var header = "startScanController(): ";
         Log.i(TAG, header + "Starting…");
-        mScanController =
-                new ScanController(
-                        this,
-                        mScanNativeInterface,
-                        mLegacyPeriodicScanNativeInterface,
-                        mPaSyncNativeInterface,
-                        mBatteryStatsManager,
-                        mCompanionDeviceManager);
+        mProfileManager.startScanController(this);
         mNativeInterface.enable(mLocalName);
         Instant end = Instant.now();
         Log.i(TAG, header + "Completed in " + Duration.between(start, end).toMillis() + "ms");
@@ -1254,11 +1248,7 @@ public class AdapterService extends Service {
         var header = "stopScanController(): ";
         Log.i(TAG, header + "Stopping…");
         setScanMode(SCAN_MODE_NONE, "stopScanController");
-        final var scanController = getBluetoothScanController();
-        if (scanController != null) {
-            mScanController = null;
-            scanController.cleanup();
-        }
+        mProfileManager.stopScanController();
         mNativeInterface.disable();
         Instant end = Instant.now();
         Log.i(TAG, header + "Completed in " + Duration.between(start, end).toMillis() + "ms");
@@ -4162,13 +4152,8 @@ public class AdapterService extends Service {
     }
 
     IBinder getBluetoothScan() {
-        final var scanController = getBluetoothScanController();
+        final var scanController = mProfileManager.getScanController();
         return scanController == null ? null : scanController.getBinder();
-    }
-
-    @Nullable
-    public ScanController getBluetoothScanController() {
-        return mScanController;
     }
 
     @Nullable
@@ -4282,7 +4267,7 @@ public class AdapterService extends Service {
      * BluetoothProfile}.
      */
     public void notifyProfileConnectionStateChangeToScan(int profile, int fromState, int toState) {
-        final var scanController = getBluetoothScanController();
+        final var scanController = mProfileManager.getScanController();
         if (scanController == null) return;
         scanController.post(
                 () ->
@@ -4584,7 +4569,7 @@ public class AdapterService extends Service {
 
         if ("set-test-mode".equals(args[0])) {
             final var testModeEnabled = "enabled".equalsIgnoreCase(args[1]);
-            final var scanController = getBluetoothScanController();
+            final var scanController = mProfileManager.getScanController();
             if (scanController != null) {
                 scanController.setTestModeEnabled(testModeEnabled);
             }
@@ -4657,7 +4642,7 @@ public class AdapterService extends Service {
             }
         }
 
-        final var scanController = getBluetoothScanController();
+        final var scanController = mProfileManager.getScanController();
         if (scanController != null) {
             scanController.postSync(() -> scanController.dump(stringBuilder));
         }

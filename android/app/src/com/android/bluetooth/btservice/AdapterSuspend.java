@@ -269,7 +269,7 @@ public class AdapterSuspend {
         }
 
         if (mStopLeScanOnSuspend) {
-            final var scanController = mAdapterService.getBluetoothScanController();
+            final var scanController = mAdapterService.getProfileManager().getScanController();
             if (scanController != null) {
                 scanController.post(
                         () -> scanController.onSystemSuspendChanged(true /* suspend */));
@@ -336,7 +336,7 @@ public class AdapterSuspend {
         }
 
         if (mStopLeScanOnSuspend) {
-            final var scanController = mAdapterService.getBluetoothScanController();
+            final var scanController = mAdapterService.getProfileManager().getScanController();
             if (scanController != null) {
                 scanController.post(
                         () -> scanController.onSystemSuspendChanged(false /* suspend */));

@@ -41,6 +41,7 @@ import com.android.bluetooth.le_audio.LeAudioBroadcast
 import com.android.bluetooth.le_audio.LeAudioPeripheralService
 import com.android.bluetooth.le_audio.LeAudioService
 import com.android.bluetooth.le_audio.LeAudioTmapService
+import com.android.bluetooth.le_scan.ScanController
 import com.android.bluetooth.map.BluetoothMapService
 import com.android.bluetooth.mapclient.MapClientService
 import com.android.bluetooth.mcp.McpClientService
@@ -68,6 +69,9 @@ class ProfileManager {
     private val registered = mutableListOf<ProfileService>()
     private val started = hashMapOf<Int, ProfileService>()
     private val running = mutableListOf<ProfileService>()
+
+    var scanController: ScanController? = null
+        private set
 
     // [Profile Getters Start]
     // Profile getters are provided in two forms:
@@ -246,6 +250,26 @@ class ProfileManager {
     fun getVolumeControl() = findStarted(VolumeControlService::class.java)
 
     // [Profile Getters End]
+
+    fun startScanController(adapterService: AdapterService) {
+        scanController =
+            ScanController(
+                adapterService,
+                adapterService.mScanNativeInterface,
+                adapterService.mLegacyPeriodicScanNativeInterface,
+                adapterService.mPaSyncNativeInterface,
+                adapterService.batteryStatsManager,
+                adapterService.companionDeviceManager,
+            )
+    }
+
+    fun stopScanController() {
+        val scan = scanController
+        if (scan != null) {
+            scanController = null
+            scan.cleanup()
+        }
+    }
 
     fun register(profile: ProfileService) {
         if (registered.contains(profile)) {
@@ -436,7 +460,7 @@ class ProfileManager {
                     BassClientService(
                         adapterService,
                         adapterService.storage,
-                        adapterService.bluetoothScanController,
+                        adapterService.profileManager.scanController,
                     )
 
                 BluetoothProfile.LE_AUDIO_BROADCAST -> LeAudioBroadcast(adapterService)
@@ -445,7 +469,7 @@ class ProfileManager {
                         adapterService,
                         adapterService.storage,
                         adapterService.activeDeviceManager,
-                        adapterService.bluetoothScanController,
+                        adapterService.profileManager.scanController,
                     )
 
                 BluetoothProfile.LE_CALL_CONTROL -> TbsService(adapterService)
@@ -473,7 +497,8 @@ class ProfileManager {
                 BluetoothProfile.LE_AUDIO_BROADCAST_SINK ->
                     BroadcastSinkService(
                         adapterService,
-                        adapterService.bluetoothScanController!!, // TODO(b/543538260): Remove !!
+                        adapterService.profileManager
+                            .scanController!!, // TODO(b/543538260): Remove !!
                     )
                 else -> throw IllegalArgumentException(BluetoothProfile.getProfileName(id))
             }
