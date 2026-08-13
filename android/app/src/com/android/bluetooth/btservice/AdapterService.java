@@ -363,6 +363,7 @@ public class AdapterService extends Service {
     private DeviceDiscovery mDeviceDiscovery;
 
     private RemoteDevices mRemoteDevices;
+    private ServiceDiscovery mServiceDiscovery;
     private Optional<AdapterSuspend> mAdapterSuspend = Optional.empty();
     private DisplayListener mDisplayListener;
 
@@ -707,6 +708,7 @@ public class AdapterService extends Service {
         mCompanionDeviceManager = requireNonNull(getSystemService(CompanionDeviceManager.class));
 
         mRemoteDevices = new RemoteDevices(this, mLooper);
+        mServiceDiscovery = new ServiceDiscovery(this, mRemoteDevices, mLooper);
         mAdapterProperties = new AdapterProperties(this, mRemoteDevices, mLooper);
 
         // Media Audio Server is enabled when any of the various sink media or audio profiles are
@@ -749,6 +751,10 @@ public class AdapterService extends Service {
 
     public RemoteDevices getRemoteDevices() {
         return mRemoteDevices;
+    }
+
+    ServiceDiscovery getServiceDiscovery() {
+        return mServiceDiscovery;
     }
 
     @VisibleForTesting
@@ -1080,6 +1086,9 @@ public class AdapterService extends Service {
         // calling cleanup but this may not be necessary at all
         // We should figure out why this is needed later
         mRemoteDevices.reset();
+        if (mServiceDiscovery != null) {
+            mServiceDiscovery.cleanup();
+        }
         mAdapterProperties.init();
 
         Log.d(TAG, "bleOnProcessStart(): Make Bond State Machine");
@@ -1440,6 +1449,10 @@ public class AdapterService extends Service {
 
         if (mRemoteDevices != null) {
             mRemoteDevices.reset();
+        }
+
+        if (mServiceDiscovery != null) {
+            mServiceDiscovery.cleanup();
         }
 
         mSdpManager.ifPresent(SdpManager::cleanup);
@@ -3097,7 +3110,7 @@ public class AdapterService extends Service {
     private void refreshBondedDeviceUuids() {
         Log.d(TAG, "refreshBondedDeviceUuids() - Retrieving UUIDs for bonded devices");
         for (BluetoothDevice device : getBondedDevices()) {
-            mRemoteDevices.triggerUuidNotification(device);
+            mServiceDiscovery.triggerUuidNotification(device);
         }
     }
 

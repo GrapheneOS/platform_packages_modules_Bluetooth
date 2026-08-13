@@ -46,7 +46,6 @@ import android.bluetooth.TakStatus;
 import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.Message;
 import android.os.ParcelUuid;
 import android.os.RemoteException;
 import android.os.SystemProperties;
@@ -86,11 +85,6 @@ public class RemoteDevices {
     private final BluetoothDeviceEventLogger mConnectionLogger =
             new BluetoothDeviceEventLogger(30, "Connection Events");
 
-    private static final int MESSAGE_NOTIFY_UUIDS = 1;
-    private static final int MESSAGE_SERVICE_DISCOVERY_TIMEOUT = 2;
-
-    @VisibleForTesting static final int SERVICE_DISCOVERY_TIMEOUT_MS = 6000; // 6 seconds
-
     private static final String LOG_SOURCE_DIS = "DIS";
 
     private final LinkedHashMap<String, DeviceProperties> mDevices =
@@ -122,47 +116,6 @@ public class RemoteDevices {
 
     private final Handler mHandler;
 
-    private class RemoteDevicesHandler extends Handler {
-
-        /**
-         * Handler must be created from an explicit looper to avoid threading ambiguity
-         *
-         * @param looper The looper that this handler should be executed on
-         */
-        RemoteDevicesHandler(Looper looper) {
-            super(looper);
-        }
-
-        @Override
-        public void handleMessage(Message msg) {
-            switch (msg.what) {
-                case MESSAGE_NOTIFY_UUIDS -> {
-                    BluetoothDevice device = (BluetoothDevice) msg.obj;
-                    if (device == null) {
-                        warnLog("MESSAGE_NOTIFY_UUIDS: device is null");
-                        return;
-                    }
-
-                    debugLog("MESSAGE_NOTIFY_UUIDS: " + device);
-                    notifyUuids(getDeviceProperties(device), true);
-                }
-                case MESSAGE_SERVICE_DISCOVERY_TIMEOUT -> {
-                    BluetoothDevice device = (BluetoothDevice) msg.obj;
-                    if (device == null) {
-                        warnLog("MESSAGE_SERVICE_DISCOVERY_TIMEOUT: device is null");
-                        MetricsLogger.getInstance()
-                                .cacheCount(BluetoothProtoEnums.SDP_NOT_SENDING_DELAYED_UUID, 1);
-                        return;
-                    }
-
-                    debugLog("MESSAGE_SERVICE_DISCOVERY_TIMEOUT: " + device);
-                    notifyUuids(getDeviceProperties(device), false);
-                }
-                default -> {} // Nothing to do
-            }
-        }
-    }
-
     RemoteDevices(AdapterService service, Looper looper) {
         mAdapterService = service;
         if (Flags.removeAdapterDependency()) {
@@ -170,7 +123,7 @@ public class RemoteDevices {
         } else {
             mAdapter = mAdapterService.getSystemService(BluetoothManager.class).getAdapter();
         }
-        mHandler = new RemoteDevicesHandler(looper);
+        mHandler = new Handler(looper);
         mWatchConnectionStateListener = new WatchConnectionStateListener(mAdapterService, looper);
     }
 
@@ -750,7 +703,10 @@ public class RemoteDevices {
         // Moved outside of the switch because a same callback may update multiples uuids and we
         // want to notify only once when this happens
         if (newUuidsFound) {
-            notifyUuids(deviceProperties, true);
+            ServiceDiscovery serviceDiscovery = mAdapterService.getServiceDiscovery();
+            if (serviceDiscovery != null) {
+                serviceDiscovery.notifyUuids(bdDevice, true);
+            }
         }
     }
 
@@ -773,18 +729,6 @@ public class RemoteDevices {
                         + ", variant:"
                         + Util.pairingVariantToString(pairingVariant));
         deviceProperties.setBondStatus(transport, pairingAlgorithm, pairingVariant);
-    }
-
-    private void notifyUuids(DeviceProperties deviceProperties, boolean success) {
-        if (deviceProperties == null) {
-            errorLog("uuidsUpdated: Device Properties is null");
-            return;
-        }
-
-        BluetoothDevice device = deviceProperties.getDevice();
-        ParcelUuid[] uuids = deviceProperties.getUuids();
-
-        mAdapterService.deviceUuidsUpdated(device, uuids, success);
     }
 
     void deviceFoundCallback(byte[] address) {
@@ -1259,7 +1203,10 @@ public class RemoteDevices {
                 deviceProperties.setBondStatus(transport, pairingAlgorithm, pairingVariant);
             }
             if (Flags.pairingDecoupled()) {
-                fetchUuids(device, transport);
+                ServiceDiscovery serviceDiscovery = mAdapterService.getServiceDiscovery();
+                if (serviceDiscovery != null) {
+                    serviceDiscovery.fetchUuids(device, transport);
+                }
             }
         }
     }
@@ -1485,86 +1432,6 @@ public class RemoteDevices {
         if (takState == BluetoothDevice.TAK_STATE_NONE) {
             prop.setLeTakSession(null);
         }
-    }
-
-    void fetchUuids(BluetoothDevice device, int transport) {
-        DeviceProperties deviceProperties = getDeviceProperties(device);
-
-        // If there are no cached UUIDs and the device is bonding, wait for service discovery
-        // results from the bonding process.
-        if (deviceProperties != null && deviceProperties.isBonding()) {
-            debugLog(
-                    "Skip fetch UUIDs due to bonding peer:"
-                            + device
-                            + " transport:"
-                            + Util.transportToString(transport));
-            MetricsLogger.getInstance()
-                    .cacheCount(BluetoothProtoEnums.SDP_FETCH_UUID_SKIP_ALREADY_BONDED, 1);
-            return;
-        }
-
-        if (deviceProperties == null) {
-            deviceProperties =
-                    addDeviceProperties(Util.getByteAddress(device), device.getAddressType());
-        }
-
-        // mHandler.hasMessages() and mHandler.removeMessages() uses reference equality to compare
-        // the device object. So the BluetoothDevice object from deviceProperties must be used.
-        device = deviceProperties.getDevice();
-        if (mHandler.hasMessages(MESSAGE_SERVICE_DISCOVERY_TIMEOUT, device)) {
-            debugLog(
-                    "Skip fetch UUIDs are they are already cached peer:"
-                            + device
-                            + " transport:"
-                            + Util.transportToString(transport));
-            MetricsLogger.getInstance()
-                    .cacheCount(BluetoothProtoEnums.SDP_FETCH_UUID_SKIP_ALREADY_CACHED, 1);
-            return;
-        }
-
-        // Start a timer to conclude service discovery if it takes too long.
-        Message message = mHandler.obtainMessage(MESSAGE_SERVICE_DISCOVERY_TIMEOUT, device);
-        mHandler.sendMessageDelayed(message, SERVICE_DISCOVERY_TIMEOUT_MS);
-
-        MetricsLogger.getInstance().cacheCount(BluetoothProtoEnums.SDP_INVOKE_SDP_CYCLE, 1);
-
-        // Some apps expect service discovery to be performed on all connected transports.
-        if (transport == TRANSPORT_AUTO) {
-            boolean startedLeServiceDiscovery = false;
-            boolean startedBredrServiceDiscovery = false;
-            if (deviceProperties.getConnectionHandle(TRANSPORT_LE) != BluetoothDevice.ERROR) {
-                mAdapterService.getNative().getRemoteServices(device, TRANSPORT_LE);
-                startedLeServiceDiscovery = true;
-            }
-
-            if (deviceProperties.getConnectionHandle(TRANSPORT_BREDR) != BluetoothDevice.ERROR) {
-                mAdapterService.getNative().getRemoteServices(device, TRANSPORT_BREDR);
-                startedBredrServiceDiscovery = true;
-            }
-
-            if (startedLeServiceDiscovery || startedBredrServiceDiscovery) {
-                infoLog(
-                        "fetchUuids(): Invoking service discovery over connected transports:"
-                                + device
-                                + " LE:"
-                                + startedLeServiceDiscovery
-                                + " BREDR:"
-                                + startedBredrServiceDiscovery);
-                return;
-            }
-        }
-
-        debugLog(
-                "fetchUuids: Start service discovery for device:"
-                        + device
-                        + " transport:"
-                        + Util.transportToString(transport));
-        mAdapterService.getNative().getRemoteServices(device, transport);
-    }
-
-    void triggerUuidNotification(BluetoothDevice device) {
-        Message message = mHandler.obtainMessage(MESSAGE_NOTIFY_UUIDS, device);
-        mHandler.sendMessage(message);
     }
 
     /** Handles headset connection state change event */
