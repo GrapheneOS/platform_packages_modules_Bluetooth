@@ -80,6 +80,8 @@ cc_defaults {
         "-Werror=reorder-init-list",
         "-Werror=unused-variable",
         "-Wthread-safety",
+        // Bulk-suppressed; see b/477268523 for details
+        "-Wno-nontrivial-memcall",
     ],
 }
 
