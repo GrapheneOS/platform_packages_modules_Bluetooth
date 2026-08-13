@@ -12607,8 +12607,10 @@ TEST_F(UnicastTestCsis, TwoEarbudsStreamingProfileDisconnectStreamStopTimeout) {
   auto device = group->GetFirstDevice();
   ASSERT_TRUE(device != nullptr);
   ASSERT_NE(device->GetConnectionState(), DeviceConnectState::DISCONNECTING_AND_RECOVER);
+  ASSERT_FALSE(device->HaveActiveAse());
   device = group->GetNextDevice(device);
   ASSERT_TRUE(device != nullptr);
+  ASSERT_FALSE(device->HaveActiveAse());
   ASSERT_NE(device->GetConnectionState(), DeviceConnectState::DISCONNECTING_AND_RECOVER);
 }
 
@@ -15326,6 +15328,7 @@ TEST_F(UnicastTest, SpeakerStreamingTimeout) {
   state_machine_callbacks_->OnStateTransitionTimeout(group_id);
   SyncOnMainLoop();
   ASSERT_EQ(device->GetConnectionState(), DeviceConnectState::DISCONNECTING_AND_RECOVER);
+  ASSERT_FALSE(device->HaveActiveAse());
 
   InjectDisconnectedEvent(device->conn_id_, GATT_CONN_TERMINATE_LOCAL_HOST);
   SyncOnMainLoop();

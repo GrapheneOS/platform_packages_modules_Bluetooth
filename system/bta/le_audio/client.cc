@@ -819,6 +819,7 @@ public:
     LeAudioDevice* leAudioDevice = group->GetFirstActiveDevice();
     while (leAudioDevice) {
       DisconnectDevice(leAudioDevice, true, true);
+      leAudioDevice->DeactivateAllAses();
       leAudioDevice = group->GetNextActiveDevice(leAudioDevice);
     }
 
@@ -859,6 +860,7 @@ public:
       /* Streaming were closing because user hit disconnect. Just disconnect all devices.*/
       while (leAudioDevice) {
         DisconnectDevice(leAudioDevice, true, false);
+        leAudioDevice->DeactivateAllAses();
         leAudioDevice = group->GetNextDevice(leAudioDevice);
       }
     } else {
@@ -868,6 +870,7 @@ public:
       leAudioDevice = group->GetFirstActiveDevice();
       while (leAudioDevice) {
         DisconnectDevice(leAudioDevice, true, true);
+        leAudioDevice->DeactivateAllAses();
         leAudioDevice = group->GetNextActiveDevice(leAudioDevice);
       }
     }
