@@ -260,32 +260,32 @@ static void bta_av_rc_ctrl_cback(uint8_t handle, tAVRC_EVENT event, AvctResult /
   }
 }
 
-/*******************************************************************************
+/**
+ * AVRCP control message callback.
  *
- * Function         bta_av_rc_msg_control_cback
- *
- * Description      AVRCP control message callback.
- *
- * Returns          void
- *
- ******************************************************************************/
+ * @param handle AVRCP handle.
+ * @param label AVRCP label.
+ * @param opcode AVRCP opcode.
+ * @param p_msg Pointer to the received AVRCP message from the stack.
+ */
 static void bta_av_rc_msg_control_cback(uint8_t handle, uint8_t label, tAVRC_OP opcode,
                                         tAVRC_MSG* p_msg) {
   log::debug("Control message callback handle:{} opcode={}", handle, opcode);
 
   // Get size of payload data for vendor and passthrough messages only
-  uint8_t* p_data_src = nullptr;
-  uint16_t data_len = 0;
+  const uint8_t* p_data_src{nullptr};
+  uint16_t data_len{0};
 
   if (opcode == tAVRC_OP::VENDOR && p_msg->vendor.p_vendor_data != nullptr) {
     p_data_src = p_msg->vendor.p_vendor_data;
-    data_len = (uint16_t)p_msg->vendor.vendor_len;
+    data_len = p_msg->vendor.vendor_len;
   } else if (opcode == tAVRC_OP::PASS_THRU && p_msg->pass_thru.p_data != nullptr) {
     p_data_src = p_msg->pass_thru.p_data;
-    data_len = (uint16_t)p_msg->pass_thru.len;
+    data_len = p_msg->pass_thru.len;
   }
 
-  tBTA_AV_RC_MSG* p_buf = (tBTA_AV_RC_MSG*)osi_malloc(sizeof(tBTA_AV_RC_MSG) + data_len);
+  tBTA_AV_RC_MSG* p_buf =
+          static_cast<tBTA_AV_RC_MSG*>(osi_malloc(sizeof(tBTA_AV_RC_MSG) + data_len));
 
   p_buf->hdr.event = BTA_AV_AVRC_MSG_EVT;
   p_buf->handle = handle;
@@ -295,7 +295,7 @@ static void bta_av_rc_msg_control_cback(uint8_t handle, uint8_t label, tAVRC_OP 
 
   // Copy the data payload, and set the pointer to it
   if (p_data_src != nullptr) {
-    uint8_t* p_data_dst = (uint8_t*)(p_buf + 1);
+    uint8_t* p_data_dst = reinterpret_cast<uint8_t*>(p_buf + 1);
     memcpy(p_data_dst, p_data_src, data_len);
 
     // Update bta message buffer to point to payload data
