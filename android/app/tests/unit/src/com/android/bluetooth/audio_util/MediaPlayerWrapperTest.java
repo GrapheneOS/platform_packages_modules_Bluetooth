@@ -33,7 +33,9 @@ import android.media.MediaDescription;
 import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
+import android.os.Handler;
 import android.os.HandlerThread;
+import android.os.Message;
 import android.os.TestLooperManager;
 
 import androidx.test.filters.SmallTest;
@@ -933,5 +935,68 @@ public class MediaPlayerWrapperTest {
                 MediaPlayerWrapperFactory.wrap(mMockContext, mMockController, mThread.getLooper());
 
         assertThat(wrapper.toString()).isNotEmpty();
+    }
+
+    @Test
+    public void cleanup_methodsReturnNullOrDoNotCrash() {
+        MediaPlayerWrapper wrapper =
+                MediaPlayerWrapperFactory.wrap(mMockContext, mMockController, mThread.getLooper());
+
+        wrapper.cleanup();
+
+        assertThat(wrapper.getMetadata()).isNull();
+        assertThat(wrapper.getQueue()).isNull();
+        assertThat(wrapper.getSessionToken()).isNull();
+
+        wrapper.playCurrent();
+        wrapper.pauseCurrent();
+        wrapper.stopCurrent();
+        wrapper.seekTo(0);
+        wrapper.fastForward();
+        wrapper.rewind();
+        wrapper.skipToPrevious();
+        wrapper.skipToNext();
+        wrapper.setPlaybackSpeed(1.0f);
+        wrapper.playItemFromQueue(1);
+
+        assertThat(wrapper.toString()).isNotEmpty();
+    }
+
+    @Test
+    public void cleanup_callbacksIgnoredAfterCleanup() {
+        ArgumentCaptor<MediaController.Callback> controllerCbs =
+                ArgumentCaptor.forClass(MediaController.Callback.class);
+        MediaPlayerWrapper wrapper =
+                MediaPlayerWrapperFactory.wrap(mMockContext, mMockController, mThread.getLooper());
+        wrapper.registerCallback(mTestCbs);
+        verify(mMockController).registerCallback(controllerCbs.capture(), any());
+        MediaController.Callback callback = controllerCbs.getValue();
+
+        wrapper.cleanup();
+
+        callback.onPlaybackStateChanged(mTestState.build());
+        callback.onMetadataChanged(mTestMetadata.build());
+        callback.onQueueChanged(getQueueFromDescriptions(mTestQueue));
+        callback.onSessionDestroyed();
+
+        verify(mTestCbs, never()).mediaUpdatedCallback(any());
+        verify(mTestCbs, never()).sessionUpdatedCallback(any());
+    }
+
+    @Test
+    public void cleanup_timeoutHandlerMessageIgnoredAfterCleanup() {
+        MediaPlayerWrapper wrapper =
+                MediaPlayerWrapperFactory.wrap(mMockContext, mMockController, mThread.getLooper());
+        wrapper.registerCallback(mTestCbs);
+        Handler timeoutHandler = wrapper.getTimeoutHandler();
+        assertThat(timeoutHandler).isNotNull();
+
+        wrapper.cleanup();
+
+        // Simulate MSG_TIMEOUT dispatched after cleanup
+        Message msg = timeoutHandler.obtainMessage(0 /* MSG_TIMEOUT */);
+        timeoutHandler.handleMessage(msg);
+
+        verify(mTestCbs, never()).mediaUpdatedCallback(any());
     }
 }

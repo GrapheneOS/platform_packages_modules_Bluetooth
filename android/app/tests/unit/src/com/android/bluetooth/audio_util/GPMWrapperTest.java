@@ -115,4 +115,22 @@ public class GPMWrapperTest {
 
         assertThat(wrapper.isMetadataSynced()).isTrue();
     }
+
+    @Test
+    public void isMetadataSynced_whenMetadataIsNull_returnsFalse() {
+        long activeQueueItemId = 1;
+        PlaybackState state =
+                new PlaybackState.Builder().setActiveQueueItemId(activeQueueItemId).build();
+        doReturn(state).when(mMediaController).getPlaybackState();
+
+        List<MediaSession.QueueItem> queue = new ArrayList<>();
+        MediaDescription description = new MediaDescription.Builder().setTitle("Song").build();
+        queue.add(new MediaSession.QueueItem(description, activeQueueItemId));
+        doReturn(queue).when(mMediaController).getQueue();
+        doReturn(null).when(mMediaController).getMetadata();
+
+        GPMWrapper wrapper = new GPMWrapper(mContext, mMediaController, null);
+
+        assertThat(wrapper.isMetadataSynced()).isFalse();
+    }
 }
