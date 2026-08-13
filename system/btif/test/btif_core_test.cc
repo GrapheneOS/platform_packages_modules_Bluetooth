@@ -24,12 +24,10 @@
 #include <sys/types.h>
 
 #include <future>  // NOLINT
-#include <map>
 #include <memory>
 #include <string>
 
 #include "bta/include/bta_ag_api.h"
-#include "bta/include/bta_av_api.h"
 #include "bta/include/bta_hd_api.h"
 #include "bta/include/bta_hf_client_api.h"
 #include "bta/include/bta_hh_api.h"
@@ -40,7 +38,6 @@
 #include "btif/include/btif_jni_task.h"
 #include "btif/include/btif_sock.h"
 #include "btif/include/btif_util.h"
-#include "common/bind.h"
 #include "common/contextual_callback.h"
 #include "common/postable_context.h"
 #include "hci/controller_mock.h"
@@ -55,14 +52,13 @@
 #include "packet/bit_inserter.h"
 #include "packet/packet_view.h"
 #include "packet/raw_builder.h"
+#include "stack/include/avrc_defs.h"
 #include "stack/include/bt_uuid16.h"
 #include "stack/include/gatt_api.h"
 #include "stack/include/main_thread.h"
 #include "stack/mock/mock_stack_btm_interface.h"
-#include "stack/mock/mock_stack_btm_sec.h"
 #include "stack/mock/mock_stack_security_client_interface.h"
 #include "test/common/core_interface.h"
-#include "test/mock/mock_btif_storage.h"
 #include "test/mock/mock_main_shim_entry.h"
 
 using namespace std::chrono_literals;
@@ -79,8 +75,8 @@ void bta_dm_acl_up(const AclLinkSpec& acl_link_spec, uint16_t acl_handle, bool l
 }  // namespace bluetooth::legacy::testing
 
 namespace bluetooth::headset {
-  Interface* GetInterface();
-  }  // namespace bluetooth::headset
+Interface* GetInterface();
+}  // namespace bluetooth::headset
 
 const tBTA_AG_RES_DATA tBTA_AG_RES_DATA::kEmpty = {};
 
@@ -650,6 +646,136 @@ TEST_F(BtifUtilsTest, dump_rc_pdu) {
     ASSERT_TRUE(dump_rc_pdu(pdu.first).starts_with(pdu.second));
   }
   ASSERT_TRUE(dump_rc_pdu(std::numeric_limits<uint8_t>::max()).starts_with("Unknown"));
+}
+
+TEST_F(BtifUtilsTest, dump_rc_opcode) {
+  std::unordered_map<tAVRC_OP, std::string> opcodes = {
+          {tAVRC_OP::UNIT_INFO, "tAVRC_OP::UNIT_INFO"},
+          {tAVRC_OP::SUB_INFO, "tAVRC_OP::SUB_INFO"},
+          {tAVRC_OP::VENDOR, "tAVRC_OP::VENDOR"},
+          {tAVRC_OP::PASS_THRU, "tAVRC_OP::PASS_THRU"},
+          {tAVRC_OP::BROWSE, "tAVRC_OP::BROWSE"},
+          {tAVRC_OP::INVALID, "tAVRC_OP::INVALID"},
+  };
+  for (const auto& opcode : opcodes) {
+    ASSERT_TRUE(dump_rc_opcode(opcode.first).starts_with(opcode.second));
+  }
+  ASSERT_TRUE(dump_rc_opcode(static_cast<tAVRC_OP>(0x7F)).starts_with("Unknown"));
+}
+
+TEST_F(BtifUtilsTest, devclass_conversions) {
+  // Empty devclass converts to 0
+  EXPECT_EQ(0u, devclass2uint(kDevClassEmpty));
+
+  // Roundtrip conversion for specific class of device
+  DEV_CLASS dev_class = {0x12, 0x34, 0x56};
+  uint32_t cod = (0x56) | (0x34 << 8) | (0x12 << 16);
+  EXPECT_EQ(cod, devclass2uint(dev_class));
+  EXPECT_EQ(dev_class, uint2devclass(cod));
+
+  // Max 24-bit value
+  DEV_CLASS max_dev_class = {0xFF, 0xFF, 0xFF};
+  EXPECT_EQ(0x00FFFFFFu, devclass2uint(max_dev_class));
+  EXPECT_EQ(max_dev_class, uint2devclass(0x00FFFFFFu));
+}
+
+TEST_F(BtifUtilsTest, ascii_2_hex) {
+  std::vector<uint8_t> hex_buf(16, 0);
+
+  // Standard even-length hex string
+  int len = ascii_2_hex("1A2B3C", 3, hex_buf.data());
+  EXPECT_EQ(3, len);
+  EXPECT_EQ(0x1A, hex_buf[0]);
+  EXPECT_EQ(0x2B, hex_buf[1]);
+  EXPECT_EQ(0x3C, hex_buf[2]);
+
+  // Lowercase hex characters
+  hex_buf.assign(16, 0);
+  len = ascii_2_hex("4d5e6f", 3, hex_buf.data());
+  EXPECT_EQ(3, len);
+  EXPECT_EQ(0x4D, hex_buf[0]);
+  EXPECT_EQ(0x5E, hex_buf[1]);
+  EXPECT_EQ(0x6F, hex_buf[2]);
+
+  // Odd-length hex string (last half-byte padded with 0)
+  hex_buf.assign(16, 0);
+  len = ascii_2_hex("1A2B3", 3, hex_buf.data());
+  EXPECT_EQ(3, len);
+  EXPECT_EQ(0x1A, hex_buf[0]);
+  EXPECT_EQ(0x2B, hex_buf[1]);
+  EXPECT_EQ(0x30, hex_buf[2]);
+
+  // Truncated by output length buffer
+  hex_buf.assign(16, 0);
+  len = ascii_2_hex("1A2B3C4D", 2, hex_buf.data());
+  EXPECT_EQ(2, len);
+  EXPECT_EQ(0x1A, hex_buf[0]);
+  EXPECT_EQ(0x2B, hex_buf[1]);
+
+  // Empty string
+  hex_buf.assign(16, 0);
+  len = ascii_2_hex("", 5, hex_buf.data());
+  EXPECT_EQ(0, len);
+}
+
+TEST_F(BtifUtilsTest, compare_pairing_type_for_downgrade) {
+  PairingType sc_type = {.algorithm = PairingAlgorithm::SC,
+                         .variant = PairingVariant::PASSKEY_ENTRY};
+  PairingType ssp_type = {.algorithm = PairingAlgorithm::SSP,
+                          .variant = PairingVariant::PASSKEY_ENTRY};
+  PairingType bredr_legacy_pin16 = {.algorithm = PairingAlgorithm::BREDR_LEGACY,
+                                    .legacy_variant = LegacyPairingVariant::PIN_16};
+  PairingType bredr_legacy_pin = {.algorithm = PairingAlgorithm::BREDR_LEGACY,
+                                  .legacy_variant = LegacyPairingVariant::PIN};
+  PairingType le_legacy_type = {.algorithm = PairingAlgorithm::LE_LEGACY,
+                                .variant = PairingVariant::PASSKEY_ENTRY};
+  PairingType none_type = {.algorithm = PairingAlgorithm::NONE,
+                           .legacy_variant = LegacyPairingVariant::PIN};
+
+  // Algorithm downgrades (current > new) -> returns true (downgrade)
+  EXPECT_TRUE(compare_pairing_type_for_downgrade(sc_type, ssp_type));
+  EXPECT_TRUE(compare_pairing_type_for_downgrade(ssp_type, bredr_legacy_pin));
+  EXPECT_TRUE(compare_pairing_type_for_downgrade(bredr_legacy_pin, le_legacy_type));
+
+  // Algorithm upgrades (current < new) -> returns false
+  EXPECT_FALSE(compare_pairing_type_for_downgrade(ssp_type, sc_type));
+  EXPECT_FALSE(compare_pairing_type_for_downgrade(bredr_legacy_pin, ssp_type));
+  EXPECT_FALSE(compare_pairing_type_for_downgrade(le_legacy_type, sc_type));
+
+  // BREDR_LEGACY variant comparisons
+  EXPECT_TRUE(compare_pairing_type_for_downgrade(bredr_legacy_pin16, bredr_legacy_pin));
+  EXPECT_FALSE(compare_pairing_type_for_downgrade(bredr_legacy_pin, bredr_legacy_pin16));
+  EXPECT_FALSE(compare_pairing_type_for_downgrade(bredr_legacy_pin, bredr_legacy_pin));
+
+  // SSP / SC / LE_LEGACY variant comparisons
+  PairingType ssp_consent = {.algorithm = PairingAlgorithm::SSP,
+                             .variant = PairingVariant::CONSENT};
+  PairingType ssp_passkey_entry = {.algorithm = PairingAlgorithm::SSP,
+                                   .variant = PairingVariant::PASSKEY_ENTRY};
+  PairingType ssp_passkey_notif = {.algorithm = PairingAlgorithm::SSP,
+                                   .variant = PairingVariant::PASSKEY_NOTIFICATION};
+  PairingType ssp_passkey_confirm = {.algorithm = PairingAlgorithm::SSP,
+                                     .variant = PairingVariant::PASSKEY_CONFIRMATION};
+
+  // Base case: same variant -> not downgrade
+  EXPECT_FALSE(compare_pairing_type_for_downgrade(ssp_consent, ssp_consent));
+  EXPECT_FALSE(compare_pairing_type_for_downgrade(ssp_passkey_entry, ssp_passkey_entry));
+
+  // PASSKEY_* to CONSENT is a downgrade
+  EXPECT_TRUE(compare_pairing_type_for_downgrade(ssp_passkey_entry, ssp_consent));
+  EXPECT_TRUE(compare_pairing_type_for_downgrade(ssp_passkey_notif, ssp_consent));
+  EXPECT_TRUE(compare_pairing_type_for_downgrade(ssp_passkey_confirm, ssp_consent));
+
+  // CONSENT to PASSKEY_* is not a downgrade
+  EXPECT_FALSE(compare_pairing_type_for_downgrade(ssp_consent, ssp_passkey_entry));
+  EXPECT_FALSE(compare_pairing_type_for_downgrade(ssp_consent, ssp_passkey_notif));
+  EXPECT_FALSE(compare_pairing_type_for_downgrade(ssp_consent, ssp_passkey_confirm));
+
+  // PASSKEY_* to PASSKEY_* is not considered downgrade
+  EXPECT_FALSE(compare_pairing_type_for_downgrade(ssp_passkey_entry, ssp_passkey_confirm));
+
+  // Unhandled/Default algorithm (e.g. NONE) -> returns true (rejected)
+  EXPECT_TRUE(compare_pairing_type_for_downgrade(none_type, none_type));
 }
 
 TEST_F(BtifCoreWithControllerTest, debug_dump_unconfigured) {

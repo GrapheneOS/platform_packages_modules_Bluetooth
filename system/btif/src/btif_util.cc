@@ -41,16 +41,10 @@
 #include "bta/include/bta_sec_api.h"
 #include "bta_ag_api.h"
 #include "bta_api.h"
-#include "bta_av_api.h"
 #include "bta_hd_api.h"
 #include "bta_hf_client_api.h"
 #include "include/macros.h"
 #include "stack/include/avrc_defs.h"
-
-/*******************************************************************************
- *  Constants & Macros
- ******************************************************************************/
-#define ISDIGIT(a) (((a) >= '0') && ((a) <= '9'))
 
 /*****************************************************************************
  *   Logging helper functions
@@ -86,7 +80,7 @@ int ascii_2_hex(const char* p_ascii, int len, uint8_t* p_hex) {
   uint8_t c;
 
   for (x = 0; (x < len) && (*p_ascii); x++) {
-    if (ISDIGIT(*p_ascii)) {
+    if (std::isdigit(*p_ascii)) {
       c = (*p_ascii - '0') << 4;
     } else {
       c = (toupper(*p_ascii) - 'A' + 10) << 4;
@@ -94,7 +88,7 @@ int ascii_2_hex(const char* p_ascii, int len, uint8_t* p_hex) {
 
     p_ascii++;
     if (*p_ascii) {
-      if (ISDIGIT(*p_ascii)) {
+      if (std::isdigit(*p_ascii)) {
         c |= (*p_ascii - '0');
       } else {
         c |= (toupper(*p_ascii) - 'A' + 10);
