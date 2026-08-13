@@ -195,7 +195,7 @@ public class BassClientService extends ConnectableProfile {
     private final Map<BluetoothDevice, Map<Integer, PastResponseTimeout>> mPastResponseTimeouts =
             new ConcurrentHashMap<>();
     private final Map<BluetoothDevice, Integer> mSinksWaitingForMetadata = new HashMap<>();
-    private final Map<Integer, PauseReason> mPausedBroadcastIds = new HashMap<>();
+    private final Map<Integer, PauseReason> mPausedBroadcastIds = new ConcurrentHashMap<>();
     private final Map<Integer, HashSet<BluetoothDevice>> mLocalBroadcastReceivers =
             new ConcurrentHashMap<>();
 

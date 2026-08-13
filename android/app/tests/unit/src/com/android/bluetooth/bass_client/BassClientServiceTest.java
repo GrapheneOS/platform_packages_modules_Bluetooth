@@ -10551,4 +10551,69 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
             assertThat(hasUpdateBcastSource).isFalse();
         }
     }
+
+    @Test
+    public void testConcurrentModificationOfPausedBroadcastIds() throws Exception {
+        prepareSynchronizedPair();
+        BluetoothDevice device = mCurrentDevice;
+        int broadcastId = mBroadcastMetadata1.getBroadcastId();
+
+        final int iterations = 100;
+        final java.util.concurrent.atomic.AtomicBoolean failed =
+                new java.util.concurrent.atomic.AtomicBoolean(false);
+        final java.util.concurrent.atomic.AtomicReference<Throwable> thrown =
+                new java.util.concurrent.atomic.AtomicReference<>();
+
+        Thread thread1 = new Thread(() -> {
+            try {
+                for (int i = 0; i < iterations; i++) {
+                    mBassClientService.handleUnicastSourceStreamStatusChange(
+                            LeAudioStackEvent.STATUS_LOCAL_STREAM_REQUESTED);
+                }
+            } catch (Throwable t) {
+                failed.set(true);
+                thrown.set(t);
+            }
+        });
+
+        Thread thread2 = new Thread(() -> {
+            try {
+                BluetoothLeBroadcastReceiveState emptyRs = createEmptyReceiveState(broadcastId);
+                for (int i = 0; i < iterations; i++) {
+                     mBassClientService.getCallbacks().notifyReceiveStateChanged(
+                             device, TEST_SOURCE_ID, emptyRs);
+                }
+            } catch (Throwable t) {
+                failed.set(true);
+                thrown.set(t);
+            }
+        });
+
+        thread1.start();
+        thread2.start();
+
+        thread1.join();
+        thread2.join();
+
+        if (failed.get()) {
+            throw new AssertionError("Test failed with exception", thrown.get());
+        }
+    }
+
+    private static BluetoothLeBroadcastReceiveState createEmptyReceiveState(int broadcastId) {
+        BluetoothDevice emptyDevice = getRealDevice("00:00:00:00:00:00", ADDRESS_TYPE_PUBLIC);
+        return new BluetoothLeBroadcastReceiveState(
+                TEST_SOURCE_ID,
+                ADDRESS_TYPE_PUBLIC,
+                emptyDevice,
+                (byte) 0, // advertisingSid
+                broadcastId,
+                BluetoothLeBroadcastReceiveState.PA_SYNC_STATE_IDLE,
+                BluetoothLeBroadcastReceiveState.BIG_ENCRYPTION_STATE_NOT_ENCRYPTED,
+                null, // badCode
+                0, // numSubgroups
+                new ArrayList<>(), // bisSyncState
+                new ArrayList<>() // subgroupsMetadata
+        );
+    }
 }
