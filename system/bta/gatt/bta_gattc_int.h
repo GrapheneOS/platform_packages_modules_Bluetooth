@@ -200,7 +200,6 @@ typedef struct {
   std::optional<tBTA_GATTC_DATA> p_q_cmd; /* command in queue waiting for execution */
   std::deque<tBTA_GATTC_DATA> p_q_cmd_queue;
   bool in_use;
-  tGATT_STATUS status;
 } tBTA_GATTC_CLCB;
 
 /* back ground connection tracking information */

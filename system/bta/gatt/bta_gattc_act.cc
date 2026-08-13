@@ -376,7 +376,6 @@ static void bta_gattc_write_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_OP_CM
 /** execute write complete */
 static void bta_gattc_exec_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_OP_CMPL* p_data) {
   p_clcb->p_q_cmd.reset();
-  p_clcb->status = GATT_SUCCESS;
 
   /* execute complete, callback */
   if (p_clcb->p_rcb->cback.p_exec_cb) {

@@ -531,14 +531,6 @@ static void bta_gattc_set_state(tBTA_GATTC_SERV* p_srcb, tBTA_GATTC_STATE state)
 static void bta_gattc_set_discover_st(tBTA_GATTC_SERV* p_srcb) {
   p_srcb->request_during_discovery = BTA_GATTC_DISCOVER_REQ_NONE;
   bta_gattc_set_state(p_srcb, BTA_GATTC_DISCOVER_ST);
-
-  for (auto& p_clcb : bta_gattc_cb.clcb_set) {
-    if (p_clcb->p_srcb != p_srcb) {
-      continue;
-    }
-
-    p_clcb->status = GATT_SUCCESS;
-  }
 }
 
 void bta_gattc_service_discovery_initiate_or_queue_restart(const RawAddress& bda,
@@ -703,7 +695,6 @@ void bta_gattc_reset_discover_st(tBTA_GATTC_SERV* p_srcb, tGATT_STATUS status) {
     if (p_clcb->p_srcb != p_srcb) {
       continue;
     }
-    p_clcb->status = status;
 
     if (p_clcb->p_q_cmd.has_value()) {
       // Get any queued command to proceed
