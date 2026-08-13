@@ -317,6 +317,7 @@ impl Module for LeAudioModule {
     fn out_cmd(&self, data: &[u8]) {
         match Command::from_bytes(data) {
             Ok(Command::LeSetCigParameters(ref c)) => {
+                log::debug!("LeSetCigParameters: {:?}", c);
                 let mut state = self.state.lock().unwrap();
                 state.cig.insert(
                     c.cig_id,
@@ -511,6 +512,7 @@ impl Module for LeAudioModule {
             },
 
             Ok(Event::LeCisEstablished(ref e)) if e.status == Status::Success => {
+                log::debug!("LE CIS Established: {:?}", e);
                 let mut state = self.state.lock().unwrap();
                 let mut cig_values = state.cig.values();
                 let cig =

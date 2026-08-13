@@ -289,7 +289,7 @@ extern tBTA_DM_ACL_CB bta_dm_acl_cb;
 /* DI control block */
 extern tBTA_DM_DI_CB bta_dm_di_cb;
 
-void BTA_dm_on_hw_on(const std::string local_name, std::promise<void> enable_promise);
+void BTA_dm_on_hw_on(std::string local_name, std::promise<void> enable_promise);
 void BTA_dm_on_hw_off();
 
 void bta_dm_enable(const tBTA_DM_SEC_CBACK&, tBTA_DM_ACL_CBACK*);
@@ -313,8 +313,8 @@ BtaDmLink* bta_dm_find_link(const RawAddress& peer_addr);
 void bta_dm_clear_event_filter(void);
 void bta_dm_disconnect_all_acls(void);
 void bta_dm_le_rand(bluetooth::hci::LeRandCallback cb);
-void bta_dm_allow_wake_by_hid(std::vector<RawAddress> classic_hid_devices,
-                              std::vector<std::pair<RawAddress, uint8_t>> le_hid_devices);
+void bta_dm_allow_wake_by_hid(const std::vector<RawAddress>& classic_hid_devices,
+                              const std::vector<std::pair<RawAddress, uint8_t>>& le_hid_devices);
 void bta_dm_set_suspend_state(bool suspend);
 
 void bta_dm_ble_reset_id(void);

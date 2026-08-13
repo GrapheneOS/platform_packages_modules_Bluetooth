@@ -34,63 +34,50 @@ class McpClientNativeCallback(
     }
 
     fun onDiscovered(address: ByteArray) {
-        val event = McpStackEvent(McpStackEvent.EVENT_TYPE_DISCOVERED)
-        event.device = getDevice(address)
+        val device = getDevice(address)
+        val event = McpStackEvent.Discovered(device)
         service.post { service.messageFromNative(event) }
     }
 
     fun onMediaPlayerNameChanged(address: ByteArray, mediaControllerId: Int, name: String) {
-        val event = McpStackEvent(McpStackEvent.EVENT_TYPE_MEDIA_PLAYER_NAME_CHANGED)
-        event.device = getDevice(address)
-        event.valueInt1 = mediaControllerId
-        event.valueString1 = name
+        val device = getDevice(address)
+        val event = McpStackEvent.MediaPlayerNameChanged(device, mediaControllerId, name)
         service.post { service.messageFromNative(event) }
     }
 
     fun onTrackChanged(address: ByteArray, mediaControllerId: Int) {
-        val event = McpStackEvent(McpStackEvent.EVENT_TYPE_TRACK_CHANGED)
-        event.device = getDevice(address)
-        event.valueInt1 = mediaControllerId
+        val device = getDevice(address)
+        val event = McpStackEvent.TrackChanged(device, mediaControllerId)
         service.post { service.messageFromNative(event) }
     }
 
     fun onTrackTitleChanged(address: ByteArray, mediaControllerId: Int, title: String) {
-        val event = McpStackEvent(McpStackEvent.EVENT_TYPE_TRACK_TITLE_CHANGED)
-        event.device = getDevice(address)
-        event.valueInt1 = mediaControllerId
-        event.valueString1 = title
+        val device = getDevice(address)
+        val event = McpStackEvent.TrackTitleChanged(device, mediaControllerId, title)
         service.post { service.messageFromNative(event) }
     }
 
     fun onTrackDurationChanged(address: ByteArray, mediaControllerId: Int, duration: Int) {
-        val event = McpStackEvent(McpStackEvent.EVENT_TYPE_TRACK_DURATION_CHANGED)
-        event.device = getDevice(address)
-        event.valueInt1 = mediaControllerId
-        event.valueInt2 = duration
+        val device = getDevice(address)
+        val event = McpStackEvent.TrackDurationChanged(device, mediaControllerId, duration)
         service.post { service.messageFromNative(event) }
     }
 
     fun onTrackPositionChanged(address: ByteArray, mediaControllerId: Int, position: Int) {
-        val event = McpStackEvent(McpStackEvent.EVENT_TYPE_TRACK_POSITION_CHANGED)
-        event.device = getDevice(address)
-        event.valueInt1 = mediaControllerId
-        event.valueInt2 = position
+        val device = getDevice(address)
+        val event = McpStackEvent.TrackPositionChanged(device, mediaControllerId, position)
         service.post { service.messageFromNative(event) }
     }
 
     fun onPlaybackSpeedChanged(address: ByteArray, mediaControllerId: Int, speed: Byte) {
-        val event = McpStackEvent(McpStackEvent.EVENT_TYPE_PLAYBACK_SPEED_CHANGED)
-        event.device = getDevice(address)
-        event.valueInt1 = mediaControllerId
-        event.valueInt2 = speed.toInt()
+        val device = getDevice(address)
+        val event = McpStackEvent.PlaybackSpeedChanged(device, mediaControllerId, speed.toInt())
         service.post { service.messageFromNative(event) }
     }
 
     fun onPlayingOrderChanged(address: ByteArray, mediaControllerId: Int, playingOrder: Int) {
-        val event = McpStackEvent(McpStackEvent.EVENT_TYPE_PLAYING_ORDER_CHANGED)
-        event.device = getDevice(address)
-        event.valueInt1 = mediaControllerId
-        event.valueInt2 = playingOrder
+        val device = getDevice(address)
+        val event = McpStackEvent.PlayingOrderChanged(device, mediaControllerId, playingOrder)
         service.post { service.messageFromNative(event) }
     }
 
@@ -99,43 +86,33 @@ class McpClientNativeCallback(
         mediaControllerId: Int,
         playingOrders: Int,
     ) {
-        val event = McpStackEvent(McpStackEvent.EVENT_TYPE_PLAYING_ORDERS_SUPPORTED_CHANGED)
-        event.device = getDevice(address)
-        event.valueInt1 = mediaControllerId
-        event.valueInt2 = playingOrders
+        val device = getDevice(address)
+        val event =
+            McpStackEvent.PlayingOrdersSupportedChanged(device, mediaControllerId, playingOrders)
         service.post { service.messageFromNative(event) }
     }
 
     fun onSeekingSpeedChanged(address: ByteArray, mediaControllerId: Int, speed: Byte) {
-        val event = McpStackEvent(McpStackEvent.EVENT_TYPE_SEEKING_SPEED_CHANGED)
-        event.device = getDevice(address)
-        event.valueInt1 = mediaControllerId
-        event.valueInt2 = speed.toInt()
+        val device = getDevice(address)
+        val event = McpStackEvent.SeekingSpeedChanged(device, mediaControllerId, speed.toInt())
         service.post { service.messageFromNative(event) }
     }
 
     fun onMediaStateChanged(address: ByteArray, mediaControllerId: Int, state: Int) {
-        val event = McpStackEvent(McpStackEvent.EVENT_TYPE_MEDIA_STATE_CHANGED)
-        event.device = getDevice(address)
-        event.valueInt1 = mediaControllerId
-        event.valueInt2 = state
+        val device = getDevice(address)
+        val event = McpStackEvent.MediaStateChanged(device, mediaControllerId, state)
         service.post { service.messageFromNative(event) }
     }
 
     fun onMediaControlResult(address: ByteArray, mediaControllerId: Int, opcode: Int, result: Int) {
-        val event = McpStackEvent(McpStackEvent.EVENT_TYPE_MEDIA_CONTROL_RESULT)
-        event.device = getDevice(address)
-        event.valueInt1 = mediaControllerId
-        event.valueInt2 = opcode
-        event.valueInt3 = result
+        val device = getDevice(address)
+        val event = McpStackEvent.MediaControlResult(device, mediaControllerId, opcode, result)
         service.post { service.messageFromNative(event) }
     }
 
     fun onOpcodesSupportedChanged(address: ByteArray, mediaControllerId: Int, opcodes: Int) {
-        val event = McpStackEvent(McpStackEvent.EVENT_TYPE_OPCODES_SUPPORTED_CHANGED)
-        event.device = getDevice(address)
-        event.valueInt1 = mediaControllerId
-        event.valueInt2 = opcodes
+        val device = getDevice(address)
+        val event = McpStackEvent.OpcodesSupportedChanged(device, mediaControllerId, opcodes)
         service.post { service.messageFromNative(event) }
     }
 
@@ -144,42 +121,33 @@ class McpClientNativeCallback(
         mediaControllerId: Int,
         objectId: Long,
     ) {
-        val event = McpStackEvent(McpStackEvent.EVENT_TYPE_CURRENT_TRACK_SEGMENTS_OBJECT_ID_CHANGED)
-        event.device = getDevice(address)
-        event.valueInt1 = mediaControllerId
-        event.valueLong1 = objectId
+        val device = getDevice(address)
+        val event =
+            McpStackEvent.CurrentTrackSegmentsObjectIdChanged(device, mediaControllerId, objectId)
         service.post { service.messageFromNative(event) }
     }
 
     fun onCurrentTrackObjectIdChanged(address: ByteArray, mediaControllerId: Int, objectId: Long) {
-        val event = McpStackEvent(McpStackEvent.EVENT_TYPE_CURRENT_TRACK_OBJECT_ID_CHANGED)
-        event.device = getDevice(address)
-        event.valueInt1 = mediaControllerId
-        event.valueLong1 = objectId
+        val device = getDevice(address)
+        val event = McpStackEvent.CurrentTrackObjectIdChanged(device, mediaControllerId, objectId)
         service.post { service.messageFromNative(event) }
     }
 
     fun onNextTrackObjectIdChanged(address: ByteArray, mediaControllerId: Int, objectId: Long) {
-        val event = McpStackEvent(McpStackEvent.EVENT_TYPE_NEXT_TRACK_OBJECT_ID_CHANGED)
-        event.device = getDevice(address)
-        event.valueInt1 = mediaControllerId
-        event.valueLong1 = objectId
+        val device = getDevice(address)
+        val event = McpStackEvent.NextTrackObjectIdChanged(device, mediaControllerId, objectId)
         service.post { service.messageFromNative(event) }
     }
 
     fun onParentGroupObjectIdChanged(address: ByteArray, mediaControllerId: Int, objectId: Long) {
-        val event = McpStackEvent(McpStackEvent.EVENT_TYPE_PARENT_GROUP_OBJECT_ID_CHANGED)
-        event.device = getDevice(address)
-        event.valueInt1 = mediaControllerId
-        event.valueLong1 = objectId
+        val device = getDevice(address)
+        val event = McpStackEvent.ParentGroupObjectIdChanged(device, mediaControllerId, objectId)
         service.post { service.messageFromNative(event) }
     }
 
     fun onCurrentGroupObjectIdChanged(address: ByteArray, mediaControllerId: Int, objectId: Long) {
-        val event = McpStackEvent(McpStackEvent.EVENT_TYPE_CURRENT_GROUP_OBJECT_ID_CHANGED)
-        event.device = getDevice(address)
-        event.valueInt1 = mediaControllerId
-        event.valueLong1 = objectId
+        val device = getDevice(address)
+        val event = McpStackEvent.CurrentGroupObjectIdChanged(device, mediaControllerId, objectId)
         service.post { service.messageFromNative(event) }
     }
 
@@ -188,10 +156,9 @@ class McpClientNativeCallback(
         mediaControllerId: Int,
         objectId: Long,
     ) {
-        val event = McpStackEvent(McpStackEvent.EVENT_TYPE_MEDIA_PLAYER_ICON_OBJECT_ID_CHANGED)
-        event.device = getDevice(address)
-        event.valueInt1 = mediaControllerId
-        event.valueLong1 = objectId
+        val device = getDevice(address)
+        val event =
+            McpStackEvent.MediaPlayerIconObjectIdChanged(device, mediaControllerId, objectId)
         service.post { service.messageFromNative(event) }
     }
 
@@ -201,11 +168,9 @@ class McpClientNativeCallback(
         status: Int,
         flatMetadata: ByteArray?,
     ) {
-        val event = McpStackEvent(McpStackEvent.EVENT_TYPE_OBJECT_DISCOVERY_COMPLETE)
-        event.device = getDevice(address)
-        event.valueInt1 = mediaControllerId
-        event.valueInt2 = status
-        event.valueByteArray1 = flatMetadata
+        val device = getDevice(address)
+        val event =
+            McpStackEvent.ObjectDiscoveryComplete(device, mediaControllerId, status, flatMetadata)
         service.post { service.messageFromNative(event) }
     }
 
@@ -220,13 +185,8 @@ class McpClientNativeCallback(
         properties: Int,
         data: ByteArray?,
     ) {
-        val event = McpStackEvent(McpStackEvent.EVENT_TYPE_OBJECT_READ_RESULT)
-        event.device = getDevice(address)
-        event.valueInt1 = mediaControllerId
-        event.valueInt2 = status
-        event.valueLong1 = objectId
-        event.valueString1 = name
-        event.valueUuid1 =
+        val device = getDevice(address)
+        val typeUuid =
             if (typeUuidBytes != null && typeUuidBytes.size == 16) {
                 val buffer = java.nio.ByteBuffer.wrap(typeUuidBytes)
                 val mostSig = buffer.long
@@ -235,9 +195,18 @@ class McpClientNativeCallback(
             } else {
                 null
             }
-        event.valueInt3 = currentSize
-        event.valueInt4 = properties
-        event.valueByteArray1 = data
+        val event =
+            McpStackEvent.ObjectReadResult(
+                device,
+                mediaControllerId,
+                status,
+                objectId,
+                name,
+                typeUuid,
+                currentSize,
+                properties,
+                data,
+            )
         service.post { service.messageFromNative(event) }
     }
 }

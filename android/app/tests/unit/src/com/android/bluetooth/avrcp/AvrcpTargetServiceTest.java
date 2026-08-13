@@ -147,6 +147,9 @@ public class AvrcpTargetServiceTest extends BaseRealStorageManagerTest {
 
         // Verify that the service registers an audio device callback upon creation.
         verify(mAudioManager).registerAudioDeviceCallback(mAudioDeviceCb.capture(), any());
+
+        // Connect a device to initialize lazy components (MediaPlayerList, etc.)
+        mService.deviceConnected(mMockDevice, true);
     }
 
     @After

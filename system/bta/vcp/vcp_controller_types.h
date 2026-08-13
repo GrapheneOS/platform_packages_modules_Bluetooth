@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <queue>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "bta/include/bta_groups.h"
@@ -84,8 +85,8 @@ struct VolumeOperation {
         group_id_(group_id),
         is_autonomous_(is_autonomous),
         opcode_(opcode),
-        arguments_(arguments),
-        devices_(devices) {
+        arguments_(std::move(arguments)),
+        devices_(std::move(devices)) {
     auto name = "operation_timeout_" + std::to_string(operation_id);
     operation_timeout_ = alarm_new(name.c_str());
     started_ = false;
@@ -169,7 +170,7 @@ struct VolumeAudioInput {
 
 class VolumeAudioInputs {
 public:
-  void Add(VolumeAudioInput input) { volume_audio_inputs.push_back(input); }
+  void Add(const VolumeAudioInput& input) { volume_audio_inputs.push_back(input); }
 
   VolumeAudioInput* FindByType(VolumeInputType type) {
     auto iter = std::find_if(volume_audio_inputs.begin(), volume_audio_inputs.end(),

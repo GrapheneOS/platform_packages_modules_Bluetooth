@@ -51,7 +51,7 @@ template <typename RequestView, typename AseEntryType, typename AscsRequestType>
 bool ParseAseCtpRequestWithEntries(
         const ::bluetooth::ascs::AseControlPointRequestBaseView& request_packet,
         Ascs::AseCtpRequest& pending_request,
-        std::function<AscsRequestType(const AseEntryType&)> converter) {
+        const std::function<AscsRequestType(const AseEntryType&)>& converter) {
   auto request = RequestView::Create(request_packet);
   if (!request.IsValid()) {
     return false;

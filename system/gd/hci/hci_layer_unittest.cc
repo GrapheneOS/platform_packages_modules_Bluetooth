@@ -288,7 +288,7 @@ TEST_F(HciLayerTest, our_acl_event_callback_is_invoked) {
             log::debug("{}", kOurAclEventHandlerWasInvoked);
           }),
           client_handler_->Bind([](uint16_t /* handle */, ErrorCode /* reason */) {}),
-          client_handler_->Bind([](Address /* bd_addr */, ClassOfDevice /* cod */) {}),
+          client_handler_->Bind([](Address /* bd_addr */, const ClassOfDevice& /* cod */) {}),
           client_handler_->Bind([](hci::ErrorCode /* hci_status */, uint16_t /* handle */,
                                    uint8_t /* version */, uint16_t /* manufacturer_name */,
                                    uint16_t /* sub_version */) {}));
@@ -302,7 +302,7 @@ TEST_F(HciLayerTest, our_disconnect_callback_is_invoked) {
           client_handler_->Bind([](uint16_t /* handle */, ErrorCode /* reason */) {
             log::debug("{}", kOurDisconnectHandlerWasInvoked);
           }),
-          client_handler_->Bind([](Address /* bd_addr */, ClassOfDevice /* cod */) {}),
+          client_handler_->Bind([](Address /* bd_addr */, const ClassOfDevice& /* cod */) {}),
           client_handler_->Bind([](hci::ErrorCode /* hci_status */, uint16_t /* handle */,
                                    uint8_t /* version */, uint16_t /* manufacturer_name */,
                                    uint16_t /* sub_version */) {}));
@@ -315,7 +315,7 @@ TEST_F(HciLayerTest, our_read_remote_version_callback_is_invoked) {
   hci_->GetAclConnectionInterface(
           client_handler_->Bind([](const EventView& /* view */) {}),
           client_handler_->Bind([](uint16_t /* handle */, ErrorCode /* reason */) {}),
-          client_handler_->Bind([](Address /* bd_addr */, ClassOfDevice /* cod */) {}),
+          client_handler_->Bind([](Address /* bd_addr */, const ClassOfDevice& /* cod */) {}),
           client_handler_->Bind([](hci::ErrorCode /* hci_status */, uint16_t /* handle */,
                                    uint8_t /* version */, uint16_t /* manufacturer_name */,
                                    uint16_t /* sub_version */) {

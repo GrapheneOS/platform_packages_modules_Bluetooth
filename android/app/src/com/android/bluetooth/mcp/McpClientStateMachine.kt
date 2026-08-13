@@ -29,6 +29,8 @@ import com.android.internal.util.StateMachine
 import java.time.Duration
 import java.util.HashMap
 
+private const val TAG = "McpClientStateMachine"
+
 class McpClientStateMachine(
     private val service: McpClientService,
     private val device: BluetoothDevice,
@@ -308,33 +310,36 @@ class McpClientStateMachine(
     }
 
     private fun processMcpEvent(event: McpStackEvent) {
-        if (event.type == McpStackEvent.EVENT_TYPE_DISCOVERED) {
-            mediaPlayers.clear()
-            return
-        }
+        when (event) {
+            is McpStackEvent.Discovered -> {
+                mediaPlayers.clear()
+            }
+            is McpStackEvent.PlayerEvent -> {
+                val id = event.mediaControllerId
+                val state = mediaPlayers.getOrPut(id) { MediaPlayerState(id) }
 
-        val id = event.valueInt1
-        val state = mediaPlayers.getOrPut(id) { MediaPlayerState(id) }
+                when (event) {
+                    is McpStackEvent.MediaPlayerNameChanged -> state.name = event.name
+                    is McpStackEvent.TrackTitleChanged -> state.trackTitle = event.title
+                    is McpStackEvent.TrackDurationChanged -> state.trackDuration = event.duration
+                    is McpStackEvent.TrackPositionChanged -> state.trackPosition = event.position
+                    is McpStackEvent.PlaybackSpeedChanged -> state.playbackSpeed = event.speed
+                    is McpStackEvent.PlayingOrderChanged ->
+                        state.playingOrder = PlayingOrder.fromInt(event.playingOrder)
+                    is McpStackEvent.PlayingOrdersSupportedChanged ->
+                        state.supportedPlayingOrders = event.playingOrders
+                    is McpStackEvent.SeekingSpeedChanged -> state.seekingSpeed = event.speed
+                    is McpStackEvent.MediaStateChanged ->
+                        state.state = MediaState.fromInt(event.state)
+                    is McpStackEvent.OpcodesSupportedChanged ->
+                        state.supportedOpcodes = event.opcodes
+                    else -> {}
+                }
 
-        when (event.type) {
-            McpStackEvent.EVENT_TYPE_MEDIA_PLAYER_NAME_CHANGED -> state.name = event.valueString1
-            McpStackEvent.EVENT_TYPE_TRACK_TITLE_CHANGED -> state.trackTitle = event.valueString1
-            McpStackEvent.EVENT_TYPE_TRACK_DURATION_CHANGED -> state.trackDuration = event.valueInt2
-            McpStackEvent.EVENT_TYPE_TRACK_POSITION_CHANGED -> state.trackPosition = event.valueInt2
-            McpStackEvent.EVENT_TYPE_PLAYBACK_SPEED_CHANGED -> state.playbackSpeed = event.valueInt2
-            McpStackEvent.EVENT_TYPE_PLAYING_ORDER_CHANGED ->
-                state.playingOrder = PlayingOrder.fromInt(event.valueInt2)
-            McpStackEvent.EVENT_TYPE_PLAYING_ORDERS_SUPPORTED_CHANGED ->
-                state.supportedPlayingOrders = event.valueInt2
-            McpStackEvent.EVENT_TYPE_SEEKING_SPEED_CHANGED -> state.seekingSpeed = event.valueInt2
-            McpStackEvent.EVENT_TYPE_MEDIA_STATE_CHANGED ->
-                state.state = MediaState.fromInt(event.valueInt2)
-            McpStackEvent.EVENT_TYPE_OPCODES_SUPPORTED_CHANGED ->
-                state.supportedOpcodes = event.valueInt2
-        }
-
-        if (id == GMCS_ID) {
-            updateMediaSource(state)
+                if (id == GMCS_ID) {
+                    updateMediaSource(state)
+                }
+            }
         }
     }
 
@@ -386,8 +391,6 @@ class McpClientStateMachine(
     }
 
     companion object {
-        private val TAG = McpClientStateMachine::class.java.simpleName
-
         const val MESSAGE_CONNECT = 1
         const val MESSAGE_DISCONNECT = 2
         const val MESSAGE_CONNECTION_STATE_CHANGED = 101

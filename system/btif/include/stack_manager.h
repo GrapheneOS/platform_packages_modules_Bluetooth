@@ -30,7 +30,7 @@ using ProfileStopCallback = void();
 
 bool stack_is_running();
 void stack_init(bluetooth::core::CoreInterface*);
-void stack_enable(ProfileStartCallback startProfiles, const std::string local_name);
+void stack_enable(ProfileStartCallback startProfiles, std::string local_name);
 void stack_disable(ProfileStopCallback stopProfiles);
 void stack_cleanup();
 

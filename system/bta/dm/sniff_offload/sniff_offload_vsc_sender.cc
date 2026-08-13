@@ -62,21 +62,22 @@ public:
   }
 
 private:
-  static void OnWriteSniffOffloadEnableComplete(WriteSniffOffloadEnableCompleteCallback callback,
-                                                const hci::CommandCompleteView& complete) {
+  static void OnWriteSniffOffloadEnableComplete(
+          const WriteSniffOffloadEnableCompleteCallback& callback,
+          const hci::CommandCompleteView& complete) {
     check_complete<hci::WriteSniffOffloadEnableCompleteView>(complete);
     auto view = hci::WriteSniffOffloadEnableCompleteView::Create(complete);
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
-    callback(static_cast<tHCI_STATUS>(view.GetStatus()));
+    std::move(callback)(static_cast<tHCI_STATUS>(view.GetStatus()));
   }
 
   static void OnWriteSniffOffloadParametersComplete(
-          WriteSniffOffloadParametersCompleteCallback callback, uint16_t acl_handle,
+          const WriteSniffOffloadParametersCompleteCallback& callback, uint16_t acl_handle,
           const hci::CommandCompleteView& complete) {
     check_complete<hci::WriteSniffOffloadParametersCompleteView>(complete);
     auto view = hci::WriteSniffOffloadParametersCompleteView::Create(complete);
     log::assert_that(view.IsValid(), "assert failed: view.IsValid()");
-    callback(acl_handle, static_cast<tHCI_STATUS>(view.GetStatus()));
+    std::move(callback)(acl_handle, static_cast<tHCI_STATUS>(view.GetStatus()));
   }
 };
 

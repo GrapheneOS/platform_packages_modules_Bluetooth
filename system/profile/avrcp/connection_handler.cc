@@ -209,7 +209,7 @@ std::vector<std::shared_ptr<Device>> ConnectionHandler::GetListOfDevices() const
   return list;
 }
 
-bool ConnectionHandler::SdpLookup(const RawAddress& bdaddr, SdpCallback cb, bool retry,
+bool ConnectionHandler::SdpLookup(const RawAddress& bdaddr, const SdpCallback& cb, bool retry,
                                   bool incoming_connection) {
   log::info("");
 
@@ -519,7 +519,7 @@ void ConnectionHandler::MessageBrowseCb(uint8_t handle, uint8_t label, tAVRC_OP 
   device_map_[handle]->BrowseMessageReceived(label, BrowsePacket::Parse(pkt));
 }
 
-void ConnectionHandler::SdpCb(RawAddress bdaddr, SdpCallback cb, tSDP_DISCOVERY_DB* disc_db,
+void ConnectionHandler::SdpCb(RawAddress bdaddr, const SdpCallback& cb, tSDP_DISCOVERY_DB* disc_db,
                               bool retry, bool incoming_connection, tSDP_STATUS status) {
   log::info("SDP lookup callback received");
 

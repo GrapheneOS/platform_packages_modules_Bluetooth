@@ -20,6 +20,7 @@
 #include <bluetooth/log.h>
 
 #include <optional>
+#include <utility>
 
 #include "bta/include/bta_le_audio_api.h"
 #include "bta/include/bta_le_audio_broadcaster_api.h"
@@ -67,12 +68,12 @@ void TruncateMetadataIfNeeded(
 
 struct BroadcastSubgroupBisCodecConfig {
   BroadcastSubgroupBisCodecConfig(
-          uint8_t num_bis, uint8_t bis_channel_cnt, types::LeAudioLtvMap codec_specific,
+          uint8_t num_bis, uint8_t bis_channel_cnt, const types::LeAudioLtvMap& codec_specific,
           std::optional<std::vector<uint8_t>> vendor_codec_specific = std::nullopt)
       : num_bis_(num_bis),
         bis_channel_cnt_(bis_channel_cnt),
         codec_specific_(codec_specific),
-        vendor_codec_specific_(vendor_codec_specific) {}
+        vendor_codec_specific_(std::move(vendor_codec_specific)) {}
 
   bool operator==(const BroadcastSubgroupBisCodecConfig& other) const {
     return (num_bis_ == other.num_bis_) && (bis_channel_cnt_ == other.bis_channel_cnt_) &&
@@ -117,8 +118,8 @@ struct BroadcastSubgroupCodecConfig {
           std::vector<BroadcastSubgroupBisCodecConfig> bis_codec_configs, uint8_t bits_per_sample,
           std::optional<std::vector<uint8_t>> subgroup_vendor_codec_config = std::nullopt)
       : codec_id_(codec_id),
-        bis_codec_configs_(bis_codec_configs),
-        subgroup_vendor_codec_config_(subgroup_vendor_codec_config),
+        bis_codec_configs_(std::move(bis_codec_configs)),
+        subgroup_vendor_codec_config_(std::move(subgroup_vendor_codec_config)),
         bits_per_sample_(bits_per_sample) {}
 
   bool operator==(const BroadcastSubgroupCodecConfig& other) const {

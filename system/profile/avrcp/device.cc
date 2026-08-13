@@ -23,6 +23,7 @@
 #include <com_android_bluetooth_flags.h>
 
 #include <algorithm>
+#include <utility>
 
 #include "abstract_message_loop.h"
 #include "array_utils.h"
@@ -59,7 +60,7 @@ Device::Device(const RawAddress& bdaddr, bool avrcp13_compatibility,
                uint16_t ctrl_mtu, uint16_t browse_mtu)
     : address_(bdaddr),
       avrcp13_compatibility_(avrcp13_compatibility),
-      send_message_cb_(send_msg_cb),
+      send_message_cb_(std::move(send_msg_cb)),
       ctrl_mtu_(ctrl_mtu),
       browse_mtu_(browse_mtu),
       has_bip_client_(false) {}
@@ -102,7 +103,7 @@ bool Device::IsActive() const { return address_ == a2dp_interface_->active_peer(
 
 bool Device::IsInSilenceMode() const { return a2dp_interface_->is_peer_in_silence_mode(address_); }
 
-void Device::VendorPacketHandler(uint8_t label, std::shared_ptr<VendorPacket> pkt) {
+void Device::VendorPacketHandler(uint8_t label, const std::shared_ptr<VendorPacket>& pkt) {
   log::assert_that(media_interface_ != nullptr, "assert failed: media_interface_ != nullptr");
   log::verbose("pdu={}", pkt->GetCommandPdu());
 
@@ -213,9 +214,9 @@ void Device::VendorPacketHandler(uint8_t label, std::shared_ptr<VendorPacket> pk
         send_message(label, false, std::move(response));
         return;
       }
-      media_interface_->GetSongInfo(
-              "", base::Bind(&Device::GetElementAttributesResponse, weak_ptr_factory_.GetWeakPtr(),
-                             label, get_element_attributes_request_pkt));
+      media_interface_->GetSongInfo("", base::BindOnce(&Device::GetElementAttributesResponse,
+                                                       weak_ptr_factory_.GetWeakPtr(), label,
+                                                       get_element_attributes_request_pkt));
     } break;
 
     case CommandPdu::GET_PLAY_STATUS: {
@@ -725,8 +726,9 @@ void Device::SetVolume(int8_t volume) {
   send_message_cb_.Run(label, false, std::move(request));
 }
 
-void Device::TrackChangedNotificationResponse(uint8_t label, bool interim, std::string curr_song_id,
-                                              std::vector<SongInfo> song_list) {
+void Device::TrackChangedNotificationResponse(uint8_t label, bool interim,
+                                              const std::string& curr_song_id,
+                                              const std::vector<SongInfo>& song_list) {
   log::verbose("");
 
   if (interim) {
@@ -941,8 +943,8 @@ void Device::GetPlayStatusResponse(uint8_t label, PlayStatus status) {
 }
 
 void Device::GetElementAttributesResponse(uint8_t label,
-                                          std::shared_ptr<GetElementAttributesRequest> pkt,
-                                          SongInfo info) {
+                                          const std::shared_ptr<GetElementAttributesRequest>& pkt,
+                                          const SongInfo& original_info) {
   std::vector<Attribute> all_attributes = {Attribute::TITLE,
                                            Attribute::ARTIST_NAME,
                                            Attribute::ALBUM_NAME,
@@ -952,8 +954,7 @@ void Device::GetElementAttributesResponse(uint8_t label,
                                            Attribute::PLAYING_TIME,
                                            Attribute::DEFAULT_COVER_ART};
 
-  auto get_element_attributes_pkt = pkt;
-  auto attributes_requested = get_element_attributes_pkt->GetAttributesRequested();
+  auto attributes_requested = pkt->GetAttributesRequested();
   bool all_attributes_flag = com_android_bluetooth_flags_get_all_element_attributes_empty();
 
   // If the remote requested all attributes, and we return even the empty ones,
@@ -962,6 +963,7 @@ void Device::GetElementAttributesResponse(uint8_t label,
     attributes_requested = all_attributes;
   }
 
+  SongInfo info = original_info;  // Manual copy because of filter_cover_art
   // Filter out DEFAULT_COVER_ART handle if this device has no client
   if (!HasBipClient()) {
     filter_cover_art(info);
@@ -1027,7 +1029,7 @@ void Device::GetElementAttributesResponse(uint8_t label,
   send_message(label, false, std::move(response));
 }
 
-void Device::MessageReceived(uint8_t label, std::shared_ptr<Packet> pkt) {
+void Device::MessageReceived(uint8_t label, const std::shared_ptr<Packet>& pkt) {
   if (!pkt->IsValid()) {
     log::warn("{}: Request packet is not valid", address_);
     auto response = RejectBuilder::MakeBuilder(static_cast<CommandPdu>(0), Status::INVALID_COMMAND);
@@ -1071,7 +1073,7 @@ void Device::MessageReceived(uint8_t label, std::shared_ptr<Packet> pkt) {
         // what the actual playstate is without being modified
         // by whether the device is active.
         media_interface_->GetPlayStatus(base::Bind(
-                [](base::WeakPtr<Device> d, PlayStatus s) {
+                [](const base::WeakPtr<Device>& d, PlayStatus s) {
                   if (!d) {
                     return;
                   }
@@ -1104,7 +1106,7 @@ void Device::MessageReceived(uint8_t label, std::shared_ptr<Packet> pkt) {
   }
 }
 
-void Device::HandlePlayItem(uint8_t label, std::shared_ptr<PlayItemRequest> pkt) {
+void Device::HandlePlayItem(uint8_t label, const std::shared_ptr<PlayItemRequest>& pkt) {
   if (!pkt->IsValid()) {
     auto response = RejectBuilder::MakeBuilder(pkt->GetCommandPdu(), Status::INVALID_PARAMETER);
     send_message(label, false, std::move(response));
@@ -1149,7 +1151,8 @@ void Device::HandlePlayItem(uint8_t label, std::shared_ptr<PlayItemRequest> pkt)
   send_message(label, false, std::move(response));
 }
 
-void Device::HandleSetAddressedPlayer(uint8_t label, std::shared_ptr<SetAddressedPlayerRequest> pkt,
+void Device::HandleSetAddressedPlayer(uint8_t label,
+                                      const std::shared_ptr<SetAddressedPlayerRequest>& pkt,
                                       uint16_t curr_player) {
   log::verbose("PlayerId={}", pkt->GetPlayerId());
   log::verbose("curr_player={}", curr_player);
@@ -1235,7 +1238,7 @@ void Device::SetPlayerApplicationSettingValueResponse(uint8_t label, CommandPdu 
   send_message(label, false, std::move(response));
 }
 
-void Device::BrowseMessageReceived(uint8_t label, std::shared_ptr<BrowsePacket> pkt) {
+void Device::BrowseMessageReceived(uint8_t label, const std::shared_ptr<BrowsePacket>& pkt) {
   if (!pkt->IsValid()) {
     auto response = GeneralRejectBuilder::MakeBuilder(Status::INVALID_COMMAND);
     send_message(label, false, std::move(response));
@@ -1268,7 +1271,8 @@ void Device::BrowseMessageReceived(uint8_t label, std::shared_ptr<BrowsePacket> 
   }
 }
 
-void Device::HandleGetFolderItems(uint8_t label, std::shared_ptr<GetFolderItemsRequest> pkt) {
+void Device::HandleGetFolderItems(uint8_t label,
+                                  const std::shared_ptr<GetFolderItemsRequest>& pkt) {
   if (!pkt->IsValid()) {
     // The specific get folder items builder is unimportant on failure.
     auto response = GetFolderItemsResponseBuilder::MakePlayerListBuilder(Status::INVALID_PARAMETER,
@@ -1281,8 +1285,8 @@ void Device::HandleGetFolderItems(uint8_t label, std::shared_ptr<GetFolderItemsR
 
   switch (pkt->GetScope()) {
     case Scope::MEDIA_PLAYER_LIST:
-      media_interface_->GetMediaPlayerList(base::Bind(&Device::GetMediaPlayerListResponse,
-                                                      weak_ptr_factory_.GetWeakPtr(), label, pkt));
+      media_interface_->GetMediaPlayerList(base::BindOnce(
+              &Device::GetMediaPlayerListResponse, weak_ptr_factory_.GetWeakPtr(), label, pkt));
       break;
     case Scope::VFS:
       media_interface_->GetFolderItems(
@@ -1290,8 +1294,8 @@ void Device::HandleGetFolderItems(uint8_t label, std::shared_ptr<GetFolderItemsR
               base::Bind(&Device::GetVFSListResponse, weak_ptr_factory_.GetWeakPtr(), label, pkt));
       break;
     case Scope::NOW_PLAYING:
-      media_interface_->GetNowPlayingList(base::Bind(&Device::GetNowPlayingListResponse,
-                                                     weak_ptr_factory_.GetWeakPtr(), label, pkt));
+      media_interface_->GetNowPlayingList(base::BindOnce(
+              &Device::GetNowPlayingListResponse, weak_ptr_factory_.GetWeakPtr(), label, pkt));
       break;
     default:
       auto response = GetFolderItemsResponseBuilder::MakePlayerListBuilder(
@@ -1302,7 +1306,7 @@ void Device::HandleGetFolderItems(uint8_t label, std::shared_ptr<GetFolderItemsR
 }
 
 void Device::HandleGetTotalNumberOfItems(uint8_t label,
-                                         std::shared_ptr<GetTotalNumberOfItemsRequest> pkt) {
+                                         const std::shared_ptr<GetTotalNumberOfItemsRequest>& pkt) {
   if (!pkt->IsValid()) {
     auto response =
             GetTotalNumberOfItemsResponseBuilder::MakeBuilder(Status::INVALID_PARAMETER, 0x0000, 0);
@@ -1315,8 +1319,8 @@ void Device::HandleGetTotalNumberOfItems(uint8_t label,
   switch (pkt->GetScope()) {
     case Scope::MEDIA_PLAYER_LIST: {
       media_interface_->GetMediaPlayerList(
-              base::Bind(&Device::GetTotalNumberOfItemsMediaPlayersResponse,
-                         weak_ptr_factory_.GetWeakPtr(), label));
+              base::BindOnce(&Device::GetTotalNumberOfItemsMediaPlayersResponse,
+                             weak_ptr_factory_.GetWeakPtr(), label));
       break;
     }
     case Scope::VFS:
@@ -1337,7 +1341,7 @@ void Device::HandleGetTotalNumberOfItems(uint8_t label,
 }
 
 void Device::GetTotalNumberOfItemsMediaPlayersResponse(uint8_t label, uint16_t /*curr_player*/,
-                                                       std::vector<MediaPlayerInfo> list) {
+                                                       const std::vector<MediaPlayerInfo>& list) {
   log::verbose("num_items={}", list.size());
 
   auto builder =
@@ -1345,7 +1349,7 @@ void Device::GetTotalNumberOfItemsMediaPlayersResponse(uint8_t label, uint16_t /
   send_message(label, true, std::move(builder));
 }
 
-void Device::GetTotalNumberOfItemsVFSResponse(uint8_t label, std::vector<ListItem> list) {
+void Device::GetTotalNumberOfItemsVFSResponse(uint8_t label, const std::vector<ListItem>& list) {
   log::verbose("num_items={}", list.size());
 
   if (curr_browsed_player_id_ == -1) {
@@ -1360,7 +1364,7 @@ void Device::GetTotalNumberOfItemsVFSResponse(uint8_t label, std::vector<ListIte
   send_message(label, true, std::move(builder));
 }
 
-void Device::HandleChangePath(uint8_t label, std::shared_ptr<ChangePathRequest> pkt) {
+void Device::HandleChangePath(uint8_t label, const std::shared_ptr<ChangePathRequest>& pkt) {
   if (!pkt->IsValid()) {
     auto response = ChangePathResponseBuilder::MakeBuilder(Status::INVALID_PARAMETER, 0);
     send_message(label, true, std::move(response));
@@ -1404,8 +1408,8 @@ void Device::HandleChangePath(uint8_t label, std::shared_ptr<ChangePathRequest> 
           base::Bind(&Device::ChangePathResponse, weak_ptr_factory_.GetWeakPtr(), label, pkt));
 }
 
-void Device::ChangePathResponse(uint8_t label, std::shared_ptr<ChangePathRequest> /*pkt*/,
-                                std::vector<ListItem> list) {
+void Device::ChangePathResponse(uint8_t label, const std::shared_ptr<ChangePathRequest>& /*pkt*/,
+                                const std::vector<ListItem>& list) {
   for (const auto& item : list) {
     if (item.type == ListItem::FOLDER) {
       uint64_t item_uid = vfs_ids_.insert(item.folder.media_id);
@@ -1422,7 +1426,8 @@ void Device::ChangePathResponse(uint8_t label, std::shared_ptr<ChangePathRequest
   send_message(label, true, std::move(builder));
 }
 
-void Device::HandleGetItemAttributes(uint8_t label, std::shared_ptr<GetItemAttributesRequest> pkt) {
+void Device::HandleGetItemAttributes(uint8_t label,
+                                     const std::shared_ptr<GetItemAttributesRequest>& pkt) {
   if (!pkt->IsValid()) {
     auto builder =
             GetItemAttributesResponseBuilder::MakeBuilder(Status::INVALID_PARAMETER, browse_mtu_);
@@ -1460,12 +1465,13 @@ void Device::HandleGetItemAttributes(uint8_t label, std::shared_ptr<GetItemAttri
   }
 }
 
-void Device::GetItemAttributesNowPlayingResponse(uint8_t label,
-                                                 std::shared_ptr<GetItemAttributesRequest> pkt,
-                                                 SongInfo info) {
+void Device::GetItemAttributesNowPlayingResponse(
+        uint8_t label, const std::shared_ptr<GetItemAttributesRequest>& pkt,
+        const SongInfo& original_info) {
   log::verbose("uid=0x{:x}", pkt->GetUid());
   auto builder = GetItemAttributesResponseBuilder::MakeBuilder(Status::NO_ERROR, browse_mtu_);
 
+  SongInfo info = original_info;  // Manual copy because of filter_cover_art
   // Filter out DEFAULT_COVER_ART handle if this device has no client
   if (!HasBipClient()) {
     filter_cover_art(info);
@@ -1514,8 +1520,8 @@ void Device::GetItemAttributesNowPlayingResponse(uint8_t label,
 }
 
 void Device::GetItemAttributesVFSResponse(uint8_t label,
-                                          std::shared_ptr<GetItemAttributesRequest> pkt,
-                                          std::vector<ListItem> item_list) {
+                                          const std::shared_ptr<GetItemAttributesRequest>& pkt,
+                                          const std::vector<ListItem>& item_list) {
   log::verbose("uid=0x{:x}", pkt->GetUid());
 
   auto media_id = vfs_ids_.get_media_id(pkt->GetUid());
@@ -1576,17 +1582,18 @@ void Device::GetItemAttributesVFSResponse(uint8_t label,
   send_message(label, true, std::move(builder));
 }
 
-void Device::GetMediaPlayerListResponse(uint8_t label, std::shared_ptr<GetFolderItemsRequest> pkt,
+void Device::GetMediaPlayerListResponse(uint8_t label,
+                                        const std::shared_ptr<GetFolderItemsRequest>& pkt,
                                         uint16_t curr_player,
-                                        std::vector<MediaPlayerInfo> players) {
+                                        const std::vector<MediaPlayerInfo>& original_players) {
   log::info("");
 
-  if (players.size() == 0) {
+  if (original_players.size() == 0) {
     auto no_items_rsp = GetFolderItemsResponseBuilder::MakePlayerListBuilder(
             Status::NO_AVAILABLE_PLAYERS, 0x0000, browse_mtu_);
     send_message(label, true, std::move(no_items_rsp));
     return;
-  } else if (pkt->GetStartItem() >= players.size()) {
+  } else if (pkt->GetStartItem() >= original_players.size()) {
     auto no_items_rsp = GetFolderItemsResponseBuilder::MakePlayerListBuilder(
             Status::RANGE_OUT_OF_BOUNDS, 0x0000, browse_mtu_);
     send_message(label, true, std::move(no_items_rsp));
@@ -1605,6 +1612,7 @@ void Device::GetMediaPlayerListResponse(uint8_t label, std::shared_ptr<GetFolder
   auto builder = GetFolderItemsResponseBuilder::MakePlayerListBuilder(Status::NO_ERROR, 0x0000,
                                                                       browse_mtu_);
 
+  std::vector<MediaPlayerInfo> players = original_players;  // Manual copy for re-ordering
   // Move the current player to the first slot due to some carkits always
   // connecting to the first listed player rather than using the ID
   // returned by Addressed Player Changed
@@ -1639,8 +1647,8 @@ static std::set<AttributeEntry> filter_attributes_requested(const SongInfo& song
   return result;
 }
 
-void Device::GetVFSListResponse(uint8_t label, std::shared_ptr<GetFolderItemsRequest> pkt,
-                                std::vector<ListItem> items) {
+void Device::GetVFSListResponse(uint8_t label, const std::shared_ptr<GetFolderItemsRequest>& pkt,
+                                const std::vector<ListItem>& items) {
   log::verbose("start_item={} end_item={}", pkt->GetStartItem(), pkt->GetEndItem());
 
   // The builder will automatically correct the status if there are zero items
@@ -1705,13 +1713,15 @@ void Device::GetVFSListResponse(uint8_t label, std::shared_ptr<GetFolderItemsReq
   send_message(label, true, std::move(builder));
 }
 
-void Device::GetNowPlayingListResponse(uint8_t label, std::shared_ptr<GetFolderItemsRequest> pkt,
-                                       std::string /* unused curr_song_id */,
-                                       std::vector<SongInfo> song_list) {
+void Device::GetNowPlayingListResponse(uint8_t label,
+                                       const std::shared_ptr<GetFolderItemsRequest>& pkt,
+                                       const std::string& /* unused curr_song_id */,
+                                       const std::vector<SongInfo>& original_song_list) {
   log::verbose("");
   auto builder = GetFolderItemsResponseBuilder::MakeNowPlayingBuilder(Status::NO_ERROR, 0x0000,
                                                                       browse_mtu_);
 
+  std::vector<SongInfo> song_list = original_song_list;  // Manual copy because of filter_cover_art
   now_playing_ids_.clear();
   for (const SongInfo& song : song_list) {
     now_playing_ids_.insert(song.media_id);
@@ -1746,7 +1756,8 @@ void Device::GetNowPlayingListResponse(uint8_t label, std::shared_ptr<GetFolderI
   send_message(label, true, std::move(builder));
 }
 
-void Device::HandleSetBrowsedPlayer(uint8_t label, std::shared_ptr<SetBrowsedPlayerRequest> pkt) {
+void Device::HandleSetBrowsedPlayer(uint8_t label,
+                                    const std::shared_ptr<SetBrowsedPlayerRequest>& pkt) {
   if (!pkt->IsValid()) {
     auto response = SetBrowsedPlayerResponseBuilder::MakeBuilder(Status::INVALID_PARAMETER, 0x0000,
                                                                  0, 0, "");
@@ -1758,12 +1769,14 @@ void Device::HandleSetBrowsedPlayer(uint8_t label, std::shared_ptr<SetBrowsedPla
   log::verbose("player_id={}", player_id);
 
   media_interface_->SetBrowsedPlayer(player_id, CurrentFolder(),
-                                     base::Bind(&Device::SetBrowsedPlayerResponse,
-                                                weak_ptr_factory_.GetWeakPtr(), label, pkt));
+                                     base::BindOnce(&Device::SetBrowsedPlayerResponse,
+                                                    weak_ptr_factory_.GetWeakPtr(), label, pkt));
 }
 
-void Device::SetBrowsedPlayerResponse(uint8_t label, std::shared_ptr<SetBrowsedPlayerRequest> pkt,
-                                      bool success, std::string current_path, uint32_t num_items) {
+void Device::SetBrowsedPlayerResponse(uint8_t label,
+                                      const std::shared_ptr<SetBrowsedPlayerRequest>& pkt,
+                                      bool success, const std::string& current_path,
+                                      uint32_t num_items) {
   log::verbose("success={} current_path=\"{}\" num_items={}", success, current_path, num_items);
 
   if (!success) {
@@ -1926,8 +1939,8 @@ void Device::PlayerSettingChangedNotificationResponse(uint8_t label, bool interi
 }
 
 void Device::HandleNowPlayingNotificationResponse(uint8_t label, bool interim,
-                                                  std::string /*curr_song_id*/,
-                                                  std::vector<SongInfo> song_list) {
+                                                  const std::string& /*curr_song_id*/,
+                                                  const std::vector<SongInfo>& song_list) {
   if (interim) {
     now_playing_changed_ = Notification(true, label);
   } else if (!now_playing_changed_.first) {

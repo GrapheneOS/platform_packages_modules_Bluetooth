@@ -41,7 +41,7 @@ struct IteratorTraits : public std::iterator<std::random_access_iterator_tag, ui
 // Iterator is a custom iterator class for Packets.
 class Iterator : public IteratorTraits {
 public:
-  Iterator(std::shared_ptr<const Packet> packet, size_t i);
+  Iterator(const std::shared_ptr<const Packet>& packet, size_t i);
   Iterator(const Iterator& itr);
 
   // All addition and subtraction operators are bounded from 0 to the length of

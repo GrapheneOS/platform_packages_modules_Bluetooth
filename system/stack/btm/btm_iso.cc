@@ -68,7 +68,7 @@ IsoManager::IsoManager() : pimpl_(std::make_unique<impl>(*this)) {}
 
 IsoClientHandle IsoManager::RegisterCallbacks(IsoManagerCallbacks callbacks) const {
   if (pimpl_->IsRunning()) {
-    return pimpl_->iso_impl_->register_callbacks(callbacks);
+    return pimpl_->iso_impl_->register_callbacks(std::move(callbacks));
   }
   return kInvalidIsoClientHandle;
 }

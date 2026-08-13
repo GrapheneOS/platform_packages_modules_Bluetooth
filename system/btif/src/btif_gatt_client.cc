@@ -250,14 +250,14 @@ static const tBTA_GATTC_CBACK btif_gattc_callbacks = {
                 },
 
         .p_cfg_mtu_cb =
-                [](tCONN_ID conn_id, tGATT_STATUS status, uint16_t mtu) {
+                [](tCONN_ID conn_id, uint16_t mtu, tGATT_STATUS status) {
                   do_in_jni_thread(BindOnce(
-                          [](tCONN_ID conn_id, tGATT_STATUS status, uint16_t mtu) {
+                          [](tCONN_ID conn_id, uint16_t mtu, tGATT_STATUS status) {
                             auto callbacks = bt_gatt_callbacks;
                             HAL_CBACK(callbacks, client->configure_mtu_cb,
                                       static_cast<int>(conn_id), status, mtu);
                           },
-                          conn_id, status, mtu));
+                          conn_id, mtu, status));
                 },
 
         .p_congest_cb =
@@ -669,7 +669,7 @@ static void btif_gattc_preload_gatt_db_cb_impl(int status, const Octet16& hash) 
   }
 }
 
-static void btif_gattc_preload_gatt_db_impl(std::vector<btgatt_db_element_t> db) {
+static void btif_gattc_preload_gatt_db_impl(const std::vector<btgatt_db_element_t>& db) {
   Octet16 hash{0};
   tGATT_STATUS status = BTA_GATTC_PreloadGattDb(db, &hash);
   do_in_jni_thread(BindOnce(&btif_gattc_preload_gatt_db_cb_impl, (int)status, hash));

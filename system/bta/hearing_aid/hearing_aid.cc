@@ -170,7 +170,7 @@ public:
       return;
     }
 
-    devices.push_back(device);
+    devices.push_back(std::move(device));
   }
 
   void Remove(const RawAddress& address) {
@@ -2002,7 +2002,7 @@ private:
   }
 
   void send_state_change_to_other_side(HearingDevice* this_side_device,
-                                       std::vector<uint8_t> payload) {
+                                       const std::vector<uint8_t>& payload) {
     for (auto& device : hearingDevices.devices) {
       if ((device.address == this_side_device->address) ||
           (device.read_only_properties.hi_sync_id !=

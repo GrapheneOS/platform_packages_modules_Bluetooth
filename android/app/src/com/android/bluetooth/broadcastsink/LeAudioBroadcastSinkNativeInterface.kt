@@ -20,6 +20,8 @@ import android.bluetooth.BluetoothLeBroadcastSinkSettings
 import android.util.Log
 import com.android.bluetooth.profile.NativeInterface
 
+private const val TAG = "LeAudioBroadcastSinkNativeInterface"
+
 /** LE Audio Broadcast Sink Native Interface to/from JNI. */
 class LeAudioBroadcastSinkNativeInterface
 internal constructor(nativeCallback: LeAudioBroadcastSinkNativeCallback) :
@@ -98,8 +100,4 @@ internal constructor(nativeCallback: LeAudioBroadcastSinkNativeCallback) :
     ): Boolean
 
     private external fun unsyncSourceStreamNative(broadcastId: Int): Boolean
-
-    companion object {
-        private val TAG = LeAudioBroadcastSinkNativeInterface::class.java.simpleName
-    }
 }

@@ -116,7 +116,7 @@ public:
     dependencies->config_manager_factory = []() {
       return std::make_shared<bluetooth::le_audio::LeAudioServerConfigManager>();
     };
-    dependencies->ase_manager_factory = [](std::shared_ptr<le_audio::Ascs> ascs) {
+    dependencies->ase_manager_factory = [](const std::shared_ptr<le_audio::Ascs>& ascs) {
       auto ascs_ase_sm_factory = base::BindRepeating(
               [](bool is_source_ase, uint8_t stream_id, const RawAddress& address,
                  bluetooth::le_audio::AscsAseStateMachine::ServiceCallbacks* cb) {

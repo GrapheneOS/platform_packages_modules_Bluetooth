@@ -20,6 +20,7 @@ import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothProfile.STATE_CONNECTED
 import android.bluetooth.BluetoothProfile.STATE_CONNECTING
 import android.bluetooth.BluetoothProfile.STATE_DISCONNECTED
+import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.BluetoothUuid
 import android.platform.test.annotations.DisableFlags
 import android.platform.test.annotations.EnableFlags
@@ -819,5 +820,37 @@ class MetricsLoggerTest {
         logger.close()
 
         verify(mockAlarmManager).cancel(any<android.app.AlarmManager.OnAlarmListener>())
+    }
+
+    @Test
+    fun getTakSessionFailState_returnsCorrectStatsLogState() {
+        val testCases =
+            mapOf(
+                BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_NOT_CONNECTED to
+                    BluetoothStatsLog
+                        .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__TAK_UNAVAILABLE_NOT_CONNECTED,
+                BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_BONDED to
+                    BluetoothStatsLog
+                        .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__TAK_UNAVAILABLE_BONDED,
+                BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_PAIRING_IN_PROGRESS to
+                    BluetoothStatsLog
+                        .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__TAK_UNAVAILABLE_PAIRING_IN_PROGRESS,
+                BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_ALREADY_COMPLETE to
+                    BluetoothStatsLog
+                        .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__TAK_UNAVAILABLE_ALREADY_COMPLETE,
+                BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_ALREADY_STARTED to
+                    BluetoothStatsLog
+                        .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__TAK_UNAVAILABLE_ALREADY_STARTED,
+                BluetoothStatusCodes.ERROR_TAK_ENCRYPTION_FAILED to
+                    BluetoothStatsLog
+                        .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__TAK_ENCRYPTION_FAILED,
+                BluetoothStatusCodes.ERROR_UNKNOWN to
+                    BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__STATE_NONE,
+                -1 to BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__STATE_NONE,
+            )
+
+        for ((statusCode, expectedState) in testCases) {
+            assertThat(MetricsLogger.getTakSessionFailState(statusCode)).isEqualTo(expectedState)
+        }
     }
 }

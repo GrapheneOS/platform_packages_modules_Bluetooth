@@ -115,9 +115,9 @@ void LeAudioServerConfigManager::EraseAvailableAudioContexts(const RawAddress& a
 
 std::map<uint8_t, std::pair<ascs::AseCtpResponseCode, ascs::AseCtpResponseReason>>
 LeAudioServerConfigManager::VerifyQosParameters(
-        std::map<uint8_t, std::tuple<types::LeAudioCodecId, std::vector<uint8_t>,
-                                     ascs::AseStateQosConfiguration,
-                                     std::optional<ascs::AseStateCodecConfiguration>>>
+        const std::map<uint8_t, std::tuple<types::LeAudioCodecId, std::vector<uint8_t>,
+                                           ascs::AseStateQosConfiguration,
+                                           std::optional<ascs::AseStateCodecConfiguration>>>&
                 params) {
   std::map<uint8_t, std::pair<ascs::AseCtpResponseCode, ascs::AseCtpResponseReason>> result;
 

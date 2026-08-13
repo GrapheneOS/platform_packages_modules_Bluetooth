@@ -136,7 +136,7 @@ public:
   }
 
   void ConfigureDataPath(hci_data_direction_t direction, uint8_t dataPathId,
-                         std::vector<uint8_t> dataPathConfig) const {
+                         const std::vector<uint8_t>& dataPathConfig) const {
     if (!bluetooth::shim::GetController()->IsSupported(
                 bluetooth::hci::OpCode::CONFIGURE_DATA_PATH)) {
       log::warn("Controller does not support config data path command");
@@ -325,7 +325,8 @@ public:
 
   void UpdateActiveAudioConfig(
           const types::BidirectionalPair<stream_parameters>& stream_params,
-          std::function<void(const stream_config& config, uint8_t direction)> update_receiver,
+          const std::function<void(const stream_config& config, uint8_t direction)>&
+                  update_receiver,
           uint8_t remote_directions_to_update, bool force_update,
           uint16_t update_packet_sequence_number,
           std::optional<types::BidirectionalPair<uint16_t>> updated_sdu = std::nullopt) {
@@ -526,7 +527,7 @@ public:
 
   std::unique_ptr<AudioSetConfiguration> GetLocalCodecConfigurations(
           const CodecManager::UnicastConfigurationRequirements& requirements,
-          CodecManager::UnicastConfigurationProvider provider) const {
+          const CodecManager::UnicastConfigurationProvider& provider) const {
     AudioSetConfigurations configs;
     if (GetCodecLocation() == le_audio::types::CodecLocation::ADSP) {
       log::verbose("Get offload config for the context type: {}",
@@ -598,7 +599,7 @@ public:
 
   std::unique_ptr<AudioSetConfiguration> GetCodecConfig(
           const CodecManager::UnicastConfigurationRequirements& requirements,
-          CodecManager::UnicastConfigurationProvider provider) {
+          const CodecManager::UnicastConfigurationProvider& provider) {
     if (IsUsingCodecExtensibility()) {
       if (unicast_local_source_hal_client == nullptr) {
         log::warn("No HAL client available. Potentially no active device is currently set.");
@@ -882,7 +883,7 @@ public:
 
   void UpdateBroadcastConnHandle(
           const std::vector<uint16_t>& conn_handle,
-          std::function<void(const ::bluetooth::le_audio::broadcast_offload_config& config)>
+          const std::function<void(const ::bluetooth::le_audio::broadcast_offload_config& config)>&
                   update_receiver) {
     if (GetCodecLocation() != le_audio::types::CodecLocation::ADSP) {
       return;
@@ -1618,7 +1619,7 @@ std::vector<bluetooth::le_audio::btle_audio_codec_config_t> CodecManager::GetRem
 
 void CodecManager::UpdateActiveAudioConfig(
         const types::BidirectionalPair<stream_parameters>& stream_params,
-        std::function<void(const stream_config& config, uint8_t direction)> update_receiver,
+        const std::function<void(const stream_config& config, uint8_t direction)>& update_receiver,
         uint8_t remote_directions_to_update, bool force_update,
         uint16_t update_packet_sequence_number,
         std::optional<types::BidirectionalPair<uint16_t>> updated_sdu) {
@@ -1650,7 +1651,7 @@ bool CodecManager::UpdateActiveBroadcastAudioHalClient(
 
 std::unique_ptr<AudioSetConfiguration> CodecManager::GetCodecConfig(
         const CodecManager::UnicastConfigurationRequirements& requirements,
-        CodecManager::UnicastConfigurationProvider provider) {
+        const CodecManager::UnicastConfigurationProvider& provider) {
   if (pimpl_->IsRunning()) {
     return pimpl_->codec_manager_impl_->GetCodecConfig(requirements, provider);
   }
@@ -1691,7 +1692,7 @@ std::unique_ptr<broadcaster::BroadcastConfiguration> CodecManager::GetBroadcastS
 
 void CodecManager::UpdateBroadcastConnHandle(
         const std::vector<uint16_t>& conn_handle,
-        std::function<void(const ::bluetooth::le_audio::broadcast_offload_config& config)>
+        const std::function<void(const ::bluetooth::le_audio::broadcast_offload_config& config)>&
                 update_receiver) {
   if (pimpl_->IsRunning()) {
     return pimpl_->codec_manager_impl_->UpdateBroadcastConnHandle(conn_handle, update_receiver);
@@ -1721,7 +1722,7 @@ bool CodecManager::IsUsingCodecExtensibility() const {
 }
 
 void CodecManager::ConfigureDataPath(hci_data_direction_t direction, uint8_t dataPathId,
-                                     std::vector<uint8_t> dataPathConfig) const {
+                                     const std::vector<uint8_t>& dataPathConfig) const {
   if (pimpl_->IsRunning()) {
     pimpl_->codec_manager_impl_->ConfigureDataPath(direction, dataPathId, dataPathConfig);
   }

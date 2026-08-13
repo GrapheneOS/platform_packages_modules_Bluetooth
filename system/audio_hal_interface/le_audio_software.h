@@ -188,7 +188,8 @@ public:
 
   // Get LE Audio sink client interface if it's not previously acquired and not
   // yet released.
-  Sink* GetSink(StreamCallbacks stream_cb, bluetooth::common::MessageLoopThread* message_loop,
+  Sink* GetSink(const StreamCallbacks& stream_cb,
+                bluetooth::common::MessageLoopThread* message_loop,
                 bool is_broadcasting_session_type);
   // This should be called before trying to get unicast sink interface
   bool IsUnicastSinkAcquired();
@@ -199,7 +200,8 @@ public:
 
   // Get LE Audio source client interface if it's not previously acquired and
   // not yet released.
-  Source* GetSource(StreamCallbacks stream_cb, bluetooth::common::MessageLoopThread* message_loop,
+  Source* GetSource(const StreamCallbacks& stream_cb,
+                    bluetooth::common::MessageLoopThread* message_loop,
                     bool is_broadcasting_session_type = false);
   // This should be called before trying to get unicast source interface
   bool IsUnicastSourceAcquired();
@@ -209,7 +211,7 @@ public:
   bool ReleaseSource(Source* source);
 
   // Sets Dynamic Spatial Audio modes supported by the remote device
-  void SetAllowedDsaModes(DsaModes dsa_modes);
+  void SetAllowedDsaModes(const DsaModes& dsa_modes);
 
   // Get interface, if previously not initialized - it'll initialize
   // singleton.

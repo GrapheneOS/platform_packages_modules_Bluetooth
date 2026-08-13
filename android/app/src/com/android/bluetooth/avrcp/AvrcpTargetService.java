@@ -33,7 +33,9 @@ import android.content.IntentFilter;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.AudioPlaybackConfiguration;
+import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemProperties;
 import android.os.UserManager;
 import android.sysprop.BluetoothProperties;
 import android.text.TextUtils;
@@ -50,14 +52,20 @@ import com.android.bluetooth.audio_util.Metadata;
 import com.android.bluetooth.audio_util.PlayStatus;
 import com.android.bluetooth.audio_util.PlayerInfo;
 import com.android.bluetooth.audio_util.PlayerSettingsManager;
+import com.android.bluetooth.beta.flags.Flags;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.profile.ProfileService;
 import com.android.bluetooth.storage.BluetoothStorageManager;
 import com.android.bluetooth.util.Text;
 import com.android.internal.annotations.VisibleForTesting;
 
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 
 /** Provides Bluetooth AVRCP Target profile as a service in the Bluetooth application. */
 public class AvrcpTargetService extends ProfileService {
@@ -82,20 +90,42 @@ public class AvrcpTargetService extends ProfileService {
                         Log.e(TAG, "userChangeReceiver received an invalid EXTRA_USER_HANDLE");
                         return;
                     }
+                    if (Flags.avrcpLazyInitialization()) {
+                        synchronized (mUserUnlockedReceiver) {
+                            if (!mReceiverRegistered) {
+                                return;
+                            }
+                            mActiveSession.ifPresent(
+                                    session -> {
+                                        session.mMediaPlayerList.init(new ListCallback());
+                                    });
+                            mReceiverRegistered = false;
+                            getApplicationContext().unregisterReceiver(this);
+                        }
+                        return;
+                    }
                     mMediaPlayerList.init(new ListCallback());
                 }
             };
 
     // Cover Art Service (Storage + BIP Server)
-    private final AvrcpCoverArtService mAvrcpCoverArtService;
     private final AvrcpVersion mAvrcpVersion;
-    private final MediaPlayerList mMediaPlayerList;
-    private final PlayerSettingsManager mPlayerSettingsManager;
+    private Optional<AvrcpSession> mActiveSession = Optional.empty();
+    private boolean mReceiverRegistered = false;
     private final AudioManager mAudioManager;
     private final AvrcpBroadcastReceiver mReceiver;
     private final AvrcpNativeInterface mNativeInterface;
     private final AvrcpVolumeManager mVolumeManager;
     private final boolean mIsVfsCoverArtEnabled;
+    private final Looper mLooper;
+    private final Handler mHandler;
+    private final UserManager mUserManager;
+    private final Set<BluetoothDevice> mConnectedDevices = new HashSet<>();
+
+    // Fields for flag-disabled path (non-lazy)
+    private final MediaPlayerList mMediaPlayerList;
+    private final PlayerSettingsManager mPlayerSettingsManager;
+    private final AvrcpCoverArtService mAvrcpCoverArtService;
 
     // Only used to see if the metadata has changed from its previous value
     private MediaData mCurrentData;
@@ -124,23 +154,33 @@ public class AvrcpTargetService extends ProfileService {
             UserManager userManager,
             Looper looper) {
         super(BluetoothProfile.AVRCP, adapterService);
+        mLooper = requireNonNull(looper);
+        mHandler = new Handler(mLooper);
+        mUserManager = requireNonNull(userManager);
         mAudioManager =
                 requireNonNullElseGet(audioManager, () -> obtainSystemService(AudioManager.class));
+        AvrcpNativeCallback nativeCallback = new AvrcpNativeCallback(adapterService, this);
         mNativeInterface =
                 requireNonNullElseGet(
-                        nativeInterface, () -> new AvrcpNativeInterface(adapterService, this));
+                        nativeInterface,
+                        () -> new AvrcpNativeInterface(adapterService, nativeCallback));
 
-        mMediaPlayerList = new MediaPlayerList(adapterService, looper);
-
-        IntentFilter userFilter = new IntentFilter();
-        userFilter.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY);
-        userFilter.addAction(Intent.ACTION_USER_UNLOCKED);
-        getApplicationContext().registerReceiver(mUserUnlockedReceiver, userFilter);
-
+        if (Flags.avrcpLazyInitialization()) {
+            mMediaPlayerList = null;
+            mPlayerSettingsManager = null;
+        } else {
+            mMediaPlayerList = new MediaPlayerList(adapterService, mLooper);
+            mPlayerSettingsManager = new PlayerSettingsManager(mMediaPlayerList, this);
+            // Register receiver early if lazy init is disabled
+            IntentFilter userFilter = new IntentFilter();
+            userFilter.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY);
+            userFilter.addAction(Intent.ACTION_USER_UNLOCKED);
+            getApplicationContext().registerReceiver(mUserUnlockedReceiver, userFilter);
+            mReceiverRegistered = true;
+        }
         Log.v(TAG, "Starting the AVRCP Target Service");
         mCurrentData = new MediaData(null, null, null);
 
-        mPlayerSettingsManager = new PlayerSettingsManager(mMediaPlayerList, this);
         mNativeInterface.init();
 
         mAvrcpVersion = AvrcpVersion.getCurrentSystemPropertiesValue();
@@ -149,10 +189,11 @@ public class AvrcpTargetService extends ProfileService {
                         volumeManager,
                         () -> new AvrcpVolumeManager(adapterService, storage, mNativeInterface));
 
-        if (userManager.isUserUnlocked()) {
-            mMediaPlayerList.init(new ListCallback());
+        if (!Flags.avrcpLazyInitialization()) {
+            if (userManager.isUserUnlocked()) {
+                mMediaPlayerList.init(new ListCallback());
+            }
         }
-
         if (!mAvrcpVersion.isAtLeastVersion(AvrcpVersion.AVRCP_VERSION_1_6)) {
             Log.v(TAG, "Please use AVRCP version 1.6 to enable cover art");
             mAvrcpCoverArtService = null;
@@ -167,7 +208,13 @@ public class AvrcpTargetService extends ProfileService {
             }
         }
 
-        mIsVfsCoverArtEnabled = mMediaPlayerList.isVfsCoverArtEnabled();
+        if (!Flags.avrcpLazyInitialization()) {
+            mIsVfsCoverArtEnabled = mMediaPlayerList.isVfsCoverArtEnabled();
+        } else {
+            mIsVfsCoverArtEnabled =
+                    SystemProperties.getBoolean(
+                            "bluetooth.profile.avrcp.target.vfs_coverart.enabled", false);
+        }
 
         mReceiver = new AvrcpBroadcastReceiver();
         IntentFilter filter = new IntentFilter();
@@ -245,22 +292,75 @@ public class AvrcpTargetService extends ProfileService {
         return null;
     }
 
+    void postAndWait(Runnable r) {
+        if (Looper.myLooper() == mLooper) {
+            throw new IllegalStateException("postAndWait called from the handler thread");
+        }
+        CountDownLatch latch = new CountDownLatch(1);
+        mHandler.post(
+                () -> {
+                    try {
+                        r.run();
+                    } finally {
+                        latch.countDown();
+                    }
+                });
+        try {
+            latch.await();
+        } catch (InterruptedException e) {
+            Log.e(TAG, "postAndWait: interrupted", e);
+        }
+    }
+
+    void postRunnable(Runnable r) {
+        mHandler.post(r);
+    }
+
+    private void initLazyComponents() {
+        if (mActiveSession.isPresent()) {
+            return;
+        }
+        Log.d(TAG, "Initializing AVRCP active session");
+        mActiveSession = Optional.of(new AvrcpSession());
+    }
+
+    private void cleanupLazyComponents() {
+        Optional<AvrcpSession> sessionToCleanup = mActiveSession;
+        mActiveSession = Optional.empty();
+        sessionToCleanup.ifPresent(AvrcpSession::cleanup);
+    }
+
     @Override
     public void cleanup() {
         Log.v(TAG, "cleanup()");
+
+        if (Flags.avrcpLazyInitialization()) {
+            mNativeInterface.cleanup();
+            mHandler.removeCallbacksAndMessages(null);
+            cleanupLazyComponents();
+            synchronized (mUserUnlockedReceiver) {
+                if (mReceiverRegistered) {
+                    mReceiverRegistered = false;
+                    getApplicationContext().unregisterReceiver(mUserUnlockedReceiver);
+                }
+            }
+        }
 
         if (mAvrcpCoverArtService != null) {
             mAvrcpCoverArtService.stop();
         }
 
         unregisterReceiver(mReceiver);
-
-        // We check the interfaces first since they only get set on User Unlocked
-        mPlayerSettingsManager.cleanup();
-        mMediaPlayerList.cleanup();
-        mNativeInterface.cleanup();
+        if (!Flags.avrcpLazyInitialization()) {
+            // We check the interfaces first since they only get set on User Unlocked
+            mPlayerSettingsManager.cleanup();
+            mMediaPlayerList.cleanup();
+            mNativeInterface.cleanup();
+        }
         mVolumeManager.cleanup();
-        getApplicationContext().unregisterReceiver(mUserUnlockedReceiver);
+        if (!Flags.avrcpLazyInitialization()) {
+            getApplicationContext().unregisterReceiver(mUserUnlockedReceiver);
+        }
     }
 
     /** Returns the active A2DP {@link BluetoothDevice} */
@@ -285,12 +385,24 @@ public class AvrcpTargetService extends ProfileService {
     /** Informs {@link AvrcpVolumeManager} that a new device is connected */
     void deviceConnected(BluetoothDevice device, boolean absoluteVolume) {
         Log.v(TAG, "deviceConnected: device=" + device + " absoluteVolume=" + absoluteVolume);
+        if (Flags.avrcpLazyInitialization()) {
+            mConnectedDevices.add(device);
+            if (mConnectedDevices.size() == 1) {
+                initLazyComponents();
+            }
+        }
         mVolumeManager.deviceConnected(device, absoluteVolume);
     }
 
     /** Informs {@link AvrcpVolumeManager} that a device is disconnected */
     void deviceDisconnected(BluetoothDevice device) {
         Log.v(TAG, "deviceDisconnected: device=" + device);
+        if (Flags.avrcpLazyInitialization()) {
+            mConnectedDevices.remove(device);
+            if (mConnectedDevices.isEmpty()) {
+                cleanupLazyComponents();
+            }
+        }
         mVolumeManager.deviceDisconnected(device);
     }
 
@@ -370,8 +482,27 @@ public class AvrcpTargetService extends ProfileService {
      * add its handle from {@link AvrcpCoverArtService}.
      */
     Metadata getSongInfo(String mediaId) {
+        if (Flags.avrcpLazyInitialization()) {
+            return mActiveSession
+                    .map(
+                            session -> {
+                                Metadata metadata = session.mMediaPlayerList.getSongInfo(mediaId);
+                                if (mAvrcpCoverArtService != null
+                                        && metadata != null
+                                        && metadata.image != null) {
+                                    metadata.image.setImageHandle(
+                                            mAvrcpCoverArtService.storeImage(metadata.image));
+                                }
+                                return metadata;
+                            })
+                    .orElseGet(
+                            () -> {
+                                Log.w(TAG, "getSongInfo: active session is null");
+                                return new Metadata.Builder().useDefaults().build();
+                            });
+        }
         Metadata metadata = mMediaPlayerList.getSongInfo(mediaId);
-        if (mAvrcpCoverArtService != null && metadata.image != null) {
+        if (mAvrcpCoverArtService != null && metadata != null && metadata.image != null) {
             metadata.image.setImageHandle(mAvrcpCoverArtService.storeImage(metadata.image));
         }
         return metadata;
@@ -379,6 +510,21 @@ public class AvrcpTargetService extends ProfileService {
 
     /** Returns the current play status of the active player from {@link MediaPlayerList}. */
     PlayStatus getPlayState() {
+        if (Flags.avrcpLazyInitialization()) {
+            return mActiveSession
+                    .map(
+                            session ->
+                                    PlayStatus.fromPlaybackState(
+                                            session.mMediaPlayerList.getCurrentPlayStatus(),
+                                            Long.parseLong(
+                                                    session.mMediaPlayerList.getSongInfo("")
+                                                            .duration)))
+                    .orElseGet(
+                            () -> {
+                                Log.w(TAG, "getPlayState: active session is null");
+                                return PlayStatus.fromPlaybackState(null, 0);
+                            });
+        }
         return PlayStatus.fromPlaybackState(
                 mMediaPlayerList.getCurrentPlayStatus(),
                 Long.parseLong(mMediaPlayerList.getSongInfo("").duration));
@@ -386,6 +532,25 @@ public class AvrcpTargetService extends ProfileService {
 
     /** Returns the current media ID of the active player from {@link MediaPlayerList}. */
     String getCurrentMediaId() {
+        if (Flags.avrcpLazyInitialization()) {
+            return mActiveSession
+                    .map(
+                            session -> {
+                                String id = session.mMediaPlayerList.getCurrentMediaId();
+                                if (id != null && !id.isEmpty()) return id;
+
+                                Metadata song = session.mMediaPlayerList.getSongInfo("");
+                                if (song != null && !song.mediaId.isEmpty()) return song.mediaId;
+
+                                // We always want to return something, to make debugging easier
+                                return "error";
+                            })
+                    .orElseGet(
+                            () -> {
+                                Log.w(TAG, "getCurrentMediaId: active session is null");
+                                return "";
+                            });
+        }
         String id = mMediaPlayerList.getCurrentMediaId();
         if (id != null && !id.isEmpty()) return id;
 
@@ -403,6 +568,40 @@ public class AvrcpTargetService extends ProfileService {
      * the queued items, add its handle from {@link AvrcpCoverArtService}.
      */
     List<Metadata> getNowPlayingList() {
+        if (Flags.avrcpLazyInitialization()) {
+            return mActiveSession
+                    .map(
+                            session -> {
+                                List<Metadata> nowPlayingList =
+                                        session.mMediaPlayerList.getNowPlayingList();
+                                if (mAvrcpCoverArtService == null) {
+                                    return nowPlayingList;
+                                }
+                                Metadata currentTrack = null;
+                                String currentMediaId = getCurrentMediaId();
+                                for (Metadata metadata : nowPlayingList) {
+                                    if (TextUtils.equals(metadata.mediaId, currentMediaId)) {
+                                        currentTrack = metadata;
+                                    } else if (metadata.image != null) {
+                                        metadata.image.setImageHandle(
+                                                mAvrcpCoverArtService.storeImage(metadata.image));
+                                    }
+                                }
+
+                                // Always store the current item from the queue last, so we know the
+                                // image is in storage
+                                if (currentTrack != null && currentTrack.image != null) {
+                                    currentTrack.image.setImageHandle(
+                                            mAvrcpCoverArtService.storeImage(currentTrack.image));
+                                }
+                                return nowPlayingList;
+                            })
+                    .orElseGet(
+                            () -> {
+                                Log.w(TAG, "getNowPlayingList: active session is null");
+                                return Collections.emptyList();
+                            });
+        }
         String currentMediaId = getCurrentMediaId();
         Metadata currentTrack = null;
         List<Metadata> nowPlayingList = mMediaPlayerList.getNowPlayingList();
@@ -431,6 +630,15 @@ public class AvrcpTargetService extends ProfileService {
      * subdirectories of the Bluetooth player. See {@link MediaPlayerList} class description.
      */
     int getCurrentPlayerId() {
+        if (Flags.avrcpLazyInitialization()) {
+            return mActiveSession
+                    .map(session -> session.mMediaPlayerList.getCurrentPlayerId())
+                    .orElseGet(
+                            () -> {
+                                Log.w(TAG, "getCurrentPlayerId: active session is null");
+                                return -1;
+                            });
+        }
         return mMediaPlayerList.getCurrentPlayerId();
     }
 
@@ -441,22 +649,78 @@ public class AvrcpTargetService extends ProfileService {
      * of the Bluetooth player. See {@link MediaPlayerList} class description.
      */
     List<PlayerInfo> getMediaPlayerList() {
+        if (Flags.avrcpLazyInitialization()) {
+            return mActiveSession
+                    .map(session -> session.mMediaPlayerList.getMediaPlayerList())
+                    .orElseGet(
+                            () -> {
+                                Log.w(TAG, "getMediaPlayerList: active session is null");
+                                return Collections.emptyList();
+                            });
+        }
         return mMediaPlayerList.getMediaPlayerList();
     }
 
     /** See {@link MediaPlayerList#setBrowsedPlayer}. */
     void setBrowsedPlayer(
             int playerId, String currentPath, MediaPlayerList.SetBrowsedPlayerCallback cb) {
-        mMediaPlayerList.setBrowsedPlayer(playerId, currentPath, cb);
+        if (Flags.avrcpLazyInitialization()) {
+            AvrcpSession session = mActiveSession.orElse(null);
+            if (session != null) {
+                session.mMediaPlayerList.setBrowsedPlayer(playerId, currentPath, cb);
+            } else {
+                Log.w(TAG, "setBrowsedPlayer: active session is null");
+                cb.run(playerId, false, "", 0);
+            }
+        } else {
+            mMediaPlayerList.setBrowsedPlayer(playerId, currentPath, cb);
+        }
     }
 
     /** See {@link MediaPlayerList#setAddressedPlayer}. */
     int setAddressedPlayer(int playerId) {
+        if (Flags.avrcpLazyInitialization()) {
+            return mActiveSession
+                    .map(session -> session.mMediaPlayerList.setAddressedPlayer(playerId))
+                    .orElseGet(
+                            () -> {
+                                Log.w(TAG, "setAddressedPlayer: active session is null");
+                                return -1;
+                            });
+        }
         return mMediaPlayerList.setAddressedPlayer(playerId);
     }
 
     /** See {@link MediaPlayerList#getFolderItems}. */
     void getFolderItems(int playerId, String mediaId, MediaPlayerList.GetFolderItemsCallback cb) {
+        if (Flags.avrcpLazyInitialization()) {
+            AvrcpSession session = mActiveSession.orElse(null);
+            if (session != null) {
+                session.mMediaPlayerList.getFolderItems(
+                        playerId,
+                        mediaId,
+                        (id, results) -> {
+                            if (mActiveSession.orElse(null) == session) {
+                                if (mIsVfsCoverArtEnabled && mAvrcpCoverArtService != null) {
+                                    for (ListItem item : results) {
+                                        if (item != null
+                                                && item.song != null
+                                                && item.song.image != null) {
+                                            item.song.image.setImageHandle(
+                                                    mAvrcpCoverArtService.storeImage(
+                                                            item.song.image));
+                                        }
+                                    }
+                                }
+                            }
+                            cb.run(id, results);
+                        });
+            } else {
+                Log.w(TAG, "getFolderItems: active session is null");
+                cb.run(mediaId, Collections.emptyList());
+            }
+            return;
+        }
         mMediaPlayerList.getFolderItems(
                 playerId,
                 mediaId,
@@ -475,14 +739,136 @@ public class AvrcpTargetService extends ProfileService {
 
     /** See {@link MediaPlayerList#playItem}. */
     void playItem(int playerId, boolean nowPlaying, String mediaId) {
+        if (Flags.avrcpLazyInitialization()) {
+            AvrcpSession session = mActiveSession.orElse(null);
+            if (session != null) {
+                // NOTE: playerId isn't used if nowPlaying is true, since its assumed to be the
+                // current active player
+                session.mMediaPlayerList.playItem(playerId, nowPlaying, mediaId);
+            } else {
+                Log.w(TAG, "playItem: active session is null");
+            }
+            return;
+        }
         // NOTE: playerId isn't used if nowPlaying is true, since its assumed to be the current
         // active player
         mMediaPlayerList.playItem(playerId, nowPlaying, mediaId);
     }
 
+    void setBrowsedPlayer(int playerId, String currentPath) {
+        setBrowsedPlayer(
+                playerId,
+                currentPath,
+                (playerIdCb, success, path, numItems) -> {
+                    mNativeInterface.setBrowsedPlayerResponse(playerIdCb, success, path, numItems);
+                });
+    }
+
+    void getFolderItemsRequest(int playerId, String mediaId) {
+        getFolderItems(
+                playerId,
+                mediaId,
+                (id, results) -> {
+                    mNativeInterface.getFolderItemsResponse(id, results);
+                });
+    }
+
+    void listPlayerSettingsRequest() {
+        byte[] settingsArray = new byte[2];
+        settingsArray[0] = (byte) PlayerSettingsManager.PlayerSettingsValues.SETTING_REPEAT;
+        settingsArray[1] = (byte) PlayerSettingsManager.PlayerSettingsValues.SETTING_SHUFFLE;
+        mNativeInterface.listPlayerSettingsResponse(settingsArray);
+    }
+
+    void listPlayerSettingValuesRequest(byte settingRequest) {
+        byte[] valuesArray;
+        switch (settingRequest) {
+            case (byte) PlayerSettingsManager.PlayerSettingsValues.SETTING_REPEAT -> {
+                valuesArray = new byte[4];
+                valuesArray[0] = (byte) PlayerSettingsManager.PlayerSettingsValues.STATE_REPEAT_OFF;
+                valuesArray[1] =
+                        (byte) PlayerSettingsManager.PlayerSettingsValues.STATE_REPEAT_SINGLE_TRACK;
+                valuesArray[2] =
+                        (byte) PlayerSettingsManager.PlayerSettingsValues.STATE_REPEAT_ALL_TRACK;
+                valuesArray[3] =
+                        (byte) PlayerSettingsManager.PlayerSettingsValues.STATE_REPEAT_GROUP;
+            }
+            case (byte) PlayerSettingsManager.PlayerSettingsValues.SETTING_SHUFFLE -> {
+                valuesArray = new byte[3];
+                valuesArray[0] =
+                        (byte) PlayerSettingsManager.PlayerSettingsValues.STATE_SHUFFLE_OFF;
+                valuesArray[1] =
+                        (byte) PlayerSettingsManager.PlayerSettingsValues.STATE_SHUFFLE_ALL_TRACK;
+                valuesArray[2] =
+                        (byte) PlayerSettingsManager.PlayerSettingsValues.STATE_SHUFFLE_GROUP;
+            }
+            default -> {
+                // For settings we don't support yet, return only state off.
+                valuesArray = new byte[1];
+                valuesArray[0] =
+                        (byte) PlayerSettingsManager.PlayerSettingsValues.STATE_DEFAULT_OFF;
+            }
+        }
+        mNativeInterface.listPlayerSettingValuesResponse(settingRequest, valuesArray);
+    }
+
+    void getCurrentPlayerSettingValuesRequest(byte[] settingsRequest) {
+        if (Flags.avrcpLazyInitialization()) {
+            initLazyComponents();
+        }
+        byte[] valuesArray = new byte[settingsRequest.length];
+        for (int i = 0; i < settingsRequest.length; i++) {
+            valuesArray[i] =
+                    switch (settingsRequest[i]) {
+                        case (byte) PlayerSettingsManager.PlayerSettingsValues.SETTING_REPEAT ->
+                                (byte) getRepeatMode();
+                        case (byte) PlayerSettingsManager.PlayerSettingsValues.SETTING_SHUFFLE ->
+                                (byte) getShuffleMode();
+                        default ->
+                                (byte) PlayerSettingsManager.PlayerSettingsValues.STATE_DEFAULT_OFF;
+                    };
+        }
+        mNativeInterface.getPlayerSettingsResponse(settingsRequest, valuesArray);
+    }
+
+    void setPlayerSettingsRequest(byte[] settingsRequest, byte[] valuesRequest) {
+        if (Flags.avrcpLazyInitialization()) {
+            initLazyComponents();
+        }
+        boolean success = true;
+        if (settingsRequest.length != valuesRequest.length) {
+            success = false;
+        } else {
+            for (int i = 0; i < settingsRequest.length; i++) {
+                if (settingsRequest[i]
+                                == (byte) PlayerSettingsManager.PlayerSettingsValues.SETTING_REPEAT
+                        && !setRepeatMode(valuesRequest[i])) {
+                    success = false;
+                } else if (settingsRequest[i]
+                                == (byte) PlayerSettingsManager.PlayerSettingsValues.SETTING_SHUFFLE
+                        && !setShuffleMode(valuesRequest[i])) {
+                    success = false;
+                }
+            }
+        }
+
+        mNativeInterface.setPlayerSettingsResponse(success);
+    }
+
     /** Informs {@link AudioManager} of an incoming key event from a remote device. */
     void sendMediaKeyEvent(BluetoothDevice device, int key, boolean pushed) {
-        MediaPlayerWrapper activePlayer = mMediaPlayerList.getActivePlayer();
+        MediaPlayerWrapper activePlayer;
+        MediaPlayerWrapper addressedPlayer;
+
+        if (Flags.avrcpLazyInitialization()) {
+            initLazyComponents();
+            AvrcpSession session = mActiveSession.get();
+            activePlayer = session.mMediaPlayerList.getActivePlayer();
+            addressedPlayer = session.mMediaPlayerList.getAddressedPlayer();
+        } else {
+            activePlayer = mMediaPlayerList.getActivePlayer();
+            addressedPlayer = mMediaPlayerList.getAddressedPlayer();
+        }
 
         boolean voiceCommunicationActive = isVoiceCommunicationActive();
         int keyCode = AvrcpPassthrough.toKeyCode(key);
@@ -521,7 +907,6 @@ public class AvrcpTargetService extends ProfileService {
         // addressed player. Other events will still be broadcasted to active player.
         // Note: some devices will only send the event when the button is released and some
         // will only send the event when the button is pressed, so we can't filter it here.
-        MediaPlayerWrapper addressedPlayer = mMediaPlayerList.getAddressedPlayer();
         if (addressedPlayer != null
                 && KeyEvent.KEYCODE_MEDIA_PLAY == keyCode
                 && activePlayer != addressedPlayer) {
@@ -582,21 +967,60 @@ public class AvrcpTargetService extends ProfileService {
 
     /** Called from native to update current active player shuffle mode. */
     boolean setShuffleMode(int shuffleMode) {
+        if (Flags.avrcpLazyInitialization()) {
+            return mActiveSession
+                    .map(
+                            session ->
+                                    session.mPlayerSettingsManager.setPlayerShuffleMode(
+                                            shuffleMode))
+                    .orElseGet(
+                            () -> {
+                                Log.w(TAG, "setShuffleMode: active session is null");
+                                return false;
+                            });
+        }
         return mPlayerSettingsManager.setPlayerShuffleMode(shuffleMode);
     }
 
     /** Called from native to update current active player repeat mode. */
     boolean setRepeatMode(int repeatMode) {
+        if (Flags.avrcpLazyInitialization()) {
+            return mActiveSession
+                    .map(session -> session.mPlayerSettingsManager.setPlayerRepeatMode(repeatMode))
+                    .orElseGet(
+                            () -> {
+                                Log.w(TAG, "setRepeatMode: active session is null");
+                                return false;
+                            });
+        }
         return mPlayerSettingsManager.setPlayerRepeatMode(repeatMode);
     }
 
     /** Called from native to get the current active player repeat mode. */
     int getRepeatMode() {
+        if (Flags.avrcpLazyInitialization()) {
+            return mActiveSession
+                    .map(session -> session.mPlayerSettingsManager.getPlayerRepeatMode())
+                    .orElseGet(
+                            () -> {
+                                Log.w(TAG, "getRepeatMode: active session is null");
+                                return PlayerSettingsManager.PlayerSettingsValues.STATE_REPEAT_OFF;
+                            });
+        }
         return mPlayerSettingsManager.getPlayerRepeatMode();
     }
 
     /** Called from native to get the current active player shuffle mode. */
     int getShuffleMode() {
+        if (Flags.avrcpLazyInitialization()) {
+            return mActiveSession
+                    .map(session -> session.mPlayerSettingsManager.getPlayerShuffleMode())
+                    .orElseGet(
+                            () -> {
+                                Log.w(TAG, "getShuffleMode: active session is null");
+                                return PlayerSettingsManager.PlayerSettingsValues.STATE_SHUFFLE_OFF;
+                            });
+        }
         return mPlayerSettingsManager.getPlayerShuffleMode();
     }
 
@@ -656,7 +1080,16 @@ public class AvrcpTargetService extends ProfileService {
         StringBuilder tempBuilder = new StringBuilder();
         tempBuilder.append("AVRCP version: ").append(mAvrcpVersion).append("\n");
 
-        mMediaPlayerList.dump(tempBuilder);
+        if (Flags.avrcpLazyInitialization()) {
+            AvrcpSession session = mActiveSession.orElse(null);
+            if (session != null) {
+                session.mMediaPlayerList.dump(tempBuilder);
+            } else {
+                tempBuilder.append("MediaPlayerList: null\n");
+            }
+        } else {
+            mMediaPlayerList.dump(tempBuilder);
+        }
 
         mMediaKeyEventLogger.dump(tempBuilder);
         tempBuilder.append("\n");
@@ -668,5 +1101,42 @@ public class AvrcpTargetService extends ProfileService {
 
         // Tab everything over by two spaces
         sb.append(Text.indent(tempBuilder.toString(), "  "));
+    }
+
+    class AvrcpSession {
+        final MediaPlayerList mMediaPlayerList = new MediaPlayerList(getAdapterService(), mLooper);
+        final PlayerSettingsManager mPlayerSettingsManager =
+                new PlayerSettingsManager(mMediaPlayerList, AvrcpTargetService.this);
+
+        AvrcpSession() {
+            synchronized (mUserUnlockedReceiver) {
+                // Register receiver first to avoid race
+                IntentFilter userFilter = new IntentFilter();
+                userFilter.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY);
+                userFilter.addAction(Intent.ACTION_USER_UNLOCKED);
+                getApplicationContext().registerReceiver(mUserUnlockedReceiver, userFilter);
+                mReceiverRegistered = true;
+
+                if (mUserManager.isUserUnlocked()) {
+                    // Already unlocked, unregister immediately and init
+                    mReceiverRegistered = false;
+                    getApplicationContext().unregisterReceiver(mUserUnlockedReceiver);
+                    mMediaPlayerList.init(new ListCallback());
+                } else {
+                    Log.d(TAG, "Device is locked. Deferring MediaPlayerList initialization.");
+                }
+            }
+        }
+
+        void cleanup() {
+            synchronized (mUserUnlockedReceiver) {
+                if (mReceiverRegistered) {
+                    mReceiverRegistered = false;
+                    getApplicationContext().unregisterReceiver(mUserUnlockedReceiver);
+                }
+            }
+            mPlayerSettingsManager.cleanup();
+            mMediaPlayerList.cleanup();
+        }
     }
 }

@@ -21,6 +21,8 @@ import android.bluetooth.BluetoothLeBroadcastSinkSyncStatus
 import android.util.Log
 import com.android.bluetooth.profile.NativeCallback
 
+private const val TAG = "LeAudioBroadcastSinkNativeCallback"
+
 class LeAudioBroadcastSinkNativeCallback(private val service: BroadcastSinkService) :
     NativeCallback(service.adapterService) {
 
@@ -40,9 +42,5 @@ class LeAudioBroadcastSinkNativeCallback(private val service: BroadcastSinkServi
             return
         }
         service.callbacks.post { service.notifySyncStatusChanged(state, reason) }
-    }
-
-    companion object {
-        private val TAG = LeAudioBroadcastSinkNativeCallback::class.java.simpleName
     }
 }

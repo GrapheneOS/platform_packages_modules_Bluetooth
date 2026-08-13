@@ -10,6 +10,7 @@ package {
 cc_defaults {
     name: "bluetooth_fuzz_stack_defaults",
     defaults: [
+        "bluetooth_fuzz_config",
         "fluoride_defaults",
         "latest_android_hardware_audio_common_ndk_static",
         "latest_android_hardware_bluetooth_audio_ndk_static",

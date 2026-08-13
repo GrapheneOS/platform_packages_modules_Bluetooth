@@ -17,6 +17,7 @@
 #include "set_browsed_player.h"
 
 #include <bit>
+#include <utility>
 
 #include "internal_include/bt_trace.h"
 
@@ -27,7 +28,7 @@ std::unique_ptr<SetBrowsedPlayerResponseBuilder> SetBrowsedPlayerResponseBuilder
         Status status, uint16_t uid_counter, uint32_t num_items_in_folder, uint8_t folder_depth,
         std::string folder_name) {
   std::unique_ptr<SetBrowsedPlayerResponseBuilder> builder(new SetBrowsedPlayerResponseBuilder(
-          status, uid_counter, num_items_in_folder, folder_depth, folder_name));
+          status, uid_counter, num_items_in_folder, folder_depth, std::move(folder_name)));
 
   return builder;
 }

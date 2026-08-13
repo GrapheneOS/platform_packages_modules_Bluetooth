@@ -24,6 +24,7 @@
 
 #include <chrono>
 #include <format>
+#include <utility>
 
 #include "common/stop_watch.h"
 #include "common/watchdog.h"
@@ -39,7 +40,8 @@ namespace bluetooth::hal {
 
 class AidlHciCallbacks : public ::aidl::android::hardware::bluetooth::BnBluetoothHciCallbacks {
 public:
-  AidlHciCallbacks(std::shared_ptr<HciBackendCallbacks> callbacks) : callbacks_(callbacks) {}
+  AidlHciCallbacks(std::shared_ptr<HciBackendCallbacks> callbacks)
+      : callbacks_(std::move(callbacks)) {}
 
   using AidlStatus = ::aidl::android::hardware::bluetooth::Status;
   ::ndk::ScopedAStatus initializationComplete(AidlStatus status) override {

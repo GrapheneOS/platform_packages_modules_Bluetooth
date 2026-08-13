@@ -84,21 +84,6 @@ public:
   // the device will be lazily created in the config
   Device GetDeviceByLegacyKey(hci::Address legacy_key_address) override;
 
-  // A classic (BR/EDR) or dual mode device can be uniquely located by its classic (BR/EDR) MAC
-  // address
-  Device GetDeviceByClassicMacAddress(hci::Address classic_address) override;
-
-  // A LE or dual mode device can be uniquely located by its identity address that is either:
-  //   -> Public static address
-  //   -> Random static address
-  // If remote device uses LE random private resolvable address, user of this API must resolve its
-  // identity address before calling this method to get the device object
-  //
-  // Note: A dual mode device's identity address is normally the same as its BR/EDR address, but
-  // they can also be different. Hence, please don't make such assumption and don't use
-  // GetDeviceByBrEdrMacAddress() interchangeably
-  Device GetDeviceByLeIdentityAddress(hci::Address le_identity_address) override;
-
   bool IsBonded(const hci::Address& target_address) override;
 
   void SetProperty(std::string section, std::string property, std::string value) override;

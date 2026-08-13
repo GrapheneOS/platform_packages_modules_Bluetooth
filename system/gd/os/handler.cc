@@ -252,8 +252,8 @@ std::optional<base::OnceClosure> Handler::CallSynchronously(base::OnceClosure cl
   auto promise = std::make_shared<std::promise<void>>();
   std::future<void> future = promise->get_future();
 
-  auto task = [](std::shared_ptr<base::OnceClosure> func, std::shared_ptr<std::promise<void>> p,
-                 Handler* self, int task_num) {
+  auto task = [](const std::shared_ptr<base::OnceClosure>& func,
+                 const std::shared_ptr<std::promise<void>>& p, Handler* self, int task_num) {
     log::verbose("Task#: {} started on thread: {}", task_num, self->thread().GetThreadName());
     std::move(*func).Run();
     p->set_value();

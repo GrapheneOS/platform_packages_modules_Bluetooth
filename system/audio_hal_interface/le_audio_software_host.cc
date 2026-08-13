@@ -106,8 +106,8 @@ size_t LeAudioClientInterface::Source::Write(const uint8_t* /*p_buf*/, uint32_t 
 }
 
 LeAudioClientInterface::Sink* LeAudioClientInterface::GetSink(
-        StreamCallbacks /*stream_cb*/, bluetooth::common::MessageLoopThread* /*message_loop*/,
-        bool is_broadcasting_session_type) {
+        const StreamCallbacks& /*stream_cb*/,
+        bluetooth::common::MessageLoopThread* /*message_loop*/, bool is_broadcasting_session_type) {
   return is_broadcasting_session_type ? broadcast_sink_ : unicast_sink_;
 }
 bool LeAudioClientInterface::IsUnicastSinkAcquired() { return unicast_sink_ != nullptr; }
@@ -116,8 +116,8 @@ bool LeAudioClientInterface::ReleaseSink(LeAudioClientInterface::Sink* sink) {
   return sink == unicast_sink_ || sink == broadcast_sink_;
 }
 LeAudioClientInterface::Source* LeAudioClientInterface::GetSource(
-        StreamCallbacks /*stream_cb*/, bluetooth::common::MessageLoopThread* /*message_loop*/,
-        bool is_broadcasting_session_type) {
+        const StreamCallbacks& /*stream_cb*/,
+        bluetooth::common::MessageLoopThread* /*message_loop*/, bool is_broadcasting_session_type) {
   return is_broadcasting_session_type ? broadcast_source_ : unicast_source_;
 }
 bool LeAudioClientInterface::IsUnicastSourceAcquired() { return unicast_source_ != nullptr; }
@@ -132,7 +132,7 @@ LeAudioClientInterface* LeAudioClientInterface::Get() {
 
   return LeAudioClientInterface::interface;
 }
-void LeAudioClientInterface::SetAllowedDsaModes(DsaModes /*dsa_modes*/) {}
+void LeAudioClientInterface::SetAllowedDsaModes(const DsaModes& /*dsa_modes*/) {}
 std::optional<bluetooth::le_audio::ProviderInfo> LeAudioClientInterface::GetCodecConfigProviderInfo(
         void) const {
   return std::nullopt;

@@ -358,27 +358,12 @@ TEST(ConfigCacheTest, test_get_section_with_property) {
                       SectionAndPropertyValue{.section = "AA:BB:CC:DD:EE:FF", .property = "C"}));
 }
 
-TEST(ConfigCacheTest, test_get_sections_matching_at_least_one_property) {
-  ConfigCache config(100, {});
-  config.SetProperty("A", "B", "C");
-  config.SetProperty("AA:BB:CC:DD:EE:FF", "B", "C");
-  config.SetProperty("AA:BB:CC:DD:EE:EF", "C", "D");
-  ASSERT_TRUE(
-          config.HasAtLeastOneMatchingPropertiesInSection("AA:BB:CC:DD:EE:FF", {"B", "C", "D"}));
-  ASSERT_TRUE(config.HasAtLeastOneMatchingPropertiesInSection("A", {"B", "C", "D"}));
-  ASSERT_FALSE(config.HasAtLeastOneMatchingPropertiesInSection("AA:BB:CC:DD:EE:FF", {"BC", "D"}));
-}
-
 TEST(ConfigCacheTest, test_empty_persistent_properties) {
   ConfigCache config(100, {});
   config.SetProperty("A", "B", "C");
   config.SetProperty("AA:BB:CC:DD:EE:FF", "B", "C");
   config.SetProperty("AA:BB:CC:DD:EE:EF", "C", "D");
   config.SetProperty("AA:BB:CC:DD:EE:EF", BTIF_STORAGE_KEY_LINK_KEY, "D");
-  ASSERT_TRUE(
-          config.HasAtLeastOneMatchingPropertiesInSection("AA:BB:CC:DD:EE:FF", {"B", "C", "D"}));
-  ASSERT_TRUE(config.HasAtLeastOneMatchingPropertiesInSection("A", {"B", "C", "D"}));
-  ASSERT_FALSE(config.HasAtLeastOneMatchingPropertiesInSection("AA:BB:CC:DD:EE:FF", {"BC", "D"}));
   ASSERT_THAT(config.GetPersistentSections(), ElementsAre());
 }
 

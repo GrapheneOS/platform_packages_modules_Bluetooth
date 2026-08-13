@@ -357,7 +357,7 @@ void SniffOffloadImpl::LinkStateManager::UpdateProfileStatus(ProfileId profile_i
     log::info("LinkStateManager[{:#06x}]: Scheduling parameter update.", handle_);
     update_pending_ = true;
     do_in_main_thread_delayed(base::BindOnce(
-                                      [](base::WeakPtr<LinkStateManager> weak_ptr) {
+                                      [](const base::WeakPtr<LinkStateManager>& weak_ptr) {
                                         auto self = weak_ptr.get();
                                         if (self) {
                                           self->ProcessPendingUpdate();

@@ -33,7 +33,7 @@ bool is_hal_enabled() {
 }
 
 // Initialize BluetoothAudio HAL: openProvider
-bool init(StreamCallbacks stream_cb, bluetooth::common::MessageLoopThread* message_loop) {
+bool init(const StreamCallbacks& stream_cb, bluetooth::common::MessageLoopThread* message_loop) {
   if (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::HIDL) {
     return hidl::hearing_aid::init(stream_cb, message_loop);
   }

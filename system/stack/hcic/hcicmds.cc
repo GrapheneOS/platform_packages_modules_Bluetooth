@@ -29,6 +29,8 @@
 #include <bluetooth/types/bt_octets.h>
 #include <string.h>
 
+#include <utility>
+
 #include "device/include/esco_parameters.h"
 #include "hcimsgs.h"
 #include "internal_include/bt_target.h"

@@ -131,6 +131,7 @@ bluetooth_tidy_checks = [
     // Performance
     "performance-for-range-copy",
     "performance-move-const-arg",
+    "performance-unnecessary-value-param",
 
     // Checks for unused and missing includes.
     // Should be enabled as an alternative to IWYU, but currently generates

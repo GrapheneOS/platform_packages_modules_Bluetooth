@@ -2244,7 +2244,21 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         }
 
         service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
-        return service.startTakSession(device, key, uuid, callback);
+        int eventType =
+                BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__TAK_SESSION;
+        int state = BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__START;
+        MetricsLogger.getInstance().logBluetoothEvent(device, eventType, state, source.getUid());
+
+        int statusCode = service.startTakSession(device, key, uuid, callback);
+        if (statusCode != BluetoothStatusCodes.SUCCESS) {
+            eventType =
+                    BluetoothStatsLog
+                            .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__TAK_SESSION_FAIL;
+            state = MetricsLogger.getTakSessionFailState(statusCode);
+            MetricsLogger.getInstance()
+                    .logBluetoothEvent(device, eventType, state, source.getUid());
+        }
+        return statusCode;
     }
 
     @Override

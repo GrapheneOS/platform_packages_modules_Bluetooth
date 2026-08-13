@@ -46,6 +46,8 @@ import java.util.LinkedHashMap
 import java.util.LinkedHashSet
 import java.util.Optional
 
+private const val TAG = "${Util.BT_PREFIX}DeviceProperties"
+
 class DeviceProperties
 internal constructor(private val remoteDevices: RemoteDevices, val device: BluetoothDevice) {
     companion object {
@@ -57,8 +59,6 @@ internal constructor(private val remoteDevices: RemoteDevices, val device: Bluet
         @JvmField
         val UNKNOWN_ADDRESS: BluetoothAddress =
             BluetoothAddress(null, BluetoothDevice.ADDRESS_TYPE_UNKNOWN)
-
-        private val TAG = Util.BT_PREFIX + DeviceProperties::class.java.simpleName
     }
 
     class TakSession(val takStatus: TakStatus, val callback: IBluetoothTakCallback)

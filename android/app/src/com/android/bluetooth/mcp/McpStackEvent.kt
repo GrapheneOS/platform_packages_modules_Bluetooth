@@ -17,122 +17,195 @@
 package com.android.bluetooth.mcp
 
 import android.bluetooth.BluetoothDevice
+import java.util.UUID
 
-class McpStackEvent(val type: Int) {
-    var device: BluetoothDevice? = null
-    var valueInt1: Int = 0
-    var valueInt2: Int = 0
-    var valueInt3: Int = 0
-    var valueInt4: Int = 0
-    var valueLong1: Long = 0L
-    var valueString1: String? = null
-    var valueByteArray1: ByteArray? = null
-    var valueUuid1: java.util.UUID? = null
+sealed interface McpStackEvent {
+    val device: BluetoothDevice
 
-    companion object {
-        const val EVENT_TYPE_DISCOVERED = 1
-        const val EVENT_TYPE_MEDIA_PLAYER_NAME_CHANGED = 2
-        const val EVENT_TYPE_TRACK_CHANGED = 3
-        const val EVENT_TYPE_TRACK_TITLE_CHANGED = 4
-        const val EVENT_TYPE_TRACK_DURATION_CHANGED = 5
-        const val EVENT_TYPE_TRACK_POSITION_CHANGED = 6
-        const val EVENT_TYPE_PLAYBACK_SPEED_CHANGED = 7
-        const val EVENT_TYPE_PLAYING_ORDER_CHANGED = 8
-        const val EVENT_TYPE_PLAYING_ORDERS_SUPPORTED_CHANGED = 9
-        const val EVENT_TYPE_SEEKING_SPEED_CHANGED = 10
-        const val EVENT_TYPE_MEDIA_STATE_CHANGED = 11
-        const val EVENT_TYPE_MEDIA_CONTROL_RESULT = 12
-        const val EVENT_TYPE_OPCODES_SUPPORTED_CHANGED = 13
-        const val EVENT_TYPE_CURRENT_TRACK_SEGMENTS_OBJECT_ID_CHANGED = 14
-        const val EVENT_TYPE_CURRENT_TRACK_OBJECT_ID_CHANGED = 15
-        const val EVENT_TYPE_NEXT_TRACK_OBJECT_ID_CHANGED = 16
-        const val EVENT_TYPE_PARENT_GROUP_OBJECT_ID_CHANGED = 17
-        const val EVENT_TYPE_CURRENT_GROUP_OBJECT_ID_CHANGED = 18
-        const val EVENT_TYPE_MEDIA_PLAYER_ICON_OBJECT_ID_CHANGED = 19
-        const val EVENT_TYPE_OBJECT_DISCOVERY_COMPLETE = 20
-        const val EVENT_TYPE_OBJECT_READ_RESULT = 21
+    data class Discovered(override val device: BluetoothDevice) : McpStackEvent
+
+    sealed interface PlayerEvent : McpStackEvent {
+        val mediaControllerId: Int
     }
 
-    override fun toString(): String {
-        val result = StringBuilder()
-        result.append("McpStackEvent {type:").append(eventTypeToString(type))
-        result.append(", device:").append(device)
-        result.append(", value1:").append(eventTypeValue1ToString(type, valueInt1))
-        result.append(", value2:").append(eventTypeValue2ToString(type, valueInt2))
-        result.append(", value3:").append(eventTypeValue3ToString(type, valueInt3))
-        result.append(", string1:").append(eventTypeString1ToString(type, valueString1))
-        result.append("}")
-        return result.toString()
-    }
+    data class MediaPlayerNameChanged(
+        override val device: BluetoothDevice,
+        override val mediaControllerId: Int,
+        val name: String,
+    ) : PlayerEvent
 
-    private fun eventTypeToString(type: Int): String {
-        return when (type) {
-            EVENT_TYPE_DISCOVERED -> "EVENT_TYPE_DISCOVERED"
-            EVENT_TYPE_MEDIA_PLAYER_NAME_CHANGED -> "EVENT_TYPE_MEDIA_PLAYER_NAME_CHANGED"
-            EVENT_TYPE_TRACK_CHANGED -> "EVENT_TYPE_TRACK_CHANGED"
-            EVENT_TYPE_TRACK_TITLE_CHANGED -> "EVENT_TYPE_TRACK_TITLE_CHANGED"
-            EVENT_TYPE_TRACK_DURATION_CHANGED -> "EVENT_TYPE_TRACK_DURATION_CHANGED"
-            EVENT_TYPE_TRACK_POSITION_CHANGED -> "EVENT_TYPE_TRACK_POSITION_CHANGED"
-            EVENT_TYPE_PLAYBACK_SPEED_CHANGED -> "EVENT_TYPE_PLAYBACK_SPEED_CHANGED"
-            EVENT_TYPE_PLAYING_ORDER_CHANGED -> "EVENT_TYPE_PLAYING_ORDER_CHANGED"
-            EVENT_TYPE_PLAYING_ORDERS_SUPPORTED_CHANGED ->
-                "EVENT_TYPE_PLAYING_ORDERS_SUPPORTED_CHANGED"
-            EVENT_TYPE_SEEKING_SPEED_CHANGED -> "EVENT_TYPE_SEEKING_SPEED_CHANGED"
-            EVENT_TYPE_MEDIA_STATE_CHANGED -> "EVENT_TYPE_MEDIA_STATE_CHANGED"
-            EVENT_TYPE_MEDIA_CONTROL_RESULT -> "EVENT_TYPE_MEDIA_CONTROL_RESULT"
-            EVENT_TYPE_OPCODES_SUPPORTED_CHANGED -> "EVENT_TYPE_OPCODES_SUPPORTED_CHANGED"
-            EVENT_TYPE_CURRENT_TRACK_SEGMENTS_OBJECT_ID_CHANGED ->
-                "EVENT_TYPE_CURRENT_TRACK_SEGMENTS_OBJECT_ID_CHANGED"
-            EVENT_TYPE_CURRENT_TRACK_OBJECT_ID_CHANGED ->
-                "EVENT_TYPE_CURRENT_TRACK_OBJECT_ID_CHANGED"
-            EVENT_TYPE_NEXT_TRACK_OBJECT_ID_CHANGED -> "EVENT_TYPE_NEXT_TRACK_OBJECT_ID_CHANGED"
-            EVENT_TYPE_PARENT_GROUP_OBJECT_ID_CHANGED -> "EVENT_TYPE_PARENT_GROUP_OBJECT_ID_CHANGED"
-            EVENT_TYPE_CURRENT_GROUP_OBJECT_ID_CHANGED ->
-                "EVENT_TYPE_CURRENT_GROUP_OBJECT_ID_CHANGED"
-            EVENT_TYPE_MEDIA_PLAYER_ICON_OBJECT_ID_CHANGED ->
-                "EVENT_TYPE_MEDIA_PLAYER_ICON_OBJECT_ID_CHANGED"
-            EVENT_TYPE_OBJECT_DISCOVERY_COMPLETE -> "EVENT_TYPE_OBJECT_DISCOVERY_COMPLETE"
-            EVENT_TYPE_OBJECT_READ_RESULT -> "EVENT_TYPE_OBJECT_READ_RESULT"
-            else -> "UNKNOWN"
+    data class TrackChanged(
+        override val device: BluetoothDevice,
+        override val mediaControllerId: Int,
+    ) : PlayerEvent
+
+    data class TrackTitleChanged(
+        override val device: BluetoothDevice,
+        override val mediaControllerId: Int,
+        val title: String,
+    ) : PlayerEvent
+
+    data class TrackDurationChanged(
+        override val device: BluetoothDevice,
+        override val mediaControllerId: Int,
+        val duration: Int,
+    ) : PlayerEvent
+
+    data class TrackPositionChanged(
+        override val device: BluetoothDevice,
+        override val mediaControllerId: Int,
+        val position: Int,
+    ) : PlayerEvent
+
+    data class PlaybackSpeedChanged(
+        override val device: BluetoothDevice,
+        override val mediaControllerId: Int,
+        val speed: Int,
+    ) : PlayerEvent
+
+    data class PlayingOrderChanged(
+        override val device: BluetoothDevice,
+        override val mediaControllerId: Int,
+        val playingOrder: Int,
+    ) : PlayerEvent
+
+    data class PlayingOrdersSupportedChanged(
+        override val device: BluetoothDevice,
+        override val mediaControllerId: Int,
+        val playingOrders: Int,
+    ) : PlayerEvent
+
+    data class SeekingSpeedChanged(
+        override val device: BluetoothDevice,
+        override val mediaControllerId: Int,
+        val speed: Int,
+    ) : PlayerEvent
+
+    data class MediaStateChanged(
+        override val device: BluetoothDevice,
+        override val mediaControllerId: Int,
+        val state: Int,
+    ) : PlayerEvent
+
+    data class MediaControlResult(
+        override val device: BluetoothDevice,
+        override val mediaControllerId: Int,
+        val opcode: Int,
+        val result: Int,
+    ) : PlayerEvent
+
+    data class OpcodesSupportedChanged(
+        override val device: BluetoothDevice,
+        override val mediaControllerId: Int,
+        val opcodes: Int,
+    ) : PlayerEvent
+
+    data class CurrentTrackSegmentsObjectIdChanged(
+        override val device: BluetoothDevice,
+        override val mediaControllerId: Int,
+        val objectId: Long,
+    ) : PlayerEvent
+
+    data class CurrentTrackObjectIdChanged(
+        override val device: BluetoothDevice,
+        override val mediaControllerId: Int,
+        val objectId: Long,
+    ) : PlayerEvent
+
+    data class NextTrackObjectIdChanged(
+        override val device: BluetoothDevice,
+        override val mediaControllerId: Int,
+        val objectId: Long,
+    ) : PlayerEvent
+
+    data class ParentGroupObjectIdChanged(
+        override val device: BluetoothDevice,
+        override val mediaControllerId: Int,
+        val objectId: Long,
+    ) : PlayerEvent
+
+    data class CurrentGroupObjectIdChanged(
+        override val device: BluetoothDevice,
+        override val mediaControllerId: Int,
+        val objectId: Long,
+    ) : PlayerEvent
+
+    data class MediaPlayerIconObjectIdChanged(
+        override val device: BluetoothDevice,
+        override val mediaControllerId: Int,
+        val objectId: Long,
+    ) : PlayerEvent
+
+    data class ObjectDiscoveryComplete(
+        override val device: BluetoothDevice,
+        override val mediaControllerId: Int,
+        val status: Int,
+        val flatMetadata: ByteArray?,
+    ) : PlayerEvent {
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (javaClass != other?.javaClass) return false
+
+            other as ObjectDiscoveryComplete
+
+            if (device != other.device) return false
+            if (mediaControllerId != other.mediaControllerId) return false
+            if (status != other.status) return false
+            if (!flatMetadata.contentEquals(other.flatMetadata)) return false
+
+            return true
+        }
+
+        override fun hashCode(): Int {
+            var result = device.hashCode()
+            result = 31 * result + mediaControllerId
+            result = 31 * result + status
+            result = 31 * result + (flatMetadata?.contentHashCode() ?: 0)
+            return result
         }
     }
 
-    private fun eventTypeValue1ToString(type: Int, value: Int): String {
-        return when (type) {
-            EVENT_TYPE_DISCOVERED -> value.toString()
-            else -> "{mediaControllerId: $value}"
-        }
-    }
+    data class ObjectReadResult(
+        override val device: BluetoothDevice,
+        override val mediaControllerId: Int,
+        val status: Int,
+        val objectId: Long,
+        val name: String?,
+        val typeUuid: UUID?,
+        val currentSize: Int,
+        val properties: Int,
+        val data: ByteArray?,
+    ) : PlayerEvent {
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (javaClass != other?.javaClass) return false
 
-    private fun eventTypeValue2ToString(type: Int, value: Int): String {
-        return when (type) {
-            EVENT_TYPE_TRACK_DURATION_CHANGED -> "{duration: $value}"
-            EVENT_TYPE_TRACK_POSITION_CHANGED -> "{position: $value}"
-            EVENT_TYPE_PLAYBACK_SPEED_CHANGED -> "{speed: $value}"
-            EVENT_TYPE_PLAYING_ORDER_CHANGED ->
-                "{playingOrder: " + (PlayingOrder.fromInt(value)?.name ?: value) + "}"
-            EVENT_TYPE_PLAYING_ORDERS_SUPPORTED_CHANGED -> "{playingOrders: $value}"
-            EVENT_TYPE_SEEKING_SPEED_CHANGED -> "{speed: $value}"
-            EVENT_TYPE_MEDIA_STATE_CHANGED -> "{state: " + MediaState.toString(value) + "}"
-            EVENT_TYPE_MEDIA_CONTROL_RESULT -> "{opcode: $value}"
-            EVENT_TYPE_OPCODES_SUPPORTED_CHANGED -> "{opcodes: $value}"
-            else -> value.toString()
-        }
-    }
+            other as ObjectReadResult
 
-    private fun eventTypeValue3ToString(type: Int, value: Int): String {
-        return when (type) {
-            EVENT_TYPE_MEDIA_CONTROL_RESULT ->
-                "{result: " + (MediaControlResult.fromInt(value)?.name ?: value) + "}"
-            else -> value.toString()
-        }
-    }
+            if (device != other.device) return false
+            if (mediaControllerId != other.mediaControllerId) return false
+            if (status != other.status) return false
+            if (objectId != other.objectId) return false
+            if (name != other.name) return false
+            if (typeUuid != other.typeUuid) return false
+            if (currentSize != other.currentSize) return false
+            if (properties != other.properties) return false
+            if (!data.contentEquals(other.data)) return false
 
-    private fun eventTypeString1ToString(type: Int, value: String?): String? {
-        return when (type) {
-            EVENT_TYPE_MEDIA_PLAYER_NAME_CHANGED -> "{name: $value}"
-            EVENT_TYPE_TRACK_TITLE_CHANGED -> "{title: $value}"
-            else -> value
+            return true
+        }
+
+        override fun hashCode(): Int {
+            var result = device.hashCode()
+            result = 31 * result + mediaControllerId
+            result = 31 * result + status
+            result = 31 * result + objectId.hashCode()
+            result = 31 * result + (name?.hashCode() ?: 0)
+            result = 31 * result + (typeUuid?.hashCode() ?: 0)
+            result = 31 * result + currentSize
+            result = 31 * result + properties
+            result = 31 * result + (data?.contentHashCode() ?: 0)
+            return result
         }
     }
 }

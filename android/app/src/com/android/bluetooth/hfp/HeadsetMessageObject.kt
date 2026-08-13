@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2018 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,23 +14,22 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth.hfp;
+package com.android.bluetooth.hfp
 
-import android.os.Message;
+import android.os.Message
 
-/** An object passed through {@link Message#obj} on state machines */
-public abstract class HeadsetMessageObject {
+/** An object passed through [Message.obj] on state machines */
+abstract class HeadsetMessageObject {
     /**
-     * Build a representation of this object in a {@link StringBuilder}
+     * Build a representation of this object in a [StringBuilder]
      *
-     * @param builder {@link StringBuilder} provided to build the string
+     * @param builder [StringBuilder] provided to build the string
      */
-    public abstract void buildString(StringBuilder builder);
+    abstract fun buildString(builder: StringBuilder)
 
-    @Override
-    public String toString() {
-        StringBuilder builder = new StringBuilder();
-        buildString(builder);
-        return builder.toString();
+    override fun toString(): String {
+        val builder = StringBuilder()
+        buildString(builder)
+        return builder.toString()
     }
 }

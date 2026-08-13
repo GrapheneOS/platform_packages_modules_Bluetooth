@@ -469,7 +469,7 @@ void BleScannerInterfaceImpl::on_scan_result(uint16_t event_type, uint8_t addres
                                              uint8_t secondary_phy, uint8_t advertising_sid,
                                              int8_t tx_power, int8_t rssi,
                                              uint16_t periodic_advertising_interval,
-                                             std::vector<uint8_t> advertising_data) {
+                                             const std::vector<uint8_t>& advertising_data) {
   RawAddress raw_address = ToRawAddress(address);
   tBLE_ADDR_TYPE ble_addr_type = to_ble_addr_type(address_type);
 
@@ -509,7 +509,7 @@ void BleScannerInterfaceImpl::OnScanResult(uint16_t event_type, uint8_t address_
   do_in_main_thread(base::BindOnce(&BleScannerInterfaceImpl::on_scan_result, base::Unretained(this),
                                    event_type, address_type, address, primary_phy, secondary_phy,
                                    advertising_sid, tx_power, rssi, periodic_advertising_interval,
-                                   advertising_data));
+                                   std::move(advertising_data)));
 }
 
 void BleScannerInterfaceImpl::OnTrackAdvFoundLost(
@@ -716,8 +716,9 @@ bool BleScannerInterfaceImpl::parse_filter_command(
   return true;
 }
 
-void BleScannerInterfaceImpl::handle_remote_properties(RawAddress bd_addr, tBLE_ADDR_TYPE addr_type,
-                                                       std::vector<uint8_t> advertising_data) {
+void BleScannerInterfaceImpl::handle_remote_properties(
+        RawAddress bd_addr, tBLE_ADDR_TYPE addr_type,
+        const std::vector<uint8_t>& advertising_data) {
   if (!bluetooth::shim::is_gd_stack_started_up()) {
     log::warn("Gd stack is stopped, return");
     return;

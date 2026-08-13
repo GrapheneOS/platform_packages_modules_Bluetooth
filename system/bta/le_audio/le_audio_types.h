@@ -33,6 +33,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "bta/include/bta_le_audio_uuids.h"
@@ -569,7 +570,7 @@ struct BidirectionalPair {
 };
 
 template <typename T>
-T get_bidirectional(BidirectionalPair<T> p);
+T get_bidirectional(const BidirectionalPair<T>& p);
 
 template <typename T>
 bool operator==(const types::BidirectionalPair<T>& lhs, const types::BidirectionalPair<T>& rhs) {
@@ -766,7 +767,7 @@ std::ostream& operator<<(std::ostream& os, const LeAudioMetadata& config);
 class LeAudioLtvMap {
 public:
   LeAudioLtvMap(std::map<uint8_t, std::vector<uint8_t>> values)
-      : values(values),
+      : values(std::move(values)),
         value_hash(0),
         core_config(std::nullopt),
         core_capabilities(std::nullopt),
@@ -1392,7 +1393,7 @@ struct AseConfiguration {
                                                                      .max_transport_latency = 0,
                                                                      .sduIntervalUs = 0,
                                                                      .maxSdu = 0})
-      : codec(codec), qos(qos), validated_qos(std::nullopt) {}
+      : codec(std::move(codec)), qos(std::move(qos)), validated_qos(std::nullopt) {}
   types::DataPathConfiguration data_path_configuration;
   CodecConfigSetting codec;
   QosConfigSetting qos;
@@ -1662,7 +1663,7 @@ struct stream_configuration {
 void AppendMetadataLtvEntryForCcidList(std::vector<uint8_t>& metadata,
                                        const std::vector<uint8_t>& ccid_list);
 void AppendMetadataLtvEntryForStreamingContext(std::vector<uint8_t>& metadata,
-                                               types::AudioContexts context_type);
+                                               const types::AudioContexts& context_type);
 uint8_t GetMaxCodecFramesPerSduFromPac(const types::acs_ac_record* pac_record);
 }  // namespace bluetooth::le_audio
 

@@ -384,7 +384,7 @@ void bta_gattc_continue(tBTA_GATTC_CLCB* p_clcb) {
 
   tBTA_GATTC_DATA q_cmd = std::move(p_clcb->p_q_cmd_queue.front());
   p_clcb->p_q_cmd_queue.pop_front();
-  bta_gattc_sm_execute(p_clcb, std::move(q_cmd));
+  bta_gattc_sm_execute(p_clcb, q_cmd);
 }
 
 /*******************************************************************************

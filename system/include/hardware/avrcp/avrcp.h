@@ -106,7 +106,7 @@ class MediaInterface {
 public:
   virtual void SendKeyEvent(const RawAddress& bdaddr, uint8_t key, KeyState state) = 0;
 
-  using SongInfoCallback = base::OnceCallback<void(SongInfo)>;
+  using SongInfoCallback = base::OnceCallback<void(const SongInfo&)>;
   virtual void GetSongInfo(std::string media_id, SongInfoCallback info_cb) = 0;
 
   using PlayStatusCallback = base::OnceCallback<void(PlayStatus)>;
@@ -114,26 +114,27 @@ public:
 
   // Contains the current queue and the media ID of the currently playing item
   // in the queue
-  using NowPlayingCallback = base::OnceCallback<void(std::string, std::vector<SongInfo>)>;
+  using NowPlayingCallback =
+          base::OnceCallback<void(const std::string&, const std::vector<SongInfo>&)>;
   virtual void GetNowPlayingList(NowPlayingCallback now_playing_cb) = 0;
 
   // TODO (apanicke): Use a map with the ID as the key instead of vector
   // in follow up cleanup patches. This allows simplification of the
   // MediaPlayerInfo object
   using MediaListCallback =
-          base::OnceCallback<void(uint16_t curr_player, std::vector<MediaPlayerInfo>)>;
+          base::OnceCallback<void(uint16_t curr_player, const std::vector<MediaPlayerInfo>&)>;
   virtual void GetMediaPlayerList(MediaListCallback list_cb) = 0;
 
-  using FolderItemsCallback = base::OnceCallback<void(std::vector<ListItem>)>;
+  using FolderItemsCallback = base::OnceCallback<void(const std::vector<ListItem>&)>;
   virtual void GetFolderItems(uint16_t player_id, std::string media_id,
                               FolderItemsCallback folder_cb) = 0;
 
   using GetAddressedPlayerCallback = base::OnceCallback<void(uint16_t)>;
   virtual void GetAddressedPlayer(GetAddressedPlayerCallback addressed_player) = 0;
 
-  using SetBrowsedPlayerCallback =
-          base::OnceCallback<void(bool success, std::string current_path, uint32_t num_items)>;
-  virtual void SetBrowsedPlayer(uint16_t player_id, std::string current_path,
+  using SetBrowsedPlayerCallback = base::OnceCallback<void(
+          bool success, const std::string& current_path, uint32_t num_items)>;
+  virtual void SetBrowsedPlayer(uint16_t player_id, const std::string& current_path,
                                 SetBrowsedPlayerCallback browse_cb) = 0;
 
   using SetAddressedPlayerCallback = base::OnceCallback<void(uint16_t)>;

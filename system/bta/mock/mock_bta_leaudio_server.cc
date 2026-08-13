@@ -105,15 +105,17 @@ LeAudioCodecConfiguration LeAudioServerConfigManager::GetAudioSessionConfig() {
 
 std::map<uint8_t, std::pair<ascs::AseCtpResponseCode, ascs::AseCtpResponseReason>>
 LeAudioServerConfigManager::VerifyQosParameters(
-        std::map<uint8_t, std::tuple<types::LeAudioCodecId, std::vector<uint8_t>,
-                                     ascs::AseStateQosConfiguration,
-                                     std::optional<ascs::AseStateCodecConfiguration>>> /*params*/) {
+        const std::map<uint8_t,
+                       std::tuple<types::LeAudioCodecId, std::vector<uint8_t>,
+                                  ascs::AseStateQosConfiguration,
+                                  std::optional<ascs::AseStateCodecConfiguration>>>& /*params*/) {
   inc_func_call_count(__func__);
   return {};
 }
 
 AseManager::~AseManager() = default;
-AseManager::AseManager(std::shared_ptr<Ascs>, AscsAseStateMachineFactory, IsoAppProxyFactory) {
+AseManager::AseManager(std::shared_ptr<Ascs>, AscsAseStateMachineFactory,
+                       const IsoAppProxyFactory&) {
   inc_func_call_count(__func__);
 }
 void AseManager::Initialize(Ascs::ServiceDescriptor const&, Callbacks*) {
@@ -173,7 +175,7 @@ class IsoAppProxy::impl {};
 
 IsoAppProxy::~IsoAppProxy() = default;
 IsoAppProxy::IsoAppProxy(hci::iso_manager::CigCallbacks*, hci::iso_manager::BigCallbacks*,
-                         std::function<void(bool)>) {
+                         const std::function<void(bool)>&) {
   inc_func_call_count(__func__);
 }
 void IsoAppProxy::AddIncomingCisEventsListener(const RawAddress&, uint8_t, uint8_t) {
@@ -182,7 +184,7 @@ void IsoAppProxy::AddIncomingCisEventsListener(const RawAddress&, uint8_t, uint8
 void IsoAppProxy::RemoveIncomingCisEventsListener(const RawAddress&, uint8_t, uint8_t) {
   inc_func_call_count(__func__);
 }
-void IsoAppProxy::SetupIsoDataPath(uint16_t, hci::iso_manager::iso_data_path_params) {
+void IsoAppProxy::SetupIsoDataPath(uint16_t, const hci::iso_manager::iso_data_path_params&) {
   inc_func_call_count(__func__);
 }
 void IsoAppProxy::RemoveIsoDataPath(uint16_t, uint8_t) { inc_func_call_count(__func__); }

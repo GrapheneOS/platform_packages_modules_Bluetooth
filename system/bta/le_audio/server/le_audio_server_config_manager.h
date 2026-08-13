@@ -41,10 +41,11 @@ public:
   virtual Ascs::ServiceDescriptor GetAscsDescriptor();
   virtual LeAudioCodecConfiguration GetAudioSessionConfig();
   virtual std::map<uint8_t, std::pair<ascs::AseCtpResponseCode, ascs::AseCtpResponseReason>>
-  VerifyQosParameters(std::map<uint8_t, std::tuple<types::LeAudioCodecId, std::vector<uint8_t>,
-                                                   ascs::AseStateQosConfiguration,
-                                                   std::optional<ascs::AseStateCodecConfiguration>>>
-                              params);
+  VerifyQosParameters(
+          const std::map<uint8_t, std::tuple<types::LeAudioCodecId, std::vector<uint8_t>,
+                                             ascs::AseStateQosConfiguration,
+                                             std::optional<ascs::AseStateCodecConfiguration>>>&
+                  params);
 
   virtual le_audio::types::BidirectionalPair<le_audio::types::AudioContexts>
   GetAvailableAudioContexts(const RawAddress& address);

@@ -52,6 +52,7 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothProfile;
 import android.bluetooth.BluetoothProtoEnums;
+import android.bluetooth.BluetoothStatusCodes;
 import android.bluetooth.BluetoothUuid;
 import android.content.ContentResolver;
 import android.os.ParcelUuid;
@@ -1119,6 +1120,30 @@ public class MetricsLogger {
             case BluetoothDevice.UNBOND_REASON_REMOTE_AUTH_CANCELED ->
                     BluetoothStatsLog
                             .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__STATE_NONE_REASON_REMOTE_AUTH_CANCELED;
+            default -> BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__STATE_NONE;
+        };
+    }
+
+    public static int getTakSessionFailState(int statusCode) {
+        return switch (statusCode) {
+            case BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_NOT_CONNECTED ->
+                    BluetoothStatsLog
+                            .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__TAK_UNAVAILABLE_NOT_CONNECTED;
+            case BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_BONDED ->
+                    BluetoothStatsLog
+                            .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__TAK_UNAVAILABLE_BONDED;
+            case BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_PAIRING_IN_PROGRESS ->
+                    BluetoothStatsLog
+                            .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__TAK_UNAVAILABLE_PAIRING_IN_PROGRESS;
+            case BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_ALREADY_COMPLETE ->
+                    BluetoothStatsLog
+                            .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__TAK_UNAVAILABLE_ALREADY_COMPLETE;
+            case BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_ALREADY_STARTED ->
+                    BluetoothStatsLog
+                            .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__TAK_UNAVAILABLE_ALREADY_STARTED;
+            case BluetoothStatusCodes.ERROR_TAK_ENCRYPTION_FAILED ->
+                    BluetoothStatsLog
+                            .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__TAK_ENCRYPTION_FAILED;
             default -> BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__STATE_NONE;
         };
     }

@@ -21,6 +21,7 @@
 #include <list>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 
 #include "bta_gatt_server_queue.h"
 
@@ -96,14 +97,14 @@ void BtaGattServerQueue::Clean(tCONN_ID conn_id) {
 void BtaGattServerQueue::SendIndication(tCONN_ID conn_id, uint16_t handle,
                                         std::vector<uint8_t> value) {
   gatts_op_queue[conn_id].emplace_back(
-          gatts_operation{.type = GATT_INDICATE, .attr_id = handle, .value = value});
+          gatts_operation{.type = GATT_INDICATE, .attr_id = handle, .value = std::move(value)});
   gatts_execute_next_op(conn_id);
 }
 
 void BtaGattServerQueue::SendNotification(tCONN_ID conn_id, uint16_t handle,
                                           std::vector<uint8_t> value) {
   gatts_op_queue[conn_id].emplace_back(
-          gatts_operation{.type = GATT_NOTIFY, .attr_id = handle, .value = value});
+          gatts_operation{.type = GATT_NOTIFY, .attr_id = handle, .value = std::move(value)});
   gatts_execute_next_op(conn_id);
 }
 

@@ -18,6 +18,8 @@
 
 #include <hardware/audio.h>
 
+#include <utility>
+
 #include "audio_aidl_interfaces.h"
 #include "audio_ctrl_ack.h"
 
@@ -106,7 +108,7 @@ private:
 class IBluetoothSinkTransportInstance : public IBluetoothTransportInstance {
 public:
   IBluetoothSinkTransportInstance(SessionType sessionType, AudioConfiguration audioConfig)
-      : IBluetoothTransportInstance{sessionType, audioConfig} {}
+      : IBluetoothTransportInstance{sessionType, std::move(audioConfig)} {}
   virtual ~IBluetoothSinkTransportInstance() = default;
 
   /***
@@ -118,7 +120,7 @@ public:
 class IBluetoothSourceTransportInstance : public IBluetoothTransportInstance {
 public:
   IBluetoothSourceTransportInstance(SessionType sessionType, AudioConfiguration audioConfig)
-      : IBluetoothTransportInstance{sessionType, audioConfig} {}
+      : IBluetoothTransportInstance{sessionType, std::move(audioConfig)} {}
   virtual ~IBluetoothSourceTransportInstance() = default;
 
   /***

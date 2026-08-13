@@ -148,7 +148,8 @@ public:
           LeAudioSourceAudioHalClient* source_broadcast_client, bool is_active);
   virtual void UpdateActiveAudioConfig(
           const types::BidirectionalPair<stream_parameters>& stream_params,
-          std::function<void(const stream_config& config, uint8_t direction)> update_receiver,
+          const std::function<void(const stream_config& config, uint8_t direction)>&
+                  update_receiver,
           uint8_t directions_to_update = (bluetooth::le_audio::types::kLeAudioDirectionSink |
                                           bluetooth::le_audio::types::kLeAudioDirectionSource),
           bool force_update = false,
@@ -156,7 +157,7 @@ public:
           std::optional<types::BidirectionalPair<uint16_t>> updated_sdu = std::nullopt);
   virtual std::unique_ptr<::bluetooth::le_audio::types::AudioSetConfiguration> GetCodecConfig(
           const UnicastConfigurationRequirements& requirements,
-          UnicastConfigurationProvider provider);
+          const UnicastConfigurationProvider& provider);
   virtual void UpdateSelectedCodecConfig(
           const ::bluetooth::le_audio::types::AudioSetConfiguration& config) const;
   virtual bool CheckCodecConfigIsBiDirSwb(
@@ -168,7 +169,7 @@ public:
 
   virtual void UpdateBroadcastConnHandle(
           const std::vector<uint16_t>& conn_handle,
-          std::function<void(const ::bluetooth::le_audio::broadcast_offload_config& config)>
+          const std::function<void(const ::bluetooth::le_audio::broadcast_offload_config& config)>&
                   update_receiver);
   virtual std::vector<bluetooth::le_audio::btle_audio_codec_config_t>
   GetLocalAudioOutputCodecCapa();
@@ -177,7 +178,7 @@ public:
           const bluetooth::le_audio::types::PublishedAudioCapabilities& pac) const;
 
   virtual void ConfigureDataPath(hci_data_direction_t direction, uint8_t dataPathId,
-                                 std::vector<uint8_t> dataPathConfig) const;
+                                 const std::vector<uint8_t>& dataPathConfig) const;
 
 private:
   CodecManager();

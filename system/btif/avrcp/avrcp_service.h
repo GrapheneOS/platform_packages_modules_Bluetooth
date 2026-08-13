@@ -99,7 +99,7 @@ public:
   static void DebugDump(int fd);
 
 protected:
-  void DeviceCallback(std::shared_ptr<Device> device);
+  void DeviceCallback(const std::shared_ptr<Device>& device);
   uint16_t GetSupportedFeatures(uint16_t profile_version);
 
 private:

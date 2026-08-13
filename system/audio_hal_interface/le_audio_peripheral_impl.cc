@@ -28,8 +28,6 @@
 #include "stack/include/btm_iso_api_types.h"
 
 using aidl::android::hardware::bluetooth::audio::AudioConfiguration;
-using aidl::android::hardware::bluetooth::audio::ChannelMode;
-using aidl::android::hardware::bluetooth::audio::IBluetoothAudioPort;
 using aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider;
 using aidl::android::hardware::bluetooth::audio::LeAudioConfiguration;
 using aidl::android::hardware::bluetooth::audio::SessionType;
@@ -297,7 +295,7 @@ static uint8_t getStackFramingFromAidl(
 }
 
 static uint8_t getStackPreferredPhyFromAidl(
-        std::vector<::aidl::android::hardware::bluetooth::audio::Phy> phys) {
+        const std::vector<::aidl::android::hardware::bluetooth::audio::Phy>& phys) {
   uint8_t preferred_phy = 0x00;
   static const std::map<::aidl::android::hardware::bluetooth::audio::Phy, uint8_t> phy_map = {
           {::aidl::android::hardware::bluetooth::audio::Phy::CODED, bluetooth::hci::kIsoCigPhyC},

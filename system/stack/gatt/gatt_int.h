@@ -344,7 +344,7 @@ typedef struct {
 
   /* ATT Exchange MTU data */
   uint16_t pending_user_mtu_exchange_value;
-  std::list<tCONN_ID> conn_ids_waiting_for_mtu_exchange;
+
   /* Used to set proper TX DATA LEN on the controller*/
   uint16_t max_user_mtu;
   std::unordered_map<AppId, uint16_t> reported_mtu;
@@ -734,7 +734,6 @@ uint16_t gatt_tcb_get_payload_size(tGATT_TCB& tcb, uint16_t cid);
 std::string gatt_tcb_get_holders_info_string(const tGATT_TCB* p_tcb);
 void gatt_clcb_invalidate(tGATT_TCB* p_tcb, const tGATT_CLCB* p_clcb);
 bool gatt_is_pending_mtu_exchange(tGATT_TCB* p_tcb);
-void gatt_set_conn_id_waiting_for_mtu_exchange(tGATT_TCB* p_tcb, tCONN_ID conn_id);
 
 void gatt_sr_copy_prep_cnt_to_cback_cnt(tGATT_TCB& p_tcb);
 bool gatt_sr_is_cback_cnt_zero(tGATT_TCB& p_tcb, uint16_t cid);

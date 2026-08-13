@@ -384,7 +384,7 @@ public:
     }
   }
 
-  bool UseCachedData(std::shared_ptr<RasTracker> tracker) {
+  bool UseCachedData(const std::shared_ptr<RasTracker>& tracker) {
     auto cached_data = cached_data_.find(tracker->address_);
     if (cached_data == cached_data_.end()) {
       return false;
@@ -444,7 +444,8 @@ public:
     }
   }
 
-  void OnRemoteData(uint16_t len, const uint8_t* value, std::shared_ptr<RasTracker> tracker) {
+  void OnRemoteData(uint16_t len, const uint8_t* value,
+                    const std::shared_ptr<RasTracker>& tracker) {
     std::vector<uint8_t> data;
     data.resize(len);
     std::copy(value, value + len, data.begin());
@@ -457,7 +458,7 @@ public:
   }
 
   void OnControlPointEvent(uint16_t len, const uint8_t* value,
-                           std::shared_ptr<RasTracker> tracker) {
+                           const std::shared_ptr<RasTracker>& tracker) {
     if (len < 1) {
       return;
     }
@@ -483,7 +484,8 @@ public:
     }
   }
 
-  void OnRangingDataReady(uint16_t len, const uint8_t* value, std::shared_ptr<RasTracker> tracker) {
+  void OnRangingDataReady(uint16_t len, const uint8_t* value,
+                          const std::shared_ptr<RasTracker>& tracker) {
     if (len != kRingingCounterSize) {
       log::error("Invalid len for ranging data ready");
       return;
@@ -500,7 +502,7 @@ public:
     GetRangingData(ranging_counter, tracker);
   }
 
-  void GetRangingData(uint16_t ranging_counter, std::shared_ptr<RasTracker> tracker) {
+  void GetRangingData(uint16_t ranging_counter, const std::shared_ptr<RasTracker>& tracker) {
     log::debug("ranging_counter:{}", ranging_counter);
     if (tracker->handling_on_demand_data_) {
       log::warn("Handling other procedure, skip");
@@ -523,7 +525,7 @@ public:
     SetTimeOutAlarm(tracker, kFirstSegmentRangingDataTimeoutMs, TimeoutType::FIRST_SEGMENT);
   }
 
-  void AckRangingData(uint16_t ranging_counter, std::shared_ptr<RasTracker> tracker) {
+  void AckRangingData(uint16_t ranging_counter, const std::shared_ptr<RasTracker>& tracker) {
     log::debug("ranging_counter:{}", ranging_counter);
     auto characteristic = tracker->FindCharacteristicByUuid(kRasControlPointCharacteristic);
     if (characteristic == nullptr) {
@@ -542,7 +544,7 @@ public:
     }
   }
 
-  void AbortOperation(std::shared_ptr<RasTracker> tracker) {
+  void AbortOperation(const std::shared_ptr<RasTracker>& tracker) {
     log::debug("address {}", tracker->address_for_cs_);
     auto characteristic = tracker->FindCharacteristicByUuid(kRasControlPointCharacteristic);
     if (characteristic == nullptr) {
@@ -625,7 +627,7 @@ public:
     }
   }
 
-  bool SubscribeCharacteristic(std::shared_ptr<RasTracker> tracker, const Uuid uuid) {
+  bool SubscribeCharacteristic(const std::shared_ptr<RasTracker>& tracker, const Uuid uuid) {
     auto characteristic = tracker->FindCharacteristicByUuid(uuid);
     if (characteristic == nullptr) {
       log::warn("Can't find characteristic 0x{:04x}", uuid.As16Bit());
@@ -664,7 +666,7 @@ public:
     return true;
   }
 
-  void UnsubscribeCharacteristic(std::shared_ptr<RasTracker> tracker, const Uuid uuid) {
+  void UnsubscribeCharacteristic(const std::shared_ptr<RasTracker>& tracker, const Uuid uuid) {
     auto characteristic = tracker->FindCharacteristicByUuid(uuid);
     if (characteristic == nullptr) {
       log::warn("Can't find characteristic 0x{:04x}", uuid.As16Bit());
@@ -701,7 +703,7 @@ public:
     log::info("conn_id:{}, handle:{}, status:{}", conn_id, handle, gatt_status_text(status));
   }
 
-  void ListCharacteristic(std::shared_ptr<RasTracker> tracker) {
+  void ListCharacteristic(const std::shared_ptr<RasTracker>& tracker) {
     tracker->vendor_specific_characteristics_.clear();
     for (auto& characteristic : tracker->service_.characteristics) {
       bool vendor_specific = !IsRangingServiceCharacteristic(characteristic.uuid);
@@ -781,7 +783,7 @@ public:
     }
   }
 
-  void AllCharacteristicsReadComplete(std::shared_ptr<RasTracker> tracker) {
+  void AllCharacteristicsReadComplete(const std::shared_ptr<RasTracker>& tracker) {
     if (tracker->remote_supported_features_ & feature::kRealTimeRangingData) {
       log::info("Subscribe Real-time Ranging Data");
       tracker->ranging_type_ = RangingType::REAL_TIME;
@@ -815,7 +817,7 @@ public:
                             tracker->vendor_specific_characteristics_, tracker->conn_interval_);
   }
 
-  void StoreCachedData(std::shared_ptr<RasTracker> tracker) {
+  void StoreCachedData(const std::shared_ptr<RasTracker>& tracker) {
     auto address = tracker->address_;
     auto cached_data = cached_data_.find(address);
     if (cached_data == cached_data_.end()) {
@@ -846,7 +848,7 @@ public:
     }
   }
 
-  void CancelRangingTimer(std::shared_ptr<RasTracker> tracker) {
+  void CancelRangingTimer(const std::shared_ptr<RasTracker>& tracker) {
     if (tracker->ranging_data_timeout_timer_ != nullptr) {
       alarm_cancel(tracker->ranging_data_timeout_timer_);
       alarm_free(tracker->ranging_data_timeout_timer_);
@@ -906,7 +908,7 @@ public:
 
   void NotifyRangingHardwareOffloadEnabled() { is_ranging_hardware_offload_enabled_ = true; }
 
-  void SetTimeOutAlarm(std::shared_ptr<RasTracker> tracker, uint16_t interval_ms,
+  void SetTimeOutAlarm(const std::shared_ptr<RasTracker>& tracker, uint16_t interval_ms,
                        TimeoutType timeout_type) {
     if (tracker->ranging_type_ == RangingType::REAL_TIME) {
       if (is_ranging_hardware_offload_enabled_) {
@@ -1009,7 +1011,7 @@ const tBTA_GATTC_CBACK ras_gattc_callbacks = {
                   }
                 },
         .p_cfg_mtu_cb =
-                [](tCONN_ID conn_id, tGATT_STATUS /*status*/, uint16_t mtu) {
+                [](tCONN_ID conn_id, uint16_t mtu, tGATT_STATUS /*status*/) {
                   if (instance) {
                     instance->OnGattConfigMtu(conn_id, mtu);
                   }

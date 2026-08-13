@@ -30,8 +30,6 @@
 
 using namespace bluetooth;
 
-using bluetooth::Uuid;
-
 namespace bluetooth::stack {
 
 // 0xF1 ~ 0xFF are reserved for special use cases.

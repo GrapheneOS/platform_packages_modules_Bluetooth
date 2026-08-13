@@ -91,8 +91,8 @@ void CodecManager::UpdateSelectedCodecConfig(
 
 void CodecManager::UpdateActiveAudioConfig(
         const types::BidirectionalPair<stream_parameters>& stream_params,
-        std::function<void(const ::bluetooth::le_audio::stream_config& config, uint8_t direction)>
-                update_receiver,
+        const std::function<void(const ::bluetooth::le_audio::stream_config& config,
+                                 uint8_t direction)>& update_receiver,
         uint8_t directions_to_update, bool force_update, uint16_t update_packet_sequence_number,
         std::optional<bluetooth::le_audio::types::BidirectionalPair<uint16_t>> updated_sdu) {
   if (pimpl_) {
@@ -104,7 +104,7 @@ void CodecManager::UpdateActiveAudioConfig(
 
 std::unique_ptr<types::AudioSetConfiguration> CodecManager::GetCodecConfig(
         const CodecManager::UnicastConfigurationRequirements& requirements,
-        CodecManager::UnicastConfigurationProvider verifier) {
+        const CodecManager::UnicastConfigurationProvider& verifier) {
   if (!pimpl_) {
     return nullptr;
   }
@@ -163,7 +163,7 @@ std::vector<bluetooth::le_audio::btle_audio_codec_config_t> CodecManager::GetRem
 
 void CodecManager::UpdateBroadcastConnHandle(
         const std::vector<uint16_t>& conn_handle,
-        std::function<void(const ::bluetooth::le_audio::broadcast_offload_config& config)>
+        const std::function<void(const ::bluetooth::le_audio::broadcast_offload_config& config)>&
                 update_receiver) {
   if (pimpl_) {
     return pimpl_->UpdateBroadcastConnHandle(conn_handle, update_receiver);
@@ -216,7 +216,7 @@ bool CodecManager::IsUsingCodecExtensibility() const {
 }
 
 void CodecManager::ConfigureDataPath(hci_data_direction_t direction, uint8_t dataPathId,
-                                     std::vector<uint8_t> dataPathConfig) const {
+                                     const std::vector<uint8_t>& dataPathConfig) const {
   if (pimpl_) {
     pimpl_->ConfigureDataPath(direction, dataPathId, dataPathConfig);
   }

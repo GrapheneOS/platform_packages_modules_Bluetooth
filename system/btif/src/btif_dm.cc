@@ -57,6 +57,7 @@
 #include <mutex>
 #include <optional>
 #include <span>
+#include <utility>
 
 #include "bluetooth/types/bt_transport.h"
 #include "bta/dm/bta_dm_device_search.h"
@@ -2911,7 +2912,7 @@ void btif_remove_local_irk_from_resolving_list() {
   }
 }
 
-void BTIF_dm_enable(const std::string local_name) {
+void BTIF_dm_enable(std::string local_name) {
   btif_storage_prune_devices();
 
   log::debug("Adapter local name is {}", local_name);
@@ -3091,6 +3092,10 @@ void btif_dm_sec_evt(tBTA_DM_SEC_EVT event, tBTA_DM_SEC* p_data) {
       break;
 
     case BTA_DM_TAK_STATE_CHANGE_EVT:
+      if (p_data->tak_state_change.status != tBTM_STATUS::BTM_SUCCESS) {
+        bluetooth::metrics::LogTakSessionFailEvent(p_data->tak_state_change.bd_addr,
+                                                   p_data->tak_state_change.status);
+      }
       GetInterfaceToProfiles()->events->invoke_tak_session_status_change_cb(
               p_data->tak_state_change.bd_addr, p_data->tak_state_change.state,
               static_cast<int>(p_data->tak_state_change.status));
@@ -4984,7 +4989,7 @@ void btif_dm_metadata_changed(const RawAddress& remote_bd_addr, int key,
   /* If METADATA_LE_AUDIO is present, device is LE Audio capable */
   if (key == METADATA_LE_AUDIO) {
     log::info("Device is LE Audio Capable {}", remote_bd_addr);
-    metadata_cb.le_audio_cache.insert_or_assign(remote_bd_addr, value);
+    metadata_cb.le_audio_cache.insert_or_assign(remote_bd_addr, std::move(value));
 
     // TODO(b/334067583): Remove this DIS read when b/334067583 is fixed
     if (!btif_model_name_known(remote_bd_addr) &&

@@ -39,7 +39,7 @@ bool TrimAfterNewLine(std::string& value) {
   return false;
 }
 
-bool InEncryptKeyNameList(std::string key) {
+bool InEncryptKeyNameList(const std::string& key) {
   return kEncryptKeyNameList.find(key) != kEncryptKeyNameList.end();
 }
 
@@ -51,7 +51,8 @@ const std::unordered_set<std::string_view> kLePropertyNames = {
         "LE_KEY_PENC", "LE_KEY_PID", "LE_KEY_PCSRK", "LE_KEY_LENC", "LE_KEY_LCSRK"};
 
 const std::unordered_set<std::string_view> kClassicPropertyNames = {
-        "LinkKey", "SdpDiMaufacturer", "SdpDiModel", "SdpDiHardwareVersion", "SdpDiVendorSource"};
+        "LinkKey", "SdpDiManufacturer", "SdpDiModel", "SdpDiHardwareVersion",
+        "SdpDiVendorIdSource"};
 
 const std::string ConfigCache::kDefaultSectionName = "Global";
 static const std::string kEncryptedStr = "encrypted";
@@ -481,35 +482,6 @@ bool ConfigCache::FixDeviceTypeInconsistencies() {
     PersistentConfigChangedCallback();
   }
   return persistent_device_changed || temp_device_changed;
-}
-
-bool ConfigCache::HasAtLeastOneMatchingPropertiesInSection(
-        const std::string& section,
-        const std::unordered_set<std::string_view>& property_names) const {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
-  const common::ListMap<std::string, std::string>* section_ptr;
-  if (!IsDeviceSection(section)) {
-    auto section_iter = information_sections_.find(section);
-    if (section_iter == information_sections_.end()) {
-      return false;
-    }
-    section_ptr = &section_iter->second;
-  } else {
-    auto section_iter = persistent_devices_.find(section);
-    if (section_iter == persistent_devices_.end()) {
-      section_iter = temporary_devices_.find(section);
-      if (section_iter == temporary_devices_.end()) {
-        return false;
-      }
-    }
-    section_ptr = &section_iter->second;
-  }
-  for (const auto& property : *section_ptr) {
-    if (property_names.count(property.first) > 0) {
-      return true;
-    }
-  }
-  return false;
 }
 
 }  // namespace bluetooth::storage

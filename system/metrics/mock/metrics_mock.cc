@@ -19,6 +19,8 @@
 #include <bluetooth/metrics/os_metrics.h>
 #include <gmock/gmock.h>
 
+#include <utility>
+
 namespace bluetooth::metrics {
 
 // Current mock instances backing the metrics API.
@@ -31,8 +33,8 @@ void MockMetrics::SetInstance(std::shared_ptr<MockMetrics> instance) {
 bool InitMetricIdAllocator(const std::unordered_map<RawAddress, int>& paired_device_map,
                            CallbackLegacy save_id_callback, CallbackLegacy forget_device_callback) {
   if (metricsInstance) {
-    return metricsInstance->InitMetricIdAllocator(paired_device_map, save_id_callback,
-                                                  forget_device_callback);
+    return metricsInstance->InitMetricIdAllocator(paired_device_map, std::move(save_id_callback),
+                                                  std::move(forget_device_callback));
   }
   return true;
 }

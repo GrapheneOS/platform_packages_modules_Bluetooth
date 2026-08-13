@@ -235,7 +235,7 @@ public:
       return types::get_bidirectional(supp_contexts_);
     }
   }
-  inline void SetSupportedContexts(types::BidirectionalPair<types::AudioContexts> contexts) {
+  inline void SetSupportedContexts(const types::BidirectionalPair<types::AudioContexts>& contexts) {
     supp_contexts_ = contexts;
   }
 
@@ -249,7 +249,7 @@ public:
       return types::get_bidirectional(avail_contexts_);
     }
   }
-  void SetAvailableContexts(types::BidirectionalPair<types::AudioContexts> cont_val);
+  void SetAvailableContexts(const types::BidirectionalPair<types::AudioContexts>& cont_val);
 
   void DeactivateAllAses(void);
   bool ActivateConfiguredAses(
@@ -266,7 +266,7 @@ public:
   void Dump(std::stringstream& stream);
 
   void DisconnectAcl(void);
-  types::LeAudioLtvMap GetMetadata(types::AudioContexts context_type,
+  types::LeAudioLtvMap GetMetadata(const types::AudioContexts& context_type,
                                    const std::vector<uint8_t>& ccid_list);
   bool IsMetadataChanged(const types::BidirectionalPair<types::AudioContexts>& context_types,
                          const types::BidirectionalPair<std::vector<uint8_t>>& ccid_lists);

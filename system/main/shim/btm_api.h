@@ -57,8 +57,8 @@ tBTM_STATUS BTM_DisconnectAllAcls(void);
  * Parameters      std::vector of RawAddress
  *
  *******************************************************************************/
-tBTM_STATUS BTM_AllowWakeByHid(std::vector<RawAddress> classic_hid_devices,
-                               std::vector<std::pair<RawAddress, uint8_t>> le_hid_devices);
+tBTM_STATUS BTM_AllowWakeByHid(const std::vector<RawAddress>& classic_hid_devices,
+                               const std::vector<std::pair<RawAddress, uint8_t>>& le_hid_devices);
 
 /*******************************************************************************
  *

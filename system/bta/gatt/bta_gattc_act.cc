@@ -60,7 +60,6 @@ using namespace bluetooth;
 
 static void bta_gattc_cmpl_cback(tCONN_ID conn_id, tGATTC_OPTYPE op, tGATT_STATUS status,
                                  tGATT_CL_COMPLETE* p_data);
-void bta_gattc_mtu_changed_cback(tCONN_ID conn_id, uint16_t mtu, tGATT_STATUS status);
 static void bta_gattc_offloaded_service_chg_cback(tCONN_ID conn_id);
 
 /* opcode(tGATTC_OPTYPE) order has to be comply with internal event order */
@@ -160,7 +159,7 @@ AppId BTA_GATTC_AppRegister(const std::string& name, const tBTA_GATTC_CBACK* p_c
           .p_disc_res_cb = nullptr,
           .p_disc_cmpl_cb = nullptr,
           .p_req_cb = nullptr,
-          .p_mtu_changed_cb = bta_gattc_mtu_changed_cback,
+          .p_mtu_changed_cb = p_cback->p_cfg_mtu_cb,
           .p_enc_cmpl_cb = p_cback->p_enc_cmpl_cb,
           .p_congestion_cb = p_cback->p_congest_cb,
           .p_phy_update_cb = p_cback->p_phy_update_cb,
@@ -382,24 +381,6 @@ static void bta_gattc_exec_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_OP_CMP
   /* execute complete, callback */
   if (p_clcb->p_rcb->cback.p_exec_cb) {
     p_clcb->p_rcb->cback.p_exec_cb(p_clcb->bta_conn_id, p_data->status);
-  }
-}
-
-/** MTU changed callback register with BTE GATT */
-void bta_gattc_mtu_changed_cback(tCONN_ID conn_id, uint16_t mtu, tGATT_STATUS status) {
-  log::verbose("conn_id:{} mtu:{} status:{}", conn_id, mtu, status);
-  tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_conn_id(conn_id);
-  if (!p_clcb) {
-    log::error("unknown conn_id=0x{:x} ignore data", conn_id);
-    return;
-  }
-
-  if (status != GATT_SUCCESS) {
-    log::error("{} MTU configuration failed, status:{}", p_clcb->bda, status);
-  }
-
-  if (p_clcb->p_rcb && p_clcb->p_rcb->cback.p_cfg_mtu_cb) {
-    p_clcb->p_rcb->cback.p_cfg_mtu_cb(p_clcb->bta_conn_id, status, mtu);
   }
 }
 

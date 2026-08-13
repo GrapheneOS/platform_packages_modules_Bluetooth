@@ -486,10 +486,10 @@ static void stop_profiles() {
   btif_pan_cleanup();
 }
 
-void bluetooth_enable(const std::string local_name) {
+void bluetooth_enable(std::string local_name) {
   log::assert_that(interface_ready(), "interface not ready");
 
-  stack_enable(&start_profiles, local_name);
+  stack_enable(&start_profiles, std::move(local_name));
 }
 
 void bluetooth_disable(void) {

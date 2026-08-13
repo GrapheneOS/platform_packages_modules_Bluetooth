@@ -35,8 +35,8 @@ static const bool kLittleEndian = true;
 template <bool little_endian>
 class PacketView {
 public:
-  explicit PacketView(std::forward_list<View> fragments);
-  explicit PacketView(std::shared_ptr<const std::vector<uint8_t>> packet);
+  explicit PacketView(const std::forward_list<View>& fragments);
+  explicit PacketView(const std::shared_ptr<const std::vector<uint8_t>>& packet);
   PacketView(const PacketView& PacketView) = default;
   PacketView(PacketView&& PacketView) = default;
   PacketView& operator=(PacketView&&) = default;
@@ -55,7 +55,7 @@ public:
   PacketView<false> GetBigEndianSubview(size_t begin, size_t end) const;
 
 protected:
-  void Append(PacketView to_add);
+  void Append(const PacketView& to_add);
   void truncate_length(size_t max_length) const {
     length_ = std::min(max_length, length_);
   }

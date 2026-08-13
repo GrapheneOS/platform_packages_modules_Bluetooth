@@ -927,7 +927,7 @@ void bluetooth_init(bt_callbacks_t* callbacks, bool guest_mode, bool is_common_c
                     bt_os_callouts_t* callouts);
 
 /** Enable Bluetooth. */
-void bluetooth_enable(const std::string local_name);
+void bluetooth_enable(std::string local_name);
 
 /** Disable Bluetooth. */
 void bluetooth_disable();

@@ -267,7 +267,7 @@ protected:
   static const size_t MAX_HCI_ACL_LEN;
 
   SnoopLogger(os::Handler* handler, std::unique_ptr<SnoopLoggerSocketInterface> socket,
-              std::string snoop_dir_path, size_t max_packets_per_file,
+              const std::string& snoop_dir_path, size_t max_packets_per_file,
               size_t max_packets_per_buffer, const std::string& btsnoop_mode,
               bool qualcomm_debug_log_enabled, const std::chrono::milliseconds snooz_log_life_time,
               const std::chrono::milliseconds snooz_log_delete_alarm_interval);
@@ -277,7 +277,7 @@ protected:
   // Disable all filters
   void DisableFilters();
   // Check if the filter is enabled. Pass filter name as a string.
-  bool IsFilterEnabled(std::string filter_name);
+  bool IsFilterEnabled(const std::string& filter_name);
   // Check if packet should be filtered (rfcommchannelfiltered mode)
   bool ShouldFilterLog(bool is_received, uint8_t* packet);
   // Calculate packet length (snoopheadersfiltered mode)

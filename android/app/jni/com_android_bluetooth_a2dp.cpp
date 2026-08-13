@@ -318,7 +318,7 @@ static void initNative(JNIEnv* env, jobject object, jint maxConnectedAudioDevice
   std::vector<btav_a2dp_codec_config_t> codec_priorities =
           prepareCodecPreferences(env, object, codecConfigArray);
 
-  std::vector<btav_a2dp_codec_config_t> codec_offloading =
+  const std::vector<btav_a2dp_codec_config_t> codec_offloading =
           prepareCodecPreferences(env, object, codecOffloadingArray);
 
   std::vector<RawAddress> optional_codecs_disabled_devices =
@@ -437,7 +437,8 @@ static jboolean setCodecConfigPreferenceNative(JNIEnv* env, jobject object, jbyt
 
   log::info("{}: {}", bd_addr, btav_a2dp_codec_config_t::PrintCodecs(codec_preferences));
 
-  BtStatus status = btif_av_source_set_codec_config_preference(bd_addr, codec_preferences);
+  BtStatus status =
+          btif_av_source_set_codec_config_preference(bd_addr, std::move(codec_preferences));
   if (!status) {
     log::error("Failed codec configuration, status: {}", status);
   }

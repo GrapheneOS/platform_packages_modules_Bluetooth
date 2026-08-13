@@ -272,7 +272,7 @@ void LeAudioDeviceGroup::Deactivate(void) {
 
 bool LeAudioDeviceGroup::Activate(LeAudioContextType context_type,
                                   const BidirectionalPair<AudioContexts>& metadata_context_types,
-                                  BidirectionalPair<std::vector<uint8_t>> ccid_lists) {
+                                  const BidirectionalPair<std::vector<uint8_t>>& ccid_lists) {
   bool is_activate = false;
 
   /* This function activates ASEs which are already in Codec Configured for the active
@@ -3001,7 +3001,7 @@ void LeAudioDeviceGroup::StopConnSubrateIfNeeded() {
 bool LeAudioDeviceGroup::Configure(
         LeAudioContextType context_type,
         const types::BidirectionalPair<AudioContexts>& metadata_context_types,
-        types::BidirectionalPair<std::vector<uint8_t>> ccid_lists) {
+        const types::BidirectionalPair<std::vector<uint8_t>>& ccid_lists) {
   auto conf = GetConfiguration(context_type);
   if (!conf) {
     log::error("Requested context type: {} , is in mismatch with cached available contexts",
@@ -3085,7 +3085,7 @@ void LeAudioDeviceGroup::PrintDebugState(void) const {
 
 static void dumpAdditionalConfigurationData(
         std::stringstream& stream,
-        const std::shared_ptr<const types::AudioSetConfiguration> configuration) {
+        const std::shared_ptr<const types::AudioSetConfiguration>& configuration) {
   if (configuration == nullptr) {
     return;
   }

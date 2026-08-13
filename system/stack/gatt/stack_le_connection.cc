@@ -25,6 +25,8 @@
 #include <bluetooth/types/bt_transport.h>
 #include <com_android_bluetooth_flags.h>
 
+#include <utility>
+
 #include "hci/controller.h"
 #include "main/shim/acl_api.h"
 #include "main/shim/entry.h"

@@ -89,9 +89,9 @@ using namespace bluetooth;
 
 #define STORAGE_HID_DB_VERSION (1)
 
-static void btif_storage_hid_device_info(std::string bdstr, uint16_t attr_mask, uint8_t sub_class,
-                                         uint8_t app_id, uint16_t vendor_id, uint16_t product_id,
-                                         uint16_t version, uint8_t ctry_code,
+static void btif_storage_hid_device_info(const std::string& bdstr, uint16_t attr_mask,
+                                         uint8_t sub_class, uint8_t app_id, uint16_t vendor_id,
+                                         uint16_t product_id, uint16_t version, uint8_t ctry_code,
                                          uint16_t ssr_max_latency, uint16_t ssr_min_tout,
                                          uint16_t dl_len, uint8_t* dsc_list) {
   btif_config_set_int(bdstr, BTIF_STORAGE_KEY_HID_ATTR_MASK, attr_mask);
@@ -108,10 +108,10 @@ static void btif_storage_hid_device_info(std::string bdstr, uint16_t attr_mask, 
   }
 }
 
-static void btif_storage_hogp_device_info(std::string bdstr, uint16_t attr_mask, uint8_t sub_class,
-                                          uint8_t app_id, uint16_t vendor_id, uint16_t product_id,
-                                          uint16_t version, uint8_t ctry_code, uint16_t dl_len,
-                                          uint8_t* dsc_list) {
+static void btif_storage_hogp_device_info(const std::string& bdstr, uint16_t attr_mask,
+                                          uint8_t sub_class, uint8_t app_id, uint16_t vendor_id,
+                                          uint16_t product_id, uint16_t version, uint8_t ctry_code,
+                                          uint16_t dl_len, uint8_t* dsc_list) {
   btif_config_set_int(bdstr, BTIF_STORAGE_KEY_HOGP_ATTR_MASK, attr_mask);
   btif_config_set_int(bdstr, BTIF_STORAGE_KEY_HOGP_SUB_CLASS, sub_class);
   btif_config_set_int(bdstr, BTIF_STORAGE_KEY_HOGP_APP_ID, app_id);

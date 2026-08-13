@@ -66,7 +66,6 @@ public:
     LEGACY_KEY_ADDRESS,
     CLASSIC_ADDRESS,
     LE_IDENTITY_ADDRESS,
-    LE_LEGACY_PSEUDO_ADDRESS
   };
 
   Device(ConfigCache* config, const hci::Address& key_address,

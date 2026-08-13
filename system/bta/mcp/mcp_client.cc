@@ -453,7 +453,7 @@ public:
         if (should_disable) {
           std::weak_ptr<McpClientImpl> weak_self = shared_from_this();
           do_in_main_thread(base::BindOnce(
-                  [](std::weak_ptr<McpClientImpl> weak_self, RawAddress address,
+                  [](const std::weak_ptr<McpClientImpl>& weak_self, RawAddress address,
                      uint16_t service_handle) {
                     if (auto self = weak_self.lock()) {
                       self->DeregisterAndResetOtpClient(address, service_handle);

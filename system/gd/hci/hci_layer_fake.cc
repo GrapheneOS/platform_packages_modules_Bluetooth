@@ -144,7 +144,7 @@ void HciLayerFake::AssertNoQueuedCommand() {
 void HciLayerFake::RegisterEventHandler(
         EventCode event_code, common::ContextualCallback<void(const EventView&)> event_handler) {
   std::lock_guard lock(mutex_);
-  registered_events_[event_code] = event_handler;
+  registered_events_[event_code] = std::move(event_handler);
 }
 
 void HciLayerFake::UnregisterEventHandler(EventCode event_code) {
@@ -156,7 +156,7 @@ void HciLayerFake::RegisterLeEventHandler(
         SubeventCode subevent_code,
         common::ContextualCallback<void(const LeMetaEventView&)> event_handler) {
   std::lock_guard lock(mutex_);
-  registered_le_events_[subevent_code] = event_handler;
+  registered_le_events_[subevent_code] = std::move(event_handler);
 }
 
 void HciLayerFake::UnregisterLeEventHandler(SubeventCode subevent_code) {

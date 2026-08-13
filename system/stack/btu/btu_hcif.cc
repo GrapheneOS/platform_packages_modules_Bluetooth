@@ -38,6 +38,7 @@
 #include <com_android_bluetooth_flags.h>
 
 #include <cstdint>
+#include <utility>
 
 #include "btm_iso_api.h"
 #include "hci/hci_packets.h"
@@ -631,8 +632,8 @@ static void log_classic_pairing_event_status_only(const bluetooth::hci::CommandC
 }
 
 template <typename T>
-static void log_classic_pairing_event_status_bd_addr(bluetooth::hci::CommandCompleteView view,
-                                                     uint16_t opcode) {
+static void log_classic_pairing_event_status_bd_addr(
+        const bluetooth::hci::CommandCompleteView& view, uint16_t opcode) {
   auto complete_view = T::Create(view);
   if (!complete_view.IsValid()) {
     log::error("Invalid complete_view for op_code 0x{:04x}", opcode);
@@ -1019,15 +1020,15 @@ static void btu_hcif_hdl_command_complete(bluetooth::hci::CommandCompleteView vi
       break;
 
     case HCI_CREATE_CONNECTION_CANCEL:
-      btu_hcif_create_conn_cancel_complete(std::move(view));
+      btu_hcif_create_conn_cancel_complete(view);
       break;
 
     case HCI_READ_LOCAL_OOB_DATA:
-      btu_hcif_read_local_oob_complete(std::move(view));
+      btu_hcif_read_local_oob_complete(view);
       break;
 
     case HCI_READ_LOCAL_OOB_EXTENDED_DATA:
-      btu_hcif_read_local_oob_extended_complete(std::move(view));
+      btu_hcif_read_local_oob_extended_complete(view);
       break;
 
     case HCI_READ_INQ_TX_POWER_LEVEL:
@@ -1314,7 +1315,7 @@ void btu_hcif_proc_sp_req_evt(tBTM_SP_EVT event, const uint8_t* p) {
   btm_proc_sp_req_evt(event, bda, value);
 }
 void btu_hcif_create_conn_cancel_complete(bluetooth::hci::CommandCompleteView view) {
-  auto complete_view = bluetooth::hci::CreateConnectionCancelCompleteView::Create(view);
+  auto complete_view = bluetooth::hci::CreateConnectionCancelCompleteView::Create(std::move(view));
   if (!complete_view.IsValid()) {
     log::error("Invalid complete_view");
     return;
@@ -1325,7 +1326,8 @@ void btu_hcif_create_conn_cancel_complete(bluetooth::hci::CommandCompleteView vi
 }
 void btu_hcif_read_local_oob_complete(bluetooth::hci::CommandCompleteView view) {
   tBTM_SP_LOC_OOB evt_data = {};
-  auto read_local_oob_complete_view = bluetooth::hci::ReadLocalOobDataCompleteView::Create(view);
+  auto read_local_oob_complete_view =
+          bluetooth::hci::ReadLocalOobDataCompleteView::Create(std::move(view));
   if (!read_local_oob_complete_view.IsValid()) {
     log::error("Invalid read_local_oob_complete_view");
     return;
@@ -1343,7 +1345,7 @@ void btu_hcif_read_local_oob_complete(bluetooth::hci::CommandCompleteView view) 
 
 void btu_hcif_read_local_oob_extended_complete(bluetooth::hci::CommandCompleteView view) {
   auto read_local_oob_extended_complete_view =
-          bluetooth::hci::ReadLocalOobExtendedDataCompleteView::Create(view);
+          bluetooth::hci::ReadLocalOobExtendedDataCompleteView::Create(std::move(view));
   if (!read_local_oob_extended_complete_view.IsValid()) {
     log::error("Invalid read_local_oob_extended_complete_view");
     return;

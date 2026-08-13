@@ -253,7 +253,7 @@ public:
     return std::nullopt;
   }
 
-  void EnqueueCtpOp(HasCtpOp op) { pending_operations_.push_back(op); }
+  void EnqueueCtpOp(HasCtpOp op) { pending_operations_.push_back(std::move(op)); }
 
   void OnHasActivePresetCycleStatus(tCONN_ID conn_id, tGATT_STATUS status, void* user_data) {
     log::debug("status: {}", status);
@@ -568,7 +568,7 @@ public:
 
   ErrorCode CpPresetOperationCaller(
           HasCtpOp operation,
-          std::function<ErrorCode(HasDevice& device, HasCtpOp& operation)> write_cb) {
+          const std::function<ErrorCode(HasDevice& device, HasCtpOp& operation)>& write_cb) {
     log::debug("Operation: {}", operation);
     auto status = ErrorCode::NO_ERROR;
 

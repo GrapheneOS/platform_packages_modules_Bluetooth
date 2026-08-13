@@ -92,7 +92,7 @@ bool GetFolderItemsResponseBuilder::Serialize(const std::shared_ptr<::bluetooth:
   return true;
 }
 
-bool GetFolderItemsResponseBuilder::AddMediaPlayer(MediaPlayerItem item) {
+bool GetFolderItemsResponseBuilder::AddMediaPlayer(const MediaPlayerItem& item) {
   log::assert_that(scope_ == Scope::MEDIA_PLAYER_LIST,
                    "assert failed: scope_ == Scope::MEDIA_PLAYER_LIST");
 
@@ -104,7 +104,7 @@ bool GetFolderItemsResponseBuilder::AddMediaPlayer(MediaPlayerItem item) {
   return true;
 }
 
-bool GetFolderItemsResponseBuilder::AddSong(MediaElementItem item) {
+bool GetFolderItemsResponseBuilder::AddSong(const MediaElementItem& item) {
   log::assert_that(scope_ == Scope::VFS || scope_ == Scope::NOW_PLAYING,
                    "assert failed: scope_ == Scope::VFS || scope_ == Scope::NOW_PLAYING");
 
@@ -116,7 +116,7 @@ bool GetFolderItemsResponseBuilder::AddSong(MediaElementItem item) {
   return true;
 }
 
-bool GetFolderItemsResponseBuilder::AddFolder(FolderItem item) {
+bool GetFolderItemsResponseBuilder::AddFolder(const FolderItem& item) {
   log::assert_that(scope_ == Scope::VFS, "assert failed: scope_ == Scope::VFS");
 
   if (size() + item.size() > mtu_) {

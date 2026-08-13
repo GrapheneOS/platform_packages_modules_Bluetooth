@@ -41,6 +41,7 @@
 #include <com_android_bluetooth_flags.h>
 
 #include <cstdint>
+#include <utility>
 
 #include "bta/gatt/bta_gattc_int.h"
 #include "bta/include/bta_dm_acl.h"
@@ -192,7 +193,7 @@ static void disconnect_acl(tACL_CONN& p_acl, tHCI_STATUS reason, std::string com
   p_acl.disconnect_reason = reason;
 
   return bluetooth::shim::ACL_Disconnect(p_acl.hci_handle, p_acl.is_transport_br_edr(), reason,
-                                         comment);
+                                         std::move(comment));
 }
 
 void StackAclBtmAcl::hci_start_role_switch(tACL_CONN& p_acl) {
@@ -1500,7 +1501,7 @@ void btm_read_rssi_complete(bluetooth::hci::CommandCompleteView view) {
 
   /* If there was a registered callback, call it */
   if (p_cb) {
-    auto read_rssi_complete = bluetooth::hci::ReadRssiCompleteView::Create(view);
+    auto read_rssi_complete = bluetooth::hci::ReadRssiCompleteView::Create(std::move(view));
     RawAddress address = RawAddress::kEmpty;
     tBTM_STATUS status = tBTM_STATUS::BTM_SUCCESS;
     int8_t rssi = 0;
@@ -1543,7 +1544,7 @@ void btm_read_automatic_flush_timeout_complete(bluetooth::hci::CommandCompleteVi
 
   /* If there was a registered callback, call it */
   if (p_cb) {
-    auto complete = bluetooth::hci::ReadAutomaticFlushTimeoutCompleteView::Create(view);
+    auto complete = bluetooth::hci::ReadAutomaticFlushTimeoutCompleteView::Create(std::move(view));
     RawAddress address = RawAddress::kEmpty;
 
     if (complete.IsValid()) {
@@ -1994,7 +1995,7 @@ void btm_connection_request(const RawAddress& bda, const bluetooth::hci::ClassOf
 }
 
 void acl_disconnect_from_handle(uint16_t handle, tHCI_STATUS reason, std::string comment) {
-  acl_disconnect_after_role_switch(handle, reason, comment);
+  acl_disconnect_after_role_switch(handle, reason, std::move(comment));
 }
 
 // BLUETOOTH CORE SPECIFICATION Version 5.4 | Vol 4, Part E
@@ -2041,7 +2042,7 @@ void acl_disconnect_after_role_switch(uint16_t conn_handle, tHCI_STATUS reason,
     p_acl->rs_disc_pending = BTM_SEC_DISC_PENDING;
   } else {
     log::debug("Sending acl disconnect reason:{} [{}]", hci_error_code_text(reason), reason);
-    disconnect_acl(*p_acl, reason, comment);
+    disconnect_acl(*p_acl, reason, std::move(comment));
   }
 }
 

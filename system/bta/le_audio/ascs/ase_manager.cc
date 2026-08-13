@@ -67,7 +67,7 @@ struct AseManager::manager_impl : public hci::iso_manager::CigCallbacks,
   }
 
   manager_impl(std::shared_ptr<Ascs> ascs, AscsAseStateMachineFactory sm_factory,
-               IsoAppProxyFactory iso_app_factory)
+               const IsoAppProxyFactory& iso_app_factory)
       : weak_factory_(this) {
     ascs_ = std::move(ascs);
     sm_factory_ = std::move(sm_factory);
@@ -352,7 +352,8 @@ struct AseManager::manager_impl : public hci::iso_manager::CigCallbacks,
       }
     }
 
-    bluetooth::legacy::hci::GetInterface().ConfigureDataPath(direction, dataPathId, dataPathConfig);
+    bluetooth::legacy::hci::GetInterface().ConfigureDataPath(direction, dataPathId,
+                                                             std::move(dataPathConfig));
   }
 
   bluetooth::hci::iso_manager::iso_data_path_params GetIsoDataPathParams(
@@ -1225,9 +1226,9 @@ private:
 };
 
 AseManager::AseManager(std::shared_ptr<Ascs> ascs, AscsAseStateMachineFactory sm_factory,
-                       IsoAppProxyFactory iso_app_factory) {
-  manager_impl_ = std::make_unique<manager_impl>(std::move(ascs), std::move(sm_factory),
-                                                 std::move(iso_app_factory));
+                       const IsoAppProxyFactory& iso_app_factory) {
+  manager_impl_ =
+          std::make_unique<manager_impl>(std::move(ascs), std::move(sm_factory), iso_app_factory);
 }
 
 AseManager::~AseManager() { manager_impl_.reset(); }

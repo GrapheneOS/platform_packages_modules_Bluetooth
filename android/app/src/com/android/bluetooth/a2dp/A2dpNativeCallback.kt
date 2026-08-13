@@ -25,17 +25,10 @@ import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.profile.NativeCallback
 import com.android.internal.annotations.VisibleForTesting
 
+private const val TAG = "A2dpNativeCallback"
+
 class A2dpNativeCallback(adapterService: AdapterService, private val a2dpService: A2dpService) :
     NativeCallback(adapterService) {
-
-    companion object {
-        private val TAG: String = A2dpNativeCallback::class.java.simpleName
-
-        // Match up with btav_audio_state_t enum of bt_av.h
-        const val AUDIO_STATE_REMOTE_SUSPEND = 0
-        const val AUDIO_STATE_STOPPED = 1
-        const val AUDIO_STATE_STARTED = 2
-    }
 
     @VisibleForTesting
     fun onConnectionStateChanged(address: ByteArray, state: Int, reason: Int) {
@@ -77,5 +70,12 @@ class A2dpNativeCallback(adapterService: AdapterService, private val a2dpService
 
         Log.d(TAG, "isMandatoryCodecPreferred: optional preference \$enabled")
         return enabled == BluetoothA2dp.OPTIONAL_CODECS_PREF_DISABLED
+    }
+
+    companion object {
+        // Match up with btav_audio_state_t enum of bt_av.h
+        const val AUDIO_STATE_REMOTE_SUSPEND = 0
+        const val AUDIO_STATE_STOPPED = 1
+        const val AUDIO_STATE_STARTED = 2
     }
 }

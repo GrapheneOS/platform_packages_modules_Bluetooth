@@ -1589,7 +1589,7 @@ private:
     }
   }
 
-  void CsisActiveDiscovery(std::shared_ptr<CsisGroup> csis_group) {
+  void CsisActiveDiscovery(const std::shared_ptr<CsisGroup>& csis_group) {
     if (csis_group->GetDiscoveryState() != CsisDiscoveryState::CSIS_DISCOVERY_IDLE) {
       log::error("Incorrect ase group: {}, state 0x{:02x}", csis_group->GetGroupId(),
                  static_cast<int>(csis_group->GetDiscoveryState()));
@@ -1870,7 +1870,7 @@ private:
     });
   }
 
-  void DoDisconnectCleanUp(std::shared_ptr<CsisDevice> device) {
+  void DoDisconnectCleanUp(const std::shared_ptr<CsisDevice>& device) {
     log::info("{}", device->addr);
 
     DeregisterNotifications(device);
@@ -1881,7 +1881,7 @@ private:
     }
   }
 
-  bool OnCsisServiceFound(std::shared_ptr<CsisDevice> device, const gatt::Service* service,
+  bool OnCsisServiceFound(const std::shared_ptr<CsisDevice>& device, const gatt::Service* service,
                           const bluetooth::Uuid& context_uuid, bool is_last_instance) {
     log::debug("service handle: 0x{:04x}, end handle: 0x{:04x}, uuid: {}", service->handle,
                service->end_handle, context_uuid.ToString());
@@ -2258,7 +2258,7 @@ public:
     }
   }
 
-  void ClearDeviceInformationAndStartSearch(std::shared_ptr<CsisDevice> device,
+  void ClearDeviceInformationAndStartSearch(const std::shared_ptr<CsisDevice>& device,
                                             bool search_request = true) {
     log::verbose("{}", device->addr);
     if (device->is_gatt_service_valid == false) {

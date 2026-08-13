@@ -23,6 +23,8 @@
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/uuid.h>
 
+#include <utility>
+
 #include "btm_ble_api.h"
 #include "osi/include/allocator.h"
 #include "stack/btm/btm_ble_int.h"

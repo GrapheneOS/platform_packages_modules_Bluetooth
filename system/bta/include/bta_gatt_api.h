@@ -97,7 +97,7 @@ struct tBTA_GATTC_CBACK {
   void (*p_exec_cb)(tCONN_ID conn_id, tGATT_STATUS status){nullptr};
   void (*p_srvc_chg_cb)(const RawAddress& remote_bda, tCONN_ID conn_id){nullptr};
   bluetooth::stack::tGATT_ENC_CMPL_CB* p_enc_cmpl_cb{nullptr};
-  void (*p_cfg_mtu_cb)(tCONN_ID conn_id, tGATT_STATUS status, uint16_t mtu){nullptr};
+  bluetooth::stack::tGATT_MTU_CHANGED_CBACK* p_cfg_mtu_cb{nullptr};
   bluetooth::stack::tGATT_CONGESTION_CBACK* p_congest_cb{nullptr};
   bluetooth::stack::tGATT_PHY_UPDATE_CB* p_phy_update_cb{nullptr};
   bluetooth::stack::tGATT_CONN_UPDATE_CB* p_conn_update_cb{nullptr};

@@ -56,7 +56,7 @@ public:
           const ConnectionCompleteView& connection_complete,
           common::ContextualOnceCallback<void()> handle_outgoing_connection,
           common::ContextualOnceCallback<void()> handle_incoming_connection,
-          common::ContextualOnceCallback<void(std::string)> handle_unknown_connection);
+          common::ContextualOnceCallback<void(const std::string&)> handle_unknown_connection);
 
   // Same as above, but for the outgoing ACL connection in particular (and no callbacks)
   void ReportOutgoingAclConnectionFailure();

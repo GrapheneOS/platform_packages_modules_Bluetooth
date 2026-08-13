@@ -18,12 +18,13 @@
 
 #undef NDEBUG
 #include <cassert>
+#include <utility>
 
 namespace bluetooth {
 namespace packet {
 
 View::View(std::shared_ptr<const std::vector<uint8_t>> data, size_t begin, size_t end)
-    : data_(data),
+    : data_(std::move(data)),
       begin_(begin < data_->size() ? begin : data_->size()),
       end_(end < data_->size() ? end : data_->size()) {}
 

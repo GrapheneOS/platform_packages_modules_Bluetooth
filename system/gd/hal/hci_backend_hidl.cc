@@ -21,6 +21,8 @@
 #include <bluetooth/sysprop.h>
 #include <com_android_bluetooth_flags.h>
 
+#include <utility>
+
 #include "common/stop_watch.h"
 #include "common/watchdog.h"
 #include "hal/hci_backend.h"
@@ -42,7 +44,8 @@ namespace bluetooth::hal {
 
 class HidlHciCallbacks : public IBluetoothHciCallbacks_1_1 {
 public:
-  HidlHciCallbacks(std::shared_ptr<HciBackendCallbacks> callbacks) : callbacks_(callbacks) {}
+  HidlHciCallbacks(std::shared_ptr<HciBackendCallbacks> callbacks)
+      : callbacks_(std::move(callbacks)) {}
 
   using HidlStatus = ::android::hardware::bluetooth::V1_0::Status;
   Return<void> initializationComplete(HidlStatus status) override {

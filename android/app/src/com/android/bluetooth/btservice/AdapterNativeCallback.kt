@@ -22,12 +22,12 @@ import android.util.Log
 import com.android.bluetooth.Util
 import com.android.bluetooth.profile.NativeCallback
 
+private const val TAG = "${Util.BT_PREFIX}AdapterNativeCallback"
+
 class AdapterNativeCallback(
     adapterService: AdapterService,
     private val adapterProperties: AdapterProperties,
 ) : NativeCallback(adapterService) {
-
-    private val TAG = Util.BT_PREFIX + AdapterNativeCallback::class.java.simpleName
 
     private var remoteDevices: RemoteDevices? = null
     private var bondStateMachine: BondStateMachine? = null

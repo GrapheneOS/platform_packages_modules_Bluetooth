@@ -618,10 +618,9 @@ public:
    * @param codec_preferences codec preferences for stream reconfiguration
    * @param reconf_ready_promise promise fulfilled when the reconfiguration done
    */
-  BtStatus SetPeerReconfigureStreamData(
-          const RawAddress& peer_address,
-          const std::vector<btav_a2dp_codec_config_t>& codec_preferences,
-          std::promise<A2dpTransitionStatus> reconf_ready_promise) {
+  BtStatus SetPeerReconfigureStreamData(const RawAddress& peer_address,
+                                        std::vector<btav_a2dp_codec_config_t> codec_preferences,
+                                        std::promise<A2dpTransitionStatus> reconf_ready_promise) {
     std::lock_guard<std::recursive_mutex> lock(btifavsource_peers_lock_);
 
     BtifAvPeer* peer = FindPeer(peer_address);
@@ -632,7 +631,7 @@ public:
     }
 
     btif_av_reconfig_req_t reconf_stream_req = {
-            .codec_preferences = codec_preferences,
+            .codec_preferences = std::move(codec_preferences),
             .reconf_ready_promise = std::move(reconf_ready_promise),
     };
 
@@ -819,7 +818,7 @@ static void btif_av_handle_event(tAVDT_TSEP peer_sep, const RawAddress& peer_add
                                  tBTA_AV_HNDL bta_handle, const BtifAvEvent& btif_av_event);
 static void btif_debug_av_peer_dump(int fd, const BtifAvPeer& peer);
 static void btif_report_connection_state(const RawAddress& peer_address,
-                                         btav_connection_state_t state, const BtStatus status,
+                                         btav_connection_state_t state, BtStatus status,
                                          uint8_t error_code, const A2dpType local_a2dp_type);
 static void btif_report_audio_state(const RawAddress& peer_address, btav_audio_state_t state,
                                     const A2dpType local_a2dp_type);
@@ -1220,11 +1219,12 @@ void BtifAvSource::Init(btav_source_callbacks_t* callbacks, int max_connected_au
   CleanupAllPeers();
 
   auto a2dp_offload_enabled = GetInterfaceToProfiles()->config->isA2DPOffloadEnabled();
-  log::info("a2dp_offload.enable={}", a2dp_offload_enabled);
+  log::info("a2dp_offload_enabled={}", a2dp_offload_enabled);
 
   tBTM_BLE_VSC_CB vsc_cb = {};
   BTM_BleGetVendorCapabilities(&vsc_cb);
   bool offload_v2_supported = vsc_cb.version_supported >= 0x0104 && vsc_cb.a2dp_offload_v2_support;
+  log::info("offload_v2_supported={}", offload_v2_supported);
 
   btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates =
           com_android_bluetooth_flags_a2dp_get_supported_pcm_sample_rates()
@@ -3074,9 +3074,6 @@ static void btif_av_sink_initiate_av_open_timer_timeout(void* data) {
 
 /**
  * Report the A2DP connection state
- *
- * @param peer_address the peer address
- * @param state the connection state
  */
 static void btif_report_connection_state(const RawAddress& peer_address,
                                          btav_connection_state_t state, BtStatus status,
@@ -3910,7 +3907,7 @@ BtStatus btif_av_source_set_codec_config_preference(
   std::future<A2dpTransitionStatus> peer_ready_future = peer_ready_promise.get_future();
   BtStatus status = BtifStatus(FAIL);
 
-  status = btif_av_source.SetPeerReconfigureStreamData(peer_address, codec_preferences,
+  status = btif_av_source.SetPeerReconfigureStreamData(peer_address, std::move(codec_preferences),
                                                        std::move(peer_ready_promise));
   if (!status) {
     log::error("SetPeerReconfigureStreamData failed, status: {}", status);

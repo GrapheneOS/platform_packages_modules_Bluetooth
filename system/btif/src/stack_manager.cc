@@ -158,7 +158,7 @@ void stack_init(bluetooth::core::CoreInterface* interface) {
 }
 
 // Synchronous function to start up the stack
-void stack_enable(ProfileStartCallback startProfiles, const std::string local_name) {
+void stack_enable(ProfileStartCallback startProfiles, std::string local_name) {
   log::info("Bringing up the stack");
   log::assert_that(!is_running, "assert failed: !is_running");
   log::assert_that(stack_is_initialized, "assert failed: stack_is_initialized");
@@ -167,7 +167,7 @@ void stack_enable(ProfileStartCallback startProfiles, const std::string local_na
   std::future<void> enable_future = enable_promise.get_future();
 
   do_in_main_thread(base::BindOnce(
-          [](ProfileStartCallback startProfiles, const std::string local_name,
+          [](ProfileStartCallback startProfiles, std::string local_name,
              std::promise<void> enable_promise) {
             get_btm_client_interface().lifecycle.btm_init();
 
@@ -194,12 +194,12 @@ void stack_enable(ProfileStartCallback startProfiles, const std::string local_na
             btm_acl_device_down();
             get_btm_client_interface().lifecycle.BTM_reset_complete();
 
-            BTA_dm_on_hw_on(local_name, std::move(enable_promise));
+            BTA_dm_on_hw_on(std::move(local_name), std::move(enable_promise));
 
             bluetooth::ras::GetRasServer()->Initialize();
             bluetooth::ras::GetRasClient()->Initialize();
           },
-          startProfiles, local_name, std::move(enable_promise)));
+          startProfiles, std::move(local_name), std::move(enable_promise)));
 
   log::info("waiting for bringup on main_thread to finish...");
   enable_future.wait();

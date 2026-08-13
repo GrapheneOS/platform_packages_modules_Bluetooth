@@ -113,7 +113,7 @@ BtStatus do_in_jni_thread(base::OnceClosure task) {
 
 bool is_on_jni_thread() { return jni_thread.IsRunningOnSameThread(); }
 
-static void do_post_on_bt_jni(BtJniClosure closure) { closure(); }
+static void do_post_on_bt_jni(const BtJniClosure& closure) { closure(); }
 
 void post_on_bt_jni(BtJniClosure closure) {
   log::assert_that(do_in_jni_thread(base::BindOnce(do_post_on_bt_jni, std::move(closure))),

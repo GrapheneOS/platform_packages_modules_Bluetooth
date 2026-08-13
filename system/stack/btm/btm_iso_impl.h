@@ -684,7 +684,7 @@ struct iso_impl {
                    std::format("cig_id:0x{:02x} (f:{})", cig_id, force));
   }
 
-  void on_status_establish_cis(const struct cis_establish_params conn_params, uint8_t* stream,
+  void on_status_establish_cis(const struct cis_establish_params& conn_params, uint8_t* stream,
                                uint16_t len) {
     uint8_t status;
 

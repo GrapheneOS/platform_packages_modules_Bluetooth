@@ -38,7 +38,7 @@ static std::unordered_map<const void*, bluetooth::shim::DumpsysFunction> dumpsys
 void bluetooth::shim::RegisterDumpsysFunction(const void* token, DumpsysFunction func) {
   log::assert_that(dumpsys_functions_.find(token) == dumpsys_functions_.end(),
                    "assert failed: dumpsys_functions_.find(token) == dumpsys_functions_.end()");
-  dumpsys_functions_.insert({token, func});
+  dumpsys_functions_.insert({token, std::move(func)});
 }
 
 void bluetooth::shim::UnregisterDumpsysFunction(const void* token) {

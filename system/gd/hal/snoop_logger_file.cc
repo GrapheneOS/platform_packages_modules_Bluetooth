@@ -21,6 +21,8 @@
 #ifdef __ANDROID__
 #include <private/android_filesystem_config.h>
 #include <unistd.h>
+
+#include <utility>
 #endif  // __ANDROID__
 
 #include "hal/snoop_logger.h"
@@ -58,7 +60,7 @@ static std::string get_permissions_string(std::filesystem::perms p) {
 
 // The expected permissions and group for the created directory is like:
 //   drwxrwxr-x bluetooth bluetooth
-bool create_log_directories(std::filesystem::path dir) {
+bool create_log_directories(const std::filesystem::path& dir) {
   if (std::filesystem::exists(dir)) {
     log::info("Directory {} already exists with permission {}", dir.string(),
               get_permissions_string(std::filesystem::status(dir).permissions()));
@@ -91,7 +93,7 @@ bool create_log_directories(std::filesystem::path dir) {
 
 SnoopLoggerFile::SnoopLoggerFile(std::filesystem::path snoop_dir_path, bool is_filtered,
                                  int max_packet_count)
-    : snoop_dir_path_(snoop_dir_path),
+    : snoop_dir_path_(std::move(snoop_dir_path)),
       is_filtered_(is_filtered),
       max_packets_per_file_(max_packet_count) {
   snoop_log_path_ = AssembleFileName(snoop_dir_path_, false, is_filtered_, false);
@@ -211,12 +213,12 @@ std::filesystem::path SnoopLoggerFile::AssembleFileName(const std::filesystem::p
   return log_path;
 }
 
-void SnoopLoggerFile::DeleteBtsnoopFiles(const std::filesystem::path dir_path, bool is_filtered) {
+void SnoopLoggerFile::DeleteBtsnoopFiles(const std::filesystem::path& dir_path, bool is_filtered) {
   delete_log_file(AssembleFileName(dir_path, false, is_filtered, false));
   delete_log_file(AssembleFileName(dir_path, false, is_filtered, true));
 }
 
-void SnoopLoggerFile::DeleteBtsnoozFiles(const std::filesystem::path dir_path) {
+void SnoopLoggerFile::DeleteBtsnoozFiles(const std::filesystem::path& dir_path) {
   delete_log_file(AssembleFileName(dir_path, true, false, false));
   delete_log_file(AssembleFileName(dir_path, true, false, true));
 }

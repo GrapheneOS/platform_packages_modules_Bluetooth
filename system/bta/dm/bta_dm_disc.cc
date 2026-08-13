@@ -27,6 +27,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -194,8 +195,8 @@ void bta_dm_sdp_finished(RawAddress bda, tBTA_STATUS result, std::vector<bluetoo
                          std::vector<bluetooth::Uuid> gatt_uuids) {
   bta_dm_disc_sm_execute(BTA_DM_DISCOVERY_RESULT_EVT, std::make_unique<tBTA_DM_MSG>(tBTA_DM_SVC_RES{
                                                               .bd_addr = bda,
-                                                              .uuids = uuids,
-                                                              .gatt_uuids = gatt_uuids,
+                                                              .uuids = std::move(uuids),
+                                                              .gatt_uuids = std::move(gatt_uuids),
                                                               .result = result,
                                                       }));
 }
@@ -432,7 +433,7 @@ void bta_dm_disc_override_sdp_performer_for_testing(
   if (test_sdp_performer.is_null()) {
     sdp_performer = default_sdp_performer;
   } else {
-    sdp_performer = test_sdp_performer;
+    sdp_performer = std::move(test_sdp_performer);
   }
 }
 void bta_dm_disc_override_gatt_performer_for_testing(
@@ -440,7 +441,7 @@ void bta_dm_disc_override_gatt_performer_for_testing(
   if (test_gatt_performer.is_null()) {
     gatt_performer = default_gatt_performer;
   } else {
-    gatt_performer = test_gatt_performer;
+    gatt_performer = std::move(test_gatt_performer);
   }
 }
 
@@ -512,7 +513,7 @@ void bta_dm_gatt_finished(RawAddress bda, tBTA_STATUS result,
   bta_dm_disc_sm_execute(BTA_DM_DISCOVERY_RESULT_EVT, std::make_unique<tBTA_DM_MSG>(tBTA_DM_SVC_RES{
                                                               .bd_addr = bda,
                                                               .is_gatt_over_ble = true,
-                                                              .gatt_uuids = gatt_uuids,
+                                                              .gatt_uuids = std::move(gatt_uuids),
                                                               .result = result,
                                                       }));
 }

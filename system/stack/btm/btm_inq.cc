@@ -39,6 +39,7 @@
 #include <mutex>
 #include <optional>
 #include <span>
+#include <utility>
 
 #include "btif/include/btif_dm.h"
 #include "common/time_util.h"
@@ -1168,7 +1169,7 @@ static void btm_process_inq_results_standard(EventView event) {
     return;
   }
 
-  auto standard_view = InquiryResultView::Create(event);
+  auto standard_view = InquiryResultView::Create(std::move(event));
   log::assert_that(standard_view.IsValid(), "assert failed: standard_view.IsValid()");
   auto responses = standard_view.GetResponses();
 
@@ -1292,7 +1293,7 @@ static void btm_process_inq_results_rssi(EventView event) {
     return;
   }
 
-  auto rssi_view = InquiryResultWithRssiView::Create(event);
+  auto rssi_view = InquiryResultWithRssiView::Create(std::move(event));
   log::assert_that(rssi_view.IsValid(), "assert failed: rssi_view.IsValid()");
   auto responses = rssi_view.GetResponses();
 
@@ -1433,7 +1434,7 @@ static void btm_process_inq_results_extended(EventView event) {
     return;
   }
 
-  auto extended_view = ExtendedInquiryResultView::Create(event);
+  auto extended_view = ExtendedInquiryResultView::Create(std::move(event));
   log::assert_that(extended_view.IsValid(), "assert failed: extended_view.IsValid()");
 
   btm_cb.neighbor.classic_inquiry.results++;
@@ -2125,7 +2126,7 @@ static void btm_set_eir_uuid(const uint8_t* p_eir, tBTM_INQ_RESULTS* p_results) 
 }
 
 static void on_inquiry_complete(EventView event) {
-  auto complete = InquiryCompleteView::Create(event);
+  auto complete = InquiryCompleteView::Create(std::move(event));
   log::assert_that(complete.IsValid(), "assert failed: complete.IsValid()");
   auto status = to_hci_status_code(static_cast<uint8_t>(complete.GetStatus()));
 
@@ -2147,16 +2148,16 @@ static void on_incoming_hci_event(EventView event) {
   auto event_code = event.GetEventCode();
   switch (event_code) {
     case EventCode::INQUIRY_COMPLETE:
-      on_inquiry_complete(event);
+      on_inquiry_complete(std::move(event));
       break;
     case EventCode::INQUIRY_RESULT:
-      btm_process_inq_results_standard(event);
+      btm_process_inq_results_standard(std::move(event));
       break;
     case EventCode::INQUIRY_RESULT_WITH_RSSI:
-      btm_process_inq_results_rssi(event);
+      btm_process_inq_results_rssi(std::move(event));
       break;
     case EventCode::EXTENDED_INQUIRY_RESULT:
-      btm_process_inq_results_extended(event);
+      btm_process_inq_results_extended(std::move(event));
       break;
     default:
       log::warn("Dropping unhandled event: {}", EventCodeText(event_code));

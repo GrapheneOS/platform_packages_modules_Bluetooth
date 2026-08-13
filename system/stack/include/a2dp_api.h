@@ -157,7 +157,7 @@ bool A2DP_AddRecord(uint16_t service_uuid, char* p_service_name, char* p_provide
  *
  *****************************************************************************/
 tA2DP_STATUS A2DP_FindService(uint16_t service_uuid, const RawAddress& bd_addr,
-                              tA2DP_SDP_DB_PARAMS* p_db, tA2DP_FIND_CBACK p_cback);
+                              tA2DP_SDP_DB_PARAMS* p_db, const tA2DP_FIND_CBACK& p_cback);
 
 /******************************************************************************
  *

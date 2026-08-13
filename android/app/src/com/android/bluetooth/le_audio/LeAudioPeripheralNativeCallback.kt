@@ -19,6 +19,8 @@ package com.android.bluetooth.le_audio
 import android.util.Log
 import com.android.bluetooth.btservice.AdapterService
 
+private const val TAG = "LeAudioPeripheralNativeCallback'"
+
 class LeAudioPeripheralNativeCallback(
     private val adapterService: AdapterService,
     private val service: LeAudioPeripheralService,
@@ -103,6 +105,5 @@ class LeAudioPeripheralNativeCallback(
         // Do not modify without updating the HAL bt_le_server_audio.h files.
         const val CONNECTION_STATE_DISCONNECTED = 0
         const val CONNECTION_STATE_CONNECTED = 1
-        private val TAG = LeAudioPeripheralNativeCallback::class.java.simpleName
     }
 }

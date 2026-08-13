@@ -65,11 +65,11 @@ public:
                       do_in_main_thread(base::BindOnce(
                               [](::BleAdvertiserInterface::AdvertiserStatusCallback cb, uint8_t id,
                                  AdvertisingCallback::AdvertisingStatus status) {
-                                cb.Run(id, static_cast<uint8_t>(status));
+                                std::move(cb).Run(id, static_cast<uint8_t>(status));
                               },
-                              cb, id, status));
+                              std::move(cb), id, status));
                     },
-                    cb));
+                    std::move(cb)));
   }
 
   // ::BleAdvertiserInterface

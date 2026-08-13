@@ -34,11 +34,13 @@ bool InitMetricIdAllocator(const std::unordered_map<RawAddress, int>& paired_dev
     paired_device_map_gd[address] = device.second;
   }
 
-  CallbackGd save_id_callback_gd = [save_id_callback](const Address& address, const int id) {
+  CallbackGd save_id_callback_gd = [save_id_callback = std::move(save_id_callback)](
+                                           const Address& address, const int id) {
     return save_id_callback(bluetooth::ToRawAddress(address), id);
   };
-  CallbackGd forget_device_callback_gd = [forget_device_callback](const Address& address,
-                                                                  const int id) {
+  CallbackGd forget_device_callback_gd = [forget_device_callback =
+                                                  std::move(forget_device_callback)](
+                                                 const Address& address, const int id) {
     return forget_device_callback(bluetooth::ToRawAddress(address), id);
   };
   return MetricIdManager::GetInstance().Init(paired_device_map_gd, save_id_callback_gd,

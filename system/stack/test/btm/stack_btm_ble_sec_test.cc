@@ -985,6 +985,65 @@ TEST_F(StackBtmBleSecTest, btm_proc_smp_cback_tak_in_progress_aborts_tak_for_pai
   EXPECT_EQ(nullptr, p_device->sec_rec.tak_info);
 }
 
+TEST_F(StackBtmBleSecTest, btm_proc_smp_cback_tak_waiting_aborts_tak_for_pairing) {
+  set_com_android_bluetooth_flags_encryption_using_transient_application_key(true);
+  const RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
+  ASSERT_NE(nullptr, p_device);
+  p_device->ble_hci_handle = 0x1234;
+  p_device->device_type |= BT_DEVICE_TYPE_BLE;
+  Tak key = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+  p_device->sec_rec.tak_info = std::make_unique<BtmSecTakInfo>(key, false /* peripheral */);
+  p_device->sec_rec.tak_info->state = TAK_STATE_WAITING;
+
+  tSMP_EVT_DATA smp_data = {};
+
+  EXPECT_CALL(mock_tak_callback_, Callback(bd_addr, TAK_STATE_NONE, tBTM_STATUS::BTM_BUSY))
+          .Times(1);
+
+  EXPECT_EQ(tBTM_STATUS::BTM_SUCCESS, btm_proc_smp_cback(SMP_SEC_REQUEST_EVT, bd_addr, &smp_data));
+  EXPECT_EQ(nullptr, p_device->sec_rec.tak_info);
+}
+
+TEST_F(StackBtmBleSecTest, btm_proc_smp_cback_tak_encrypted_rejects_consent_req) {
+  set_com_android_bluetooth_flags_encryption_using_transient_application_key(true);
+  const RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
+  ASSERT_NE(nullptr, p_device);
+  p_device->ble_hci_handle = 0x1234;
+  p_device->device_type |= BT_DEVICE_TYPE_BLE;
+  Tak key = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+  p_device->sec_rec.tak_info = std::make_unique<BtmSecTakInfo>(key, p_device->role_central);
+  p_device->sec_rec.tak_info->state = TAK_STATE_ENCRYPTED;
+
+  int initial_smp_cancel_calls = get_func_call_count("SMP_PairCancel");
+
+  tSMP_EVT_DATA smp_data = {};
+  EXPECT_EQ(tBTM_STATUS::BTM_BUSY, btm_proc_smp_cback(SMP_CONSENT_REQ_EVT, bd_addr, &smp_data));
+
+  EXPECT_EQ(get_func_call_count("SMP_PairCancel"), initial_smp_cancel_calls + 1);
+}
+
+TEST_F(StackBtmBleSecTest, btm_proc_smp_cback_tak_collision_flag_disabled) {
+  set_com_android_bluetooth_flags_encryption_using_transient_application_key(false);
+  const RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
+  ASSERT_NE(nullptr, p_device);
+  p_device->ble_hci_handle = 0x1234;
+  p_device->device_type |= BT_DEVICE_TYPE_BLE;
+  Tak key = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+  p_device->sec_rec.tak_info = std::make_unique<BtmSecTakInfo>(key, p_device->role_central);
+  p_device->sec_rec.tak_info->state = TAK_STATE_ENCRYPTED;
+
+  int initial_smp_cancel_calls = get_func_call_count("SMP_PairCancel");
+
+  tSMP_EVT_DATA smp_data = {};
+  EXPECT_EQ(tBTM_STATUS::BTM_SUCCESS, btm_proc_smp_cback(SMP_SEC_REQUEST_EVT, bd_addr, &smp_data));
+
+  // SMP_PairCancel should NOT have been called when flag is disabled
+  EXPECT_EQ(get_func_call_count("SMP_PairCancel"), initial_smp_cancel_calls);
+}
+
 TEST_F(StackBtmBleSecTest, btm_ble_start_tak_no_link) {
   set_com_android_bluetooth_flags_encryption_using_transient_application_key(true);
   const RawAddress bd_addr = RawAddress("11:22:33:44:55:66");

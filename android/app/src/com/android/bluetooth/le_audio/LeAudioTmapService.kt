@@ -23,6 +23,8 @@ import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.profile.ProfileService
 
+private const val TAG = "${Util.BT_PREFIX}LeAudioTmapService"
+
 class LeAudioTmapService(adapterService: AdapterService) :
     ProfileService(BluetoothProfile.TMAP_SERVER, adapterService) {
     private val gattServer: LeAudioTmapGattServer
@@ -45,8 +47,6 @@ class LeAudioTmapService(adapterService: AdapterService) :
     }
 
     companion object {
-        private val TAG = Util.BT_PREFIX + LeAudioTmapService::class.java.simpleName
-
         @JvmStatic
         fun isEnabled(): Boolean {
             return Flags.leaudioCentralizeTmap() &&

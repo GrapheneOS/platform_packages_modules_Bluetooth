@@ -21,6 +21,8 @@
 #include <bluetooth/metrics/os_metrics.h>
 #include <com_android_bluetooth_flags.h>
 
+#include <utility>
+
 #include "hci/address.h"
 #include "hci/event_checkers.h"
 

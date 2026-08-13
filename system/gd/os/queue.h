@@ -97,7 +97,7 @@ public:
   std::unique_ptr<T> TryDequeue() override;
 
 private:
-  void EnqueueCallbackInternal(EnqueueCallback callback);
+  void EnqueueCallbackInternal(const EnqueueCallback& callback);
   // An internal queue that holds at most |capacity| pieces of data
   std::queue<std::unique_ptr<T>> queue_;
   // A mutex that guards data in this queue
@@ -273,7 +273,7 @@ std::unique_ptr<T> Queue<T>::TryDequeue() {
 }
 
 template <typename T>
-void Queue<T>::EnqueueCallbackInternal(EnqueueCallback callback) {
+void Queue<T>::EnqueueCallbackInternal(const EnqueueCallback& callback) {
   std::unique_ptr<T> data = callback.Run();
   log::assert_that(data != nullptr, "assert failed: data != nullptr");
   std::lock_guard<std::mutex> lock(mutex_);

@@ -41,7 +41,7 @@ namespace common {
 
 void LogConnectionAdminAuditEvent([[maybe_unused]] const char* action,
                                   [[maybe_unused]] const hci::Address& address,
-                                  [[maybe_unused]] BtStatus status) {
+                                  [[maybe_unused]] const BtStatus& status) {
 #if defined(__ANDROID__) && !defined(FUZZ_TARGET)
 
   android_log_event_list(SEC_TAG_BLUETOOTH_CONNECTION)

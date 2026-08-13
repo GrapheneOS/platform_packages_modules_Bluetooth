@@ -266,7 +266,7 @@ void HciHalImpl::sendHciCommand(HciPacket command) {
   std::vector<uint8_t> packet = std::move(command);
   btsnoop_logger_->Capture(packet, SnoopLogger::Direction::OUTGOING, SnoopLogger::PacketType::CMD);
   packet.insert(packet.cbegin(), kH4Command);
-  write_to_fd(packet);
+  write_to_fd(std::move(packet));
 }
 
 void HciHalImpl::sendAclData(HciPacket data) {
@@ -275,7 +275,7 @@ void HciHalImpl::sendAclData(HciPacket data) {
   std::vector<uint8_t> packet = std::move(data);
   btsnoop_logger_->Capture(packet, SnoopLogger::Direction::OUTGOING, SnoopLogger::PacketType::ACL);
   packet.insert(packet.cbegin(), kH4Acl);
-  write_to_fd(packet);
+  write_to_fd(std::move(packet));
 }
 
 void HciHalImpl::sendScoData(HciPacket data) {
@@ -284,7 +284,7 @@ void HciHalImpl::sendScoData(HciPacket data) {
   std::vector<uint8_t> packet = std::move(data);
   btsnoop_logger_->Capture(packet, SnoopLogger::Direction::OUTGOING, SnoopLogger::PacketType::SCO);
   packet.insert(packet.cbegin(), kH4Sco);
-  write_to_fd(packet);
+  write_to_fd(std::move(packet));
 }
 
 void HciHalImpl::sendIsoData(HciPacket data) {
@@ -293,7 +293,7 @@ void HciHalImpl::sendIsoData(HciPacket data) {
   std::vector<uint8_t> packet = std::move(data);
   btsnoop_logger_->Capture(packet, SnoopLogger::Direction::OUTGOING, SnoopLogger::PacketType::ISO);
   packet.insert(packet.cbegin(), kH4Iso);
-  write_to_fd(packet);
+  write_to_fd(std::move(packet));
 }
 
 uint16_t HciHalImpl::getMsftOpcode() {
@@ -352,7 +352,7 @@ HciHalImpl::~HciHalImpl() {
 
 void HciHalImpl::write_to_fd(HciPacket packet) {
   // TODO(chromeos-bt-team@): replace this with new queue when it's ready
-  hci_outgoing_queue_.emplace(packet);
+  hci_outgoing_queue_.emplace(std::move(packet));
   if (hci_outgoing_queue_.size() == 1) {
     hci_incoming_thread_.GetReactor()->ModifyRegistration(reactable_,
                                                           os::Reactor::REACT_ON_READ_WRITE);

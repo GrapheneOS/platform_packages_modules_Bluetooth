@@ -44,8 +44,8 @@ tBTM_STATUS bluetooth::shim::BTM_DisconnectAllAcls() {
 }
 
 tBTM_STATUS bluetooth::shim::BTM_AllowWakeByHid(
-        std::vector<RawAddress> classic_hid_devices,
-        std::vector<std::pair<RawAddress, uint8_t>> /* le_hid_devices */) {
+        const std::vector<RawAddress>& classic_hid_devices,
+        const std::vector<std::pair<RawAddress, uint8_t>>& /* le_hid_devices */) {
   // Allow classic HID wake.
   auto controller = GetController();
   for (auto device : classic_hid_devices) {

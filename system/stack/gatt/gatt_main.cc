@@ -27,12 +27,14 @@
 #include <bluetooth/types/address.h>
 #include <com_android_bluetooth_flags.h>
 
+#include <utility>
+
 #include "btif/include/btif_debug_conn.h"
 #include "btif/include/btif_storage.h"
 #include "device/include/interop.h"
 #include "internal_include/bt_target.h"
-#include "stack/btm/btm_dev.h"
 #include "osi/include/allocator.h"
+#include "stack/btm/btm_dev.h"
 #include "stack/connection_manager/connection_manager.h"
 #include "stack/eatt/eatt.h"
 #include "stack/gatt/gatt_int.h"
@@ -184,7 +186,7 @@ void gatt_force_disconnect(tGATT_TCB* p_tcb, std::string comment) {
   if (hci_handle == HCI_INVALID_HANDLE) {
     log::warn("Unable to disconnect - no handle");
   } else {
-    acl_disconnect_from_handle(hci_handle, HCI_ERR_PEER_USER, comment);
+    acl_disconnect_from_handle(hci_handle, HCI_ERR_PEER_USER, std::move(comment));
   }
 }
 

@@ -935,6 +935,12 @@ static void bta_ag_sco_event(tBTA_AG_SCB* p_scb, uint8_t event) {
           break;
 
         case BTA_AG_SCO_CLOSE_E:
+          if (com_android_bluetooth_flags_hfp_cleanup_orphaned_sco_on_disconnect() &&
+              !bta_ag_sco_is_active_device(p_scb->peer_addr)) {
+            log::info("SCO close requested for inactive device {} in OPENING_ST; removing SCO",
+                      p_scb->peer_addr);
+            bta_ag_remove_sco(p_scb, false);
+          }
           p_sco->state = BTA_AG_SCO_OPEN_CL_ST;
           break;
 

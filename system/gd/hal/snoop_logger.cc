@@ -502,7 +502,7 @@ SnoopLogger::SnoopLogger(os::Handler* handler)
                   kBtSnoozLogLifeTime, kBtSnoozLogDeleteRepeatingAlarmInterval) {}
 
 SnoopLogger::SnoopLogger(os::Handler* handler, std::unique_ptr<SnoopLoggerSocketInterface> socket,
-                         std::string snoop_dir_path, size_t max_packets_per_file,
+                         const std::string& snoop_dir_path, size_t max_packets_per_file,
                          size_t max_packets_per_buffer, const std::string& btsnoop_mode,
                          bool qualcomm_debug_log_enabled,
                          const std::chrono::milliseconds snooz_log_life_time,
@@ -591,7 +591,7 @@ void SnoopLogger::DisableFilters() {
   }
 }
 
-bool SnoopLogger::IsFilterEnabled(std::string filter_name) {
+bool SnoopLogger::IsFilterEnabled(const std::string& filter_name) {
   std::lock_guard<std::mutex> lock(snoop_log_filters_mutex);
   for (auto itr = kBtSnoopLogFilterState.begin(); itr != kBtSnoopLogFilterState.end(); itr++) {
     if (filter_name == itr->first) {

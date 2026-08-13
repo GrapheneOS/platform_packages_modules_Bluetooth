@@ -97,7 +97,7 @@ GetElementAttributesResponseBuilder::MakeBuilder(size_t mtu, PacketType type) {
   return builder;
 }
 
-size_t GetElementAttributesResponseBuilder::AddAttributeEntry(AttributeEntry entry) {
+size_t GetElementAttributesResponseBuilder::AddAttributeEntry(const AttributeEntry& entry) {
   log::assert_that(entries_.size() < size_t(0xFF), "attribute entry overflow");
 
   size_t remaining_space = mtu_ - size();
@@ -109,7 +109,7 @@ size_t GetElementAttributesResponseBuilder::AddAttributeEntry(AttributeEntry ent
   return entry.size();
 }
 
-size_t GetElementAttributesResponseBuilder::AddAttributeEntry(Attribute attribute,
+size_t GetElementAttributesResponseBuilder::AddAttributeEntry(const Attribute& attribute,
                                                               const std::string& value) {
   return AddAttributeEntry(AttributeEntry(attribute, value));
 }

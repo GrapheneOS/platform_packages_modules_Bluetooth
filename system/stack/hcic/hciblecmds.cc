@@ -31,6 +31,7 @@
 #include <stddef.h>
 
 #include <bitset>
+#include <utility>
 #include <vector>
 
 #include "hci/controller.h"

@@ -97,7 +97,7 @@ private:
   };
   ServiceRecordAllocResult FindOrAllocateServiceRecord(uint16_t psm, uint32_t mx_proto_id,
                                                        uint8_t service_id, const char* p_name);
-  uint8_t RemoveService(std::function<bool(const SecurityServiceRecord&)> matcher);
+  uint8_t RemoveService(const std::function<bool(const SecurityServiceRecord&)>& matcher);
 
   tBTM_STATUS L2capAccessReqByRequirement(const RawAddress& bd_addr, uint16_t requirements,
                                           bool outgoing, tBTM_SEC_CALLBACK* p_callback,

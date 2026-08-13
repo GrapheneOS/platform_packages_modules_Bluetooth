@@ -319,7 +319,7 @@ class RasClientTest : public RasClientTestNoInit {
 
     // OnMtuChangedFromClient should be triggered after receiving p_cfg_mtu_cb
     EXPECT_CALL(mock_ras_client_callbacks_, OnMtuChangedFromClient(test_address_, 517)).Times(1);
-    captured_gatt_callback_->p_cfg_mtu_cb(test_conn_id_, GATT_SUCCESS, 517);
+    captured_gatt_callback_->p_cfg_mtu_cb(test_conn_id_, 517, GATT_SUCCESS);
 
     // OnWriteVendorSpecificReplyComplete should be triggered after all vendor specific reply sent
     EXPECT_CALL(mock_ras_client_callbacks_, OnWriteVendorSpecificReplyComplete(test_address_, true))
@@ -374,7 +374,7 @@ TEST_F(RasClientTestNoInit, ConnectDisconnect) {
 
   // OnMtuChangedFromClient should be triggered after receiving p_cfg_mtu_cb
   EXPECT_CALL(mock_ras_client_callbacks_, OnMtuChangedFromClient(test_address_, 517)).Times(1);
-  captured_gatt_callback_->p_cfg_mtu_cb(test_conn_id_, GATT_SUCCESS, 517);
+  captured_gatt_callback_->p_cfg_mtu_cb(test_conn_id_, 517, GATT_SUCCESS);
 
   // OnWriteVendorSpecificReplyComplete should be triggered after all vendor specific reply sent
   EXPECT_CALL(mock_ras_client_callbacks_, OnWriteVendorSpecificReplyComplete(test_address_, true))

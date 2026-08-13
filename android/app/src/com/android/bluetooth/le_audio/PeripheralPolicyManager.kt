@@ -25,6 +25,8 @@ import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
 import java.util.concurrent.ConcurrentHashMap
 
+private const val TAG = "PeripheralPolicyManager"
+
 /**
  * Manages LE Audio peripheral policy, device connections, and stream states.
  *
@@ -462,8 +464,6 @@ class PeripheralPolicyManager(
     }
 
     companion object {
-        private val TAG = PeripheralPolicyManager::class.java.simpleName
-
         private val CONTEXT_TYPE_UNSPECIFIED = 0x0001
         private val CONTEXT_TYPE_CONVERSATIONAL = 0x0002
         private val CONTEXT_TYPE_MEDIA = 0x0004
