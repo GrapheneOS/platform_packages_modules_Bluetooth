@@ -16,6 +16,7 @@
 
 package com.android.bluetooth.btservice
 
+import android.app.NotificationManager
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothProfile
 import android.util.Log
@@ -36,8 +37,10 @@ import com.android.bluetooth.hfp.HeadsetService
 import com.android.bluetooth.hfpclient.HeadsetClientService
 import com.android.bluetooth.hid.HidDeviceService
 import com.android.bluetooth.hid.HidHostService
+import com.android.bluetooth.le_audio.LeAudioBroadcast
 import com.android.bluetooth.le_audio.LeAudioPeripheralService
 import com.android.bluetooth.le_audio.LeAudioService
+import com.android.bluetooth.le_audio.LeAudioTmapService
 import com.android.bluetooth.map.BluetoothMapService
 import com.android.bluetooth.mapclient.MapClientService
 import com.android.bluetooth.mcp.McpClientService
@@ -53,6 +56,7 @@ import com.android.bluetooth.tbs.TbsService
 import com.android.bluetooth.vap.VapServerService
 import com.android.bluetooth.vc.VolumeControlService
 import com.android.bluetooth.vcp.VcpRendererService
+import com.android.internal.annotations.VisibleForTesting
 import java.util.Optional
 import java.util.stream.Stream
 
@@ -297,7 +301,15 @@ class ProfileManager {
     fun getStartedConnectables(): Stream<ConnectableProfile> =
         started.values.filterIsInstance<ConnectableProfile>().stream()
 
-    fun addStarted(id: Int, profile: ProfileService) {
+    fun startProfile(adapterService: AdapterService, id: Int): ProfileService {
+        val profile = constructProfile(adapterService, id)
+        started[id] = profile
+        return profile
+    }
+
+    @VisibleForTesting
+    fun addStartedForTesting(id: Int, profile: ProfileService) {
+        require(Util.isInstrumentationTestMode) { "addStartedForTesting must be used in test only" }
         started[id] = profile
     }
 
@@ -364,5 +376,106 @@ class ProfileManager {
                 VcpRendererService::class.java to BluetoothProfile.VCP_RENDERER,
                 VolumeControlService::class.java to BluetoothProfile.VOLUME_CONTROL,
             )
+
+        /**
+         * Constructs a [ProfileService] instance for the given profile ID.
+         *
+         * **Note:** This method assumes that any dependencies required by the profile being
+         * constructed have already been initialized. This relies on the strict startup order
+         * defined in [Config.PROFILE_SERVICES_AND_FLAGS].
+         *
+         * @param adapterService the host [AdapterService] instance providing dependencies.
+         * @param id the profile identifier defined in [BluetoothProfile].
+         * @return the initialized [ProfileService] instance.
+         * @throws IllegalArgumentException if the provided [id] does not correspond to a known
+         *   profile.
+         */
+        private fun constructProfile(adapterService: AdapterService, id: Int): ProfileService =
+            when (id) {
+                BluetoothProfile.GATT ->
+                    GattService(
+                        adapterService,
+                        adapterService.mGattNativeInterface,
+                        adapterService.mAdvertiseManagerNativeInterface,
+                        adapterService.mDistanceMeasurementNativeInterface,
+                        adapterService.companionDeviceManager,
+                    )
+
+                BluetoothProfile.A2DP ->
+                    A2dpService(
+                        adapterService,
+                        adapterService.storage,
+                        adapterService.activeDeviceManager,
+                        adapterService.companionDeviceManager,
+                    )
+
+                BluetoothProfile.A2DP_SINK -> A2dpSinkService(adapterService)
+                BluetoothProfile.AVRCP_CONTROLLER -> AvrcpControllerService(adapterService)
+                BluetoothProfile.AVRCP ->
+                    AvrcpTargetService(
+                        adapterService,
+                        adapterService.storage,
+                        adapterService.userManager,
+                    )
+                BluetoothProfile.BATTERY -> BatteryService(adapterService)
+                BluetoothProfile.CSIP_SET_COORDINATOR -> CsipSetCoordinatorService(adapterService)
+                BluetoothProfile.HAP_CLIENT ->
+                    HapClientService(adapterService, adapterService.activeDeviceManager)
+                BluetoothProfile.HEADSET_CLIENT -> HeadsetClientService(adapterService)
+                BluetoothProfile.HEADSET ->
+                    HeadsetService(
+                        adapterService,
+                        adapterService.storage,
+                        adapterService.activeDeviceManager,
+                    )
+                BluetoothProfile.HEARING_AID ->
+                    HearingAidService(adapterService, adapterService.activeDeviceManager)
+                BluetoothProfile.HID_DEVICE -> HidDeviceService(adapterService)
+                BluetoothProfile.HID_HOST -> HidHostService(adapterService)
+                BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT ->
+                    BassClientService(
+                        adapterService,
+                        adapterService.storage,
+                        adapterService.bluetoothScanController,
+                    )
+
+                BluetoothProfile.LE_AUDIO_BROADCAST -> LeAudioBroadcast(adapterService)
+                BluetoothProfile.LE_AUDIO ->
+                    LeAudioService(
+                        adapterService,
+                        adapterService.storage,
+                        adapterService.activeDeviceManager,
+                        adapterService.bluetoothScanController,
+                    )
+
+                BluetoothProfile.LE_CALL_CONTROL -> TbsService(adapterService)
+                BluetoothProfile.MAP_CLIENT -> MapClientService(adapterService)
+                BluetoothProfile.MAP -> BluetoothMapService(adapterService)
+                BluetoothProfile.MCP_SERVER -> McpService(adapterService)
+                BluetoothProfile.OPP -> BluetoothOppService(adapterService)
+                BluetoothProfile.PAN ->
+                    PanService(adapterService, adapterService.storage, adapterService.userManager)
+                BluetoothProfile.PBAP_CLIENT -> PbapClientService(adapterService)
+                BluetoothProfile.PBAP ->
+                    BluetoothPbapService(
+                        adapterService,
+                        adapterService.getSystemService(NotificationManager::class.java),
+                    )
+
+                BluetoothProfile.SAP -> SapService(adapterService)
+                BluetoothProfile.VAP_SERVER -> VapServerService(adapterService)
+                BluetoothProfile.CCP_CLIENT -> CcpClientService(adapterService)
+                BluetoothProfile.VOLUME_CONTROL -> VolumeControlService(adapterService)
+                BluetoothProfile.LE_AUDIO_PERIPHERAL -> LeAudioPeripheralService(adapterService)
+                BluetoothProfile.TMAP_SERVER -> LeAudioTmapService(adapterService)
+                BluetoothProfile.MCP_CLIENT -> McpClientService(adapterService)
+                BluetoothProfile.VCP_RENDERER -> VcpRendererService(adapterService)
+                BluetoothProfile.LE_AUDIO_BROADCAST_SINK ->
+                    BroadcastSinkService(
+                        adapterService,
+                        adapterService.bluetoothScanController!!, // TODO(b/543538260): Remove !!
+                    )
+                else -> throw IllegalArgumentException(BluetoothProfile.getProfileName(id))
+            }
     }
 }

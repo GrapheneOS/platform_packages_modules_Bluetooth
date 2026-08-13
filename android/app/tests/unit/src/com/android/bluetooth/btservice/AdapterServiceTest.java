@@ -287,7 +287,8 @@ public class AdapterServiceTest {
                         mAdvertiseNativeInterface,
                         mDistanceNativeInterface,
                         mSdpNativeInterface);
-        mAdapter.getProfileManager().addStarted(BluetoothProfile.LE_AUDIO, mMockLeAudioService);
+        mAdapter.getProfileManager()
+                .addStartedForTesting(BluetoothProfile.LE_AUDIO, mMockLeAudioService);
 
         mMockPackageManager = mock(PackageManager.class);
         try {

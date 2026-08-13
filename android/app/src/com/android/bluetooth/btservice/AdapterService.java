@@ -48,7 +48,6 @@ import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.RequiresPermission;
 import android.app.AppOpsManager;
-import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.app.admin.DevicePolicyManager;
@@ -129,64 +128,33 @@ import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.PermissionUtil;
 import com.android.bluetooth.R;
 import com.android.bluetooth.Util;
-import com.android.bluetooth.a2dp.A2dpService;
-import com.android.bluetooth.a2dpsink.A2dpSinkService;
-import com.android.bluetooth.avrcp.AvrcpTargetService;
-import com.android.bluetooth.avrcpcontroller.AvrcpControllerService;
-import com.android.bluetooth.bas.BatteryService;
-import com.android.bluetooth.bass_client.BassClientService;
-import com.android.bluetooth.broadcastsink.BroadcastSinkService;
 import com.android.bluetooth.btservice.DeviceProperties.TakSession;
 import com.android.bluetooth.btservice.InteropUtil.InteropFeature;
 import com.android.bluetooth.btservice.bluetoothkeystore.BluetoothKeystoreNativeInterface;
 import com.android.bluetooth.btservice.bluetoothkeystore.BluetoothKeystoreService;
 import com.android.bluetooth.call_audio.sink.CallAudioServer;
-import com.android.bluetooth.ccp.CcpClientService;
-import com.android.bluetooth.csip.CsipSetCoordinatorService;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.gatt.AdvertiseManagerNativeInterface;
 import com.android.bluetooth.gatt.DistanceMeasurementNativeInterface;
 import com.android.bluetooth.gatt.GattNativeInterface;
 import com.android.bluetooth.gatt.GattService;
-import com.android.bluetooth.hap.HapClientService;
-import com.android.bluetooth.hearingaid.HearingAidService;
-import com.android.bluetooth.hfp.HeadsetService;
-import com.android.bluetooth.hfpclient.HeadsetClientService;
-import com.android.bluetooth.hid.HidDeviceService;
-import com.android.bluetooth.hid.HidHostService;
-import com.android.bluetooth.le_audio.LeAudioBroadcast;
-import com.android.bluetooth.le_audio.LeAudioPeripheralService;
 import com.android.bluetooth.le_audio.LeAudioService;
-import com.android.bluetooth.le_audio.LeAudioTmapService;
 import com.android.bluetooth.le_scan.PeriodicAdvertisingSyncNativeInterface;
 import com.android.bluetooth.le_scan.PeriodicScanNativeInterface;
 import com.android.bluetooth.le_scan.ScanController;
 import com.android.bluetooth.le_scan.ScanNativeInterface;
 import com.android.bluetooth.le_scan.ScanUtil;
-import com.android.bluetooth.map.BluetoothMapService;
-import com.android.bluetooth.mapclient.MapClientService;
-import com.android.bluetooth.mcp.McpClientService;
-import com.android.bluetooth.mcp.McpService;
 import com.android.bluetooth.media_audio.sink.MediaAudioServer;
 import com.android.bluetooth.metrics.MetricsLogger;
 import com.android.bluetooth.notification.NotificationHelperService;
-import com.android.bluetooth.opp.BluetoothOppService;
-import com.android.bluetooth.pan.PanService;
-import com.android.bluetooth.pbap.BluetoothPbapService;
-import com.android.bluetooth.pbapclient.PbapClientService;
 import com.android.bluetooth.profile.ConnectableProfile;
 import com.android.bluetooth.profile.ProfileService;
-import com.android.bluetooth.sap.SapService;
 import com.android.bluetooth.sdp.SdpManager;
 import com.android.bluetooth.sdp.SdpManagerNativeInterface;
 import com.android.bluetooth.storage.BluetoothStorageManager;
-import com.android.bluetooth.tbs.TbsService;
 import com.android.bluetooth.telephony.BluetoothInCallService;
 import com.android.bluetooth.util.DeviceConfigUtils;
 import com.android.bluetooth.util.Text;
-import com.android.bluetooth.vap.VapServerService;
-import com.android.bluetooth.vc.VolumeControlService;
-import com.android.bluetooth.vcp.VcpRendererService;
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.modules.utils.BackgroundThread;
@@ -314,9 +282,9 @@ public class AdapterService extends Service {
     @Nullable private final ScanNativeInterface mScanNativeInterface;
     @Nullable private final PeriodicScanNativeInterface mLegacyPeriodicScanNativeInterface;
     @Nullable private final PeriodicAdvertisingSyncNativeInterface mPaSyncNativeInterface;
-    @Nullable private final GattNativeInterface mGattNativeInterface;
-    @Nullable private final AdvertiseManagerNativeInterface mAdvertiseManagerNativeInterface;
-    @Nullable private final DistanceMeasurementNativeInterface mDistanceMeasurementNativeInterface;
+    @Nullable final GattNativeInterface mGattNativeInterface;
+    @Nullable final AdvertiseManagerNativeInterface mAdvertiseManagerNativeInterface;
+    @Nullable final DistanceMeasurementNativeInterface mDistanceMeasurementNativeInterface;
     @Nullable private final SdpManagerNativeInterface mSdpManagerNativeInterface;
 
     // End of injected mocks
@@ -757,7 +725,6 @@ public class AdapterService extends Service {
         return mServiceDiscovery;
     }
 
-    @VisibleForTesting
     BluetoothStorageManager getStorage() {
         return mStorage;
     }
@@ -822,8 +789,16 @@ public class AdapterService extends Service {
         return mCallAudioServer;
     }
 
+    ActiveDeviceManager getActiveDeviceManager() {
+        return mActiveDeviceManager;
+    }
+
     CompanionDeviceManager getCompanionDeviceManager() {
         return mCompanionDeviceManager;
+    }
+
+    UserManager getUserManager() {
+        return mUserManager;
     }
 
     BluetoothSocketManagerBinder getBluetoothSocketManagerBinder() {
@@ -1149,8 +1124,7 @@ public class AdapterService extends Service {
         Instant start = Instant.now();
         var header = "startGattProfileService(): ";
         Log.i(TAG, header + "Starting…");
-        final var gatt = constructProfile(BluetoothProfile.GATT);
-        mProfileManager.addStarted(BluetoothProfile.GATT, gatt);
+        final var gatt = mProfileManager.startProfile(this, BluetoothProfile.GATT);
         addProfile(gatt);
         gatt.setAvailable(true);
         onProfileServiceStateChanged(gatt, State.ON);
@@ -1199,64 +1173,6 @@ public class AdapterService extends Service {
         }
     }
 
-    /**
-     * Constructs a {@link ProfileService} instance for the given profile ID.
-     *
-     * <p><b>Note:</b> This method assumes that any dependencies required by the profile being
-     * constructed have already been initialized. This relies on the strict startup order defined in
-     * {@code Config.PROFILE_SERVICES_AND_FLAGS}.
-     */
-    private ProfileService constructProfile(int id) {
-        return switch (id) {
-            case BluetoothProfile.GATT ->
-                    new GattService(
-                            this,
-                            mGattNativeInterface,
-                            mAdvertiseManagerNativeInterface,
-                            mDistanceMeasurementNativeInterface,
-                            mCompanionDeviceManager);
-            case BluetoothProfile.A2DP ->
-                    new A2dpService(this, mStorage, mActiveDeviceManager, mCompanionDeviceManager);
-            case BluetoothProfile.A2DP_SINK -> new A2dpSinkService(this);
-            case BluetoothProfile.AVRCP_CONTROLLER -> new AvrcpControllerService(this);
-            case BluetoothProfile.AVRCP -> new AvrcpTargetService(this, mStorage, mUserManager);
-            case BluetoothProfile.BATTERY -> new BatteryService(this);
-            case BluetoothProfile.CSIP_SET_COORDINATOR -> new CsipSetCoordinatorService(this);
-            case BluetoothProfile.HAP_CLIENT -> new HapClientService(this, mActiveDeviceManager);
-            case BluetoothProfile.HEADSET_CLIENT -> new HeadsetClientService(this);
-            case BluetoothProfile.HEADSET ->
-                    new HeadsetService(this, mStorage, mActiveDeviceManager);
-            case BluetoothProfile.HEARING_AID -> new HearingAidService(this, mActiveDeviceManager);
-            case BluetoothProfile.HID_DEVICE -> new HidDeviceService(this);
-            case BluetoothProfile.HID_HOST -> new HidHostService(this);
-            case BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT ->
-                    new BassClientService(this, mStorage, mScanController);
-            case BluetoothProfile.LE_AUDIO_BROADCAST -> new LeAudioBroadcast(this);
-            case BluetoothProfile.LE_AUDIO ->
-                    new LeAudioService(this, mStorage, mActiveDeviceManager, mScanController);
-            case BluetoothProfile.LE_CALL_CONTROL -> new TbsService(this);
-            case BluetoothProfile.MAP_CLIENT -> new MapClientService(this);
-            case BluetoothProfile.MAP -> new BluetoothMapService(this);
-            case BluetoothProfile.MCP_SERVER -> new McpService(this);
-            case BluetoothProfile.OPP -> new BluetoothOppService(this);
-            case BluetoothProfile.PAN -> new PanService(this, mStorage, mUserManager);
-            case BluetoothProfile.PBAP_CLIENT -> new PbapClientService(this);
-            case BluetoothProfile.PBAP ->
-                    new BluetoothPbapService(this, getSystemService(NotificationManager.class));
-            case BluetoothProfile.SAP -> new SapService(this);
-            case BluetoothProfile.VAP_SERVER -> new VapServerService(this);
-            case BluetoothProfile.CCP_CLIENT -> new CcpClientService(this);
-            case BluetoothProfile.VOLUME_CONTROL -> new VolumeControlService(this);
-            case BluetoothProfile.LE_AUDIO_PERIPHERAL -> new LeAudioPeripheralService(this);
-            case BluetoothProfile.TMAP_SERVER -> new LeAudioTmapService(this);
-            case BluetoothProfile.MCP_CLIENT -> new McpClientService(this);
-            case BluetoothProfile.VCP_RENDERER -> new VcpRendererService(this);
-            case BluetoothProfile.LE_AUDIO_BROADCAST_SINK ->
-                    new BroadcastSinkService(this, mScanController);
-            default -> throw new IllegalArgumentException(getProfileName(id));
-        };
-    }
-
     @VisibleForTesting
     void setProfileServiceState(int profileId, int state) {
         Instant start = Instant.now();
@@ -1269,8 +1185,7 @@ public class AdapterService extends Service {
                 return;
             }
             Log.i(TAG, header + "Starting profile…");
-            final var profileService = constructProfile(profileId);
-            mProfileManager.addStarted(profileId, profileService);
+            final var profileService = mProfileManager.startProfile(this, profileId);
             addProfile(profileService);
             profileService.setAvailable(true);
             onProfileServiceStateChanged(profileService, State.ON);

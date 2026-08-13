@@ -120,7 +120,7 @@ class ProfileManagerTest {
     @Test
     fun findStarted_whenProfileIsStarted_returnsOptionalWithProfile() {
         val profileId = 1
-        profileManager.addStarted(profileId, profile1)
+        profileManager.addStartedForTesting(profileId, profile1)
         val result = profileManager.findStarted(profileId)
 
         assertThat(result.isPresent).isTrue()
@@ -138,7 +138,7 @@ class ProfileManagerTest {
     @Test
     fun findStartedByClass_whenStartedAndTypeMatches_returnsProfile() {
         val a2dpService = mock<A2dpService>()
-        profileManager.addStarted(BluetoothProfile.A2DP, a2dpService)
+        profileManager.addStartedForTesting(BluetoothProfile.A2DP, a2dpService)
 
         val result = profileManager.findStarted(A2dpService::class.java)
 
@@ -150,7 +150,7 @@ class ProfileManagerTest {
     fun findStartedByClass_whenStartedButTypeMismatches_returnsEmpty() {
         // Place a non-A2dpService instance at the A2DP profile ID
         val regularService = mock<ProfileService>()
-        profileManager.addStarted(BluetoothProfile.A2DP, regularService)
+        profileManager.addStartedForTesting(BluetoothProfile.A2DP, regularService)
 
         val result = profileManager.findStarted(A2dpService::class.java)
 
@@ -161,7 +161,7 @@ class ProfileManagerTest {
     fun findStartedConnectable_whenProfileIsConnectable_returnsProfile() {
         val connectableProfile = mock<ConnectableProfile>()
         val profileId = 1
-        profileManager.addStarted(profileId, connectableProfile)
+        profileManager.addStartedForTesting(profileId, connectableProfile)
 
         val result = profileManager.findStartedConnectable(profileId)
 
@@ -173,7 +173,7 @@ class ProfileManagerTest {
     fun findStartedConnectable_whenProfileIsNotConnectable_returnsEmpty() {
         val regularProfile = mock<ProfileService>()
         val profileId = 1
-        profileManager.addStarted(profileId, regularProfile)
+        profileManager.addStartedForTesting(profileId, regularProfile)
 
         val result = profileManager.findStartedConnectable(profileId)
 
@@ -188,7 +188,7 @@ class ProfileManagerTest {
             .whenever(connectable)
             .getConnectionPolicy(device)
 
-        profileManager.addStarted(1, connectable)
+        profileManager.addStartedForTesting(1, connectable)
 
         assertThat(profileManager.areAllConnectionPoliciesUnknown(device)).isTrue()
     }
@@ -205,8 +205,8 @@ class ProfileManagerTest {
             .whenever(connectable2)
             .getConnectionPolicy(device)
 
-        profileManager.addStarted(1, connectable1)
-        profileManager.addStarted(2, connectable2)
+        profileManager.addStartedForTesting(1, connectable1)
+        profileManager.addStartedForTesting(2, connectable2)
 
         assertThat(profileManager.areAllConnectionPoliciesUnknown(device)).isFalse()
     }
