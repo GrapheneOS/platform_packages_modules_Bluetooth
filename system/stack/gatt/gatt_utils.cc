@@ -1683,10 +1683,6 @@ void gatt_end_operation(tGATT_CLCB* p_clcb, tGATT_STATUS status, void* p_data) {
       }
     }
 
-    if (p_clcb->operation == GATTC_OPTYPE_CONFIG) {
-      cb_data.mtu = p_clcb->p_tcb->payload_size;
-    }
-
     if (p_clcb->operation == GATTC_OPTYPE_DISCOVERY) {
       disc_type = static_cast<tGATT_DISC_TYPE>(p_clcb->op_subtype);
     }

@@ -579,7 +579,6 @@ typedef uint8_t tGATT_WRITE_TYPE;
  */
 typedef union {
   tGATT_VALUE att_value;
-  uint16_t mtu;
   uint16_t handle;
   uint16_t cid;
 } tGATT_CL_COMPLETE;
