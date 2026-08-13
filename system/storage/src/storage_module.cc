@@ -149,7 +149,7 @@ void StorageModuleImpl::SaveImmediately() {
 
 Device StorageModuleImpl::GetDeviceByLegacyKey(hci::Address legacy_key_address) {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return Device(&cache_, legacy_key_address, Device::ConfigKeyAddressType::LEGACY_KEY_ADDRESS);
+  return Device(&cache_, legacy_key_address);
 }
 
 bool StorageModuleImpl::IsBonded(const hci::Address& target_address) {

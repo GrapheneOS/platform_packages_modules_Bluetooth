@@ -18,48 +18,15 @@
 #include <bluetooth/storage/config_cache_helper.h>
 #include <bluetooth/storage/device.h>
 
-#include <algorithm>
-#include <limits>
+#include <unordered_set>
 
 namespace bluetooth::storage {
-
-using hci::DeviceType;
-
-namespace {
-const std::string kLeIdentityAddressKey = "LeIdentityAddr";
-
-std::string GetConfigSection(ConfigCache* config, const hci::Address& key_address,
-                             Device::ConfigKeyAddressType key_address_type) {
-  log::assert_that(config != nullptr, "config cannot be null");
-  log::assert_that(!key_address.IsEmpty(), "key_address cannot be empty");
-  // assume lower case
-  auto key_address_string = key_address.ToString();
-  switch (key_address_type) {
-    case Device::ConfigKeyAddressType::LEGACY_KEY_ADDRESS:
-    case Device::ConfigKeyAddressType::CLASSIC_ADDRESS:
-      return key_address_string;
-    case Device::ConfigKeyAddressType::LE_IDENTITY_ADDRESS:
-      for (const auto& section_and_property :
-           config->GetSectionNamesWithProperty(kLeIdentityAddressKey)) {
-        if (section_and_property.property == key_address_string) {
-          return section_and_property.section;
-        }
-      }
-      return key_address_string;
-    default:
-      log::fatal("Unknown key_address_type {}", static_cast<int>(key_address_type));
-      return "";
-  }
-}
-
-}  // namespace
 
 const std::unordered_set<std::string_view> Device::kLinkKeyProperties = {
         "LinkKey", "LE_KEY_PENC", "LE_KEY_PID", "LE_KEY_PCSRK", "LE_KEY_LENC", "LE_KEY_LCSRK"};
 
-Device::Device(ConfigCache* config, const hci::Address& key_address,
-               ConfigKeyAddressType key_address_type)
-    : config_(config), section_(GetConfigSection(config, key_address, key_address_type)) {}
+Device::Device(ConfigCache* config, const hci::Address& key_address)
+    : config_(config), section_(key_address.ToString()) {}
 
 void Device::SetDeviceTypeAndAddressType(hci::DeviceType device_type,
                                          hci::AddressType address_type) {

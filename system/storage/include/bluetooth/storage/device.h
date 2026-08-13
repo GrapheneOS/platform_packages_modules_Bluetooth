@@ -59,14 +59,7 @@ public:                                                                         
 // device to a type.
 class Device {
 public:
-  enum ConfigKeyAddressType {
-    LEGACY_KEY_ADDRESS,
-    CLASSIC_ADDRESS,
-    LE_IDENTITY_ADDRESS,
-  };
-
-  Device(ConfigCache* config, const hci::Address& key_address,
-         ConfigKeyAddressType key_address_type);
+  Device(ConfigCache* config, const hci::Address& key_address);
 
   // for copy
   Device(const Device& other) noexcept = default;
