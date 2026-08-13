@@ -527,12 +527,6 @@ static void bta_gattc_set_state(tBTA_GATTC_SERV* p_srcb, tBTA_GATTC_STATE state)
                p_srcb->state);
 }
 
-/** when a SRCB start discovery, tell all related clcb and set the state */
-static void bta_gattc_set_discover_st(tBTA_GATTC_SERV* p_srcb) {
-  p_srcb->request_during_discovery = BTA_GATTC_DISCOVER_REQ_NONE;
-  bta_gattc_set_state(p_srcb, BTA_GATTC_DISCOVER_ST);
-}
-
 void bta_gattc_service_discovery_initiate_or_queue_restart(const RawAddress& bda,
                                                            tBT_TRANSPORT transport) {
   tCONN_ID central_conn_id = 0;
@@ -591,8 +585,8 @@ void bta_gattc_initiate_discover_internal(const RawAddress& bda, tBT_TRANSPORT t
   }
   p_srcb->restart_service_discovery_on_finish = false;
 
-  // Set all srcb related clcb into discovery ST
-  bta_gattc_set_discover_st(p_srcb);
+  p_srcb->request_during_discovery = BTA_GATTC_DISCOVER_REQ_NONE;
+  bta_gattc_set_state(p_srcb, BTA_GATTC_DISCOVER_ST);
 
   // Before clear mask, set is_svc_chg to
   //   1. true, invoked by service changed indication
@@ -774,23 +768,13 @@ void bta_gattc_service_discovery_client_init(void) {
     return;
   }
 
-  bluetooth::stack::AppCallbacks local_gattc_cback = {
+  bluetooth::stack::AppCallbacks cb = {
           .p_conn_cb = central_conn_cback,
           .p_cmpl_cb = bta_gattc_service_discover_op_cmpl,
           .p_disc_res_cb = bta_gattc_disc_res_cback,
           .p_disc_cmpl_cb = bta_gattc_disc_cmpl_cback,
-          .p_req_cb = nullptr,
-          .p_enc_cmpl_cb = nullptr,
-          .p_congestion_cb = nullptr,
-          .p_phy_update_cb = nullptr,
-          .p_conn_update_cb = nullptr,
-          .p_subrate_chg_cb = nullptr,
-          .p_characteristics_unoffloaded_cb = nullptr,
-          .p_offloaded_service_chg_cb = nullptr,
   };
-
-  central_client_app_id =
-          bluetooth::stack::appRegister("GattServiceDiscovery", &local_gattc_cback, false);
+  central_client_app_id = bluetooth::stack::appRegister("GattServiceDiscovery", &cb, false);
 }
 
 void bta_gattc_service_discovery_client_deinit(void) {
