@@ -1541,4 +1541,205 @@ public class BondStateMachineTest {
         // Clean up message from looper
         mStateMachine.removeMessage(mStateMachine.MESSAGE_SERVICE_DISCOVERY_TIMEOUT);
     }
+
+    @Test
+    @EnableFlags({Flags.FLAG_MANAGE_BONDS_BY_TRANSPORT})
+    public void testDualTransportBondingSequence_LeThenBredr() {
+        resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
+        mDeviceProperties.setBondState(BOND_NONE);
+
+        // 1. BOND_BONDING comes for LE TRANSPORT -> ACTION_BOND_STATE_CHANGED with transport LE
+        mStateMachine.handleBondStateChanged(
+                mDevice,
+                BluetoothDevice.TRANSPORT_LE,
+                BOND_BONDING,
+                0,
+                0,
+                AbstractionLayer.BT_PAIRING_INITIATOR_APP,
+                TEST_BOND_REASON,
+                0);
+
+        verifyIntentSent(
+                hasAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
+                hasExtra(BluetoothDevice.EXTRA_DEVICE, mDevice),
+                hasExtra(BluetoothDevice.EXTRA_BOND_STATE, BOND_BONDING),
+                hasExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, BOND_NONE),
+                hasExtra(BluetoothDevice.EXTRA_TRANSPORT, BluetoothDevice.TRANSPORT_LE));
+
+        // 2. BOND_BONDED comes for LE Transport -> ACTION_BOND_STATE_CHANGED with transport LE.
+        doReturn(mock(BondStatus.class))
+                .when(mAdapterService)
+                .getBondStatus(mDevice, BluetoothDevice.TRANSPORT_LE);
+
+        mStateMachine.handleBondStateChanged(
+                mDevice,
+                BluetoothDevice.TRANSPORT_LE,
+                BOND_BONDED,
+                0,
+                0,
+                AbstractionLayer.BT_PAIRING_INITIATOR_APP,
+                TEST_BOND_REASON,
+                0);
+
+        assertThat(mStateMachine.mDevicesWaitingForUuids).contains(mDevice);
+
+        // Post 1st BOND_BONDED, call handlePendingUuids so mDevicesWaitingForUuids doesn't contain device
+        mStateMachine.handlePendingUuids(mDevice);
+
+        assertThat(mStateMachine.mDevicesWaitingForUuids).doesNotContain(mDevice);
+
+        verifyIntentSent(
+                hasAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
+                hasExtra(BluetoothDevice.EXTRA_DEVICE, mDevice),
+                hasExtra(BluetoothDevice.EXTRA_BOND_STATE, BOND_BONDED),
+                hasExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, BOND_BONDING),
+                hasExtra(BluetoothDevice.EXTRA_TRANSPORT, BluetoothDevice.TRANSPORT_LE));
+
+        // 3. On the same device BOND_BONDING comes on BREDR transport -> ACTION_BOND_STATE_CHANGED with transport BREDR.
+        mStateMachine.handleBondStateChanged(
+                mDevice,
+                BluetoothDevice.TRANSPORT_BREDR,
+                BOND_BONDING,
+                0,
+                0,
+                AbstractionLayer.BT_PAIRING_INITIATOR_APP,
+                TEST_BOND_REASON,
+                0);
+
+        verifyIntentSent(
+                hasAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
+                hasExtra(BluetoothDevice.EXTRA_DEVICE, mDevice),
+                hasExtra(BluetoothDevice.EXTRA_BOND_STATE, BOND_BONDING),
+                hasExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, BOND_BONDED),
+                hasExtra(BluetoothDevice.EXTRA_TRANSPORT, BluetoothDevice.TRANSPORT_BREDR));
+
+        // 4. And then BOND_BONDED comes on BREDR transport -> ACTION_BOND_STATE_CHANGED with transport AUTO.
+        doReturn(mock(BondStatus.class))
+                .when(mAdapterService)
+                .getBondStatus(mDevice, BluetoothDevice.TRANSPORT_BREDR);
+
+        mStateMachine.handleBondStateChanged(
+                mDevice,
+                BluetoothDevice.TRANSPORT_BREDR,
+                BOND_BONDED,
+                0,
+                0,
+                AbstractionLayer.BT_PAIRING_INITIATOR_APP,
+                TEST_BOND_REASON,
+                0);
+
+        assertThat(mStateMachine.mDevicesWaitingForUuids).contains(mDevice);
+
+        mStateMachine.handlePendingUuids(mDevice);
+
+        assertThat(mStateMachine.mDevicesWaitingForUuids).doesNotContain(mDevice);
+
+        verifyIntentSent(
+                hasAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
+                hasExtra(BluetoothDevice.EXTRA_DEVICE, mDevice),
+                hasExtra(BluetoothDevice.EXTRA_BOND_STATE, BOND_BONDED),
+                hasExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, BOND_BONDING),
+                hasExtra(BluetoothDevice.EXTRA_TRANSPORT, BluetoothDevice.TRANSPORT_AUTO));
+    }
+
+    @Test
+    @EnableFlags({Flags.FLAG_MANAGE_BONDS_BY_TRANSPORT})
+    public void testDualTransportBondingSequence_BredrThenLe() {
+        resetRemoteDevice(BluetoothDevice.DEVICE_TYPE_DUAL);
+        mDeviceProperties.setBondState(BOND_NONE);
+
+        // 1. BOND_BONDING comes for BREDR TRANSPORT -> ACTION_BOND_STATE_CHANGED with transport BREDR
+        mStateMachine.handleBondStateChanged(
+                mDevice,
+                BluetoothDevice.TRANSPORT_BREDR,
+                BOND_BONDING,
+                0,
+                0,
+                AbstractionLayer.BT_PAIRING_INITIATOR_APP,
+                TEST_BOND_REASON,
+                0);
+
+        verifyIntentSent(
+                hasAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
+                hasExtra(BluetoothDevice.EXTRA_DEVICE, mDevice),
+                hasExtra(BluetoothDevice.EXTRA_BOND_STATE, BOND_BONDING),
+                hasExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, BOND_NONE),
+                hasExtra(BluetoothDevice.EXTRA_TRANSPORT, BluetoothDevice.TRANSPORT_BREDR));
+
+        // 2. BOND_BONDED comes for BREDR Transport -> ACTION_BOND_STATE_CHANGED with transport BREDR.
+        doReturn(mock(BondStatus.class))
+                .when(mAdapterService)
+                .getBondStatus(mDevice, BluetoothDevice.TRANSPORT_BREDR);
+
+        mStateMachine.handleBondStateChanged(
+                mDevice,
+                BluetoothDevice.TRANSPORT_BREDR,
+                BOND_BONDED,
+                0,
+                0,
+                AbstractionLayer.BT_PAIRING_INITIATOR_APP,
+                TEST_BOND_REASON,
+                0);
+
+        assertThat(mStateMachine.mDevicesWaitingForUuids).contains(mDevice);
+
+        // Post 1st BOND_BONDED, call handlePendingUuids so mDevicesWaitingForUuids doesn't contain device
+        mStateMachine.handlePendingUuids(mDevice);
+
+        assertThat(mStateMachine.mDevicesWaitingForUuids).doesNotContain(mDevice);
+
+        verifyIntentSent(
+                hasAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
+                hasExtra(BluetoothDevice.EXTRA_DEVICE, mDevice),
+                hasExtra(BluetoothDevice.EXTRA_BOND_STATE, BOND_BONDED),
+                hasExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, BOND_BONDING),
+                hasExtra(BluetoothDevice.EXTRA_TRANSPORT, BluetoothDevice.TRANSPORT_BREDR));
+
+        // 3. On the same device BOND_BONDING comes on LE transport -> ACTION_BOND_STATE_CHANGED with transport LE.
+        mStateMachine.handleBondStateChanged(
+                mDevice,
+                BluetoothDevice.TRANSPORT_LE,
+                BOND_BONDING,
+                0,
+                0,
+                AbstractionLayer.BT_PAIRING_INITIATOR_APP,
+                TEST_BOND_REASON,
+                0);
+
+        verifyIntentSent(
+                hasAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
+                hasExtra(BluetoothDevice.EXTRA_DEVICE, mDevice),
+                hasExtra(BluetoothDevice.EXTRA_BOND_STATE, BOND_BONDING),
+                hasExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, BOND_BONDED),
+                hasExtra(BluetoothDevice.EXTRA_TRANSPORT, BluetoothDevice.TRANSPORT_LE));
+
+        // 4. And then BOND_BONDED comes on LE transport -> ACTION_BOND_STATE_CHANGED with transport AUTO.
+        doReturn(mock(BondStatus.class))
+                .when(mAdapterService)
+                .getBondStatus(mDevice, BluetoothDevice.TRANSPORT_LE);
+
+        mStateMachine.handleBondStateChanged(
+                mDevice,
+                BluetoothDevice.TRANSPORT_LE,
+                BOND_BONDED,
+                0,
+                0,
+                AbstractionLayer.BT_PAIRING_INITIATOR_APP,
+                TEST_BOND_REASON,
+                0);
+
+        assertThat(mStateMachine.mDevicesWaitingForUuids).contains(mDevice);
+
+        mStateMachine.handlePendingUuids(mDevice);
+
+        assertThat(mStateMachine.mDevicesWaitingForUuids).doesNotContain(mDevice);
+
+        verifyIntentSent(
+                hasAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
+                hasExtra(BluetoothDevice.EXTRA_DEVICE, mDevice),
+                hasExtra(BluetoothDevice.EXTRA_BOND_STATE, BOND_BONDED),
+                hasExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, BOND_BONDING),
+                hasExtra(BluetoothDevice.EXTRA_TRANSPORT, BluetoothDevice.TRANSPORT_AUTO));
+    }
 }
+
