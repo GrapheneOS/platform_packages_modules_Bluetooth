@@ -393,7 +393,6 @@ cc_test {
         "libbt-stack-mock",
         "libchrome",
         "libgmock",
-        "libosi_fake",
     ],
 }
 
