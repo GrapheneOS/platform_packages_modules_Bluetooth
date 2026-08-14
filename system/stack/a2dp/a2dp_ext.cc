@@ -63,11 +63,13 @@ tA2DP_STATUS A2dpCodecConfigExt::setCodecConfig(const uint8_t* p_peer_codec_info
   // bit rate) so it can be forwarded to the audio HAL without codec-specific
   // logic in the HAL.
   auto user_preferences = codec_user_config_;
+#if !defined(EXCLUDE_NONSTANDARD_CODECS)
   auto bitrate_range = A2DP_VendorGetBitRateRange(codec_id_, user_preferences);
   if (bitrate_range.has_value()) {
     user_preferences.min_bitrate = bitrate_range->min_bitrate;
     user_preferences.max_bitrate = bitrate_range->max_bitrate;
   }
+#endif
 
   auto result = provider::get_a2dp_configuration(
           RawAddress::kEmpty, std::vector<provider::a2dp_remote_capabilities>{capabilities},

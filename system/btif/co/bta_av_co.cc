@@ -1121,6 +1121,7 @@ BtaAvCo::GetProviderCodecConfiguration(BtaAvCoPeer* p_peer) {
     user_preferred_codec_id = a2dp_codec_config->codecId();
   }
 
+#if !defined(EXCLUDE_NONSTANDARD_CODECS)
   // Compute the codec bitrate hint in the stack (e.g. LDAC Developer-Options
   // bit rate) so it can be forwarded to the audio HAL without codec-specific
   // logic in the HAL. Only when a preferred codec id is selected, mirroring
@@ -1135,6 +1136,7 @@ BtaAvCo::GetProviderCodecConfiguration(BtaAvCoPeer* p_peer) {
     a2dp_codec_user_config.min_bitrate = bitrate_range->min_bitrate;
     a2dp_codec_user_config.max_bitrate = bitrate_range->max_bitrate;
   }
+#endif
 
   auto result = ::bluetooth::audio::a2dp::provider::get_a2dp_configuration(
           p_peer->addr, a2dp_remote_caps, a2dp_codec_user_config, user_preferred_codec_id,
