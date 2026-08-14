@@ -16,11 +16,13 @@
 
 #include <bluetooth/log.h>
 #include <bluetooth/storage/config_cache.h>
+#include <bluetooth/types/string_helpers.h>
 
 #include <ios>
 #include <sstream>
 #include <utility>
 
+#include "common/numbers.h"
 #include "hci/enum_helper.h"
 #include "os/parameter_provider.h"
 
@@ -483,5 +485,109 @@ bool ConfigCache::FixDeviceTypeInconsistencies() {
   }
   return persistent_device_changed || temp_device_changed;
 }
+
+void ConfigCache::SetBool(const std::string& section, const std::string& property, bool value) {
+  SetProperty(section, property, value ? "true" : "false");
+}
+
+std::optional<bool> ConfigCache::GetBool(const std::string& section,
+                                         const std::string& property) const {
+  auto value_str = GetProperty(section, property);
+  if (!value_str) {
+    return std::nullopt;
+  }
+  if (*value_str == "true") {
+    return true;
+  } else if (*value_str == "false") {
+    return false;
+  } else {
+    return std::nullopt;
+  }
+}
+
+void ConfigCache::SetUint64(const std::string& section, const std::string& property,
+                            uint64_t value) {
+  SetProperty(section, property, std::to_string(value));
+}
+
+void ConfigCache::SetUint32(const std::string& section, const std::string& property,
+                            uint32_t value) {
+  SetProperty(section, property, std::to_string(value));
+}
+
+void ConfigCache::SetInt64(const std::string& section, const std::string& property, int64_t value) {
+  SetProperty(section, property, std::to_string(value));
+}
+
+void ConfigCache::SetInt(const std::string& section, const std::string& property, int value) {
+  SetProperty(section, property, std::to_string(value));
+}
+
+void ConfigCache::SetBin(const std::string& section, const std::string& property,
+                         const std::vector<uint8_t>& value) {
+  SetProperty(section, property, common::ToHexString(value));
+}
+
+std::optional<std::vector<uint8_t>> ConfigCache::GetBin(const std::string& section,
+                                                        const std::string& property) const {
+  auto value_str = GetProperty(section, property);
+  if (!value_str) {
+    return std::nullopt;
+  }
+  auto value = common::FromHexString(*value_str);
+  if (!value) {
+    log::warn("value_str cannot be parsed to std::vector<uint8_t>");
+  }
+  return value;
+}
+
+template <std::signed_integral T>
+std::optional<T> ConfigCache::Get(const std::string& section, const std::string& property) const {
+  auto value_str = GetProperty(section, property);
+  if (!value_str) {
+    return std::nullopt;
+  }
+  auto value = common::Int64FromString(*value_str);
+  if (!value) {
+    return std::nullopt;
+  }
+  if (!common::IsNumberInNumericLimits<T>(*value)) {
+    return std::nullopt;
+  }
+  return static_cast<T>(*value);
+}
+
+template std::optional<char> ConfigCache::Get<char>(const std::string&, const std::string&) const;
+template std::optional<int> ConfigCache::Get<int>(const std::string&, const std::string&) const;
+template std::optional<long> ConfigCache::Get<long>(const std::string&, const std::string&) const;
+template std::optional<long long> ConfigCache::Get<long long>(const std::string&,
+                                                              const std::string&) const;
+
+template <std::unsigned_integral T>
+std::optional<T> ConfigCache::Get(const std::string& section, const std::string& property) const {
+  auto value_str = GetProperty(section, property);
+  if (!value_str) {
+    return std::nullopt;
+  }
+  auto value = common::Uint64FromString(*value_str);
+  if (!value) {
+    return std::nullopt;
+  }
+  if (!common::IsNumberInNumericLimits<T>(*value)) {
+    return std::nullopt;
+  }
+  return static_cast<T>(*value);
+}
+
+template std::optional<unsigned char> ConfigCache::Get<unsigned char>(const std::string&,
+                                                                      const std::string&) const;
+template std::optional<unsigned short> ConfigCache::Get<unsigned short>(const std::string&,
+                                                                        const std::string&) const;
+template std::optional<unsigned int> ConfigCache::Get<unsigned int>(const std::string&,
+                                                                    const std::string&) const;
+template std::optional<unsigned long> ConfigCache::Get<unsigned long>(const std::string&,
+                                                                      const std::string&) const;
+template std::optional<unsigned long long> ConfigCache::Get<unsigned long long>(
+        const std::string&, const std::string&) const;
 
 }  // namespace bluetooth::storage

@@ -24,7 +24,6 @@ static_library("bluetooth_storage") {
   sources = [
     "src/btif_config.cc",
     "src/config_cache.cc",
-    "src/config_cache_helper.cc",
     "src/device.cc",
     "src/legacy_config_file.cc",
     "src/storage_module.cc",

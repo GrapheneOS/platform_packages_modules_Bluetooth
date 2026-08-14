@@ -16,7 +16,6 @@
 #pragma once
 
 #include <bluetooth/storage/config_cache.h>
-#include <bluetooth/storage/config_cache_helper.h>
 #include <bluetooth/storage/config_keys.h>
 #include <bluetooth/types/uuid.h>
 
@@ -41,10 +40,10 @@ namespace storage {
 static_assert(false, "GENERATE_PROPERTY_GETTER() must be uniquely defined once in this file");
 #endif
 
-#define GENERATE_PROPERTY_GETTER(NAME, RETURN_TYPE, PROPERTY_KEY)                \
-public:                                                                          \
-  std::optional<RETURN_TYPE> Get##NAME() const {                                 \
-    return ConfigCacheHelper(*config_).Get<RETURN_TYPE>(section_, PROPERTY_KEY); \
+#define GENERATE_PROPERTY_GETTER(NAME, RETURN_TYPE, PROPERTY_KEY) \
+public:                                                           \
+  std::optional<RETURN_TYPE> Get##NAME() const {                  \
+    return config_->Get<RETURN_TYPE>(section_, PROPERTY_KEY);     \
   }
 
 // A thin wrapper of device in ConfigCache, allowing easy access to various predefined properties of

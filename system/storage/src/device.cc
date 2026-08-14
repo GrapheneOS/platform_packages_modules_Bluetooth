@@ -15,7 +15,6 @@
  */
 
 #include <bluetooth/log.h>
-#include <bluetooth/storage/config_cache_helper.h>
 #include <bluetooth/storage/device.h>
 
 #include <unordered_set>
