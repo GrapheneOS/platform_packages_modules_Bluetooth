@@ -1184,3 +1184,159 @@ TEST_F(BtifDmWithStackTest, ble_auth_cmpl_evt_fails_when_bonding) {
 
   ASSERT_EQ(latest_bond_state, BT_BOND_STATE_NONE);
 }
+
+TEST_F(BtifDmWithStackTest, ssp_reply_le_transport) {
+  latest_bond_state = BT_BOND_STATE_NONE;
+  bluetooth::core::testing::mock_event_callbacks.invoke_bond_state_changed_cb =
+          [](bt_status_t, RawAddress, tBT_TRANSPORT, bt_bond_state_t state, PairingType, int,
+             PairingInitiator) { latest_bond_state = state; };
+
+  // Trigger LE security request event
+  tBTA_DM_SEC sec_req{};
+  sec_req.ble_req.bd_addr = kRawAddress;
+  bd_name_from_char_pointer(sec_req.ble_req.bd_name, kBdName);
+  btif_dm_sec_evt(BTA_DM_BLE_SEC_REQ_EVT, &sec_req);
+
+  ASSERT_EQ(latest_bond_state, BT_BOND_STATE_BONDING);
+  EXPECT_TRUE(btif_dm_is_pairing(kRawAddress));
+
+  // Invoke SSP reply with accept = true on LE transport
+  btif_dm_ssp_reply(kRawAddress, PairingVariant::CONSENT, true);
+
+  // Pairing state should remain active until authentication completes
+  EXPECT_TRUE(btif_dm_is_pairing(kRawAddress));
+}
+
+TEST_F(BtifDmWithStackTest, ssp_reply_bredr_transport) {
+  latest_bond_state = BT_BOND_STATE_NONE;
+  bluetooth::core::testing::mock_event_callbacks.invoke_bond_state_changed_cb =
+          [](bt_status_t, RawAddress, tBT_TRANSPORT, bt_bond_state_t state, PairingType, int,
+             PairingInitiator) { latest_bond_state = state; };
+
+  // Trigger BR/EDR SSP confirmation request event
+  tBTA_DM_SEC sec_event{};
+  sec_event.cfm_req.bd_addr = kRawAddress;
+  sec_event.cfm_req.just_works = false;
+  sec_event.cfm_req.loc_auth_req = BTM_AUTH_BONDS;
+  sec_event.cfm_req.rmt_auth_req = 0;
+  btif_dm_sec_evt(BTA_DM_SP_CFM_REQ_EVT, &sec_event);
+
+  ASSERT_EQ(latest_bond_state, BT_BOND_STATE_BONDING);
+  EXPECT_TRUE(btif_dm_is_pairing(kRawAddress));
+
+  // Invoke SSP reply on BR/EDR transport
+  btif_dm_ssp_reply(kRawAddress, PairingVariant::PASSKEY_CONFIRMATION, true);
+
+  // Pairing state should remain active until authentication completes
+  EXPECT_TRUE(btif_dm_is_pairing(kRawAddress));
+}
+
+TEST_F(BtifDmWithStackTest, pin_reply_le_transport) {
+  latest_bond_state = BT_BOND_STATE_NONE;
+  bluetooth::core::testing::mock_event_callbacks.invoke_bond_state_changed_cb =
+          [](bt_status_t, RawAddress, tBT_TRANSPORT, bt_bond_state_t state, PairingType, int,
+             PairingInitiator) { latest_bond_state = state; };
+
+  // Trigger LE passkey request event
+  tBTA_DM_SEC passkey_req{};
+  passkey_req.pin_req.bd_addr = kRawAddress;
+  bd_name_from_char_pointer(passkey_req.pin_req.bd_name, kBdName);
+  btif_dm_sec_evt(BTA_DM_BLE_PASSKEY_REQ_EVT, &passkey_req);
+
+  ASSERT_EQ(latest_bond_state, BT_BOND_STATE_BONDING);
+  EXPECT_TRUE(btif_dm_is_pairing(kRawAddress));
+
+  bt_pin_code_t pin_code{};
+  pin_code.pin[0] = '1';
+  pin_code.pin[1] = '2';
+  pin_code.pin[2] = '3';
+  pin_code.pin[3] = '4';
+  pin_code.pin[4] = '5';
+  pin_code.pin[5] = '6';
+
+  btif_dm_pin_reply(kRawAddress, true, 6, pin_code);
+
+  EXPECT_TRUE(btif_dm_is_pairing(kRawAddress));
+}
+
+TEST_F(BtifDmWithStackTest, pin_reply_bredr_transport) {
+  latest_bond_state = BT_BOND_STATE_NONE;
+  bluetooth::core::testing::mock_event_callbacks.invoke_bond_state_changed_cb =
+          [](bt_status_t, RawAddress, tBT_TRANSPORT, bt_bond_state_t state, PairingType, int,
+             PairingInitiator) { latest_bond_state = state; };
+
+  // Trigger BR/EDR PIN request event
+  tBTA_DM_SEC pin_req{};
+  pin_req.pin_req.bd_addr = kRawAddress;
+  bd_name_from_char_pointer(pin_req.pin_req.bd_name, kBdName);
+  btif_dm_sec_evt(BTA_DM_PIN_REQ_EVT, &pin_req);
+
+  ASSERT_EQ(latest_bond_state, BT_BOND_STATE_BONDING);
+  EXPECT_TRUE(btif_dm_is_pairing(kRawAddress));
+
+  bt_pin_code_t pin_code{};
+  pin_code.pin[0] = '0';
+  pin_code.pin[1] = '0';
+  pin_code.pin[2] = '0';
+  pin_code.pin[3] = '0';
+
+  btif_dm_pin_reply(kRawAddress, true, 4, pin_code);
+
+  EXPECT_TRUE(btif_dm_is_pairing(kRawAddress));
+}
+
+TEST_F(BtifDmWithStackTest, cancel_bond_bredr) {
+  latest_bond_state = BT_BOND_STATE_NONE;
+  bluetooth::core::testing::mock_event_callbacks.invoke_bond_state_changed_cb =
+          [](bt_status_t, RawAddress, tBT_TRANSPORT, bt_bond_state_t state, PairingType, int,
+             PairingInitiator) { latest_bond_state = state; };
+
+  // Initiate BR/EDR pairing state
+  tBTA_DM_SEC sec_event{};
+  sec_event.cfm_req.bd_addr = kRawAddress;
+  sec_event.cfm_req.just_works = false;
+  sec_event.cfm_req.loc_auth_req = BTM_AUTH_BONDS;
+  sec_event.cfm_req.rmt_auth_req = 0;
+  btif_dm_sec_evt(BTA_DM_SP_CFM_REQ_EVT, &sec_event);
+
+  ASSERT_EQ(latest_bond_state, BT_BOND_STATE_BONDING);
+  EXPECT_TRUE(btif_dm_is_pairing(kRawAddress));
+
+  // Request cancel bond
+  btif_dm_cancel_bond(kRawAddress);
+
+  // Send cancel complete event and verify transition back to BT_BOND_STATE_NONE
+  tBTA_DM_SEC cancel_cmpl_evt{};
+  cancel_cmpl_evt.bond_cancel_cmpl.result = BTA_SUCCESS;
+  btif_dm_sec_evt(BTA_DM_BOND_CANCEL_CMPL_EVT, &cancel_cmpl_evt);
+
+  EXPECT_EQ(latest_bond_state, BT_BOND_STATE_NONE);
+  EXPECT_FALSE(btif_dm_is_pairing(kRawAddress));
+}
+
+TEST_F(BtifDmWithStackTest, cancel_bond_le) {
+  latest_bond_state = BT_BOND_STATE_NONE;
+  bluetooth::core::testing::mock_event_callbacks.invoke_bond_state_changed_cb =
+          [](bt_status_t, RawAddress, tBT_TRANSPORT, bt_bond_state_t state, PairingType, int,
+             PairingInitiator) { latest_bond_state = state; };
+
+  // Initiate LE pairing state
+  tBTA_DM_SEC sec_req{};
+  sec_req.ble_req.bd_addr = kRawAddress;
+  bd_name_from_char_pointer(sec_req.ble_req.bd_name, kBdName);
+  btif_dm_sec_evt(BTA_DM_BLE_SEC_REQ_EVT, &sec_req);
+
+  ASSERT_EQ(latest_bond_state, BT_BOND_STATE_BONDING);
+  EXPECT_TRUE(btif_dm_is_pairing(kRawAddress));
+
+  // Request cancel bond
+  btif_dm_cancel_bond(kRawAddress);
+
+  // Send cancel complete event and verify transition back to BT_BOND_STATE_NONE
+  tBTA_DM_SEC cancel_cmpl_evt{};
+  cancel_cmpl_evt.bond_cancel_cmpl.result = BTA_SUCCESS;
+  btif_dm_sec_evt(BTA_DM_BOND_CANCEL_CMPL_EVT, &cancel_cmpl_evt);
+
+  EXPECT_EQ(latest_bond_state, BT_BOND_STATE_NONE);
+  EXPECT_FALSE(btif_dm_is_pairing(kRawAddress));
+}
