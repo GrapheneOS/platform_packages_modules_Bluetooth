@@ -39,14 +39,16 @@
 #include "btif/include/mock_core_callbacks.h"
 #include "btif/include/stack_manager.h"
 #include "gd/hci/controller_mock.h"
+#include "gd/hci/hci_layer_mock.h"
 #include "hardware/bluetooth.h"
 #include "hci/controller_mock.h"
+#include "internal_include/stack_config.h"
 #include "main/shim/acl_api.h"
 #include "main/shim/entry.h"
 #include "main/shim/stack.h"
 #include "mock_btif_config.h"
 #include "os/handler.h"
-#include "osi/fake/fake_osi.h"
+#include "osi/include/alarm.h"
 #include "osi/include/config.h"
 #include "stack/btm/btm_security.h"
 #include "stack/include/bt_dev_class.h"
@@ -83,22 +85,27 @@ constexpr tBTM_BLE_ENERGY_USED energy_used = 0x13579bdf;
 static bluetooth::hci::testing::MockController* s_MockController = nullptr;
 bluetooth::hci::Controller* bluetooth::shim::GetController() { return s_MockController; }
 
+static testing::NiceMock<bluetooth::hci::testing::MockHciLayer>* s_MockHciLayer = nullptr;
+bluetooth::hci::HciInterface* bluetooth::shim::GetHciLayer() { return s_MockHciLayer; }
+
 class BtifDmWithMocksTest : public ::testing::Test {
 protected:
   void SetUp() override {
-    fake_osi_ = std::make_unique<test::fake::FakeOsi>();
     if (!s_MockController) {
       s_MockController = new testing::NiceMock<bluetooth::hci::testing::MockController>();
+    }
+    if (!s_MockHciLayer) {
+      s_MockHciLayer = new testing::NiceMock<bluetooth::hci::testing::MockHciLayer>();
     }
   }
 
   void TearDown() override {
     delete s_MockController;
     s_MockController = nullptr;
-    fake_osi_.reset();
+    delete s_MockHciLayer;
+    s_MockHciLayer = nullptr;
+    alarm_cleanup();
   }
-
-  std::unique_ptr<test::fake::FakeOsi> fake_osi_;
 };
 
 class BtifDmTest : public BtifDmWithMocksTest {
@@ -157,10 +164,10 @@ TEST_F(BtifDmWithUidTest, bta_energy_info_cb__with_uid) {
 }
 
 static bluetooth::hci::Controller* g_controller_override = nullptr;
-bluetooth::os::Handler* bluetooth::shim::GetGdShimHandler() { return nullptr; }
+static bluetooth::os::Handler* s_GdShimHandler = nullptr;
+bluetooth::os::Handler* bluetooth::shim::GetGdShimHandler() { return s_GdShimHandler; }
 bluetooth::hci::LeAdvertisingManager* bluetooth::shim::GetAdvertising() { return nullptr; }
 
-bluetooth::hci::HciInterface* bluetooth::shim::GetHciLayer() { return nullptr; }
 bluetooth::hci::RemoteNameRequestModule* bluetooth::shim::GetRemoteNameRequest() { return nullptr; }
 bluetooth::hci::LeScanningManager* bluetooth::shim::GetScanning() { return nullptr; }
 bluetooth::hci::DistanceMeasurementManager* bluetooth::shim::GetDistanceMeasurementManager() {
@@ -190,24 +197,30 @@ protected:
 
     thread_ = new bluetooth::os::Thread("gd_stack_thread", bluetooth::os::Thread::Priority::NORMAL);
     handler_ = new bluetooth::os::Handler(thread_);
+    s_GdShimHandler = handler_;
     storage_module_ = bluetooth::storage::StorageModule::Create(handler_).release();
     s_StorageModule = storage_module_;
     setup_mock_config();
+    stack_config_init();
     config = config_new_empty();
     config_timer = alarm_new("device_iot_config.timer");
+    main_thread_start_up();
   }
 
   void TearDown() override {
+    main_thread_shut_down();
     bluetooth::legacy::testing::clear_pairing_cb();
-    cleanup_mock_config();
-    alarm_free(config_timer);
-    config_timer = nullptr;
-    config.reset();
     s_StorageModule = nullptr;
+    s_GdShimHandler = nullptr;
     handler_->ClearAndWaitUntilStopped();
     delete storage_module_;
     delete handler_;
     delete thread_;
+    cleanup_mock_config();
+    alarm_free(config_timer);
+    config_timer = nullptr;
+    config.reset();
+    stack_config_clean_up();
     BtifDmTest::TearDown();
   }
 
@@ -419,7 +432,6 @@ TEST_F(BtifDmWithStackTest, auth_cmpl_evt_fails_when_not_bonding) {
 }
 
 TEST_F(BtifDmWithStackTest, auth_cmpl_evt_success_after_pin_req) {
-  main_thread_start_up();
   get_main_thread()->DoInThreadSynchronously(&bta_dm_disc_gattc_register);
   latest_bond_state = BT_BOND_STATE_NONE;
   bluetooth::core::testing::mock_event_callbacks.invoke_bond_state_changed_cb =
@@ -439,7 +451,6 @@ TEST_F(BtifDmWithStackTest, auth_cmpl_evt_success_after_pin_req) {
   btif_dm_sec_evt(BTA_DM_AUTH_CMPL_EVT, &sec_event_auth_cmpl);
 
   ASSERT_EQ(latest_bond_state, BT_BOND_STATE_BONDED);
-  main_thread_shut_down();
 }
 
 TEST_F(BtifDmWithStackTest, test_btif_dm_reset_irk) {
@@ -472,8 +483,6 @@ TEST_F_WITH_FLAGS(BtifDmWithStackTest, btif_is_interesting_le_service_gmcs,
 }
 
 TEST_F(BtifDmWithStackTest, le_auth_cmpl_evt_ctkd_variant) {
-  main_thread_start_up();
-
   // Store BR/EDR pairing type in storage
   PairingType stored_bredr_pairing_type = {
           .algorithm = PairingAlgorithm::SC,
@@ -507,8 +516,6 @@ TEST_F(BtifDmWithStackTest, le_auth_cmpl_evt_ctkd_variant) {
   // Assert that the variant from BR/EDR pairing type was applied to the pairing type passed to
   // callback
   ASSERT_EQ(latest_pairing_type.variant, stored_bredr_pairing_type.variant);
-
-  main_thread_shut_down();
 }
 
 TEST_F(BtifDmWithStackTest, test_ppcp_storage) {
@@ -1136,7 +1143,6 @@ TEST_F(BtifDmWithStackTest, auth_cmpl_evt_fails_when_auto_accepted_not_bonding) 
 }
 
 TEST_F(BtifDmWithStackTest, ble_auth_cmpl_evt_success_after_sec_req) {
-  main_thread_start_up();
   get_main_thread()->DoInThreadSynchronously(&bta_dm_disc_gattc_register);
 
   set_com_android_bluetooth_flags_gatt_prevent_reconnect_hang_during_disconnect(false);
@@ -1160,7 +1166,6 @@ TEST_F(BtifDmWithStackTest, ble_auth_cmpl_evt_success_after_sec_req) {
   btif_dm_sec_evt(BTA_DM_BLE_AUTH_CMPL_EVT, &auth_cmpl_evt);
 
   ASSERT_EQ(latest_bond_state, BT_BOND_STATE_BONDED);
-  main_thread_shut_down();
 }
 
 TEST_F(BtifDmWithStackTest, ble_auth_cmpl_evt_fails_when_bonding) {

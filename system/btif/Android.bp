@@ -169,6 +169,7 @@ cc_test {
     include_dirs: btifCommonIncludes,
     srcs: [
         ":OsiCompatSources",
+        ":TestCommonMockFunctions",
         "test/btif_dm_test.cc",
         "test/btif_sock_l2cap_test.cc",
         "test/btif_storage_test.cc",
@@ -224,7 +225,7 @@ cc_test {
         "libgmock",
         "liblc3",
         "libopus",
-        "libosi_fake",
+        "libosi",
         "libprotobuf-cpp-lite",
     ],
     target: {
@@ -256,30 +257,40 @@ cc_test {
     },
 }
 
-// btif profile queue unit tests for target
+// btif profile queue unit tests
 cc_test {
     name: "net_test_btif_profile_queue",
     defaults: [
         "fluoride_defaults",
         "mts_defaults",
     ],
+    host_supported: true,
+    test_options: {
+        unit_test: true,
+    },
     test_suites: ["general-tests"],
     include_dirs: btifCommonIncludes,
     srcs: [
+        ":TestCommonMockFunctions",
         "src/btif_profile_queue.cc",
         "test/btif_profile_queue_test.cc",
     ],
     header_libs: ["libbluetooth_headers"],
     static_libs: [
+        "bluetooth_flags_c_lib_for_test",
         "libbase",
         "libbluetooth_gd",
         "libbluetooth_log",
         "libbluetooth_sysprop_mock",
         "libbluetooth_types",
+        "libbt-btu-main-thread",
+        "libbt-common",
         "libchrome",
+        "libevent",
         "libosi",
     ],
     shared_libs: [
+        "libaconfig_storage_read_api_cc",
         "liblog",
     ],
 }

@@ -27,6 +27,7 @@
 #include "btif/include/btif_common.h"
 #include "btif/include/stack_manager.h"
 #include "btif_status.h"
+#include "osi/include/alarm.h"
 
 typedef void(tBTIF_CBACK)(uint16_t event, char* p_param);
 typedef void(tBTIF_COPY_CBACK)(uint16_t event, char* p_dest, const char* p_src);
@@ -56,7 +57,10 @@ protected:
     sStackRunning = true;
     sResult = NOT_SET;
   }
-  void TearDown() override { btif_queue_release(); }
+  void TearDown() override {
+    btif_queue_release();
+    alarm_cleanup();
+  }
 };
 
 const RawAddress BtifProfileQueueTest::kTestAddr1("11:22:33:44:55:66");
