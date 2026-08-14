@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2019 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,25 +14,26 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth;
+package com.android.bluetooth
 
-import android.app.Activity;
-import android.content.Intent;
-import android.os.Bundle;
+import android.app.Activity
+import android.content.Intent
+import android.os.Bundle
 
 /** Activity that routes to Bluetooth settings when launched */
-public class BluetoothPrefs extends Activity {
+class BluetoothPrefs : Activity() {
 
-    public static final String BLUETOOTH_SETTING_ACTION = "android.settings.BLUETOOTH_SETTINGS";
-    public static final String BLUETOOTH_SETTING_CATEGORY = "android.intent.category.DEFAULT";
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val launchIntent = Intent()
+        launchIntent.action = BLUETOOTH_SETTING_ACTION
+        launchIntent.addCategory(BLUETOOTH_SETTING_CATEGORY)
+        startActivity(launchIntent)
+        finish()
+    }
 
-    @Override
-    public void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        Intent launchIntent = new Intent();
-        launchIntent.setAction(BLUETOOTH_SETTING_ACTION);
-        launchIntent.addCategory(BLUETOOTH_SETTING_CATEGORY);
-        startActivity(launchIntent);
-        finish();
+    companion object {
+        const val BLUETOOTH_SETTING_ACTION = "android.settings.BLUETOOTH_SETTINGS"
+        const val BLUETOOTH_SETTING_CATEGORY = "android.intent.category.DEFAULT"
     }
 }
