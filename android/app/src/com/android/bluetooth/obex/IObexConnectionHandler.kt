@@ -1,5 +1,6 @@
 /*
- * Copyright (C) 2014 Samsung System LSI
+ * Copyright (C) 2026 The Android Open Source Project
+ *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -13,26 +14,26 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth.obex;
+package com.android.bluetooth.obex
 
-import android.bluetooth.BluetoothDevice;
-import android.bluetooth.BluetoothSocket;
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothSocket
 
-public interface IObexConnectionHandler {
+interface IObexConnectionHandler {
 
     /**
      * Called to validate if a connection to the Bluetooth device should be accepted.
      *
      * @param device the connecting BluetoothDevice. Use .getType() to determine the type of
-     *     connection.
+     *   connection.
      * @return Shall return TRUE if the connection should be accepted. FALSE otherwise
      */
-    boolean onConnect(BluetoothDevice device, BluetoothSocket socket);
+    fun onConnect(device: BluetoothDevice, socket: BluetoothSocket): Boolean
 
     /**
      * Will be called in case the accept call fails. When called, at lease one of the accept threads
      * are about to terminate. The behavior needed is to shutdown the ObexServerSockets object, and
      * create a new one.
      */
-    void onAcceptFailed();
+    fun onAcceptFailed()
 }
