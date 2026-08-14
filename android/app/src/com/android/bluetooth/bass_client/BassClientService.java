@@ -169,15 +169,15 @@ public class BassClientService extends ConnectableProfile {
 
     private final Map<BluetoothDevice, BassClientStateMachine> mStateMachines = new HashMap<>();
     private final Object mSearchScanCallbackLock = new Object();
-    private final Map<Integer, ScanResult> mCachedBroadcasts = new HashMap<>();
+    private final Map<Integer, ScanResult> mCachedBroadcasts = new ConcurrentHashMap<>();
 
     private final List<Integer> mActiveSyncedSources = new ArrayList<>();
     private final Map<Integer, IPeriodicAdvertisingCallback> mPeriodicAdvCallbacks =
-            new HashMap<>();
+            new ConcurrentHashMap<>();
     private final PriorityQueue<SourceSyncRequest> mSourceSyncRequestsQueue =
             new PriorityQueue<>(sSourceSyncRequestComparator);
-    private final Map<Integer, Integer> mSyncFailureCounter = new HashMap<>();
-    private final Map<Integer, Integer> mBisDiscoveryCounters = new HashMap<>();
+    private final Map<Integer, Integer> mSyncFailureCounter = new ConcurrentHashMap<>();
+    private final Map<Integer, Integer> mBisDiscoveryCounters = new ConcurrentHashMap<>();
     private final List<AddSourceData> mPendingSourcesToAdd = new ArrayList<>();
 
     private final List<PendingSourceToAddByUri> mPendingSourcesToAddByUri = new ArrayList<>();
@@ -194,7 +194,8 @@ public class BassClientService extends ConnectableProfile {
     /* Receiver, sourceId, PastResponseTimeout */
     private final Map<BluetoothDevice, Map<Integer, PastResponseTimeout>> mPastResponseTimeouts =
             new ConcurrentHashMap<>();
-    private final Map<BluetoothDevice, Integer> mSinksWaitingForMetadata = new HashMap<>();
+    private final Map<BluetoothDevice, Integer> mSinksWaitingForMetadata =
+            new ConcurrentHashMap<>();
     private final Map<Integer, PauseReason> mPausedBroadcastIds = new ConcurrentHashMap<>();
     private final Map<Integer, HashSet<BluetoothDevice>> mLocalBroadcastReceivers =
             new ConcurrentHashMap<>();
@@ -374,15 +375,14 @@ public class BassClientService extends ConnectableProfile {
     /* This is stored at service so that each device state machine can access
     and use it as needed. Once the periodic sync in cancelled, this data will be
     removed to ensure stable data won't used */
-    /* syncHandle, broadcastSrcDevice */
-    private final Map<Integer, BluetoothDevice> mSyncHandleToDevices = new HashMap<>();
+    private final Map<Integer, BluetoothDevice> mSyncHandleToDevices = new ConcurrentHashMap<>();
     /*syncHandle, parsed BaseData data*/
-    private final Map<Integer, BaseData> mSyncHandleToBaseData = new HashMap<>();
+    private final Map<Integer, BaseData> mSyncHandleToBaseData = new ConcurrentHashMap<>();
     /*syncHandle, broadcast id */
-    private final Map<Integer, Integer> mSyncHandleToBroadcastIds = new HashMap<>();
+    private final Map<Integer, Integer> mSyncHandleToBroadcastIds = new ConcurrentHashMap<>();
     /*bcastSrcDevice, corresponding broadcast id and PeriodicAdvertisementResult*/
-    private final Map<BluetoothDevice, HashMap<Integer, PeriodicAdvertisementResult>>
-            mPeriodicAdvertisementResults = new HashMap<>();
+    private final Map<BluetoothDevice, Map<Integer, PeriodicAdvertisementResult>>
+            mPeriodicAdvertisementResults = new ConcurrentHashMap<>();
     /* BluetoothDevice, broadcastId, SyncStatus */
     private final Map<BluetoothDevice, Map<Integer, SyncStatus>> mSyncStatuses =
             new ConcurrentHashMap<>();
@@ -888,7 +888,7 @@ public class BassClientService extends ConnectableProfile {
                             broadcastName);
             if (paRes != null) {
                 paRes.print();
-                mPeriodicAdvertisementResults.putIfAbsent(device, new HashMap<>());
+                mPeriodicAdvertisementResults.putIfAbsent(device, new ConcurrentHashMap<>());
                 mPeriodicAdvertisementResults.get(device).put(bId, paRes);
             }
         } else {
@@ -956,22 +956,24 @@ public class BassClientService extends ConnectableProfile {
 
     PeriodicAdvertisementResult getPeriodicAdvertisementResult(
             BluetoothDevice device, int broadcastId) {
+        if (device == null) {
+            return null;
+        }
         if (broadcastId == LeAudioConstants.INVALID_BROADCAST_ID) {
             Log.e(TAG, "getPeriodicAdvertisementResult: invalid broadcast id");
             return null;
         }
 
-        if (mPeriodicAdvertisementResults.containsKey(device)) {
-            return mPeriodicAdvertisementResults.get(device).get(broadcastId);
-        }
-        return null;
+        Map<Integer, PeriodicAdvertisementResult> results =
+                mPeriodicAdvertisementResults.get(device);
+        return results != null ? results.get(broadcastId) : null;
     }
 
     void clearNotifiedFlags() {
         Log.v(TAG, "clearNotifiedFlags");
-        for (Map.Entry<BluetoothDevice, HashMap<Integer, PeriodicAdvertisementResult>> entry :
+        for (Map.Entry<BluetoothDevice, Map<Integer, PeriodicAdvertisementResult>> entry :
                 mPeriodicAdvertisementResults.entrySet()) {
-            HashMap<Integer, PeriodicAdvertisementResult> value = entry.getValue();
+            Map<Integer, PeriodicAdvertisementResult> value = entry.getValue();
             for (PeriodicAdvertisementResult result : value.values()) {
                 result.setNotified(false);
                 result.print();
@@ -3391,9 +3393,13 @@ public class BassClientService extends ConnectableProfile {
             }
             mSyncHandleToBroadcastIds.remove(syncHandle);
             if (srcDevice != null) {
-                mPeriodicAdvertisementResults.get(srcDevice).remove(broadcastId);
-                if (mPeriodicAdvertisementResults.get(srcDevice).isEmpty()) {
-                    mPeriodicAdvertisementResults.remove(srcDevice);
+                Map<Integer, PeriodicAdvertisementResult> results =
+                        mPeriodicAdvertisementResults.get(srcDevice);
+                if (results != null) {
+                    results.remove(broadcastId);
+                    if (results.isEmpty()) {
+                        mPeriodicAdvertisementResults.remove(srcDevice);
+                    }
                 }
             }
         }
