@@ -20,3 +20,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "hid_probe_wakelock"
+    namespace: "bluetooth"
+    description: "Hold wakelock during HID device probe to prevent PM suspend watchdog timeouts"
+    bug: "546659638"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
