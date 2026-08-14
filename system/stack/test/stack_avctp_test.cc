@@ -22,7 +22,6 @@
 #include <algorithm>
 #include <functional>
 
-#include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
 #include "stack/avct/avct_defs.h"
 #include "stack/include/avct_api.h"
@@ -88,7 +87,6 @@ static void static_message_browse_callback(uint8_t handle, uint8_t label, uint8_
 class StackAvctpWithMocksTest : public ::testing::Test {
 protected:
   void SetUp() override {
-    fake_osi_ = std::make_unique<::test::fake::FakeOsi>();
     bluetooth::testing::stack::l2cap::set_interface(&mock_stack_l2cap_interface_);
     l2c_lcb_ = {};
     l2c_lcb_.peer_ext_fea |= L2CAP_EXTFEA_ENH_RETRANS;
@@ -104,7 +102,6 @@ protected:
   }
 
   bluetooth::testing::stack::l2cap::Mock mock_stack_l2cap_interface_;
-  std::unique_ptr<test::fake::FakeOsi> fake_osi_;
   tL2C_LCB l2c_lcb_;
 };
 

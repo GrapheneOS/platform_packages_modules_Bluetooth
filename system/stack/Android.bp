@@ -1115,6 +1115,7 @@ cc_test {
         "packages/modules/Bluetooth/system/gd",
     ],
     srcs: [
+        ":TestCommonMockFunctions",
         ":TestMockBtif",
         ":TestMockDevice",
         "avct/avct_api.cc",
@@ -1143,13 +1144,14 @@ cc_test {
         "libbluetooth_private_gatt_rs_bridge", // TODO: remove this dependency
         "libbluetooth_sysprop_mock",
         "libbluetooth_types",
+        "libbt-btu-main-thread",
         "libbt-common",
         "libbt-stack-mock",
         "libchrome",
         "libevent",
         "libgmock",
         "liblog",
-        "libosi_fake",
+        "libosi",
     ],
     target: {
         host: {
