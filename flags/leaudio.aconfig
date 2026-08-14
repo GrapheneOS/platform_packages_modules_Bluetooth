@@ -589,3 +589,14 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "leaudio_hal_client_worker_thread"
+    namespace: "bluetooth"
+    description: "Run LE Audio HAL client operations on a dedicated worker thread to prevent blocking bt_main_thread"
+    bug: "546478172"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
