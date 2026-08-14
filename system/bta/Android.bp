@@ -1673,7 +1673,7 @@ cc_test {
         "libevent",
         "libgmock",
         "liblog",
-        "libosi_fake",
+        "libosi",
     ],
     header_libs: ["libbluetooth_headers"],
     target: {
