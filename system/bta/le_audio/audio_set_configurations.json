@@ -11993,7 +11993,7 @@
     },
     {
       "name": "Latency_Two_OneChan",
-      "default_suggested_latency_ms": 400,
+      "default_suggested_latency_ms": 500,
       "suggested_latency_rules": [
         {
           "suggested_latency_ms": 5,
