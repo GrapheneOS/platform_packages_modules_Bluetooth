@@ -2144,6 +2144,7 @@ static void cleanup_in_jni_thread(void) {
       bta_hh_co_close(p_dev);
     }
   }
+  bta_hh_co_cleanup();
 }
 
 /*******************************************************************************
