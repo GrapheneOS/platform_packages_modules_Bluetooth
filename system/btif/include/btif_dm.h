@@ -166,4 +166,5 @@ void bta_energy_info_cb(tBTM_BLE_TX_TIME_MS tx_time, tBTM_BLE_RX_TIME_MS rx_time
 void btif_on_name_read(const RawAddress& bd_addr, tHCI_ERROR_CODE hci_status,
                        const BD_NAME& bd_name, bool during_device_search);
 void set_pairing_cb_gatt_over_le_scheduled();
+void clear_pairing_cb();
 }  // namespace bluetooth::legacy::testing

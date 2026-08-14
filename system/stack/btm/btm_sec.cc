@@ -3438,10 +3438,10 @@ void btm_sec_disconnected(uint16_t handle, tHCI_REASON reason, std::string comme
     }
   }
 
-  log::debug("device:{} name:{} state:{} reason:{} flag:0x{:x} bond_type:{} sec_req:0x{:x}",
+  log::debug("device:{} name:{} state:{} reason:{} flag:0x{:x} persistent:{} sec_req:0x{:x}",
              p_device->bd_addr, reinterpret_cast<char const*>(p_device->sec_bd_name),
              btm_pair_state_descr(BtmSecurity::Get().pairing_state_), hci_reason_code_text(reason),
-             p_device->sec_rec.sec_flags, bond_type_text(p_device->sec_rec.bond_type),
+             p_device->sec_rec.sec_flags, p_device->sec_rec.persistent ? "true" : "false",
              p_device->sec_rec.security_required);
 
   /* see sec_flags processing in btm_acl_removed */
@@ -3468,7 +3468,7 @@ void btm_sec_disconnected(uint16_t handle, tHCI_REASON reason, std::string comme
     p_device->sec_rec.enc_key_size = 0;
 
     // Remove temporary key.
-    if (p_device->sec_rec.bond_type == BOND_TYPE_TEMPORARY) {
+    if (p_device->sec_rec.is_bond_type_temporary()) {
       p_device->sec_rec.sec_flags &= ~(BTM_SEC_LINK_KEY_KNOWN);
     }
   }

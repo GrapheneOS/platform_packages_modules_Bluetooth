@@ -196,19 +196,20 @@ struct BtmSecurityRecord {
   }
 
   // BREDR Link Key Info
-  LinkKey link_key;                   /* Device link key */
-  uint8_t link_key_type;              /* Type of key used in pairing */
-  uint8_t enc_key_size;               /* current link encryption key size for BR/EDR */
-  uint8_t le_enc_key_size;            /* current link encryption key size for LE */
-  tBTM_BOND_TYPE bond_type;           /* Whether the BR/EDR pairing was persistent or temporary */
+  LinkKey link_key;        /* Device link key */
+  uint8_t link_key_type;   /* Type of key used in pairing */
+  uint8_t enc_key_size;    /* current link encryption key size for BR/EDR */
+  uint8_t le_enc_key_size; /* current link encryption key size for LE */
+
+  bool persistent = false;            /* Whether the BR/EDR pairing was persistent or temporary */
   PairingAlgorithm pairing_algorithm; /* The pairing algorithm used for BR/EDR pairing */
 
   // LE Link Key Info
   tBTM_SEC_BLE_KEYS ble_keys;
   PairingAlgorithm ble_pairing_algorithm;  /* The pairing algorithm used for LE pairing */
-  bool auth_retry_allowed = false;        /* Whether authentication retry is allowed after CTKD */
-  bool is_link_key_ctkd_derived = false;  /* Whether current Classic Link Key was derived via
-                                             CTKD */
+  bool auth_retry_allowed = false;         /* Whether authentication retry is allowed after CTKD */
+  bool is_link_key_ctkd_derived = false;   /* Whether current Classic Link Key was derived via
+                                              CTKD */
   std::unique_ptr<BtmSecTakInfo> tak_info; /* TAK info for LE link encryption */
   // LE Hdt Info
   uint8_t mic_length;           /* The length of the MIC being used when encryption is enabled */
@@ -244,9 +245,7 @@ public:
   void set_le_device_encrypted() { sec_flags |= BTM_SEC_LE_ENCRYPTED; }
   void reset_le_device_encrypted() { sec_flags &= ~BTM_SEC_LE_ENCRYPTED; }
 
-  bool is_le_tak_encrypted() const {
-    return tak_info && tak_info->state == TAK_STATE_ENCRYPTED;
-  }
+  bool is_le_tak_encrypted() const { return tak_info && tak_info->state == TAK_STATE_ENCRYPTED; }
 
   bool is_le_link_key_known() const { return sec_flags & BTM_SEC_LE_LINK_KEY_KNOWN; }
   void set_le_link_key_known() { sec_flags |= BTM_SEC_LE_LINK_KEY_KNOWN; }
@@ -273,16 +272,15 @@ public:
     return classic_link == tSECURITY_STATE::GETTING_NAME;
   }
 
-  bool is_bond_type_unknown() const { return bond_type == BOND_TYPE_UNKNOWN; }
-  bool is_bond_type_persistent() const { return bond_type == BOND_TYPE_PERSISTENT; }
-  bool is_bond_type_temporary() const { return bond_type == BOND_TYPE_TEMPORARY; }
+  bool is_bond_type_persistent() const { return persistent; }
+  bool is_bond_type_temporary() const { return is_link_key_known() && !persistent; }
 
   bool is_bonded(tBT_TRANSPORT transport = BT_TRANSPORT_AUTO) const {
     bool bonded = false;
 
     // Check BR/EDR bond status if requested transport is BT_TRANSPORT_BR_EDR or BT_TRANSPORT_AUTO
     if (transport != BT_TRANSPORT_LE) {
-      bluetooth::log::verbose("BREDR bond status - bond_type: {}, sec_flags: {}", bond_type,
+      bluetooth::log::verbose("BREDR bond status - persistent: {}, sec_flags: {}", persistent,
                               sec_flags);
       bonded = is_bond_type_persistent() && is_link_key_known();
     }
@@ -306,12 +304,14 @@ public:
     std::string tak_info_str =
             (tak_info) ? std::string(",tak_info:[") + tak_info->ToString() + "]" : "";
     return std::format(
-            "bredr_linkkey_known:{:c},le_linkkey_known:{:c},bond_type:{},bredr_linkkey_type:{},ble_"
-            "enc_key_size:{},le_enc_key_size:{},bredr_authenticated:{:c},le_authenticated:{:c},16_"
+            "bredr_linkkey_known:{:c},le_linkkey_known:{:c},persistent:{},bredr_linkkey_type:{},"
+            "ble_"
+            "enc_key_size:{},le_enc_key_size:{},bredr_authenticated:{:c},le_authenticated:{:c},"
+            "16_"
             "digit_key_authenticated:{:c},bredr_encrypted:{:c},le_encrypted:{:c}, "
             "pairing_algorithm:{}, ble_pairing_algorithm:{}{}",
             is_link_key_known() ? 'T' : 'F', is_le_link_key_known() ? 'T' : 'F',
-            bond_type_text(bond_type), linkkey_type_text(link_key_type), enc_key_size,
+            persistent ? "true" : "false", linkkey_type_text(link_key_type), enc_key_size,
             le_enc_key_size, is_device_authenticated() ? 'T' : 'F',
             is_le_device_authenticated() ? 'T' : 'F',
             is_le_link_16_digit_key_authenticated() ? 'T' : 'F', is_device_encrypted() ? 'T' : 'F',

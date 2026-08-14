@@ -31,27 +31,30 @@
 #include <memory>
 #include <vector>
 
+#include "bta/dm/bta_dm_disc.h"
+#include "bta/gatt/bta_gattc_int.h"
 #include "bta/include/bta_api_data_types.h"
 #include "bta/include/bta_dm_api.h"
 #include "btif/include/btif_api.h"
 #include "btif/include/btif_storage.h"
 #include "btif/include/mock_core_callbacks.h"
 #include "btif/include/stack_manager.h"
+#include "gd/hci/controller_mock.h"
 #include "hardware/bluetooth.h"
+#include "hci/controller_mock.h"
+#include "main/shim/acl_api.h"
 #include "main/shim/entry.h"
 #include "main/shim/stack.h"
 #include "mock_btif_config.h"
 #include "os/handler.h"
 #include "osi/fake/fake_osi.h"
+#include "osi/include/config.h"
 #include "stack/btm/btm_security.h"
 #include "stack/include/bt_dev_class.h"
 #include "stack/include/btm_ble_api_types.h"
 #include "stack/include/hci_error_code.h"
 #include "stack/include/main_thread.h"
-#include "bta/gatt/bta_gattc_int.h"
-#include "gd/hci/controller_mock.h"
 #include "test/common/mock_functions.h"
-#include "test/mock/mock_btif_storage.h"
 
 #define TEST_BT com::android::bluetooth::flags
 
@@ -78,11 +81,23 @@ constexpr tBTM_BLE_IDLE_TIME_MS idle_time = 0x2468acd0;
 constexpr tBTM_BLE_ENERGY_USED energy_used = 0x13579bdf;
 }  // namespace
 
+static bluetooth::hci::testing::MockController* s_MockController = nullptr;
+bluetooth::hci::Controller* bluetooth::shim::GetController() { return s_MockController; }
+
 class BtifDmWithMocksTest : public ::testing::Test {
 protected:
-  void SetUp() override { fake_osi_ = std::make_unique<test::fake::FakeOsi>(); }
+  void SetUp() override {
+    fake_osi_ = std::make_unique<test::fake::FakeOsi>();
+    if (!s_MockController) {
+      s_MockController = new testing::NiceMock<bluetooth::hci::testing::MockController>();
+    }
+  }
 
-  void TearDown() override { fake_osi_.reset(); }
+  void TearDown() override {
+    delete s_MockController;
+    s_MockController = nullptr;
+    fake_osi_.reset();
+  }
 
   std::unique_ptr<test::fake::FakeOsi> fake_osi_;
 };
@@ -145,7 +160,7 @@ TEST_F(BtifDmWithUidTest, bta_energy_info_cb__with_uid) {
 static bluetooth::hci::Controller* g_controller_override = nullptr;
 bluetooth::os::Handler* bluetooth::shim::GetGdShimHandler() { return nullptr; }
 bluetooth::hci::LeAdvertisingManager* bluetooth::shim::GetAdvertising() { return nullptr; }
-bluetooth::hci::Controller* bluetooth::shim::GetController() { return g_controller_override; }
+
 bluetooth::hci::HciInterface* bluetooth::shim::GetHciLayer() { return nullptr; }
 bluetooth::hci::RemoteNameRequestModule* bluetooth::shim::GetRemoteNameRequest() { return nullptr; }
 bluetooth::hci::LeScanningManager* bluetooth::shim::GetScanning() { return nullptr; }
@@ -165,19 +180,30 @@ bluetooth::storage::StorageModule* bluetooth::storage::GetStorage() { return s_S
 
 bool bluetooth::shim::is_gd_stack_started_up() { return s_StorageModule != nullptr; }
 
+extern std::unique_ptr<config_t> config;
+extern alarm_t* config_timer;
+
 class BtifDmWithStackTest : public BtifDmTest {
 protected:
   void SetUp() override {
     BtifDmTest::SetUp();
+    bluetooth::legacy::testing::clear_pairing_cb();
+
     thread_ = new bluetooth::os::Thread("gd_stack_thread", bluetooth::os::Thread::Priority::NORMAL);
     handler_ = new bluetooth::os::Handler(thread_);
     storage_module_ = new bluetooth::storage::StorageModuleImpl(handler_);
     s_StorageModule = storage_module_;
     setup_mock_config();
+    config = config_new_empty();
+    config_timer = alarm_new("device_iot_config.timer");
   }
 
   void TearDown() override {
+    bluetooth::legacy::testing::clear_pairing_cb();
     cleanup_mock_config();
+    alarm_free(config_timer);
+    config_timer = nullptr;
+    config.reset();
     s_StorageModule = nullptr;
     handler_->ClearAndWaitUntilStopped();
     delete storage_module_;
@@ -391,6 +417,30 @@ TEST_F(BtifDmWithStackTest, auth_cmpl_evt_fails_when_not_bonding) {
 
   // Verify that the bond state changed callback was not invoked.
   ASSERT_EQ(bond_state_changed_cb_count, 0);
+}
+
+TEST_F(BtifDmWithStackTest, auth_cmpl_evt_success_after_pin_req) {
+  main_thread_start_up();
+  get_main_thread()->DoInThreadSynchronously(&bta_dm_disc_gattc_register);
+  latest_bond_state = BT_BOND_STATE_NONE;
+  bluetooth::core::testing::mock_event_callbacks.invoke_bond_state_changed_cb =
+          [](bt_status_t, RawAddress, tBT_TRANSPORT, bt_bond_state_t state, PairingType, int,
+             PairingInitiator) { latest_bond_state = state; };
+
+  tBTA_DM_SEC sec_event_pin_req{};
+  sec_event_pin_req.pin_req.bd_addr = kRawAddress;
+  bd_name_from_char_pointer(sec_event_pin_req.pin_req.bd_name, kBdName);
+  btif_dm_sec_evt(BTA_DM_PIN_REQ_EVT, &sec_event_pin_req);
+  ASSERT_EQ(latest_bond_state, BT_BOND_STATE_BONDING);
+
+  tBTA_DM_SEC sec_event_auth_cmpl{};
+  sec_event_auth_cmpl.auth_cmpl.bd_addr = kRawAddress;
+  sec_event_auth_cmpl.auth_cmpl.success = true;
+  sec_event_auth_cmpl.auth_cmpl.key_present = true;
+  btif_dm_sec_evt(BTA_DM_AUTH_CMPL_EVT, &sec_event_auth_cmpl);
+
+  ASSERT_EQ(latest_bond_state, BT_BOND_STATE_BONDED);
+  main_thread_shut_down();
 }
 
 TEST_F(BtifDmWithStackTest, test_btif_dm_reset_irk) {
@@ -738,9 +788,9 @@ TEST_F(BtifDmTest, sequential_pairing_clears_stale_ble_keys) {
   for (const std::string& key :
        {"LE_KEY_PID", "LE_KEY_PCSRK", "LE_KEY_LENC", "LE_KEY_LCSRK", "LE_KEY_LID"}) {
     EXPECT_THAT(saved_config_keys,
-                testing::Contains(testing::AllOf(
-                        testing::Field(&SavedConfigKey::section, dev_a.ToString()),
-                        testing::Field(&SavedConfigKey::key, key))));
+                testing::Contains(
+                        testing::AllOf(testing::Field(&SavedConfigKey::section, dev_a.ToString()),
+                                       testing::Field(&SavedConfigKey::key, key))));
   }
 
   // 2. Device B starts bonding (via BTA_DM_BLE_CONSENT_REQ_EVT)
@@ -768,18 +818,17 @@ TEST_F(BtifDmTest, sequential_pairing_clears_stale_ble_keys) {
   btif_dm_sec_evt(BTA_DM_BLE_AUTH_CMPL_EVT, &auth_cmpl_b);
 
   // Verify Device B's PENC key was saved in Device B's config record
-  EXPECT_THAT(saved_config_keys,
-              testing::Contains(testing::AllOf(
-                      testing::Field(&SavedConfigKey::section, dev_b.ToString()),
-                      testing::Field(&SavedConfigKey::key, "LE_KEY_PENC"))));
+  EXPECT_THAT(saved_config_keys, testing::Contains(testing::AllOf(
+                                         testing::Field(&SavedConfigKey::section, dev_b.ToString()),
+                                         testing::Field(&SavedConfigKey::key, "LE_KEY_PENC"))));
 
   // Verify that none of Device A's BLE keys leaked into Device B's config record
   for (const std::string& key :
        {"LE_KEY_PID", "LE_KEY_PCSRK", "LE_KEY_LENC", "LE_KEY_LCSRK", "LE_KEY_LID"}) {
     EXPECT_THAT(saved_config_keys,
-                testing::Not(testing::Contains(testing::AllOf(
-                        testing::Field(&SavedConfigKey::section, dev_b.ToString()),
-                        testing::Field(&SavedConfigKey::key, key)))));
+                testing::Not(testing::Contains(
+                        testing::AllOf(testing::Field(&SavedConfigKey::section, dev_b.ToString()),
+                                       testing::Field(&SavedConfigKey::key, key)))));
   }
 }
 
@@ -890,9 +939,9 @@ TEST_F(BtifDmTest, sequential_pairing_non_decoupled_service_discovery_clears_sta
   for (const std::string& key :
        {"LE_KEY_PID", "LE_KEY_PCSRK", "LE_KEY_LENC", "LE_KEY_LCSRK", "LE_KEY_LID"}) {
     EXPECT_THAT(saved_config_keys,
-                testing::Contains(testing::AllOf(
-                        testing::Field(&SavedConfigKey::section, dev_a.ToString()),
-                        testing::Field(&SavedConfigKey::key, key))));
+                testing::Contains(
+                        testing::AllOf(testing::Field(&SavedConfigKey::section, dev_a.ToString()),
+                                       testing::Field(&SavedConfigKey::key, key))));
   }
 
   // 2. Device B starts bonding (via BTA_DM_BLE_CONSENT_REQ_EVT)
@@ -920,18 +969,218 @@ TEST_F(BtifDmTest, sequential_pairing_non_decoupled_service_discovery_clears_sta
   btif_dm_sec_evt(BTA_DM_BLE_AUTH_CMPL_EVT, &auth_cmpl_b);
 
   // Verify Device B's PENC key was saved in Device B's config record
-  EXPECT_THAT(saved_config_keys,
-              testing::Contains(testing::AllOf(
-                      testing::Field(&SavedConfigKey::section, dev_b.ToString()),
-                      testing::Field(&SavedConfigKey::key, "LE_KEY_PENC"))));
+  EXPECT_THAT(saved_config_keys, testing::Contains(testing::AllOf(
+                                         testing::Field(&SavedConfigKey::section, dev_b.ToString()),
+                                         testing::Field(&SavedConfigKey::key, "LE_KEY_PENC"))));
 
   // Verify that none of Device A's leftover BLE keys leaked into Device B's config record
   for (const std::string& key :
        {"LE_KEY_PID", "LE_KEY_PCSRK", "LE_KEY_LENC", "LE_KEY_LCSRK", "LE_KEY_LID"}) {
     EXPECT_THAT(saved_config_keys,
-                testing::Not(testing::Contains(testing::AllOf(
-                        testing::Field(&SavedConfigKey::section, dev_b.ToString()),
-                        testing::Field(&SavedConfigKey::key, key)))));
+                testing::Not(testing::Contains(
+                        testing::AllOf(testing::Field(&SavedConfigKey::section, dev_b.ToString()),
+                                       testing::Field(&SavedConfigKey::key, key)))));
   }
 }
 
+TEST_F(BtifDmWithStackTest, ssp_cfm_req_auto_accept) {
+  static int invoke_ssp_request_cb_count = 0;
+  invoke_ssp_request_cb_count = 0;
+  bluetooth::core::testing::mock_event_callbacks.invoke_ssp_request_cb =
+          [](RawAddress /* bd_addr */, int /* transport */, PairingVariant /* pairing_variant */,
+             uint32_t /* pass_key */,
+             int /* pairing_algorithm */) { invoke_ssp_request_cb_count++; };
+
+  tBTA_DM_SEC sec_event{};
+  sec_event.cfm_req.bd_addr = kRawAddress;
+  sec_event.cfm_req.just_works = true;
+  sec_event.cfm_req.loc_auth_req = 0;
+  sec_event.cfm_req.rmt_auth_req = 0;
+
+  btif_dm_sec_evt(BTA_DM_SP_CFM_REQ_EVT, &sec_event);
+
+  // Auto-accepted, hence callback not invoked
+  ASSERT_EQ(invoke_ssp_request_cb_count, 0);
+}
+
+TEST_F(BtifDmWithStackTest, ssp_cfm_req_no_auto_accept) {
+  static int invoke_ssp_request_cb_count = 0;
+  invoke_ssp_request_cb_count = 0;
+  bluetooth::core::testing::mock_event_callbacks.invoke_ssp_request_cb =
+          [](RawAddress /* bd_addr */, int /* transport */, PairingVariant /* pairing_variant */,
+             uint32_t /* pass_key */,
+             int /* pairing_algorithm */) { invoke_ssp_request_cb_count++; };
+
+  tBTA_DM_SEC sec_event{};
+  sec_event.cfm_req.bd_addr = kRawAddress;
+  sec_event.cfm_req.just_works = false;
+  sec_event.cfm_req.loc_auth_req = 0;
+  sec_event.cfm_req.rmt_auth_req = 0;
+
+  btif_dm_sec_evt(BTA_DM_SP_CFM_REQ_EVT, &sec_event);
+
+  // Not auto-accepted, callback invoked
+  ASSERT_EQ(invoke_ssp_request_cb_count, 1);
+}
+
+TEST_F(BtifDmWithStackTest, ssp_cfm_req_no_auto_accept_loc_auth_bonding) {
+  static int invoke_ssp_request_cb_count = 0;
+  invoke_ssp_request_cb_count = 0;
+  bluetooth::core::testing::mock_event_callbacks.invoke_ssp_request_cb =
+          [](RawAddress /* bd_addr */, int /* transport */, PairingVariant /* pairing_variant */,
+             uint32_t /* pass_key */,
+             int /* pairing_algorithm */) { invoke_ssp_request_cb_count++; };
+
+  tBTA_DM_SEC sec_event{};
+  sec_event.cfm_req.bd_addr = kRawAddress;
+  sec_event.cfm_req.just_works = true;
+  sec_event.cfm_req.loc_auth_req = BTM_AUTH_BONDS;
+  sec_event.cfm_req.rmt_auth_req = 0;
+
+  btif_dm_sec_evt(BTA_DM_SP_CFM_REQ_EVT, &sec_event);
+
+  // Not auto-accepted because loc_auth_req requested bonding
+  ASSERT_EQ(invoke_ssp_request_cb_count, 1);
+}
+
+TEST_F(BtifDmWithStackTest, ssp_cfm_req_no_auto_accept_rmt_auth_bonding) {
+  static int invoke_ssp_request_cb_count = 0;
+  invoke_ssp_request_cb_count = 0;
+  bluetooth::core::testing::mock_event_callbacks.invoke_ssp_request_cb =
+          [](RawAddress /* bd_addr */, int /* transport */, PairingVariant /* pairing_variant */,
+             uint32_t /* pass_key */,
+             int /* pairing_algorithm */) { invoke_ssp_request_cb_count++; };
+
+  tBTA_DM_SEC sec_event{};
+  sec_event.cfm_req.bd_addr = kRawAddress;
+  sec_event.cfm_req.just_works = true;
+  sec_event.cfm_req.loc_auth_req = 0;
+  sec_event.cfm_req.rmt_auth_req = BTM_AUTH_BONDS;
+
+  btif_dm_sec_evt(BTA_DM_SP_CFM_REQ_EVT, &sec_event);
+
+  // Not auto-accepted because rmt_auth_req requested bonding
+  ASSERT_EQ(invoke_ssp_request_cb_count, 1);
+}
+
+TEST_F(BtifDmWithStackTest, ssp_cfm_req_no_auto_accept_hid_pointing) {
+  static int invoke_ssp_request_cb_count = 0;
+  invoke_ssp_request_cb_count = 0;
+  bluetooth::core::testing::mock_event_callbacks.invoke_ssp_request_cb =
+          [](RawAddress /* bd_addr */, int /* transport */, PairingVariant /* pairing_variant */,
+             uint32_t /* pass_key */,
+             int /* pairing_algorithm */) { invoke_ssp_request_cb_count++; };
+
+  mock_config_ints_[kRawAddress.ToString() + "_DevClass"] = static_cast<int>(COD_HID_POINTING);
+
+  tBTA_DM_SEC sec_event{};
+  sec_event.cfm_req.bd_addr = kRawAddress;
+  sec_event.cfm_req.just_works = true;
+  sec_event.cfm_req.loc_auth_req = 0;
+  sec_event.cfm_req.rmt_auth_req = 0;
+
+  btif_dm_sec_evt(BTA_DM_SP_CFM_REQ_EVT, &sec_event);
+
+  // Not auto-accepted because COD is HID Pointing
+  ASSERT_EQ(invoke_ssp_request_cb_count, 1);
+}
+
+TEST_F(BtifDmWithStackTest, auth_cmpl_evt_temporary_pairing_not_stored) {
+  latest_bond_state = BT_BOND_STATE_BONDING;
+  bluetooth::core::testing::mock_event_callbacks.invoke_bond_state_changed_cb =
+          [](bt_status_t, RawAddress, tBT_TRANSPORT, bt_bond_state_t state, PairingType, int,
+             PairingInitiator) { latest_bond_state = state; };
+
+  // Trigger auto-accepted pairing to set pairing_cb.auto_accepted = true
+  tBTA_DM_SEC sec_event{};
+  sec_event.cfm_req.bd_addr = kRawAddress;
+  sec_event.cfm_req.just_works = true;
+  sec_event.cfm_req.loc_auth_req = 0;
+  sec_event.cfm_req.rmt_auth_req = 0;
+  btif_dm_sec_evt(BTA_DM_SP_CFM_REQ_EVT, &sec_event);
+
+  // Complete auth with unauthenticated combination key (temporary key)
+  tBTA_DM_SEC auth_cmpl_evt{};
+  auth_cmpl_evt.auth_cmpl.bd_addr = kRawAddress;
+  auth_cmpl_evt.auth_cmpl.success = true;
+  auth_cmpl_evt.auth_cmpl.key_present = true;
+  auth_cmpl_evt.auth_cmpl.key_type = HCI_LKEY_TYPE_UNAUTH_COMB;
+  btif_dm_sec_evt(BTA_DM_AUTH_CMPL_EVT, &auth_cmpl_evt);
+
+  // Verify temporary key was NOT stored and bond state is NONE
+  EXPECT_EQ(mock_config_bins_.count(kRawAddress.ToString() + "_LinkKey"), 0U);
+  EXPECT_EQ(latest_bond_state, BT_BOND_STATE_NONE);
+}
+
+TEST_F(BtifDmWithStackTest, auth_cmpl_evt_fails_when_auto_accepted_not_bonding) {
+  latest_bond_state = BT_BOND_STATE_BONDING;
+  bluetooth::core::testing::mock_event_callbacks.invoke_bond_state_changed_cb =
+          [](bt_status_t, RawAddress, tBT_TRANSPORT, bt_bond_state_t state, PairingType, int,
+             PairingInitiator) { latest_bond_state = state; };
+
+  // Trigger auto-accepted pairing to set pairing_cb.auto_accepted = true
+  tBTA_DM_SEC sec_event{};
+  sec_event.cfm_req.bd_addr = kRawAddress;
+  sec_event.cfm_req.just_works = true;
+  sec_event.cfm_req.loc_auth_req = 0;
+  sec_event.cfm_req.rmt_auth_req = 0;
+  btif_dm_sec_evt(BTA_DM_SP_CFM_REQ_EVT, &sec_event);
+
+  // Authentication fails when state != BT_BOND_STATE_BONDING
+  tBTA_DM_SEC auth_cmpl_evt{};
+  auth_cmpl_evt.auth_cmpl.bd_addr = kRawAddress;
+  auth_cmpl_evt.auth_cmpl.success = false;
+  auth_cmpl_evt.auth_cmpl.fail_reason = HCI_ERR_AUTH_FAILURE;
+  btif_dm_sec_evt(BTA_DM_AUTH_CMPL_EVT, &auth_cmpl_evt);
+
+  EXPECT_EQ(latest_bond_state, BT_BOND_STATE_NONE);
+}
+
+TEST_F(BtifDmWithStackTest, ble_auth_cmpl_evt_success_after_sec_req) {
+  main_thread_start_up();
+  get_main_thread()->DoInThreadSynchronously(&bta_dm_disc_gattc_register);
+
+  set_com_android_bluetooth_flags_gatt_prevent_reconnect_hang_during_disconnect(false);
+  latest_bond_state = BT_BOND_STATE_NONE;
+  bluetooth::core::testing::mock_event_callbacks.invoke_bond_state_changed_cb =
+          [](bt_status_t, RawAddress, tBT_TRANSPORT, bt_bond_state_t state, PairingType, int,
+             PairingInitiator) { latest_bond_state = state; };
+
+  tBTA_DM_SEC sec_req{};
+  sec_req.ble_req.bd_addr = kRawAddress;
+  bd_name_from_char_pointer(sec_req.ble_req.bd_name, kBdName);
+  btif_dm_sec_evt(BTA_DM_BLE_SEC_REQ_EVT, &sec_req);
+  ASSERT_EQ(latest_bond_state, BT_BOND_STATE_BONDING);
+
+  tBTA_DM_SEC auth_cmpl_evt{};
+  auth_cmpl_evt.auth_cmpl.bd_addr = kRawAddress;
+  auth_cmpl_evt.auth_cmpl.is_ctkd = false;
+  auth_cmpl_evt.auth_cmpl.key_present = true;
+  auth_cmpl_evt.auth_cmpl.addr_type = BLE_ADDR_PUBLIC;
+  auth_cmpl_evt.auth_cmpl.success = true;
+  btif_dm_sec_evt(BTA_DM_BLE_AUTH_CMPL_EVT, &auth_cmpl_evt);
+
+  ASSERT_EQ(latest_bond_state, BT_BOND_STATE_BONDED);
+  main_thread_shut_down();
+}
+
+TEST_F(BtifDmWithStackTest, ble_auth_cmpl_evt_fails_when_bonding) {
+  latest_bond_state = BT_BOND_STATE_NONE;
+  bluetooth::core::testing::mock_event_callbacks.invoke_bond_state_changed_cb =
+          [](bt_status_t, RawAddress, tBT_TRANSPORT, bt_bond_state_t state, PairingType, int,
+             PairingInitiator) { latest_bond_state = state; };
+
+  tBTA_DM_SEC sec_req{};
+  sec_req.ble_req.bd_addr = kRawAddress;
+  bd_name_from_char_pointer(sec_req.ble_req.bd_name, kBdName);
+  btif_dm_sec_evt(BTA_DM_BLE_SEC_REQ_EVT, &sec_req);
+  ASSERT_EQ(latest_bond_state, BT_BOND_STATE_BONDING);
+
+  tBTA_DM_SEC auth_cmpl_evt{};
+  auth_cmpl_evt.auth_cmpl.bd_addr = kRawAddress;
+  auth_cmpl_evt.auth_cmpl.success = false;
+  auth_cmpl_evt.auth_cmpl.fail_reason = static_cast<tHCI_REASON>(BTA_DM_AUTH_SMP_PAIR_NOT_SUPPORT);
+  btif_dm_sec_evt(BTA_DM_BLE_AUTH_CMPL_EVT, &auth_cmpl_evt);
+
+  ASSERT_EQ(latest_bond_state, BT_BOND_STATE_NONE);
+}
