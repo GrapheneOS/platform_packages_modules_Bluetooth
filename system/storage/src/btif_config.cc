@@ -24,7 +24,6 @@
 #include <bluetooth/storage/btif_config.h>
 #include <bluetooth/storage/config_keys.h>
 #include <bluetooth/storage/storage_module.h>
-#include <bluetooth/storage/storage_module_impl.h>
 #include <bluetooth/types/address.h>
 #include <openssl/rand.h>
 #include <unistd.h>
@@ -135,7 +134,7 @@ StorageModule* GetStorage() { return g_storage; }
 
 void btif_config_init(bluetooth::os::Handler* handler) {
   log::assert_that(handler != nullptr, "Handler is not available");
-  bluetooth::storage::g_storage = new bluetooth::storage::StorageModuleImpl(handler);
+  bluetooth::storage::g_storage = bluetooth::storage::StorageModule::Create(handler).release();
 
   // TODO (b/158035889) Migrate metrics module to GD
   read_or_set_metrics_salt();

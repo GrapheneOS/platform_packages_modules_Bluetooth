@@ -18,7 +18,6 @@
 
 #include <bluetooth/storage/btif_config.h>
 #include <bluetooth/storage/storage_module.h>
-#include <bluetooth/storage/storage_module_impl.h>
 #include <bluetooth/sysprop_utils.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <com_android_bluetooth_flags.h>
@@ -191,7 +190,7 @@ protected:
 
     thread_ = new bluetooth::os::Thread("gd_stack_thread", bluetooth::os::Thread::Priority::NORMAL);
     handler_ = new bluetooth::os::Handler(thread_);
-    storage_module_ = new bluetooth::storage::StorageModuleImpl(handler_);
+    storage_module_ = bluetooth::storage::StorageModule::Create(handler_).release();
     s_StorageModule = storage_module_;
     setup_mock_config();
     config = config_new_empty();

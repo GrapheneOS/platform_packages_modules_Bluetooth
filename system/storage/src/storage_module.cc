@@ -19,7 +19,6 @@
 #include <bluetooth/storage/config_keys.h>
 #include <bluetooth/storage/legacy_config_file.h>
 #include <bluetooth/storage/storage_module.h>
-#include <bluetooth/storage/storage_module_impl.h>
 
 #include <algorithm>
 #include <chrono>
@@ -33,6 +32,7 @@
 #include "os/files.h"
 #include "os/handler.h"
 #include "os/parameter_provider.h"
+#include "storage_module_impl.h"
 
 using namespace std::chrono_literals;
 
@@ -54,6 +54,10 @@ const std::string kConfigFilePrefix = "bt_config-origin";
 const std::string kConfigFileHash = "hash";
 
 const std::string StorageModule::kAdapterSection = BTIF_STORAGE_SECTION_ADAPTER;
+
+std::unique_ptr<StorageModule> StorageModule::Create(os::Handler* handler) {
+  return std::make_unique<StorageModuleImpl>(handler);
+}
 
 StorageModuleImpl::StorageModuleImpl(os::Handler* handler)
     : StorageModuleImpl(handler, os::ParameterProvider::ConfigFilePath(), kDefaultConfigSaveDelay,

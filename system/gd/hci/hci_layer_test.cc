@@ -16,7 +16,7 @@
 
 #include "hci/hci_layer.h"
 
-#include <bluetooth/storage/storage_module_impl.h>
+#include <bluetooth/storage/storage_module.h>
 #include <bluetooth/sysprop.h>
 #include <com_android_bluetooth_flags.h>
 #include <gtest/gtest.h>
@@ -208,7 +208,7 @@ public:
     client_handler_ = new os::Handler(thread_);
 
     hal = std::make_unique<hal::TestHciHal>();
-    storage = std::make_unique<storage::StorageModuleImpl>(client_handler_);
+    storage = storage::StorageModule::Create(client_handler_);
 
     hci = std::make_unique<HciLayer>(client_handler_, hal.get(), storage.get());
     upper = std::make_unique<DependsOnHci>(client_handler_, hci.get());

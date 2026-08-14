@@ -35,6 +35,8 @@ class StorageModule {
 public:
   static const std::string kAdapterSection;
 
+  static std::unique_ptr<StorageModule> Create(os::Handler* handler);
+
   StorageModule() = default;
   StorageModule(const StorageModule&) = delete;
   StorageModule& operator=(const StorageModule&) = delete;

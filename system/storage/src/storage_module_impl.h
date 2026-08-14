@@ -17,6 +17,7 @@
 
 #include <bluetooth/storage/config_cache.h>
 #include <bluetooth/storage/device.h>
+#include <bluetooth/storage/storage_module.h>
 
 #include <atomic>
 #include <chrono>
@@ -28,7 +29,6 @@
 #include "hci/address.h"
 #include "os/alarm.h"
 #include "os/handler.h"
-#include "storage_module.h"
 
 namespace bluetooth::storage {
 

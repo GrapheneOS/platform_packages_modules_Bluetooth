@@ -18,7 +18,7 @@
 
 #include <base/functional/bind.h>
 #include <bluetooth/log.h>
-#include <bluetooth/storage/storage_module_impl.h>
+#include <bluetooth/storage/storage_module.h>
 #include <com_android_bluetooth_flags.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -117,7 +117,7 @@ protected:
     EXPECT_CALL(*test_controller_, GetLeResolvingListSize());
     EXPECT_CALL(*test_controller_, SupportsBlePrivacy());
 
-    test_storage_ = std::make_unique<storage::StorageModuleImpl>(client_handler_);
+    test_storage_ = storage::StorageModule::Create(client_handler_);
 
     test_rnr_ = std::make_unique<RemoteNameRequestModuleMock>();
 
@@ -761,7 +761,7 @@ protected:
 
     test_hci_layer_ = std::make_unique<HciLayerFake>(client_handler_);
     test_controller_ = std::make_unique<TestController>();
-    test_storage_ = std::make_unique<storage::StorageModuleImpl>(client_handler_);
+    test_storage_ = storage::StorageModule::Create(client_handler_);
 
     test_rnr_ = std::make_unique<RemoteNameRequestModuleMock>();
     test_acl_scheduler_ = std::make_unique<AclScheduler>(client_handler_);
