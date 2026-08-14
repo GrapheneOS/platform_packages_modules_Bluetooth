@@ -369,7 +369,7 @@ cc_test {
         "libbt-btu-main-thread",
         "libbt-common",
         "libbt-stack-mock",
-        "libosi_fake",
+        "libosi",
 
         "libbluetooth_sysprop_mock",
         "libbtcore",
