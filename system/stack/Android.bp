@@ -2281,7 +2281,7 @@ cc_test {
         "libevent",
         "libgmock",
         "liblog",
-        "libosi_fake",
+        "libosi",
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
