@@ -383,6 +383,7 @@ cc_defaults {
     srcs: [
         ":BluetoothPacketSources",
         ":RfcommFuzzerSources",
+        ":TestCommonMockFunctions",
         ":TestCommonStackConfig",
         ":TestMockBtif",
         ":TestMockDevice",
@@ -396,6 +397,7 @@ cc_defaults {
         "bluetooth_flags_c_lib_for_test",
         "libaconfig_storage_read_api_cc",
         "libbluetooth_crypto_toolbox",
+        "libbluetooth_gd",
         "libbluetooth_hci_pdl",
         "libbluetooth_log",
         "libbluetooth_metrics_mock",
@@ -403,9 +405,10 @@ cc_defaults {
         "libbluetooth_storage_mock",
         "libbluetooth_sysprop_mock",
         "libbluetooth_types",
+        "libbt-btu-main-thread",
         "libbt-common",
         "libbt-stack-mock",
-        "libosi_fake",
+        "libosi",
     ],
 }
 

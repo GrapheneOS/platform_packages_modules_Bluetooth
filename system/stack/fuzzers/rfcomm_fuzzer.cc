@@ -23,7 +23,6 @@
 
 #include "hal/snoop_logger.h"
 #include "mock_btif_config.h"
-#include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
 #include "stack/include/port_api.h"
 #include "stack/include/rfcdefs.h"
@@ -97,7 +96,6 @@ public:
 
 class Fakes {
 public:
-  test::fake::FakeOsi fake_osi;
   FakeBtStack fake_stack;
 };
 
