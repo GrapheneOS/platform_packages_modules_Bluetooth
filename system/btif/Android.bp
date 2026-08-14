@@ -513,6 +513,7 @@ cc_test {
         ":LibBluetoothSources",
         ":OsiCompatSources",
         ":TestCommonCoreInterface",
+        ":TestCommonMockFunctions",
         ":TestMockBtcore",
         ":TestMockFrameworks",
         ":TestMockMainShim",
@@ -565,7 +566,7 @@ cc_test {
         "libevent",
         "libflatbuffers-cpp",
         "libgmock",
-        "libosi_fake",
+        "libosi",
         "libprotobuf-cpp-lite",
     ],
     target: {

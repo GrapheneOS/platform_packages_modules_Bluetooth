@@ -45,9 +45,8 @@
 #include "include/hardware/bluetooth.h"
 #include "include/hardware/bluetooth_headset_interface.h"
 #include "include/hardware/bt_av.h"
-#include "osi/fake/fake_osi.h"
+#include "osi/include/alarm.h"
 #include "osi/include/allocator.h"
-#include "osi/mock/mock_osi_thread.h"
 #include "packet/base_packet_builder.h"
 #include "packet/bit_inserter.h"
 #include "packet/packet_view.h"
@@ -244,6 +243,7 @@ protected:
     reset_mock_btm_client_interface();
     bluetooth::hci::testing::mock_controller_.reset();
     callback_map_.erase("callback_thread_event");
+    alarm_cleanup();
   }
 
   NiceMock<MockSecurityClientInterface> mock_btm_security_;
@@ -1038,28 +1038,16 @@ class BtifCoreSocketTest : public BtifCoreWithControllerTest {
 protected:
   void SetUp() override {
     BtifCoreWithControllerTest::SetUp();
-    fake_osi_ = std::make_unique<test::fake::FakeOsi>();
     uid_set = uid_set_create();
-    thread_t* kThreadPtr = reinterpret_cast<thread_t*>(0xbadbadbad);
-    test::mock::osi_thread::thread_new.body = [kThreadPtr](const char* name) -> thread_t* {
-      bluetooth::log::info("Explicitly not starting thread {}", name);
-      return kThreadPtr;
-    };
-    test::mock::osi_thread::thread_free.body = [kThreadPtr](thread_t* ptr_to_free) {
-      ASSERT_EQ(ptr_to_free, kThreadPtr);
-    };
     btif_sock_init(uid_set);
   }
 
   void TearDown() override {
-    test::mock::osi_thread::thread_new = {};
-    test::mock::osi_thread::thread_free = {};
     btif_sock_cleanup();
     uid_set_destroy(uid_set);
     BtifCoreWithControllerTest::TearDown();
   }
 
-  std::unique_ptr<test::fake::FakeOsi> fake_osi_;
   uid_set_t* uid_set;
 };
 
