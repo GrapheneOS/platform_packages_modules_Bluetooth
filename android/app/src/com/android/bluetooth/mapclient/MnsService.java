@@ -20,6 +20,7 @@ import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
 
 import static java.util.Objects.requireNonNull;
 
+import android.annotation.NonNull;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothSocket;
 import android.util.Log;
@@ -118,7 +119,8 @@ public class MnsService {
         }
 
         @Override
-        public synchronized boolean onConnect(BluetoothDevice device, BluetoothSocket socket) {
+        public synchronized boolean onConnect(
+                @NonNull BluetoothDevice device, @NonNull BluetoothSocket socket) {
             String log = "onConnect(" + device + ", " + socket + ")";
             /* Signal to the service that we have received an incoming connection.*/
             MceStateMachine stateMachine = mMapClientService.getMceStateMachineForDevice(device);

@@ -32,6 +32,7 @@
 
 package com.android.bluetooth.opp;
 
+import android.annotation.NonNull;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothDevicePicker;
 import android.bluetooth.BluetoothProfile;
@@ -1188,7 +1189,7 @@ public class BluetoothOppService extends ProfileService
     }
 
     @Override
-    public boolean onConnect(BluetoothDevice device, BluetoothSocket socket) {
+    public boolean onConnect(@NonNull BluetoothDevice device, @NonNull BluetoothSocket socket) {
         Log.d(
                 TAG,
                 " onConnect BluetoothSocket :"

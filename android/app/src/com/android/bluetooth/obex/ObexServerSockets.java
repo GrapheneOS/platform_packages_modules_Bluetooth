@@ -16,6 +16,7 @@
 package com.android.bluetooth.obex;
 
 import android.annotation.IntDef;
+import android.annotation.NonNull;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
@@ -283,7 +284,8 @@ public class ObexServerSockets {
      * @param conSocket the socket associated with the connection.
      * @return true if the connection is accepted, false otherwise.
      */
-    private synchronized boolean onConnect(BluetoothDevice device, BluetoothSocket conSocket) {
+    private synchronized boolean onConnect(
+            @NonNull BluetoothDevice device, @NonNull BluetoothSocket conSocket) {
         Log.d(TAG, "onConnect() socket: " + conSocket);
         return mConnHandler.onConnect(device, conSocket);
     }
