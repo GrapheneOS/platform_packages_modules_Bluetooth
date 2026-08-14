@@ -130,7 +130,6 @@ tBTA_GATTC_CLCB* bta_gattc_clcb_alloc(AppId app_id, const RawAddress& remote_bda
   p_clcb = p_clcb_i->get();
 
   p_clcb->in_use = true;
-  p_clcb->status = GATT_SUCCESS;
   p_clcb->transport = transport;
   p_clcb->bda = remote_bda;
 
@@ -235,7 +234,6 @@ void bta_gattc_clcb_dealloc(tBTA_GATTC_CLCB* p_clcb) {
   p_clcb->p_rcb = NULL;
   p_clcb->p_srcb = NULL;
   p_clcb->in_use = 0;
-  p_clcb->status = GATT_SUCCESS;
   // in bta_gattc_sm_execute(), p_clcb is accessed again so we dealloc clcb later.
   // it will be claned up when the client is deregistered or a new clcb is allocated.
   bta_gattc_cb.clcb_pending_dealloc.insert(p_clcb);

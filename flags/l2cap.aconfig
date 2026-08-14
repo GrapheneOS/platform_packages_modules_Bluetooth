@@ -41,3 +41,12 @@ flag {
     }
 }
 
+flag {
+    name: "l2cap_strict_signaling_length_check"
+    namespace: "bluetooth"
+    description: "Enforce strict length checks for L2CAP signaling commands to follow test spec."
+    bug: "545373135"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}

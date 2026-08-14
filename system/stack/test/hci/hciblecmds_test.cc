@@ -524,3 +524,44 @@ TEST_F(HciblecmdsTest, test_btsnd_hcic_ble_set_cig_params_v1_fallback) {
   ASSERT_EQ(*pp++, cis_cfg[0].rtn_c_to_p);
   ASSERT_EQ(*pp++, cis_cfg[0].rtn_p_to_c);
 }
+
+TEST_F(HciblecmdsTest, test_btsnd_hcic_ble_big_create_sync) {
+  uint8_t big_handle = 0x24;
+  uint16_t sync_handle = 0x1235;
+  uint8_t encryption = 1;
+  std::array<uint8_t, 16> bcast_code = {0x01, 0x02, 0x03};
+  uint8_t mse = 2;
+  uint16_t sync_timeout = 100;
+  std::vector<uint8_t> bis = {1, 2};
+
+  std::vector<uint8_t> captured_params;
+  uint16_t captured_opcode = 0;
+
+  EXPECT_CALL(*g_btu_hcif_mock, btu_hcif_send_cmd_with_cb(HCI_LE_BIG_CREATE_SYNC, _, _, _))
+          .WillOnce([&](uint16_t opcode, uint8_t* params, uint8_t params_len, auto) {
+            captured_opcode = opcode;
+            captured_params.assign(params, params + params_len);
+          });
+
+  btsnd_hcic_ble_big_create_sync(big_handle, sync_handle, encryption, bcast_code, mse, sync_timeout,
+                                 bis, base::BindOnce([](uint8_t*, uint16_t) {}));
+
+  ASSERT_EQ(captured_opcode, (uint16_t)HCI_LE_BIG_CREATE_SYNC);
+  ASSERT_EQ(captured_params.size(), 24U + bis.size());
+
+  uint8_t* pp = captured_params.data();
+  ASSERT_EQ(*pp++, big_handle);
+  uint16_t val16 = pp[0] | (pp[1] << 8);
+  pp += 2;
+  ASSERT_EQ(val16, sync_handle);
+  ASSERT_EQ(*pp++, encryption);
+  ASSERT_EQ(memcmp(pp, bcast_code.data(), 16), 0);
+  pp += 16;
+  ASSERT_EQ(*pp++, mse);
+  val16 = pp[0] | (pp[1] << 8);
+  pp += 2;
+  ASSERT_EQ(val16, sync_timeout);
+  ASSERT_EQ(*pp++, bis.size());
+  ASSERT_EQ(*pp++, bis[0]);
+  ASSERT_EQ(*pp++, bis[1]);
+}

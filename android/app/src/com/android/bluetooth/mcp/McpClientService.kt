@@ -20,10 +20,10 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothProfile
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemProperties
 import android.util.Log
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
-import com.android.bluetooth.le_audio.LeAudioPeripheralService
 import com.android.bluetooth.media_audio.sink.MediaAudioServer
 import com.android.bluetooth.profile.ConnectableProfile
 import java.util.HashMap
@@ -237,7 +237,10 @@ constructor(
         @JvmStatic
         fun isEnabled(): Boolean {
             return Flags.leaudioPeripheralMcpLinkAbstractionLayer() &&
-                LeAudioPeripheralService.isEnabled()
+                SystemProperties.getBoolean(
+                    "bluetooth.profile.tmap.unicast_media_receiver.enabled",
+                    false,
+                )
         }
     }
 }

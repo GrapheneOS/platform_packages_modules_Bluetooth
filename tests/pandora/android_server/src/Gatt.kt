@@ -34,7 +34,6 @@ import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.filter
@@ -167,10 +166,7 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
             Log.i(TAG, "discoverServiceByUuid uuid=${request.uuid}")
             // In some cases, GATT starts a discovery immediately after being connected, so
             // we need to wait until the service discovery is finished to be able to discover again.
-            // This takes between 20s and 28s, and there is no way to know if the service is busy or
-            // not.
-            // Delay was originally 30s, but due to flakiness increased to 32s.
-            delay(32000L)
+            tryDiscoverServices(gattInstance)
             check(gattInstance.mGatt.discoverServiceByUuid(UUID.fromString(request.uuid)))
             // BluetoothGatt#discoverServiceByUuid does not trigger any callback and does not return
             // any service, the API was made for PTS testing only.

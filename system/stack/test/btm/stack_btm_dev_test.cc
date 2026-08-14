@@ -62,22 +62,22 @@ TEST_F(StackBtmDevTest, btm_consolidate_dev__same_bd_addr) {
   // Allocate first device (will act as p_device to be consolidated and removed)
   BtmDevice* dev1 = btm_sec_allocate_dev_rec(bd_addr);
   ASSERT_NE(nullptr, dev1);
-  dev1->sec_rec.bond_type = BOND_TYPE_PERSISTENT;
+  dev1->sec_rec.persistent = true;
   dev1->device_type = BT_DEVICE_TYPE_BREDR;
   dev1->sec_rec.sec_flags = BTM_SEC_IN_USE | BTM_SEC_LINK_KEY_KNOWN;
 
   // Allocate second device (will act as p_target to consolidate into)
   BtmDevice* dev2 = btm_sec_allocate_dev_rec(bd_addr);
   ASSERT_NE(nullptr, dev2);
-  dev2->sec_rec.bond_type = BOND_TYPE_UNKNOWN;
+  dev2->sec_rec.persistent = false;
   dev2->device_type = BT_DEVICE_TYPE_BLE;
   dev2->sec_rec.sec_flags = BTM_SEC_IN_USE | BTM_SEC_LE_LINK_KEY_KNOWN;
 
   // Consolidate dev1 into dev2
   btm_consolidate_dev(dev2);
 
-  // Verify dev2 preserved its original bond_type
-  EXPECT_EQ(BOND_TYPE_PERSISTENT, dev2->sec_rec.bond_type);
+  // Verify dev2 preserved its persistent property
+  EXPECT_TRUE(dev2->sec_rec.persistent);
 
   // Verify device_type and sec_flags were correctly combined (bitwise OR)
   EXPECT_EQ(BT_DEVICE_TYPE_BLE | BT_DEVICE_TYPE_BREDR, dev2->device_type);
@@ -99,14 +99,14 @@ TEST_F(StackBtmDevTest, btm_consolidate_dev__preserve_callback) {
   // Allocate first device (old record)
   BtmDevice* dev1 = btm_sec_allocate_dev_rec(bd_addr);
   ASSERT_NE(nullptr, dev1);
-  dev1->sec_rec.bond_type = BOND_TYPE_PERSISTENT;
+  dev1->sec_rec.persistent = true;
   dev1->device_type = BT_DEVICE_TYPE_BREDR;
   dev1->sec_rec.sec_flags = BTM_SEC_IN_USE | BTM_SEC_LINK_KEY_KNOWN;
 
   // Allocate second device (new record)
   BtmDevice* dev2 = btm_sec_allocate_dev_rec(bd_addr);
   ASSERT_NE(nullptr, dev2);
-  dev2->sec_rec.bond_type = BOND_TYPE_UNKNOWN;
+  dev2->sec_rec.persistent = false;
   dev2->device_type = BT_DEVICE_TYPE_BLE;
   dev2->sec_rec.sec_flags = BTM_SEC_IN_USE | BTM_SEC_LE_LINK_KEY_KNOWN;
 
@@ -143,14 +143,14 @@ TEST_F(StackBtmDevTest, btm_consolidate_dev__single_device) {
   // Allocate a single device
   BtmDevice* dev = btm_sec_allocate_dev_rec(bd_addr);
   ASSERT_NE(nullptr, dev);
-  dev->sec_rec.bond_type = BOND_TYPE_PERSISTENT;
+  dev->sec_rec.persistent = true;
   dev->device_type = BT_DEVICE_TYPE_BREDR;
 
   // Attempt to consolidate when no duplicate exists
   btm_consolidate_dev(dev);
 
   // Verify the device remains unchanged
-  EXPECT_EQ(BOND_TYPE_PERSISTENT, dev->sec_rec.bond_type);
+  EXPECT_TRUE(dev->sec_rec.persistent);
   EXPECT_EQ(BT_DEVICE_TYPE_BREDR, dev->device_type);
   EXPECT_TRUE(dev->IsInitialized());
 
@@ -167,7 +167,7 @@ TEST_F(StackBtmDevTest, btm_consolidate_dev__merge_fields) {
   ASSERT_NE(nullptr, dev1);
   dev1->device_type = BT_DEVICE_TYPE_BREDR;
   dev1->sec_rec.sec_flags = BTM_SEC_IN_USE | BTM_SEC_LINK_KEY_KNOWN;
-  dev1->sec_rec.bond_type = BOND_TYPE_PERSISTENT;
+  dev1->sec_rec.persistent = true;
 
   // Set classic fields on dev1
   LinkKey link_key = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
@@ -185,7 +185,7 @@ TEST_F(StackBtmDevTest, btm_consolidate_dev__merge_fields) {
   ASSERT_NE(nullptr, dev2);
   dev2->device_type = BT_DEVICE_TYPE_BLE;
   dev2->sec_rec.sec_flags = BTM_SEC_IN_USE | BTM_SEC_LE_LINK_KEY_KNOWN;
-  dev2->sec_rec.bond_type = BOND_TYPE_PERSISTENT;
+  dev2->sec_rec.persistent = true;
 
   // Set LE fields on dev2
   dev2->sec_rec.ble_keys.key_type = BTM_LE_KEY_PENC;
@@ -204,7 +204,7 @@ TEST_F(StackBtmDevTest, btm_consolidate_dev__merge_fields) {
 
   // Verify dev2 (consolidated) has both Classic and LE fields
   EXPECT_EQ(BT_DEVICE_TYPE_DUMO, dev2->device_type);  // Merged type
-  EXPECT_EQ(BOND_TYPE_PERSISTENT, dev2->sec_rec.bond_type);
+  EXPECT_TRUE(dev2->sec_rec.persistent);
 
   // Verify Classic fields merged from dev1
   EXPECT_TRUE(dev2->sec_rec.is_link_key_known());
@@ -243,7 +243,7 @@ TEST_F(StackBtmDevTest, btm_consolidate_dev__merge_fields_ppcp_undefined) {
   ASSERT_NE(nullptr, dev1);
   dev1->device_type = BT_DEVICE_TYPE_BLE;
   dev1->sec_rec.sec_flags = BTM_SEC_IN_USE | BTM_SEC_LE_LINK_KEY_KNOWN;
-  dev1->sec_rec.bond_type = BOND_TYPE_PERSISTENT;
+  dev1->sec_rec.persistent = true;
 
   // Set LE fields on dev1 (other)
   dev1->ppcp.min_conn_int = 6;
@@ -254,7 +254,7 @@ TEST_F(StackBtmDevTest, btm_consolidate_dev__merge_fields_ppcp_undefined) {
   ASSERT_NE(nullptr, dev2);
   dev2->device_type = BT_DEVICE_TYPE_BREDR;
   dev2->sec_rec.sec_flags = BTM_SEC_IN_USE | BTM_SEC_LINK_KEY_KNOWN;
-  dev2->sec_rec.bond_type = BOND_TYPE_PERSISTENT;
+  dev2->sec_rec.persistent = true;
 
   // Set ppcp on dev2 (this) to undefined (simulate what btm_sec_alloc_dev does)
   dev2->ppcp.min_conn_int = BTM_BLE_CONN_PARAM_UNDEF;
@@ -652,6 +652,33 @@ TEST_F(StackBtmDevTest, btm_consolidate_dev__ignores_le_fields_when_neither_has_
   // When neither record has an active LE link, LE connection fields from other are ignored.
   EXPECT_EQ(target_pseudo, target->ble.pseudo_addr);
   EXPECT_EQ(BLE_ADDR_PUBLIC, target->ble.AddressType());
+
+  ::BtmSecurity::Get().Free();
+}
+
+TEST_F(StackBtmDevTest, btm_set_bredr_bond_persistence_known_device) {
+  ::BtmSecurity::Get().Init(BTM_SEC_MODE_SC);
+  const RawAddress bd_addr = RawAddress(std::array<uint8_t, 6>{0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6});
+
+  BtmDevice* dev = btm_sec_allocate_dev_rec(bd_addr);
+  ASSERT_NE(nullptr, dev);
+  EXPECT_FALSE(dev->sec_rec.persistent);
+
+  EXPECT_TRUE(btm_set_bredr_bond_persistence(bd_addr, true));
+  EXPECT_TRUE(dev->sec_rec.persistent);
+
+  EXPECT_TRUE(btm_set_bredr_bond_persistence(bd_addr, false));
+  EXPECT_FALSE(dev->sec_rec.persistent);
+
+  ::BtmSecurity::Get().Free();
+}
+
+TEST_F(StackBtmDevTest, btm_set_bredr_bond_persistence_unknown_device) {
+  ::BtmSecurity::Get().Init(BTM_SEC_MODE_SC);
+  const RawAddress unknown_addr =
+          RawAddress(std::array<uint8_t, 6>{0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6});
+
+  EXPECT_FALSE(btm_set_bredr_bond_persistence(unknown_addr, true));
 
   ::BtmSecurity::Get().Free();
 }

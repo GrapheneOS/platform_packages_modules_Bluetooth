@@ -91,6 +91,7 @@ public:
    * We are making active attempt to connect to this device, 'direct connect'.
    */
   bool connecting_actively = false;
+  bool is_autoconnect_allowed = true;
 
   tCONN_ID conn_id = GATT_INVALID_CONN_ID;
   uint16_t service_handle = GAP_INVALID_HANDLE;

@@ -35,7 +35,13 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mock
-import org.mockito.Mockito.*
+import org.mockito.Mockito.anyBoolean
+import org.mockito.Mockito.doAnswer
+import org.mockito.Mockito.doReturn
+import org.mockito.Mockito.eq
+import org.mockito.Mockito.inOrder
+import org.mockito.Mockito.never
+import org.mockito.Mockito.verify
 import org.mockito.kotlin.any
 import org.mockito.kotlin.whenever
 
@@ -46,6 +52,7 @@ class DisplayListenerTest {
     @get:Rule val setFlagsRule = SetFlagsRule()
 
     @Mock private lateinit var adapterService: AdapterService
+    @Mock private lateinit var profileManager: ProfileManager
     @Mock private lateinit var displayManager: DisplayManager
     @Mock private lateinit var powerManager: PowerManager
     @Mock private lateinit var scanController: ScanController
@@ -60,7 +67,8 @@ class DisplayListenerTest {
         doReturn(displayManager)
             .whenever(adapterService)
             .getSystemService(DisplayManager::class.java)
-        doReturn(scanController).whenever(adapterService).bluetoothScanController
+        doReturn(profileManager).whenever(adapterService).profileManager
+        doReturn(scanController).whenever(profileManager).scanController
         doReturn(Optional.of(adapterSuspend)).whenever(adapterService).adapterSuspend
 
         // Mock scanController.post to run the block immediately

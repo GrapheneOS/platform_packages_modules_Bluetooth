@@ -27,7 +27,11 @@
   inc_func_call_count(__func__);
   return nullptr;
 }
-void bluetooth::shim::init_scanning_manager() { inc_func_call_count(__func__); }
+void bluetooth::shim::init_scanning_manager(
+        bluetooth::hci::LeScanningManager* /* scan_manager */,
+        bluetooth::hci::MsftExtensionManager* /* msft_manager */) {
+  inc_func_call_count(__func__);
+}
 
 bool bluetooth::shim::is_ad_type_filter_supported() {
   inc_func_call_count(__func__);

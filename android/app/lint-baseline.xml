@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<issues format="6" by="lint 9.3.0-alpha09" type="baseline" client="" dependencies="true" name="" variant="all" version="9.3.0-alpha09">
+<issues format="6" by="lint 9.4.0-alpha08" type="baseline" client="" dependencies="true" name="" variant="all" version="9.4.0-alpha08">
 
     <issue
         id="ScrollViewSize"
@@ -35,6 +35,17 @@
     </issue>
 
     <issue
+        id="UnusedAttribute"
+        message="Attribute `maxMb` is only used in API level 37.2 and higher (current min is 36)"
+        errorLine1="        &lt;memory-budget android:maxMb=&quot;70&quot; />"
+        errorLine2="                       ~~~~~~~~~~~~~~~~~~">
+        <location
+            file="./out/soong/.intermediates/packages/modules/Bluetooth/android/app/Bluetooth/android_common_apex36/manifest_merger/AndroidManifest.xml"
+            line="442"
+            column="24"/>
+    </issue>
+
+    <issue
         id="MissingVersion"
         message="Should set `android:versionCode` to specify the application version"
         errorLine1="&lt;manifest xmlns:android=&quot;http://schemas.android.com/apk/res/android&quot;"
@@ -63,7 +74,7 @@
         errorLine2="         ~~~~~~~~">
         <location
             file="./out/soong/.intermediates/packages/modules/Bluetooth/android/app/Bluetooth/android_common_apex36/manifest_merger/AndroidManifest.xml"
-            line="168"
+            line="170"
             column="10"/>
     </issue>
 
@@ -74,7 +85,7 @@
         errorLine2="         ~~~~~~~~">
         <location
             file="./out/soong/.intermediates/packages/modules/Bluetooth/android/app/Bluetooth/android_common_apex36/manifest_merger/AndroidManifest.xml"
-            line="233"
+            line="235"
             column="10"/>
     </issue>
 
@@ -85,7 +96,7 @@
         errorLine2="         ~~~~~~~">
         <location
             file="./out/soong/.intermediates/packages/modules/Bluetooth/android/app/Bluetooth/android_common_apex36/manifest_merger/AndroidManifest.xml"
-            line="153"
+            line="155"
             column="10"/>
     </issue>
 
@@ -96,7 +107,7 @@
         errorLine2="         ~~~~~~~">
         <location
             file="./out/soong/.intermediates/packages/modules/Bluetooth/android/app/Bluetooth/android_common_apex36/manifest_merger/AndroidManifest.xml"
-            line="398"
+            line="400"
             column="10"/>
     </issue>
 

@@ -130,7 +130,7 @@ class BluetoothPbapUtils {
             final Context ctx, final int vcardType, final byte[] filter) {
         int vType = vcardType;
         boolean includePhoto =
-                BluetoothPbapConfig.includePhotosInVcard()
+                BluetoothPbapConfig.getIncludePhotosInVcard()
                         && (!hasFilter(filter) || isFilterBitSet(filter, FILTER_PHOTO));
         if (!includePhoto) {
             Log.v(TAG, "Excluding images from VCardComposer...");

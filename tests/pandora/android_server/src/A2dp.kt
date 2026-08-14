@@ -28,32 +28,19 @@ import android.bluetooth.BluetoothProfile.STATE_DISCONNECTED
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.media.AudioDeviceCallback
-import android.media.AudioDeviceInfo
-import android.media.AudioManager
-import android.media.AudioRouting
-import android.media.AudioTrack
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import com.google.protobuf.BoolValue
 import com.google.protobuf.ByteString
 import com.google.protobuf.Empty
-import io.grpc.Status
 import io.grpc.stub.StreamObserver
 import java.io.Closeable
-import java.io.PrintWriter
-import java.io.StringWriter
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -69,12 +56,6 @@ class A2dp(val context: Context) : A2DPImplBase(), Closeable {
     private val scope: CoroutineScope
     private val flow: Flow<Intent>
 
-    private val audioManager: AudioManager by lazy {
-        val manager = context.getSystemService(AudioManager::class.java)
-        requireNotNull(manager) { "AudioManager service not available" }
-        manager
-    }
-
     private val bluetoothManager: BluetoothManager by lazy {
         val manager = context.getSystemService(BluetoothManager::class.java)
         requireNotNull(manager) { "BluetoothManager service not available" }
@@ -83,10 +64,6 @@ class A2dp(val context: Context) : A2DPImplBase(), Closeable {
 
     private val bluetoothAdapter = bluetoothManager.adapter
     private val bluetoothA2dp = getProfileProxy<BluetoothA2dp>(context, BluetoothProfile.A2DP)
-
-    private var audioTrack: AudioTrack? = null
-
-    private val handler = Handler(Looper.getMainLooper())
 
     init {
         scope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
@@ -173,95 +150,25 @@ class A2dp(val context: Context) : A2DPImplBase(), Closeable {
                 throw RuntimeException("Device is not connected, cannot start")
             }
 
-            // Configure the selected device as active device if it is not
-            // already.
-            bluetoothAdapter.setActiveDevice(device, BluetoothAdapter.ACTIVE_DEVICE_AUDIO)
-
-            // wait until a2dp device is added as an audio device
-            val audioDeviceAddedFlow = callbackFlow {
-                val audioDeviceCallback =
-                    object : AudioDeviceCallback() {
-                        override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
-                            addedDevices
-                                .firstOrNull {
-                                    it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP &&
-                                        it.address.equals(device.getAddress())
-                                }
-                                ?.let {
-                                    Log.d(
-                                        TAG,
-                                        "TYPE_BLUETOOTH_A2DP added with address: ${it.address}",
-                                    )
-                                    trySendBlocking(null)
-                                }
-                        }
-                    }
-
-                audioManager.registerAudioDeviceCallback(audioDeviceCallback, handler)
-
-                val outputDevices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-                outputDevices
-                    .firstOrNull {
-                        it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP &&
-                            it.address == device.address
-                    }
-                    ?.let { trySendBlocking(null) }
-
-                awaitClose { audioManager.unregisterAudioDeviceCallback(audioDeviceCallback) }
-            }
-            audioDeviceAddedFlow.first()
-
-            // Play an audio track.
-            audioTrack = buildAudioTrack()
-            val localAudioTrack = audioTrack ?: throw RuntimeException("audioTrack is null")
-            localAudioTrack.play()
-
-            // wait a2dp device is selected as routed device
-            val audioRoutingFlow = callbackFlow {
-                val audioRoutingListener =
-                    object : AudioRouting.OnRoutingChangedListener {
-                        override fun onRoutingChanged(router: AudioRouting) {
-                            if (router.routedDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP) {
-                                Log.d(TAG, "Route to TYPE_BLUETOOTH_A2DP")
-                                trySendBlocking(null)
-                            } else {
-                                val outputDevices =
-                                    audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-                                for (outputDevice in outputDevices) {
-                                    Log.d(
-                                        TAG,
-                                        "available output device in listener:${outputDevice.type}",
-                                    )
-                                    if (outputDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP) {
-                                        val result = router.setPreferredDevice(outputDevice)
-                                        Log.d(TAG, "setPreferredDevice result:$result")
-                                        trySendBlocking(null)
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                localAudioTrack.addOnRoutingChangedListener(audioRoutingListener, handler)
-
-                if (localAudioTrack.routedDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP) {
-                    Log.d(TAG, "already route to TYPE_BLUETOOTH_A2DP")
-                    trySendBlocking(null)
-                }
-
-                awaitClose { localAudioTrack.removeOnRoutingChangedListener(audioRoutingListener) }
-            }
-            audioRoutingFlow.first()
-
-            // If A2dp is not already playing, wait for it
-            if (!bluetoothA2dp.isA2dpPlaying(device)) {
+            val playingFlow =
                 flow
                     .filter { it.getAction() == BluetoothA2dp.ACTION_PLAYING_STATE_CHANGED }
                     .filter { it.getBluetoothDeviceExtra() == device }
-                    .map { it.getIntExtra(BluetoothA2dp.EXTRA_STATE, BluetoothAdapter.ERROR) }
-                    .filter { it == BluetoothA2dp.STATE_PLAYING }
-                    .first()
+                    .map { it.getIntExtra(BluetoothProfile.EXTRA_STATE, BluetoothAdapter.ERROR) }
+
+            if (!bluetoothA2dp.isA2dpPlaying(device)) {
+                // Configure the selected device as active device if it is not already.
+                val activeDevice =
+                    bluetoothAdapter.getActiveDevices(BluetoothProfile.A2DP).firstOrNull()
+                if (activeDevice != device) {
+                    bluetoothAdapter.setActiveDevice(device, BluetoothAdapter.ACTIVE_DEVICE_AUDIO)
+                }
+
+                if (!bluetoothA2dp.isA2dpPlaying(device)) {
+                    playingFlow.filter { it == BluetoothA2dp.STATE_PLAYING }.first()
+                }
             }
+
             StartResponse.getDefaultInstance()
         }
     }
@@ -272,32 +179,22 @@ class A2dp(val context: Context) : A2DPImplBase(), Closeable {
     ) {
         grpcUnary<SuspendResponse>(scope, responseObserver) {
             val device = bluetoothAdapter.getRemoteDevice(request.source.cookie.toString("UTF-8"))
-            val timeoutMillis: Duration = 5000.milliseconds
-
             Log.i(TAG, "suspend: device=$device")
 
             if (bluetoothA2dp.getConnectionState(device) != BluetoothA2dp.STATE_CONNECTED) {
                 throw RuntimeException("Device is not connected, cannot suspend")
             }
 
-            if (!bluetoothA2dp.isA2dpPlaying(device)) {
-                throw RuntimeException("Device is already suspended, cannot suspend")
-            }
-
-            val a2dpPlayingStateFlow =
+            val playingFlow =
                 flow
                     .filter { it.getAction() == BluetoothA2dp.ACTION_PLAYING_STATE_CHANGED }
                     .filter { it.getBluetoothDeviceExtra() == device }
-                    .map { it.getIntExtra(BluetoothA2dp.EXTRA_STATE, BluetoothAdapter.ERROR) }
+                    .map { it.getIntExtra(BluetoothProfile.EXTRA_STATE, BluetoothAdapter.ERROR) }
 
-            audioTrack?.let {
-                it.pause()
-                it.flush()
-            } ?: throw RuntimeException("audioTrack is null")
-
-            withTimeoutOrNull(timeoutMillis) {
-                a2dpPlayingStateFlow.filter { it == BluetoothA2dp.STATE_NOT_PLAYING }.first()
+            if (bluetoothA2dp.isA2dpPlaying(device)) {
+                playingFlow.filter { it == BluetoothA2dp.STATE_NOT_PLAYING }.first()
             }
+
             SuspendResponse.getDefaultInstance()
         }
     }
@@ -314,7 +211,7 @@ class A2dp(val context: Context) : A2DPImplBase(), Closeable {
                 throw RuntimeException("Device is not connected, cannot get suspend state")
             }
 
-            val isSuspended = bluetoothA2dp.isA2dpPlaying(device)
+            val isSuspended = !bluetoothA2dp.isA2dpPlaying(device)
 
             BoolValue.newBuilder().setValue(isSuspended).build()
         }
@@ -326,115 +223,23 @@ class A2dp(val context: Context) : A2DPImplBase(), Closeable {
             Log.i(TAG, "close: device=$device")
 
             if (bluetoothA2dp.getConnectionState(device) != BluetoothA2dp.STATE_CONNECTED) {
-                throw RuntimeException("Device is not connected, cannot close")
+                Log.i(TAG, "Device is already disconnected")
+            } else {
+                val a2dpConnectionStateChangedFlow =
+                    flow
+                        .filter { it.getAction() == BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED }
+                        .filter { it.getBluetoothDeviceExtra() == device }
+                        .map {
+                            it.getIntExtra(BluetoothProfile.EXTRA_STATE, BluetoothAdapter.ERROR)
+                        }
+
+                bluetoothA2dp.disconnect(device)
+                a2dpConnectionStateChangedFlow
+                    .filter { it == BluetoothA2dp.STATE_DISCONNECTED }
+                    .first()
             }
-
-            val a2dpConnectionStateChangedFlow =
-                flow
-                    .filter { it.getAction() == BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED }
-                    .filter { it.getBluetoothDeviceExtra() == device }
-                    .map { it.getIntExtra(BluetoothA2dp.EXTRA_STATE, BluetoothAdapter.ERROR) }
-
-            bluetoothA2dp.disconnect(device)
-            a2dpConnectionStateChangedFlow.filter { it == BluetoothA2dp.STATE_DISCONNECTED }.first()
 
             CloseResponse.getDefaultInstance()
-        }
-    }
-
-    override fun playbackAudio(
-        responseObserver: StreamObserver<PlaybackAudioResponse>
-    ): StreamObserver<PlaybackAudioRequest> {
-        Log.i(TAG, "playbackAudio")
-
-        audioTrack?.let { nonNullAudioTrack ->
-            if (nonNullAudioTrack.playState != AudioTrack.PLAYSTATE_PLAYING) {
-                responseObserver.onError(
-                    Status.UNKNOWN.withDescription("AudioTrack is not started").asException()
-                )
-            }
-        }
-            ?: run {
-                responseObserver.onError(
-                    Status.UNKNOWN.withDescription("AudioTrack is null").asException()
-                )
-                throw IllegalStateException("audioTrack is null")
-            }
-
-        // Volume is maxed out to avoid any amplitude modification of the provided audio data,
-        // enabling the test runner to do comparisons between input and output audio signal.
-        // Any volume modification should be done before providing the audio data.
-        if (audioManager.isVolumeFixed) {
-            Log.w(TAG, "Volume is fixed, cannot max out the volume")
-        } else {
-            val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-            if (audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) < maxVolume) {
-                audioManager.setStreamVolume(
-                    AudioManager.STREAM_MUSIC,
-                    maxVolume,
-                    AudioManager.FLAG_SHOW_UI,
-                )
-            }
-        }
-
-        return object : StreamObserver<PlaybackAudioRequest> {
-            override fun onNext(request: PlaybackAudioRequest) {
-                val data = request.data.toByteArray()
-                Log.i(TAG, "onNext: AudioTrack writes data=$data")
-                audioTrack?.let { nonNullAudioTrack ->
-                    val written =
-                        synchronized(nonNullAudioTrack) {
-                            nonNullAudioTrack.write(data, 0, data.size)
-                        }
-                    if (written != data.size) {
-                        Log.e(TAG, "onNext: AudioTrack write failed")
-                        responseObserver.onError(
-                            Status.UNKNOWN.withDescription("AudioTrack write failed").asException()
-                        )
-                    }
-                }
-                    ?: run {
-                        responseObserver.onError(
-                            Status.UNKNOWN.withDescription("audioTrack is null").asException()
-                        )
-                        throw IllegalStateException("audioTrack is null")
-                    }
-            }
-
-            override fun onError(t: Throwable) {
-                Log.e(TAG, "onError: error=${t.toString()}")
-                t.printStackTrace()
-                val sw = StringWriter()
-                t.printStackTrace(PrintWriter(sw))
-                responseObserver.onError(
-                    Status.UNKNOWN.withCause(t).withDescription(sw.toString()).asException()
-                )
-            }
-
-            override fun onCompleted() {
-                Log.i(TAG, "onCompleted")
-                responseObserver.onNext(PlaybackAudioResponse.getDefaultInstance())
-                responseObserver.onCompleted()
-            }
-        }
-    }
-
-    override fun getAudioEncoding(
-        request: GetAudioEncodingRequest,
-        responseObserver: StreamObserver<GetAudioEncodingResponse>,
-    ) {
-        grpcUnary<GetAudioEncodingResponse>(scope, responseObserver) {
-            val device = bluetoothAdapter.getRemoteDevice(request.source.cookie.toString("UTF-8"))
-            Log.i(TAG, "getAudioEncoding: device=$device")
-
-            if (bluetoothA2dp.getConnectionState(device) != BluetoothA2dp.STATE_CONNECTED) {
-                throw RuntimeException("Device is not connected, cannot getAudioEncoding")
-            }
-
-            // For now, we only support 44100 kHz sampling rate.
-            GetAudioEncodingResponse.newBuilder()
-                .setEncoding(AudioEncoding.PCM_S16_LE_44K1_STEREO)
-                .build()
         }
     }
 

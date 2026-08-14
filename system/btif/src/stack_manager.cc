@@ -103,7 +103,6 @@ bool stack_is_running() { return is_running; }
 // Internal functions
 extern const module_t interop_module;
 extern const module_t osi_module;
-extern const module_t stack_config_module;
 extern const module_t device_iot_config_module;
 
 struct module_lookup {
@@ -114,7 +113,6 @@ struct module_lookup {
 const struct module_lookup module_table[] = {
         {INTEROP_MODULE, &interop_module},
         {OSI_MODULE, &osi_module},
-        {STACK_CONFIG_MODULE, &stack_config_module},
         {DEVICE_IOT_CONFIG_MODULE, &device_iot_config_module},
         {NULL, NULL},
 };
@@ -150,7 +148,7 @@ void stack_init(bluetooth::core::CoreInterface* interface) {
   btif_init_bluetooth();
 
   module_init(get_local_module(INTEROP_MODULE));
-  module_init(get_local_module(STACK_CONFIG_MODULE));
+  stack_config_init();
 
   // stack init is synchronous, so no waiting necessary here
   stack_is_initialized = true;
@@ -252,7 +250,7 @@ void stack_cleanup() {
 
   main_thread_suspend();
 
-  module_clean_up(get_local_module(STACK_CONFIG_MODULE));
+  stack_config_clean_up();
   module_clean_up(get_local_module(INTEROP_MODULE));
 
   module_clean_up(get_local_module(DEVICE_IOT_CONFIG_MODULE));

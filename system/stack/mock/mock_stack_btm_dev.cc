@@ -45,7 +45,7 @@ struct maybe_resolve_address maybe_resolve_address;
 }  // namespace mock
 }  // namespace test
 
-bool btm_set_bond_type_dev(const RawAddress& /* bd_addr */, tBTM_BOND_TYPE /* bond_type */) {
+bool btm_set_bredr_bond_persistence(const RawAddress& /* bd_addr */, bool /* persistent */) {
   inc_func_call_count(__func__);
   return false;
 }

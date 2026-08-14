@@ -34,12 +34,22 @@ void DumpsysAcl(int fd);
 void DumpsysNeighbor(int fd);
 
 namespace bluetooth {
+namespace hci {
+class Controller;
+class AclManagerLe;
+namespace acl_manager {
+class AclManagerClassic;
+}  // namespace acl_manager
+}  // namespace hci
+
 namespace shim {
 
 class Acl : public hci::acl_manager::ConnectionCallbacks,
             public hci::acl_manager::LeConnectionCallbacks {
 public:
-  Acl(os::Handler* handler, const acl_interface_t& acl_interface);
+  Acl(os::Handler* handler, const acl_interface_t& acl_interface,
+      hci::acl_manager::AclManagerClassic* acl_manager_classic, hci::AclManagerLe* acl_manager_le,
+      hci::Controller* controller);
 
   Acl(const Acl&) = delete;
   Acl& operator=(const Acl&) = delete;
@@ -108,6 +118,7 @@ private:
 
   struct impl;
   std::unique_ptr<impl> pimpl_;
+  hci::Controller* controller_ = nullptr;
 };
 
 }  // namespace shim

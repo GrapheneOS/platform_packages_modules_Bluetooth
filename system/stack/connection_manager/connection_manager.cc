@@ -266,13 +266,13 @@ static bool IsTargetedAnnouncement(const uint8_t* p_eir, uint16_t eir_len) {
                                       });
     return found;
   } else {
-    const uint8_t* p_service_data = p_eir;
+    const uint8_t* p_service_data = nullptr;
     uint8_t service_data_len = 0;
+    size_t position = 0;
 
     while ((p_service_data = AdvertiseDataParser::GetFieldByType(
-                    p_service_data + service_data_len,
-                    eir_len - (p_service_data - p_eir) - service_data_len,
-                    BTM_BLE_AD_TYPE_SERVICE_DATA_TYPE, &service_data_len))) {
+                    p_eir, eir_len, BTM_BLE_AD_TYPE_SERVICE_DATA_TYPE, &service_data_len,
+                    &position))) {
       uint16_t uuid;
       uint8_t announcement_type;
       const uint8_t* p_tmp = p_service_data;

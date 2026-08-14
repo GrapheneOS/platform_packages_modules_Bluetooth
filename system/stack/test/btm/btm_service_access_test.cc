@@ -155,7 +155,6 @@ TEST_F(BtmServiceAccessTest, AbortAccessReq_NonIdleState) {
   EXPECT_FALSE(g_callback_called);
 }
 
-
 TEST_F(BtmServiceAccessTest, L2capAccessReq_Unsupported) {
   RawAddress bd_addr("11:22:33:44:55:66");
   uint16_t psm = BT_PSM_RFCOMM;
@@ -223,9 +222,9 @@ TEST_F(BtmServiceAccessTest, RequestServiceAccess_TempBond) {
   BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
   ASSERT_NE(p_device, nullptr);
 
-  p_device->sec_rec.sec_flags =
-          BTM_SEC_IN_USE | BTM_SEC_AUTHENTICATED | BTM_SEC_ENCRYPTED | BTM_SEC_NAME_KNOWN;
-  p_device->sec_rec.bond_type = BOND_TYPE_TEMPORARY;
+  p_device->sec_rec.sec_flags = BTM_SEC_IN_USE | BTM_SEC_AUTHENTICATED | BTM_SEC_ENCRYPTED |
+                                BTM_SEC_NAME_KNOWN | BTM_SEC_LINK_KEY_KNOWN;
+  p_device->sec_rec.persistent = false;
   p_device->sm4 = BTM_SM4_KNOWN;
 
   BtmSecurity::Get().security_mode_ = BTM_SEC_MODE_SERVICE;
@@ -313,6 +312,7 @@ TEST_F(BtmServiceAccessTest, RequestServiceAccess_Incoming_Auth_Success) {
   BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
   p_device->sec_rec.sec_flags =
           BTM_SEC_IN_USE | BTM_SEC_AUTHENTICATED | BTM_SEC_LINK_KEY_KNOWN | BTM_SEC_NAME_KNOWN;
+  p_device->sec_rec.persistent = true;
   p_device->sm4 = BTM_SM4_KNOWN;
   BtmSecurity::Get().security_mode_ = BTM_SEC_MODE_SERVICE;
 
@@ -343,7 +343,7 @@ TEST_F(BtmServiceAccessTest, RequestServiceAccess_Mode4Level4_P256_Success) {
   BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
   p_device->sec_rec.sec_flags = BTM_SEC_IN_USE | BTM_SEC_AUTHENTICATED | BTM_SEC_ENCRYPTED |
                                 BTM_SEC_LINK_KEY_KNOWN | BTM_SEC_NAME_KNOWN;
-  p_device->sec_rec.bond_type = BOND_TYPE_PERSISTENT;
+  p_device->sec_rec.persistent = true;
   p_device->sm4 = BTM_SM4_TRUE;  // SM4 enabled
   p_device->sec_rec.link_key_type = BTM_LKEY_TYPE_AUTH_COMB_P_256;
 
@@ -364,7 +364,7 @@ TEST_F(BtmServiceAccessTest, RequestServiceAccess_Mode4Level4_P256_Upgrade) {
   p_device->sec_rec.sec_flags = BTM_SEC_IN_USE | BTM_SEC_AUTHENTICATED | BTM_SEC_ENCRYPTED |
                                 BTM_SEC_LINK_KEY_KNOWN | BTM_SEC_LINK_KEY_AUTHED |
                                 BTM_SEC_NAME_KNOWN;
-  p_device->sec_rec.bond_type = BOND_TYPE_PERSISTENT;
+  p_device->sec_rec.persistent = true;
   p_device->sm4 = BTM_SM4_TRUE;
   p_device->sec_rec.link_key_type = BTM_LKEY_TYPE_AUTH_COMB;  // Not P_256
 
@@ -413,19 +413,19 @@ TEST_F(BtmServiceAccessTest, ServiceRecordMatching) {
   BtmServiceAccess& serv_acc = BtmServiceAccess::Get();
 
   // Add service 1
-  bool added1 = serv_acc.AddService(true, "Service1", 1, BTM_SEC_OUT_AUTHENTICATE,
-                                    0x1001, BTM_SEC_PROTO_RFCOMM, 1);
+  bool added1 = serv_acc.AddService(true, "Service1", 1, BTM_SEC_OUT_AUTHENTICATE, 0x1001,
+                                    BTM_SEC_PROTO_RFCOMM, 1);
   EXPECT_TRUE(added1);
 
   // Add service 1 again (same parameters) -> should match and reuse
-  bool added2 = serv_acc.AddService(true, "Service1", 1, BTM_SEC_OUT_AUTHENTICATE,
-                                    0x1001, BTM_SEC_PROTO_RFCOMM, 1);
+  bool added2 = serv_acc.AddService(true, "Service1", 1, BTM_SEC_OUT_AUTHENTICATE, 0x1001,
+                                    BTM_SEC_PROTO_RFCOMM, 1);
   EXPECT_TRUE(added2);
 
   // Add service 1 with different security level -> should still match and reuse
   // (and update security flags)
-  bool added3 = serv_acc.AddService(true, "Service1", 1, BTM_SEC_OUT_ENCRYPT,
-                                    0x1001, BTM_SEC_PROTO_RFCOMM, 1);
+  bool added3 = serv_acc.AddService(true, "Service1", 1, BTM_SEC_OUT_ENCRYPT, 0x1001,
+                                    BTM_SEC_PROTO_RFCOMM, 1);
   EXPECT_TRUE(added3);
 
   // Verify it was updated and we can find it
@@ -443,22 +443,19 @@ TEST_F(BtmServiceAccessTest, ServiceRecordMaxLimit) {
     // Use different PSMs to make them distinct
     uint16_t psm = 0x1000 + i;
     uint8_t service_id = i + 1;  // 0 might mean "any" or have special meaning, let's use non-zero
-    bool added = serv_acc.AddService(true, name.c_str(), service_id,
-                                     BTM_SEC_OUT_AUTHENTICATE, psm,
+    bool added = serv_acc.AddService(true, name.c_str(), service_id, BTM_SEC_OUT_AUTHENTICATE, psm,
                                      BTM_SEC_PROTO_RFCOMM, 1);
     EXPECT_TRUE(added) << "Failed to add service " << i;
   }
 
   // Try to add 33rd distinct service -> should fail
-  bool added_33 = serv_acc.AddService(true, "Service_32", 33,
-                                      BTM_SEC_OUT_AUTHENTICATE, 0x1000 + 32,
+  bool added_33 = serv_acc.AddService(true, "Service_32", 33, BTM_SEC_OUT_AUTHENTICATE, 0x1000 + 32,
                                       BTM_SEC_PROTO_RFCOMM, 1);
   EXPECT_FALSE(added_33);
 
   // Try to add one of the existing services again (matching) -> should succeed because it reuses
   // Service_0 was added with service_id = 1, psm = 0x1000, name = "Service_0"
-  bool added_reuse = serv_acc.AddService(true, "Service_0", 1,
-                                         BTM_SEC_OUT_AUTHENTICATE, 0x1000,
+  bool added_reuse = serv_acc.AddService(true, "Service_0", 1, BTM_SEC_OUT_AUTHENTICATE, 0x1000,
                                          BTM_SEC_PROTO_RFCOMM, 1);
   EXPECT_TRUE(added_reuse);
 
@@ -467,8 +464,7 @@ TEST_F(BtmServiceAccessTest, ServiceRecordMaxLimit) {
   EXPECT_EQ(removed, 1);
 
   // Now we should be able to add the 33rd service (which becomes 32nd active)
-  added_33 = serv_acc.AddService(true, "Service_32", 33,
-                                 BTM_SEC_OUT_AUTHENTICATE, 0x1000 + 32,
+  added_33 = serv_acc.AddService(true, "Service_32", 33, BTM_SEC_OUT_AUTHENTICATE, 0x1000 + 32,
                                  BTM_SEC_PROTO_RFCOMM, 1);
   EXPECT_TRUE(added_33);
 }
@@ -484,8 +480,8 @@ TEST_F(BtmServiceAccessTest, L2capAccessReq_SM4_Acceptor_FlagTrue_NoDelay) {
   set_com_android_bluetooth_flags_trigger_sec_proc_on_inc_access_req(true);
 
   // Add incoming service that requires encryption
-  bool added = serv_acc.AddService(
-      false, "Service", 1, BTM_SEC_IN_ENCRYPT, psm, BTM_SEC_PROTO_RFCOMM, 1);
+  bool added = serv_acc.AddService(false, "Service", 1, BTM_SEC_IN_ENCRYPT, psm,
+                                   BTM_SEC_PROTO_RFCOMM, 1);
   ASSERT_TRUE(added);
 
   // Allocate device record, make it SM4, but NOT encrypted/authenticated.
@@ -503,8 +499,8 @@ TEST_F(BtmServiceAccessTest, L2capAccessReq_SM4_Acceptor_FlagTrue_NoDelay) {
     return (uint16_t)0x0001;
   };
 
-  tBTM_STATUS res = serv_acc.L2capAccessReq(
-      bd_addr, psm, false, BT_TRANSPORT_BR_EDR, DummyCallback, nullptr);
+  tBTM_STATUS res =
+          serv_acc.L2capAccessReq(bd_addr, psm, false, BT_TRANSPORT_BR_EDR, DummyCallback, nullptr);
 
   // Restore mock
   get_btm_client_interface().peer.BTM_GetHCIConnHandle = org_get_hci_handle;
@@ -522,8 +518,8 @@ TEST_F(BtmServiceAccessTest, L2capAccessReq_SM4_Acceptor_FlagFalse_Delay) {
   set_com_android_bluetooth_flags_trigger_sec_proc_on_inc_access_req(false);
 
   // Add incoming service that requires encryption
-  bool added = serv_acc.AddService(
-      false, "Service", 1, BTM_SEC_IN_ENCRYPT, psm, BTM_SEC_PROTO_RFCOMM, 1);
+  bool added = serv_acc.AddService(false, "Service", 1, BTM_SEC_IN_ENCRYPT, psm,
+                                   BTM_SEC_PROTO_RFCOMM, 1);
   ASSERT_TRUE(added);
 
   // Allocate device record, make it SM4, but NOT encrypted/authenticated
@@ -534,8 +530,8 @@ TEST_F(BtmServiceAccessTest, L2capAccessReq_SM4_Acceptor_FlagFalse_Delay) {
 
   BtmSecurity::Get().security_mode_ = BTM_SEC_MODE_SP;
 
-  tBTM_STATUS res = serv_acc.L2capAccessReq(
-      bd_addr, psm, false, BT_TRANSPORT_BR_EDR, DummyCallback, nullptr);
+  tBTM_STATUS res =
+          serv_acc.L2capAccessReq(bd_addr, psm, false, BT_TRANSPORT_BR_EDR, DummyCallback, nullptr);
   EXPECT_EQ(res, tBTM_STATUS::BTM_SUCCESS);
   EXPECT_TRUE(g_callback_called);
   EXPECT_EQ(g_received_status, tBTM_STATUS::BTM_DELAY_CHECK);
@@ -551,8 +547,8 @@ TEST_F(BtmServiceAccessTest, L2capAccessReq_SM4_Acceptor_FlagFalse_AlreadySecure
   set_com_android_bluetooth_flags_trigger_sec_proc_on_inc_access_req(false);
 
   // Add incoming service that requires encryption
-  bool added = serv_acc.AddService(
-      false, "Service", 1, BTM_SEC_IN_ENCRYPT, psm, BTM_SEC_PROTO_RFCOMM, 1);
+  bool added = serv_acc.AddService(false, "Service", 1, BTM_SEC_IN_ENCRYPT, psm,
+                                   BTM_SEC_PROTO_RFCOMM, 1);
   ASSERT_TRUE(added);
 
   // Allocate device record, make it SM4, and ALREADY encrypted/authenticated.
@@ -560,8 +556,8 @@ TEST_F(BtmServiceAccessTest, L2capAccessReq_SM4_Acceptor_FlagFalse_AlreadySecure
   BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
   ASSERT_NE(p_device, nullptr);
   p_device->sm4 = BTM_SM4_TRUE;
-  p_device->sec_rec.sec_flags = BTM_SEC_IN_USE | BTM_SEC_AUTHENTICATED |
-                                BTM_SEC_ENCRYPTED | BTM_SEC_NAME_KNOWN;
+  p_device->sec_rec.sec_flags =
+          BTM_SEC_IN_USE | BTM_SEC_AUTHENTICATED | BTM_SEC_ENCRYPTED | BTM_SEC_NAME_KNOWN;
 
   BtmSecurity::Get().security_mode_ = BTM_SEC_MODE_SP;
 
@@ -571,8 +567,8 @@ TEST_F(BtmServiceAccessTest, L2capAccessReq_SM4_Acceptor_FlagFalse_AlreadySecure
     return (uint16_t)0x0001;
   };
 
-  tBTM_STATUS res = serv_acc.L2capAccessReq(
-      bd_addr, psm, false, BT_TRANSPORT_BR_EDR, DummyCallback, nullptr);
+  tBTM_STATUS res =
+          serv_acc.L2capAccessReq(bd_addr, psm, false, BT_TRANSPORT_BR_EDR, DummyCallback, nullptr);
 
   // Restore mock
   get_btm_client_interface().peer.BTM_GetHCIConnHandle = org_get_hci_handle;
@@ -809,8 +805,8 @@ TEST_F(BtmServiceAccessTest, L2capAccessReq_NullCallback_Unsupported) {
   // No service registered
 
   // Call with nullptr callback, should not crash
-  tBTM_STATUS res = serv_acc.L2capAccessReq(
-      bd_addr, psm, false, BT_TRANSPORT_BR_EDR, nullptr, nullptr);
+  tBTM_STATUS res =
+          serv_acc.L2capAccessReq(bd_addr, psm, false, BT_TRANSPORT_BR_EDR, nullptr, nullptr);
   EXPECT_EQ(res, tBTM_STATUS::BTM_MODE_UNSUPPORTED);
 }
 
@@ -823,8 +819,8 @@ TEST_F(BtmServiceAccessTest, L2capAccessReq_NullCallback_SDP) {
   ASSERT_TRUE(added);
 
   // Call with nullptr callback, should not crash
-  tBTM_STATUS res = serv_acc.L2capAccessReq(
-      bd_addr, BT_PSM_SDP, false, BT_TRANSPORT_BR_EDR, nullptr, nullptr);
+  tBTM_STATUS res = serv_acc.L2capAccessReq(bd_addr, BT_PSM_SDP, false, BT_TRANSPORT_BR_EDR,
+                                            nullptr, nullptr);
   EXPECT_EQ(res, tBTM_STATUS::BTM_SUCCESS);
 }
 
@@ -835,7 +831,7 @@ TEST_F(BtmServiceAccessTest, L2capAccessReq_NullCallback_LE_Success) {
 
   // Add service with no security requirements
   bool added =
-      serv_acc.AddService(true, "LE_Service", 1, BTM_SEC_NONE, psm, BTM_SEC_PROTO_RFCOMM, 1);
+          serv_acc.AddService(true, "LE_Service", 1, BTM_SEC_NONE, psm, BTM_SEC_PROTO_RFCOMM, 1);
   ASSERT_TRUE(added);
 
   // Allocate device record
@@ -843,8 +839,7 @@ TEST_F(BtmServiceAccessTest, L2capAccessReq_NullCallback_LE_Success) {
   ASSERT_NE(p_device, nullptr);
 
   // Call with nullptr callback, should not crash
-  tBTM_STATUS res = serv_acc.L2capAccessReq(
-      bd_addr, psm, true, BT_TRANSPORT_LE, nullptr, nullptr);
+  tBTM_STATUS res = serv_acc.L2capAccessReq(bd_addr, psm, true, BT_TRANSPORT_LE, nullptr, nullptr);
   EXPECT_EQ(res, tBTM_STATUS::BTM_SUCCESS);
 }
 
@@ -857,8 +852,8 @@ TEST_F(BtmServiceAccessTest, L2capAccessReq_NullCallback_SM4_Acceptor_Delay) {
   set_com_android_bluetooth_flags_trigger_sec_proc_on_inc_access_req(false);
 
   // Add incoming service that requires encryption
-  bool added = serv_acc.AddService(
-      false, "Service", 1, BTM_SEC_IN_ENCRYPT, psm, BTM_SEC_PROTO_RFCOMM, 1);
+  bool added = serv_acc.AddService(false, "Service", 1, BTM_SEC_IN_ENCRYPT, psm,
+                                   BTM_SEC_PROTO_RFCOMM, 1);
   ASSERT_TRUE(added);
 
   // Allocate device record, make it SM4, but NOT encrypted/authenticated
@@ -870,8 +865,8 @@ TEST_F(BtmServiceAccessTest, L2capAccessReq_NullCallback_SM4_Acceptor_Delay) {
   BtmSecurity::Get().security_mode_ = BTM_SEC_MODE_SP;
 
   // Call with nullptr callback, should not crash
-  tBTM_STATUS res = serv_acc.L2capAccessReq(
-      bd_addr, psm, false, BT_TRANSPORT_BR_EDR, nullptr, nullptr);
+  tBTM_STATUS res =
+          serv_acc.L2capAccessReq(bd_addr, psm, false, BT_TRANSPORT_BR_EDR, nullptr, nullptr);
   EXPECT_EQ(res, tBTM_STATUS::BTM_SUCCESS);
   EXPECT_EQ(p_device->sec_rec.classic_link, tSECURITY_STATE::DELAY_FOR_ENC);
 }
@@ -882,8 +877,8 @@ TEST_F(BtmServiceAccessTest, L2capAccessReq_NullCallback_ImmediateSuccess) {
   BtmServiceAccess& serv_acc = BtmServiceAccess::Get();
 
   // Add incoming service that requires encryption
-  bool added = serv_acc.AddService(
-      false, "Service", 1, BTM_SEC_IN_ENCRYPT, psm, BTM_SEC_PROTO_RFCOMM, 1);
+  bool added = serv_acc.AddService(false, "Service", 1, BTM_SEC_IN_ENCRYPT, psm,
+                                   BTM_SEC_PROTO_RFCOMM, 1);
   ASSERT_TRUE(added);
 
   // Allocate device record, make it SM4, and ALREADY encrypted/authenticated.
@@ -892,7 +887,7 @@ TEST_F(BtmServiceAccessTest, L2capAccessReq_NullCallback_ImmediateSuccess) {
   ASSERT_NE(p_device, nullptr);
   p_device->sm4 = BTM_SM4_TRUE;
   p_device->sec_rec.sec_flags =
-      BTM_SEC_IN_USE | BTM_SEC_AUTHENTICATED | BTM_SEC_ENCRYPTED | BTM_SEC_NAME_KNOWN;
+          BTM_SEC_IN_USE | BTM_SEC_AUTHENTICATED | BTM_SEC_ENCRYPTED | BTM_SEC_NAME_KNOWN;
 
   BtmSecurity::Get().security_mode_ = BTM_SEC_MODE_SP;
 
@@ -903,8 +898,8 @@ TEST_F(BtmServiceAccessTest, L2capAccessReq_NullCallback_ImmediateSuccess) {
   };
 
   // Call with nullptr callback, should not crash
-  tBTM_STATUS res = serv_acc.L2capAccessReq(
-      bd_addr, psm, false, BT_TRANSPORT_BR_EDR, nullptr, nullptr);
+  tBTM_STATUS res =
+          serv_acc.L2capAccessReq(bd_addr, psm, false, BT_TRANSPORT_BR_EDR, nullptr, nullptr);
 
   // Restore mock
   get_btm_client_interface().peer.BTM_GetHCIConnHandle = org_get_hci_handle;
@@ -931,8 +926,8 @@ TEST_F(BtmServiceAccessTest, L2capAccessReq_ModeSC_Level4Flags) {
 
   BtmSecurity::Get().security_mode_ = BTM_SEC_MODE_SC;
 
-  tBTM_STATUS res = serv_acc.L2capAccessReq(bd_addr, psm, true, BT_TRANSPORT_BR_EDR,
-                                           DummyCallback, nullptr);
+  tBTM_STATUS res =
+          serv_acc.L2capAccessReq(bd_addr, psm, true, BT_TRANSPORT_BR_EDR, DummyCallback, nullptr);
   EXPECT_EQ(res, tBTM_STATUS::BTM_SUCCESS);
 }
 

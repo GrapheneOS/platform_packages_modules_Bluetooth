@@ -44,6 +44,12 @@ using CommandCallbackData = struct {
 };
 // Mocked compile conditionals, if any
 
+namespace bluetooth::hci {
+class HciInterface;
+}
+namespace bluetooth::os {
+class Handler;
+}
 namespace bluetooth::shim {
 namespace testing {
 extern void hci_layer_set_interface(const hci_t* interface);
@@ -68,8 +74,12 @@ extern struct hci_layer_get_interface hci_layer_get_interface;
 // Params:
 // Return: void
 struct hci_on_reset_complete {
-  std::function<void()> body{[]() {}};
-  void operator()() { body(); }
+  std::function<void(bluetooth::hci::HciInterface* hci_layer, bluetooth::os::Handler* handler)>
+          body{[](bluetooth::hci::HciInterface* /* hci_layer */,
+                  bluetooth::os::Handler* /* handler */) {}};
+  void operator()(bluetooth::hci::HciInterface* hci_layer, bluetooth::os::Handler* handler) {
+    body(hci_layer, handler);
+  }
 };
 extern struct hci_on_reset_complete hci_on_reset_complete;
 

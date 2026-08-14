@@ -133,6 +133,7 @@ bool is_main_thread() { return message_loop_thread.IsRunningOnSameThread(); }
 std::vector<base::OnceClosure> pending_tasks_;
 std::vector<base::OnceClosure> pending_delayed_tasks_;
 bool hold_delayed_tasks = false;
+bool hold_read_multi_rsp = false;
 testing::MockFunction<void(const RawAddress& bd_addr, uint8_t tx_phys, uint8_t rx_phys,
                            uint16_t phy_options)>
         leConnectionSetPhyMock;
@@ -894,7 +895,22 @@ protected:
                           std::copy(curr_val.begin(), curr_val.end(), value.data() + value_end);
                           value_end += curr_val.size();
                         }
-                        cb(conn_id, GATT_SUCCESS, handles, value_end, value.data(), cb_data);
+                        if (hold_read_multi_rsp) {
+                          do_in_main_thread_delayed(
+                                  base::BindOnce(
+                                          [](GATT_READ_MULTI_OP_CB cb, uint16_t conn_id,
+                                             tBTA_GATTC_MULTI handles, void* cb_data,
+                                             std::vector<uint8_t> value_copy) {
+                                            cb(conn_id, GATT_SUCCESS, handles, value_copy.size(),
+                                               value_copy.data(), cb_data);
+                                          },
+                                          cb, conn_id, handles, cb_data,
+                                          std::vector<uint8_t>(value.begin(),
+                                                               value.begin() + value_end)),
+                                  std::chrono::milliseconds(200));
+                        } else {
+                          cb(conn_id, GATT_SUCCESS, handles, value_end, value.data(), cb_data);
+                        }
                       },
                       test_remote_does_not_send_read_response_, &peer_devices, conn_id, handles, cb,
                       cb_data));
@@ -1809,6 +1825,7 @@ protected:
     cleanup_message_loop_thread();
     cleanup_delayed_message_loop_thread();
     hold_delayed_tasks = false;
+    hold_read_multi_rsp = false;
 
     if (is_audio_unicast_source_acquired) {
       if (unicast_source_hal_cb_ != nullptr) {
@@ -4081,6 +4098,58 @@ TEST_F(UnicastTest, ConnectOneEarbudNoCsis) {
               OnConnectionState(ConnectionState::CONNECTED, test_address0))
           .Times(1);
   ConnectLeAudio(test_address0);
+}
+
+TEST_F(UnicastTest, ConnectReadHandlesServiceChangedBeforeCccRead) {
+  const RawAddress test_address0 = GetTestAddress(0);
+  auto conn_id = 1;
+  SetSampleDatabaseEarbudsValid(1, test_address0, codec_spec_conf::kLeAudioLocationStereo,
+                                codec_spec_conf::kLeAudioLocationStereo, default_channel_cnt,
+                                default_channel_cnt, 0x0004,
+                                /* source sample freq 16khz */ false, /*add_csis*/
+                                true,                                 /*add_cas*/
+                                true,                                 /*add_pacs*/
+                                default_ase_cnt /*add_ascs*/);
+
+  // 1. Initial Connection
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnConnectionState(ConnectionState::CONNECTED, test_address0))
+          .Times(1);
+
+  ConnectLeAudio(test_address0);
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
+
+  // 2. Disconnect
+  DisconnectLeAudioWithAclClose(test_address0, conn_id);
+  SyncOnMainLoop();
+
+  Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
+  Mock::VerifyAndClearExpectations(&mock_gatt_interface_);
+
+  // 3. Reconnect
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnConnectionState(ConnectionState::CONNECTED, test_address0))
+          .Times(0);
+
+  hold_read_multi_rsp = true;
+  hold_delayed_tasks = true;
+
+  test_ascs_ctp_ccc_val_ = 0x0001;
+  InjectConnectedEvent(test_address0, 1);
+  SyncOnMainLoop();
+
+  // Inject service changed event, which will set known_service_handles_and_capa_ to false
+  InjectServiceChangedEvent(test_address0, 1);
+  SyncOnMainLoop();
+
+  // Execute pending callback for ReadMultiCharacteristics
+  execute_delayed_tasks();
+  SyncOnDelayedMainLoop();
+
+  Mock::VerifyAndClearExpectations(&mock_gatt_interface_);
+  Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
+  Mock::VerifyAndClearExpectations(&mock_gatt_queue_);
 }
 
 TEST_F(UnicastTest, ConnectReadHandlesStartReadingCapabilitiesThenDisconnectAndReconnect) {

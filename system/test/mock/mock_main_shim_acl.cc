@@ -44,7 +44,9 @@ void shim::Acl::Dump(int /* fd */) const { inc_func_call_count(__func__); }
 
 struct shim::Acl::impl {};
 
-shim::Acl::Acl(os::Handler* /* handler */, const acl_interface_t& acl_interface)
+shim::Acl::Acl(os::Handler* /* handler */, const acl_interface_t& acl_interface,
+               hci::acl_manager::AclManagerClassic* /* acl_manager_classic */,
+               hci::AclManagerLe* /* acl_manager_le */, hci::Controller* /* controller */)
     : acl_interface_(acl_interface) {
   inc_func_call_count(__func__);
 }

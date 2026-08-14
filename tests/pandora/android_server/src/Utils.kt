@@ -399,7 +399,7 @@ fun buildAudioTrack(
                 .build()
         )
         .setTransferMode(AudioTrack.MODE_STREAM)
-        .setBufferSizeInBytes(2 * minBufferSize)
+        .setBufferSizeInBytes(maxOf(minBufferSize * 4, sampleRate * 4))
         .build()
 }
 

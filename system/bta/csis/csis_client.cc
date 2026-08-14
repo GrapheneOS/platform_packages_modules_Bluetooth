@@ -320,6 +320,7 @@ public:
        */
       mode = BTM_BLE_OPPORTUNISTIC;
       device->connecting_actively = true;
+      device->is_autoconnect_allowed = true;
     }
     BTA_GATTC_Open(app_id_, address, mode);
   }
@@ -333,6 +334,8 @@ public:
       callbacks_->OnConnectionState(addr, ConnectionState::DISCONNECTED);
       return;
     }
+
+    device->is_autoconnect_allowed = false;
 
     /* Removes all active connections or registrations for connection */
     if (device->IsConnected()) {
@@ -1423,13 +1426,13 @@ private:
                                           return true;  // Continue
                                         });
     } else {
-      const uint8_t* p_service_data = result->p_eir;
+      const uint8_t* p_service_data = nullptr;
       uint8_t service_data_len = 0;
+      size_t position = 0;
 
       while ((p_service_data = AdvertiseDataParser::GetFieldByType(
-                      p_service_data + service_data_len,
-                      result->eir_len - (p_service_data - result->p_eir) - service_data_len,
-                      BTM_BLE_AD_TYPE_RSI, &service_data_len))) {
+                      result->p_eir, result->eir_len, BTM_BLE_AD_TYPE_RSI, &service_data_len,
+                      &position))) {
         RawAddress bda;
         const uint8_t* p_bda = p_service_data;
         if (service_data_len < RawAddress::kLength) {
@@ -2057,7 +2060,9 @@ public:
         callbacks_->OnConnectionState(remote_bda, ConnectionState::DISCONNECTED);
       }
       DoDisconnectCleanUp(device);
-      StartOpportunisticConnect(remote_bda);
+      if (device->is_autoconnect_allowed && isCsisServerSafe(device)) {
+        StartOpportunisticConnect(remote_bda);
+      }
       return;
     }
 
@@ -2118,8 +2123,8 @@ public:
 
     DoDisconnectCleanUp(device);
 
-    if (isCsisServerSafe(device)) {
-      StartOpportunisticConnect(device->addr);
+    if (device->is_autoconnect_allowed && isCsisServerSafe(device)) {
+      StartOpportunisticConnect(remote_bda);
     }
   }
 

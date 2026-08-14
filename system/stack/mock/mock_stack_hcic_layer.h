@@ -96,7 +96,7 @@ public:
   MOCK_METHOD((void), BigCreateSync,
               (uint8_t big_handle, uint16_t sync_handle, uint8_t encryption,
                (const std::array<uint8_t, 16>& bcast_code), uint8_t mse, uint16_t sync_timeout,
-               const std::vector<uint8_t>& bis));
+               const std::vector<uint8_t>& bis, base::OnceCallback<void(uint8_t*, uint16_t)> cb));
 
   MOCK_METHOD((void), BigTerminateSync,
               (uint8_t big_handle, base::OnceCallback<void(uint8_t*, uint16_t)> cb));

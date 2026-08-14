@@ -382,15 +382,13 @@ const bluetooth::hci::iso_manager::big_create_cmpl_evt IsoManagerTest::kDefaultB
 };
 
 const bluetooth::hci::iso_manager::iso_data_path_params IsoManagerTest::kDefaultIsoDataPathParams =
-        {
-                .data_path_dir = bluetooth::hci::iso_manager::kIsoDataPathDirectionOut,
-                .data_path_id = bluetooth::hci::iso_manager::kIsoDataPathHci,
-                .codec_id_format = 0x06,
-                .codec_id_company = 0,
-                .codec_id_vendor = 0,
-                .controller_delay = 0,
-                .codec_conf = {0x02, 0x01, 0x02},
-};
+        {.data_path_dir = bluetooth::hci::iso_manager::kIsoDataPathDirectionOut,
+         .data_path_id = bluetooth::hci::iso_manager::kIsoDataPathHci,
+         .codec_id_format = 0x06,
+         .codec_id_company = 0,
+         .codec_id_vendor = 0,
+         .controller_delay = 0,
+         .codec_conf = {0x02, 0x01, 0x02}};
 
 const bluetooth::hci::iso_manager::big_create_params IsoManagerTest::kDefaultBigParams = {
         .adv_handle = 0x00,
@@ -473,7 +471,6 @@ const bluetooth::hci::iso_manager::cig_create_params IsoManagerTest::kDefaultCig
 };
 
 class IsoManagerDeathTest : public IsoManagerTest {};
-
 
 class IsoManagerDeathTestNoCleanup : public IsoManagerTest {
 protected:
@@ -1209,7 +1206,7 @@ TEST_F(IsoManagerTest, DeregisterDuringBigSyncAsync) {
   };
 
   EXPECT_CALL(hcic_interface_, BigCreateSync(big_handle, sync_handle, sync_params.encryption, _,
-                                             sync_params.mse, sync_params.big_sync_timeout, _))
+                                             sync_params.mse, sync_params.big_sync_timeout, _, _))
           .Times(1);
   IsoManager::GetInstance()->BigCreateSync(client_handle_, sync_params);
 
@@ -1524,34 +1521,34 @@ TEST_F(IsoManagerTest, EstablishCisInvalidStatus) {
   uint8_t invalid_status = 0x01;
 
   ON_CALL(hcic_interface_, CreateCis)
-          .WillByDefault([this, invalid_status](
-                                 uint8_t /* config_id */, uint8_t /* num_cis */,
-                                 const EXT_CIS_CREATE_CFG* /* cis_cfg */,
-                                 base::OnceCallback<void(uint8_t*, uint16_t)> /* cb */) {
-            for (auto& handle : volatile_test_cig_create_cmpl_evt_.conn_handles) {
-              std::vector<uint8_t> buf(28);
-              uint8_t* p = buf.data();
-              UINT8_TO_STREAM(p, invalid_status);
-              UINT16_TO_STREAM(p, handle);
-              UINT24_TO_STREAM(p, 0xEA);    // CIG sync delay
-              UINT24_TO_STREAM(p, 0xEB);    // CIS sync delay
-              UINT24_TO_STREAM(p, 0xEC);    // transport latency c_to_p
-              UINT24_TO_STREAM(p, 0xED);    // transport latency p_to_c
-              UINT8_TO_STREAM(p, 0x01);     // phy c_to_p
-              UINT8_TO_STREAM(p, 0x02);     // phy p_to_c
-              UINT8_TO_STREAM(p, 0x01);     // nse
-              UINT8_TO_STREAM(p, 0x02);     // bn c_to_p
-              UINT8_TO_STREAM(p, 0x03);     // bn p_to_c
-              UINT8_TO_STREAM(p, 0x04);     // ft c_to_p
-              UINT8_TO_STREAM(p, 0x05);     // ft p_to_c
-              UINT16_TO_STREAM(p, 0x00FA);  // Max PDU c_to_p
-              UINT16_TO_STREAM(p, 0x00FB);  // Max PDU p_to_c
-              UINT16_TO_STREAM(p, 0x0C60);  // ISO interval
+          .WillByDefault(
+                  [this, invalid_status](uint8_t /* config_id */, uint8_t /* num_cis */,
+                                         const EXT_CIS_CREATE_CFG* /* cis_cfg */,
+                                         base::OnceCallback<void(uint8_t*, uint16_t)> /* cb */) {
+                    for (auto& handle : volatile_test_cig_create_cmpl_evt_.conn_handles) {
+                      std::vector<uint8_t> buf(28);
+                      uint8_t* p = buf.data();
+                      UINT8_TO_STREAM(p, invalid_status);
+                      UINT16_TO_STREAM(p, handle);
+                      UINT24_TO_STREAM(p, 0xEA);    // CIG sync delay
+                      UINT24_TO_STREAM(p, 0xEB);    // CIS sync delay
+                      UINT24_TO_STREAM(p, 0xEC);    // transport latency c_to_p
+                      UINT24_TO_STREAM(p, 0xED);    // transport latency p_to_c
+                      UINT8_TO_STREAM(p, 0x01);     // phy c_to_p
+                      UINT8_TO_STREAM(p, 0x02);     // phy p_to_c
+                      UINT8_TO_STREAM(p, 0x01);     // nse
+                      UINT8_TO_STREAM(p, 0x02);     // bn c_to_p
+                      UINT8_TO_STREAM(p, 0x03);     // bn p_to_c
+                      UINT8_TO_STREAM(p, 0x04);     // ft c_to_p
+                      UINT8_TO_STREAM(p, 0x05);     // ft p_to_c
+                      UINT16_TO_STREAM(p, 0x00FA);  // Max PDU c_to_p
+                      UINT16_TO_STREAM(p, 0x00FB);  // Max PDU p_to_c
+                      UINT16_TO_STREAM(p, 0x0C60);  // ISO interval
 
-              IsoManager::GetInstance()->HandleHciEvent(HCI_BLE_CIS_EST_EVT, buf.data(),
-                                                        buf.size());
-            }
-          });
+                      IsoManager::GetInstance()->HandleHciEvent(HCI_BLE_CIS_EST_EVT, buf.data(),
+                                                                buf.size());
+                    }
+                  });
 
   EXPECT_CALL(*cig_callbacks_,
               OnCisEvent(bluetooth::hci::iso_manager::kIsoEventCisEstablishCmpl, _))
@@ -2289,7 +2286,7 @@ TEST_F(IsoManagerTest, BigSyncLostAfterDeregisterSafeCleanup) {
   };
 
   // 1. Setup BIG Sync (Sink)
-  EXPECT_CALL(hcic_interface_, BigCreateSync(big_handle, sync_handle, _, _, _, _, _)).Times(1);
+  EXPECT_CALL(hcic_interface_, BigCreateSync(big_handle, sync_handle, _, _, _, _, _, _)).Times(1);
 
   manager_instance_->BigCreateSync(client_handle_, sync_params);
 
@@ -2352,7 +2349,7 @@ TEST_F(IsoManagerTest, TerminateSyncCmplAfterDeregisterSafeCleanup) {
   };
 
   // 1. Setup BIG Sync (Sink)
-  EXPECT_CALL(hcic_interface_, BigCreateSync(big_handle, sync_handle, _, _, _, _, _)).Times(1);
+  EXPECT_CALL(hcic_interface_, BigCreateSync(big_handle, sync_handle, _, _, _, _, _, _)).Times(1);
 
   manager_instance_->BigCreateSync(client_handle_, sync_params);
 
@@ -2937,7 +2934,7 @@ TEST_F(IsoManagerTest, BigSyncAndTerminate) {
   };
 
   EXPECT_CALL(hcic_interface_, BigCreateSync(big_handle, sync_handle, sync_params.encryption, _,
-                                             sync_params.mse, sync_params.big_sync_timeout, _))
+                                             sync_params.mse, sync_params.big_sync_timeout, _, _))
           .Times(1);
   IsoManager::GetInstance()->BigCreateSync(client_handle_, sync_params);
 
@@ -3032,7 +3029,7 @@ TEST_F(IsoManagerTest, BigSyncMissingCallbacksCleanupFails) {
           .bis = {1},
   };
 
-  EXPECT_CALL(hcic_interface_, BigCreateSync(big_handle, sync_handle, _, _, _, _, _)).Times(1);
+  EXPECT_CALL(hcic_interface_, BigCreateSync(big_handle, sync_handle, _, _, _, _, _, _)).Times(1);
   IsoManager::GetInstance()->BigCreateSync(client_handle_, sync_params);
 
   // Deregister callbacks to make client_cbs nullptr
@@ -4943,4 +4940,162 @@ TEST_F(IsoManagerTest, RejectStrayCisRequestDeviceNotFound) {
   UINT8_TO_STREAM(p, cig_id);
   UINT8_TO_STREAM(p, cis_id);
   IsoManager::GetInstance()->HandleHciEvent(HCI_BLE_CIS_REQ_EVT, buf.data(), buf.size());
+}
+
+TEST_F(IsoManagerTest, BigSyncTerminateWhileCreatePendingResolution) {
+  constexpr uint8_t big_handle = 0x24;
+  constexpr uint16_t sync_handle = 0x1235;
+
+  bluetooth::hci::iso_manager::big_create_sync_params sync_params = {
+          .big_handle = big_handle,
+          .sync_handle = sync_handle,
+          .encryption = 0,
+          .broadcast_code = {},
+          .mse = 1,
+          .big_sync_timeout = 100,
+          .bis = {1},
+  };
+
+  EXPECT_CALL(hcic_interface_, BigCreateSync(big_handle, sync_handle, _, _, _, _, _, _)).Times(1);
+  IsoManager::GetInstance()->BigCreateSync(client_handle_, sync_params);
+
+  // Terminate sync while create is still pending (no streams connected)
+  base::OnceCallback<void(uint8_t*, uint16_t)> captured_cb;
+  EXPECT_CALL(hcic_interface_, BigTerminateSync(big_handle, _))
+          .WillOnce([&captured_cb](uint8_t, base::OnceCallback<void(uint8_t*, uint16_t)> cb) {
+            captured_cb = std::move(cb);
+          });
+  IsoManager::GetInstance()->BigTerminateSync(big_handle);
+
+  // Terminate complete arrives with error (e.g. 0x42), should notify client and discard cancel
+  // transaction.
+  constexpr uint8_t kTestTerminateErrorCode = 0x42;
+  EXPECT_CALL(*big_callbacks_,
+              OnBigSinkEvent(bluetooth::hci::iso_manager::BigSinkEvent::kTerminateSyncCmpl, _))
+          .Times(1);
+
+  std::vector<uint8_t> term_buf(2);
+  uint8_t* p = term_buf.data();
+  UINT8_TO_STREAM(p, kTestTerminateErrorCode);
+  UINT8_TO_STREAM(p, big_handle);
+  std::move(captured_cb).Run(term_buf.data(), term_buf.size());
+
+  // Starting a new BigCreateSync with same big_handle should succeed and not be hijacked
+  EXPECT_CALL(hcic_interface_, BigCreateSync(big_handle, sync_handle, _, _, _, _, _, _)).Times(1);
+  IsoManager::GetInstance()->BigCreateSync(client_handle_, sync_params);
+
+  // Sync established arrives for new attempt and delivers event to callback
+  bluetooth::hci::iso_manager::big_sync_est_evt est_evt{};
+  EXPECT_CALL(*big_callbacks_,
+              OnBigSinkEvent(bluetooth::hci::iso_manager::BigSinkEvent::kSyncEst, _))
+          .WillOnce([&est_evt](bluetooth::hci::iso_manager::BigSinkEvent /* type */, void* data) {
+            est_evt = *static_cast<bluetooth::hci::iso_manager::big_sync_est_evt*>(data);
+          });
+
+  std::vector<uint8_t> est_buf(14 + sizeof(uint16_t));
+  p = est_buf.data();
+  UINT8_TO_STREAM(p, HCI_SUCCESS);
+  UINT8_TO_STREAM(p, big_handle);
+  UINT24_TO_STREAM(p, 0x123456);
+  UINT8_TO_STREAM(p, 1);
+  UINT8_TO_STREAM(p, 2);
+  UINT8_TO_STREAM(p, 3);
+  UINT8_TO_STREAM(p, 4);
+  UINT16_TO_STREAM(p, 251);
+  UINT16_TO_STREAM(p, 10000);
+  UINT8_TO_STREAM(p, 1);
+  UINT16_TO_STREAM(p, 0x0EFE);
+  IsoManager::GetInstance()->HandleHciEvent(HCI_BLE_BIG_SYNC_EST_EVT, est_buf.data(),
+                                            est_buf.size());
+
+  ASSERT_EQ(est_evt.status, HCI_SUCCESS);
+  ASSERT_EQ(est_evt.big_handle, big_handle);
+}
+
+TEST_F(IsoManagerTest, BigSyncTerminateCompleteUnknownGroupDoesNotCrash) {
+  constexpr uint8_t unknown_big_handle = 0x99;
+
+  // Simulate an unexpected on_big_terminate_sync_cmpl callback for a non-existent BIG handle
+  base::OnceCallback<void(uint8_t*, uint16_t)> captured_cb;
+  EXPECT_CALL(hcic_interface_, BigTerminateSync(unknown_big_handle, _))
+          .WillOnce([&captured_cb](uint8_t, base::OnceCallback<void(uint8_t*, uint16_t)> cb) {
+            captured_cb = std::move(cb);
+          });
+  IsoManager::GetInstance()->BigTerminateSync(unknown_big_handle);
+
+  std::vector<uint8_t> term_buf(2);
+  uint8_t* p = term_buf.data();
+  UINT8_TO_STREAM(p, HCI_SUCCESS);
+  UINT8_TO_STREAM(p, unknown_big_handle);
+
+  // Must not abort / crash
+  std::move(captured_cb).Run(term_buf.data(), term_buf.size());
+}
+
+TEST_F(IsoManagerTest, BigCreateSyncCommandStatusFailedImmediatelyNotifiesClient) {
+  constexpr uint8_t big_handle = 0x25;
+  constexpr uint16_t sync_handle = 0x1236;
+
+  bluetooth::hci::iso_manager::big_create_sync_params sync_params = {
+          .big_handle = big_handle,
+          .sync_handle = sync_handle,
+          .encryption = 0,
+          .broadcast_code = {},
+          .mse = 1,
+          .big_sync_timeout = 100,
+          .bis = {1},
+  };
+
+  base::OnceCallback<void(uint8_t*, uint16_t)> captured_cb;
+  EXPECT_CALL(hcic_interface_, BigCreateSync(big_handle, sync_handle, _, _, _, _, _, _))
+          .WillOnce([&captured_cb](uint8_t, uint16_t, uint8_t, const std::array<uint8_t, 16>&,
+                                   uint8_t, uint16_t, const std::vector<uint8_t>&,
+                                   base::OnceCallback<void(uint8_t*, uint16_t)> cb) {
+            captured_cb = std::move(cb);
+          });
+  IsoManager::GetInstance()->BigCreateSync(client_handle_, sync_params);
+
+  // Expect client callback to be immediately notified with kSyncEst failure
+  constexpr uint8_t kCommandStatusError = 0x3E;  // Connection Failed to be Established
+  bluetooth::hci::iso_manager::big_sync_est_evt est_evt{};
+  EXPECT_CALL(*big_callbacks_,
+              OnBigSinkEvent(bluetooth::hci::iso_manager::BigSinkEvent::kSyncEst, _))
+          .WillOnce([&est_evt](bluetooth::hci::iso_manager::BigSinkEvent /* type */, void* data) {
+            est_evt = *static_cast<bluetooth::hci::iso_manager::big_sync_est_evt*>(data);
+          });
+
+  std::vector<uint8_t> status_buf(1);
+  status_buf[0] = kCommandStatusError;
+  std::move(captured_cb).Run(status_buf.data(), status_buf.size());
+
+  ASSERT_EQ(est_evt.status, kCommandStatusError);
+  ASSERT_EQ(est_evt.big_handle, big_handle);
+
+  // Verify group is cleaned up by ensuring a new BigCreateSync with the same big_handle succeeds
+  EXPECT_CALL(hcic_interface_, BigCreateSync(big_handle, sync_handle, _, _, _, _, _, _)).Times(1);
+  IsoManager::GetInstance()->BigCreateSync(client_handle_, sync_params);
+}
+
+TEST_F(IsoManagerTest, BigSyncEstablishedFailedUnknownGroupDoesNotCrash) {
+  constexpr uint8_t unknown_big_handle = 0x98;
+
+  // Simulate a late/unexpected HCI_BLE_BIG_SYNC_EST_EVT with error status for a non-existent group
+  std::vector<uint8_t> est_buf(14);
+  uint8_t* p = est_buf.data();
+  UINT8_TO_STREAM(p, 0x3E);  // Connection Failed to be Established
+  UINT8_TO_STREAM(p, unknown_big_handle);
+  UINT24_TO_STREAM(p, 0);
+  UINT8_TO_STREAM(p, 0);
+  UINT8_TO_STREAM(p, 0);
+  UINT8_TO_STREAM(p, 0);
+  UINT8_TO_STREAM(p, 0);
+  UINT16_TO_STREAM(p, 0);
+  UINT16_TO_STREAM(p, 0);
+  UINT8_TO_STREAM(p, 0);  // num_bis = 0
+
+  // Expect no callbacks called and must not assert/crash
+  EXPECT_CALL(*big_callbacks_, OnBigSinkEvent).Times(0);
+
+  IsoManager::GetInstance()->HandleHciEvent(HCI_BLE_BIG_SYNC_EST_EVT, est_buf.data(),
+                                            est_buf.size());
 }

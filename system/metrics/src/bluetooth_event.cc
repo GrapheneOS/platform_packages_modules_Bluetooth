@@ -21,7 +21,7 @@
 #include "bta/include/bta_av_api.h"
 #include "bta/include/bta_hfp_api.h"
 #include "bta/include/bta_sec_api.h"
-#include "main/shim/helpers.h"
+#include "hci/hci_packets.h"
 #include "stack/include/avdt_api.h"
 #include "stack/include/btm_api_types.h"
 

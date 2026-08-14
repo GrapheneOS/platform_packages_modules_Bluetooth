@@ -22,10 +22,15 @@
 #include "include/hardware/ble_scanner.h"
 
 namespace bluetooth {
+namespace hci {
+class LeScanningManager;
+class MsftExtensionManager;
+}  // namespace hci
 namespace shim {
 
 ::BleScannerInterface* get_ble_scanner_instance();
-void init_scanning_manager();
+void init_scanning_manager(bluetooth::hci::LeScanningManager* scan_manager,
+                           bluetooth::hci::MsftExtensionManager* msft_manager);
 bool is_ad_type_filter_supported();
 void set_ad_type_rsi_filter(bool enable);
 void set_empty_filter(bool enable);

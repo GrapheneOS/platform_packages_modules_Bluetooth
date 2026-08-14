@@ -157,7 +157,7 @@ struct btif_dm_pairing_cb_t {
   bt_bond_state_t state;
   RawAddress static_bdaddr;
   RawAddress bd_addr;
-  tBTM_BOND_TYPE bond_type;
+  bool auto_accepted;  // Whether pairing is auto accepted or user approved
   uint8_t pin_code_len;
   uint8_t is_ssp;
   uint8_t auth_req;
@@ -409,12 +409,12 @@ static void get_asha_service_data(const tBTA_DM_INQ_RES& inq_res, int16_t& asha_
                                         });
     } else {
       // iterate through advertisement service data
-      const uint8_t* p_service_data = inq_res.p_eir;
+      const uint8_t* p_service_data = nullptr;
       uint8_t service_data_len = 0;
+      size_t position = 0;
       while ((p_service_data = AdvertiseDataParser::GetFieldByType(
-                      p_service_data + service_data_len,
-                      inq_res.eir_len - (p_service_data - inq_res.p_eir) - service_data_len,
-                      BTM_BLE_AD_TYPE_SERVICE_DATA_TYPE, &service_data_len))) {
+                      inq_res.p_eir, inq_res.eir_len, BTM_BLE_AD_TYPE_SERVICE_DATA_TYPE,
+                      &service_data_len, &position))) {
         if (service_data_len < 2) {
           continue;
         }
@@ -707,7 +707,7 @@ static void bond_state_changed(bt_status_t status, const RawAddress& bd_addr,
     return;
   }
 
-  if (pairing_cb.bond_type == BOND_TYPE_TEMPORARY) {
+  if (pairing_cb.auto_accepted && state != BT_BOND_STATE_BONDING) {
     state = BT_BOND_STATE_NONE;
   } else if (state == BT_BOND_STATE_NONE) {
     log::warn("Clearing security flags for {} on pairing failure", bd_addr);
@@ -1155,7 +1155,7 @@ static void btif_dm_pin_req_evt(tBTA_DM_PIN_REQ* p_pin_req) {
                              .legacy_variant = p_pin_req->min_16_digit
                                                        ? LegacyPairingVariant::PIN_16
                                                        : LegacyPairingVariant::PIN};
-  pairing_cb.bond_type = BOND_TYPE_PERSISTENT;
+  pairing_cb.auto_accepted = false;
   bond_state_changed(BT_STATUS_SUCCESS, bd_addr, BT_TRANSPORT_BR_EDR, BT_BOND_STATE_BONDING,
                      pairing_cb.pairing_type);
 
@@ -1225,16 +1225,15 @@ static void btif_dm_pin_req_evt(tBTA_DM_PIN_REQ* p_pin_req) {
           static_cast<int>(pairing_cb.pairing_type.algorithm));
 }
 
-static tBTM_BOND_TYPE btif_dm_get_pairing_type(const RawAddress& bd_addr, const bool just_works,
-                                               const uint8_t loc_auth_req,
-                                               const uint8_t rmt_auth_req) {
+static bool btif_dm_auto_accepted_pairing(const RawAddress& bd_addr, const bool just_works,
+                                          const uint8_t loc_auth_req, const uint8_t rmt_auth_req) {
   // Just works pairing without bonding bit is treated as temporary
   if (just_works && !(loc_auth_req & BTM_AUTH_BONDS) && !(rmt_auth_req & BTM_AUTH_BONDS)) {
     if (!(btif_check_cod_hid_major(bd_addr, COD_HID_POINTING))) {
-      return BOND_TYPE_TEMPORARY;
+      return true;
     }
   }
-  return BOND_TYPE_PERSISTENT;
+  return false;
 }
 
 /*******************************************************************************
@@ -1281,10 +1280,11 @@ static void btif_dm_ssp_cfm_req_evt(tBTA_DM_SP_CFM_REQ* p_ssp_cfm_req) {
 
   pairing_cb.is_ssp = true;
   pairing_cb.sdp_attempts = 0;
-  pairing_cb.bond_type =
-          btif_dm_get_pairing_type(p_ssp_cfm_req->bd_addr, p_ssp_cfm_req->just_works,
-                                   p_ssp_cfm_req->loc_auth_req, p_ssp_cfm_req->rmt_auth_req);
-  if (!api_initiated_bonding && pairing_cb.bond_type == BOND_TYPE_TEMPORARY) {
+
+  pairing_cb.auto_accepted =
+          btif_dm_auto_accepted_pairing(p_ssp_cfm_req->bd_addr, p_ssp_cfm_req->just_works,
+                                        p_ssp_cfm_req->loc_auth_req, p_ssp_cfm_req->rmt_auth_req);
+  if (!api_initiated_bonding && pairing_cb.auto_accepted) {
     // Pairing without bonding either initiated by local service or remote device
     log::info("Auto-accept temporary pairing {}", bd_addr);
     btif_dm_ssp_reply(bd_addr, PairingVariant::CONSENT, true);
@@ -1334,7 +1334,7 @@ static void btif_dm_ssp_key_notif_evt(tBTA_DM_SP_KEY_NOTIF* p_ssp_key_notif) {
   bond_state_changed(BT_STATUS_SUCCESS, bd_addr, BT_TRANSPORT_BR_EDR, BT_BOND_STATE_BONDING,
                      pairing_cb.pairing_type);
   pairing_cb.is_ssp = true;
-  pairing_cb.bond_type = BOND_TYPE_PERSISTENT;
+  pairing_cb.auto_accepted = false;
 
   BTM_LogHistory(kBtmLogTagCallback, bd_addr, "Ssp request",
                  std::format("passkey:{}", p_ssp_key_notif->passkey));
@@ -1383,26 +1383,27 @@ static void btif_dm_auth_cmpl_evt(tBTA_DM_AUTH_CMPL* p_auth_cmpl) {
     pairing_cb.is_le_to_bredr_ctkd = p_auth_cmpl->is_ctkd;  // Update the flag for LE to BR/EDR CTKD
     if (p_auth_cmpl->is_ctkd) {
       // As we are doing LE to BREDR CTKD here, we need to set the bond type to persistent.
-      pairing_cb.bond_type = BOND_TYPE_PERSISTENT;
+      pairing_cb.auto_accepted = false;
     }
-    btm_set_bond_type_dev(bd_addr, pairing_cb.bond_type);
+
+    btm_set_bredr_bond_persistence(bd_addr, !pairing_cb.auto_accepted /*persistent*/);
+
     if (p_auth_cmpl->key_present) {
       if ((p_auth_cmpl->key_type < HCI_LKEY_TYPE_DEBUG_COMB) ||
           (p_auth_cmpl->key_type == HCI_LKEY_TYPE_AUTH_COMB) ||
           (p_auth_cmpl->key_type == HCI_LKEY_TYPE_CHANGED_COMB) ||
-          (p_auth_cmpl->key_type == HCI_LKEY_TYPE_AUTH_COMB_P_256) ||
-          pairing_cb.bond_type == BOND_TYPE_PERSISTENT) {
+          (p_auth_cmpl->key_type == HCI_LKEY_TYPE_AUTH_COMB_P_256) || !pairing_cb.auto_accepted) {
         ASSERTC(!bd_addr.IsEmpty(), "bd_addr is empty", BT_STATUS_PARM_INVALID);
-        log::debug("Storing link key. key_type=0x{:x}, bond_type={}", p_auth_cmpl->key_type,
-                   pairing_cb.bond_type);
+        log::debug("Storing link key. key_type=0x{:x}, auto_accepted={}", p_auth_cmpl->key_type,
+                   pairing_cb.auto_accepted);
         bt_status_t ret =
                 btif_storage_add_bredr_keys(bd_addr, pairing_cb.pairing_type, p_auth_cmpl->key,
                                             p_auth_cmpl->key_type, pairing_cb.pin_code_len);
         ASSERTC(ret == BT_STATUS_SUCCESS, "storing link key failed", ret);
       } else {
-        log::debug("Temporary key. Not storing. key_type=0x{:x}, bond_type={}",
-                   p_auth_cmpl->key_type, pairing_cb.bond_type);
-        if (pairing_cb.bond_type == BOND_TYPE_TEMPORARY) {
+        log::debug("Temporary key. Not storing. key_type=0x{:x}, auto_accepted={}",
+                   p_auth_cmpl->key_type, pairing_cb.auto_accepted);
+        if (pairing_cb.auto_accepted) {
           log::debug("sending BT_BOND_STATE_NONE for Temp pairing");
           btif_storage_remove_bonded_device(bd_addr);
           bond_state_changed(BT_STATUS_SUCCESS, bd_addr, BT_TRANSPORT_BR_EDR, BT_BOND_STATE_NONE,
@@ -2130,14 +2131,14 @@ static bool btif_extract_uuids_in_adv_data(const uint8_t* p_ad, size_t ad_len,
     } else {
       // 16bit UUIDs
       {
-        const uint8_t* p_service_data = p_ad;
+        const uint8_t* p_service_data = nullptr;
         uint8_t service_data_len = 0;
+        size_t position = 0;
 
         bool found = false;
         while ((p_service_data = AdvertiseDataParser::GetFieldByType(
-                        p_service_data + service_data_len,
-                        ad_len - (p_service_data - p_ad) - service_data_len,
-                        HCI_EIR_SERVICE_DATA_16BITS_UUID_TYPE, &service_data_len)) &&
+                        p_ad, ad_len, HCI_EIR_SERVICE_DATA_16BITS_UUID_TYPE, &service_data_len,
+                        &position)) &&
                remaining_uuid_slots > 0) {
           if (service_data_len < 2) {
             continue;
@@ -2163,14 +2164,14 @@ static bool btif_extract_uuids_in_adv_data(const uint8_t* p_ad, size_t ad_len,
 
       // 32bit UUIDs
       {
-        const uint8_t* p_service_data = p_ad;
+        const uint8_t* p_service_data = nullptr;
         uint8_t service_data_len = 0;
+        size_t position = 0;
 
         bool found = false;
         while ((p_service_data = AdvertiseDataParser::GetFieldByType(
-                        p_service_data + service_data_len,
-                        ad_len - (p_service_data - p_ad) - service_data_len,
-                        HCI_EIR_SERVICE_DATA_32BITS_UUID_TYPE, &service_data_len)) &&
+                        p_ad, ad_len, HCI_EIR_SERVICE_DATA_32BITS_UUID_TYPE, &service_data_len,
+                        &position)) &&
                remaining_uuid_slots > 0) {
           if (service_data_len < 4) {
             continue;
@@ -2196,14 +2197,14 @@ static bool btif_extract_uuids_in_adv_data(const uint8_t* p_ad, size_t ad_len,
 
       // 128bit UUIDs
       {
-        const uint8_t* p_service_data = p_ad;
+        const uint8_t* p_service_data = nullptr;
         uint8_t service_data_len = 0;
+        size_t position = 0;
 
         bool found = false;
         while ((p_service_data = AdvertiseDataParser::GetFieldByType(
-                        p_service_data + service_data_len,
-                        ad_len - (p_service_data - p_ad) - service_data_len,
-                        HCI_EIR_SERVICE_DATA_128BITS_UUID_TYPE, &service_data_len)) &&
+                        p_ad, ad_len, HCI_EIR_SERVICE_DATA_128BITS_UUID_TYPE, &service_data_len,
+                        &position)) &&
                remaining_uuid_slots > 0) {
           if (service_data_len < 16) {
             continue;
@@ -2937,7 +2938,7 @@ void BTIF_dm_enable(std::string local_name) {
   }
   /* clear control blocks */
   clear_pairing_cb();
-  pairing_cb.bond_type = BOND_TYPE_PERSISTENT;
+  pairing_cb.auto_accepted = false;
 
   btif_add_local_irk_to_resolving_list();
 
@@ -2988,7 +2989,7 @@ void btif_dm_sec_evt(tBTA_DM_SEC_EVT event, tBTA_DM_SEC* p_data) {
     case BTA_DM_BOND_CANCEL_CMPL_EVT:
       if (is_pairing()) {
         bd_addr = pairing_cb.bd_addr;
-        btm_set_bond_type_dev(pairing_cb.bd_addr, BOND_TYPE_UNKNOWN);
+        btm_set_bredr_bond_persistence(pairing_cb.bd_addr, false /* persistent */);
         bond_state_changed((bt_status_t)p_data->bond_cancel_cmpl.result, bd_addr, BT_TRANSPORT_AUTO,
                            BT_BOND_STATE_NONE);
       }
@@ -3003,7 +3004,7 @@ void btif_dm_sec_evt(tBTA_DM_SEC_EVT event, tBTA_DM_SEC* p_data) {
 
     case BTA_DM_DEV_UNPAIRED_EVT:
       bd_addr = p_data->dev_unpair.bd_addr;
-      btm_set_bond_type_dev(p_data->dev_unpair.bd_addr, BOND_TYPE_UNKNOWN);
+      btm_set_bredr_bond_persistence(p_data->dev_unpair.bd_addr, false /* persistent */);
 
       GetInterfaceToProfiles()->removeDeviceFromProfiles(bd_addr);
       btif_storage_remove_bonded_device(bd_addr);
@@ -4149,7 +4150,7 @@ static void btif_dm_ble_passkey_notif_evt(tBTA_DM_SP_KEY_NOTIF* p_ssp_key_notif)
 
   pairing_cb.is_le_only = true;
   pairing_cb.is_le_nc = false;
-  pairing_cb.bond_type = BOND_TYPE_PERSISTENT;
+  pairing_cb.auto_accepted = false;
 
   BTM_LogHistory(kBtmLogTagCallback, bd_addr, "Ssp request",
                  std::format("passkey:{}", p_ssp_key_notif->passkey));
@@ -4243,6 +4244,7 @@ static void btif_dm_ble_auth_cmpl_evt(tBTA_DM_AUTH_CMPL* p_auth_cmpl) {
   }
 
   pairing_cb.fail_reason = p_auth_cmpl->fail_reason;
+  pairing_cb.auto_accepted = false;  // LE pairing is never auto-approved
 
   if (pairing_cb.state == BT_BOND_STATE_BONDING) {
     bluetooth::metrics::LogPairingType(bd_addr, pairing_cb.pairing_type.algorithm, true);
@@ -4543,7 +4545,7 @@ static void btif_dm_ble_sec_req_evt(tBTA_DM_BLE_SEC_REQ* p_ble_req, bool consent
   bond_state_changed(BT_STATUS_SUCCESS, bd_addr, BT_TRANSPORT_LE, BT_BOND_STATE_BONDING,
                      pairing_cb.pairing_type);
 
-  pairing_cb.bond_type = BOND_TYPE_PERSISTENT;
+  pairing_cb.auto_accepted = false;
   pairing_cb.is_le_only = true;
   pairing_cb.is_le_nc = false;
   pairing_cb.is_ssp = false;
@@ -4601,7 +4603,7 @@ static void btif_dm_ble_passkey_req_evt(tBTA_DM_PIN_REQ* p_passkey_req) {
   bond_state_changed(BT_STATUS_SUCCESS, bd_addr, BT_TRANSPORT_LE, BT_BOND_STATE_BONDING,
                      pairing_cb.pairing_type);
   pairing_cb.is_le_only = true;
-  pairing_cb.bond_type = BOND_TYPE_PERSISTENT;
+  pairing_cb.auto_accepted = false;
 
   cod = COD_UNCLASSIFIED;
 
@@ -4639,7 +4641,7 @@ static void btif_dm_ble_key_nc_req_evt(tBTA_DM_SP_KEY_NOTIF* p_notif_req) {
   pairing_cb.is_ssp = false;
   pairing_cb.is_le_only = true;
   pairing_cb.is_le_nc = true;
-  pairing_cb.bond_type = BOND_TYPE_PERSISTENT;
+  pairing_cb.auto_accepted = false;
 
   BTM_LogHistory(kBtmLogTagCallback, bd_addr, "Ssp request",
                  std::format("passkey:{}", p_notif_req->passkey));
@@ -4691,7 +4693,7 @@ static void btif_dm_ble_oob_req_evt(tBTA_DM_SP_RMT_OOB* req_oob_type) {
   pairing_cb.is_ssp = false;
   pairing_cb.is_le_only = true;
   pairing_cb.is_le_nc = false;
-  pairing_cb.bond_type = BOND_TYPE_PERSISTENT;
+  pairing_cb.auto_accepted = false;
 
   // TODO (b/268380987): Update the pairing algorithm in Java for OOB.
 
@@ -4752,7 +4754,7 @@ static void btif_dm_ble_sc_oob_req_evt(tBTA_DM_SP_RMT_OOB* req_oob_type) {
   // TODO: we can derive classic pairing from this one
   pairing_cb.is_le_only = true;
   pairing_cb.is_le_nc = false;
-  pairing_cb.bond_type = BOND_TYPE_PERSISTENT;
+  pairing_cb.auto_accepted = false;
 
   // TODO (b/268380987): Update the pairing algorithm to Java for OOB.
 
@@ -4880,13 +4882,13 @@ void btif_debug_bond_event_dump(int fd) {
   // Dump pairing state
   if (is_pairing()) {
     dprintf(fd,
-            "\nPairing state:%s device:%s[%s] bond_type:%s is_locally_initiated:%s io_cap:%s "
+            "\nPairing state:%s device:%s[%s] auto_accepted:%s is_locally_initiated:%s io_cap:%s "
             "is_ssp:%s is_le_only:%s is_le_nc:%s sdp_attempts:%d is_ctkd:%s pairing_type:%s "
             "gatt_over_le:%s sdp_over_classic:%s\n",
             bt_bond_state_text(pairing_cb.state).c_str(),
             pairing_cb.bd_addr.ToRedactedStringForLogging().c_str(),
             pairing_cb.static_bdaddr.ToRedactedStringForLogging().c_str(),
-            bond_type_text(pairing_cb.bond_type).c_str(),
+            pairing_cb.auto_accepted ? "true" : "false",
             pairing_cb.is_local_initiated ? "true" : "false",
             BtIoCapText(pairing_cb.io_cap).c_str(), pairing_cb.is_ssp ? "true" : "false",
             pairing_cb.is_le_only ? "true" : "false", pairing_cb.is_le_nc ? "true" : "false",
@@ -5045,6 +5047,8 @@ void btif_on_name_read(const RawAddress& bd_addr, tHCI_ERROR_CODE hci_status,
 void set_pairing_cb_gatt_over_le_scheduled() {
   pairing_cb.gatt_over_le = btif_dm_pairing_cb_t::ServiceDiscoveryState::SCHEDULED;
 }
+
+void clear_pairing_cb() { ::clear_pairing_cb(); }
 
 }  // namespace testing
 }  // namespace legacy

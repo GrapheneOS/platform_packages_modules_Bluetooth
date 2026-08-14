@@ -1,0 +1,58 @@
+// Copyright (C) 2026 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+python_defaults {
+    name: "CtsBluetoothMultiDeviceTestsPythonDefaults",
+    libs: [
+        "mobly",
+        "platform-test-py-annotations",
+    ],
+    test_suites: [
+        "cts-v-host",
+    ],
+}
+
+python_test_host {
+    name: "CtsBluetoothMultiDeviceTests",
+    main: "cts_bluetooth_multidevice_tests.py",
+    srcs: [
+        "ble_advertising_set_test.py",
+        "ble_coc_insecure_client_server_test.py",
+        "ble_coc_secure_client_server_test.py",
+        "ble_insecure_client_server_test.py",
+        "ble_insecure_connection_priority_client_server_test.py",
+        "ble_secure_client_server_test.py",
+        "ble_secure_connection_priority_client_server_test.py",
+        "ble_tx_power_level_test.py",
+        "bt_classic_rfcomm_insecure_test.py",
+        "bt_classic_rfcomm_secure_test.py",
+        "bt_hid_test.py",
+        "bt_toggle_test.py",
+        "cts_bluetooth_multidevice_tests.py",
+        "cts_bluetooth_utils.py",
+    ],
+    test_config: "AndroidTest.xml",
+    device_common_data: [
+        ":CtsBluetoothSnippet",
+    ],
+    test_options: {
+        runner: "mobly",
+        unit_test: false,
+    },
+    defaults: ["CtsBluetoothMultiDeviceTestsPythonDefaults"],
+}

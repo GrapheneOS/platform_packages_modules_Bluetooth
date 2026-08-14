@@ -31,6 +31,7 @@
 
 #include "hci/le_scanning_callback.h"
 #include "include/hardware/ble_scanner.h"
+#include "main/shim/stack.h"
 
 namespace bluetooth {
 namespace shim {
@@ -42,7 +43,7 @@ class BleScannerInterfaceImpl : public ::BleScannerInterface,
 public:
   ~BleScannerInterfaceImpl() override {}
 
-  void Init();
+  void Init(hci::LeScanningManager* scan_manager, hci::MsftExtensionManager* msft_manager);
 
   // ::BleScannerInterface
   void RegisterScanner(const bluetooth::Uuid& uuid) override;
@@ -121,13 +122,15 @@ public:
   ::ScanningCallbacks* scanning_callbacks_ = default_scanning_callback;
 
 private:
+  hci::LeScanningManager* scan_manager_ = nullptr;
+  hci::MsftExtensionManager* msft_manager_ = nullptr;
+
   bool msft_adv_monitor_enabled_ = false;
   std::unordered_map<uint8_t, ::ScanningCallbacks*> native_client_to_callbacks_map_;
   std::unordered_map<int, uint8_t> periodic_sync_reg_id_to_client_map_;
   std::unordered_map<uint16_t, uint8_t> periodic_sync_handle_to_client_map_;
   std::unordered_map<RawAddress, uint8_t> periodic_sync_transfer_addr_to_client_map_;
 
-private:
   bool parse_filter_command(bluetooth::hci::AdvertisingPacketContentFilterCommand&
                                     advertising_packet_content_filter_command,
                             ApcfCommand apcf_command);

@@ -503,7 +503,7 @@ size_t LeAudioClientInterface::Source::Write(const uint8_t* p_buf, uint32_t len)
 }
 
 LeAudioClientInterface::Sink* LeAudioClientInterface::GetSink(
-        StreamCallbacks stream_cb, bluetooth::common::MessageLoopThread* /*message_loop*/,
+        const StreamCallbacks& stream_cb, bluetooth::common::MessageLoopThread* /*message_loop*/,
         bool is_broadcasting_session_type) {
   if (is_broadcasting_session_type && !LeAudioHalVerifier::SupportsLeAudioBroadcast()) {
     log::warn("No support for broadcasting Le Audio");
@@ -549,7 +549,7 @@ bool LeAudioClientInterface::ReleaseSink(LeAudioClientInterface::Sink* sink) {
 }
 
 LeAudioClientInterface::Source* LeAudioClientInterface::GetSource(
-        StreamCallbacks stream_cb, bluetooth::common::MessageLoopThread* /*message_loop*/,
+        const StreamCallbacks& stream_cb, bluetooth::common::MessageLoopThread* /*message_loop*/,
         bool is_broadcasting_session_type) {
   if (is_broadcasting_session_type && !LeAudioHalVerifier::SupportsLeAudioBroadcast()) {
     log::warn("No support for broadcasting Le Audio");
@@ -608,7 +608,7 @@ LeAudioClientInterface* LeAudioClientInterface::Get() {
   return LeAudioClientInterface::interface;
 }
 
-void LeAudioClientInterface::SetAllowedDsaModes(DsaModes /*dsa_modes*/) { return; }
+void LeAudioClientInterface::SetAllowedDsaModes(const DsaModes& /*dsa_modes*/) { return; }
 
 std::optional<bluetooth::le_audio::ProviderInfo> LeAudioClientInterface::GetCodecConfigProviderInfo(
         void) const {

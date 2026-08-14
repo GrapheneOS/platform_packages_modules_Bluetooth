@@ -850,6 +850,43 @@ TEST_F(CsisClientTest, test_connect_disconnect_autoconnect) {
   TestAppUnregister();
 }
 
+TEST_F(CsisClientTest, test_connect_disconnect_no_autoconnect) {
+  /* If upper layer calls Disconnect(), we should not schedule opportunistic connect. */
+  TestAppRegister();
+  TestConnect(test_address);
+  InjectConnectedEvent(test_address, 1);
+
+  EXPECT_CALL(gatt_interface, Open(app_id, test_address, BTM_BLE_OPPORTUNISTIC)).Times(0);
+  TestDisconnect(test_address, 1);
+  InjectDisconnectedEvent(test_address, 1);
+  Mock::VerifyAndClearExpectations(&gatt_interface);
+  TestAppUnregister();
+}
+
+TEST_F(CsisClientTest, test_connect_failed_autoconnect) {
+  /* If connection failed and wasn't cancelled, we should schedule opportunistic connect. */
+  TestAppRegister();
+  TestConnect(test_address);
+  EXPECT_CALL(gatt_interface, Open(app_id, test_address, BTM_BLE_OPPORTUNISTIC));
+  InjectConnectedEvent(test_address, 1, GATT_ERROR);
+  Mock::VerifyAndClearExpectations(&gatt_interface);
+  TestAppUnregister();
+}
+
+TEST_F(CsisClientTest, test_connect_disconnect_connect_failed_no_autoconnect) {
+  /* If connection failed and was cancelled, we should not schedule opportunistic connect. */
+  TestAppRegister();
+  TestConnect(test_address);
+  InjectConnectedEvent(test_address, 1);
+
+  EXPECT_CALL(gatt_interface, Open(app_id, test_address, BTM_BLE_OPPORTUNISTIC)).Times(0);
+  TestDisconnect(test_address, 1);
+  InjectConnectedEvent(test_address, 1, GATT_ERROR);
+  InjectDisconnectedEvent(test_address, 1);
+  Mock::VerifyAndClearExpectations(&gatt_interface);
+  TestAppUnregister();
+}
+
 TEST_F(CsisClientTest, test_connect_disconnect_encryption_complete) {
   /* Scenario:
    1. Connect CSIS

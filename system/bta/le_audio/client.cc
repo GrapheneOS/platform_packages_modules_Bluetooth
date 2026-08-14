@@ -2548,6 +2548,11 @@ public:
   }
 
   void handleInitialCtpCccRead(LeAudioDevice* leAudioDevice, uint16_t len, const uint8_t* value) {
+    if (!leAudioDevice->known_service_handles_and_capa_) {
+      log::warn("CCC read completed for {}, but handles no longer valid", leAudioDevice->address_);
+      return;
+    }
+
     if (len != 2) {
       log::error("Could not read CCC for {}, disconnecting", leAudioDevice->address_);
       instance->Disconnect(leAudioDevice->address_);

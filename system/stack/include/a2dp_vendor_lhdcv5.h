@@ -22,6 +22,7 @@
 
 #include "stack/include/a2dp_codec_api.h"
 #include "stack/include/a2dp_constants.h"
+#include "stack/include/a2dp_vendor.h"
 #include "stack/include/a2dp_vendor_lhdcv5_constants.h"
 #include "stack/include/avdt_api.h"
 
@@ -136,6 +137,9 @@ std::string A2DP_VendorCodecInfoStringLhdcV5(const uint8_t* p_codec_info);
 // Returns true if successfully
 bool A2DP_VendorGetMaxBitRateLhdcV5(uint32_t* retval, const uint8_t* p_codec_info);
 bool A2DP_VendorGetMinBitRateLhdcV5(uint32_t* retval, const uint8_t* p_codec_info);
+
+// Gets the bitrate range for A2DP LHDCv5 codec from quality mode in codec_specific_1.
+A2dpBitrateRange A2DP_VendorGetBitRateRangeLhdcV5(int64_t codec_specific_1, int sample_rate_hz);
 
 bool A2DP_VendorGetVersionLhdcV5(uint32_t* retval, const uint8_t* p_codec_info);
 bool A2DP_VendorGetBitPerSampleLhdcV5(uint8_t* retval, const uint8_t* p_codec_info);

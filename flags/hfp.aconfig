@@ -13,16 +13,6 @@ flag {
 }
 
 flag {
-    name: "sco_state_machine_update_revision"
-    namespace: "bluetooth"
-    description: "Flag check correction for ag/33454932"
-    bug: "459353324"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "deprecate_connect_audio"
     namespace: "bluetooth"
     is_exported: true

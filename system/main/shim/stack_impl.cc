@@ -74,10 +74,6 @@ StackImpl::Modules::Modules(os::Handler* handler, bluetooth::storage::StorageMod
 static std::atomic<Stack*> stack_ptr{nullptr};
 
 StackImpl::StackImpl() {
-  // Set the global instance pointer early to allow recursive GetInstance() calls
-  // during initialization of child modules (e.g. hci_on_reset_complete).
-  // A proper fix would be to inject StackImpl in its dependency
-  stack_ptr.store(this);
   {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     log::info("Starting Gd stack");
@@ -97,13 +93,15 @@ StackImpl::StackImpl() {
     is_running_ = true;
     log::info("Successfully toggled Gd stack");
 
-    modules_->acl_ = new Acl(stack_handler_, GetAclInterface());
+    modules_->acl_ = new Acl(stack_handler_, GetAclInterface(), &modules_->acl_manager_classic_,
+                             &modules_->acl_manager_, &modules_->controller_);
 
-    bluetooth::shim::hci_on_reset_complete();
-    bluetooth::shim::init_advertising_manager();
-    bluetooth::shim::init_scanning_manager();
+    bluetooth::shim::hci_on_reset_complete(&modules_->hci_layer_, stack_handler_);
+    bluetooth::shim::init_advertising_manager(&modules_->le_advertising_manager_, stack_handler_);
+    bluetooth::shim::init_scanning_manager(&modules_->le_scanning_manager_,
+                                           &modules_->msft_extension_manager_);
 #ifndef TARGET_FLOSS
-    bluetooth::shim::init_distance_measurement_manager();
+    bluetooth::shim::init_distance_measurement_manager(&modules_->distance_measurement_manager_);
 #endif
   }
 }

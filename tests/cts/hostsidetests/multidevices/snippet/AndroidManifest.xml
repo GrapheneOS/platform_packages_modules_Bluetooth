@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    package="com.google.snippet.bluetooth">
+    <uses-sdk android:minSdkVersion="31" />
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN"
+                     android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+
+    <uses-permission android:name="android.permission.BLUETOOTH_PRIVILEGED" />
+
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+    <application android:allowBackup="false">
+        <activity android:name=".MainActivity" android:exported="true" />
+        <meta-data
+            android:name="mobly-snippets"
+            tools:replace="android:value"
+            android:value="com.google.snippet.bluetooth.BluetoothHidSnippet,com.google.snippet.bluetooth.BluetoothAdapterSnippet,com.google.snippet.bluetooth.UtilitySnippet,com.google.snippet.bluetooth.BluetoothLeAdvertiserSnippet,com.google.android.mobly.snippet.bundled.BluetoothLeScannerSnippet,com.google.snippet.bluetooth.BluetoothGattClientSnippet,com.google.snippet.bluetooth.BluetoothGattServerSnippet,com.google.snippet.bluetooth.BluetoothSocketSnippet" />
+    </application>
+
+    <instrumentation
+        android:name="com.google.android.mobly.snippet.SnippetRunner"
+        android:targetPackage="com.google.snippet.bluetooth" />
+</manifest>

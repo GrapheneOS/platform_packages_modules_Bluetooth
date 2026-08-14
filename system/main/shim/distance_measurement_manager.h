@@ -19,10 +19,15 @@
 #include "include/hardware/distance_measurement_interface.h"
 
 namespace bluetooth {
+namespace hci {
+class DistanceMeasurementManager;
+}  // namespace hci
+
 namespace shim {
 
 DistanceMeasurementInterface* get_distance_measurement_instance();
-void init_distance_measurement_manager();
+void init_distance_measurement_manager(
+        hci::DistanceMeasurementManager* distance_measurement_manager);
 
 }  // namespace shim
 }  // namespace bluetooth

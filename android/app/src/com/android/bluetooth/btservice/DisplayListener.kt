@@ -74,7 +74,7 @@ class DisplayListener(
     }
 
     fun updateScanController(isScreenOn: Boolean) {
-        adapterService.bluetoothScanController?.let { scan ->
+        adapterService.profileManager.scanController?.let { scan ->
             scan.post { scan.onDisplayChanged(isScreenOn) }
         }
     }

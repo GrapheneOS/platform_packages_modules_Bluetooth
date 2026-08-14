@@ -380,23 +380,32 @@ protected:
     thread_ = new os::Thread("acl_thread", os::Thread::Priority::NORMAL);
     handler_ = new os::Handler(thread_);
 
-    /* extern */ hci_test::mock_controller_ =
-            std::make_unique<bluetooth::hci::testing::MockController>();
+    /* extern */ hci_test::mock_controller_ = std::make_unique<hci_test::MockController>();
     /* extern */ hci_test::mock_acl_manager_classic_ =
             std::make_unique<bluetooth::hci::acl_manager::testing::MockAclManagerClassic>();
-    /* extern */ hci_test::mock_acl_manager_ =
-            std::make_unique<bluetooth::hci::testing::MockAclManager>();
-    /* extern */ hci_test::mock_le_scanning_manager_ =
-            new bluetooth::hci::testing::MockLeScanningManager();
-    /* extern */ hci_test::mock_le_advertising_manager_ =
-            new bluetooth::hci::testing::MockLeAdvertisingManager();
+    /* extern */ hci_test::mock_acl_manager_ = std::make_unique<hci_test::MockAclManager>();
+    /* extern */ hci_test::mock_le_scanning_manager_ = new hci_test::MockLeScanningManager();
+    /* extern */ hci_test::mock_le_advertising_manager_ = new hci_test::MockLeAdvertisingManager();
     /* extern */ hci_test::mock_distance_measurement_manager_ =
-            new bluetooth::hci::testing::MockDistanceMeasurementManager();
+            new hci_test::MockDistanceMeasurementManager();
 
     ::storage_module = new bluetooth::storage::StorageModuleImpl(handler_);
 
     mock_stack_ = new ::testing::NiceMock<MockStack>();
     ON_CALL(*mock_stack_, IsRunning()).WillByDefault(::testing::Return(false));
+    ON_CALL(*mock_stack_, GetLeScanningManager())
+            .WillByDefault(::testing::Return(hci_test::mock_le_scanning_manager_));
+    ON_CALL(*mock_stack_, GetLeAdvertisingManager())
+            .WillByDefault(::testing::Return(hci_test::mock_le_advertising_manager_));
+    ON_CALL(*mock_stack_, GetDistanceMeasurementManager())
+            .WillByDefault(::testing::Return(hci_test::mock_distance_measurement_manager_));
+    ON_CALL(*mock_stack_, GetHandler()).WillByDefault(::testing::Return(handler_));
+    ON_CALL(*mock_stack_, GetController())
+            .WillByDefault(::testing::Return(hci_test::mock_controller_.get()));
+    ON_CALL(*mock_stack_, GetAclManagerLe())
+            .WillByDefault(::testing::Return(hci_test::mock_acl_manager_.get()));
+    ON_CALL(*mock_stack_, GetAclManagerClassic())
+            .WillByDefault(::testing::Return(hci_test::mock_acl_manager_classic_.get()));
     bluetooth::shim::set_stack_instance_for_testing(mock_stack_);
   }
 
@@ -438,7 +447,9 @@ protected:
     EXPECT_CALL(*hci_test::mock_controller_, RegisterCompletedMonitorAclPacketsCallback(_))
             .Times(1);
     EXPECT_CALL(*hci_test::mock_controller_, UnregisterCompletedMonitorAclPacketsCallback).Times(1);
-    return std::make_unique<shim::Acl>(handler_, GetMockAclInterface());
+    return std::make_unique<shim::Acl>(
+            handler_, GetMockAclInterface(), mock_stack_->GetAclManagerClassic(),
+            mock_stack_->GetAclManagerLe(), mock_stack_->GetController());
   }
 };
 
@@ -644,8 +655,8 @@ TEST_F(MainShimTest, DISABLED_BleScannerInterfaceImpl_OnScanResult) {
   auto* ble = static_cast<bluetooth::shim::BleScannerInterfaceImpl*>(
           bluetooth::shim::get_ble_scanner_instance());
 
-  EXPECT_CALL(*hci::testing::mock_le_scanning_manager_, RegisterScanningCallback(_)).Times(1);
-  bluetooth::shim::init_scanning_manager();
+  EXPECT_CALL(*hci_test::mock_le_scanning_manager_, RegisterScanningCallback(_)).Times(1);
+  bluetooth::shim::init_scanning_manager(hci_test::mock_le_scanning_manager_, nullptr);
 
   TestScanningCallbacks cb;
   ble->RegisterCallbacks(&cb);
@@ -847,10 +858,10 @@ TEST_F(MainShimTest, BleScannerInterfaceImpl_MultiClient_PeriodicSync_Routing) {
           bluetooth::shim::get_ble_scanner_instance());
 
   bluetooth::hci::ScanningCallback* scanner_impl_as_callback = nullptr;
-  EXPECT_CALL(*hci::testing::mock_le_scanning_manager_, RegisterScanningCallback(_))
+  EXPECT_CALL(*hci_test::mock_le_scanning_manager_, RegisterScanningCallback(_))
           .WillOnce(SaveArg<0>(&scanner_impl_as_callback));
 
-  bluetooth::shim::init_scanning_manager();
+  bluetooth::shim::init_scanning_manager(hci_test::mock_le_scanning_manager_, nullptr);
 
   MockScanningCallbacks mock_cb_jni;
   MockScanningCallbacks mock_cb_native;
@@ -868,7 +879,7 @@ TEST_F(MainShimTest, BleScannerInterfaceImpl_MultiClient_PeriodicSync_Routing) {
   uint16_t timeout = 100;
 
   // 1. StartSync called by LeAudio Client.
-  EXPECT_CALL(*hci::testing::mock_le_scanning_manager_, StartSync(_, _, _, _, _)).Times(1);
+  EXPECT_CALL(*hci_test::mock_le_scanning_manager_, StartSync(_, _, _, _, _)).Times(1);
   ble->StartSync(adv_sid, ToRawAddress(address), BLE_ADDR_RANDOM, skip, timeout, reg_id,
                  kScannerClientIdLeAudio);
 
@@ -916,7 +927,7 @@ TEST_F(MainShimTest, BleScannerInterfaceImpl_MultiClient_PeriodicSync_Routing) {
   // 7. Verify OnPeriodicSyncStarted FAILURE case.
   int reg_id_fail = 101;
   // StartSync called by LeAudio Client.
-  EXPECT_CALL(*hci::testing::mock_le_scanning_manager_, StartSync(_, _, _, _, _)).Times(1);
+  EXPECT_CALL(*hci_test::mock_le_scanning_manager_, StartSync(_, _, _, _, _)).Times(1);
   ble->StartSync(adv_sid, ToRawAddress(address), BLE_ADDR_RANDOM, skip, timeout, reg_id_fail,
                  kScannerClientIdLeAudio);
 
@@ -939,9 +950,9 @@ TEST_F(MainShimTest, past_callback_routed_to_native_initiator) {
   auto* ble = static_cast<bluetooth::shim::BleScannerInterfaceImpl*>(
           bluetooth::shim::get_ble_scanner_instance());
   bluetooth::hci::ScanningCallback* scanner_impl_as_callback = nullptr;
-  EXPECT_CALL(*hci::testing::mock_le_scanning_manager_, RegisterScanningCallback(_))
+  EXPECT_CALL(*hci_test::mock_le_scanning_manager_, RegisterScanningCallback(_))
           .WillOnce(SaveArg<0>(&scanner_impl_as_callback));
-  bluetooth::shim::init_scanning_manager();
+  bluetooth::shim::init_scanning_manager(hci_test::mock_le_scanning_manager_, nullptr);
 
   MockScanningCallbacks mock_cb_jni;
   MockScanningCallbacks mock_cb_native;
@@ -974,9 +985,9 @@ TEST_F(MainShimTest, past_callback_routed_to_jni_initiator) {
   auto* ble = static_cast<bluetooth::shim::BleScannerInterfaceImpl*>(
           bluetooth::shim::get_ble_scanner_instance());
   bluetooth::hci::ScanningCallback* scanner_impl_as_callback = nullptr;
-  EXPECT_CALL(*hci::testing::mock_le_scanning_manager_, RegisterScanningCallback(_))
+  EXPECT_CALL(*hci_test::mock_le_scanning_manager_, RegisterScanningCallback(_))
           .WillOnce(SaveArg<0>(&scanner_impl_as_callback));
-  bluetooth::shim::init_scanning_manager();
+  bluetooth::shim::init_scanning_manager(hci_test::mock_le_scanning_manager_, nullptr);
 
   MockScanningCallbacks mock_cb_jni;
   ble->RegisterCallbacksNative(&mock_cb_jni, kScannerClientIdJni);
@@ -1005,9 +1016,9 @@ TEST_F(MainShimTest, past_event_with_unknown_address_is_ignored_when_multiplexin
   auto* ble = static_cast<bluetooth::shim::BleScannerInterfaceImpl*>(
           bluetooth::shim::get_ble_scanner_instance());
   bluetooth::hci::ScanningCallback* scanner_impl_as_callback = nullptr;
-  EXPECT_CALL(*hci::testing::mock_le_scanning_manager_, RegisterScanningCallback(_))
+  EXPECT_CALL(*hci_test::mock_le_scanning_manager_, RegisterScanningCallback(_))
           .WillOnce(SaveArg<0>(&scanner_impl_as_callback));
-  bluetooth::shim::init_scanning_manager();
+  bluetooth::shim::init_scanning_manager(hci_test::mock_le_scanning_manager_, nullptr);
 
   MockScanningCallbacks mock_cb_jni;
   ble->RegisterCallbacksNative(&mock_cb_jni, kScannerClientIdJni);
@@ -1033,9 +1044,9 @@ TEST_F(MainShimTest, callback_routed_to_native_initiator_even_if_handle_owned_by
   auto* ble = static_cast<bluetooth::shim::BleScannerInterfaceImpl*>(
           bluetooth::shim::get_ble_scanner_instance());
   bluetooth::hci::ScanningCallback* scanner_impl_as_callback = nullptr;
-  EXPECT_CALL(*hci::testing::mock_le_scanning_manager_, RegisterScanningCallback(_))
+  EXPECT_CALL(*hci_test::mock_le_scanning_manager_, RegisterScanningCallback(_))
           .WillOnce(SaveArg<0>(&scanner_impl_as_callback));
-  bluetooth::shim::init_scanning_manager();
+  bluetooth::shim::init_scanning_manager(hci_test::mock_le_scanning_manager_, nullptr);
 
   MockScanningCallbacks mock_cb_jni;
   MockScanningCallbacks mock_cb_native;

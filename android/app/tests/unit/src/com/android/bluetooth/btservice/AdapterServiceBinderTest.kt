@@ -73,6 +73,7 @@ class AdapterServiceBinderTest {
     @Mock private lateinit var adapterProperties: AdapterProperties
     @Mock private lateinit var device: BluetoothDevice
     @Mock private lateinit var remoteDevices: RemoteDevices
+    @Mock private lateinit var serviceDiscovery: ServiceDiscovery
     @Mock private lateinit var userManager: UserManager
     @Mock private lateinit var dispatcher: BluetoothHciVendorSpecificDispatcher
 
@@ -82,6 +83,7 @@ class AdapterServiceBinderTest {
     fun setUp() {
         doReturn(adapterProperties).whenever(service).adapterProperties
         doReturn(remoteDevices).whenever(service).remoteDevices
+        doReturn(serviceDiscovery).whenever(service).serviceDiscovery
         doReturn(dispatcher).whenever(service).bluetoothHciVendorSpecificDispatcher
         doReturn(mock<CompanionDeviceManager>()).whenever(service).companionDeviceManager
         doReturn(true).whenever(service).isAvailable
@@ -342,7 +344,7 @@ class AdapterServiceBinderTest {
     fun fetchRemoteUuidsWithSdp_serviceUnavailable_returnsFalse() {
         doReturn(false).whenever(service).isAvailable
         assertThat(binder.fetchRemoteUuidsWithSdp(device, TRANSPORT_AUTO, source)).isFalse()
-        verify(remoteDevices, never()).fetchUuids(any(), anyInt())
+        verify(serviceDiscovery, never()).fetchUuids(any(), anyInt())
     }
 
     @Test
@@ -353,7 +355,7 @@ class AdapterServiceBinderTest {
         assertThrows(SecurityException::class.java) {
             binder.fetchRemoteUuidsWithSdp(device, TRANSPORT_BREDR, source)
         }
-        verify(remoteDevices, never()).fetchUuids(any(), anyInt())
+        verify(serviceDiscovery, never()).fetchUuids(any(), anyInt())
     }
 
     @Test(expected = NullPointerException::class)
@@ -365,7 +367,7 @@ class AdapterServiceBinderTest {
     fun fetchRemoteUuids_serviceUnavailable_returnsFalse() {
         doReturn(false).whenever(service).isAvailable
         assertThat(binder.fetchRemoteUuids(device, TRANSPORT_AUTO, source)).isFalse()
-        verify(remoteDevices, never()).fetchUuids(any(), anyInt())
+        verify(serviceDiscovery, never()).fetchUuids(any(), anyInt())
     }
 
     @Test
@@ -380,8 +382,8 @@ class AdapterServiceBinderTest {
             binder.fetchRemoteUuids(device, INVALID_TRANSPORT_POSITIVE, source)
         }
 
-        // Verify that the call does not reach the RemoteDevices
-        verify(remoteDevices, never()).fetchUuids(any(), anyInt())
+        // Verify that the call does not reach the ServiceDiscovery
+        verify(serviceDiscovery, never()).fetchUuids(any(), anyInt())
     }
 
     @Test
@@ -390,18 +392,18 @@ class AdapterServiceBinderTest {
 
         // Call with TRANSPORT_AUTO
         binder.fetchRemoteUuids(device, TRANSPORT_AUTO, source)
-        verify(remoteDevices).fetchUuids(eq(device), eq(TRANSPORT_AUTO))
-        Mockito.reset(remoteDevices)
+        verify(serviceDiscovery).fetchUuids(eq(device), eq(TRANSPORT_AUTO))
+        Mockito.reset(serviceDiscovery)
 
         // Call with TRANSPORT_BREDR
         binder.fetchRemoteUuids(device, TRANSPORT_BREDR, source)
-        verify(remoteDevices).fetchUuids(eq(device), eq(TRANSPORT_BREDR))
-        Mockito.reset(remoteDevices)
+        verify(serviceDiscovery).fetchUuids(eq(device), eq(TRANSPORT_BREDR))
+        Mockito.reset(serviceDiscovery)
 
         // Call with TRANSPORT_LE
         binder.fetchRemoteUuids(device, TRANSPORT_LE, source)
-        verify(remoteDevices).fetchUuids(eq(device), eq(TRANSPORT_LE))
-        Mockito.reset(remoteDevices)
+        verify(serviceDiscovery).fetchUuids(eq(device), eq(TRANSPORT_LE))
+        Mockito.reset(serviceDiscovery)
     }
 
     @Test

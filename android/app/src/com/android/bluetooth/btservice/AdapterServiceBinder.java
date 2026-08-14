@@ -874,7 +874,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
                         + (", transport=" + transport + ", from " + getUidPidString()));
 
         service.addAssociatedPackage(device, source.getPackageName());
-        service.getRemoteDevices().fetchUuids(device, transport);
+        service.getServiceDiscovery().fetchUuids(device, transport);
         logFetchUuidsMetric(device, transport, source.getUid());
         return true;
     }
@@ -899,7 +899,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
                         + (", from " + getUidPidString()));
 
         service.addAssociatedPackage(device, source.getPackageName());
-        service.getRemoteDevices().fetchUuids(device, transport);
+        service.getServiceDiscovery().fetchUuids(device, transport);
         logFetchUuidsMetric(device, transport, source.getUid());
         return true;
     }

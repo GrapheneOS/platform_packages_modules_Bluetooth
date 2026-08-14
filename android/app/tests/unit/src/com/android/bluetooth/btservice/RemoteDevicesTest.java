@@ -39,7 +39,6 @@ import static org.hamcrest.core.AnyOf.anyOf;
 import static org.hamcrest.core.Is.isA;
 import static org.hamcrest.core.IsNull.nullValue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -49,7 +48,6 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -69,7 +67,6 @@ import android.companion.CompanionDeviceManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
-import android.os.Message;
 import android.os.ParcelUuid;
 import android.os.RemoteException;
 import android.os.SystemProperties;
@@ -103,7 +100,6 @@ import org.mockito.hamcrest.MockitoHamcrest;
 import platform.test.runner.parameterized.Parameters;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -130,6 +126,7 @@ public class RemoteDevicesTest {
 
     private InOrder mInOrder;
     private RemoteDevices mRemoteDevices;
+    private ServiceDiscovery mServiceDiscovery;
     private TestLooper mLooper;
 
     @Parameters(name = "{0}")
@@ -155,6 +152,9 @@ public class RemoteDevicesTest {
 
         doReturn(mNativeInterface).when(mAdapterService).getNative();
         mRemoteDevices = new RemoteDevices(mAdapterService, mLooper.getLooper());
+        mServiceDiscovery =
+                new ServiceDiscovery(mAdapterService, mRemoteDevices, mLooper.getLooper());
+        doReturn(mServiceDiscovery).when(mAdapterService).getServiceDiscovery();
 
         doReturn(mMockBondingLogger).when(mAdapterService).getBondingLogger();
         verify(mAdapterService).getSystemService(BluetoothManager.class);
@@ -952,97 +952,6 @@ public class RemoteDevicesTest {
                 .isEqualTo(mDevice.getAddressType());
     }
 
-    @Test
-    public void testTriggerUuidNotification() {
-        // Make sure that the device is in the remote devices list
-        mRemoteDevices.addDeviceProperties(Util.getByteAddress(mDevice), mDevice.getAddressType());
-
-        // Trigger the UUID notification
-        mRemoteDevices.triggerUuidNotification(mDevice);
-
-        Message msg = mLooper.nextMessage();
-        assertThat(msg).isNotNull();
-
-        // Verify that executing that message results in a direct call to deviceUuidsUpdated
-        msg.getTarget().dispatchMessage(msg);
-        verify(mAdapterService)
-                .deviceUuidsUpdated(
-                        argThat(device -> device.equals(mDevice)),
-                        argThat(uuids -> uuids == null),
-                        eq(true));
-        verifyNoMoreInteractions(mAdapterService);
-    }
-
-    @Test
-    public void devicePropertyChangedCallback_withUuids_doesNotCallUuidsUpdatedTwice() {
-        final int serviceDiscoveryTimeoutMs = RemoteDevices.SERVICE_DISCOVERY_TIMEOUT_MS;
-
-        // Call fetchUuids to queue a timeout message.
-        mRemoteDevices.fetchUuids(mDevice, BluetoothDevice.TRANSPORT_AUTO);
-        verify(mNativeInterface).getRemoteServices(any(), anyInt());
-
-        // Simulate devicePropertyChangedCallback from native stack.
-        byte[] address = Util.getByteAddress(mDevice);
-        int[] types = new int[] {AbstractionLayer.BT_PROPERTY_UUIDS};
-        ParcelUuid[] sampleUuids = new ParcelUuid[] {BluetoothUuid.A2DP_SINK};
-        byte[][] values = new byte[][] {Util.uuidsToByteArray(sampleUuids)};
-        mRemoteDevices.devicePropertyChangedCallback(
-                address, mDevice.getAddressType(), types, values);
-
-        // Process the UUID update message.
-        Message msg = mLooper.nextMessage();
-        assertThat(msg).isNotNull();
-        msg.getTarget().dispatchMessage(msg);
-
-        // Verify deviceUuidsUpdated is called only once.
-        verify(mAdapterService, timeout(serviceDiscoveryTimeoutMs).times(1))
-                .deviceUuidsUpdated(
-                        argThat(device -> device.equals(mDevice)),
-                        argThat(uuids -> Arrays.equals(uuids, sampleUuids)),
-                        eq(true));
-    }
-
-    @Test
-    public void devicePropertyChangedCallback_withoutUuids_callsUuidsUpdatedOnTimeout() {
-        final int serviceDiscoveryTimeoutMs = RemoteDevices.SERVICE_DISCOVERY_TIMEOUT_MS;
-
-        // Call fetchUuids to queue a timeout message.
-        mRemoteDevices.fetchUuids(mDevice, BluetoothDevice.TRANSPORT_AUTO);
-        verify(mNativeInterface).getRemoteServices(any(), anyInt());
-
-        mLooper.moveTimeForward(serviceDiscoveryTimeoutMs);
-
-        // Process the UUID update message.
-        Message msg = mLooper.nextMessage();
-        assertThat(msg).isNotNull();
-        msg.getTarget().dispatchMessage(msg);
-
-        // Verify deviceUuidsUpdated is called only once.
-        verify(mAdapterService, timeout(serviceDiscoveryTimeoutMs).times(1))
-                .deviceUuidsUpdated(
-                        argThat(device -> device.equals(mDevice)),
-                        argThat(uuids -> uuids == null),
-                        eq(false));
-    }
-
-    @Test
-    public void testFetchUuids_skipsDiscoveryIfTimeoutMessageExists() {
-        // First call to fetchUuids should start discovery and queue a timeout message
-        mRemoteDevices.fetchUuids(mDevice, BluetoothDevice.TRANSPORT_AUTO);
-
-        // Verify that getRemoteServices is called
-        verify(mNativeInterface)
-                .getRemoteServices(
-                        argThat(device -> device.getAddress().equals(mDevice.getAddress())),
-                        eq(BluetoothDevice.TRANSPORT_AUTO));
-
-        // Second call should not start another discovery because a timeout message is pending
-        mRemoteDevices.fetchUuids(mDevice, BluetoothDevice.TRANSPORT_AUTO);
-
-        // Verify that getRemoteServices is not called a second time
-        verify(mNativeInterface).getRemoteServices(any(BluetoothDevice.class), anyInt());
-    }
-
     private static Object[] getXEventArray(int batteryLevel, int numLevels) {
         ArrayList<Object> list = new ArrayList<>();
         list.add(BluetoothHeadset.VENDOR_SPECIFIC_HEADSET_EVENT_XEVENT_BATTERY_LEVEL);
@@ -1327,6 +1236,38 @@ public class RemoteDevicesTest {
         mLooper.dispatchNext();
 
         assertThat(mRemoteDevices.getDeviceProperties(mDevice).getLeAppearance()).isEqualTo(1234);
+    }
+
+    @Test
+    public void devicePropertyChangedCallback_uuidsFromExtendedInquiryResponse() {
+        DeviceProperties prop =
+                mRemoteDevices.addDeviceProperties(Util.getBytesFromAddress(mDevice.getAddress()));
+        byte[] address = Util.getByteAddress(mDevice);
+        int[] types =
+                new int[] {
+                    AbstractionLayer.BT_PROPERTY_UUIDS_FROM_EXTENDED_INQUIRY_RESPONSE
+                };
+        ParcelUuid[] sampleUuids = new ParcelUuid[] {BluetoothUuid.A2DP_SINK};
+        byte[][] values = new byte[][] {Util.uuidsToByteArray(sampleUuids)};
+        mRemoteDevices.devicePropertyChangedCallback(
+                address, mDevice.getAddressType(), types, values);
+        mLooper.dispatchNext();
+        assertThat(prop.getUuidsFromExtendedInquiryResponse()).isEqualTo(sampleUuids);
+    }
+
+    @Test
+    public void devicePropertyChangedCallback_uuidsFromLeAdvertisingData() {
+        DeviceProperties prop =
+                mRemoteDevices.addDeviceProperties(Util.getBytesFromAddress(mDevice.getAddress()));
+        byte[] address = Util.getByteAddress(mDevice);
+        int[] types =
+                new int[] {AbstractionLayer.BT_PROPERTY_UUIDS_FROM_LE_ADVERTISING_DATA};
+        ParcelUuid[] sampleUuids = new ParcelUuid[] {BluetoothUuid.HFP};
+        byte[][] values = new byte[][] {Util.uuidsToByteArray(sampleUuids)};
+        mRemoteDevices.devicePropertyChangedCallback(
+                address, mDevice.getAddressType(), types, values);
+        mLooper.dispatchNext();
+        assertThat(prop.getUuidsFromLeAdvertisingData()).isEqualTo(sampleUuids);
     }
 
     @Test

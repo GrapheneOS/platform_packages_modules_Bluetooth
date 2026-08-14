@@ -28,3 +28,13 @@ flag {
     }
 }
 
+flag {
+    name: "map_email_bugfix"
+    namespace: "bluetooth"
+    description: "Enable minor interoperability and stability fixes in the Bluetooth MAP Email stack."
+    bug: "545898233"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+

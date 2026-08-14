@@ -140,13 +140,13 @@ typedef struct {
   bool in_use;
   RawAddress server_bda;
   bool connected;
+  gatt::Database gatt_database;
+  uint8_t num_clcb; /* number of associated CLCB */
 
   bool discovery_in_progress;
   tBTA_GATTC_STATE state;
 
-  gatt::Database gatt_database;
   uint8_t update_count; /* indication received */
-  uint8_t num_clcb;     /* number of associated CLCB */
 
   gatt::DatabaseBuilder pending_discovery;
 
@@ -200,7 +200,6 @@ typedef struct {
   std::optional<tBTA_GATTC_DATA> p_q_cmd; /* command in queue waiting for execution */
   std::deque<tBTA_GATTC_DATA> p_q_cmd_queue;
   bool in_use;
-  tGATT_STATUS status;
 } tBTA_GATTC_CLCB;
 
 /* back ground connection tracking information */

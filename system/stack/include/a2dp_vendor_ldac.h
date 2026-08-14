@@ -26,6 +26,7 @@
 
 #include "internal_include/bt_target.h"
 #include "stack/include/a2dp_codec_api.h"
+#include "stack/include/a2dp_vendor.h"
 #include "stack/include/a2dp_vendor_ldac_constants.h"
 #include "stack/include/avdt_api.h"
 #include "stack/include/bt_hdr.h"
@@ -94,6 +95,14 @@ bool A2DP_VendorCodecEqualsLdac(const uint8_t* p_codec_info_a, const uint8_t* p_
 // Returns the track sample rate on success, or -1 if |p_codec_info|
 // contains invalid codec information.
 int A2DP_VendorGetTrackSampleRateLdac(const uint8_t* p_codec_info);
+
+// Computes the LDAC {min, max} offload bitrate hint (bits per second) from the
+// Dev-UI quality mode (|codec_specific_1|, one of the A2DP_LDAC_QUALITY_* modes
+// encoded as 1000..1003) and the track sampling frequency |sample_rate_hz|.
+// Constant-bitrate modes (HIGH/MID/LOW) return min == max; ABR returns the
+// sample-rate-aware LOW..HIGH range. This is the single source of truth for the
+// LDAC bitrate table, shared with A2dpCodecConfigLdacBase::getTrackBitRate.
+A2dpBitrateRange A2DP_VendorGetBitRateRangeLdac(int64_t codec_specific_1, int sample_rate_hz);
 
 // Gets the track bits per sample value for the A2DP LDAC codec.
 // |p_codec_info| is a pointer to the LDAC codec_info to decode.
