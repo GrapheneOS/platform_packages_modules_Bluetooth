@@ -1757,7 +1757,7 @@ cc_test {
         "libchrome",
         "libevent",
         "libgmock",
-        "libosi_fake",
+        "libosi",
     ],
     target: {
         host: {
