@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<issues format="6" by="lint 9.3.0-alpha09" type="baseline" client="" dependencies="true" name="" variant="all" version="9.3.0-alpha09">
+<issues format="6" by="lint 9.4.0-alpha08" type="baseline" client="" dependencies="true" name="" variant="all" version="9.4.0-alpha08">
 
     <issue
         id="GestureBackNavigation"
@@ -63,8 +63,19 @@
         errorLine2="                   ^">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/mapclient/MapClientContent.java"
-            line="888"
+            line="961"
             column="20"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `FEATURE_XR_PERIPHERAL` is a flagged API and should be inside an `if (microxr.xrGlassesFeature())` check (or annotate the surrounding method `isXrDevice` with `@RequiresFlag(microxr.xr_glasses_feature) to transfer requirement to caller`)"
+        errorLine1="    fun Context.isXrDevice() = packageManager.hasSystemFeature(PackageManager.FEATURE_XR_PERIPHERAL)"
+        errorLine2="                                                                              ~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/Util.kt"
+            line="362"
+            column="79"/>
     </issue>
 
     <issue
@@ -235,11 +246,11 @@
     <issue
         id="UnspecifiedRegisterReceiverFlag"
         message="`mEncryptionStateReceiver` is missing `RECEIVER_EXPORTED` or `RECEIVER_NOT_EXPORTED` flag for unprotected broadcasts registered for android.bluetooth.device.action.ENCRYPTION_CHANGE"
-        errorLine1="        adapterService.registerReceiver("
-        errorLine2="        ^">
+        errorLine1="        adapterService.registerReceiver(mEncryptionStateReceiver, filter, BLUETOOTH_CONNECT, null);"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/bass_client/BassClientService.java"
-            line="792"
+            line="796"
             column="9"/>
     </issue>
 
@@ -580,7 +591,7 @@
         errorLine2="                       ~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/mcp/MediaControlGattService.java"
-            line="1145"
+            line="1146"
             column="24"/>
     </issue>
 
@@ -591,7 +602,7 @@
         errorLine2="                       ~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/mcp/MediaControlGattService.java"
-            line="1149"
+            line="1150"
             column="24"/>
     </issue>
 
@@ -602,7 +613,7 @@
         errorLine2="                    ~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/mcp/MediaControlGattService.java"
-            line="1153"
+            line="1154"
             column="21"/>
     </issue>
 
@@ -613,7 +624,7 @@
         errorLine2="                       ~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/mcp/MediaControlGattService.java"
-            line="1157"
+            line="1158"
             column="24"/>
     </issue>
 
@@ -624,7 +635,7 @@
         errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/mcp/MediaControlGattService.java"
-            line="1162"
+            line="1163"
             column="24"/>
     </issue>
 
@@ -635,7 +646,7 @@
         errorLine2="                                     ~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/mcp/MediaControlGattService.java"
-            line="1170"
+            line="1171"
             column="38"/>
     </issue>
 
@@ -646,7 +657,7 @@
         errorLine2="                       ~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/mcp/MediaControlGattService.java"
-            line="1174"
+            line="1175"
             column="24"/>
     </issue>
 
@@ -657,7 +668,7 @@
         errorLine2="                    ~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/mcp/MediaControlGattService.java"
-            line="1328"
+            line="1334"
             column="21"/>
     </issue>
 
@@ -668,7 +679,7 @@
         errorLine2="                                     ~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/obex/ObexServerSockets.java"
-            line="115"
+            line="157"
             column="38"/>
     </issue>
 
@@ -679,7 +690,7 @@
         errorLine2="                    ~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/pbapclient/obex/PbapClientObexClient.java"
-            line="373"
+            line="397"
             column="21"/>
     </issue>
 
@@ -701,7 +712,7 @@
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/btservice/RemoteDevices.java"
-            line="2762"
+            line="1964"
             column="25"/>
     </issue>
 
@@ -756,7 +767,7 @@
         errorLine2="            ~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/btservice/AdapterService.java"
-            line="4657"
+            line="4487"
             column="13"/>
     </issue>
 
@@ -811,7 +822,7 @@
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/pbap/BluetoothPbapService.java"
-            line="583"
+            line="584"
             column="25"/>
     </issue>
 
@@ -835,17 +846,6 @@
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/sap/SapService.java"
             line="486"
             column="33"/>
-    </issue>
-
-    <issue
-        id="StaticFieldLeak"
-        message="This `AsyncTask` class should be static or leaks might occur (anonymous android.os.AsyncTask)"
-        errorLine1="        new AsyncTask&lt;Void, Void, Void>() {"
-        errorLine2="        ^">
-        <location
-            file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/btservice/AdapterService.java"
-            line="1151"
-            column="9"/>
     </issue>
 
     <issue
@@ -2703,8 +2703,19 @@
         errorLine2="                                  ~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/broadcastsink/BroadcastSinkService.kt"
-            line="1495"
+            line="1518"
             column="35"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `String.toUri` instead?"
+        errorLine1="        return uri?.let { android.net.Uri.parse(it).toSafeString() }"
+        errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Bluetooth/android/app/src/com/android/bluetooth/ccp/CcpUtils.kt"
+            line="113"
+            column="27"/>
     </issue>
 
     <issue
