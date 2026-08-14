@@ -70,7 +70,7 @@ size_t device_iot_config_get_bin_length(const std::string& section, const std::s
   DEVICE_IOT_CONFIG_ADDR(set_hex_if_greater, addr, ##__VA_ARGS__)
 
 #define DEVICE_IOT_CONFIG_ADDR_GET_STR(addr, ...) \
-  DEVICE_IOT_CONFIG_ADDR(set_gtr, addr, ##__VA_ARGS__)
+  DEVICE_IOT_CONFIG_ADDR(get_str, addr, ##__VA_ARGS__)
 
 #define DEVICE_IOT_CONFIG_ADDR_SET_STR(addr, ...) \
   DEVICE_IOT_CONFIG_ADDR(set_str, addr, ##__VA_ARGS__)
@@ -82,7 +82,7 @@ size_t device_iot_config_get_bin_length(const std::string& section, const std::s
   DEVICE_IOT_CONFIG_ADDR(set_bin, addr, ##__VA_ARGS__)
 
 #define DEVICE_IOT_CONFIG_ADDR_GET_BIN_LENGTH(addr, ...) \
-  DEVICE_IOT_CONFIG_ADDR(get_bin, addr, ##__VA_ARGS__)
+  DEVICE_IOT_CONFIG_ADDR(get_bin_length, addr, ##__VA_ARGS__)
 
 bool device_iot_config_has_section(const std::string& section);
 bool device_iot_config_exist(const std::string& section, const std::string& key);
