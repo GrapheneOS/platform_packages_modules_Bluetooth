@@ -57,3 +57,10 @@ public:
   virtual void SetBigChannelMapClassification(uint8_t action, const RawAddress& sink_addr,
                                               uint32_t broadcast_id) = 0;
 };
+
+namespace bluetooth::le_audio::broadcaster::testing {
+bool IsBigTerminateTimerScheduled();
+bool IsBroadcastStopTimerScheduled();
+void TriggerBigTerminateTimer();
+void TriggerBroadcastStopTimer();
+}  // namespace bluetooth::le_audio::broadcaster::testing

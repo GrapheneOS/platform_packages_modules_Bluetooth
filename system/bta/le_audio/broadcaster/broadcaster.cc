@@ -113,6 +113,11 @@ std::mutex instance_mutex;
  * for test purposes.
  */
 class LeAudioBroadcasterImpl : public LeAudioBroadcaster, public BigCallbacks {
+  friend class ::LeAudioBroadcaster;
+  friend bool bluetooth::le_audio::broadcaster::testing::IsBigTerminateTimerScheduled();
+  friend bool bluetooth::le_audio::broadcaster::testing::IsBroadcastStopTimerScheduled();
+  friend void bluetooth::le_audio::broadcaster::testing::TriggerBigTerminateTimer();
+  friend void bluetooth::le_audio::broadcaster::testing::TriggerBroadcastStopTimer();
   enum class AudioState { STOPPED, SUSPENDED, ACTIVE };
 
 public:
@@ -1528,3 +1533,33 @@ void LeAudioBroadcaster::DebugDump(int fd) {
   }
   dprintf(fd, "\n");
 }
+
+namespace bluetooth::le_audio::broadcaster::testing {
+
+bool IsBigTerminateTimerScheduled() {
+  std::scoped_lock<std::mutex> lock(instance_mutex);
+  return instance && alarm_is_scheduled(instance->big_terminate_timer_);
+}
+
+bool IsBroadcastStopTimerScheduled() {
+  std::scoped_lock<std::mutex> lock(instance_mutex);
+  return instance && alarm_is_scheduled(instance->broadcast_stop_timer_);
+}
+
+void TriggerBigTerminateTimer() {
+  std::scoped_lock<std::mutex> lock(instance_mutex);
+  if (instance) {
+    alarm_cancel(instance->big_terminate_timer_);
+    instance->SuspendAudioBroadcasts();
+  }
+}
+
+void TriggerBroadcastStopTimer() {
+  std::scoped_lock<std::mutex> lock(instance_mutex);
+  if (instance) {
+    alarm_cancel(instance->broadcast_stop_timer_);
+    instance->StopAudioBroadcasts();
+  }
+}
+
+}  // namespace bluetooth::le_audio::broadcaster::testing

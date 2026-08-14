@@ -590,7 +590,7 @@ TEST_F(StateMachineTest, UpdateAnnouncement) {
           .WillOnce(SaveArg<1>(&first_data))
           .WillOnce(SaveArg<1>(&second_data));
   EXPECT_CALL(*mock_ble_advertising_manager_, SetData(adv_sid, _, _, _))
-          .Times(testing::AnyNumber());
+          .Times(::testing::AnyNumber());
 
   std::map<uint8_t, std::vector<uint8_t>> metadata = {};
   auto codec_config = lc3_mono_16_2;
@@ -961,10 +961,10 @@ TEST_F(StateMachineTest, UpdateBroadcastInfoWithCallback) {
 
   EXPECT_CALL(*mock_ble_advertising_manager_, SetPeriodicAdvertisingData(adv_sid, _, _))
           .Times(1)
-          .WillRepeatedly(testing::DoDefault());
+          .WillRepeatedly(::testing::DoDefault());
   EXPECT_CALL(*mock_ble_advertising_manager_, SetData(adv_sid, _, _, _))
           .Times(1)
-          .WillRepeatedly(testing::DoDefault());
+          .WillRepeatedly(::testing::DoDefault());
 
   EXPECT_CALL(*(sm_callbacks_.get()), OnAnnouncementUpdated(broadcast_id)).Times(2);
 
