@@ -230,7 +230,7 @@ void StorageModuleImpl::SetUint64(const std::string& section, const std::string&
 std::optional<uint64_t> StorageModuleImpl::GetUint64(const std::string& section,
                                                      const std::string& property) const {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return ConfigCacheHelper::FromConfigCache(cache_).GetUint64(section, property);
+  return ConfigCacheHelper::FromConfigCache(cache_).Get<uint64_t>(section, property);
 }
 
 void StorageModuleImpl::SetUint32(const std::string& section, const std::string& property,
@@ -242,7 +242,7 @@ void StorageModuleImpl::SetUint32(const std::string& section, const std::string&
 std::optional<uint32_t> StorageModuleImpl::GetUint32(const std::string& section,
                                                      const std::string& property) const {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return ConfigCacheHelper::FromConfigCache(cache_).GetUint32(section, property);
+  return ConfigCacheHelper::FromConfigCache(cache_).Get<uint32_t>(section, property);
 }
 void StorageModuleImpl::SetInt64(const std::string& section, const std::string& property,
                                  int64_t value) {
@@ -252,7 +252,7 @@ void StorageModuleImpl::SetInt64(const std::string& section, const std::string& 
 std::optional<int64_t> StorageModuleImpl::GetInt64(const std::string& section,
                                                    const std::string& property) const {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return ConfigCacheHelper::FromConfigCache(cache_).GetInt64(section, property);
+  return ConfigCacheHelper::FromConfigCache(cache_).Get<int64_t>(section, property);
 }
 
 void StorageModuleImpl::SetInt(const std::string& section, const std::string& property, int value) {
@@ -263,7 +263,7 @@ void StorageModuleImpl::SetInt(const std::string& section, const std::string& pr
 std::optional<int> StorageModuleImpl::GetInt(const std::string& section,
                                              const std::string& property) const {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return ConfigCacheHelper::FromConfigCache(cache_).GetInt(section, property);
+  return ConfigCacheHelper::FromConfigCache(cache_).Get<int>(section, property);
 }
 
 void StorageModuleImpl::SetBin(const std::string& section, const std::string& property,

@@ -45,18 +45,18 @@ TEST(ConfigCacheHelperTest, set_get_uint64_test) {
   // small
   ConfigCacheHelper(config).SetUint64("A", "B", 123);
   ASSERT_THAT(config.GetProperty("A", "B"), Optional(StrEq("123")));
-  ASSERT_THAT(ConfigCacheHelper(config).GetUint64("A", "B"), Optional(Eq(uint64_t(123))));
+  ASSERT_THAT(ConfigCacheHelper(config).Get<uint64_t>("A", "B"), Optional(Eq(uint64_t(123))));
   // big
   uint64_t num = std::numeric_limits<int>::max();
   num = num * 10;
   ConfigCacheHelper(config).SetUint64("A", "B", num);
   ASSERT_THAT(config.GetProperty("A", "B"),
               Optional(StrEq(std::to_string(std::numeric_limits<int>::max()) + "0")));
-  ASSERT_THAT(ConfigCacheHelper(config).GetUint64("A", "B"), Optional(Eq(num)));
+  ASSERT_THAT(ConfigCacheHelper(config).Get<uint64_t>("A", "B"), Optional(Eq(num)));
   // zero
   ConfigCacheHelper(config).SetUint64("A", "B", 0);
   ASSERT_THAT(config.GetProperty("A", "B"), Optional(StrEq("0")));
-  ASSERT_THAT(ConfigCacheHelper(config).GetUint64("A", "B"), Optional(Eq(0ul)));
+  ASSERT_THAT(ConfigCacheHelper(config).Get<uint64_t>("A", "B"), Optional(Eq(0ul)));
 }
 
 TEST(ConfigCacheHelperTest, set_get_uint32_test) {
@@ -64,18 +64,18 @@ TEST(ConfigCacheHelperTest, set_get_uint32_test) {
   // small
   ConfigCacheHelper(config).SetUint32("A", "B", 123);
   ASSERT_THAT(config.GetProperty("A", "B"), Optional(StrEq("123")));
-  ASSERT_THAT(ConfigCacheHelper(config).GetUint64("A", "B"), Optional(Eq(uint32_t(123))));
+  ASSERT_THAT(ConfigCacheHelper(config).Get<uint64_t>("A", "B"), Optional(Eq(uint32_t(123))));
   // big
   uint64_t num = std::numeric_limits<uint32_t>::max();
   num *= 10;
   ConfigCacheHelper(config).SetUint64("A", "B", num);
   ASSERT_THAT(config.GetProperty("A", "B"),
               Optional(StrEq(std::to_string(std::numeric_limits<uint32_t>::max()) + "0")));
-  ASSERT_FALSE(ConfigCacheHelper(config).GetUint32("A", "B"));
+  ASSERT_FALSE(ConfigCacheHelper(config).Get<uint32_t>("A", "B"));
   // zero
   ConfigCacheHelper(config).SetUint32("A", "B", 0);
   ASSERT_THAT(config.GetProperty("A", "B"), Optional(StrEq("0")));
-  ASSERT_THAT(ConfigCacheHelper(config).GetUint32("A", "B"), Optional(Eq(0u)));
+  ASSERT_THAT(ConfigCacheHelper(config).Get<uint32_t>("A", "B"), Optional(Eq(0u)));
 }
 
 TEST(ConfigCacheHelperTest, set_get_int64_test) {
@@ -86,16 +86,16 @@ TEST(ConfigCacheHelperTest, set_get_int64_test) {
   ConfigCacheHelper(config).SetInt64("A", "B", num);
   ASSERT_THAT(config.GetProperty("A", "B"),
               Optional(StrEq(std::to_string(std::numeric_limits<int32_t>::max()) + "0")));
-  ASSERT_THAT(ConfigCacheHelper(config).GetInt64("A", "B"), Optional(Eq(int64_t(num))));
+  ASSERT_THAT(ConfigCacheHelper(config).Get<int64_t>("A", "B"), Optional(Eq(int64_t(num))));
   // negative
   ConfigCacheHelper(config).SetInt64("A", "B", -1 * num);
   ASSERT_THAT(config.GetProperty("A", "B"),
               Optional(StrEq("-" + std::to_string(std::numeric_limits<int32_t>::max()) + "0")));
-  ASSERT_THAT(ConfigCacheHelper(config).GetInt64("A", "B"), Optional(Eq(-1 * num)));
+  ASSERT_THAT(ConfigCacheHelper(config).Get<int64_t>("A", "B"), Optional(Eq(-1 * num)));
   // zero
   ConfigCacheHelper(config).SetInt("A", "B", 0);
   ASSERT_THAT(config.GetProperty("A", "B"), Optional(StrEq("0")));
-  ASSERT_THAT(ConfigCacheHelper(config).GetInt64("A", "B"), Optional(Eq(int64_t(0))));
+  ASSERT_THAT(ConfigCacheHelper(config).Get<int64_t>("A", "B"), Optional(Eq(int64_t(0))));
 }
 
 TEST(ConfigCacheHelperTest, set_get_int_test) {
@@ -103,20 +103,20 @@ TEST(ConfigCacheHelperTest, set_get_int_test) {
   // positive
   ConfigCacheHelper(config).SetInt("A", "B", 123);
   ASSERT_THAT(config.GetProperty("A", "B"), Optional(StrEq("123")));
-  ASSERT_THAT(ConfigCacheHelper(config).GetInt("A", "B"), Optional(Eq(int(123))));
+  ASSERT_THAT(ConfigCacheHelper(config).Get<int>("A", "B"), Optional(Eq(int(123))));
   // negative
   ConfigCacheHelper(config).SetInt("A", "B", -123);
   ASSERT_THAT(config.GetProperty("A", "B"), Optional(StrEq("-123")));
-  ASSERT_THAT(ConfigCacheHelper(config).GetInt("A", "B"), Optional(Eq(int(-123))));
+  ASSERT_THAT(ConfigCacheHelper(config).Get<int>("A", "B"), Optional(Eq(int(-123))));
   // zero
   ConfigCacheHelper(config).SetInt("A", "B", 0);
   ASSERT_THAT(config.GetProperty("A", "B"), Optional(StrEq("0")));
-  ASSERT_THAT(ConfigCacheHelper(config).GetInt("A", "B"), Optional(Eq(int(0))));
+  ASSERT_THAT(ConfigCacheHelper(config).Get<int>("A", "B"), Optional(Eq(int(0))));
   // big
   int64_t num = std::numeric_limits<int32_t>::max();
   num *= 10;
   ConfigCacheHelper(config).SetInt64("A", "B", num);
-  ASSERT_FALSE(ConfigCacheHelper(config).GetInt("A", "B"));
+  ASSERT_FALSE(ConfigCacheHelper(config).Get<int>("A", "B"));
 }
 
 TEST(ConfigCacheHelperTest, set_get_bin_test) {

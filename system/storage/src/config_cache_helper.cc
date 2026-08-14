@@ -48,34 +48,9 @@ void ConfigCacheHelper::SetUint64(const std::string& section, const std::string&
   config_cache_.SetProperty(section, property, std::to_string(value));
 }
 
-std::optional<uint64_t> ConfigCacheHelper::GetUint64(const std::string& section,
-                                                     const std::string& property) const {
-  auto value_str = config_cache_.GetProperty(section, property);
-  if (!value_str) {
-    return std::nullopt;
-  }
-  return common::Uint64FromString(*value_str);
-}
-
 void ConfigCacheHelper::SetUint32(const std::string& section, const std::string& property,
                                   uint32_t value) {
   config_cache_.SetProperty(section, property, std::to_string(value));
-}
-
-std::optional<uint32_t> ConfigCacheHelper::GetUint32(const std::string& section,
-                                                     const std::string& property) const {
-  auto value_str = config_cache_.GetProperty(section, property);
-  if (!value_str) {
-    return std::nullopt;
-  }
-  auto large_value = GetUint64(section, property);
-  if (!large_value) {
-    return std::nullopt;
-  }
-  if (!common::IsNumberInNumericLimits<uint32_t>(*large_value)) {
-    return std::nullopt;
-  }
-  return static_cast<uint32_t>(*large_value);
 }
 
 void ConfigCacheHelper::SetInt64(const std::string& section, const std::string& property,
@@ -83,33 +58,8 @@ void ConfigCacheHelper::SetInt64(const std::string& section, const std::string& 
   config_cache_.SetProperty(section, property, std::to_string(value));
 }
 
-std::optional<int64_t> ConfigCacheHelper::GetInt64(const std::string& section,
-                                                   const std::string& property) const {
-  auto value_str = config_cache_.GetProperty(section, property);
-  if (!value_str) {
-    return std::nullopt;
-  }
-  return common::Int64FromString(*value_str);
-}
-
 void ConfigCacheHelper::SetInt(const std::string& section, const std::string& property, int value) {
   config_cache_.SetProperty(section, property, std::to_string(value));
-}
-
-std::optional<int> ConfigCacheHelper::GetInt(const std::string& section,
-                                             const std::string& property) const {
-  auto value_str = config_cache_.GetProperty(section, property);
-  if (!value_str) {
-    return std::nullopt;
-  }
-  auto large_value = GetInt64(section, property);
-  if (!large_value) {
-    return std::nullopt;
-  }
-  if (!common::IsNumberInNumericLimits<int>(*large_value)) {
-    return std::nullopt;
-  }
-  return static_cast<uint32_t>(*large_value);
 }
 
 void ConfigCacheHelper::SetBin(const std::string& section, const std::string& property,
@@ -129,6 +79,55 @@ std::optional<std::vector<uint8_t>> ConfigCacheHelper::GetBin(const std::string&
   }
   return value;
 }
+
+template <std::signed_integral T>
+std::optional<T> ConfigCacheHelper::Get(const std::string& section, const std::string& property) {
+  auto value_str = config_cache_.GetProperty(section, property);
+  if (!value_str) {
+    return std::nullopt;
+  }
+  auto value = common::Int64FromString(*value_str);
+  if (!value) {
+    return std::nullopt;
+  }
+  if (!common::IsNumberInNumericLimits<T>(*value)) {
+    return std::nullopt;
+  }
+  return static_cast<T>(*value);
+}
+
+template std::optional<char> ConfigCacheHelper::Get<char>(const std::string&, const std::string&);
+template std::optional<int> ConfigCacheHelper::Get<int>(const std::string&, const std::string&);
+template std::optional<long> ConfigCacheHelper::Get<long>(const std::string&, const std::string&);
+template std::optional<long long> ConfigCacheHelper::Get<long long>(const std::string&,
+                                                                    const std::string&);
+
+template <std::unsigned_integral T>
+std::optional<T> ConfigCacheHelper::Get(const std::string& section, const std::string& property) {
+  auto value_str = config_cache_.GetProperty(section, property);
+  if (!value_str) {
+    return std::nullopt;
+  }
+  auto value = common::Uint64FromString(*value_str);
+  if (!value) {
+    return std::nullopt;
+  }
+  if (!common::IsNumberInNumericLimits<T>(*value)) {
+    return std::nullopt;
+  }
+  return static_cast<T>(*value);
+}
+
+template std::optional<unsigned char> ConfigCacheHelper::Get<unsigned char>(const std::string&,
+                                                                            const std::string&);
+template std::optional<unsigned short> ConfigCacheHelper::Get<unsigned short>(const std::string&,
+                                                                              const std::string&);
+template std::optional<unsigned int> ConfigCacheHelper::Get<unsigned int>(const std::string&,
+                                                                          const std::string&);
+template std::optional<unsigned long> ConfigCacheHelper::Get<unsigned long>(const std::string&,
+                                                                            const std::string&);
+template std::optional<unsigned long long> ConfigCacheHelper::Get<unsigned long long>(
+        const std::string&, const std::string&);
 
 }  // namespace storage
 }  // namespace bluetooth
