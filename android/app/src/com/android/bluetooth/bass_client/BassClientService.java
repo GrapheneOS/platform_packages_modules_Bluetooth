@@ -172,12 +172,12 @@ public class BassClientService extends ConnectableProfile {
     private final Map<Integer, ScanResult> mCachedBroadcasts = new HashMap<>();
 
     private final List<Integer> mActiveSyncedSources = new ArrayList<>();
-    private final Map<Integer, IPeriodicAdvertisingCallback> mPeriodicAdvCallbacksMap =
+    private final Map<Integer, IPeriodicAdvertisingCallback> mPeriodicAdvCallbacks =
             new HashMap<>();
     private final PriorityQueue<SourceSyncRequest> mSourceSyncRequestsQueue =
             new PriorityQueue<>(sSourceSyncRequestComparator);
     private final Map<Integer, Integer> mSyncFailureCounter = new HashMap<>();
-    private final Map<Integer, Integer> mBisDiscoveryCounterMap = new HashMap<>();
+    private final Map<Integer, Integer> mBisDiscoveryCounters = new HashMap<>();
     private final List<AddSourceData> mPendingSourcesToAdd = new ArrayList<>();
 
     private final List<PendingSourceToAddByUri> mPendingSourcesToAddByUri = new ArrayList<>();
@@ -186,9 +186,9 @@ public class BassClientService extends ConnectableProfile {
             new ConcurrentHashMap<>();
     private final Map<BluetoothDevice, List<Integer>> mGroupManagedSources =
             new ConcurrentHashMap<>();
-    private final Map<BluetoothDevice, List<Integer>> mActiveSourceMap = new ConcurrentHashMap<>();
+    private final Map<BluetoothDevice, List<Integer>> mActiveSources = new ConcurrentHashMap<>();
     private final Map<BluetoothDevice, Map<Integer, BluetoothLeBroadcastMetadata>>
-            mBroadcastMetadataMap = new ConcurrentHashMap<>();
+            mBroadcastMetadata = new ConcurrentHashMap<>();
     private final Set<BluetoothDevice> mPausedBroadcastSinks = ConcurrentHashMap.newKeySet();
     private final Set<BluetoothDevice> mSinksToRestoreFromPeer = ConcurrentHashMap.newKeySet();
     /* Receiver, sourceId, PastResponseTimeout */
@@ -375,16 +375,16 @@ public class BassClientService extends ConnectableProfile {
     and use it as needed. Once the periodic sync in cancelled, this data will be
     removed to ensure stable data won't used */
     /* syncHandle, broadcastSrcDevice */
-    private final Map<Integer, BluetoothDevice> mSyncHandleToDeviceMap = new HashMap<>();
+    private final Map<Integer, BluetoothDevice> mSyncHandleToDevices = new HashMap<>();
     /*syncHandle, parsed BaseData data*/
-    private final Map<Integer, BaseData> mSyncHandleToBaseDataMap = new HashMap<>();
+    private final Map<Integer, BaseData> mSyncHandleToBaseData = new HashMap<>();
     /*syncHandle, broadcast id */
-    private final Map<Integer, Integer> mSyncHandleToBroadcastIdMap = new HashMap<>();
+    private final Map<Integer, Integer> mSyncHandleToBroadcastIds = new HashMap<>();
     /*bcastSrcDevice, corresponding broadcast id and PeriodicAdvertisementResult*/
     private final Map<BluetoothDevice, HashMap<Integer, PeriodicAdvertisementResult>>
-            mPeriodicAdvertisementResultMap = new HashMap<>();
+            mPeriodicAdvertisementResults = new HashMap<>();
     /* BluetoothDevice, broadcastId, SyncStatus */
-    private final Map<BluetoothDevice, Map<Integer, SyncStatus>> mSyncStatusMap =
+    private final Map<BluetoothDevice, Map<Integer, SyncStatus>> mSyncStatuses =
             new ConcurrentHashMap<>();
     private boolean mIsForegroundScan = false;
     private boolean mIsAssistantActive = false;
@@ -867,14 +867,14 @@ public class BassClientService extends ConnectableProfile {
                         + (", broadcastId: " + bId)
                         + (", rssi: " + rssi)
                         + (", broadcastName: " + broadcastName)
-                        + (", syncHandleToDeviceMap: " + mSyncHandleToDeviceMap)
-                        + (", periodicAdvertisementResultMap: " + mPeriodicAdvertisementResultMap));
+                        + (", syncHandleToDevices: " + mSyncHandleToDevices)
+                        + (", periodicAdvertisementResults: " + mPeriodicAdvertisementResults));
         Map<Integer, PeriodicAdvertisementResult> paResMap =
-                mPeriodicAdvertisementResultMap.get(device);
+                mPeriodicAdvertisementResults.get(device);
         if (paResMap == null
                 || (bId != LeAudioConstants.INVALID_BROADCAST_ID && !paResMap.containsKey(bId))) {
             Log.v(TAG, "PAResmap: add >>>");
-            mSyncHandleToDeviceMap.put(syncHandle, device);
+            mSyncHandleToDevices.put(syncHandle, device);
             updateSyncHandleForBroadcastId(syncHandle, bId);
             PeriodicAdvertisementResult paRes =
                     new PeriodicAdvertisementResult(
@@ -888,8 +888,8 @@ public class BassClientService extends ConnectableProfile {
                             broadcastName);
             if (paRes != null) {
                 paRes.print();
-                mPeriodicAdvertisementResultMap.putIfAbsent(device, new HashMap<>());
-                mPeriodicAdvertisementResultMap.get(device).put(bId, paRes);
+                mPeriodicAdvertisementResults.putIfAbsent(device, new HashMap<>());
+                mPeriodicAdvertisementResults.get(device).put(bId, paRes);
             }
         } else {
             Log.v(TAG, "PAResmap: update >>>");
@@ -924,8 +924,8 @@ public class BassClientService extends ConnectableProfile {
             }
             if (syncHandle != BassConstants.INVALID_SYNC_HANDLE
                     && syncHandle != BassConstants.PENDING_SYNC_HANDLE) {
-                mSyncHandleToDeviceMap.remove(BassConstants.PENDING_SYNC_HANDLE);
-                mSyncHandleToDeviceMap.put(syncHandle, device);
+                mSyncHandleToDevices.remove(BassConstants.PENDING_SYNC_HANDLE);
+                mSyncHandleToDevices.put(syncHandle, device);
                 paRes.updateSyncHandle(syncHandle);
                 if (paRes.getBroadcastId() != LeAudioConstants.INVALID_BROADCAST_ID) {
                     // broadcast successfully synced
@@ -951,7 +951,7 @@ public class BassClientService extends ConnectableProfile {
             paRes.print();
             paResMap.replace(bId, paRes);
         }
-        Log.v(TAG, ">>mPeriodicAdvertisementResultMap" + mPeriodicAdvertisementResultMap);
+        Log.v(TAG, ">>mPeriodicAdvertisementResults" + mPeriodicAdvertisementResults);
     }
 
     PeriodicAdvertisementResult getPeriodicAdvertisementResult(
@@ -961,8 +961,8 @@ public class BassClientService extends ConnectableProfile {
             return null;
         }
 
-        if (mPeriodicAdvertisementResultMap.containsKey(device)) {
-            return mPeriodicAdvertisementResultMap.get(device).get(broadcastId);
+        if (mPeriodicAdvertisementResults.containsKey(device)) {
+            return mPeriodicAdvertisementResults.get(device).get(broadcastId);
         }
         return null;
     }
@@ -970,7 +970,7 @@ public class BassClientService extends ConnectableProfile {
     void clearNotifiedFlags() {
         Log.v(TAG, "clearNotifiedFlags");
         for (Map.Entry<BluetoothDevice, HashMap<Integer, PeriodicAdvertisementResult>> entry :
-                mPeriodicAdvertisementResultMap.entrySet()) {
+                mPeriodicAdvertisementResults.entrySet()) {
             HashMap<Integer, PeriodicAdvertisementResult> value = entry.getValue();
             for (PeriodicAdvertisementResult result : value.values()) {
                 result.setNotified(false);
@@ -979,13 +979,13 @@ public class BassClientService extends ConnectableProfile {
         }
     }
 
-    void updateBase(int syncHandleMap, BaseData base) {
-        Log.v(TAG, "updateBase : mSyncHandleToBaseDataMap>>");
-        mSyncHandleToBaseDataMap.put(syncHandleMap, base);
+    void updateBase(int syncHandle, BaseData base) {
+        Log.v(TAG, "updateBase : mSyncHandleToBaseData>>");
+        mSyncHandleToBaseData.put(syncHandle, base);
     }
 
-    BaseData getBase(int syncHandleMap) {
-        BaseData base = mSyncHandleToBaseDataMap.get(syncHandleMap);
+    BaseData getBase(int syncHandle) {
+        BaseData base = mSyncHandleToBaseData.get(syncHandle);
         return base;
     }
 
@@ -1054,7 +1054,7 @@ public class BassClientService extends ConnectableProfile {
         mEncryptionStates.clear();
         mReactivateGroupMonitors.forEach((k, v) -> mHandler.removeCallbacks(v));
         mReactivateGroupMonitors.clear();
-        mSyncStatusMap.clear();
+        mSyncStatuses.clear();
 
         synchronized (mPastResponseTimeouts) {
             for (Map<Integer, PastResponseTimeout> timeouts : mPastResponseTimeouts.values()) {
@@ -1123,7 +1123,7 @@ public class BassClientService extends ConnectableProfile {
 
         mLocalBroadcastReceivers.clear();
         mPendingGroupOp.clear();
-        mBroadcastMetadataMap.clear();
+        mBroadcastMetadata.clear();
         mPausedBroadcastSinks.clear();
         mSinksToRestoreFromPeer.clear();
         mPoorQualityBroadcastsRssi.clear();
@@ -1142,12 +1142,12 @@ public class BassClientService extends ConnectableProfile {
     }
 
     BluetoothDevice getDeviceForSyncHandle(int syncHandle) {
-        return mSyncHandleToDeviceMap.get(syncHandle);
+        return mSyncHandleToDevices.get(syncHandle);
     }
 
     Integer getSyncHandleForBroadcastId(int broadcastId) {
         Integer syncHandle = BassConstants.INVALID_SYNC_HANDLE;
-        for (Map.Entry<Integer, Integer> entry : mSyncHandleToBroadcastIdMap.entrySet()) {
+        for (Map.Entry<Integer, Integer> entry : mSyncHandleToBroadcastIds.entrySet()) {
             Integer value = entry.getValue();
             if (value == broadcastId) {
                 syncHandle = entry.getKey();
@@ -1158,16 +1158,16 @@ public class BassClientService extends ConnectableProfile {
     }
 
     Integer getBroadcastIdForSyncHandle(int syncHandle) {
-        if (mSyncHandleToBroadcastIdMap.containsKey(syncHandle)) {
-            return mSyncHandleToBroadcastIdMap.get(syncHandle);
+        if (mSyncHandleToBroadcastIds.containsKey(syncHandle)) {
+            return mSyncHandleToBroadcastIds.get(syncHandle);
         }
         return LeAudioConstants.INVALID_BROADCAST_ID;
     }
 
     void updateSyncHandleForBroadcastId(int syncHandle, int broadcastId) {
-        mSyncHandleToBroadcastIdMap.entrySet().removeIf(entry -> entry.getValue() == broadcastId);
-        mSyncHandleToBroadcastIdMap.put(syncHandle, broadcastId);
-        Log.v(TAG, "Updated mSyncHandleToBroadcastIdMap: " + mSyncHandleToBroadcastIdMap);
+        mSyncHandleToBroadcastIds.entrySet().removeIf(entry -> entry.getValue() == broadcastId);
+        mSyncHandleToBroadcastIds.put(syncHandle, broadcastId);
+        Log.v(TAG, "Updated mSyncHandleToBroadcastIds: " + mSyncHandleToBroadcastIds);
     }
 
     private static synchronized void setBassClientService(BassClientService instance) {
@@ -1503,9 +1503,9 @@ public class BassClientService extends ConnectableProfile {
                             .map(BluetoothLeBroadcastReceiveState::getBroadcastId)
                             .collect(Collectors.toCollection(HashSet::new));
             if (syncedBroadcastIds.isEmpty()) {
-                mSyncStatusMap.remove(sink);
+                mSyncStatuses.remove(sink);
             } else {
-                mSyncStatusMap.computeIfPresent(
+                mSyncStatuses.computeIfPresent(
                         sink,
                         (k, v) -> {
                             v.entrySet().removeIf(e -> !syncedBroadcastIds.contains(e.getKey()));
@@ -1517,11 +1517,11 @@ public class BassClientService extends ConnectableProfile {
 
         int broadcastId = receiveState.getBroadcastId();
         SyncStatus oldSyncStatus =
-                mSyncStatusMap
+                mSyncStatuses
                         .getOrDefault(sink, Collections.emptyMap())
                         .getOrDefault(broadcastId, SyncStatus.NOT_SYNCED);
 
-        mSyncStatusMap
+        mSyncStatuses
                 .computeIfAbsent(sink, k -> new ConcurrentHashMap<>())
                 .put(broadcastId, newSyncStatus);
 
@@ -1630,7 +1630,7 @@ public class BassClientService extends ConnectableProfile {
     private BluetoothLeBroadcastMetadata getMetadataFromSinkWithBroadcastId(
             BluetoothDevice sink, int broadcastId) {
         Map<Integer, BluetoothLeBroadcastMetadata> entry =
-                mBroadcastMetadataMap.getOrDefault(sink, Collections.emptyMap());
+                mBroadcastMetadata.getOrDefault(sink, Collections.emptyMap());
 
         return entry.get(broadcastId);
     }
@@ -1679,9 +1679,9 @@ public class BassClientService extends ConnectableProfile {
      */
     public int checkPaSyncStatusForBigChannelMapClassification(
             BluetoothDevice sink, int broadcastId, BluetoothLeBroadcastReceiveState receiveState) {
-        // Read the oldSyncStatus from the mSyncStatusMap for comparison with newSyncStatus.
+        // Read the oldSyncStatus from the mSyncStatuses for comparison with newSyncStatus.
         SyncStatus oldSyncStatus =
-                mSyncStatusMap
+                mSyncStatuses
                         .getOrDefault(sink, Collections.emptyMap())
                         .getOrDefault(broadcastId, SyncStatus.NOT_SYNCED);
         SyncStatus newSyncStatus = GetSyncStatusFromReceiveState(receiveState);
@@ -2144,7 +2144,7 @@ public class BassClientService extends ConnectableProfile {
         // Cleanup device cache
         mPendingGroupOp.remove(device);
         mGroupManagedSources.remove(device);
-        mActiveSourceMap.remove(device);
+        mActiveSources.remove(device);
     }
 
     private void handleReconnectingAudioSharingModeDevice(BluetoothDevice device) {
@@ -2348,7 +2348,7 @@ public class BassClientService extends ConnectableProfile {
             } else {
                 removeSinkMetadataFromGroupIfWholeUnsynced(device);
             }
-            mSyncStatusMap.remove(device);
+            mSyncStatuses.remove(device);
 
             stopBackgroundSearching();
 
@@ -2727,8 +2727,7 @@ public class BassClientService extends ConnectableProfile {
             }
 
             // Collect broadcasts (sync handles) which should be unsynced (not in keep list)
-            List<Integer> syncHandlesToRemove =
-                    new ArrayList<>(mSyncHandleToBroadcastIdMap.keySet());
+            List<Integer> syncHandlesToRemove = new ArrayList<>(mSyncHandleToBroadcastIds.keySet());
             for (int broadcastId : broadcastsToKeepSynced) {
                 syncHandlesToRemove.remove(getSyncHandleForBroadcastId(broadcastId));
             }
@@ -2755,12 +2754,12 @@ public class BassClientService extends ConnectableProfile {
                 TAG,
                 "printAllSyncData"
                         + ("\n mActiveSyncedSources: " + mActiveSyncedSources)
-                        + ("\n mPeriodicAdvCallbacksMap: " + mPeriodicAdvCallbacksMap)
-                        + ("\n mSyncHandleToBaseDataMap: " + mSyncHandleToBaseDataMap)
-                        + ("\n mBisDiscoveryCounterMap: " + mBisDiscoveryCounterMap)
-                        + ("\n mSyncHandleToDeviceMap: " + mSyncHandleToDeviceMap)
-                        + ("\n mSyncHandleToBroadcastIdMap: " + mSyncHandleToBroadcastIdMap)
-                        + ("\n mPeriodicAdvertisementResultMap: " + mPeriodicAdvertisementResultMap)
+                        + ("\n mPeriodicAdvCallbacks: " + mPeriodicAdvCallbacks)
+                        + ("\n mSyncHandleToBaseData: " + mSyncHandleToBaseData)
+                        + ("\n mBisDiscoveryCounters: " + mBisDiscoveryCounters)
+                        + ("\n mSyncHandleToDevices: " + mSyncHandleToDevices)
+                        + ("\n mSyncHandleToBroadcastIds: " + mSyncHandleToBroadcastIds)
+                        + ("\n mPeriodicAdvertisementResults: " + mPeriodicAdvertisementResults)
                         + ("\n mSourceSyncRequestsQueue: " + mSourceSyncRequestsQueue)
                         + ("\n mSyncFailureCounter: " + mSyncFailureCounter)
                         + ("\n mPendingSourcesToAdd: " + mPendingSourcesToAdd)
@@ -2770,7 +2769,7 @@ public class BassClientService extends ConnectableProfile {
                         + ("\n mPausedBroadcastSinks: " + mPausedBroadcastSinks)
                         + ("\n mSinksToRestoreFromPeer: " + mSinksToRestoreFromPeer)
                         + ("\n mCachedBroadcasts: " + mCachedBroadcasts)
-                        + ("\n mBroadcastMetadataMap: " + mBroadcastMetadataMap)
+                        + ("\n mBroadcastMetadata: " + mBroadcastMetadata)
                         + ("\n mAudioActiveStates: " + mAudioActiveStates)
                         + ("\n mIsUnicastAutoResuming: " + mIsUnicastAutoResuming));
     }
@@ -2782,17 +2781,17 @@ public class BassClientService extends ConnectableProfile {
             mSourceSyncRequestsQueue.clear();
             mSyncFailureCounter.clear();
 
-            if (!mPeriodicAdvCallbacksMap.isEmpty()) {
+            if (!mPeriodicAdvCallbacks.isEmpty()) {
                 cancelActiveSync(null);
             }
             mActiveSyncedSources.clear();
-            mPeriodicAdvCallbacksMap.clear();
-            mBisDiscoveryCounterMap.clear();
+            mPeriodicAdvCallbacks.clear();
+            mBisDiscoveryCounters.clear();
 
-            mSyncHandleToDeviceMap.clear();
-            mSyncHandleToBaseDataMap.clear();
-            mSyncHandleToBroadcastIdMap.clear();
-            mPeriodicAdvertisementResultMap.clear();
+            mSyncHandleToDevices.clear();
+            mSyncHandleToBaseData.clear();
+            mSyncHandleToBroadcastIds.clear();
+            mPeriodicAdvertisementResults.clear();
         }
     }
 
@@ -2958,15 +2957,15 @@ public class BassClientService extends ConnectableProfile {
                     logPausedBroadcastsAndSinks();
                 }
 
-                // update valid sync handle in mPeriodicAdvCallbacksMap
-                if (mPeriodicAdvCallbacksMap.containsKey(BassConstants.PENDING_SYNC_HANDLE)) {
+                // update valid sync handle in mPeriodicAdvCallbacks
+                if (mPeriodicAdvCallbacks.containsKey(BassConstants.PENDING_SYNC_HANDLE)) {
                     IPeriodicAdvertisingCallback paCb =
-                            mPeriodicAdvCallbacksMap.get(BassConstants.PENDING_SYNC_HANDLE);
-                    mPeriodicAdvCallbacksMap.put(syncHandle, paCb);
-                    mPeriodicAdvCallbacksMap.remove(BassConstants.PENDING_SYNC_HANDLE);
+                            mPeriodicAdvCallbacks.get(BassConstants.PENDING_SYNC_HANDLE);
+                    mPeriodicAdvCallbacks.put(syncHandle, paCb);
+                    mPeriodicAdvCallbacks.remove(BassConstants.PENDING_SYNC_HANDLE);
                 }
 
-                mBisDiscoveryCounterMap.put(syncHandle, MAX_BIS_DISCOVERY_TRIES_NUM);
+                mBisDiscoveryCounters.put(syncHandle, MAX_BIS_DISCOVERY_TRIES_NUM);
 
                 if (mSourceSyncRequestsQueue.isEmpty()) {
                     // It has to be checked and executed after addActiveSyncedSource but before
@@ -3076,13 +3075,13 @@ public class BassClientService extends ConnectableProfile {
             }
 
             // Parse the BIS indices from report's service data
-            Integer bisCounter = mBisDiscoveryCounterMap.get(syncHandle);
+            Integer bisCounter = mBisDiscoveryCounters.get(syncHandle);
             if (bisCounter != null && bisCounter != 0) {
                 if (parseScanRecord(syncHandle, report.getData())) {
-                    mBisDiscoveryCounterMap.put(syncHandle, 0);
+                    mBisDiscoveryCounters.put(syncHandle, 0);
                 } else {
                     bisCounter--;
-                    mBisDiscoveryCounterMap.put(syncHandle, bisCounter);
+                    mBisDiscoveryCounters.put(syncHandle, bisCounter);
                     if (bisCounter == 0) {
                         BluetoothDevice srcDevice = getDeviceForSyncHandle(syncHandle);
                         synchronized (mSinksWaitingForMetadata) {
@@ -3380,21 +3379,21 @@ public class BassClientService extends ConnectableProfile {
                 clearPoorQualityState(broadcastId);
             }
             removeActiveSyncedSource(syncHandle);
-            mPeriodicAdvCallbacksMap.remove(syncHandle);
-            mSyncHandleToBaseDataMap.remove(syncHandle);
-            mBisDiscoveryCounterMap.remove(syncHandle);
+            mPeriodicAdvCallbacks.remove(syncHandle);
+            mSyncHandleToBaseData.remove(syncHandle);
+            mBisDiscoveryCounters.remove(syncHandle);
             BluetoothDevice srcDevice = getDeviceForSyncHandle(syncHandle);
-            mSyncHandleToDeviceMap.remove(syncHandle);
+            mSyncHandleToDevices.remove(syncHandle);
             synchronized (mPendingSourcesToAdd) {
                 mPendingSourcesToAdd.removeIf(
                         pendingSourcesToAdd ->
                                 pendingSourcesToAdd.sourceMetadata.getBroadcastId() == broadcastId);
             }
-            mSyncHandleToBroadcastIdMap.remove(syncHandle);
+            mSyncHandleToBroadcastIds.remove(syncHandle);
             if (srcDevice != null) {
-                mPeriodicAdvertisementResultMap.get(srcDevice).remove(broadcastId);
-                if (mPeriodicAdvertisementResultMap.get(srcDevice).isEmpty()) {
-                    mPeriodicAdvertisementResultMap.remove(srcDevice);
+                mPeriodicAdvertisementResults.get(srcDevice).remove(broadcastId);
+                if (mPeriodicAdvertisementResults.get(srcDevice).isEmpty()) {
+                    mPeriodicAdvertisementResults.remove(srcDevice);
                 }
             }
         }
@@ -3521,8 +3520,8 @@ public class BassClientService extends ConnectableProfile {
     private boolean unsyncSource(int syncHandle) {
         Log.d(TAG, "unsyncSource: syncHandle: " + syncHandle);
         synchronized (mSourceSyncRequestsQueue) {
-            if (mPeriodicAdvCallbacksMap.containsKey(syncHandle)) {
-                var callback = mPeriodicAdvCallbacksMap.get(syncHandle);
+            if (mPeriodicAdvCallbacks.containsKey(syncHandle)) {
+                var callback = mPeriodicAdvCallbacks.get(syncHandle);
                 runOnScanThread(() -> mScanController.unregisterSync(callback));
             } else {
                 Log.d(TAG, "calling unregisterSync, not found syncHandle: " + syncHandle);
@@ -3670,7 +3669,7 @@ public class BassClientService extends ConnectableProfile {
         } else {
             Log.v(TAG, "addSelectSourceRequest: ScanRecord empty");
             BluetoothLeBroadcastMetadata metadata =
-                    mBroadcastMetadataMap.values().stream()
+                    mBroadcastMetadata.values().stream()
                             .map(m -> m.get(broadcastId))
                             .filter(Objects::nonNull)
                             .findFirst()
@@ -3687,7 +3686,7 @@ public class BassClientService extends ConnectableProfile {
                                 PublicBroadcastData.buildPublicBroadcastData(metadata),
                                 metadata.getBroadcastName());
             } else {
-                Log.e(TAG, "addSelectSourceRequest: mBroadcastMetadataMap empty");
+                Log.e(TAG, "addSelectSourceRequest: mBroadcastMetadata empty");
                 return;
             }
         }
@@ -3711,7 +3710,7 @@ public class BassClientService extends ConnectableProfile {
                 return;
             }
 
-            if (mPeriodicAdvCallbacksMap.containsKey(BassConstants.PENDING_SYNC_HANDLE)) {
+            if (mPeriodicAdvCallbacks.containsKey(BassConstants.PENDING_SYNC_HANDLE)) {
                 Log.v(TAG, "handleSelectSourceRequest: already pending sync");
                 return;
             }
@@ -3737,7 +3736,7 @@ public class BassClientService extends ConnectableProfile {
 
             final IPeriodicAdvertisingCallback paCb = new PACallback();
             // put PENDING_SYNC_HANDLE and update it in onSyncEstablished
-            mPeriodicAdvCallbacksMap.put(BassConstants.PENDING_SYNC_HANDLE, paCb);
+            mPeriodicAdvCallbacks.put(BassConstants.PENDING_SYNC_HANDLE, paCb);
             updatePeriodicAdvertisementResultMap(
                     paResult.getDevice(),
                     paResult.getSyncHandle(),
@@ -3799,7 +3798,7 @@ public class BassClientService extends ConnectableProfile {
             return;
         }
 
-        mBroadcastMetadataMap.compute(
+        mBroadcastMetadata.compute(
                 device,
                 (key, existingMap) -> {
                     if (existingMap == null) {
@@ -3835,7 +3834,7 @@ public class BassClientService extends ConnectableProfile {
     }
 
     private void removeSinkMetadataHelper(BluetoothDevice device, int broadcastId) {
-        mBroadcastMetadataMap.compute(
+        mBroadcastMetadata.compute(
                 device,
                 (key, existingMap) -> {
                     if (existingMap != null) {
@@ -3883,7 +3882,7 @@ public class BassClientService extends ConnectableProfile {
             return;
         }
 
-        mBroadcastMetadataMap.remove(device);
+        mBroadcastMetadata.remove(device);
         removeSinkMetadataFromGroupIfWholeUnsynced(device);
     }
 
@@ -3963,9 +3962,7 @@ public class BassClientService extends ConnectableProfile {
         for (BluetoothDevice sink : sinks) {
             List<Integer> broadcastIds =
                     new ArrayList<>(
-                            mBroadcastMetadataMap
-                                    .getOrDefault(sink, Collections.emptyMap())
-                                    .keySet());
+                            mBroadcastMetadata.getOrDefault(sink, Collections.emptyMap()).keySet());
             // Check all broadcastIds sync for each sink and remove metadata if group unsynced
             for (Integer broadcastId : broadcastIds) {
                 // The device is used intentionally instead of a sink, even if we use broadcastIds
@@ -3976,7 +3973,7 @@ public class BassClientService extends ConnectableProfile {
     }
 
     private void removeSinkMetadataForRemovedBroadcasts(BluetoothDevice device) {
-        Map<Integer, BluetoothLeBroadcastMetadata> entry = mBroadcastMetadataMap.get(device);
+        Map<Integer, BluetoothLeBroadcastMetadata> entry = mBroadcastMetadata.get(device);
         if (entry == null) {
             return;
         }
@@ -5135,7 +5132,7 @@ public class BassClientService extends ConnectableProfile {
         for (BluetoothDevice sink : mPausedBroadcastSinks) {
             sEventLogger.logd(TAG, "Resume broadcast sink from paused cache: " + sink);
             Map<Integer, BluetoothLeBroadcastMetadata> entry =
-                    mBroadcastMetadataMap.getOrDefault(sink, Collections.emptyMap());
+                    mBroadcastMetadata.getOrDefault(sink, Collections.emptyMap());
 
             pausedSinksToRemove.add(sink);
 
