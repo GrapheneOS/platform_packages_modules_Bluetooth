@@ -145,8 +145,7 @@
     <string name="auracast_connect_action" msgid="7157544449029291355">"Koppel"</string>
     <string name="auracast_connection_failed_message" msgid="6490085541428198952">"Kon nie aan <xliff:g id="STREAM_NAME">%1$s</xliff:g>-oudiostroom op jou <xliff:g id="DEVICE_NAME">%2$s</xliff:g> koppel nie."</string>
     <string name="auracast_poor_quality_toast" msgid="5636961387582469837">"Oudiostroom is ontkoppel as gevolg van swak seinsterkte"</string>
-    <!-- no translation found for auracast_poor_quality_warning_toast (5061321766900992962) -->
-    <skip />
+    <string name="auracast_poor_quality_warning_toast" msgid="5061321766900992962">"Oudiostroom kan onstabiel wees weens swak seinsterkte"</string>
     <string name="auracast_default_stream_name" msgid="2824625871526576239">"Naby"</string>
     <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"Onbekende stroom"</string>
     <string name="auracast_default_device_name" msgid="15748131701036354">"toestelle"</string>

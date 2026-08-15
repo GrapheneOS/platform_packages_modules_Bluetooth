@@ -145,8 +145,7 @@
     <string name="auracast_connect_action" msgid="7157544449029291355">"Підключити"</string>
     <string name="auracast_connection_failed_message" msgid="6490085541428198952">"Не вдалося підключитися до аудіопотоку \"<xliff:g id="STREAM_NAME">%1$s</xliff:g>\" на пристрої <xliff:g id="DEVICE_NAME">%2$s</xliff:g>."</string>
     <string name="auracast_poor_quality_toast" msgid="5636961387582469837">"Аудіопотік перервано через слабкий сигнал"</string>
-    <!-- no translation found for auracast_poor_quality_warning_toast (5061321766900992962) -->
-    <skip />
+    <string name="auracast_poor_quality_warning_toast" msgid="5061321766900992962">"Аудіопотік може бути нестабільним через слабкий сигнал"</string>
     <string name="auracast_default_stream_name" msgid="2824625871526576239">"Поблизу"</string>
     <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"Невідомий потік"</string>
     <string name="auracast_default_device_name" msgid="15748131701036354">"пристрої"</string>
