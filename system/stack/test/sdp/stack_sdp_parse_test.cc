@@ -23,7 +23,6 @@
 #include <cstdint>
 
 #include "gd/os/rand.h"
-#include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_uuid16.h"
@@ -58,15 +57,13 @@ class StackSdpParserWithMocksTest : public ::testing::Test {
 protected:
   void SetUp() override {
     reset_mock_function_count_map();
-    fake_osi_ = std::make_unique<test::fake::FakeOsi>();
     bluetooth::testing::stack::l2cap::set_interface(&mock_stack_l2cap_interface_);
   }
 
-  void TearDown() override { fake_osi_.reset(); }
+  void TearDown() override {}
 
   tL2CAP_APPL_INFO l2cap_callbacks_{};
   bluetooth::testing::stack::l2cap::Mock mock_stack_l2cap_interface_;
-  std::unique_ptr<test::fake::FakeOsi> fake_osi_;
 };
 
 class StackSdpParserInitTest : public StackSdpParserWithMocksTest {

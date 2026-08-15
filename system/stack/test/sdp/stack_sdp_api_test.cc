@@ -23,7 +23,6 @@
 #include <memory>
 
 #include "btif/include/btif_common.h"
-#include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
 #include "stack/include/sdp_api.h"
 #include "stack/mock/mock_stack_l2cap_interface.h"
@@ -49,7 +48,6 @@ int L2CA_ConnectReqWithSecurity_cid = 0x42;
 class StackSdpWithMocksTest : public ::testing::Test {
 protected:
   void SetUp() override {
-    fake_osi_ = std::make_unique<::test::fake::FakeOsi>();
     bluetooth::testing::stack::l2cap::set_interface(&mock_stack_l2cap_interface_);
 
     EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_RegisterWithSecurity(_, _, _, _, _, _, _))
@@ -57,14 +55,10 @@ protected:
     EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_Deregister(_));
   }
 
-  void TearDown() override {
-    bluetooth::testing::stack::l2cap::reset_interface();
-    fake_osi_.reset();
-  }
+  void TearDown() override { bluetooth::testing::stack::l2cap::reset_interface(); }
 
   tL2CAP_APPL_INFO l2cap_callbacks_{};
   bluetooth::testing::stack::l2cap::Mock mock_stack_l2cap_interface_;
-  std::unique_ptr<test::fake::FakeOsi> fake_osi_;
 };
 
 class StackSdpApiTest : public StackSdpWithMocksTest {

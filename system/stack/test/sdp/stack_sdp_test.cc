@@ -28,7 +28,6 @@
 #include "bta/sys/bta_sys.h"
 #include "btif_status.h"
 #include "include/macros.h"
-#include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/bt_uuid16.h"
@@ -70,6 +69,8 @@ BtStatus do_in_main_thread(base::OnceClosure task) {
 
 bool is_main_thread() { return message_loop_thread.IsRunningOnSameThread(); }
 
+bluetooth::common::MessageLoopThread* get_main_thread() { return &message_loop_thread; }
+
 namespace {
 constexpr uint8_t kSDP_MAX_CONNECTIONS = static_cast<uint8_t>(SDP_MAX_CONNECTIONS);
 
@@ -80,7 +81,6 @@ tSDP_DISCOVERY_DB* sdp_db = nullptr;
 class StackSdpWithMocksTest : public ::testing::Test {
 protected:
   void SetUp() override {
-    fake_osi_ = std::make_unique<test::fake::FakeOsi>();
     bluetooth::testing::stack::l2cap::set_interface(&mock_stack_l2cap_interface_);
     message_loop_thread.StartUp();
     if (!message_loop_thread.IsRunning()) {
@@ -95,12 +95,10 @@ protected:
   void TearDown() override {
     message_loop_thread.ShutDown();
     bluetooth::testing::stack::l2cap::reset_interface();
-    fake_osi_.reset();
   }
 
   tL2CAP_APPL_INFO l2cap_callbacks{};
   bluetooth::testing::stack::l2cap::Mock mock_stack_l2cap_interface_;
-  std::unique_ptr<test::fake::FakeOsi> fake_osi_;
 };
 
 class StackSdpInitTest : public StackSdpWithMocksTest {

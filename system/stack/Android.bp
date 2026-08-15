@@ -2508,6 +2508,7 @@ cc_test {
     ],
     srcs: [
         ":LegacyStackSdp",
+        ":TestCommonMockFunctions",
         ":TestMockBtif",
         ":TestMockMainShim",
         "test/sdp/stack_sdp_api_test.cc",
@@ -2534,7 +2535,7 @@ cc_test {
         "libflagtest",
         "libgmock",
         "liblog",
-        "libosi_fake",
+        "libosi",
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
