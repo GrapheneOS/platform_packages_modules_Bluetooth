@@ -27,6 +27,7 @@ import static com.android.bluetooth.Util.joinUninterruptibly;
 
 import static java.util.Objects.requireNonNull;
 
+import android.annotation.NonNull;
 import android.app.Activity;
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -748,7 +749,8 @@ public class BluetoothPbapService extends ConnectableProfile implements IObexCon
     }
 
     @Override
-    public boolean onConnect(BluetoothDevice remoteDevice, BluetoothSocket socket) {
+    public boolean onConnect(
+            @NonNull BluetoothDevice remoteDevice, @NonNull BluetoothSocket socket) {
         if (remoteDevice == null || socket == null) {
             Log.e(
                     TAG,

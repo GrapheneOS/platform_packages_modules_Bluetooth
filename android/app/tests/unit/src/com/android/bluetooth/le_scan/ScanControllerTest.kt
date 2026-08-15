@@ -67,6 +67,7 @@ import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import com.google.protobuf.ByteString
 import java.time.Duration
+import java.util.function.Predicate
 import kotlin.time.ExperimentalTime
 import org.junit.After
 import org.junit.Before
@@ -368,6 +369,45 @@ class ScanControllerTest(flags: FlagsWrapper) {
     @Test
     fun onBatchScanReportsInternal_deliverFullBatchScan_noResults() {
         verifyOnBatchScanReportsInternal(expectResults = false, isTruncated = false)
+    }
+
+    @Test
+    fun onBatchScanReportsInternal_deliverFullBatchScan_locationDenylistDropped() {
+        val reportType = ScanUtil.SCAN_RESULT_TYPE_FULL
+        val numRecords = 1
+        val recordData =
+            byteArrayOf(
+                0x00,
+                0x00,
+                0x00,
+                0x00,
+                0x00,
+                0x02,
+                0x03,
+                0x08,
+                0x09,
+                0x00,
+                0x00,
+                0x00,
+                0x00,
+            )
+
+        adapterService.mockGetRemoteDevice(getTestDevice("02:00:00:00:00:00", ADDRESS_TYPE_RANDOM))
+        doReturn(Predicate<ByteArray> { true }).whenever(adapterService).locationDenylistMac
+
+        val callback = mock<IScannerCallback>()
+        val app = addScannerApp(callback = callback, hasDisavowedLocation = true)
+        doReturn(setOf(ScanClient(app))).whenever(scanManager).getFullBatchScanQueue()
+
+        scanController.onBatchScanReportsInternal(
+            NO_ERROR,
+            TEST_SCANNER_ID,
+            reportType,
+            numRecords,
+            recordData,
+        )
+
+        verify(callback, never()).onBatchScanResults(any())
     }
 
     @Test
@@ -962,6 +1002,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
         hasLocationPermission: Boolean = false,
         hasNetworkSettingsPermission: Boolean = false,
         hasScanWithoutLocationPermission: Boolean = false,
+        hasDisavowedLocation: Boolean = false,
         associatedDevices: List<String> = emptyList(),
     ): ScannerApp.Registered {
         val pending =
@@ -979,6 +1020,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
                     hasLocationPermission = hasLocationPermission,
                     hasNetworkSettingsPermission = hasNetworkSettingsPermission,
                     hasScanWithoutLocationPermission = hasScanWithoutLocationPermission,
+                    hasDisavowedLocation = hasDisavowedLocation,
                     associatedDevices = associatedDevices,
                 )
         return scanController.getScannerMap().register(pending, scannerId)

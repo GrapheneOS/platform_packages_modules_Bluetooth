@@ -17,6 +17,7 @@ package com.android.bluetooth.map;
 
 import static java.util.Objects.requireNonNull;
 
+import android.annotation.NonNull;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothSocket;
 import android.content.Context;
@@ -487,7 +488,8 @@ public class BluetoothMapMasInstance implements IObexConnectionHandler {
     }
 
     @Override
-    public synchronized boolean onConnect(BluetoothDevice device, BluetoothSocket socket) {
+    public synchronized boolean onConnect(
+            @NonNull BluetoothDevice device, @NonNull BluetoothSocket socket) {
         if (!mAcceptNewConnections) {
             return false;
         }

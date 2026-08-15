@@ -378,26 +378,6 @@ class BassClientStateMachine extends StateMachine {
         }
     }
 
-    BluetoothLeBroadcastReceiveState getBroadcastReceiveStateForSourceDevice(
-            BluetoothDevice srcDevice) {
-        List<BluetoothLeBroadcastReceiveState> currentSources = getAllSources();
-        BluetoothLeBroadcastReceiveState state = null;
-        for (int i = 0; i < currentSources.size(); i++) {
-            BluetoothDevice device = currentSources.get(i).getSourceDevice();
-            if (device != null && device.equals(srcDevice)) {
-                state = currentSources.get(i);
-                Log.e(
-                        TAG,
-                        "getBroadcastReceiveStateForSourceDevice: returns for: "
-                                + srcDevice
-                                + "&srcInfo"
-                                + state);
-                return state;
-            }
-        }
-        return null;
-    }
-
     BluetoothLeBroadcastReceiveState getBroadcastReceiveStateForSourceId(int sourceId) {
         List<BluetoothLeBroadcastReceiveState> currentSources = getAllSources();
         for (int i = 0; i < currentSources.size(); i++) {

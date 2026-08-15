@@ -27,7 +27,6 @@ namespace bluetooth {
 namespace os {
 
 namespace {
-std::mutex parameter_mutex;
 std::string hci_instance_name;
 }  // namespace
 
@@ -54,11 +53,6 @@ std::string ParameterProvider::SnoopLogDirPath() {
     return (name == "default") ? "" : name;
   }
   return (name == "default") ? std::string(cwd) : std::string(cwd) + "/" + name;
-}
-
-std::string ParameterProvider::SyspropsFilePath() {
-  std::lock_guard<std::mutex> lock(parameter_mutex);
-  return "";
 }
 
 bluetooth_keystore::BluetoothKeystoreInterface* ParameterProvider::GetBtKeystoreInterface() {

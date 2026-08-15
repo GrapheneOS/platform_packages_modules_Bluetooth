@@ -80,8 +80,6 @@ typedef void(tGATT_SUBRATE_CHG_CB)(AppId app_id, tCONN_ID conn_id, uint16_t subr
  */
 typedef void(tGATT_CHARACTERISTICS_UNOFFLOADED_CB)(tCONN_ID conn_id, uint32_t session_id,
                                                    tGATT_STATUS status);
-/* Define a callback function when offloaded service change indication is requested */
-typedef void(tGATT_OFFLOADED_SERVICE_CHG_CB)(tCONN_ID conn_id);
 
 /* Define the structure that applications use to register with
  * GATT. This structure includes callback functions. All functions
@@ -100,7 +98,6 @@ typedef struct {
   tGATT_CONN_UPDATE_CB* p_conn_update_cb{nullptr};
   tGATT_SUBRATE_CHG_CB* p_subrate_chg_cb{nullptr};
   tGATT_CHARACTERISTICS_UNOFFLOADED_CB* p_characteristics_unoffloaded_cb{nullptr};
-  tGATT_OFFLOADED_SERVICE_CHG_CB* p_offloaded_service_chg_cb{nullptr};
 } AppCallbacks;
 
 inline constexpr AppId APP_ID_INVALID = static_cast<AppId>(0);

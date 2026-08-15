@@ -1034,6 +1034,77 @@ TEST_F(GattOffloadHalCallbackTest, clearServicesComplete) {
   ASSERT_TRUE(gatt_cb.offload_sessions.empty());
 }
 
+TEST_F(GattOffloadHalCallbackTest, clearServicesCompleteWithActiveSessions) {
+  const tCONN_ID conn_id = 0;
+  const uint16_t acl_handle = 0x1234;
+  EXPECT_CALL(btm_client_interface_, BTM_GetHCIConnHandle).WillRepeatedly(Return(acl_handle));
+
+  std::vector<btgatt_db_element_t> service1 = create_service_vector();
+  std::promise<btgatt_offload_result_t> promise1;
+  auto future1 = promise1.get_future();
+  uint16_t session_id1 = BTGATT_OFFLOAD_SESSION_ID_UNKNOWN;
+
+  EXPECT_CALL(*mock_, RegisterGattService(_)).WillOnce([&](const GattSession& session) {
+    session_id1 = session.id;
+    return true;
+  });
+  EXPECT_CALL(*mock_metrics_logger_,
+              LogGattOffloadSessionStateChanged(
+                      _, _, _, GattOffloadSessionStateEnum::GATT_OFFLOAD_SESSION_STATE_STARTED, _,
+                      0, _, _, _))
+          .Times(2);
+
+  gatt_offload_characteristics(conn_id, /*is_server=*/false, service1.data(), service1.size(),
+                               /*endpoint_id=*/0, /*hub_id=*/0, /*uid=*/0, /*attribution_tag=*/"",
+                               std::move(promise1));
+  gatt_hal_callback_->registerServiceComplete(session_id1, bluetooth::hal::GATT_SUCCESS);
+  SyncOnMainLoop();
+  auto res1 = future1.get();
+  EXPECT_EQ(res1.status, tGATT_STATUS::GATT_SUCCESS);
+
+  std::vector<btgatt_db_element_t> service2 = {
+          {
+                  .uuid = bluetooth::Uuid("00001802-0000-1000-8000-00805f9b34fb"),
+                  .type = BTGATT_DB_PRIMARY_SERVICE,
+                  .attribute_handle = 10,
+          },
+          {
+                  .uuid = bluetooth::Uuid("00002a06-0000-1000-8000-00805f9b34fb"),
+                  .type = BTGATT_DB_CHARACTERISTIC,
+                  .attribute_handle = 11,
+                  .properties = 2,
+          }};
+  std::promise<btgatt_offload_result_t> promise2;
+  auto future2 = promise2.get_future();
+  uint16_t session_id2 = BTGATT_OFFLOAD_SESSION_ID_UNKNOWN;
+
+  EXPECT_CALL(*mock_, RegisterGattService(_)).WillOnce([&](const GattSession& session) {
+    session_id2 = session.id;
+    return true;
+  });
+
+  gatt_offload_characteristics(conn_id, /*is_server=*/false, service2.data(), service2.size(),
+                               /*endpoint_id=*/0, /*hub_id=*/0, /*uid=*/0, /*attribution_tag=*/"",
+                               std::move(promise2));
+  gatt_hal_callback_->registerServiceComplete(session_id2, bluetooth::hal::GATT_SUCCESS);
+  SyncOnMainLoop();
+  auto res2 = future2.get();
+  EXPECT_EQ(res2.status, tGATT_STATUS::GATT_SUCCESS);
+
+  ASSERT_EQ(gatt_cb.offload_sessions.size(), 2u);
+
+  EXPECT_CALL(*mock_metrics_logger_,
+              LogGattOffloadSessionStateChanged(
+                      _, _, _, GattOffloadSessionStateEnum::GATT_OFFLOAD_SESSION_STATE_STOPPED, _,
+                      _, GattOffloadErrorEnum::GATT_OFFLOAD_ERROR_NONE, _, _))
+          .Times(2);
+
+  gatt_hal_callback_->clearServicesComplete(acl_handle);
+  SyncOnMainLoop();
+
+  EXPECT_TRUE(gatt_cb.offload_sessions.empty());
+}
+
 TEST_F(GattOffloadHalCallbackTest, error_report_out_of_sync) {
   const tCONN_ID conn_id = 0;
   std::vector<btgatt_db_element_t> service = create_service_vector();
@@ -1069,9 +1140,6 @@ TEST_F(GattOffloadHalCallbackTest, error_report_out_of_sync) {
   ASSERT_NE(session_id, BTGATT_OFFLOAD_SESSION_ID_UNKNOWN);
   ASSERT_NE(acl_handle, 0);
 
-  EXPECT_CALL(*mock_, ClearGattServices(acl_handle)).WillOnce([&](uint16_t /*acl_handle*/) {
-    return true;
-  });
   gatt_hal_callback_->errorReport(acl_handle, 0,
                                   bluetooth::hal::GattError::GATT_ERROR_DATABASE_OUT_OF_SYNC);
   SyncOnMainLoop();

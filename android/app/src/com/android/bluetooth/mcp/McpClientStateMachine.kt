@@ -16,18 +16,23 @@
 
 package com.android.bluetooth.mcp
 
+import android.Manifest.permission.BLUETOOTH_CONNECT
+import android.annotation.RequiresPermission
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothProfile
+import android.net.Uri
 import android.os.Looper
 import android.os.Message
 import android.util.Log
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.media_audio.sink.MediaAudioServer
 import com.android.bluetooth.media_audio.sink.MediaSource
+import com.android.internal.annotations.VisibleForTesting
 import com.android.internal.util.State
 import com.android.internal.util.StateMachine
 import java.time.Duration
-import java.util.HashMap
+import java.util.ArrayDeque
+import java.util.concurrent.ConcurrentHashMap
 
 private const val TAG = "McpClientStateMachine"
 
@@ -38,6 +43,7 @@ class McpClientStateMachine(
     // TODO(Flags.mediaAudioServer): Remove ? when flag is cleaned up
     private val mediaAudioServer: MediaAudioServer?,
     looper: Looper,
+    internal val imageStore: McpImageStore = McpImageStore(service),
 ) : StateMachine(TAG, looper) {
 
     private val disconnected = Disconnected()
@@ -46,8 +52,62 @@ class McpClientStateMachine(
     private val connected = Connected()
 
     private var connectionState = BluetoothProfile.STATE_DISCONNECTED
-    private val mediaPlayers = HashMap<Int, MediaPlayerState>()
+    private val mediaPlayers = ConcurrentHashMap<Int, MediaPlayerState>()
     private val mediaSource = McpClientMediaSource()
+    private val browseTree = McpBrowseTree()
+    private val rootMediaId = "root_${device.address}_${java.util.UUID.randomUUID()}"
+
+    private sealed class OtsOperation {
+        data class Read(val mediaControllerId: Int, val objectId: Long) : OtsOperation()
+
+        data class DiscoverMetadata(val mediaControllerId: Int) : OtsOperation()
+    }
+
+    private val pendingOtsOperations = ArrayDeque<OtsOperation>()
+    private var activeOtsOperation: OtsOperation? = null
+
+    private fun enqueueOtsOperation(operation: OtsOperation) {
+        logd("enqueueOtsOperation: $operation")
+        pendingOtsOperations.add(operation)
+        processNextOtsOperation()
+    }
+
+    private fun processNextOtsOperation() {
+        if (activeOtsOperation != null) {
+            logd("processNextOtsOperation: OTS is busy with $activeOtsOperation, waiting...")
+            return
+        }
+        val nextOp = pendingOtsOperations.poll() ?: return
+        logd("processNextOtsOperation: Executing $nextOp")
+        activeOtsOperation = nextOp
+        when (nextOp) {
+            is OtsOperation.Read -> {
+                nativeInterface.readObject(device, nextOp.mediaControllerId, nextOp.objectId)
+            }
+            is OtsOperation.DiscoverMetadata -> {
+                nativeInterface.discoverAllObjectsMetadata(device, nextOp.mediaControllerId)
+            }
+        }
+    }
+
+    private fun onOtsOperationComplete(completedOp: OtsOperation) {
+        logd("onOtsOperationComplete: $completedOp")
+        if (activeOtsOperation == completedOp) {
+            activeOtsOperation = null
+        } else {
+            logw(
+                "onOtsOperationComplete: Completed operation $completedOp does not match " +
+                    "active $activeOtsOperation"
+            )
+        }
+        processNextOtsOperation()
+    }
+
+    private fun clearOtsQueue() {
+        logd("clearOtsQueue()")
+        pendingOtsOperations.clear()
+        activeOtsOperation = null
+    }
 
     init {
         addState(disconnected)
@@ -70,11 +130,17 @@ class McpClientStateMachine(
         return connectionState
     }
 
+    @VisibleForTesting
+    fun getMediaPlayerIcon(mediaControllerId: Int): ByteArray? {
+        return mediaPlayers[mediaControllerId]?.mediaPlayerIcon
+    }
+
     private inner class Disconnected : State() {
         override fun enter() {
             setMostRecentState(BluetoothProfile.STATE_DISCONNECTED)
             logi("Enter: ${messageWhatToString(currentMessage?.what)}")
             removeDeferredMessages(MESSAGE_DISCONNECT)
+            clearOtsQueue()
         }
 
         override fun exit() {
@@ -135,6 +201,7 @@ class McpClientStateMachine(
             setMostRecentState(BluetoothProfile.STATE_CONNECTING)
             logi("Enter: ${messageWhatToString(currentMessage?.what)}")
             sendMessageDelayed(MESSAGE_CONNECT_TIMEOUT, CONNECT_TIMEOUT.toMillis())
+            imageStore.removeImagesForDevice(device)
         }
 
         override fun exit() {
@@ -240,6 +307,7 @@ class McpClientStateMachine(
             setMostRecentState(BluetoothProfile.STATE_DISCONNECTING)
             logi("Enter: ${messageWhatToString(currentMessage?.what)}")
             sendMessageDelayed(MESSAGE_CONNECT_TIMEOUT, CONNECT_TIMEOUT.toMillis())
+            clearOtsQueue()
         }
 
         override fun exit() {
@@ -313,13 +381,18 @@ class McpClientStateMachine(
         when (event) {
             is McpStackEvent.Discovered -> {
                 mediaPlayers.clear()
+                browseTree.clear()
+                clearOtsQueue()
             }
             is McpStackEvent.PlayerEvent -> {
                 val id = event.mediaControllerId
                 val state = mediaPlayers.getOrPut(id) { MediaPlayerState(id) }
 
                 when (event) {
-                    is McpStackEvent.MediaPlayerNameChanged -> state.name = event.name
+                    is McpStackEvent.MediaPlayerNameChanged -> {
+                        state.name = event.name
+                        mediaSource.onBrowseNodeChanged(rootMediaId)
+                    }
                     is McpStackEvent.TrackTitleChanged -> state.trackTitle = event.title
                     is McpStackEvent.TrackDurationChanged -> state.trackDuration = event.duration
                     is McpStackEvent.TrackPositionChanged -> state.trackPosition = event.position
@@ -333,7 +406,91 @@ class McpClientStateMachine(
                         state.state = MediaState.fromInt(event.state)
                     is McpStackEvent.OpcodesSupportedChanged ->
                         state.supportedOpcodes = event.opcodes
-                    else -> {}
+                    is McpStackEvent.CurrentTrackSegmentsObjectIdChanged -> {
+                        state.currentTrackSegmentsObjectId = event.objectId
+                    }
+                    is McpStackEvent.CurrentTrackObjectIdChanged -> {
+                        state.currentTrackObjectId = event.objectId
+                        if (state.currentTrackObjectId != 0L) {
+                            val existing = state.metadataCache[state.currentTrackObjectId]
+                            if (existing?.hasRichMetadata == true) {
+                                logd(
+                                    "Skipping Read for current track as rich metadata is already cached"
+                                )
+                                state.trackTitle = existing.name
+                                state.trackArtist = existing.artist
+                                state.trackAlbum = existing.album
+                                state.trackNumber = existing.trackNumber
+                                state.totalNumberOfTracks = existing.totalNumberOfTracks
+                                state.trackGenre = existing.genre
+                                state.trackDuration = existing.duration.toInt()
+                                state.trackImageUri = existing.imageUri
+                            } else {
+                                enqueueOtsOperation(
+                                    OtsOperation.Read(id, state.currentTrackObjectId)
+                                )
+                            }
+                        }
+                    }
+                    is McpStackEvent.NextTrackObjectIdChanged -> {
+                        state.nextTrackObjectId = event.objectId
+                    }
+                    is McpStackEvent.ParentGroupObjectIdChanged -> {
+                        state.parentGroupObjectId = event.objectId
+                    }
+                    is McpStackEvent.CurrentGroupObjectIdChanged -> {
+                        state.currentGroupObjectId = event.objectId
+                        // Notify the browsing framework that the player folder has changed contents
+                        mediaSource.onBrowseNodeChanged("player_${device.address}_$id")
+                    }
+                    is McpStackEvent.MediaPlayerIconObjectIdChanged -> {
+                        state.mediaPlayerIconObjectId = event.objectId
+                        if (state.mediaPlayerIconObjectId != 0L) {
+                            enqueueOtsOperation(
+                                OtsOperation.Read(id, state.mediaPlayerIconObjectId)
+                            )
+                        }
+                    }
+                    is McpStackEvent.ObjectDiscoveryComplete -> {
+                        val status = event.status
+                        val flatMetadata = event.flatMetadata
+                        onOtsOperationComplete(OtsOperation.DiscoverMetadata(id))
+                        if (status == OtsTransferStatus.SUCCESS.value && flatMetadata != null) {
+                            state.hasCompletedDiscovery = true
+                            state.isOtsSupported = true
+                            processFlatMetadata(id, flatMetadata)
+                        } else if (status == OtsTransferStatus.UNSUPPORTED_FEATURES.value) {
+                            state.hasCompletedDiscovery = true
+                            state.isOtsSupported = false
+                            logd("Object discovery failed: OTS unsupported for player $id")
+                            mediaSource.onBrowseNodeChanged("player_${device.address}_$id")
+                            mediaSource.onBrowseNodeChanged(rootMediaId)
+                        } else {
+                            loge("Object discovery failed with status $status")
+                        }
+                    }
+                    is McpStackEvent.ObjectReadResult -> {
+                        val objectId = event.objectId
+                        val status = event.status
+                        val data = event.data
+                        onOtsOperationComplete(OtsOperation.Read(id, objectId))
+                        if (status == OtsTransferStatus.SUCCESS.value && data != null) {
+                            val name = event.name ?: ""
+                            val typeUuid = event.typeUuid ?: java.util.UUID(0, 0)
+                            val currentSize = event.currentSize
+                            val properties = event.properties
+                            val objectMetadata =
+                                ObjectMetadata(objectId, name, typeUuid, currentSize, properties)
+                            processObjectReadResult(id, objectId, objectMetadata, data)
+                        } else {
+                            loge(
+                                "Object read failed for ID 0x${java.lang.Long.toHexString(objectId)} " +
+                                    "with status $status"
+                            )
+                        }
+                    }
+                    is McpStackEvent.TrackChanged,
+                    is McpStackEvent.MediaControlResult -> {}
                 }
 
                 if (id == GMCS_ID) {
@@ -384,9 +541,48 @@ class McpClientStateMachine(
         sb.appendLine("  Connection State: $connectionState")
         sb.appendLine("  Media Players: ${mediaPlayers.size}")
         for ((id, player) in mediaPlayers) {
+            // Player states:
             sb.appendLine("    Player ID: $id")
             sb.appendLine("      Name: ${player.name}")
             sb.appendLine("      State: ${player.state}")
+            sb.appendLine("      Playback Speed: ${player.playbackSpeed}")
+            sb.appendLine("      Playing Order: ${player.playingOrder}")
+            sb.appendLine("      Icon Size: ${player.mediaPlayerIcon?.size ?: 0}")
+            sb.appendLine("      Icon URI: ${player.mediaPlayerIconUri}")
+            val parentGroupIdHex = java.lang.Long.toHexString(player.parentGroupObjectId)
+            sb.appendLine("      Parent Group Object ID: 0x$parentGroupIdHex")
+            val currentGroupIdHex = java.lang.Long.toHexString(player.currentGroupObjectId)
+            sb.appendLine("      Current Group Object ID: 0x$currentGroupIdHex")
+
+            // Track elements:
+            sb.appendLine("      Track Information:")
+            sb.appendLine("        Track Title: ${player.trackTitle}")
+            sb.appendLine("        Track Artist: ${player.trackArtist}")
+            sb.appendLine("        Track Album: ${player.trackAlbum}")
+            sb.appendLine("        Track Image URI: ${player.trackImageUri}")
+            sb.appendLine("        Track Duration: ${player.trackDuration}")
+            sb.appendLine("        Track Position: ${player.trackPosition}")
+            sb.appendLine("        Track Number: ${player.trackNumber}")
+            sb.appendLine("        Total Number of Tracks: ${player.totalNumberOfTracks}")
+            sb.appendLine("        Track Genre: ${player.trackGenre}")
+            val trackIdHex = java.lang.Long.toHexString(player.currentTrackObjectId)
+            sb.appendLine("        Current Track Object ID: 0x$trackIdHex")
+            val nextTrackIdHex = java.lang.Long.toHexString(player.nextTrackObjectId)
+            sb.appendLine("        Next Track Object ID: 0x$nextTrackIdHex")
+            val segmentsIdHex = java.lang.Long.toHexString(player.currentTrackSegmentsObjectId)
+            sb.appendLine("        Current Track Segments Object ID: 0x$segmentsIdHex")
+            sb.appendLine("      Metadata Cache Size: ${player.metadataCache.size}")
+            for ((objId, meta) in player.metadataCache) {
+                val objIdHex = java.lang.Long.toHexString(objId)
+                sb.appendLine(
+                    "        0x$objIdHex: name=\"${meta.name}\", typeUuid=${meta.typeUuid}, " +
+                        "currentSize=${meta.currentSize}, properties=0x${Integer.toHexString(meta.properties)}, " +
+                        "artist=\"${meta.artist}\", album=\"${meta.album}\", duration=${meta.duration}, " +
+                        "trackNumber=${meta.trackNumber}/${meta.totalNumberOfTracks}, " +
+                        "genre=\"${meta.genre}\", imageUri=${meta.imageUri}, " +
+                        "hasRichMetadata=${meta.hasRichMetadata}"
+                )
+            }
         }
     }
 
@@ -399,6 +595,24 @@ class McpClientStateMachine(
 
         private val CONNECT_TIMEOUT = Duration.ofSeconds(30)
 
+        // Metadata serialization sizes (must match C++ SerializeMetadataList)
+        private const val SIZE_OBJECT_ID = 8
+        private const val SIZE_NAME_LEN = 4
+        private const val SIZE_UUID = 16
+        private const val SIZE_CURRENT_SIZE = 4
+        private const val SIZE_PROPERTIES = 4
+
+        // OTS Group Object parsing constants
+        private const val SIZE_OTS_OBJECT_TYPE = 1
+        private const val SIZE_OTS_OBJECT_ID = 6
+        private const val SIZE_GROUP_ENTRY = SIZE_OTS_OBJECT_TYPE + SIZE_OTS_OBJECT_ID
+
+        // Image Type Signatures
+        private val PNG_SIGNATURE =
+            byteArrayOf(0x89.toByte(), 0x50.toByte(), 0x4E.toByte(), 0x47.toByte())
+        private val JPEG_SIGNATURE = byteArrayOf(0xFF.toByte(), 0xD8.toByte())
+        private val GIF_SIGNATURE = byteArrayOf(0x47.toByte(), 0x49.toByte(), 0x46.toByte())
+
         private fun messageWhatToString(what: Int?): String {
             return when (what) {
                 MESSAGE_CONNECT -> "CONNECT"
@@ -410,40 +624,99 @@ class McpClientStateMachine(
                 else -> what.toString()
             }
         }
-
-        private data class MediaPlayerState(
-            val id: Int,
-            var name: String? = null,
-            var trackTitle: String? = null,
-            var trackDuration: Int? = null,
-            var trackPosition: Int? = null,
-            var playbackSpeed: Int? = null,
-            var playingOrder: PlayingOrder? = null,
-            var supportedPlayingOrders: Int? = null,
-            var seekingSpeed: Int? = null,
-            var state: MediaState? = null,
-            var supportedOpcodes: Int? = null,
-        )
     }
+
+    data class ObjectMetadata(
+        val objectId: Long,
+        val name: String,
+        val typeUuid: java.util.UUID,
+        val currentSize: Int,
+        val properties: Int,
+        var artist: String? = null,
+        var album: String? = null,
+        var duration: Long = 0L,
+        var imageUri: Uri? = null,
+        var trackNumber: Long = 0L,
+        var totalNumberOfTracks: Long = 0L,
+        var genre: String? = null,
+        var hasRichMetadata: Boolean = false,
+    )
+
+    class McpBrowseTree {
+        // Map from Parent Media ID to a list of (Child Object ID, isGroup) pairs
+        val browseMap = ConcurrentHashMap<String, MutableList<Pair<Long, Boolean>>>()
+
+        fun putChildren(mediaId: String, children: List<Pair<Long, Boolean>>) {
+            browseMap[mediaId] = children.toMutableList()
+        }
+
+        fun getChildren(mediaId: String): List<Pair<Long, Boolean>>? {
+            return browseMap[mediaId]
+        }
+
+        fun findParents(childObjectId: Long): List<String> {
+            return browseMap.entries
+                .filter { entry -> entry.value.any { it.first == childObjectId } }
+                .map { it.key }
+        }
+
+        fun clear() {
+            browseMap.clear()
+        }
+    }
+
+    private data class MediaPlayerState(
+        // Player states:
+        val id: Int,
+        var name: String? = null,
+        var state: MediaState? = null,
+        var playbackSpeed: Int? = null,
+        var seekingSpeed: Int? = null,
+        var playingOrder: PlayingOrder? = null,
+        var supportedPlayingOrders: Int? = null,
+        var supportedOpcodes: Int? = null,
+        var mediaPlayerIcon: ByteArray? = null,
+        var mediaPlayerIconUri: Uri? = null,
+        var mediaPlayerIconObjectId: Long = 0L,
+        var parentGroupObjectId: Long = 0L,
+        var currentGroupObjectId: Long = 0L,
+
+        // Track elements:
+        var trackTitle: String? = null,
+        var trackArtist: String? = null,
+        var trackAlbum: String? = null,
+        var trackImageUri: Uri? = null,
+        var trackDuration: Int? = null,
+        var trackPosition: Int? = null,
+        var trackNumber: Long = 0L,
+        var totalNumberOfTracks: Long = 0L,
+        var trackGenre: String? = null,
+        var currentTrackObjectId: Long = 0L,
+        var nextTrackObjectId: Long = 0L,
+        var currentTrackSegmentsObjectId: Long = 0L,
+        val metadataCache: ConcurrentHashMap<Long, ObjectMetadata> = ConcurrentHashMap(),
+        var hasCompletedDiscovery: Boolean = false,
+        var isOtsSupported: Boolean = true,
+    )
 
     private fun updateMediaSource(state: MediaPlayerState) {
         if (!Flags.mediaAudioServer()) {
             return
         }
 
-        val metadata =
+        val mediaSourceMetadata =
             MediaSource.Metadata(
                 title = state.trackTitle,
-                artist = null,
-                album = null,
-                trackNumber = 0,
-                totalNumberOfTracks = 0,
-                genre = null,
+                artist = state.trackArtist,
+                album = state.trackAlbum,
+                trackNumber = state.trackNumber,
+                totalNumberOfTracks = state.totalNumberOfTracks,
+                genre = state.trackGenre,
                 duration = state.trackDuration?.toLong() ?: 0L,
-                imageUri = null,
+                imageUri = state.trackImageUri,
             )
-        if (metadata != mediaSource.getMetadata()) {
-            mediaSource.setMetadata(metadata)
+        if (mediaSourceMetadata != mediaSource.getMetadata()) {
+            mediaSource.setMetadata(mediaSourceMetadata)
         }
 
         val playbackStatus =
@@ -578,6 +851,134 @@ class McpClientStateMachine(
 
     private inner class McpClientMediaSource :
         MediaSource(device, MediaSource.Protocol.MCP_CLIENT) {
+        @RequiresPermission(BLUETOOTH_CONNECT)
+        override fun onGetRoot(): BrowseNode? {
+            logd("MediaSource: onGetRoot")
+            return BrowseNode(
+                mediaId = rootMediaId,
+                metadata =
+                    Metadata(
+                        title = device.name ?: device.address,
+                        artist = null,
+                        album = null,
+                        trackNumber = 0,
+                        totalNumberOfTracks = 0,
+                        genre = null,
+                        duration = 0L,
+                        imageUri = null,
+                    ),
+                isPlayable = false,
+                isBrowsable = true,
+            )
+        }
+
+        override fun onBrowseRequest(request: BrowseRequest): BrowseResult {
+            var mediaId = request.mediaId
+            logd("MediaSource: onBrowseRequest mediaId=$mediaId")
+
+            if (mediaId == rootMediaId) {
+                val nodes =
+                    mediaPlayers.values.map { player ->
+                        MediaSource.BrowseNode(
+                            mediaId = "player_${device.address}_${player.id}",
+                            metadata =
+                                MediaSource.Metadata(
+                                    title = player.name ?: "Unknown Player",
+                                    artist = null,
+                                    album = null,
+                                    trackNumber = 0L,
+                                    totalNumberOfTracks = 0L,
+                                    genre = null,
+                                    duration = 0L,
+                                    imageUri = player.mediaPlayerIconUri,
+                                ),
+                            isPlayable = false,
+                            isBrowsable = !player.hasCompletedDiscovery || player.isOtsSupported,
+                        )
+                    }
+                return BrowseResult(nodes, BrowseStatus.SUCCESS)
+            }
+
+            val player: MediaPlayerState
+            val objectId: Long
+            val playerPrefix = "player_${device.address}_"
+            val groupPrefix = "group_${device.address}_"
+            if (mediaId.startsWith(playerPrefix)) {
+                val playerIdStr = mediaId.substringAfter(playerPrefix)
+                val playerId = playerIdStr.toIntOrNull()
+                player =
+                    (if (playerId != null) mediaPlayers[playerId] else null)
+                        ?: return BrowseResult(null, BrowseStatus.ERROR_MEDIA_ID_INVALID)
+                if (player.hasCompletedDiscovery && !player.isOtsSupported) {
+                    logd("MediaSource: Player ${player.id} does not support OTS browsing")
+                    return BrowseResult(null, BrowseStatus.ERROR_BROWSE_NOT_SUPPORTED)
+                }
+                objectId = player.currentGroupObjectId
+                mediaId = "group_${device.address}_${player.id}_$objectId"
+            } else if (mediaId.startsWith(groupPrefix)) {
+                val suffix = mediaId.substringAfter(groupPrefix)
+                val playerIdStr = suffix.substringBefore("_")
+                val objectIdStr = suffix.substringAfter("_")
+                val playerId = playerIdStr.toIntOrNull()
+                objectId =
+                    objectIdStr.toLongOrNull()
+                        ?: return BrowseResult(null, BrowseStatus.ERROR_MEDIA_ID_INVALID)
+                player =
+                    (if (playerId != null) mediaPlayers[playerId] else null)
+                        ?: return BrowseResult(null, BrowseStatus.ERROR_MEDIA_ID_INVALID)
+            } else {
+                return BrowseResult(null, BrowseStatus.ERROR_MEDIA_ID_INVALID)
+            }
+
+            val cachedChildren = browseTree.getChildren(mediaId)
+            if (cachedChildren != null) {
+                logd("MediaSource: returning cached children size=${cachedChildren.size}")
+                val nodes = cachedChildren.map { (childId, isGroup) ->
+                    val meta = player.metadataCache[childId]
+                    MediaSource.BrowseNode(
+                        mediaId =
+                            if (isGroup) "group_${device.address}_${player.id}_$childId"
+                            else "track_${device.address}_${player.id}_$childId",
+                        metadata =
+                            MediaSource.Metadata(
+                                title = meta?.name ?: "Unknown Item",
+                                artist = meta?.artist,
+                                album = meta?.album,
+                                trackNumber = meta?.trackNumber ?: 0L,
+                                totalNumberOfTracks = meta?.totalNumberOfTracks ?: 0L,
+                                genre = meta?.genre,
+                                duration = meta?.duration ?: 0L,
+                                imageUri = meta?.imageUri,
+                            ),
+                        isPlayable = !isGroup,
+                        isBrowsable = isGroup,
+                    )
+                }
+                return BrowseResult(nodes, BrowseStatus.SUCCESS)
+            }
+
+            if (!player.hasCompletedDiscovery) {
+                logw(
+                    "MediaSource: Metadata discovery not completed, " +
+                        "triggering discoverAllObjectsMetadata first"
+                )
+                enqueueOtsOperation(OtsOperation.DiscoverMetadata(player.id))
+            }
+
+            if (objectId == 0L) {
+                if (player.hasCompletedDiscovery && player.isOtsSupported) {
+                    logd(
+                        "MediaSource: Player ${player.id} supports OTS but has no group object ID; returning empty list"
+                    )
+                    return BrowseResult(emptyList(), BrowseStatus.SUCCESS)
+                }
+            } else {
+                enqueueOtsOperation(OtsOperation.Read(player.id, objectId))
+            }
+
+            return BrowseResult(null, BrowseStatus.DOWNLOAD_PENDING)
+        }
+
         override fun onPrepare() {
             logd("MediaSource: onPrepare; not used")
         }
@@ -640,5 +1041,229 @@ class McpClientStateMachine(
             val newOrder = resolvePlayingOrder(currentOrder, null, mode)
             nativeInterface.setPlayingOrder(device, GMCS_ID, newOrder)
         }
+    }
+
+    private fun processFlatMetadata(mediaControllerId: Int, flatMetadata: ByteArray) {
+        val buffer = java.nio.ByteBuffer.wrap(flatMetadata).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        val discoveredMetadata = mutableMapOf<Long, ObjectMetadata>()
+
+        val minHeaderSize = SIZE_OBJECT_ID + SIZE_NAME_LEN
+        val remainingRecordSize = SIZE_UUID + SIZE_CURRENT_SIZE + SIZE_PROPERTIES
+
+        while (buffer.hasRemaining()) {
+            if (buffer.remaining() < minHeaderSize) break
+            val objectId = buffer.getLong()
+            val nameLen = buffer.getInt()
+            if (nameLen < 0 || nameLen > buffer.remaining() - remainingRecordSize) break
+
+            val nameBytes = ByteArray(nameLen)
+            buffer.get(nameBytes)
+            val name = String(nameBytes, java.nio.charset.StandardCharsets.UTF_8)
+
+            val uuidLeast = buffer.getLong()
+            val uuidMost = buffer.getLong()
+            val typeUuid = java.util.UUID(uuidMost, uuidLeast)
+
+            val currentSize = buffer.getInt()
+            val properties = buffer.getInt()
+
+            discoveredMetadata[objectId] =
+                ObjectMetadata(objectId, name, typeUuid, currentSize, properties)
+        }
+
+        logd("Discovered ${discoveredMetadata.size} objects metadata")
+        mediaPlayers[mediaControllerId]?.let { player ->
+            for ((id, metadata) in discoveredMetadata) {
+                val existing = player.metadataCache[id]
+                // Do not overwrite if we already fetched the rich ID3 tag metadata for this track
+                if (existing?.hasRichMetadata != true) {
+                    player.metadataCache[id] = metadata
+                }
+            }
+        }
+    }
+
+    private fun processObjectReadResult(
+        mediaControllerId: Int,
+        objectId: Long,
+        objectMetadata: ObjectMetadata,
+        data: ByteArray,
+    ) {
+        val player = mediaPlayers[mediaControllerId] ?: return
+        val typeUuid = objectMetadata.typeUuid
+
+        if (typeUuid == UUID_TRACK_OBJECT_TYPE) {
+            val existing = player.metadataCache[objectId]
+            if (existing?.hasRichMetadata == true) {
+                logd(
+                    "Skipping ID3 parsing for track 0x${java.lang.Long.toHexString(objectId)} as rich metadata is already cached"
+                )
+                if (objectId == player.currentTrackObjectId) {
+                    player.trackTitle = existing.name
+                    player.trackArtist = existing.artist
+                    player.trackAlbum = existing.album
+                    player.trackNumber = existing.trackNumber
+                    player.totalNumberOfTracks = existing.totalNumberOfTracks
+                    player.trackGenre = existing.genre
+                    player.trackDuration = existing.duration.toInt()
+                    player.trackImageUri = existing.imageUri
+                    updateMediaSource(player)
+                }
+                return
+            }
+        }
+
+        player.metadataCache.put(objectId, objectMetadata)
+
+        if (typeUuid == UUID_MEDIA_PLAYER_ICON_OBJECT_TYPE) {
+            player.mediaPlayerIcon = data
+            player.mediaPlayerIconUri = imageStore.savePlayerIcon(device, mediaControllerId, data)
+            mediaSource.onBrowseNodeChanged(rootMediaId)
+        } else if (typeUuid == UUID_GROUP_OBJECT_TYPE) {
+            parseGroupObject(mediaControllerId, objectId, data)
+        } else if (typeUuid == UUID_TRACK_OBJECT_TYPE) {
+            parseId3v2TrackObject(mediaControllerId, objectId, data)
+        } else {
+            loge(
+                "Unknown object type UUID $typeUuid or ID 0x${java.lang.Long.toHexString(objectId)}"
+            )
+        }
+    }
+
+    private fun parseGroupObject(mediaControllerId: Int, objectId: Long, data: ByteArray) {
+        val buffer = java.nio.ByteBuffer.wrap(data).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        val children = mutableListOf<Pair<Long, Boolean>>()
+
+        while (buffer.remaining() >= SIZE_GROUP_ENTRY) {
+            val type = buffer.get().toInt() and 0xFF
+            var childId = 0L
+            for (i in 0 until SIZE_OTS_OBJECT_ID) {
+                childId = childId or ((buffer.get().toLong() and 0xFF) shl (i * 8))
+            }
+
+            val isGroup = (type == OtsObjectType.GROUP.value)
+            children.add(Pair(childId, isGroup))
+
+            // Queue reading ID3 tags for tracks if we haven't already
+            val cachedMetadata = mediaPlayers[mediaControllerId]?.metadataCache?.get(childId)
+            val hasRichMetadata = cachedMetadata?.hasRichMetadata == true
+            if (!isGroup && !hasRichMetadata) {
+                enqueueOtsOperation(OtsOperation.Read(mediaControllerId, childId))
+            }
+        }
+
+        logd("Parsed ${children.size} children for group 0x${java.lang.Long.toHexString(objectId)}")
+        val parentMediaId = "group_${device.address}_${mediaControllerId}_$objectId"
+        browseTree.putChildren(parentMediaId, children)
+        mediaSource.onBrowseNodeChanged(parentMediaId)
+
+        val player = mediaPlayers[mediaControllerId]
+        if (player?.currentGroupObjectId == objectId) {
+            mediaSource.onBrowseNodeChanged("player_${device.address}_$mediaControllerId")
+        }
+    }
+
+    private fun startsWithSignature(data: ByteArray, signature: ByteArray): Boolean {
+        if (data.size < signature.size) return false
+        for (i in signature.indices) {
+            if (data[i] != signature[i]) return false
+        }
+        return true
+    }
+
+    private fun getImageExtension(data: ByteArray?): String {
+        if (data == null) return "png"
+        if (startsWithSignature(data, PNG_SIGNATURE)) return "png"
+        if (startsWithSignature(data, JPEG_SIGNATURE)) return "jpg"
+        if (startsWithSignature(data, GIF_SIGNATURE)) return "gif"
+        return "png"
+    }
+
+    private fun parseId3v2TrackObject(mediaControllerId: Int, objectId: Long, data: ByteArray) {
+        logd("Parsing Track Object ID3v2 for 0x${java.lang.Long.toHexString(objectId)}")
+        val player = mediaPlayers[mediaControllerId] ?: return
+        val id3Metadata = Id3Parser.parseId3v2Metadata(data)
+        if (id3Metadata == null) {
+            logd("No valid ID3v2 tags found for track 0x${java.lang.Long.toHexString(objectId)}")
+            val cached = player.metadataCache[objectId]
+            if (cached != null) {
+                player.metadataCache[objectId] = cached.copy(hasRichMetadata = true)
+                if (objectId == player.currentTrackObjectId) {
+                    player.trackTitle = cached.name
+                }
+            }
+            return
+        }
+
+        var imageUri: Uri? = null
+        if (id3Metadata.artBytes != null) {
+            val extension = getImageExtension(id3Metadata.artBytes)
+            imageUri =
+                imageStore.saveTrackArtwork(
+                    device,
+                    mediaControllerId,
+                    objectId,
+                    extension,
+                    id3Metadata.artBytes,
+                )
+        }
+
+        val cached = player.metadataCache[objectId]
+        if (cached != null) {
+            player.metadataCache[objectId] =
+                ObjectMetadata(
+                    objectId = cached.objectId,
+                    name = id3Metadata.title ?: cached.name,
+                    typeUuid = cached.typeUuid,
+                    currentSize = cached.currentSize,
+                    properties = cached.properties,
+                    artist = id3Metadata.artist,
+                    album = id3Metadata.album,
+                    duration = id3Metadata.duration,
+                    imageUri = imageUri,
+                    trackNumber = id3Metadata.trackNumber,
+                    totalNumberOfTracks = id3Metadata.totalNumberOfTracks,
+                    genre = id3Metadata.genre,
+                    hasRichMetadata = true,
+                )
+            mediaSource.onBrowseNodeChanged(
+                "track_${device.address}_${mediaControllerId}_$objectId"
+            )
+            // Also notify any parent groups so the UI folder list refreshes
+            browseTree.findParents(objectId).forEach { parentId ->
+                if (parentId.startsWith("group_${device.address}_${mediaControllerId}_")) {
+                    mediaSource.onBrowseNodeChanged(parentId)
+                    if (
+                        parentId ==
+                            "group_${device.address}_${mediaControllerId}_${player.currentGroupObjectId}"
+                    ) {
+                        mediaSource.onBrowseNodeChanged(
+                            "player_${device.address}_$mediaControllerId"
+                        )
+                    }
+                }
+            }
+        }
+
+        if (objectId == player.currentTrackObjectId) {
+            player.trackTitle = id3Metadata.title ?: cached?.name ?: player.trackTitle
+            player.trackArtist = id3Metadata.artist
+            player.trackAlbum = id3Metadata.album
+            player.trackDuration = id3Metadata.duration.toInt()
+            player.trackImageUri = imageUri
+            player.trackNumber = id3Metadata.trackNumber
+            player.totalNumberOfTracks = id3Metadata.totalNumberOfTracks
+            player.trackGenre = id3Metadata.genre
+            updateMediaSource(player)
+        }
+    }
+
+    private fun ByteArray.toLongOrNull(): Long? {
+        if (this.size != 8 && this.size != 6) return null
+        var res = 0L
+        for (i in 0 until this.size) {
+            res = res or ((this[i].toLong() and 0xFF) shl (i * 8))
+        }
+        return res
     }
 }

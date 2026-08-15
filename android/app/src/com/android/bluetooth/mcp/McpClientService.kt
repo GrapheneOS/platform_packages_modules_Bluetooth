@@ -37,12 +37,14 @@ constructor(
     adapterService: AdapterService,
     looper: Looper = Looper.getMainLooper(),
     initNativeInterface: McpClientNativeInterface? = null,
+    initImageStore: McpImageStore? = null,
 ) : ConnectableProfile(BluetoothProfile.MCP_CLIENT, adapterService) {
 
     private val handler: Handler = Handler(looper)
     private val nativeCallback = McpClientNativeCallback(adapterService, this)
     private var nativeInterface: McpClientNativeInterface =
         initNativeInterface ?: McpClientNativeInterface(nativeCallback)
+    internal val imageStore: McpImageStore = initImageStore ?: McpImageStore(this)
     private val stateMachines = HashMap<BluetoothDevice, McpClientStateMachine>()
     // TODO(Flags.mediaAudioServer): Remove ? when flag is cleaned up
     private val mediaAudioServer: MediaAudioServer? =
@@ -54,7 +56,9 @@ constructor(
 
     init {
         Log.d(TAG, "init()")
+        setComponentAvailable(MCP_FILE_PROVIDER, true)
         nativeInterface.init()
+        imageStore.removeAllImages()
     }
 
     override fun cleanup() {
@@ -67,6 +71,8 @@ constructor(
             }
             stateMachines.clear()
         }
+        imageStore.removeAllImages()
+        setComponentAvailable(MCP_FILE_PROVIDER, false)
     }
 
     override fun initBinder() = null
@@ -133,6 +139,7 @@ constructor(
                     nativeInterface,
                     mediaAudioServer,
                     handler.looper,
+                    imageStore,
                 )
             stateMachines[device] = sm
             return sm
@@ -234,6 +241,9 @@ constructor(
     }
 
     companion object {
+        private val MCP_FILE_PROVIDER =
+            requireNotNull(androidx.core.content.FileProvider::class.java.canonicalName)
+
         @JvmStatic
         fun isEnabled(): Boolean {
             return Flags.leaudioPeripheralMcpLinkAbstractionLayer() &&

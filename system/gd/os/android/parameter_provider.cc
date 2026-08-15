@@ -45,9 +45,6 @@ std::string ParameterProvider::SnoopLogDirPath() {
   return (name == "default") ? "/data/misc/bluetooth/logs" : "/data/misc/bluetooth/logs/" + name;
 }
 
-// Android doesn't have a need for the sysprops module
-std::string ParameterProvider::SyspropsFilePath() { return ""; }
-
 bluetooth_keystore::BluetoothKeystoreInterface* ParameterProvider::GetBtKeystoreInterface() {
   std::lock_guard<std::mutex> lock(parameter_mutex);
   return bt_keystore_interface;

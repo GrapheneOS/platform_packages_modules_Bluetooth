@@ -18,6 +18,7 @@ package com.android.bluetooth.avrcp;
 
 import static java.util.Objects.requireNonNull;
 
+import android.annotation.NonNull;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothSocket;
 import android.util.Log;
@@ -185,7 +186,7 @@ public class AvrcpCoverArtService {
      * <p>Since the server cannot explicitly make clients connect, this function is internal only
      * and provides a place for us to do required book keeping when we've decided to accept a client
      */
-    private boolean connect(BluetoothDevice device, BluetoothSocket socket) {
+    private boolean connect(@NonNull BluetoothDevice device, @NonNull BluetoothSocket socket) {
         v("Connect '" + device + "'");
         synchronized (mClientsLock) {
             // Only allow one client at all
@@ -252,7 +253,8 @@ public class AvrcpCoverArtService {
      */
     private class SocketAcceptor implements IObexConnectionHandler {
         @Override
-        public synchronized boolean onConnect(BluetoothDevice device, BluetoothSocket socket) {
+        public synchronized boolean onConnect(
+                @NonNull BluetoothDevice device, @NonNull BluetoothSocket socket) {
             v("onConnect() - device=" + device + ", socket=" + socket);
             if (isShutdown()) return false;
             return connect(device, socket);

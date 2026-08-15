@@ -50,6 +50,7 @@ class McpClientStateMachineTest {
     @Mock private lateinit var service: McpClientService
     @Mock private lateinit var nativeInterface: McpClientNativeInterface
     @Mock private lateinit var mediaAudioServer: MediaAudioServer
+    @Mock private lateinit var imageStore: McpImageStore
 
     private lateinit var stateMachine: McpClientStateMachine
     private lateinit var looper: TestLooper
@@ -60,11 +61,26 @@ class McpClientStateMachineTest {
     fun setUp() {
         looper = TestLooper()
 
+        val context =
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+                .getTargetContext()
+        doReturn(context.cacheDir).whenever(service).cacheDir
+        doReturn(context.packageName).whenever(service).packageName
+        doReturn(context.packageManager).whenever(service).packageManager
+        doReturn(context.applicationContext).whenever(service).applicationContext
+
         // Default: Service allows connections
         doReturn(true).whenever(service).okToConnect(any())
 
         stateMachine =
-            McpClientStateMachine(service, device, nativeInterface, mediaAudioServer, looper.looper)
+            McpClientStateMachine(
+                service,
+                device,
+                nativeInterface,
+                mediaAudioServer,
+                looper.looper,
+                imageStore = imageStore,
+            )
         looper.dispatchAll() // Enter Initial State
     }
 
@@ -84,6 +100,7 @@ class McpClientStateMachineTest {
         sendAndDispatchMessage(McpClientStateMachine.MESSAGE_CONNECT)
 
         verify(nativeInterface).connect(device)
+        verify(imageStore).removeImagesForDevice(device)
         assertThat(stateMachine.getConnectionState()).isEqualTo(BluetoothProfile.STATE_CONNECTING)
     }
 
@@ -265,9 +282,40 @@ class McpClientStateMachineTest {
     }
 
     @Test
-    fun dump_doesNotCrash() {
+    fun dump_outputsExpectedMetadata() {
         transitionToConnected()
-        stateMachine.dump(StringBuilder())
+
+        // Send events to populate media player details
+        val titleEvent = McpStackEvent.TrackTitleChanged(device, GMCS_ID, "Test Track Title")
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, titleEvent)
+
+        val durationEvent = McpStackEvent.TrackDurationChanged(device, GMCS_ID, 240000)
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, durationEvent)
+
+        // Populate object discovery to add some item in metadata cache
+        val trackObjectId = 0x1234567890abL
+        val typeUuid = java.util.UUID.fromString("00002BAB-0000-1000-8000-00805F9B34FB")
+        val metaBytes = serializeMetadata(trackObjectId, "Cached Song", typeUuid, 1000, 0x01)
+        val discoveryEvent =
+            McpStackEvent.ObjectDiscoveryComplete(
+                device,
+                GMCS_ID,
+                OtsTransferStatus.SUCCESS.value,
+                metaBytes,
+            )
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, discoveryEvent)
+
+        val sb = StringBuilder()
+        stateMachine.dump(sb)
+        val dumpStr = sb.toString()
+
+        assertThat(dumpStr).contains("Device: $device")
+        assertThat(dumpStr).contains("Player ID: $GMCS_ID")
+        assertThat(dumpStr).contains("Track Title: Test Track Title")
+        assertThat(dumpStr).contains("Track Duration: 240000")
+        assertThat(dumpStr).contains("Total Number of Tracks: 0")
+        assertThat(dumpStr).contains("Metadata Cache Size: 1")
+        assertThat(dumpStr).contains("Cached Song")
     }
 
     @EnableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
@@ -394,6 +442,655 @@ class McpClientStateMachineTest {
             .isEqualTo(MediaSource.ShuffleMode.ALL)
         assertThat(registeredSource.getPlaybackStatus()?.repeatMode)
             .isEqualTo(MediaSource.RepeatMode.ALL)
+    }
+
+    @Test
+    fun stackEvent_mediaPlayerIconObjectIdChanged_isStoredInStateAndTriggersRead() {
+        transitionToConnected()
+
+        val iconObjectId = 0x1234567890abL
+        val event = McpStackEvent.MediaPlayerIconObjectIdChanged(device, GMCS_ID, iconObjectId)
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, event)
+
+        verify(nativeInterface).readObject(device, GMCS_ID, iconObjectId)
+    }
+
+    @Test
+    fun stackEvent_currentTrackObjectIdChanged_isStoredInStateAndTriggersRead() {
+        transitionToConnected()
+
+        val trackObjectId = 0x1234567890abL
+        val event = McpStackEvent.CurrentTrackObjectIdChanged(device, GMCS_ID, trackObjectId)
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, event)
+
+        verify(nativeInterface).readObject(device, GMCS_ID, trackObjectId)
+    }
+
+    @Test
+    fun stackEvent_nextTrackObjectIdChanged_isStoredInStateAndDoesNotTriggerRead() {
+        transitionToConnected()
+
+        val trackObjectId = 0x1234567890acL
+        val event = McpStackEvent.NextTrackObjectIdChanged(device, GMCS_ID, trackObjectId)
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, event)
+
+        verify(nativeInterface, never()).readObject(device, GMCS_ID, trackObjectId)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
+    fun stackEvent_mediaPlayerIconReadResult_savesFileAndMetadataImageUriIsLeftNull() {
+        transitionToConnected()
+
+        val mediaSourceCaptor = argumentCaptor<MediaSource>()
+        verify(mediaAudioServer).registerMediaSource(mediaSourceCaptor.capture())
+        val capturedMediaSource = mediaSourceCaptor.firstValue
+
+        val iconObjectId = 0x1234567890abL
+        val iconObjectIdEvent =
+            McpStackEvent.MediaPlayerIconObjectIdChanged(device, GMCS_ID, iconObjectId)
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, iconObjectIdEvent)
+
+        val iconBytes = byteArrayOf(0x01, 0x02, 0x03, 0x04)
+        val readEvent =
+            McpStackEvent.ObjectReadResult(
+                device = device,
+                mediaControllerId = GMCS_ID,
+                status = OtsTransferStatus.SUCCESS.value,
+                objectId = iconObjectId,
+                name = null,
+                typeUuid = UUID_MEDIA_PLAYER_ICON_OBJECT_TYPE,
+                currentSize = iconBytes.size,
+                properties = 0,
+                data = iconBytes,
+            )
+
+        val testUri = android.net.Uri.parse("content://test/player_icon")
+        doReturn(testUri).whenever(imageStore).savePlayerIcon(any(), any(), any())
+
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, readEvent)
+
+        assertThat(stateMachine.getMediaPlayerIcon(GMCS_ID)).isEqualTo(iconBytes)
+
+        val metadata = requireNotNull(capturedMediaSource.getMetadata())
+        assertThat(metadata.imageUri).isNull()
+        verify(imageStore).savePlayerIcon(eq(device), eq(GMCS_ID), eq(iconBytes))
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
+    fun stackEvent_objectDiscoveryComplete_populatesMetadataCache() {
+        transitionToConnected()
+
+        val trackObjectId = 0x1234567890abL
+        val typeUuid =
+            java.util.UUID.fromString(
+                "00002BAB-0000-1000-8000-00805F9B34FB"
+            ) // UUID_TRACK_OBJECT_TYPE
+        val metaBytes = serializeMetadata(trackObjectId, "Song Name", typeUuid, 1000, 0x01)
+
+        val discoveryEvent =
+            McpStackEvent.ObjectDiscoveryComplete(
+                device,
+                GMCS_ID,
+                OtsTransferStatus.SUCCESS.value,
+                metaBytes,
+            )
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, discoveryEvent)
+
+        // Set currentTrackObjectId and trigger a read, which will update the media source.
+        val currentTrackEvent =
+            McpStackEvent.CurrentTrackObjectIdChanged(device, GMCS_ID, trackObjectId)
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, currentTrackEvent)
+
+        // Now, read the object with the ID3v2 tag.
+        val id3Bytes =
+            serializeId3v2Tag(
+                mapOf(
+                    "TIT2" to "Real Title",
+                    "TPE1" to "Real Artist",
+                    "TALB" to "Real Album",
+                    "TLEN" to "180000",
+                    "TRCK" to "4/12",
+                    "TCON" to "Rock",
+                )
+            )
+
+        val readEvent =
+            McpStackEvent.ObjectReadResult(
+                device = device,
+                mediaControllerId = GMCS_ID,
+                status = OtsTransferStatus.SUCCESS.value,
+                objectId = trackObjectId,
+                name = null,
+                typeUuid = UUID_TRACK_OBJECT_TYPE,
+                currentSize = id3Bytes.size,
+                properties = 0,
+                data = id3Bytes,
+            )
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, readEvent)
+
+        val captor = argumentCaptor<MediaSource>()
+        verify(mediaAudioServer).registerMediaSource(captor.capture())
+        val registeredSource = captor.firstValue
+
+        assertThat(registeredSource.getMetadata()?.title).isEqualTo("Real Title")
+        assertThat(registeredSource.getMetadata()?.artist).isEqualTo("Real Artist")
+        assertThat(registeredSource.getMetadata()?.album).isEqualTo("Real Album")
+        assertThat(registeredSource.getMetadata()?.duration).isEqualTo(180000L)
+        assertThat(registeredSource.getMetadata()?.trackNumber).isEqualTo(4L)
+        assertThat(registeredSource.getMetadata()?.totalNumberOfTracks).isEqualTo(12L)
+        assertThat(registeredSource.getMetadata()?.genre).isEqualTo("Rock")
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
+    fun stackEvent_objectDiscoveryComplete_preservesRichMetadata() {
+        transitionToConnected()
+
+        val trackObjectId = 0x9999L
+        // 1. Set this track as current. This matches reality: the stack tells us the current track
+        // ID first.
+        val currentTrackEvent =
+            McpStackEvent.CurrentTrackObjectIdChanged(device, GMCS_ID, trackObjectId)
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, currentTrackEvent)
+
+        // 2. The Read operation completes, providing rich ID3 metadata.
+        val id3Bytes = serializeId3v2Tag(mapOf("TIT2" to "Rich Title", "TPE1" to "Rich Artist"))
+
+        val readEvent =
+            McpStackEvent.ObjectReadResult(
+                device = device,
+                mediaControllerId = GMCS_ID,
+                status = OtsTransferStatus.SUCCESS.value,
+                objectId = trackObjectId,
+                name = null,
+                typeUuid = UUID_TRACK_OBJECT_TYPE,
+                currentSize = id3Bytes.size,
+                properties = 0,
+                data = id3Bytes,
+            )
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, readEvent)
+
+        // 3. Later, discovery completes providing flat metadata for the SAME object
+        val metaBytes =
+            serializeMetadata(trackObjectId, "Flat Title", UUID_TRACK_OBJECT_TYPE, 1000, 0x01)
+
+        val discoveryEvent =
+            McpStackEvent.ObjectDiscoveryComplete(
+                device,
+                GMCS_ID,
+                OtsTransferStatus.SUCCESS.value,
+                metaBytes,
+            )
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, discoveryEvent)
+
+        val captor = argumentCaptor<MediaSource>()
+        verify(mediaAudioServer).registerMediaSource(captor.capture())
+        val registeredSource = captor.firstValue
+
+        assertThat(registeredSource.getMetadata()?.title).isEqualTo("Rich Title")
+        assertThat(registeredSource.getMetadata()?.artist).isEqualTo("Rich Artist")
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
+    fun stackEvent_objectReadResult_parsesApicTrackArt() {
+        transitionToConnected()
+
+        val trackObjectId = 0x1234567890abL
+        val typeUuid = java.util.UUID.fromString("00002BAB-0000-1000-8000-00805F9B34FB")
+        val metaBytes = serializeMetadata(trackObjectId, "Song Name", typeUuid, 1000, 0x01)
+
+        val discoveryEvent =
+            McpStackEvent.ObjectDiscoveryComplete(
+                device,
+                GMCS_ID,
+                OtsTransferStatus.SUCCESS.value,
+                metaBytes,
+            )
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, discoveryEvent)
+
+        val currentTrackEvent =
+            McpStackEvent.CurrentTrackObjectIdChanged(device, GMCS_ID, trackObjectId)
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, currentTrackEvent)
+
+        // APIC payload: encoding=0, mime="image/png\0", type=0x03 (Front Cover), desc="\0",
+        // data=1,2,3
+        val apicPayload =
+            byteArrayOf(
+                0,
+                'i'.code.toByte(),
+                'm'.code.toByte(),
+                'a'.code.toByte(),
+                'g'.code.toByte(),
+                'e'.code.toByte(),
+                '/'.code.toByte(),
+                'p'.code.toByte(),
+                'n'.code.toByte(),
+                'g'.code.toByte(),
+                0,
+                0x03,
+                0,
+                1,
+                2,
+                3,
+            )
+
+        val id3Bytes = serializeId3v2Tag(mapOf("TIT2" to "Art Title"), apicPayload)
+
+        val readEvent =
+            McpStackEvent.ObjectReadResult(
+                device = device,
+                mediaControllerId = GMCS_ID,
+                status = OtsTransferStatus.SUCCESS.value,
+                objectId = trackObjectId,
+                name = null,
+                typeUuid = UUID_TRACK_OBJECT_TYPE,
+                currentSize = id3Bytes.size,
+                properties = 0,
+                data = id3Bytes,
+            )
+
+        val testUri = android.net.Uri.parse("content://test/track_art")
+        doReturn(testUri).whenever(imageStore).saveTrackArtwork(any(), any(), any(), any(), any())
+
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, readEvent)
+
+        val captor = argumentCaptor<MediaSource>()
+        verify(mediaAudioServer).registerMediaSource(captor.capture())
+        val registeredSource = captor.firstValue
+
+        assertThat(registeredSource.getMetadata()?.title).isEqualTo("Art Title")
+        assertThat(registeredSource.getMetadata()?.imageUri).isEqualTo(testUri)
+        verify(imageStore)
+            .saveTrackArtwork(
+                eq(device),
+                eq(GMCS_ID),
+                eq(trackObjectId),
+                eq("png"),
+                eq(byteArrayOf(1, 2, 3)),
+            )
+    }
+
+    @Test
+    fun stackEvent_objectReadResult_parsesGroupObject() {
+        transitionToConnected()
+
+        // 1. Populate metadata cache for child folder and child track
+        val childFolderId = 0x111111111111L
+        val childTrackId = 0x222222222222L
+
+        val folderUuid =
+            java.util.UUID.fromString(
+                "00002BAC-0000-1000-8000-00805F9B34FB"
+            ) // UUID_GROUP_OBJECT_TYPE
+        val trackUuid =
+            java.util.UUID.fromString(
+                "00002BAB-0000-1000-8000-00805F9B34FB"
+            ) // UUID_TRACK_OBJECT_TYPE
+
+        val folderMeta = serializeMetadata(childFolderId, "Sub Folder", folderUuid, 0, 0)
+        val trackMeta = serializeMetadata(childTrackId, "Sub Song", trackUuid, 5000, 0x01)
+
+        val discoveryEvent1 =
+            McpStackEvent.ObjectDiscoveryComplete(
+                device,
+                GMCS_ID,
+                OtsTransferStatus.SUCCESS.value,
+                folderMeta,
+            )
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, discoveryEvent1)
+
+        val discoveryEvent2 =
+            McpStackEvent.ObjectDiscoveryComplete(
+                device,
+                GMCS_ID,
+                OtsTransferStatus.SUCCESS.value,
+                trackMeta,
+            )
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, discoveryEvent2)
+
+        // 2. Read the parent group object
+        val parentGroupId = 0x999999999999L
+
+        // Set the player's current group object ID to parentGroupId so it matches the group
+        // fallback
+        val groupEvent = McpStackEvent.CurrentGroupObjectIdChanged(device, GMCS_ID, parentGroupId)
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, groupEvent)
+
+        // Children list: Pair(type, ID) -> type 1 = GROUP, type 0 = TRACK
+        val groupData = serializeGroupObject(listOf(Pair(1, childFolderId), Pair(0, childTrackId)))
+
+        val readEvent =
+            McpStackEvent.ObjectReadResult(
+                device = device,
+                mediaControllerId = GMCS_ID,
+                status = OtsTransferStatus.SUCCESS.value,
+                objectId = parentGroupId,
+                name = null,
+                typeUuid = UUID_GROUP_OBJECT_TYPE,
+                currentSize = groupData.size,
+                properties = 0,
+                data = groupData,
+            )
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, readEvent)
+
+        val captor = argumentCaptor<MediaSource>()
+        verify(mediaAudioServer).registerMediaSource(captor.capture())
+        val registeredSource = captor.firstValue
+
+        // Trigger onBrowseRequest on the media source to fetch the children of the group
+        val browseRequest =
+            MediaSource.BrowseRequest(mediaId = "group_${device.address}_${GMCS_ID}_$parentGroupId")
+        val browseResult = registeredSource.onBrowseRequest(browseRequest)
+
+        assertThat(browseResult.status).isEqualTo(MediaSource.BrowseStatus.SUCCESS)
+        val results = requireNotNull(browseResult.results)
+        assertThat(results).hasSize(2)
+
+        val node1 = results[0]
+        assertThat(node1.mediaId).isEqualTo("group_${device.address}_${GMCS_ID}_$childFolderId")
+        assertThat(node1.isBrowsable).isTrue()
+        assertThat(node1.isPlayable).isFalse()
+        assertThat(node1.metadata?.title).isEqualTo("Sub Folder")
+
+        val node2 = results[1]
+        assertThat(node2.mediaId).isEqualTo("track_${device.address}_${GMCS_ID}_$childTrackId")
+        assertThat(node2.isBrowsable).isFalse()
+        assertThat(node2.isPlayable).isTrue()
+        assertThat(node2.metadata?.title).isEqualTo("Sub Song")
+
+        // Verify that parsing the group triggered a read operation for the child track
+        verify(nativeInterface).readObject(device, GMCS_ID, childTrackId)
+    }
+
+    @Test
+    fun otsOperations_areSerializedAndQueued() {
+        transitionToConnected()
+
+        val trackObjectId1 = 0x1111L
+        val trackObjectId2 = 0x2222L
+
+        // 1. Send first track change event. It should run immediately.
+        val event1 = McpStackEvent.CurrentTrackObjectIdChanged(device, GMCS_ID, trackObjectId1)
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, event1)
+
+        verify(nativeInterface).readObject(device, GMCS_ID, trackObjectId1)
+        verify(nativeInterface, never()).readObject(device, GMCS_ID, trackObjectId2)
+
+        // 2. Send second track change event. It should be queued, not executed.
+        val event2 = McpStackEvent.CurrentTrackObjectIdChanged(device, GMCS_ID, trackObjectId2)
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, event2)
+
+        // Verify still not called for track 2
+        verify(nativeInterface, never()).readObject(device, GMCS_ID, trackObjectId2)
+
+        // 3. Complete first read. It should trigger the queued second read.
+        val readResultEvent1 =
+            McpStackEvent.ObjectReadResult(
+                device = device,
+                mediaControllerId = GMCS_ID,
+                status = OtsTransferStatus.SUCCESS.value,
+                objectId = trackObjectId1,
+                name = null,
+                typeUuid = UUID_TRACK_OBJECT_TYPE,
+                currentSize = 0,
+                properties = 0,
+                data = byteArrayOf(),
+            )
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, readResultEvent1)
+
+        verify(nativeInterface).readObject(device, GMCS_ID, trackObjectId2)
+    }
+
+    @EnableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
+    @Test
+    fun onBrowseRequest_whenCacheEmpty_triggersDiscoveryThenRead() {
+        transitionToConnected()
+
+        // Initialize the player state in the map so player is not null
+        val playerEvent = McpStackEvent.MediaPlayerNameChanged(device, GMCS_ID, "Test Player")
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, playerEvent)
+
+        val captor = argumentCaptor<MediaSource>()
+        verify(mediaAudioServer).registerMediaSource(captor.capture())
+        val registeredSource = captor.firstValue
+
+        val parentGroupId = 0x9999L
+
+        // 1. Trigger browse request. Since cache is empty, it should trigger discovery, not read.
+        val browseRequest =
+            MediaSource.BrowseRequest(mediaId = "group_${device.address}_${GMCS_ID}_$parentGroupId")
+        val browseResult = registeredSource.onBrowseRequest(browseRequest)
+
+        assertThat(browseResult.status).isEqualTo(MediaSource.BrowseStatus.DOWNLOAD_PENDING)
+        verify(nativeInterface).discoverAllObjectsMetadata(device, GMCS_ID)
+        verify(nativeInterface, never()).readObject(device, GMCS_ID, parentGroupId)
+
+        // 2. Complete discovery. It should trigger the queued group read.
+        val discoveryEvent =
+            McpStackEvent.ObjectDiscoveryComplete(
+                device,
+                GMCS_ID,
+                OtsTransferStatus.SUCCESS.value,
+                byteArrayOf(),
+            )
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, discoveryEvent)
+
+        verify(nativeInterface).readObject(device, GMCS_ID, parentGroupId)
+    }
+
+    @EnableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
+    @Test
+    fun onGetRoot_returnsStaticRootAndPlayerNodeMapsToCurrentGroup() {
+        transitionToConnected()
+
+        // Set current group object id to 0x5555L
+        val currentGroupEvent = McpStackEvent.CurrentGroupObjectIdChanged(device, GMCS_ID, 0x5555L)
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, currentGroupEvent)
+
+        val captor = argumentCaptor<MediaSource>()
+        verify(mediaAudioServer).registerMediaSource(captor.capture())
+        val registeredSource = captor.firstValue
+
+        // 1. Verify onGetRoot returns static root ID with device name or address as title
+        val rootNode = requireNotNull(registeredSource.onGetRoot())
+        assertThat(rootNode.mediaId).startsWith("root_${device.address}")
+        assertThat(rootNode.metadata?.title).isEqualTo(device.name ?: device.address)
+
+        // 2. Trigger browse request for the static root (should return player node)
+        val rootBrowseRequest = MediaSource.BrowseRequest(mediaId = rootNode.mediaId)
+        val rootBrowseResult = registeredSource.onBrowseRequest(rootBrowseRequest)
+        assertThat(rootBrowseResult.status).isEqualTo(MediaSource.BrowseStatus.SUCCESS)
+        val results = requireNotNull(rootBrowseResult.results)
+        assertThat(results).hasSize(1)
+        val playerNode = results[0]
+        assertThat(playerNode.mediaId).isEqualTo("player_${device.address}_$GMCS_ID")
+
+        // 3. Trigger browse request for the player node (should map to current group 0x5555L)
+        val playerBrowseRequest = MediaSource.BrowseRequest(mediaId = playerNode.mediaId)
+        val playerBrowseResult = registeredSource.onBrowseRequest(playerBrowseRequest)
+
+        // It should queue discovery first if cache is empty
+        assertThat(playerBrowseResult.status).isEqualTo(MediaSource.BrowseStatus.DOWNLOAD_PENDING)
+        verify(nativeInterface).discoverAllObjectsMetadata(device, GMCS_ID)
+
+        // Simulate discovery complete
+        val discoveryEvent =
+            McpStackEvent.ObjectDiscoveryComplete(
+                device,
+                GMCS_ID,
+                OtsTransferStatus.SUCCESS.value,
+                byteArrayOf(),
+            )
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, discoveryEvent)
+
+        // It should then trigger read for current group 0x5555L
+        verify(nativeInterface).readObject(device, GMCS_ID, 0x5555L)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
+    fun onBrowseRequest_whenOtsUnsupported_returnsErrorBrowseNotSupportedAndMakesPlayerUnbrowsable() {
+        transitionToConnected()
+
+        val captor = argumentCaptor<MediaSource>()
+        verify(mediaAudioServer).registerMediaSource(captor.capture())
+        val registeredSource = captor.firstValue
+
+        // Simulate discovery complete with UNSUPPORTED_FEATURES (no OTS)
+        val discoveryEvent =
+            McpStackEvent.ObjectDiscoveryComplete(
+                device,
+                GMCS_ID,
+                OtsTransferStatus.UNSUPPORTED_FEATURES.value,
+                null,
+            )
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, discoveryEvent)
+
+        // 1. Browsing player node should return ERROR_BROWSE_NOT_SUPPORTED
+        val playerBrowseRequest =
+            MediaSource.BrowseRequest(mediaId = "player_${device.address}_$GMCS_ID")
+        val playerBrowseResult = registeredSource.onBrowseRequest(playerBrowseRequest)
+        assertThat(playerBrowseResult.status)
+            .isEqualTo(MediaSource.BrowseStatus.ERROR_BROWSE_NOT_SUPPORTED)
+
+        // 2. Browsing root node should return player node with isBrowsable = false
+        val rootNode = requireNotNull(registeredSource.onGetRoot())
+        val rootBrowseResult =
+            registeredSource.onBrowseRequest(MediaSource.BrowseRequest(mediaId = rootNode.mediaId))
+        assertThat(rootBrowseResult.status).isEqualTo(MediaSource.BrowseStatus.SUCCESS)
+        val results = requireNotNull(rootBrowseResult.results)
+        assertThat(results).hasSize(1)
+        val playerNode = results[0]
+        assertThat(playerNode.isBrowsable).isFalse()
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
+    fun onBrowseRequest_whenDiscoveryCompleteAndNoGroup_returnsEmptyList() {
+        transitionToConnected()
+
+        val captor = argumentCaptor<MediaSource>()
+        verify(mediaAudioServer).registerMediaSource(captor.capture())
+        val registeredSource = captor.firstValue
+
+        // Simulate discovery complete with SUCCESS (OTS supported, but group ID is still 0L)
+        val discoveryEvent =
+            McpStackEvent.ObjectDiscoveryComplete(
+                device,
+                GMCS_ID,
+                OtsTransferStatus.SUCCESS.value,
+                byteArrayOf(),
+            )
+        sendAndDispatchMessage(McpClientStateMachine.MESSAGE_STACK_EVENT, discoveryEvent)
+
+        // Browsing player node should return SUCCESS with empty list instead of DOWNLOAD_PENDING
+        val playerBrowseRequest =
+            MediaSource.BrowseRequest(mediaId = "player_${device.address}_$GMCS_ID")
+        val playerBrowseResult = registeredSource.onBrowseRequest(playerBrowseRequest)
+        assertThat(playerBrowseResult.status).isEqualTo(MediaSource.BrowseStatus.SUCCESS)
+        assertThat(playerBrowseResult.results).isEmpty()
+    }
+
+    private fun serializeMetadata(
+        objectId: Long,
+        name: String,
+        typeUuid: java.util.UUID,
+        currentSize: Int,
+        properties: Int,
+    ): ByteArray {
+        val nameBytes = name.toByteArray(java.nio.charset.StandardCharsets.UTF_8)
+        val size = 8 + 4 + nameBytes.size + 16 + 4 + 4
+        val buffer = java.nio.ByteBuffer.allocate(size).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        buffer.putLong(objectId)
+        buffer.putInt(nameBytes.size)
+        buffer.put(nameBytes)
+        buffer.putLong(typeUuid.leastSignificantBits)
+        buffer.putLong(typeUuid.mostSignificantBits)
+        buffer.putInt(currentSize)
+        buffer.putInt(properties)
+        return buffer.array()
+    }
+
+    private fun serializeId3v2Tag(
+        frames: Map<String, String>,
+        apicData: ByteArray? = null,
+    ): ByteArray {
+        val frameBytesList = mutableListOf<ByteArray>()
+        var totalFrameSize = 0
+        for ((frameId, value) in frames) {
+            val valueBytes = value.toByteArray(java.nio.charset.StandardCharsets.UTF_8)
+            val frameData = ByteArray(1 + valueBytes.size)
+            frameData[0] = 3 // UTF-8 encoding
+            System.arraycopy(valueBytes, 0, frameData, 1, valueBytes.size)
+
+            val frameHeader = java.nio.ByteBuffer.allocate(10).order(java.nio.ByteOrder.BIG_ENDIAN)
+            frameHeader.put(frameId.toByteArray(java.nio.charset.StandardCharsets.US_ASCII))
+
+            // Version 4 frame sizes are synchsafe
+            val size = frameData.size
+            val fb1 = (size shr 21) and 0x7F
+            val fb2 = (size shr 14) and 0x7F
+            val fb3 = (size shr 7) and 0x7F
+            val fb4 = size and 0x7F
+            frameHeader.put(fb1.toByte())
+            frameHeader.put(fb2.toByte())
+            frameHeader.put(fb3.toByte())
+            frameHeader.put(fb4.toByte())
+
+            frameHeader.putShort(0) // Flags
+
+            frameBytesList.add(frameHeader.array() + frameData)
+            totalFrameSize += 10 + frameData.size
+        }
+
+        if (apicData != null) {
+            val frameHeader = java.nio.ByteBuffer.allocate(10).order(java.nio.ByteOrder.BIG_ENDIAN)
+            frameHeader.put("APIC".toByteArray(java.nio.charset.StandardCharsets.US_ASCII))
+            val size = apicData.size
+            frameHeader.put(((size shr 21) and 0x7F).toByte())
+            frameHeader.put(((size shr 14) and 0x7F).toByte())
+            frameHeader.put(((size shr 7) and 0x7F).toByte())
+            frameHeader.put((size and 0x7F).toByte())
+            frameHeader.putShort(0)
+            frameBytesList.add(frameHeader.array() + apicData)
+            totalFrameSize += 10 + apicData.size
+        }
+
+        val header = java.nio.ByteBuffer.allocate(10).order(java.nio.ByteOrder.BIG_ENDIAN)
+        header.put("ID3".toByteArray(java.nio.charset.StandardCharsets.US_ASCII))
+        header.put(0x04) // version 4
+        header.put(0x00) // revision
+        header.put(0x00) // flags
+        // Synchsafe integer conversion of totalFrameSize
+        val b1 = (totalFrameSize shr 21) and 0x7F
+        val b2 = (totalFrameSize shr 14) and 0x7F
+        val b3 = (totalFrameSize shr 7) and 0x7F
+        val b4 = totalFrameSize and 0x7F
+        header.put(b1.toByte())
+        header.put(b2.toByte())
+        header.put(b3.toByte())
+        header.put(b4.toByte())
+
+        var result = header.array()
+        for (fb in frameBytesList) {
+            result += fb
+        }
+        return result
+    }
+
+    private fun serializeGroupObject(children: List<Pair<Int, Long>>): ByteArray {
+        val buffer =
+            java.nio.ByteBuffer.allocate(children.size * 7).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        for ((type, childId) in children) {
+            buffer.put(type.toByte())
+            for (i in 0 until 6) {
+                buffer.put(((childId shr (i * 8)) and 0xFF).toByte())
+            }
+        }
+        return buffer.array()
     }
 
     private fun transitionToConnected() {

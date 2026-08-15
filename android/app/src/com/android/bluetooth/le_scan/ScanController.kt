@@ -709,7 +709,12 @@ constructor(
 
     // Check and deliver scan results for different scan clients.
     private fun deliverBatchScan(client: ScanClient, allResults: Set<ScanResult>) {
-        val permittedResults = permittedResults(adapterService, client, allResults)
+        val permittedResults = permittedResults(adapterService, client, allResults).toMutableList()
+        if (client.hasDisavowedLocation) {
+            permittedResults.removeIf {
+                ScanResultValidator.isLocationDenyListed(adapterService, it)
+            }
+        }
         if (!client.isFiltered) {
             sendBatchScanResults(client, permittedResults)
             return

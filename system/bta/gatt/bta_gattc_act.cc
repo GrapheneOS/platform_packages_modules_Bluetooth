@@ -60,7 +60,6 @@ using namespace bluetooth;
 
 static void bta_gattc_cmpl_cback(tCONN_ID conn_id, tGATTC_OPTYPE op, tGATT_STATUS status,
                                  tGATT_CL_COMPLETE* p_data);
-static void bta_gattc_offloaded_service_chg_cback(tCONN_ID conn_id);
 
 /* opcode(tGATTC_OPTYPE) order has to be comply with internal event order */
 static uint16_t bta_gattc_opcode_to_int_evt[] = {
@@ -166,7 +165,6 @@ AppId BTA_GATTC_AppRegister(const std::string& name, const tBTA_GATTC_CBACK* p_c
           .p_conn_update_cb = p_cback->p_conn_update_cb,
           .p_subrate_chg_cb = p_cback->p_subrate_chg_cb,
           .p_characteristics_unoffloaded_cb = p_cback->p_characteristics_unoffloaded_cb,
-          .p_offloaded_service_chg_cb = bta_gattc_offloaded_service_chg_cback,
   };
 
   uint8_t app_id = stack::appRegister(name, &local_gattc_cback, eatt_support);
@@ -683,20 +681,4 @@ static void bta_gattc_cmpl_cback(tCONN_ID conn_id, tGATTC_OPTYPE op, tGATT_STATU
   }
 
   bta_gattc_op_cmpl(p_clcb, op, status, p_data);
-}
-
-static void bta_gattc_offloaded_service_chg_cback(tCONN_ID conn_id) {
-  log::info("conn_id:{}", conn_id);
-  tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_conn_id(conn_id);
-  if (!p_clcb || !p_clcb->p_srcb) {
-    log::error("conn_id:{} not found", conn_id);
-    return;
-  }
-  bta_gattc_service_discovery_initiate_or_queue_restart(p_clcb->p_srcb->server_bda,
-                                                        p_clcb->transport);
-
-  /* notify application for service change */
-  if (p_clcb->p_rcb && p_clcb->p_rcb->cback.p_srvc_chg_cb) {
-    p_clcb->p_rcb->cback.p_srvc_chg_cb(p_clcb->p_srcb->server_bda, conn_id);
-  }
 }

@@ -22,6 +22,7 @@ import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 
 import static java.util.Objects.requireNonNull;
 
+import android.annotation.NonNull;
 import android.app.Activity;
 import android.app.AlarmManager;
 import android.app.PendingIntent;
@@ -760,7 +761,8 @@ public class BluetoothMapService extends ConnectableProfile {
      * @param masInst a reference to the calling MAS instance.
      * @return true if the connection was accepted, false otherwise
      */
-    public boolean onConnect(BluetoothDevice remoteDevice, BluetoothMapMasInstance masInst) {
+    public boolean onConnect(
+            @NonNull BluetoothDevice remoteDevice, @NonNull BluetoothMapMasInstance masInst) {
         boolean sendIntent = false;
         boolean cancelConnection = false;
 

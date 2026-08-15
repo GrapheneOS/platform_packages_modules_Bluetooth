@@ -45,47 +45,43 @@ public:
   void SetBool(const std::string& section, const std::string& property, bool value);
   std::optional<bool> GetBool(const std::string& section, const std::string& property) const;
   void SetUint64(const std::string& section, const std::string& property, uint64_t value);
-  std::optional<uint64_t> GetUint64(const std::string& section, const std::string& property) const;
   void SetUint32(const std::string& section, const std::string& property, uint32_t value);
-  std::optional<uint32_t> GetUint32(const std::string& section, const std::string& property) const;
   void SetInt64(const std::string& section, const std::string& property, int64_t value);
-  std::optional<int64_t> GetInt64(const std::string& section, const std::string& property) const;
   void SetInt(const std::string& section, const std::string& property, int value);
-  std::optional<int> GetInt(const std::string& section, const std::string& property) const;
   void SetBin(const std::string& section, const std::string& property,
               const std::vector<uint8_t>& value);
   std::optional<std::vector<uint8_t>> GetBin(const std::string& section,
                                              const std::string& property) const;
 
-  template <typename T,
-            typename std::enable_if<std::is_signed_v<T> && std::is_integral_v<T>, int>::type = 0>
-  std::optional<T> Get(const std::string& section, const std::string& property) {
-    auto value = GetInt64(section, property);
-    if (!value) {
-      return std::nullopt;
-    }
-    if (!common::IsNumberInNumericLimits<T>(*value)) {
-      return std::nullopt;
-    }
-    return static_cast<T>(*value);
-  }
+  template <std::signed_integral T>
+  std::optional<T> Get(const std::string& section, const std::string& property);
 
-  template <typename T,
-            typename std::enable_if<std::is_unsigned_v<T> && std::is_integral_v<T>, int>::type = 0>
-  std::optional<T> Get(const std::string& section, const std::string& property) {
-    auto value = GetUint64(section, property);
-    if (!value) {
-      return std::nullopt;
-    }
-    if (!common::IsNumberInNumericLimits<T>(*value)) {
-      return std::nullopt;
-    }
-    return static_cast<T>(*value);
-  }
+  template <std::unsigned_integral T>
+  std::optional<T> Get(const std::string& section, const std::string& property);
 
 private:
   ConfigCache& config_cache_;
 };
+
+extern template std::optional<char> ConfigCacheHelper::Get<char>(const std::string&,
+                                                                 const std::string&);
+extern template std::optional<int> ConfigCacheHelper::Get<int>(const std::string&,
+                                                               const std::string&);
+extern template std::optional<long> ConfigCacheHelper::Get<long>(const std::string&,
+                                                                 const std::string&);
+extern template std::optional<long long> ConfigCacheHelper::Get<long long>(const std::string&,
+                                                                           const std::string&);
+
+extern template std::optional<unsigned char> ConfigCacheHelper::Get<unsigned char>(
+        const std::string&, const std::string&);
+extern template std::optional<unsigned short> ConfigCacheHelper::Get<unsigned short>(
+        const std::string&, const std::string&);
+extern template std::optional<unsigned int> ConfigCacheHelper::Get<unsigned int>(
+        const std::string&, const std::string&);
+extern template std::optional<unsigned long> ConfigCacheHelper::Get<unsigned long>(
+        const std::string&, const std::string&);
+extern template std::optional<unsigned long long> ConfigCacheHelper::Get<unsigned long long>(
+        const std::string&, const std::string&);
 
 }  // namespace storage
 }  // namespace bluetooth

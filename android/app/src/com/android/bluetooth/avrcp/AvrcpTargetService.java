@@ -282,11 +282,6 @@ public class AvrcpTargetService extends ProfileService {
         }
     }
 
-    /** Returns the {@link AvrcpCoverArtService} instance. */
-    public AvrcpCoverArtService getCoverArtService() {
-        return mAvrcpCoverArtService;
-    }
-
     @Override
     protected IProfileServiceBinder initBinder() {
         return null;
