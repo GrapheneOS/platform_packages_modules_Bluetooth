@@ -18,10 +18,10 @@ package com.android.bluetooth.hfp;
 
 /** An object that represents AG indicator enable states */
 public class HeadsetAgIndicatorEnableState extends HeadsetMessageObject {
-    public boolean service;
-    public boolean roam;
-    public boolean signal;
-    public boolean battery;
+    private final boolean service;
+    private final boolean roam;
+    private final boolean signal;
+    private final boolean battery;
 
     HeadsetAgIndicatorEnableState(
             boolean newService, boolean newRoam, boolean newSignal, boolean newBattery) {
@@ -31,12 +31,27 @@ public class HeadsetAgIndicatorEnableState extends HeadsetMessageObject {
         battery = newBattery;
     }
 
+    public boolean getService() {
+        return service;
+    }
+
+    public boolean getRoam() {
+        return roam;
+    }
+
+    public boolean getSignal() {
+        return signal;
+    }
+
+    public boolean getBattery() {
+        return battery;
+    }
+
     @Override
     public boolean equals(Object obj) {
-        if (!(obj instanceof HeadsetAgIndicatorEnableState)) {
+        if (!(obj instanceof HeadsetAgIndicatorEnableState other)) {
             return false;
         }
-        HeadsetAgIndicatorEnableState other = (HeadsetAgIndicatorEnableState) obj;
         return service == other.service
                 && roam == other.roam
                 && signal == other.signal
