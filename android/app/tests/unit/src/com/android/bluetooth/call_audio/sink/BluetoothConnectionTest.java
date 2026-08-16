@@ -176,6 +176,34 @@ public class BluetoothConnectionTest {
     }
 
     @Test
+    public void handleCallChanged_addressUpdatedFromNullToSomething_getAddressHasNewAddress() {
+        doReturn(null).when(mCall).getUri();
+        mBluetoothConnection = new BluetoothConnection(mDevice, mCall, mConnectionService);
+        assertThat(mBluetoothConnection.getAddress()).isNull();
+
+        doReturn(TEST_NUMBER).when(mCall).getUri();
+        mBluetoothConnection.updateCall(mCall);
+        mBluetoothConnection.handleCallChanged();
+
+        assertThat(mBluetoothConnection.getAddress())
+                .isEqualTo(Uri.fromParts(PhoneAccount.SCHEME_TEL, TEST_NUMBER, null));
+    }
+
+    @Test
+    public void handleCallChanged_addressUpdatedFromSomethingToNewValue_getAddressHasNewAddress() {
+        mBluetoothConnection = new BluetoothConnection(mDevice, mCall, mConnectionService);
+        assertThat(mBluetoothConnection.getAddress())
+                .isEqualTo(Uri.fromParts(PhoneAccount.SCHEME_TEL, TEST_NUMBER, null));
+
+        doReturn(TEST_NUMBER_2).when(mCall).getUri();
+        mBluetoothConnection.updateCall(mCall);
+        mBluetoothConnection.handleCallChanged();
+
+        assertThat(mBluetoothConnection.getAddress())
+                .isEqualTo(Uri.fromParts(PhoneAccount.SCHEME_TEL, TEST_NUMBER_2, null));
+    }
+
+    @Test
     public void handleCallChanged_featuresUpdated() {
         mBluetoothConnection = new BluetoothConnection(mDevice, mCall, mConnectionService);
 

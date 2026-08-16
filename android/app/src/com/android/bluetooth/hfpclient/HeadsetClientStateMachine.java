@@ -412,12 +412,17 @@ public class HeadsetClientStateMachine extends StateMachine {
     // Call Controls
 
     public HfpClientCall dial(String number) {
+        if (number == null || number.isEmpty()) {
+            warn("dial(number=" + number + "): Cannot dial call using given number");
+            return null;
+        }
+
         HfpClientCall call =
                 new HfpClientCall(
                         mDevice,
-                        HeadsetClientStateMachine.HF_ORIGINATED_CALL_ID,
+                        HF_ORIGINATED_CALL_ID,
                         CALL_STATE_DIALING,
-                        (number == null ? "" : number),
+                        number,
                         true /* outgoing */,
                         mInBandRing,
                         this);
@@ -427,9 +432,6 @@ public class HeadsetClientStateMachine extends StateMachine {
     }
 
     public void conference(UUID call1, UUID call2) {
-        // TODO: Conferencing in the Telecom framework doesn't require an immediate Conference
-        // object like dialing does. So we can just package the two calls to be conferences and then
-        // see, just in time, if those two calls can be conferenced.
         sendMessage(CONFERENCE, new ConferenceRequest(call1, call2));
     }
 
