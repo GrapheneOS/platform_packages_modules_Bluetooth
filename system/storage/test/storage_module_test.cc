@@ -18,7 +18,6 @@
 #include <bluetooth/storage/config_cache.h>
 #include <bluetooth/storage/config_keys.h>
 #include <bluetooth/storage/device.h>
-#include <bluetooth/storage/legacy_config_file.h>
 #include <bluetooth/storage/storage_module.h>
 #include <com_android_bluetooth_flags.h>
 #include <gmock/gmock.h>
@@ -32,6 +31,7 @@
 #include <thread>
 
 #include "common/bind.h"
+#include "legacy_config_file.h"
 #include "os/fake_timer/fake_timerfd.h"
 #include "os/files.h"
 #include "storage_module_impl.h"
