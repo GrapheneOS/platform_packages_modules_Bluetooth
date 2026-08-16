@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2018 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,74 +14,38 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth.hfp;
+package com.android.bluetooth.hfp
 
 /** An object that represents AG indicator enable states */
-public class HeadsetAgIndicatorEnableState extends HeadsetMessageObject {
-    private final boolean service;
-    private final boolean roam;
-    private final boolean signal;
-    private final boolean battery;
+data class HeadsetAgIndicatorEnableState(
+    val service: Boolean,
+    val roam: Boolean,
+    val signal: Boolean,
+    val battery: Boolean,
+) : HeadsetMessageObject() {
 
-    HeadsetAgIndicatorEnableState(
-            boolean newService, boolean newRoam, boolean newSignal, boolean newBattery) {
-        service = newService;
-        roam = newRoam;
-        signal = newSignal;
-        battery = newBattery;
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is HeadsetAgIndicatorEnableState) return false
+
+        return service == other.service &&
+            roam == other.roam &&
+            signal == other.signal &&
+            battery == other.battery
     }
 
-    public boolean getService() {
-        return service;
+    override fun hashCode(): Int {
+        var result = 0
+        if (service) result += 1
+        if (roam) result += 2
+        if (signal) result += 4
+        if (battery) result += 8
+        return result
     }
 
-    public boolean getRoam() {
-        return roam;
-    }
-
-    public boolean getSignal() {
-        return signal;
-    }
-
-    public boolean getBattery() {
-        return battery;
-    }
-
-    @Override
-    public boolean equals(Object obj) {
-        if (!(obj instanceof HeadsetAgIndicatorEnableState other)) {
-            return false;
-        }
-        return service == other.service
-                && roam == other.roam
-                && signal == other.signal
-                && battery == other.battery;
-    }
-
-    @Override
-    public int hashCode() {
-        int result = 0;
-        if (service) result += 1;
-        if (roam) result += 2;
-        if (signal) result += 4;
-        if (battery) result += 8;
-        return result;
-    }
-
-    @Override
-    public void buildString(StringBuilder builder) {
-        if (builder == null) {
-            return;
-        }
-        builder.append(this.getClass().getSimpleName())
-                .append("[service=")
-                .append(service)
-                .append(", roam=")
-                .append(roam)
-                .append(", signal=")
-                .append(signal)
-                .append(", battery=")
-                .append(battery)
-                .append("]");
+    override fun buildString(builder: StringBuilder) {
+        builder.append(
+            "${javaClass.simpleName}[service=$service, roam=$roam, signal=$signal, battery=$battery]"
+        )
     }
 }
