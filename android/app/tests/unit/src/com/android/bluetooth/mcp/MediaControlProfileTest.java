@@ -277,7 +277,7 @@ public class MediaControlProfileTest {
         verify(mGMcsService, timeout(100).times(2)).updatePlayerState(stateMapCaptor.capture());
         stateMap = stateMapCaptor.getValue();
 
-        assertThat(stateMap).containsKey(PlayerStateField.PLAYER_NAME);
+        assertThat(stateMap).doesNotContainKey(PlayerStateField.PLAYER_NAME);
 
         // state changed
         assertThat(stateMap).containsKey(PlayerStateField.PLAYBACK_STATE);
@@ -313,7 +313,7 @@ public class MediaControlProfileTest {
         verify(mGMcsService, timeout(100).times(2)).updatePlayerState(stateMapCaptor.capture());
         stateMap = stateMapCaptor.getValue();
 
-        assertThat(stateMap).containsKey(PlayerStateField.PLAYER_NAME);
+        assertThat(stateMap).doesNotContainKey(PlayerStateField.PLAYER_NAME);
 
         // state changed
         assertThat(stateMap).containsKey(PlayerStateField.PLAYBACK_STATE);
@@ -327,6 +327,20 @@ public class MediaControlProfileTest {
         // metadata changed
         assertThat(stateMap).containsKey(PlayerStateField.TRACK_DURATION);
         assertThat(stateMap).containsKey(PlayerStateField.TRACK_TITLE);
+    }
+
+    @Test
+    public void testOnCurrentPlayerStateUpdate_whenPlayerChanged() {
+        MediaPlayerWrapper newPlayer = org.mockito.Mockito.mock(MediaPlayerWrapper.class);
+        doReturn("NewPlayer").when(newPlayer).getPackageName();
+        doReturn("NewPlayerLabel").when(mApplicationInfo).loadLabel(any(PackageManager.class));
+        doReturn(newPlayer).when(mMediaPlayerList).getActivePlayer();
+
+        mMediaControlProfile.onCurrentPlayerStateUpdated(true, true);
+        verify(mGMcsService, timeout(100).times(2)).updatePlayerState(stateMapCaptor.capture());
+        HashMap stateMap = stateMapCaptor.getValue();
+
+        assertThat(stateMap).containsKey(PlayerStateField.PLAYER_NAME);
     }
 
     private void testHandleTrackPositionSetRequest(long position, long duration, int times) {
