@@ -378,20 +378,24 @@ public class HidDeviceService extends ProfileService {
     }
 
     synchronized boolean unregisterApp() {
-        Log.i(TAG, "unregisterApp()");
-
         int callingUid = Binder.getCallingUid();
-        return unregisterAppUid(callingUid);
+        if (!unregisterAppUid(callingUid)) {
+            Log.w(
+                    TAG,
+                    "unregisterApp(): failed for uid="
+                            + callingUid
+                            + " (mismatched UID, already unregistered, or native failure)");
+            return false;
+        }
+        return true;
     }
 
     private synchronized boolean unregisterAppUid(int uid) {
-        Log.i(TAG, "unregisterAppUid(): uid=" + uid);
-
         if (mUserUid != 0 && (uid == mUserUid || uid < Process.FIRST_APPLICATION_UID)) {
+            Log.i(TAG, "unregisterAppUid(): unregistering uid=" + uid);
             mUserUid = 0;
             return mNativeInterface.unregisterApp();
         }
-        Log.w(TAG, "unregisterAppUid(): caller UID doesn't match user UID");
         return false;
     }
 
