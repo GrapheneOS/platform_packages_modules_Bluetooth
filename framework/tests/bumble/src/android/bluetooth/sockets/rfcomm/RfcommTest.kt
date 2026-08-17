@@ -89,6 +89,7 @@ class RfcommTest {
             InstrumentationRegistry.getInstrumentation().getUiAutomation(),
             Manifest.permission.BLUETOOTH_CONNECT,
             Manifest.permission.BLUETOOTH_PRIVILEGED,
+            Manifest.permission.LOCAL_MAC_ADDRESS,
             Manifest.permission.MODIFY_PHONE_STATE,
         )
     @get:Rule(order = 2) val bumble = PandoraDevice()
@@ -105,11 +106,8 @@ class RfcommTest {
 
     private var connectionCounter = 1
 
-    @OptIn(ExperimentalStdlibApi::class)
-    private val bdAddrFormat = HexFormat { bytes { byteSeparator = ":" } }
-    @OptIn(ExperimentalStdlibApi::class)
-    private val localAddress: ByteString =
-        ByteString.copyFrom("DA:4C:10:DE:00:00".hexToByteArray(bdAddrFormat))
+    private val localAddress: ByteString
+        get() = ByteString.copyFrom(adapter.address.toAddressBytes())
 
     private val BLE_SCAN_ALWAYS_AVAILABLE = "ble_scan_always_enabled"
 
