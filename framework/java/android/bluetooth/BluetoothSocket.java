@@ -19,6 +19,8 @@ package android.bluetooth;
 import static android.Manifest.permission.BLUETOOTH_CONNECT;
 import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
 
+import static java.util.Objects.requireNonNullElseGet;
+
 import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
@@ -296,11 +298,7 @@ public final class BluetoothSocket implements Closeable {
         if (VDBG) Log.d(TAG, "Creating new BluetoothSocket of type: " + type);
         mRemoteDevice = Optional.empty(); // Only when this is for BluetoothServerSocket
 
-        if (uuid != null) {
-            mUuid = uuid;
-        } else {
-            mUuid = new ParcelUuid(new UUID(0, 0));
-        }
+        mUuid = requireNonNullElseGet(uuid, () -> new ParcelUuid(new UUID(0, 0)));
         mAuth = auth;
         mAuthPitm = pitm;
         mMin16DigitPin = min16DigitPin;
