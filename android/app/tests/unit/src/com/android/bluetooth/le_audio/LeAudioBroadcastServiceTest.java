@@ -99,6 +99,7 @@ import com.android.bluetooth.le_scan.ScanController;
 import com.android.bluetooth.metrics.MetricsLogger;
 import com.android.bluetooth.storage.BaseRealStorageManagerTest;
 import com.android.bluetooth.tbs.TbsService;
+import com.android.bluetooth.util.Text;
 import com.android.bluetooth.vc.VolumeControlService;
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
 import com.android.tests.bluetooth.BluetoothTestRunner;
@@ -120,6 +121,7 @@ import org.mockito.hamcrest.MockitoHamcrest;
 
 import platform.test.runner.parameterized.Parameters;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -878,6 +880,77 @@ public class LeAudioBroadcastServiceTest extends BaseRealStorageManagerTest {
         // 4. Verify native updateMetadata is NOT called (because of null metadata check)
         verify(mLeAudioBroadcasterNativeInterface, never())
                 .updateMetadata(anyInt(), anyString(), any(byte[].class), any(byte[][].class));
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_SOURCE_PROGRAM_INFO_UPDATE)
+    public void testBroadcastSourceProgramInfoUpdate_LongTitleTruncated() throws RemoteException {
+        int broadcastId = 243;
+        byte[] code = {0x00, 0x01, 0x00, 0x02};
+
+        synchronized (mService.mBroadcastCallbacks) {
+            mService.mBroadcastCallbacks.register(mCallbacks);
+        }
+
+        // 1. Start broadcast and verify streaming state
+        BluetoothLeAudioContentMetadata meta =
+                new BluetoothLeAudioContentMetadata.Builder()
+                        .setLanguage("deu")
+                        .setProgramInfo("Initial Program Info")
+                        .build();
+        startBroadcastAndVerify(broadcastId, buildBroadcastSettingsFromMetadata(meta, code, 1));
+
+        // 2. Verify MediaPlayerList was started
+        assertThat(mService.mMediaPlayerList).isNotNull();
+
+        // Inject metadata stack event to populate mMetadata in service
+        LeAudioStackEvent metadataEvent =
+                new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_BROADCAST_METADATA_CHANGED);
+        metadataEvent.valueInt1 = broadcastId;
+        metadataEvent.broadcastMetadata = createBroadcastMetadata();
+        mService.messageFromNative(metadataEvent);
+        mLooper.dispatchAll();
+
+        // 3. Simulate MediaPlayerList callback with a long title (> 254 bytes)
+        String longTitle =
+                "🔥రాజమార్గం ఓపెన్ అయ్యిందోచ్ 🥳|| "
+                        + "డ్రైవింగ్ చేస్తుంటే ఎలా ఉందో మీరే చూడండి "
+                        + "😱మన డ్రోన్ క్రాష్ అయ్యింది🥺";
+        assertThat(longTitle.getBytes(StandardCharsets.UTF_8).length).isGreaterThan(254);
+
+        android.os.Bundle bundle = new android.os.Bundle();
+        bundle.putString(android.media.MediaMetadata.METADATA_KEY_TITLE, longTitle);
+        MediaData data =
+                new MediaData(
+                        new Metadata.Builder().fromBundle(bundle).build(), null, new ArrayList<>());
+
+        // Verify this does not crash or throw IllegalArgumentException
+        mService.mMediaPlayerCallback.run(data);
+        mLooper.dispatchAll();
+
+        // 4. Verify native updateMetadata is called
+        verify(mLeAudioBroadcasterNativeInterface)
+                .updateMetadata(
+                        eq(broadcastId),
+                        eq(TEST_BROADCAST_NAME),
+                        any(byte[].class),
+                        any(byte[][].class));
+
+        // 5. Verify service metadata is truncated to <= 254 bytes
+        List<BluetoothLeBroadcastMetadata> metadataList = mService.getAllBroadcastMetadata();
+        assertThat(metadataList).hasSize(1);
+        BluetoothLeBroadcastMetadata updatedMetadata = metadataList.get(0);
+        String expectedTruncatedTitle =
+                Text.truncateUtf8String(
+                        longTitle, LeAudioService.LE_AUDIO_METADATA_LTV_MAX_LEN_BYTES);
+        assertThat(expectedTruncatedTitle.getBytes(StandardCharsets.UTF_8).length)
+                .isAtMost(LeAudioService.LE_AUDIO_METADATA_LTV_MAX_LEN_BYTES);
+        assertThat(updatedMetadata.getPublicBroadcastMetadata().getProgramInfo())
+                .isEqualTo(expectedTruncatedTitle);
+        for (BluetoothLeBroadcastSubgroup subgroup : updatedMetadata.getSubgroups()) {
+            assertThat(subgroup.getContentMetadata().getProgramInfo())
+                    .isEqualTo(expectedTruncatedTitle);
+        }
     }
 
     private void initializeNative() {

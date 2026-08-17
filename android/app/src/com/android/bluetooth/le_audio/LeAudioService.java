@@ -100,6 +100,7 @@ import com.android.bluetooth.profile.ConnectableProfile;
 import com.android.bluetooth.profile.ProfileService;
 import com.android.bluetooth.storage.BluetoothStorageManager;
 import com.android.bluetooth.tbs.TbsGatt;
+import com.android.bluetooth.util.Text;
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
 
@@ -159,6 +160,13 @@ public class LeAudioService extends ConnectableProfile {
                     .setCodecType(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3)
                     .setSampleRate(BluetoothLeAudioCodecConfig.SAMPLE_RATE_48000)
                     .build();
+
+    /**
+     * Maximum allowed length for a single LTV (Length-Type-Value) metadata entry value in bytes.
+     * The LTV Length field is 1 octet (0-255), where Length = sizeof(Type) + sizeof(Value) = 1 + N.
+     * Therefore, maximum Value length is 255 - 1 = 254 bytes.
+     */
+    @VisibleForTesting static final int LE_AUDIO_METADATA_LTV_MAX_LEN_BYTES = 254;
 
     private final ReentrantReadWriteLock mGroupReadWriteLock = new ReentrantReadWriteLock();
     private final Lock mGroupReadLock = mGroupReadWriteLock.readLock();
@@ -3772,6 +3780,12 @@ public class LeAudioService extends ConnectableProfile {
             Log.w(TAG, "updateStreamingBroadcastsProgramInfo: Native interface not available.");
             return;
         }
+        if (title == null) {
+            return;
+        }
+
+        // Truncate to fit within a single LTV structure (max 254 bytes)
+        String truncatedTitle = Text.truncateUtf8String(title, LE_AUDIO_METADATA_LTV_MAX_LEN_BYTES);
 
         for (Map.Entry<Integer, LeAudioBroadcastDescriptor> entry :
                 mBroadcastDescriptors.entrySet()) {
@@ -3780,13 +3794,6 @@ public class LeAudioService extends ConnectableProfile {
 
             synchronized (descriptor) {
                 if (descriptor.mState == LeAudioStackEvent.BROADCAST_STATE_STREAMING) {
-                    Log.d(
-                            TAG,
-                            "Updating program info to '"
-                                    + title
-                                    + "' for broadcastId: "
-                                    + broadcastId);
-
                     if (descriptor.mMetadata == null) {
                         Log.w(
                                 TAG,
@@ -3796,57 +3803,76 @@ public class LeAudioService extends ConnectableProfile {
                         continue;
                     }
 
-                    BluetoothLeAudioContentMetadata publicMetadata =
-                            descriptor.mMetadata.getPublicBroadcastMetadata();
-                    if (publicMetadata != null
-                            && Objects.equals(publicMetadata.getProgramInfo(), title)) {
-                        continue;
+                    try {
+                        BluetoothLeAudioContentMetadata publicMetadata =
+                                descriptor.mMetadata.getPublicBroadcastMetadata();
+                        if (publicMetadata != null
+                                && Objects.equals(
+                                        publicMetadata.getProgramInfo(), truncatedTitle)) {
+                            continue;
+                        }
+
+                        Log.d(
+                                TAG,
+                                "Updating program info to '"
+                                        + truncatedTitle
+                                        + "' for broadcastId: "
+                                        + broadcastId);
+
+                        BluetoothLeAudioContentMetadata.Builder builder =
+                                publicMetadata == null
+                                        ? new BluetoothLeAudioContentMetadata.Builder()
+                                        : new BluetoothLeAudioContentMetadata.Builder(
+                                                publicMetadata);
+                        builder.setProgramInfo(truncatedTitle);
+                        BluetoothLeAudioContentMetadata updatedPublicMetadata = builder.build();
+
+                        List<BluetoothLeBroadcastSubgroup> updatedSubgroups = new ArrayList<>();
+                        for (BluetoothLeBroadcastSubgroup subgroup :
+                                descriptor.mMetadata.getSubgroups()) {
+                            BluetoothLeAudioContentMetadata subMetadata =
+                                    subgroup.getContentMetadata();
+                            BluetoothLeAudioContentMetadata.Builder subBuilder =
+                                    new BluetoothLeAudioContentMetadata.Builder(subMetadata);
+                            subBuilder.setProgramInfo(truncatedTitle);
+
+                            BluetoothLeBroadcastSubgroup.Builder subgroupBuilder =
+                                    new BluetoothLeBroadcastSubgroup.Builder(subgroup);
+                            subgroupBuilder.setContentMetadata(subBuilder.build());
+                            updatedSubgroups.add(subgroupBuilder.build());
+                        }
+
+                        BluetoothLeBroadcastMetadata.Builder metadataBuilder =
+                                new BluetoothLeBroadcastMetadata.Builder(descriptor.mMetadata);
+                        metadataBuilder.setPublicBroadcastMetadata(updatedPublicMetadata);
+                        metadataBuilder.clearSubgroup();
+                        for (BluetoothLeBroadcastSubgroup subgroup : updatedSubgroups) {
+                            metadataBuilder.addSubgroup(subgroup);
+                        }
+                        BluetoothLeBroadcastMetadata newMetadata = metadataBuilder.build();
+
+                        byte[][] metadataArray =
+                                newMetadata.getSubgroups().stream()
+                                        .map(s -> s.getContentMetadata().getRawMetadata())
+                                        .toArray(byte[][]::new);
+
+                        mLeAudioBroadcasterNativeInterface
+                                .get()
+                                .updateMetadata(
+                                        broadcastId,
+                                        newMetadata.getBroadcastName(),
+                                        newMetadata.getPublicBroadcastMetadata().getRawMetadata(),
+                                        metadataArray);
+
+                        descriptor.mMetadata = newMetadata;
+                    } catch (IllegalArgumentException e) {
+                        Log.e(
+                                TAG,
+                                "updateStreamingBroadcastsProgramInfo: Failed to update metadata"
+                                        + " for broadcastId: "
+                                        + broadcastId,
+                                e);
                     }
-                    BluetoothLeAudioContentMetadata.Builder builder =
-                            publicMetadata == null
-                                    ? new BluetoothLeAudioContentMetadata.Builder()
-                                    : new BluetoothLeAudioContentMetadata.Builder(publicMetadata);
-                    builder.setProgramInfo(title);
-                    BluetoothLeAudioContentMetadata updatedPublicMetadata = builder.build();
-
-                    List<BluetoothLeBroadcastSubgroup> updatedSubgroups = new ArrayList<>();
-                    for (BluetoothLeBroadcastSubgroup subgroup :
-                            descriptor.mMetadata.getSubgroups()) {
-                        BluetoothLeAudioContentMetadata subMetadata = subgroup.getContentMetadata();
-                        BluetoothLeAudioContentMetadata.Builder subBuilder =
-                                new BluetoothLeAudioContentMetadata.Builder(subMetadata);
-                        subBuilder.setProgramInfo(title);
-
-                        BluetoothLeBroadcastSubgroup.Builder subgroupBuilder =
-                                new BluetoothLeBroadcastSubgroup.Builder(subgroup);
-                        subgroupBuilder.setContentMetadata(subBuilder.build());
-                        updatedSubgroups.add(subgroupBuilder.build());
-                    }
-
-                    BluetoothLeBroadcastMetadata.Builder metadataBuilder =
-                            new BluetoothLeBroadcastMetadata.Builder(descriptor.mMetadata);
-                    metadataBuilder.setPublicBroadcastMetadata(updatedPublicMetadata);
-                    metadataBuilder.clearSubgroup();
-                    for (BluetoothLeBroadcastSubgroup subgroup : updatedSubgroups) {
-                        metadataBuilder.addSubgroup(subgroup);
-                    }
-                    descriptor.mMetadata = metadataBuilder.build();
-
-                    byte[][] metadataArray =
-                            descriptor.mMetadata.getSubgroups().stream()
-                                    .map(s -> s.getContentMetadata().getRawMetadata())
-                                    .toArray(byte[][]::new);
-
-                    mLeAudioBroadcasterNativeInterface
-                            .get()
-                            .updateMetadata(
-                                    broadcastId,
-                                    descriptor.mMetadata.getBroadcastName(),
-                                    descriptor
-                                            .mMetadata
-                                            .getPublicBroadcastMetadata()
-                                            .getRawMetadata(),
-                                    metadataArray);
                 }
             }
         }
