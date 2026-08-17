@@ -404,11 +404,11 @@ class AdapterServiceBinder extends IBluetooth.Stub {
 
     @Override
     public boolean createBondOutOfBand(
-            BluetoothDevice device,
+            @NonNull BluetoothDevice device,
             int transport,
-            OobData remoteP192Data,
-            OobData remoteP256Data,
-            AttributionSource source) {
+            @Nullable OobData remoteP192Data,
+            @Nullable OobData remoteP256Data,
+            @NonNull AttributionSource source) {
         requireNonNull(device);
         var service = getServiceAndEnforceCallerUserAndConnect(source, "createBondOutOfBand");
         if (service == null) {

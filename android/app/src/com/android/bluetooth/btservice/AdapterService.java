@@ -2782,11 +2782,11 @@ public class AdapterService extends Service {
     private record CallerInfo(String callerPackageName, UserHandle user) {}
 
     boolean createBond(
-            BluetoothDevice device,
+            @NonNull BluetoothDevice device,
             int transport,
-            OobData remoteP192Data,
-            OobData remoteP256Data,
-            String callingPackage) {
+            @Nullable OobData remoteP192Data,
+            @Nullable OobData remoteP256Data,
+            @NonNull String callingPackage) {
         final int callingUid = Binder.getCallingUid();
         mBondingLogger.logi(
                 TAG,
@@ -2865,7 +2865,10 @@ public class AdapterService extends Service {
     }
 
     void sendCreateBondMessage(
-            BluetoothDevice device, int transport, OobData remoteP192Data, OobData remoteP256Data) {
+            @NonNull BluetoothDevice device,
+            int transport,
+            @Nullable OobData remoteP192Data,
+            @Nullable OobData remoteP256Data) {
         Message msg = mBondStateMachine.obtainMessage(BondStateMachine.MESSAGE_CREATE_BOND);
         msg.obj = device;
         msg.arg1 = transport;

@@ -468,10 +468,10 @@ public final class BondStateMachine extends StateMachine {
 
     /** Create bond, log and transition to bonding state */
     private boolean createBond(
-            BluetoothDevice dev,
+            @NonNull BluetoothDevice dev,
             int transport,
-            OobData remoteP192Data,
-            OobData remoteP256Data,
+            @Nullable OobData remoteP192Data,
+            @Nullable OobData remoteP256Data,
             boolean transition) {
         int bondState = mRemoteDevices.getBondState(dev);
         if (bondState != BluetoothDevice.BOND_NONE
