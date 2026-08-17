@@ -141,6 +141,7 @@ class PairingWithDiscoveryTest {
                 }
                 else -> Log.i(TAG, "onReceive(): unknown intent action $action")
             }
+            null
         }
 
     @Before
