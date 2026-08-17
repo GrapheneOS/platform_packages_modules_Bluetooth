@@ -630,9 +630,13 @@ public class MediaPlayerWrapper {
 
         @Override
         public void onSessionDestroyed() {
-            if (mController == null || mTimeoutHandler == null) {
-                Log.v(TAG, "onSessionDestroyed(): already cleaned up, ignoring");
-                return;
+            synchronized (mTimeoutHandlerLock) {
+                if (mController == null || mTimeoutHandler == null) {
+                    Log.v(TAG, "onSessionDestroyed(): already cleaned up, ignoring");
+                    return;
+                }
+                // Clear mController without calling unregisterCallback since session is destroyed
+                mController = null;
             }
 
             Log.w(TAG, "The session was destroyed " + mPackageName);

@@ -999,4 +999,27 @@ public class MediaPlayerWrapperTest {
 
         verify(mTestCbs, never()).mediaUpdatedCallback(any());
     }
+
+    @Test
+    public void onSessionDestroyed_clearsControllerAndPreventsUnregisterCallback() {
+        ArgumentCaptor<MediaController.Callback> controllerCbs =
+                ArgumentCaptor.forClass(MediaController.Callback.class);
+        MediaPlayerWrapper wrapper =
+                MediaPlayerWrapperFactory.wrap(mMockContext, mMockController, mThread.getLooper());
+        wrapper.registerCallback(mTestCbs);
+        verify(mMockController).registerCallback(controllerCbs.capture(), any());
+        MediaController.Callback callback = controllerCbs.getValue();
+
+        callback.onSessionDestroyed();
+
+        verify(mTestCbs).sessionUpdatedCallback(wrapper.getPackageName());
+
+        // In production, MediaPlayerList calls wrapper.cleanup() inside sessionUpdatedCallback
+        wrapper.cleanup();
+
+        assertThat(wrapper.getMetadata()).isNull();
+        assertThat(wrapper.getQueue()).isNull();
+        assertThat(wrapper.getSessionToken()).isNull();
+        verify(mMockController, never()).unregisterCallback(callback);
+    }
 }
