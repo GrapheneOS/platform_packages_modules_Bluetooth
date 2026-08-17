@@ -219,8 +219,11 @@ public class DistanceMeasurementManager {
 
     List<DistanceMeasurementMethod> getSupportedDistanceMeasurementMethods() {
         List<DistanceMeasurementMethod> methods = new ArrayList<>();
-        methods.add(
-                new DistanceMeasurementMethod.Builder(DISTANCE_MEASUREMENT_METHOD_RSSI).build());
+        if (mAdapterService.isLeRssiDistanceMeasurementSupported()) {
+            methods.add(
+                    new DistanceMeasurementMethod.Builder(DISTANCE_MEASUREMENT_METHOD_RSSI)
+                            .build());
+        }
         if (mHasChannelSoundingFeature && mAdapterService.isLeChannelSoundingSupported()) {
             methods.add(
                     new DistanceMeasurementMethod.Builder(
@@ -262,7 +265,21 @@ public class DistanceMeasurementManager {
                 "startDistanceMeasurement(): Get identityAddress: "
                         + (device + " => " + toAnonymizedAddress(address)));
 
-        int interval = getIntervalValue(params.getFrequency(), params.getMethodId());
+        int method = params.getMethodId();
+        if (method == DISTANCE_MEASUREMENT_METHOD_AUTO) {
+            if (mAdapterService.isLeRssiDistanceMeasurementSupported()) {
+                method = DISTANCE_MEASUREMENT_METHOD_RSSI;
+            } else if (mHasChannelSoundingFeature
+                    && mAdapterService.isLeChannelSoundingSupported()) {
+                method = DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING;
+            } else {
+                Log.e(TAG, "Neither RSSI nor Channel Sounding is supported");
+                invokeStartFail(callback, device, BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
+                return;
+            }
+        }
+
+        int interval = getIntervalValue(params.getFrequency(), method);
         if (interval == -1) {
             invokeStartFail(callback, device, BluetoothStatusCodes.ERROR_BAD_PARAMETERS);
             return;
@@ -270,11 +287,17 @@ public class DistanceMeasurementManager {
 
         DistanceMeasurementTracker tracker =
                 new DistanceMeasurementTracker(
-                        this, appUid, params, address, uuid, interval, callback);
+                        this, appUid, params, method, address, uuid, interval, callback);
 
-        switch (params.getMethodId()) {
-            case DISTANCE_MEASUREMENT_METHOD_AUTO, DISTANCE_MEASUREMENT_METHOD_RSSI ->
-                    startRssiTracker(tracker);
+        switch (method) {
+            case DISTANCE_MEASUREMENT_METHOD_RSSI -> {
+                if (!mAdapterService.isLeRssiDistanceMeasurementSupported()) {
+                    Log.e(TAG, "RSSI is not supported");
+                    invokeStartFail(callback, device, BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
+                    return;
+                }
+                startRssiTracker(tracker);
+            }
             case DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING -> {
                 if (!mHasChannelSoundingFeature
                         || !mAdapterService.isLeChannelSoundingSupported()) {
@@ -406,8 +429,17 @@ public class DistanceMeasurementManager {
                         + (" => " + toAnonymizedAddress(address)));
 
         return switch (method) {
-            case DISTANCE_MEASUREMENT_METHOD_AUTO, DISTANCE_MEASUREMENT_METHOD_RSSI ->
-                    stopRssiTracker(uuid, address, timeout);
+            case DISTANCE_MEASUREMENT_METHOD_AUTO -> {
+                if (mRssiTrackers.containsKey(address)) {
+                    yield stopRssiTracker(uuid, address, timeout);
+                } else if (mCsTrackers.containsKey(address)) {
+                    yield stopCsTracker(uuid, address, timeout);
+                } else {
+                    Log.w(TAG, "stopDistanceMeasurement(): Can't find tracker for AUTO");
+                    yield BluetoothStatusCodes.ERROR_DISTANCE_MEASUREMENT_INTERNAL;
+                }
+            }
+            case DISTANCE_MEASUREMENT_METHOD_RSSI -> stopRssiTracker(uuid, address, timeout);
             case DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING ->
                     stopCsTracker(uuid, address, timeout);
             default -> {

@@ -63,6 +63,7 @@ class DistanceMeasurementTracker {
             DistanceMeasurementManager manager,
             int appUid,
             DistanceMeasurementParams params,
+            int method,
             String identityAddress,
             UUID uuid,
             int interval,
@@ -74,7 +75,7 @@ class DistanceMeasurementTracker {
         mUuid = uuid;
         mInterval = interval;
         mDuration = params.getDurationSeconds();
-        mMethod = params.getMethodId();
+        mMethod = method;
         ChannelSoundingParams csParams = params.getChannelSoundingParams();
         if (csParams != null) {
             mSightType = csParams.getSightType();
