@@ -168,7 +168,7 @@ struct btif_dm_pairing_cb_t {
   // TODO b/474029825: Remove sdp_attempts when doing flag cleanup
   // for com_android_bluetooth_flags_pairing_decoupled
   uint8_t sdp_attempts;
-  bool is_le_only;
+  tBT_TRANSPORT transport;
   bool is_le_nc; /* LE Numeric comparison */
   BtifDmBleKeys ble_keys;
   uint8_t fail_reason;
@@ -661,12 +661,10 @@ static void clear_pairing_cb() {
   log::info("clearing btif pairing_cb");
 
   if (!pairing_cb.bd_addr.IsEmpty()) {
-    bool is_success = (pairing_cb.state == BT_BOND_STATE_BONDED);
-    tBT_TRANSPORT transport = pairing_cb.is_le_only ? BT_TRANSPORT_LE : BT_TRANSPORT_BR_EDR;
-
+    bool success = (pairing_cb.state == BT_BOND_STATE_BONDED);
     bluetooth::metrics::LogMetricBluetoothPairingTypeEvent(
-            pairing_cb.bd_addr, transport, pairing_cb.pairing_type, pairing_cb.is_ctkd, is_success,
-            pairing_cb.fail_reason);
+            pairing_cb.bd_addr, pairing_cb.transport, pairing_cb.pairing_type, pairing_cb.is_ctkd,
+            success, pairing_cb.fail_reason);
   }
 
   wipe_le_audio_metadata_cache_for_pairing_device();
@@ -753,6 +751,14 @@ static void bond_state_changed(bt_status_t status, const RawAddress& bd_addr,
     }
     bta_gattc_link_cache_for_bonded_device(bd_addr);
   }
+
+  if (pairing_cb.transport == BT_TRANSPORT_AUTO) {  // Update pairing transport if it is not known
+    pairing_cb.transport = transport;
+  } else if (pairing_cb.transport != transport) {
+    log::warn("Transport mismatch for pairing_cb:{} transport:{}",
+              bt_transport_text(pairing_cb.transport), bt_transport_text(transport));
+  }
+
   BTM_LogHistory(kBtmLogTagCallback, bd_addr, "Bond state changed",
                  std::format("bt_status:{} bond_state:{} reason:{}", bt_status_text(status), state,
                              hci_reason_code_text(to_hci_reason_code(pairing_cb.fail_reason))));
@@ -1151,6 +1157,7 @@ static void btif_dm_pin_req_evt(tBTA_DM_PIN_REQ* p_pin_req) {
     return;
   }
 
+  pairing_cb.transport = BT_TRANSPORT_BR_EDR;
   pairing_cb.pairing_type = {.algorithm = p_pin_req->pairing_algorithm,
                              .legacy_variant = p_pin_req->min_16_digit
                                                        ? LegacyPairingVariant::PIN_16
@@ -1271,6 +1278,7 @@ static void btif_dm_ssp_cfm_req_evt(tBTA_DM_SP_CFM_REQ* p_ssp_cfm_req) {
   }
 
   bool api_initiated_bonding = (pairing_cb.state == BT_BOND_STATE_BONDING);
+  pairing_cb.transport = BT_TRANSPORT_BR_EDR;
   pairing_cb.pairing_type = {.algorithm = p_ssp_cfm_req->pairing_algorithm,
                              .variant = p_ssp_cfm_req->just_works
                                                 ? PairingVariant::CONSENT
@@ -1329,6 +1337,7 @@ static void btif_dm_ssp_key_notif_evt(tBTA_DM_SP_KEY_NOTIF* p_ssp_key_notif) {
 
   RawAddress bd_addr = p_ssp_key_notif->bd_addr;
 
+  pairing_cb.transport = BT_TRANSPORT_BR_EDR;
   pairing_cb.pairing_type = {.algorithm = p_ssp_key_notif->pairing_algorithm,
                              .variant = PairingVariant::PASSKEY_NOTIFICATION};
   bond_state_changed(BT_STATUS_SUCCESS, bd_addr, BT_TRANSPORT_BR_EDR, BT_BOND_STATE_BONDING,
@@ -3446,7 +3455,7 @@ void btif_dm_cancel_bond(const RawAddress bd_addr) {
       return;
     }
     if (pairing_cb.is_ssp) {
-      if (pairing_cb.is_le_only) {
+      if (pairing_cb.transport == BT_TRANSPORT_LE) {
         BTA_DmBleSecurityGrant(bd_addr, tBTA_DM_BLE_SEC_GRANT::BTA_DM_SEC_PAIR_NOT_SPT);
       } else {
         BTA_DmConfirm(bd_addr, false);
@@ -3456,7 +3465,7 @@ void btif_dm_cancel_bond(const RawAddress bd_addr) {
         }
       }
     } else {
-      if (pairing_cb.is_le_only) {
+      if (pairing_cb.transport == BT_TRANSPORT_LE) {
         BTA_DmBondCancel(bd_addr);
       } else {
         BTA_DmPinReply(bd_addr, false, 0, NULL);
@@ -3534,9 +3543,9 @@ void btif_dm_remove_bond(const RawAddress bd_addr) {
 
 void btif_dm_pin_reply(const RawAddress bd_addr, uint8_t accept, uint8_t pin_len,
                        bt_pin_code_t pin_code) {
-  log::verbose("{}({}) accept:{}", bd_addr, pairing_cb.is_le_only ? "LE" : "BR/EDR", accept);
+  log::verbose("{}({}) accept:{}", bd_addr, bt_transport_text(pairing_cb.transport), accept);
 
-  if (pairing_cb.is_le_only) {
+  if (pairing_cb.transport == BT_TRANSPORT_LE) {
     int i;
     uint32_t passkey = 0;
     int len = pin_len;
@@ -3574,12 +3583,13 @@ void btif_dm_pin_reply(const RawAddress bd_addr, uint8_t accept, uint8_t pin_len
  ******************************************************************************/
 void btif_dm_ssp_reply(const RawAddress bd_addr, PairingVariant variant, uint8_t accept) {
   log::verbose("accept={}", accept);
-  BTM_LogHistory(kBtmLogTag, bd_addr, "Ssp reply",
-                 std::format("originator:{} variant:{} accept:{:c} le:{:c} numeric_comparison:{:c}",
-                             pairing_cb.is_local_initiated ? "local" : "remote", variant,
-                             accept ? 'Y' : 'N', pairing_cb.is_le_only ? 'T' : 'F',
-                             pairing_cb.is_le_nc ? 'T' : 'F'));
-  if (pairing_cb.is_le_only) {
+  BTM_LogHistory(
+          kBtmLogTag, bd_addr, "Ssp reply",
+          std::format("originator:{} variant:{} accept:{:c} le:{:c} numeric_comparison:{:c}",
+                      pairing_cb.is_local_initiated ? "local" : "remote", variant,
+                      accept ? 'Y' : 'N', pairing_cb.transport == BT_TRANSPORT_LE ? 'T' : 'F',
+                      pairing_cb.is_le_nc ? 'T' : 'F'));
+  if (pairing_cb.transport == BT_TRANSPORT_LE) {
     if (pairing_cb.is_le_nc) {
       BTA_DmBleConfirmReply(bd_addr, accept);
     } else {
@@ -4142,13 +4152,13 @@ static void btif_dm_ble_passkey_notif_evt(tBTA_DM_SP_KEY_NOTIF* p_ssp_key_notif)
                                 p_ssp_key_notif->dev_class, (tBT_DEVICE_TYPE)dev_type);
   bd_addr = p_ssp_key_notif->bd_addr;
 
+  pairing_cb.transport = BT_TRANSPORT_LE;
   pairing_cb.pairing_type = {.algorithm = p_ssp_key_notif->pairing_algorithm,
                              .variant = PairingVariant::PASSKEY_NOTIFICATION};
   bond_state_changed(BT_STATUS_SUCCESS, bd_addr, BT_TRANSPORT_LE, BT_BOND_STATE_BONDING,
                      pairing_cb.pairing_type);
   pairing_cb.is_ssp = false;
 
-  pairing_cb.is_le_only = true;
   pairing_cb.is_le_nc = false;
   pairing_cb.auto_accepted = false;
 
@@ -4546,7 +4556,7 @@ static void btif_dm_ble_sec_req_evt(tBTA_DM_BLE_SEC_REQ* p_ble_req, bool consent
                      pairing_cb.pairing_type);
 
   pairing_cb.auto_accepted = false;
-  pairing_cb.is_le_only = true;
+  pairing_cb.transport = BT_TRANSPORT_LE;
   pairing_cb.is_le_nc = false;
   pairing_cb.is_ssp = false;
 
@@ -4602,7 +4612,7 @@ static void btif_dm_ble_passkey_req_evt(tBTA_DM_PIN_REQ* p_passkey_req) {
                              .variant = PairingVariant::PASSKEY_ENTRY};
   bond_state_changed(BT_STATUS_SUCCESS, bd_addr, BT_TRANSPORT_LE, BT_BOND_STATE_BONDING,
                      pairing_cb.pairing_type);
-  pairing_cb.is_le_only = true;
+  pairing_cb.transport = BT_TRANSPORT_LE;
   pairing_cb.auto_accepted = false;
 
   cod = COD_UNCLASSIFIED;
@@ -4639,7 +4649,7 @@ static void btif_dm_ble_key_nc_req_evt(tBTA_DM_SP_KEY_NOTIF* p_notif_req) {
   bond_state_changed(BT_STATUS_SUCCESS, bd_addr, BT_TRANSPORT_LE, BT_BOND_STATE_BONDING,
                      pairing_cb.pairing_type);
   pairing_cb.is_ssp = false;
-  pairing_cb.is_le_only = true;
+  pairing_cb.transport = BT_TRANSPORT_LE;
   pairing_cb.is_le_nc = true;
   pairing_cb.auto_accepted = false;
 
@@ -4691,7 +4701,7 @@ static void btif_dm_ble_oob_req_evt(tBTA_DM_SP_RMT_OOB* req_oob_type) {
     bond_state_changed(BT_STATUS_SUCCESS, bd_addr, BT_TRANSPORT_LE, BT_BOND_STATE_BONDING);
   }
   pairing_cb.is_ssp = false;
-  pairing_cb.is_le_only = true;
+  pairing_cb.transport = BT_TRANSPORT_LE;
   pairing_cb.is_le_nc = false;
   pairing_cb.auto_accepted = false;
 
@@ -4752,7 +4762,7 @@ static void btif_dm_ble_sc_oob_req_evt(tBTA_DM_SP_RMT_OOB* req_oob_type) {
   }
   pairing_cb.is_ssp = false;
   // TODO: we can derive classic pairing from this one
-  pairing_cb.is_le_only = true;
+  pairing_cb.transport = BT_TRANSPORT_LE;
   pairing_cb.is_le_nc = false;
   pairing_cb.auto_accepted = false;
 
@@ -4883,7 +4893,7 @@ void btif_debug_bond_event_dump(int fd) {
   if (is_pairing()) {
     dprintf(fd,
             "\nPairing state:%s device:%s[%s] auto_accepted:%s is_locally_initiated:%s io_cap:%s "
-            "is_ssp:%s is_le_only:%s is_le_nc:%s sdp_attempts:%d is_ctkd:%s pairing_type:%s "
+            "is_ssp:%s transport:%s is_le_nc:%s sdp_attempts:%d is_ctkd:%s pairing_type:%s "
             "gatt_over_le:%s sdp_over_classic:%s\n",
             bt_bond_state_text(pairing_cb.state).c_str(),
             pairing_cb.bd_addr.ToRedactedStringForLogging().c_str(),
@@ -4891,7 +4901,7 @@ void btif_debug_bond_event_dump(int fd) {
             pairing_cb.auto_accepted ? "true" : "false",
             pairing_cb.is_local_initiated ? "true" : "false",
             BtIoCapText(pairing_cb.io_cap).c_str(), pairing_cb.is_ssp ? "true" : "false",
-            pairing_cb.is_le_only ? "true" : "false", pairing_cb.is_le_nc ? "true" : "false",
+            bt_transport_text(pairing_cb.transport).c_str(), pairing_cb.is_le_nc ? "true" : "false",
             pairing_cb.sdp_attempts, pairing_cb.is_ctkd ? "true" : "false",
             pairing_type_text(pairing_cb.pairing_type).c_str(),
             ServiceDiscoveryStateText(pairing_cb.gatt_over_le).c_str(),

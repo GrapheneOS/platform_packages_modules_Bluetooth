@@ -1149,3 +1149,97 @@ TEST_F(StackL2capTest, l2c_csm_term_w4_sec_comp_no_acl_disconnect_when_not_last_
   l2cu_release_lcb(p_lcb);
   com_android_bluetooth_flags_reset_flags();
 }
+
+TEST_F(StackL2capTest, L2CA_ReconfigCreditBasedConnsReq_SingleChannelMpsReduction_Success) {
+  // Initialize BLE buffers to avoid infinite loop in stack allocation/checks
+  l2c_link_process_ble_num_bufs(1);
+
+  RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_LE);
+  ASSERT_NE(p_lcb, nullptr);
+  p_lcb->link_state = LST_CONNECTED;
+  p_lcb->in_use = true;
+
+  tL2C_CCB* p_ccb1 = l2cu_allocate_ccb(p_lcb, 0);
+  p_ccb1->local_conn_cfg.mtu = 100;
+  p_ccb1->local_conn_cfg.mps = 100;
+
+  EXPECT_CALL(mock_stack_acl_, acl_send_data_packet_ble(_, _))
+          .WillRepeatedly([](const RawAddress&, BT_HDR* p_buf) { osi_free(p_buf); });
+
+  tL2CAP_LE_CFG_INFO cfg;
+  std::vector<uint16_t> lcids = {p_ccb1->local_cid};
+  cfg.mtu = 100;
+  cfg.mps = 90;
+
+  EXPECT_TRUE(L2CA_ReconfigCreditBasedConnsReq(bd_addr, lcids, &cfg));
+
+  l2cu_dequeue_ccb(p_ccb1);
+  p_ccb1->p_lcb = nullptr;
+  l2cu_release_ccb(p_ccb1);
+
+  l2cu_release_lcb(p_lcb);
+}
+
+TEST_F(StackL2capTest, L2CA_ReconfigCreditBasedConnsReq_MultiChMpsReduction_Failure) {
+  // Initialize BLE buffers to avoid infinite loop in stack allocation/checks
+  l2c_link_process_ble_num_bufs(1);
+
+  RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_LE);
+  ASSERT_NE(p_lcb, nullptr);
+  p_lcb->link_state = LST_CONNECTED;
+  p_lcb->in_use = true;
+
+  tL2C_CCB* p_ccb1 = l2cu_allocate_ccb(p_lcb, 0);
+  tL2C_CCB* p_ccb2 = l2cu_allocate_ccb(p_lcb, 0);
+  p_ccb1->local_conn_cfg.mtu = 100;
+  p_ccb1->local_conn_cfg.mps = 100;
+  p_ccb2->local_conn_cfg.mtu = 100;
+  p_ccb2->local_conn_cfg.mps = 100;
+
+  tL2CAP_LE_CFG_INFO cfg;
+  std::vector<uint16_t> lcids = {p_ccb1->local_cid, p_ccb2->local_cid};
+  cfg.mtu = 100;
+  cfg.mps = 90;
+
+  EXPECT_FALSE(L2CA_ReconfigCreditBasedConnsReq(bd_addr, lcids, &cfg));
+
+  l2cu_dequeue_ccb(p_ccb1);
+  p_ccb1->p_lcb = nullptr;
+  l2cu_release_ccb(p_ccb1);
+
+  l2cu_dequeue_ccb(p_ccb2);
+  p_ccb2->p_lcb = nullptr;
+  l2cu_release_ccb(p_ccb2);
+
+  l2cu_release_lcb(p_lcb);
+}
+
+TEST_F(StackL2capTest, L2CA_ReconfigCreditBasedConnsReq_MtuReduction_Failure) {
+  // Initialize BLE buffers to avoid infinite loop in stack allocation/checks
+  l2c_link_process_ble_num_bufs(1);
+
+  RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_LE);
+  ASSERT_NE(p_lcb, nullptr);
+  p_lcb->link_state = LST_CONNECTED;
+  p_lcb->in_use = true;
+
+  tL2C_CCB* p_ccb1 = l2cu_allocate_ccb(p_lcb, 0);
+  p_ccb1->local_conn_cfg.mtu = 100;
+  p_ccb1->local_conn_cfg.mps = 100;
+
+  tL2CAP_LE_CFG_INFO cfg;
+  std::vector<uint16_t> lcids = {p_ccb1->local_cid};
+  cfg.mtu = 90;
+  cfg.mps = 100;
+
+  EXPECT_FALSE(L2CA_ReconfigCreditBasedConnsReq(bd_addr, lcids, &cfg));
+
+  l2cu_dequeue_ccb(p_ccb1);
+  p_ccb1->p_lcb = nullptr;
+  l2cu_release_ccb(p_ccb1);
+
+  l2cu_release_lcb(p_lcb);
+}
