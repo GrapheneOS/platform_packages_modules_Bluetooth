@@ -32,7 +32,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.media.AudioManager;
 import android.media.session.MediaSession;
@@ -383,5 +386,28 @@ public class MediaPlayerListTest {
         assertThat(capturedData.state.getPosition()).isEqualTo(testPosition);
         assertThat(capturedData.state.getPlaybackSpeed()).isEqualTo(testSpeed);
         assertThat(capturedData.state.getActions()).isEqualTo(testActions);
+    }
+
+    @Test
+    public void testLocaleChangedBroadcastReceiver() {
+        ArgumentCaptor<BroadcastReceiver> receiverCaptor =
+                ArgumentCaptor.forClass(BroadcastReceiver.class);
+        ArgumentCaptor<IntentFilter> filterCaptor = ArgumentCaptor.forClass(IntentFilter.class);
+        verify(mMockContext, times(2))
+                .registerReceiver(receiverCaptor.capture(), filterCaptor.capture());
+
+        BroadcastReceiver localeReceiver = null;
+        for (int i = 0; i < filterCaptor.getAllValues().size(); i++) {
+            if (filterCaptor.getAllValues().get(i).hasAction(Intent.ACTION_LOCALE_CHANGED)) {
+                localeReceiver = receiverCaptor.getAllValues().get(i);
+                break;
+            }
+        }
+        assertThat(localeReceiver).isNotNull();
+
+        Intent intent = new Intent(Intent.ACTION_LOCALE_CHANGED);
+        localeReceiver.onReceive(mMockContext, intent);
+
+        verify(mMediaUpdateCallback).onLocaleChanged();
     }
 }

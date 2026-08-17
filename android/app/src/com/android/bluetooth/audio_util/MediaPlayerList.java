@@ -108,6 +108,9 @@ public class MediaPlayerList {
         void run(MediaData data);
 
         void run(boolean availablePlayers, boolean addressedPlayers, boolean uids);
+
+        /** Called when the system locale (Intent.ACTION_LOCALE_CHANGED) changes. */
+        default void onLocaleChanged() {}
     }
 
     public interface SetBrowsedPlayerCallback {
@@ -139,6 +142,9 @@ public class MediaPlayerList {
         pkgFilter.addAction(Intent.ACTION_PACKAGE_CHANGED);
         pkgFilter.addDataScheme(PACKAGE_SCHEME);
         mContext.registerReceiver(mPackageChangedBroadcastReceiver, pkgFilter);
+
+        IntentFilter localeFilter = new IntentFilter(Intent.ACTION_LOCALE_CHANGED);
+        mContext.registerReceiver(mLocaleChangedBroadcastReceiver, localeFilter);
 
         mAudioManager = mContext.getSystemService(AudioManager.class);
         mAudioManager.registerAudioPlaybackCallback(mAudioPlaybackCallback, new Handler(mLooper));
@@ -228,6 +234,7 @@ public class MediaPlayerList {
 
     public void cleanup() {
         mContext.unregisterReceiver(mPackageChangedBroadcastReceiver);
+        mContext.unregisterReceiver(mLocaleChangedBroadcastReceiver);
 
         mActivePlayerId = NO_ACTIVE_PLAYER;
         mBrowsingPlayerId = NO_ACTIVE_PLAYER;
@@ -1039,6 +1046,22 @@ public class MediaPlayerList {
                             if (Util.areMultiplePlayersSupported()) {
                                 sendFolderUpdate(true, false, false);
                             }
+                        }
+                    }
+                }
+            };
+
+    private final BroadcastReceiver mLocaleChangedBroadcastReceiver =
+            new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    if (Intent.ACTION_LOCALE_CHANGED.equals(intent.getAction())) {
+                        v("mLocaleChangedBroadcastReceiver: ACTION_LOCALE_CHANGED");
+                        if (Util.areMultiplePlayersSupported()) {
+                            sendFolderUpdate(true, false, false);
+                        }
+                        if (mCallback != null) {
+                            mCallback.onLocaleChanged();
                         }
                     }
                 }
