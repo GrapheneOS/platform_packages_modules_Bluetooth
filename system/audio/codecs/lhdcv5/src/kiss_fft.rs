@@ -63,9 +63,36 @@ impl State {
     }
 }
 
+#[inline(always)]
+fn q31_round(value: i64) -> i32 {
+    (value.wrapping_add(1_i64 << 30) >> 31) as i32
+}
+
+#[inline(always)]
+fn q31_mul_round(lhs: i32, rhs: i32) -> i32 {
+    q31_round((lhs as i64).wrapping_mul(rhs as i64))
+}
+
+impl Complex {
+    #[inline(always)]
+    pub fn q31_mul(self, rhs: Self) -> Self {
+        Self {
+            r: q31_round(
+                (self.r as i64)
+                    .wrapping_mul(rhs.r as i64)
+                    .wrapping_sub((self.i as i64).wrapping_mul(rhs.i as i64)),
+            ),
+            i: q31_round(
+                (self.r as i64)
+                    .wrapping_mul(rhs.i as i64)
+                    .wrapping_add((self.i as i64).wrapping_mul(rhs.r as i64)),
+            ),
+        }
+    }
+}
+
 fn kf_bfly2(f_out: &mut [Complex], fstride: usize, st: &mut State, mut m: i32) {
     let mut tw1: &mut [Complex] = &mut st.twiddles;
-    let mut t: Complex = Complex { r: 0, i: 0 };
     let (mut f_out, mut f_out_2) = f_out.split_at_mut(m as usize);
     loop {
         let tw = tw1[0];
@@ -73,18 +100,12 @@ fn kf_bfly2(f_out: &mut [Complex], fstride: usize, st: &mut State, mut m: i32) {
         f_out[0].i >>= 1;
         f_out_2[0].r >>= 1;
         f_out_2[0].i >>= 1;
-        t.r = ((f_out_2[0].r as i64 * tw.r as i64 - f_out_2[0].i as i64 * tw.i as i64
-            + ((1) << (31 - 1)))
-            >> 31) as i32;
-        t.i = ((f_out_2[0].r as i64 * tw.i as i64
-            + f_out_2[0].i as i64 * tw.r as i64
-            + ((1) << (31 - 1)) as i64)
-            >> 31) as i32;
+        let t = f_out_2[0].q31_mul(tw);
         tw1 = &mut tw1[fstride..];
-        f_out_2[0].r = f_out[0].r - t.r;
-        f_out_2[0].i = f_out[0].i - t.i;
-        f_out[0].r += t.r;
-        f_out[0].i += t.i;
+        f_out_2[0].r = f_out[0].r.wrapping_sub(t.r);
+        f_out_2[0].i = f_out[0].i.wrapping_sub(t.i);
+        f_out[0].r = f_out[0].r.wrapping_add(t.r);
+        f_out[0].i = f_out[0].i.wrapping_add(t.i);
         f_out_2 = &mut f_out_2[1..];
         f_out = &mut f_out[1..];
         m -= 1;
@@ -111,55 +132,34 @@ fn kf_bfly4(mut f_out: &mut [Complex], fstride: usize, st: &mut State, m: usize)
         f_out[m2].i >>= 2;
         f_out[m3].r >>= 2;
         f_out[m3].i >>= 2;
-        scratch[0].r = ((f_out[m].r as i64 * (tw[twi1]).r as i64
-            - f_out[m].i as i64 * (tw[twi1]).i as i64
-            + (1 << (31 - 1)) as i64)
-            >> 31) as i32;
-        scratch[0].i = ((f_out[m].r as i64 * (tw[twi1]).i as i64
-            + f_out[m].i as i64 * (tw[twi1]).r as i64
-            + (1 << (31 - 1)) as i64)
-            >> 31) as i32;
-        scratch[1].r = ((f_out[m2].r as i64 * (tw[twi2]).r as i64
-            - f_out[m2].i as i64 * (tw[twi2]).i as i64
-            + (1 << (31 - 1)) as i64)
-            >> 31) as i32;
-        scratch[1].i = ((f_out[m2].r as i64 * (tw[twi2]).i as i64
-            + f_out[m2].i as i64 * (tw[twi2]).r as i64
-            + (1 << (31 - 1)) as i64)
-            >> 31) as i32;
-        scratch[2].r = ((f_out[m3].r as i64 * (tw[twi3]).r as i64
-            - f_out[m3].i as i64 * (tw[twi3]).i as i64
-            + (1 << (31 - 1)) as i64)
-            >> 31) as i32;
-        scratch[2].i = ((f_out[m3].r as i64 * (tw[twi3]).i as i64
-            + f_out[m3].i as i64 * (tw[twi3]).r as i64
-            + (1 << (31 - 1)) as i64)
-            >> 31) as i32;
-        scratch[5].r = f_out[0].r - scratch[1].r;
-        scratch[5].i = f_out[0].i - scratch[1].i;
-        f_out[0].r += scratch[1].r;
-        f_out[0].i += scratch[1].i;
-        scratch[3].r = scratch[0].r + scratch[2].r;
-        scratch[3].i = scratch[0].i + scratch[2].i;
-        scratch[4].r = scratch[0].r - scratch[2].r;
-        scratch[4].i = scratch[0].i - scratch[2].i;
-        f_out[m2].r = f_out[0].r - scratch[3].r;
-        f_out[m2].i = f_out[0].i - scratch[3].i;
+        scratch[0] = f_out[m].q31_mul(tw[twi1]);
+        scratch[1] = f_out[m2].q31_mul(tw[twi2]);
+        scratch[2] = f_out[m3].q31_mul(tw[twi3]);
+        scratch[5].r = f_out[0].r.wrapping_sub(scratch[1].r);
+        scratch[5].i = f_out[0].i.wrapping_sub(scratch[1].i);
+        f_out[0].r = f_out[0].r.wrapping_add(scratch[1].r);
+        f_out[0].i = f_out[0].i.wrapping_add(scratch[1].i);
+        scratch[3].r = scratch[0].r.wrapping_add(scratch[2].r);
+        scratch[3].i = scratch[0].i.wrapping_add(scratch[2].i);
+        scratch[4].r = scratch[0].r.wrapping_sub(scratch[2].r);
+        scratch[4].i = scratch[0].i.wrapping_sub(scratch[2].i);
+        f_out[m2].r = f_out[0].r.wrapping_sub(scratch[3].r);
+        f_out[m2].i = f_out[0].i.wrapping_sub(scratch[3].i);
         twi1 += fstride;
         twi2 += fstride * 2;
         twi3 += fstride * 3;
-        f_out[0].r += scratch[3].r;
-        f_out[0].i += scratch[3].i;
+        f_out[0].r = f_out[0].r.wrapping_add(scratch[3].r);
+        f_out[0].i = f_out[0].i.wrapping_add(scratch[3].i);
         if st.inverse != 0 {
-            f_out[m].r = scratch[5].r - scratch[4].i;
-            f_out[m].i = scratch[5].i + scratch[4].r;
-            f_out[m3].r = scratch[5].r + scratch[4].i;
-            f_out[m3].i = scratch[5].i - scratch[4].r;
+            f_out[m].r = scratch[5].r.wrapping_sub(scratch[4].i);
+            f_out[m].i = scratch[5].i.wrapping_add(scratch[4].r);
+            f_out[m3].r = scratch[5].r.wrapping_add(scratch[4].i);
+            f_out[m3].i = scratch[5].i.wrapping_sub(scratch[4].r);
         } else {
-            f_out[m].r = scratch[5].r + scratch[4].i;
-            f_out[m].i = scratch[5].i - scratch[4].r;
-            f_out[m3].r = scratch[5].r - scratch[4].i;
-            f_out[m3].i = scratch[5].i + scratch[4].r;
+            f_out[m].r = scratch[5].r.wrapping_add(scratch[4].i);
+            f_out[m].i = scratch[5].i.wrapping_sub(scratch[4].r);
+            f_out[m3].r = scratch[5].r.wrapping_sub(scratch[4].i);
+            f_out[m3].i = scratch[5].i.wrapping_add(scratch[4].r);
         }
         f_out = &mut f_out[1_usize..];
         k = k.wrapping_sub(1);
@@ -177,52 +177,30 @@ fn kf_bfly3(mut f_out: &mut [Complex], fstride: usize, st: &mut State, m: usize)
     let mut twi1 = 0;
     let mut twi2 = 0;
     loop {
-        f_out[0].r =
-            ((f_out[0].r as i64 * (2147483647 / 3) as i64 + (1 << (31 - 1)) as i64) >> 31) as i32;
-        f_out[0].i =
-            ((f_out[0].i as i64 * (2147483647 / 3) as i64 + (1 << (31 - 1)) as i64) >> 31) as i32;
-        f_out[m].r =
-            ((f_out[m].r as i64 * (2147483647 / 3) as i64 + (1 << (31 - 1)) as i64) >> 31) as i32;
-        f_out[m].i =
-            ((f_out[m].i as i64 * (2147483647 / 3) as i64 + (1 << (31 - 1)) as i64) >> 31) as i32;
-        f_out[m2].r =
-            ((f_out[m2].r as i64 * (2147483647 / 3) as i64 + (1 << (31 - 1)) as i64) >> 31) as i32;
-        f_out[m2].i =
-            ((f_out[m2].i as i64 * (2147483647 / 3) as i64 + (1 << (31 - 1)) as i64) >> 31) as i32;
-        scratch[1].r = ((f_out[m].r as i64 * (tw[twi1]).r as i64
-            - f_out[m].i as i64 * (tw[twi1]).i as i64
-            + (1 << (31 - 1)) as i64)
-            >> 31) as i32;
-        scratch[1].i = ((f_out[m].r as i64 * (tw[twi1]).i as i64
-            + f_out[m].i as i64 * (tw[twi1]).r as i64
-            + (1 << (31 - 1)) as i64)
-            >> 31) as i32;
-        scratch[2].r = ((f_out[m2].r as i64 * (tw[twi2]).r as i64
-            - f_out[m2].i as i64 * (tw[twi2]).i as i64
-            + (1 << (31 - 1)) as i64)
-            >> 31) as i32;
-        scratch[2].i = ((f_out[m2].r as i64 * (tw[twi2]).i as i64
-            + f_out[m2].i as i64 * (tw[twi2]).r as i64
-            + (1 << (31 - 1)) as i64)
-            >> 31) as i32;
-        scratch[3].r = scratch[1].r + scratch[2].r;
-        scratch[3].i = scratch[1].i + scratch[2].i;
-        scratch[0].r = scratch[1].r - scratch[2].r;
-        scratch[0].i = scratch[1].i - scratch[2].i;
+        f_out[0].r = q31_mul_round(f_out[0].r, 2147483647 / 3);
+        f_out[0].i = q31_mul_round(f_out[0].i, 2147483647 / 3);
+        f_out[m].r = q31_mul_round(f_out[m].r, 2147483647 / 3);
+        f_out[m].i = q31_mul_round(f_out[m].i, 2147483647 / 3);
+        f_out[m2].r = q31_mul_round(f_out[m2].r, 2147483647 / 3);
+        f_out[m2].i = q31_mul_round(f_out[m2].i, 2147483647 / 3);
+        scratch[1] = f_out[m].q31_mul(tw[twi1]);
+        scratch[2] = f_out[m2].q31_mul(tw[twi2]);
+        scratch[3].r = scratch[1].r.wrapping_add(scratch[2].r);
+        scratch[3].i = scratch[1].i.wrapping_add(scratch[2].i);
+        scratch[0].r = scratch[1].r.wrapping_sub(scratch[2].r);
+        scratch[0].i = scratch[1].i.wrapping_sub(scratch[2].i);
         twi1 += fstride;
         twi2 += fstride * 2;
-        f_out[m].r = f_out[0].r - (scratch[3].r >> 1);
-        f_out[m].i = f_out[0].i - (scratch[3].i >> 1);
-        scratch[0].r =
-            ((scratch[0].r as i64 * epi3.i as i64 + (1 << (31 - 1)) as i64) >> 31) as i32;
-        scratch[0].i =
-            ((scratch[0].i as i64 * epi3.i as i64 + (1 << (31 - 1)) as i64) >> 31) as i32;
-        f_out[0].r += scratch[3].r;
-        f_out[0].i += scratch[3].i;
-        f_out[m2].r = f_out[m].r + scratch[0].i;
-        f_out[m2].i = f_out[m].i - scratch[0].r;
-        f_out[m].r -= scratch[0].i;
-        f_out[m].i += scratch[0].r;
+        f_out[m].r = f_out[0].r.wrapping_sub(scratch[3].r >> 1);
+        f_out[m].i = f_out[0].i.wrapping_sub(scratch[3].i >> 1);
+        scratch[0].r = q31_mul_round(scratch[0].r, epi3.i);
+        scratch[0].i = q31_mul_round(scratch[0].i, epi3.i);
+        f_out[0].r = f_out[0].r.wrapping_add(scratch[3].r);
+        f_out[0].i = f_out[0].i.wrapping_add(scratch[3].i);
+        f_out[m2].r = f_out[m].r.wrapping_add(scratch[0].i);
+        f_out[m2].i = f_out[m].i.wrapping_sub(scratch[0].r);
+        f_out[m].r = f_out[m].r.wrapping_sub(scratch[0].i);
+        f_out[m].i = f_out[m].i.wrapping_add(scratch[0].r);
         f_out = &mut f_out[1_usize..];
         k = k.wrapping_sub(1);
         if k == 0 {
@@ -241,100 +219,69 @@ fn kf_bfly5(f_out: &mut [Complex], fstride: usize, st: &mut State, m: usize) {
     let (mut f_out_3, mut f_out_4) = f_out_3.split_at_mut(m);
     let mut u = 0;
     while u < m {
-        f_out_0[0].r =
-            ((f_out_0[0].r as i64 * (2147483647 / 5) as i64 + (1 << (31 - 1)) as i64) >> 31) as i32;
-        f_out_0[0].i =
-            ((f_out_0[0].i as i64 * (2147483647 / 5) as i64 + (1 << (31 - 1)) as i64) >> 31) as i32;
-        f_out_1[0].r =
-            ((f_out_1[0].r as i64 * (2147483647 / 5) as i64 + (1 << (31 - 1)) as i64) >> 31) as i32;
-        f_out_1[0].i =
-            ((f_out_1[0].i as i64 * (2147483647 / 5) as i64 + (1 << (31 - 1)) as i64) >> 31) as i32;
-        f_out_2[0].r =
-            ((f_out_2[0].r as i64 * (2147483647 / 5) as i64 + (1 << (31 - 1)) as i64) >> 31) as i32;
-        f_out_2[0].i =
-            ((f_out_2[0].i as i64 * (2147483647 / 5) as i64 + (1 << (31 - 1)) as i64) >> 31) as i32;
-        f_out_3[0].r =
-            ((f_out_3[0].r as i64 * (2147483647 / 5) as i64 + (1 << (31 - 1)) as i64) >> 31) as i32;
-        f_out_3[0].i =
-            ((f_out_3[0].i as i64 * (2147483647 / 5) as i64 + (1 << (31 - 1)) as i64) >> 31) as i32;
-        f_out_4[0].r =
-            ((f_out_4[0].r as i64 * (2147483647 / 5) as i64 + (1 << (31 - 1)) as i64) >> 31) as i32;
-        f_out_4[0].i =
-            ((f_out_4[0].i as i64 * (2147483647 / 5) as i64 + (1 << (31 - 1)) as i64) >> 31) as i32;
+        f_out_0[0].r = q31_mul_round(f_out_0[0].r, 2147483647 / 5);
+        f_out_0[0].i = q31_mul_round(f_out_0[0].i, 2147483647 / 5);
+        f_out_1[0].r = q31_mul_round(f_out_1[0].r, 2147483647 / 5);
+        f_out_1[0].i = q31_mul_round(f_out_1[0].i, 2147483647 / 5);
+        f_out_2[0].r = q31_mul_round(f_out_2[0].r, 2147483647 / 5);
+        f_out_2[0].i = q31_mul_round(f_out_2[0].i, 2147483647 / 5);
+        f_out_3[0].r = q31_mul_round(f_out_3[0].r, 2147483647 / 5);
+        f_out_3[0].i = q31_mul_round(f_out_3[0].i, 2147483647 / 5);
+        f_out_4[0].r = q31_mul_round(f_out_4[0].r, 2147483647 / 5);
+        f_out_4[0].i = q31_mul_round(f_out_4[0].i, 2147483647 / 5);
         scratch[0] = f_out_0[0];
-        scratch[1].r = ((f_out_1[0].r as i64 * (twiddles[u * fstride]).r as i64
-            - f_out_1[0].i as i64 * (twiddles[(u).wrapping_mul(fstride)]).i as i64
-            + (1 << (31 - 1)) as i64)
-            >> 31) as i32;
-        scratch[1].i = ((f_out_1[0].r as i64 * (twiddles[(u).wrapping_mul(fstride)]).i as i64
-            + f_out_1[0].i as i64 * (twiddles[(u).wrapping_mul(fstride)]).r as i64
-            + (1 << (31 - 1)) as i64)
-            >> 31) as i32;
-        scratch[2].r = ((f_out_2[0].r as i64 * (twiddles[(2 * u).wrapping_mul(fstride)]).r as i64
-            - f_out_2[0].i as i64 * (twiddles[(2 * u).wrapping_mul(fstride)]).i as i64
-            + (1 << (31 - 1)) as i64)
-            >> 31) as i32;
-        scratch[2].i = ((f_out_2[0].r as i64 * (twiddles[(2 * u).wrapping_mul(fstride)]).i as i64
-            + f_out_2[0].i as i64 * (twiddles[(2 * u).wrapping_mul(fstride)]).r as i64
-            + (1 << (31 - 1)) as i64)
-            >> 31) as i32;
-        scratch[3].r = ((f_out_3[0].r as i64 * (twiddles[(3 * u).wrapping_mul(fstride)]).r as i64
-            - f_out_3[0].i as i64 * (twiddles[(3 * u).wrapping_mul(fstride)]).i as i64
-            + (1 << (31 - 1)) as i64)
-            >> 31) as i32;
-        scratch[3].i = ((f_out_3[0].r as i64 * (twiddles[(3 * u).wrapping_mul(fstride)]).i as i64
-            + f_out_3[0].i as i64 * (twiddles[(3 * u).wrapping_mul(fstride)]).r as i64
-            + (1 << (31 - 1)) as i64)
-            >> 31) as i32;
-        scratch[4].r = ((f_out_4[0].r as i64 * (twiddles[(4 * u).wrapping_mul(fstride)]).r as i64
-            - f_out_4[0].i as i64 * (twiddles[(4 * u).wrapping_mul(fstride)]).i as i64
-            + (1 << (31 - 1)) as i64)
-            >> 31) as i32;
-        scratch[4].i = ((f_out_4[0].r as i64 * (twiddles[(4 * u).wrapping_mul(fstride)]).i as i64
-            + f_out_4[0].i as i64 * (twiddles[(4 * u).wrapping_mul(fstride)]).r as i64
-            + (1 << (31 - 1)) as i64)
-            >> 31) as i32;
-        scratch[7].r = scratch[1].r + scratch[4].r;
-        scratch[7].i = scratch[1].i + scratch[4].i;
-        scratch[10].r = scratch[1].r - scratch[4].r;
-        scratch[10].i = scratch[1].i - scratch[4].i;
-        scratch[8].r = scratch[2].r + scratch[3].r;
-        scratch[8].i = scratch[2].i + scratch[3].i;
-        scratch[9].r = scratch[2].r - scratch[3].r;
-        scratch[9].i = scratch[2].i - scratch[3].i;
-        f_out_0[0].r += scratch[7].r + scratch[8].r;
-        f_out_0[0].i += scratch[7].i + scratch[8].i;
-        scratch[5].r = scratch[0].r
-            + ((scratch[7].r as i64 * ya.r as i64 + (1 << (31 - 1)) as i64) >> 31) as i32
-            + ((scratch[8].r as i64 * yb.r as i64 + (1 << (31 - 1)) as i64) >> 31) as i32;
-        scratch[5].i = scratch[0].i
-            + ((scratch[7].i as i64 * ya.r as i64 + (1 << (31 - 1)) as i64) >> 31) as i32
-            + ((scratch[8].i as i64 * yb.r as i64 + (1 << (31 - 1)) as i64) >> 31) as i32;
-        scratch[6].r = ((scratch[10].i as i64 * ya.i as i64 + (1 << (31 - 1)) as i64) >> 31) as i32
-            + ((scratch[9].i as i64 * yb.i as i64 + (1 << (31 - 1)) as i64) >> 31) as i32;
-        scratch[6].i = -(((scratch[10].r as i64 * ya.i as i64 + (1 << (31 - 1)) as i64) >> 31)
-            as i32)
-            - ((scratch[9].r as i64 * yb.i as i64 + (1 << (31 - 1)) as i64) >> 31) as i32;
-        f_out_1[0].r = scratch[5].r - scratch[6].r;
-        f_out_1[0].i = scratch[5].i - scratch[6].i;
-        f_out_4[0].r = scratch[5].r + scratch[6].r;
-        f_out_4[0].i = scratch[5].i + scratch[6].i;
-        scratch[11].r = scratch[0].r
-            + ((scratch[7].r as i64 * yb.r as i64 + (1 << (31 - 1)) as i64) >> 31) as i32
-            + ((scratch[8].r as i64 * ya.r as i64 + (1 << (31 - 1)) as i64) >> 31) as i32;
-        scratch[11].i = scratch[0].i
-            + ((scratch[7].i as i64 * yb.r as i64 + (1 << (31 - 1)) as i64) >> 31) as i32
-            + ((scratch[8].i as i64 * ya.r as i64 + (1 << (31 - 1)) as i64) >> 31) as i32;
-        scratch[12].r = -(((scratch[10].i as i64 * yb.i as i64 + (1 << (31 - 1)) as i64) >> 31)
-            as i32)
-            + ((scratch[9].i as i64 * ya.i as i64 + (1 << (31 - 1)) as i64) >> 31) as i32;
-        scratch[12].i = ((scratch[10].r as i64 * yb.i as i64 + (1 << (31 - 1)) as i64) >> 31)
-            as i32
-            - ((scratch[9].r as i64 * ya.i as i64 + (1 << (31 - 1)) as i64) >> 31) as i32;
-        f_out_2[0].r = scratch[11].r + scratch[12].r;
-        f_out_2[0].i = scratch[11].i + scratch[12].i;
-        f_out_3[0].r = scratch[11].r - scratch[12].r;
-        f_out_3[0].i = scratch[11].i - scratch[12].i;
+        let tw1 = twiddles[u.wrapping_mul(fstride)];
+        let tw2 = twiddles[u.wrapping_mul(2).wrapping_mul(fstride)];
+        let tw3 = twiddles[u.wrapping_mul(3).wrapping_mul(fstride)];
+        let tw4 = twiddles[u.wrapping_mul(4).wrapping_mul(fstride)];
+        scratch[1] = f_out_1[0].q31_mul(tw1);
+        scratch[2] = f_out_2[0].q31_mul(tw2);
+        scratch[3] = f_out_3[0].q31_mul(tw3);
+        scratch[4] = f_out_4[0].q31_mul(tw4);
+        scratch[7].r = scratch[1].r.wrapping_add(scratch[4].r);
+        scratch[7].i = scratch[1].i.wrapping_add(scratch[4].i);
+        scratch[10].r = scratch[1].r.wrapping_sub(scratch[4].r);
+        scratch[10].i = scratch[1].i.wrapping_sub(scratch[4].i);
+        scratch[8].r = scratch[2].r.wrapping_add(scratch[3].r);
+        scratch[8].i = scratch[2].i.wrapping_add(scratch[3].i);
+        scratch[9].r = scratch[2].r.wrapping_sub(scratch[3].r);
+        scratch[9].i = scratch[2].i.wrapping_sub(scratch[3].i);
+        f_out_0[0].r = f_out_0[0].r.wrapping_add(scratch[7].r).wrapping_add(scratch[8].r);
+        f_out_0[0].i = f_out_0[0].i.wrapping_add(scratch[7].i).wrapping_add(scratch[8].i);
+        scratch[5].r = scratch[0]
+            .r
+            .wrapping_add(q31_mul_round(scratch[7].r, ya.r))
+            .wrapping_add(q31_mul_round(scratch[8].r, yb.r));
+        scratch[5].i = scratch[0]
+            .i
+            .wrapping_add(q31_mul_round(scratch[7].i, ya.r))
+            .wrapping_add(q31_mul_round(scratch[8].i, yb.r));
+        scratch[6].r =
+            q31_mul_round(scratch[10].i, ya.i).wrapping_add(q31_mul_round(scratch[9].i, yb.i));
+        scratch[6].i = q31_mul_round(scratch[10].r, ya.i)
+            .wrapping_neg()
+            .wrapping_sub(q31_mul_round(scratch[9].r, yb.i));
+        f_out_1[0].r = scratch[5].r.wrapping_sub(scratch[6].r);
+        f_out_1[0].i = scratch[5].i.wrapping_sub(scratch[6].i);
+        f_out_4[0].r = scratch[5].r.wrapping_add(scratch[6].r);
+        f_out_4[0].i = scratch[5].i.wrapping_add(scratch[6].i);
+        scratch[11].r = scratch[0]
+            .r
+            .wrapping_add(q31_mul_round(scratch[7].r, yb.r))
+            .wrapping_add(q31_mul_round(scratch[8].r, ya.r));
+        scratch[11].i = scratch[0]
+            .i
+            .wrapping_add(q31_mul_round(scratch[7].i, yb.r))
+            .wrapping_add(q31_mul_round(scratch[8].i, ya.r));
+        scratch[12].r = q31_mul_round(scratch[10].i, yb.i)
+            .wrapping_neg()
+            .wrapping_add(q31_mul_round(scratch[9].i, ya.i));
+        scratch[12].i =
+            q31_mul_round(scratch[10].r, yb.i).wrapping_sub(q31_mul_round(scratch[9].r, ya.i));
+        f_out_2[0].r = scratch[11].r.wrapping_add(scratch[12].r);
+        f_out_2[0].i = scratch[11].i.wrapping_add(scratch[12].i);
+        f_out_3[0].r = scratch[11].r.wrapping_sub(scratch[12].r);
+        f_out_3[0].i = scratch[11].i.wrapping_sub(scratch[12].i);
         f_out_0 = &mut f_out_0[1..];
         f_out_1 = &mut f_out_1[1..];
         f_out_2 = &mut f_out_2[1..];
