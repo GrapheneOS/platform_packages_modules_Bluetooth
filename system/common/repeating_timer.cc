@@ -80,18 +80,15 @@ bool RepeatingTimer::SchedulePeriodic(MessageLoopThread* thread, base::Repeating
 }
 
 // This runs on user thread
-void RepeatingTimer::Cancel() {
-  std::promise<void> promise;
-  CancelHelper(std::move(promise));
-}
-
-// This runs on user thread
-void RepeatingTimer::CancelAndWait() {
+std::future<void> RepeatingTimer::Cancel() {
   std::promise<void> promise;
   auto future = promise.get_future();
   CancelHelper(std::move(promise));
-  future.wait();
+  return future;
 }
+
+// This runs on user thread
+void RepeatingTimer::CancelAndWait() { Cancel().wait(); }
 
 // This runs on user thread
 void RepeatingTimer::CancelHelper(std::promise<void> promise) {
