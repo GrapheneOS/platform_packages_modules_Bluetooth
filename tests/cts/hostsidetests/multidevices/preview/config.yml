@@ -1,0 +1,19 @@
+---
+TestBeds:
+- Name: cts_with_pts_dongle
+  Controllers:
+    AndroidDevice:
+    - serial: '*'
+      label: DUT
+  TestParams:
+    max_retry_count: 2
+    crown_driver: passthrough
+    crown_driver_specs:
+    - usb:8087:0036
+
+- Name: cuttlefish
+  Controllers:
+    AndroidDevice: '*'
+  TestParams:
+    max_retry_count: 2
+    crown_driver: cf_rootcanal
