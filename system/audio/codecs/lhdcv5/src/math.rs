@@ -50,7 +50,7 @@ pub fn div<const N: i32>(x: i32) -> i32 {
 
 /// Computes `x / y`, rounding towards the nearest integer.
 pub fn div_round(x: i32, y: i32) -> i32 {
-    (x + (y / 2)).div_euclid(y)
+    (x as i64 + (y as i64 / 2)).div_euclid(y as i64) as i32
 }
 
 /// Computes log-base-2 of the input, rounded.

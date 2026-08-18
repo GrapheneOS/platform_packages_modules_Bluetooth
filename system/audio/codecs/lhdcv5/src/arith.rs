@@ -51,7 +51,7 @@ impl SymbolData {
         // Put sum of counts through scaler
         let weight = scale_of_probility(sum);
         for i in 0..symbol_num {
-            self.cdf[i + 1] *= weight;
+            self.cdf[i + 1] = self.cdf[i + 1].wrapping_mul(weight);
             self.cdf[i + 1] >>= 31 - 15;
         }
     }
