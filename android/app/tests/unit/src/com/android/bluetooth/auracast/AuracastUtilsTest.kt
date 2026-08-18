@@ -16,8 +16,11 @@
 
 package com.android.bluetooth.auracast
 
+import android.app.Notification
+import android.app.NotificationManager
 import android.content.Context
 import android.media.AudioManager
+import android.service.notification.StatusBarNotification
 import com.android.bluetooth.le_audio.LeAudioConstants
 import com.android.tests.bluetooth.BluetoothTestRunner
 import com.google.common.truth.Truth.assertThat
@@ -275,5 +278,93 @@ class AuracastUtilsTest {
 
         verify(mockAudioManager).requestAudioFocus(any())
         verify(mockAudioManager, never()).abandonAudioFocusRequest(any())
+    }
+
+    @Test
+    fun showNotification_withNfcTap_setsExtraPostedByNfc() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<Context>()
+        val mockNotificationManager = mock<NotificationManager>()
+
+        AuracastUtils.showNotification(
+            context = context,
+            nm = mockNotificationManager,
+            title = "Test Title",
+            message = "Test Message",
+            connectPending = null,
+            isNfcTap = true,
+        )
+
+        val captor = argumentCaptor<Notification>()
+        verify(mockNotificationManager).notify(eq(AuracastUtils.NOTIFICATION_ID), captor.capture())
+
+        val notification = captor.firstValue
+        assertThat(notification.extras.getBoolean(AuracastUtils.EXTRA_POSTED_BY_NFC)).isTrue()
+    }
+
+    @Test
+    fun showNotification_withoutNfcTap_extraPostedByNfcIsFalse() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<Context>()
+        val mockNotificationManager = mock<NotificationManager>()
+
+        AuracastUtils.showNotification(
+            context = context,
+            nm = mockNotificationManager,
+            title = "Test Title",
+            message = "Test Message",
+            connectPending = null,
+            isNfcTap = false,
+        )
+
+        val captor = argumentCaptor<Notification>()
+        verify(mockNotificationManager).notify(eq(AuracastUtils.NOTIFICATION_ID), captor.capture())
+
+        val notification = captor.firstValue
+        assertThat(notification.extras.getBoolean(AuracastUtils.EXTRA_POSTED_BY_NFC)).isFalse()
+    }
+
+    @Test
+    fun isNotificationPostedByNfc_returnsTrueWhenNfcExtraPresent() {
+        val mockNotificationManager = mock<NotificationManager>()
+        val mockNotification = mock<StatusBarNotification>()
+        val notification =
+            Notification().apply { extras.putBoolean(AuracastUtils.EXTRA_POSTED_BY_NFC, true) }
+        doReturn(AuracastUtils.NOTIFICATION_ID).whenever(mockNotification).id
+        doReturn(notification).whenever(mockNotification).notification
+        doReturn(arrayOf(mockNotification)).whenever(mockNotificationManager).activeNotifications
+
+        assertThat(AuracastUtils.isNotificationPostedByNfc(mockNotificationManager)).isTrue()
+    }
+
+    @Test
+    fun isNotificationPostedByNfc_returnsFalseWhenNfcExtraFalseOrMissing() {
+        val mockNotificationManager = mock<NotificationManager>()
+        val mockNotification = mock<StatusBarNotification>()
+        val notification = Notification()
+        doReturn(AuracastUtils.NOTIFICATION_ID).whenever(mockNotification).id
+        doReturn(notification).whenever(mockNotification).notification
+        doReturn(arrayOf(mockNotification)).whenever(mockNotificationManager).activeNotifications
+
+        assertThat(AuracastUtils.isNotificationPostedByNfc(mockNotificationManager)).isFalse()
+    }
+
+    @Test
+    fun isNotificationPostedByNfc_returnsFalseWhenNotificationIdDifferent() {
+        val mockNotificationManager = mock<NotificationManager>()
+        val mockNotification = mock<StatusBarNotification>()
+        val notification =
+            Notification().apply { extras.putBoolean(AuracastUtils.EXTRA_POSTED_BY_NFC, true) }
+        doReturn(9999).whenever(mockNotification).id
+        doReturn(notification).whenever(mockNotification).notification
+        doReturn(arrayOf(mockNotification)).whenever(mockNotificationManager).activeNotifications
+
+        assertThat(AuracastUtils.isNotificationPostedByNfc(mockNotificationManager)).isFalse()
+    }
+
+    @Test
+    fun isNotificationPostedByNfc_returnsFalseWhenNoActiveNotifications() {
+        val mockNotificationManager = mock<NotificationManager>()
+        doReturn(null).whenever(mockNotificationManager).activeNotifications
+
+        assertThat(AuracastUtils.isNotificationPostedByNfc(mockNotificationManager)).isFalse()
     }
 }

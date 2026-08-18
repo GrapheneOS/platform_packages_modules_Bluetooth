@@ -28,6 +28,7 @@ import android.content.IntentFilter
 import android.media.AudioManager
 import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
+import android.service.notification.StatusBarNotification
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasPackage
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -1163,6 +1164,67 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
             notificationCaptor.allValues[1].extras.getCharSequence(Notification.EXTRA_TITLE)
         assertThat(title1.toString()).isEqualTo("MockMessage")
         assertThat(title2.toString()).isEqualTo("MockMessage")
+    }
+
+    @Test
+    fun onScanStarted_dismissesNotification() {
+        manager.start()
+
+        val receiverCaptor = argumentCaptor<BroadcastReceiver>()
+        verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), any<Int>())
+        val screenStateReceiver = receiverCaptor.allValues[0]
+        screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
+
+        val mockTarget = BassClientService.AuracastReceiverGroup(emptyList(), "MockDevice")
+        doReturn(mockTarget).whenever(mockBassClientService).findTargetGroupDevicesForAuracastJoin()
+
+        val callbackCaptor = argumentCaptor<BassClientScanCallback>()
+        verify(mockBassClientService).registerInternalScanCallback(callbackCaptor.capture())
+        val scanCallback = callbackCaptor.firstValue
+
+        val mockDevice = mock<BluetoothDevice>()
+        val mockMetadata = mock<BluetoothLeBroadcastMetadata>()
+        doReturn(42).whenever(mockMetadata).broadcastId
+        doReturn(false).whenever(mockMetadata).isEncrypted
+        doReturn("TestStream").whenever(mockMetadata).broadcastName
+
+        // 1. Find source -> notification shown
+        scanCallback.onSourceFound(mockDevice, mockMetadata)
+        looper.dispatchAll()
+        looper.moveTimeForward(30000)
+        looper.dispatchAll()
+
+        verify(mockNotificationManager)
+            .notify(org.mockito.kotlin.eq(AuracastUtils.NOTIFICATION_ID), any())
+
+        // 2. Start new scan -> notification dismissed
+        scanCallback.onScanStarted()
+        looper.dispatchAll()
+
+        verify(mockNotificationManager).cancel(org.mockito.kotlin.eq(AuracastUtils.NOTIFICATION_ID))
+    }
+
+    @Test
+    fun onScanStarted_whenNotificationPostedByNfc_doesNotDismissNotification() {
+        manager.start()
+
+        val callbackCaptor = argumentCaptor<BassClientScanCallback>()
+        verify(mockBassClientService).registerInternalScanCallback(callbackCaptor.capture())
+        val scanCallback = callbackCaptor.firstValue
+
+        val mockNotification = mock<StatusBarNotification>()
+        val nfcNotification =
+            Notification().apply { extras.putBoolean(AuracastUtils.EXTRA_POSTED_BY_NFC, true) }
+        doReturn(AuracastUtils.NOTIFICATION_ID).whenever(mockNotification).id
+        doReturn(nfcNotification).whenever(mockNotification).notification
+        doReturn(arrayOf(mockNotification)).whenever(mockNotificationManager).activeNotifications
+
+        // Trigger scan start
+        scanCallback.onScanStarted()
+        looper.dispatchAll()
+
+        // Notification should NOT be dismissed
+        verify(mockNotificationManager, times(0)).cancel(AuracastUtils.NOTIFICATION_ID)
     }
 
     @Test

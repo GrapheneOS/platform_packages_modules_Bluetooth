@@ -24,6 +24,7 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.RingtoneManager
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
@@ -44,6 +45,7 @@ object AuracastUtils {
     const val AURACAST_UUID_PREFIX = "UUID:184F"
     const val ACTION_CONNECT_STREAM = "com.android.bluetooth.auracast.action.CONNECT_STREAM"
     const val EXTRA_METADATA = "extra_metadata"
+    const val EXTRA_POSTED_BY_NFC = "extra_posted_by_nfc"
 
     private const val TAG = "AuracastUtils"
     // --- URI Parsing Constants ---
@@ -124,8 +126,10 @@ object AuracastUtils {
      *   of the notification to open settings.
      * @param deleteIntent An optional [PendingIntent] triggered when the user explicitly dismisses
      *   the notification from the drawer.
+     * @param isNfcTap Whether this notification was posted as a result of an NFC tap.
      */
     @JvmStatic
+    @JvmOverloads
     fun showNotification(
         context: Context,
         nm: NotificationManager,
@@ -134,7 +138,10 @@ object AuracastUtils {
         connectPending: PendingIntent?,
         contentIntent: PendingIntent? = null,
         deleteIntent: PendingIntent? = null,
+        isNfcTap: Boolean = false,
     ) {
+        val extras = Bundle().apply { putBoolean(EXTRA_POSTED_BY_NFC, isNfcTap) }
+
         val builder =
             Notification.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_bt_le_audio_sharing)
@@ -143,6 +150,7 @@ object AuracastUtils {
                 .setContentTitle(title)
                 .setContentText(message)
                 .setTimeoutAfter(NOTIF_AUTO_DISMISS_MILLIS)
+                .addExtras(extras)
 
         if (contentIntent != null) {
             builder.setContentIntent(contentIntent)
@@ -160,6 +168,21 @@ object AuracastUtils {
         }
 
         nm.notify(NOTIFICATION_ID, builder.build())
+    }
+
+    /**
+     * Checks if an active Auracast notification was posted by an NFC tap.
+     *
+     * @param nm The [NotificationManager] instance.
+     * @return True if an Auracast notification is currently active and was posted by an NFC tap.
+     */
+    @JvmStatic
+    fun isNotificationPostedByNfc(nm: NotificationManager): Boolean {
+        val activeNotifications = nm.activeNotifications ?: return false
+        return activeNotifications.any { notification ->
+            notification.id == NOTIFICATION_ID &&
+                notification.notification?.extras?.getBoolean(EXTRA_POSTED_BY_NFC, false) == true
+        }
     }
 
     /**
