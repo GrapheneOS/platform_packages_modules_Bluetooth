@@ -93,7 +93,58 @@ constexpr size_t kAvrcpMetaHeaderLen = 4;
 #define BTA_AV_ACCEPT_SIGNALLING_TIMEOUT_MS (2 * 1000) /* 2 seconds */
 #endif
 
-static void bta_av_accept_signalling_timer_cback(void* data);
+/*******************************************************************************
+ *
+ * Function         bta_av_accept_signalling_timer_cback
+ *
+ * Description      Process the timeout when SRC is accepting connection
+ *                  and SNK did not start signalling.
+ *
+ * Returns          void
+ *
+ ******************************************************************************/
+static void bta_av_accept_signalling_timer_cback(void* data) {
+  uint32_t inx = PTR_TO_UINT(data);
+  tBTA_AV_CB* p_cb = &bta_av_cb;
+  tBTA_AV_SCB* p_scb = NULL;
+  if (inx < BTA_AV_NUM_STRS) {
+    p_scb = p_cb->p_scb[inx];
+  }
+  if (p_scb) {
+    log::debug("coll_mask=0x{:02x}", p_scb->coll_mask);
+
+    if (p_scb->coll_mask & BTA_AV_COLL_INC_TMR) {
+      p_scb->coll_mask &= ~BTA_AV_COLL_INC_TMR;
+
+      if (bta_av_is_scb_opening(p_scb)) {
+        log::debug("stream state opening: SDP started = {}", p_scb->sdp_discovery_started);
+        if (p_scb->sdp_discovery_started) {
+          /* We are still doing SDP. Run the timer again. */
+          p_scb->coll_mask |= BTA_AV_COLL_INC_TMR;
+
+          alarm_set_on_mloop(p_scb->accept_signalling_timer, BTA_AV_ACCEPT_SIGNALLING_TIMEOUT_MS,
+                             bta_av_accept_signalling_timer_cback, UINT_TO_PTR(inx));
+        } else {
+          /* SNK did not start signalling, resume signalling process. */
+          bta_av_discover_req(p_scb, NULL);
+        }
+      } else if (bta_av_is_scb_incoming(p_scb)) {
+        /* Stay in incoming state if SNK does not start signalling */
+
+        log::debug("stream state incoming");
+        /* API open was called right after SNK opened L2C connection. */
+        if (p_scb->coll_mask & BTA_AV_COLL_API_CALLED) {
+          p_scb->coll_mask &= ~BTA_AV_COLL_API_CALLED;
+
+          /* BTA_AV_API_OPEN_EVT */
+          tBTA_AV_API_OPEN* p_buf = (tBTA_AV_API_OPEN*)osi_malloc(sizeof(tBTA_AV_API_OPEN));
+          memcpy(p_buf, &(p_scb->open_api), sizeof(tBTA_AV_API_OPEN));
+          bta_sys_sendmsg(p_buf);
+        }
+      }
+    }
+  }
+}
 
 #ifndef AVRC_MIN_META_CMD_LEN
 #define AVRC_MIN_META_CMD_LEN 20
@@ -1776,59 +1827,6 @@ void bta_av_signalling_timer(tBTA_AV_DATA* p_data) {
         log::debug("tBTA_AV_EVT::PENDING for {} index={} conn_mask=0x{:x} lidx={}", p_lcb->addr, xx,
                    p_lcb->conn_msk, p_lcb->lidx);
         (*p_cb->p_cback)(tBTA_AV_EVT::PENDING, &bta_av_data);
-      }
-    }
-  }
-}
-
-/*******************************************************************************
- *
- * Function         bta_av_accept_signalling_timer_cback
- *
- * Description      Process the timeout when SRC is accepting connection
- *                  and SNK did not start signalling.
- *
- * Returns          void
- *
- ******************************************************************************/
-static void bta_av_accept_signalling_timer_cback(void* data) {
-  uint32_t inx = PTR_TO_UINT(data);
-  tBTA_AV_CB* p_cb = &bta_av_cb;
-  tBTA_AV_SCB* p_scb = NULL;
-  if (inx < BTA_AV_NUM_STRS) {
-    p_scb = p_cb->p_scb[inx];
-  }
-  if (p_scb) {
-    log::debug("coll_mask=0x{:02x}", p_scb->coll_mask);
-
-    if (p_scb->coll_mask & BTA_AV_COLL_INC_TMR) {
-      p_scb->coll_mask &= ~BTA_AV_COLL_INC_TMR;
-
-      if (bta_av_is_scb_opening(p_scb)) {
-        log::debug("stream state opening: SDP started = {}", p_scb->sdp_discovery_started);
-        if (p_scb->sdp_discovery_started) {
-          /* We are still doing SDP. Run the timer again. */
-          p_scb->coll_mask |= BTA_AV_COLL_INC_TMR;
-
-          alarm_set_on_mloop(p_scb->accept_signalling_timer, BTA_AV_ACCEPT_SIGNALLING_TIMEOUT_MS,
-                             bta_av_accept_signalling_timer_cback, UINT_TO_PTR(inx));
-        } else {
-          /* SNK did not start signalling, resume signalling process. */
-          bta_av_discover_req(p_scb, NULL);
-        }
-      } else if (bta_av_is_scb_incoming(p_scb)) {
-        /* Stay in incoming state if SNK does not start signalling */
-
-        log::debug("stream state incoming");
-        /* API open was called right after SNK opened L2C connection. */
-        if (p_scb->coll_mask & BTA_AV_COLL_API_CALLED) {
-          p_scb->coll_mask &= ~BTA_AV_COLL_API_CALLED;
-
-          /* BTA_AV_API_OPEN_EVT */
-          tBTA_AV_API_OPEN* p_buf = (tBTA_AV_API_OPEN*)osi_malloc(sizeof(tBTA_AV_API_OPEN));
-          memcpy(p_buf, &(p_scb->open_api), sizeof(tBTA_AV_API_OPEN));
-          bta_sys_sendmsg(p_buf);
-        }
       }
     }
   }
