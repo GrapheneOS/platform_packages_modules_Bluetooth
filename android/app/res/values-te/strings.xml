@@ -145,8 +145,7 @@
     <string name="auracast_connect_action" msgid="7157544449029291355">"కనెక్ట్ చేయండి"</string>
     <string name="auracast_connection_failed_message" msgid="6490085541428198952">"మీ <xliff:g id="DEVICE_NAME">%2$s</xliff:g>‌లో <xliff:g id="STREAM_NAME">%1$s</xliff:g> ఆడియో స్ట్రీమ్‌కు కనెక్ట్ అవ్వడం విఫలమైంది."</string>
     <string name="auracast_poor_quality_toast" msgid="5636961387582469837">"సిగ్నల్ సామర్థ్యం తక్కువగా ఉండటం వలన ఆడియో స్ట్రీమ్ డిస్‌కనెక్ట్ అయింది"</string>
-    <!-- no translation found for auracast_poor_quality_warning_toast (5061321766900992962) -->
-    <skip />
+    <string name="auracast_poor_quality_warning_toast" msgid="5061321766900992962">"సిగ్నల్ సామర్థ్యం తక్కువగా ఉండటం వల్ల ఆడియో స్ట్రీమ్ సరిగ్గా రాకపోవచ్చు"</string>
     <string name="auracast_default_stream_name" msgid="2824625871526576239">"సమీపంలోనివి"</string>
     <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"తెలియని స్ట్రీమ్"</string>
     <string name="auracast_default_device_name" msgid="15748131701036354">"డివైజ్‌లు"</string>

@@ -1243,3 +1243,165 @@ TEST_F(StackL2capTest, L2CA_ReconfigCreditBasedConnsReq_MtuReduction_Failure) {
 
   l2cu_release_lcb(p_lcb);
 }
+
+TEST_F(StackL2capTest, signaling_channel_invalid_cmd_len) {
+  set_com_android_bluetooth_flags_l2cap_strict_signaling_length_check(true);
+  l2c_link_init(kAclBufferCountClassic);
+
+  // Setup LCB
+  RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  uint16_t acl_connection_handle = 0x0123;
+  tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_BR_EDR);
+  ASSERT_NE(p_lcb, nullptr);
+  l2cu_set_lcb_handle(*p_lcb, acl_connection_handle);
+  p_lcb->link_state = LST_CONNECTED;
+
+  // We expect NO ACL packets to be sent because invalid commands should be silently discarded.
+  EXPECT_CALL(mock_stack_acl_, acl_send_data_packet_br_edr(_, _)).Times(0);
+
+  // 1. L2CAP_CMD_CONN_REQ: expected len 4, send 5
+  {
+    uint8_t packet[] = {
+            0x23,
+            0x01,  // handle
+            0x0d,
+            0x00,  // HCI length (13)
+            0x09,
+            0x00,  // L2CAP length (9)
+            0x01,
+            0x00,  // L2CAP_SIGNALLING_CID (1)
+            L2CAP_CMD_CONN_REQ,
+            1,  // ID
+            0x05,
+            0x00,  // Command length (5 - INVALID)
+            0x01,
+            0x00,  // BT_PSM_SDP (1)
+            0x40,
+            0x00,  // SCID (0x0040)
+            0x00,  // Extra byte
+    };
+    BT_HDR* p_buf = (BT_HDR*)osi_malloc(sizeof(BT_HDR) + sizeof(packet));
+    p_buf->len = sizeof(packet);
+    p_buf->offset = 0;
+    std::copy(packet, packet + sizeof(packet), reinterpret_cast<uint8_t*>(p_buf + 1));
+    l2c_rcv_acl_data(p_buf);
+  }
+
+  // 2. L2CAP_CMD_CONN_RSP: expected len 8, send 9
+  {
+    uint8_t packet[] = {
+            0x23,
+            0x01,  // handle
+            0x11,
+            0x00,  // HCI length (17)
+            0x0d,
+            0x00,  // L2CAP length (13)
+            0x01,
+            0x00,  // L2CAP_SIGNALLING_CID (1)
+            L2CAP_CMD_CONN_RSP,
+            2,  // ID
+            0x09,
+            0x00,  // Command length (9 - INVALID)
+            0x40,
+            0x00,  // RCID
+            0x40,
+            0x00,  // LCID
+            0x00,
+            0x00,  // Result
+            0x00,
+            0x00,  // Status (2 bytes)
+            0x00,  // Extra byte
+    };
+    BT_HDR* p_buf = (BT_HDR*)osi_malloc(sizeof(BT_HDR) + sizeof(packet));
+    p_buf->len = sizeof(packet);
+    p_buf->offset = 0;
+    std::copy(packet, packet + sizeof(packet), reinterpret_cast<uint8_t*>(p_buf + 1));
+    l2c_rcv_acl_data(p_buf);
+  }
+
+  // 3. L2CAP_CMD_DISC_REQ: expected len 4, send 5
+  {
+    uint8_t packet[] = {
+            0x23,
+            0x01,  // handle
+            0x0d,
+            0x00,  // HCI length (13)
+            0x09,
+            0x00,  // L2CAP length (9)
+            0x01,
+            0x00,  // L2CAP_SIGNALLING_CID (1)
+            L2CAP_CMD_DISC_REQ,
+            3,  // ID
+            0x05,
+            0x00,  // Command length (5 - INVALID)
+            0x40,
+            0x00,  // LCID
+            0x40,
+            0x00,  // RCID
+            0x00,  // Extra byte
+    };
+    BT_HDR* p_buf = (BT_HDR*)osi_malloc(sizeof(BT_HDR) + sizeof(packet));
+    p_buf->len = sizeof(packet);
+    p_buf->offset = 0;
+    std::copy(packet, packet + sizeof(packet), reinterpret_cast<uint8_t*>(p_buf + 1));
+    l2c_rcv_acl_data(p_buf);
+  }
+
+  // 4. L2CAP_CMD_DISC_RSP: expected len 4, send 5
+  {
+    uint8_t packet[] = {
+            0x23,
+            0x01,  // handle
+            0x0d,
+            0x00,  // HCI length (13)
+            0x09,
+            0x00,  // L2CAP length (9)
+            0x01,
+            0x00,  // L2CAP_SIGNALLING_CID (1)
+            L2CAP_CMD_DISC_RSP,
+            4,  // ID
+            0x05,
+            0x00,  // Command length (5 - INVALID)
+            0x40,
+            0x00,  // RCID
+            0x40,
+            0x00,  // LCID
+            0x00,  // Extra byte
+    };
+    BT_HDR* p_buf = (BT_HDR*)osi_malloc(sizeof(BT_HDR) + sizeof(packet));
+    p_buf->len = sizeof(packet);
+    p_buf->offset = 0;
+    std::copy(packet, packet + sizeof(packet), reinterpret_cast<uint8_t*>(p_buf + 1));
+    l2c_rcv_acl_data(p_buf);
+  }
+
+  // 5. L2CAP_CMD_INFO_REQ: expected len 2, send 3
+  {
+    uint8_t packet[] = {
+            0x23,
+            0x01,  // handle
+            0x0b,
+            0x00,  // HCI length (11)
+            0x07,
+            0x00,  // L2CAP length (7)
+            0x01,
+            0x00,  // L2CAP_SIGNALLING_CID (1)
+            L2CAP_CMD_INFO_REQ,
+            5,  // ID
+            0x03,
+            0x00,  // Command length (3 - INVALID)
+            0x02,
+            0x00,  // Info type (0x0002)
+            0x00,  // Extra byte
+    };
+    BT_HDR* p_buf = (BT_HDR*)osi_malloc(sizeof(BT_HDR) + sizeof(packet));
+    p_buf->len = sizeof(packet);
+    p_buf->offset = 0;
+    std::copy(packet, packet + sizeof(packet), reinterpret_cast<uint8_t*>(p_buf + 1));
+    l2c_rcv_acl_data(p_buf);
+  }
+
+  l2cu_release_lcb(p_lcb);
+  com_android_bluetooth_flags_reset_flags();
+}
+

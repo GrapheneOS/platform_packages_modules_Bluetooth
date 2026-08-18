@@ -145,8 +145,7 @@
     <string name="auracast_connect_action" msgid="7157544449029291355">"Connetti"</string>
     <string name="auracast_connection_failed_message" msgid="6490085541428198952">"Impossibile connettersi allo stream audio di <xliff:g id="STREAM_NAME">%1$s</xliff:g> su <xliff:g id="DEVICE_NAME">%2$s</xliff:g>."</string>
     <string name="auracast_poor_quality_toast" msgid="5636961387582469837">"Stream audio disconnesso a causa della debole intensità del segnale"</string>
-    <!-- no translation found for auracast_poor_quality_warning_toast (5061321766900992962) -->
-    <skip />
+    <string name="auracast_poor_quality_warning_toast" msgid="5061321766900992962">"Lo stream audio potrebbe essere instabile per la debole intensità del segnale"</string>
     <string name="auracast_default_stream_name" msgid="2824625871526576239">"Nelle vicinanze"</string>
     <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"Stream sconosciuto"</string>
     <string name="auracast_default_device_name" msgid="15748131701036354">"dispositivi"</string>

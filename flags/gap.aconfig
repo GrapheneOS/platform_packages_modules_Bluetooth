@@ -176,3 +176,12 @@ flag {
     }
 }
 
+flag {
+    name: "rotate_nrpa_on_rpa_offload"
+    namespace: "bluetooth"
+    description: "Fix that NRPA addresses are not being rotated on RPA offload devices"
+    bug: "545936309"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}

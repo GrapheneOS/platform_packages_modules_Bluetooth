@@ -145,8 +145,7 @@
     <string name="auracast_connect_action" msgid="7157544449029291355">"Холбогдох"</string>
     <string name="auracast_connection_failed_message" msgid="6490085541428198952">"Таны <xliff:g id="DEVICE_NAME">%2$s</xliff:g> дээрх <xliff:g id="STREAM_NAME">%1$s</xliff:g>-н аудио дамжуулалтад холбогдож чадсангүй."</string>
     <string name="auracast_poor_quality_toast" msgid="5636961387582469837">"Дохионы хүч сул байгаа тул аудио дамжуулалт саллаа"</string>
-    <!-- no translation found for auracast_poor_quality_warning_toast (5061321766900992962) -->
-    <skip />
+    <string name="auracast_poor_quality_warning_toast" msgid="5061321766900992962">"Дохионы хүч сул байгаа тул аудио дамжуулалт тогтворгүй байж магадгүй"</string>
     <string name="auracast_default_stream_name" msgid="2824625871526576239">"Ойролцоо"</string>
     <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"Тодорхойгүй дамжуулалт"</string>
     <string name="auracast_default_device_name" msgid="15748131701036354">"төхөөрөмжүүд"</string>

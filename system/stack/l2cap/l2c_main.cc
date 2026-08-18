@@ -375,7 +375,13 @@ static void process_l2cap_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       case L2CAP_CMD_CONN_REQ: {
         tL2C_CONN_INFO con_info{};
         uint16_t rcid{};
-        if (p + 4 > p_next_cmd) {
+        if (com_android_bluetooth_flags_l2cap_strict_signaling_length_check() &&
+            cmd_len != L2CAP_CONN_REQ_LEN) {
+          log::warn("Length ({}) is incorrect for L2CAP_CMD_CONN_REQ", cmd_len);
+          return;
+        }
+        if (!com_android_bluetooth_flags_l2cap_strict_signaling_length_check() &&
+            p + 4 > p_next_cmd) {
           log::warn("Not enough data for L2CAP_CMD_CONN_REQ");
           return;
         }
@@ -427,8 +433,14 @@ static void process_l2cap_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       case L2CAP_CMD_CONN_RSP: {
         tL2C_CONN_INFO con_info{};
         uint16_t lcid{};
-        if (p + 8 > p_next_cmd) {
-          log::warn("Not enough data for L2CAP_CMD_CONN_REQ");
+        if (com_android_bluetooth_flags_l2cap_strict_signaling_length_check() &&
+            cmd_len != L2CAP_CONN_RSP_LEN) {
+          log::warn("Length({}) is incorrect for L2CAP_CMD_CONN_RSP", cmd_len);
+          return;
+        }
+        if (!com_android_bluetooth_flags_l2cap_strict_signaling_length_check() &&
+            p + 8 > p_next_cmd) {
+          log::warn("Not enough data for L2CAP_CMD_CONN_RSP");
           return;
         }
         STREAM_TO_UINT16(con_info.remote_cid, p);
@@ -736,7 +748,13 @@ static void process_l2cap_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
 
       case L2CAP_CMD_DISC_REQ: {
         uint16_t lcid{}, rcid{};
-        if (p + 4 > p_next_cmd) {
+        if (com_android_bluetooth_flags_l2cap_strict_signaling_length_check() &&
+            cmd_len != L2CAP_DISC_REQ_LEN) {
+          log::warn("Length({}) is incorrect for L2CAP_CMD_DISC_REQ", cmd_len);
+          return;
+        }
+        if (!com_android_bluetooth_flags_l2cap_strict_signaling_length_check() &&
+            p + 4 > p_next_cmd) {
           log::warn("Not enough data for L2CAP_CMD_DISC_REQ");
           return;
         }
@@ -759,7 +777,13 @@ static void process_l2cap_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
 
       case L2CAP_CMD_DISC_RSP: {
         uint16_t lcid{}, rcid{};
-        if (p + 4 > p_next_cmd) {
+        if (com_android_bluetooth_flags_l2cap_strict_signaling_length_check() &&
+            cmd_len != L2CAP_DISC_RSP_LEN) {
+          log::warn("Length({}) is incorrect for L2CAP_CMD_DISC_RSP", cmd_len);
+          return;
+        }
+        if (!com_android_bluetooth_flags_l2cap_strict_signaling_length_check() &&
+            p + 4 > p_next_cmd) {
           log::warn("Not enough data for L2CAP_CMD_DISC_RSP");
           return;
         }
@@ -782,7 +806,13 @@ static void process_l2cap_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
 
       case L2CAP_CMD_INFO_REQ: {
         uint16_t info_type;
-        if (p + 2 > p_next_cmd) {
+        if (com_android_bluetooth_flags_l2cap_strict_signaling_length_check() &&
+            cmd_len != L2CAP_INFO_REQ_LEN) {
+          log::warn("Length({}) is incorrect for L2CAP_CMD_INFO_REQ", cmd_len);
+          return;
+        }
+        if (!com_android_bluetooth_flags_l2cap_strict_signaling_length_check() &&
+            p + 2 > p_next_cmd) {
           log::warn("Not enough data for L2CAP_CMD_INFO_REQ");
           return;
         }

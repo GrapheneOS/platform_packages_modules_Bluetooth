@@ -145,8 +145,7 @@
     <string name="auracast_connect_action" msgid="7157544449029291355">"இணை"</string>
     <string name="auracast_connection_failed_message" msgid="6490085541428198952">"உங்கள் <xliff:g id="DEVICE_NAME">%2$s</xliff:g> சாதனத்தில் <xliff:g id="STREAM_NAME">%1$s</xliff:g> ஆடியோ ஸ்ட்ரீமுடன் இணைக்க முடியவில்லை."</string>
     <string name="auracast_poor_quality_toast" msgid="5636961387582469837">"குறைவான சிக்னல் காரணமாக ஆடியோ ஸ்ட்ரீம் இணைப்பு நீக்கப்பட்டது"</string>
-    <!-- no translation found for auracast_poor_quality_warning_toast (5061321766900992962) -->
-    <skip />
+    <string name="auracast_poor_quality_warning_toast" msgid="5061321766900992962">"சிக்னல் குறைவாக இருப்பதால் ஆடியோ ஸ்ட்ரீம் இணைப்பு நிலையற்றதாக இருக்கலாம்"</string>
     <string name="auracast_default_stream_name" msgid="2824625871526576239">"அருகிலுள்ளவை"</string>
     <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"அறியப்படாத ஸ்ட்ரீம்"</string>
     <string name="auracast_default_device_name" msgid="15748131701036354">"சாதனங்கள்"</string>
