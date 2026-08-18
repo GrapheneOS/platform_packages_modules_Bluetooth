@@ -205,11 +205,6 @@ class AutonomousRepairingTest(navi_test_base.TwoDevicesTestBase):
         self.logger.info("[REF] Add GATT service with UUID: %s", service_uuid)
         self.ref.device.add_service(gatt.Service(uuid=service_uuid, characteristics=[]))
 
-    # TODO: Remove this skip once the bug is fixed.
-    @navi_test_base.TwoDevicesTestBase.require_flag(
-        "com.android.bluetooth.flags.autonomous_repairing_initiation",
-        "android.bluetooth.platform.flags.autonomous_repairing_initiation",
-    )
     @navi_test_base.parameterized(*itertools.product(
         [
             TestVariant.ACCEPT,
@@ -392,11 +387,6 @@ class AutonomousRepairingTest(navi_test_base.TwoDevicesTestBase):
 
         self._check_bond_on_dut()
 
-    # TODO: Remove this skip once the bug is fixed.
-    @navi_test_base.TwoDevicesTestBase.require_flag(
-        "com.android.bluetooth.flags.autonomous_repairing_initiation",
-        "android.bluetooth.platform.flags.autonomous_repairing_initiation",
-    )
     @navi_test_base.parameterized(
         *[(variant, pairing_direction) for variant, pairing_direction in itertools.product(
             [
@@ -609,11 +599,6 @@ class AutonomousRepairingTest(navi_test_base.TwoDevicesTestBase):
                 with self.assertRaises((core.ProtocolError, asyncio.CancelledError)):
                     await pair_task
 
-    # TODO: Remove this skip once the bug is fixed.
-    @navi_test_base.TwoDevicesTestBase.require_flag(
-        "com.android.bluetooth.flags.autonomous_repairing_initiation",
-        "android.bluetooth.platform.flags.autonomous_repairing_initiation",
-    )
     @navi_test_base.parameterized(constants.Direction.OUTGOING, constants.Direction.INCOMING)
     async def test_repairing_classic_insecure(self, pairing_direction: constants.Direction) -> None:
         """Tests re-pairing over an insecure BR/EDR socket (RFCOMM).
@@ -758,11 +743,6 @@ class AutonomousRepairingTest(navi_test_base.TwoDevicesTestBase):
 
         await self._check_keys_on_ref(check_ltk=False)
 
-    # TODO: Remove this skip once the bug is fixed.
-    @navi_test_base.TwoDevicesTestBase.require_flag(
-        "com.android.bluetooth.flags.autonomous_repairing_initiation",
-        "android.bluetooth.platform.flags.autonomous_repairing_initiation",
-    )
     @navi_test_base.parameterized(constants.Direction.OUTGOING, constants.Direction.INCOMING)
     async def test_repairing_le_insecure(self, pairing_direction: constants.Direction) -> None:
         """Tests re-pairing over an insecure LE socket (L2CAP).

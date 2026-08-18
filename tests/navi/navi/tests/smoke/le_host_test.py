@@ -23,6 +23,7 @@ from bumble import data_types
 from bumble import device
 from bumble import gatt
 from bumble import hci
+from bumble import keys
 from mobly import test_runner
 
 from navi.tests import navi_test_base
@@ -114,7 +115,10 @@ class LeHostTest(navi_test_base.TwoDevicesTestBase):
 
         # [DUT] Start advertising with Public address.
         await self.dut.bl4a.start_legacy_advertiser(
-            bl4a_api.LegacyAdvertiseSettings(own_address_type=_OwnAddressType.PUBLIC),)
+            bl4a_api.LegacyAdvertiseSettings(
+                own_address_type=_OwnAddressType.PUBLIC,
+                advertise_mode=android_constants.LegacyAdvertiseMode.LOW_LATENCY,
+            ),)
 
         with self.dut.bl4a.register_callback(bl4a_api.Module.ADAPTER) as dut_cb:
             # [REF] Connect GATT.
@@ -122,8 +126,10 @@ class LeHostTest(navi_test_base.TwoDevicesTestBase):
                 f"{self.dut.address}/P",
                 core.BT_LE_TRANSPORT,
                 own_address_type=_OwnAddressType.PUBLIC,
+                timeout=_DEFAULT_TIMEOUT_SECONDS,
             )
-            await ref_dut_acl.get_remote_le_features()
+            async with self.assert_not_timeout(_DEFAULT_TIMEOUT_SECONDS):
+                await ref_dut_acl.get_remote_le_features()
 
             # [DUT] Wait for LE-ACL connected.
             await dut_cb.wait_for_event(event=bl4a_api.AclConnected(
@@ -420,12 +426,12 @@ class LeHostTest(navi_test_base.TwoDevicesTestBase):
             )
             self.logger.info("[REF] Wait for periodic advertisement.")
             periodic_advertisement = await periodic_advertisements.get()
-            if not periodic_advertisement.data:  # pytype: disable=attribute-error
+            if not periodic_advertisement.data:
                 self.fail("Periodic advertisement data is empty.")
             # Check that the periodic advertisement data contains the service UUID
             # from the periodic advertising data.
             self.assertEqual(
-                periodic_advertisement.data.get(  # pytype: disable=attribute-error
+                periodic_advertisement.data.get(
                     _AdvertisingData.Type.COMPLETE_LIST_OF_128_BIT_SERVICE_CLASS_UUIDS),
                 [service_uuid_2],
             )
@@ -577,7 +583,8 @@ class LeHostTest(navi_test_base.TwoDevicesTestBase):
         self.logger.info("[REF] Start advertising")
         await self.ref.device.start_advertising(
             own_address_type=hci.OwnAddressType.RANDOM,
-            advertising_type=device.AdvertisingType.UNDIRECTED_CONNECTABLE_SCANNABLE)
+            advertising_type=device.AdvertisingType.UNDIRECTED_CONNECTABLE_SCANNABLE,
+        )
         self.logger.info("[DUT] Connect GATT client to REF")
         gatt_client = await self.dut.bl4a.connect_gatt_client(
             address=self.ref.random_address,
@@ -1072,6 +1079,113 @@ class LeHostTest(navi_test_base.TwoDevicesTestBase):
                 self.ref.random_address,
                 "MATCH_LOST scan result is not correct",
             )
+
+    @navi_test_base.named_parameterized(
+        ("central", True),
+        ("peripheral", False),
+    )
+    async def test_tak_setup(self, is_central: bool) -> None:
+        """Verify TAK encrypted session setup."""
+        # TAK requires SDK 37.1 (26Q4 /  CINNAMON_BUN_1 = 3700001)
+        if self.dut.bt.getFullSdkVersion() < 3700001:
+            self.skipTest("DUT does not support this feature in this SDK version.")
+
+        is_ref_central = not is_central
+
+        if is_ref_central:
+            self.logger.info("[DUT] Start advertising as Peripheral.")
+            advertiser = await self.dut.bl4a.start_legacy_advertiser(
+                bl4a_api.LegacyAdvertiseSettings(
+                    own_address_type=(android_constants.AddressTypeStatus.PUBLIC),
+                    advertise_mode=(android_constants.LegacyAdvertiseMode.LOW_LATENCY),
+                ),)
+            self.test_case_context.enter_context(advertiser)
+
+            self.logger.info("[REF] Connect to DUT as Central.")
+            ref_connection = await self.ref.device.connect(
+                f"{self.dut.address}/P",
+                transport=core.BT_LE_TRANSPORT,
+                timeout=_DEFAULT_TIMEOUT_SECONDS,
+                own_address_type=hci.OwnAddressType.RANDOM,
+            )
+            async with self.assert_not_timeout(_DEFAULT_TIMEOUT_SECONDS):
+                await ref_connection.get_remote_le_features()
+        else:
+            with self.dut.bl4a.register_callback(bl4a_api.Module.ADAPTER) as adapter_cb:
+                self.logger.info("[REF] Start advertising.")
+                await self.ref.device.start_advertising(own_address_type=hci.OwnAddressType.RANDOM)
+
+                self.logger.info("[DUT] Connect to REF as Central.")
+                gatt_client = await self.dut.bl4a.connect_gatt_client(
+                    address=self.ref.random_address,
+                    address_type=android_constants.AddressTypeStatus.RANDOM,
+                    transport=android_constants.Transport.LE,
+                )
+                self.test_case_context.push(gatt_client)
+
+                await adapter_cb.wait_for_event(event=bl4a_api.AclConnected(
+                    address=self.ref.random_address,
+                    transport=android_constants.Transport.LE,
+                ))
+
+                le_connections = [
+                    c for c in self.ref.device.connections.values()
+                    if c.transport == core.PhysicalTransport.LE
+                ]
+                if not le_connections:
+                    self.fail("Failed to find ACL connection between DUT and REF.")
+                ref_connection = le_connections[-1]
+
+                await self.ref.device.stop_advertising()
+
+        tak_key = bytes([0x12] * 16)
+        service_uuid = "01234567-89ab-cdef-0123-456789abcdef"
+
+        # Unconditionally inject TAK as LTK to keystore so we can use
+        # ref_connection.encrypt()
+        pairing_keys = keys.PairingKeys()
+        pairing_keys.ltk = keys.PairingKeys.Key(
+            value=tak_key,
+            rand=b"\x00" * 8,
+            ediv=0,
+        )
+
+        if self.ref.device.keystore is None:
+            self.ref.device.keystore = keys.MemoryKeyStore()
+
+        await self.ref.device.update_keys(
+            str(ref_connection.peer_address),
+            pairing_keys,
+        )
+
+        role_name = "Peripheral" if is_ref_central else "Central"
+        self.logger.info("Calling startTakSession on DUT (%s)", role_name)
+        with self.dut.bl4a.start_tak_session(self.ref.random_address, tak_key,
+                                             service_uuid) as tak_session:
+            expected_state = (android_constants.TakState.WAITING
+                              if is_ref_central else android_constants.TakState.ENCRYPTING)
+
+            await tak_session.wait_for_event(event=bl4a_api.TakStateChanged(
+                device=self.ref.random_address,
+                state=expected_state,
+                uuid=service_uuid,
+                status=android_constants.BluetoothStatusCode.SUCCESS,
+            ))
+
+            if is_ref_central:
+                # Let Bumble handle the LL command and encryption events via its
+                # keystore
+                async with self.assert_not_timeout(_DEFAULT_TIMEOUT_SECONDS,
+                                                   msg="Wait for REF encryption_change"):
+                    await ref_connection.encrypt()
+
+            await tak_session.wait_for_event(event=bl4a_api.TakStateChanged(
+                device=str(self.ref.random_address).upper(),
+                state=android_constants.TakState.ENCRYPTED,
+                uuid=service_uuid,
+                status=android_constants.BluetoothStatusCode.SUCCESS,
+            ))
+            self.logger.info("DUT successfully reached ENCRYPTED state.")
 
 
 if __name__ == "__main__":

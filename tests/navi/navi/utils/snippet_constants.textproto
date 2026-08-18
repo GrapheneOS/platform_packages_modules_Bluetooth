@@ -141,6 +141,16 @@ constants {
 }
 
 constants {
+  name: "FIELD_IS_SOURCE"
+  string_value: "is_source"
+}
+
+constants {
+  name: "FIELD_IS_SINK"
+  string_value: "is_sink"
+}
+
+constants {
   name: "FIELD_REPORT"
   string_value: "report"
 }
@@ -252,6 +262,11 @@ constants {
 # =========================== #
 # BluetoothAdapterSnippet     #
 # =========================== #
+
+constants {
+  name: "TAK_STATE_CHANGED"
+  string_value: "TakStateChanged"
+}
 
 constants: {
   name: "ADAPTER_STATE_CHANGED"
@@ -648,6 +663,21 @@ constants {
 }
 
 constants {
+  name: "GATT_FIELD_INTERVAL"
+  string_value: "interval"
+}
+
+constants {
+  name: "GATT_FIELD_LATENCY"
+  string_value: "latency"
+}
+
+constants {
+  name: "GATT_FIELD_SUPERVISION_TIMEOUT"
+  string_value: "supervision_timeout"
+}
+
+constants {
   name: "GATT_FIELD_CHARACTERISTICS"
   string_value: "characteristics"
 }
@@ -732,6 +762,11 @@ constants {
   string_value: "GATT_SUBRATE_CHANGED"
 }
 
+constants {
+  name: "GATT_CONNECTION_UPDATED"
+  string_value: "GATT_CONNECTION_UPDATED"
+}
+
 # =========================== #
 # BluetoothGattServerSnippet  #
 # =========================== #
@@ -794,6 +829,16 @@ constants {
 constants {
   name: "GATT_SERVER_EXECUTE_WRITE"
   string_value: "GATT_SERVER_EXECUTE_WRITE"
+}
+
+constants {
+  name: "GATT_SERVER_MTU_CHANGED"
+  string_value: "GATT_SERVER_MTU_CHANGED"
+}
+
+constants {
+  name: "GATT_SERVER_CONNECTION_UPDATED"
+  string_value: "GATT_SERVER_CONNECTION_UPDATED"
 }
 
 # ===================================== #

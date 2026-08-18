@@ -141,8 +141,7 @@ class A2dpCoexistenceTest(navi_test_base.MultiDevicesTestBase):
             ) -> None:
                 avrcp_key_events.put_nowait((key, pressed))
 
-        avrcp_delegate = SourceRefDelegate(supported_events=[avrcp.EventId.PLAYBACK_STATUS_CHANGED]  # pytype: disable=wrong-arg-types
-                                          )
+        avrcp_delegate = SourceRefDelegate(supported_events=[avrcp.EventId.PLAYBACK_STATUS_CHANGED])
         avrcp_protocol_starts = asyncio.Queue[None]()
         avrcp_protocol = avrcp.Protocol(delegate=avrcp_delegate)
         avrcp_protocol.listen(ref.device)
@@ -527,7 +526,7 @@ class A2dpCoexistenceTest(navi_test_base.MultiDevicesTestBase):
         else:
             self.logger.info("[A2DP Source Ref] Stream is already streaming")
         source_ref.avrcp_delegate.playback_status = avrcp.PlayStatus.PLAYING
-        source_ref.avrcp_protocol.notify_playback_status_changed(avrcp.PlayStatus.PLAYING)  # pytype: disable=wrong-arg-types
+        source_ref.avrcp_protocol.notify_playback_status_changed(avrcp.PlayStatus.PLAYING)
 
         await asyncio.sleep(2.0)
 

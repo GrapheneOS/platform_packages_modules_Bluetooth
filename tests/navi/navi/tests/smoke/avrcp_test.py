@@ -811,8 +811,7 @@ class AvrcpTest(navi_test_base.TwoDevicesTestBase):
             )
 
             self.logger.info("[REF] Browse now playing.")
-            items = await browsing_channel.get_folder_items(scope=avrcp.Scope.NOW_PLAYING  # pytype: disable=wrong-arg-types
-                                                           )
+            items = await browsing_channel.get_folder_items(scope=avrcp.Scope.NOW_PLAYING)
             self.assertLen(items, 1)
             item = items[0]
             assert isinstance(item, avrcp_ext.MediaElement)
@@ -847,8 +846,7 @@ class AvrcpTest(navi_test_base.TwoDevicesTestBase):
             await anext(now_playing_content_changed_iter)
 
             self.logger.info("[REF] Browse now playing again.")
-            items = await browsing_channel.get_folder_items(scope=avrcp.Scope.NOW_PLAYING  # pytype: disable=wrong-arg-types
-                                                           )
+            items = await browsing_channel.get_folder_items(scope=avrcp.Scope.NOW_PLAYING)
             self.assertLen(items, 2)
             item = items[1]
             assert isinstance(item, avrcp_ext.MediaElement)
@@ -928,8 +926,7 @@ class AvrcpTest(navi_test_base.TwoDevicesTestBase):
             browsing_channel = await avrcp_ext.BrowsingController.connect(ref_acl_connection)
 
             self.logger.info("[REF] Get media players.")
-            players = await browsing_channel.get_folder_items(scope=avrcp.Scope.MEDIA_PLAYER_LIST  # pytype: disable=wrong-arg-types
-                                                             )
+            players = await browsing_channel.get_folder_items(scope=avrcp.Scope.MEDIA_PLAYER_LIST)
             self.assertLen(players, 1)
             player = players[0]
             assert isinstance(player, avrcp_ext.Player)
@@ -966,7 +963,7 @@ class AvrcpTest(navi_test_base.TwoDevicesTestBase):
             self.logger.info("[REF] Get element attributes for currently playing track.")
             attrs = await ref_avrcp_protocol.get_element_attributes(
                 element_identifier=0,
-                attribute_ids=[  # pytype: disable=wrong-arg-types
+                attribute_ids=[
                     avrcp.MediaAttributeId.TITLE,
                     avrcp.MediaAttributeId.DEFAULT_COVER_ART,
                 ],
@@ -1049,7 +1046,7 @@ class AvrcpTest(navi_test_base.TwoDevicesTestBase):
                     avrcp.ApplicationSetting.RepeatModeStatus.ALL_TRACK_REPEAT,
                     avrcp.ApplicationSetting.RepeatModeStatus.GROUP_REPEAT,
                 ],
-                supported_settings[avrcp.ApplicationSetting.AttributeId.REPEAT_MODE],  # pytype: disable=unsupported-operands
+                supported_settings[avrcp.ApplicationSetting.AttributeId.REPEAT_MODE],
             )
             self.assertContainsSubset(
                 [
@@ -1057,14 +1054,13 @@ class AvrcpTest(navi_test_base.TwoDevicesTestBase):
                     avrcp.ApplicationSetting.ShuffleOnOffStatus.ALL_TRACKS_SHUFFLE,
                     avrcp.ApplicationSetting.ShuffleOnOffStatus.GROUP_SHUFFLE,
                 ],
-                supported_settings[avrcp.ApplicationSetting.AttributeId.SHUFFLE_ON_OFF  # pytype: disable=unsupported-operands
-                                  ],
+                supported_settings[avrcp.ApplicationSetting.AttributeId.SHUFFLE_ON_OFF],
             )
 
             self.logger.info("[REF] Get current player application setting values.")
             current_settings = await ref_avrcp_protocol.get_player_app_settings([
-                avrcp.ApplicationSetting.AttributeId.REPEAT_MODE,  # pytype: disable=wrong-arg-types
-                avrcp.ApplicationSetting.AttributeId.SHUFFLE_ON_OFF,  # pytype: disable=wrong-arg-types
+                avrcp.ApplicationSetting.AttributeId.REPEAT_MODE,
+                avrcp.ApplicationSetting.AttributeId.SHUFFLE_ON_OFF,
             ])
             self.assertEqual(
                 current_settings[avrcp.ApplicationSetting.AttributeId.REPEAT_MODE],

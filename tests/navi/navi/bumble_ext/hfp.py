@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Iterable, Sequence
 import dataclasses
+import enum
 import logging
 from typing import Literal, Self, overload
 
@@ -63,6 +64,14 @@ ESCO_PARAMETERS_T2_TRANSPARENT = hfp.EscoParameters(
     retransmission_effort=hci.HCI_Enhanced_Setup_Synchronous_Connection_Command.
     RetransmissionEffort.OPTIMIZE_FOR_QUALITY,
 )
+
+
+@enum.unique
+class SinkAudioPolicy(enum.IntEnum):
+    UNCONFIGURED = 0
+    ALLOWED = 1
+    NOT_ALLOWED = 2
+
 
 _HF_FEATURE_TO_SDP_FEATURE = {
     hfp.HfFeature.EC_NR: hfp.HfSdpFeature.EC_NR,
@@ -592,3 +601,16 @@ class HfProtocol(hfp.HfProtocol):
                 return ESCO_PARAMETERS_T2_TRANSPARENT
             case _:
                 raise ValueError(f"Unsupported codec: {self.active_codec}")
+
+    async def set_sink_audio_policy(
+        self,
+        call_establish: SinkAudioPolicy,
+        connecting_time: SinkAudioPolicy,
+        in_band_ringtone: SinkAudioPolicy,
+        timeout: float = 10.0,
+    ) -> None:
+        """Sends AT+ANDROID=SINKAUDIOPOLICY command."""
+        await self.execute_command(
+            f"AT+ANDROID=SINKAUDIOPOLICY,{call_establish.value},{connecting_time.value},{in_band_ringtone.value}",
+            timeout=timeout,
+        )

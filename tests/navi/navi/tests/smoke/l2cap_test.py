@@ -14,10 +14,10 @@
 
 import asyncio
 import contextlib
-import datetime
 import enum
 
 from bumble import core
+from bumble import device as device_lib
 from bumble import hci
 from bumble import l2cap
 from bumble import pairing
@@ -30,6 +30,7 @@ from navi.tests import navi_test_base
 from navi.utils import android_constants
 from navi.utils import bl4a_api
 from navi.utils import errors
+from navi.utils import retry
 
 
 class Variant(enum.Enum):
@@ -96,6 +97,30 @@ class L2capTest(navi_test_base.TwoDevicesTestBase):
             )
             self.assertEqual(data_read, _TEST_DATA)
 
+    @retry.retry_on_exception()
+    async def _connect_acl_from_ref(self) -> device_lib.Connection:
+        """Connects ACL from REF to DUT."""
+        self.logger.info("[DUT] Start advertising.")
+        advertiser = await self.dut.bl4a.start_legacy_advertiser(
+            settings=bl4a_api.LegacyAdvertiseSettings(
+                own_address_type=android_constants.AddressTypeStatus.PUBLIC),)
+
+        with advertiser:
+            self.logger.info("[REF] Connect to DUT.")
+            ref_dut_acl = await self.ref.device.connect(
+                f"{self.dut.address}/P",
+                transport=core.BT_LE_TRANSPORT,
+                timeout=_DEFAULT_TIMEOUT_SECONDS,
+                own_address_type=hci.OwnAddressType.RANDOM,
+            )
+
+            # Workaround: Request feature exchange to avoid connection failure.
+            async with self.assert_not_timeout(_DEFAULT_TIMEOUT_SECONDS):
+                self.logger.info("[REF] Get remote LE features.")
+                await ref_dut_acl.get_remote_le_features()
+
+        return ref_dut_acl
+
     @navi_test_base.parameterized(Variant.SECURE, Variant.INSECURE)
     @navi_test_base.retry(3)
     async def test_incoming_connection(self, variant: Variant) -> None:
@@ -123,21 +148,7 @@ class L2capTest(navi_test_base.TwoDevicesTestBase):
         with self.dut.bl4a.create_l2cap_server(secure=secure) as server:
             self.logger.info("[DUT] Listen L2CAP on PSM %d", server.psm)
 
-            self.logger.info("[DUT] Start advertising.")
-            await self.dut.bl4a.start_legacy_advertiser(settings=bl4a_api.LegacyAdvertiseSettings(
-                own_address_type=android_constants.AddressTypeStatus.PUBLIC),)
-
-            self.logger.info("[REF] Connect to DUT.")
-            ref_dut_acl = await self.ref.device.connect(
-                f"{self.dut.address}/P",
-                transport=core.BT_LE_TRANSPORT,
-                timeout=datetime.timedelta(seconds=15).total_seconds(),
-                own_address_type=hci.OwnAddressType.RANDOM,
-            )
-
-            # Workaround: Request feature exchange to avoid connection failure.
-            async with self.assert_not_timeout(_DEFAULT_TIMEOUT_SECONDS):
-                await ref_dut_acl.get_remote_le_features()
+            ref_dut_acl = await self._connect_acl_from_ref()
 
             if secure:
                 async with self.assert_not_timeout(_DEFAULT_TIMEOUT_SECONDS):
@@ -257,21 +268,7 @@ class L2capTest(navi_test_base.TwoDevicesTestBase):
         with self.dut.bl4a.create_l2cap_server(secure=False) as server:
             pass
 
-        self.logger.info("[DUT] Start advertising.")
-        await self.dut.bl4a.start_legacy_advertiser(settings=bl4a_api.LegacyAdvertiseSettings(
-            own_address_type=android_constants.AddressTypeStatus.PUBLIC),)
-
-        self.logger.info("[REF] Connect to DUT.")
-        ref_dut_acl = await self.ref.device.connect(
-            f"{self.dut.address}/P",
-            transport=core.BT_LE_TRANSPORT,
-            timeout=datetime.timedelta(seconds=15).total_seconds(),
-            own_address_type=hci.OwnAddressType.RANDOM,
-        )
-
-        # Workaround: Request feature exchange to avoid connection failure.
-        async with self.assert_not_timeout(_DEFAULT_TIMEOUT_SECONDS):
-            await ref_dut_acl.get_remote_le_features()
+        ref_dut_acl = await self._connect_acl_from_ref()
 
         async with self.assert_not_timeout(_DEFAULT_TIMEOUT_SECONDS):
             with self.assertRaises(core.BaseBumbleError):
@@ -299,21 +296,7 @@ class L2capTest(navi_test_base.TwoDevicesTestBase):
         self.test_case_context.enter_context(server)
         self.logger.info("[DUT] Listen L2CAP on PSM %d using settings", server.psm)
 
-        self.logger.info("[DUT] Start advertising.")
-        await self.dut.bl4a.start_legacy_advertiser(settings=bl4a_api.LegacyAdvertiseSettings(
-            own_address_type=android_constants.AddressTypeStatus.PUBLIC),)
-
-        self.logger.info("[REF] Connect to DUT.")
-        ref_dut_acl = await self.ref.device.connect(
-            f"{self.dut.address}/P",
-            transport=core.BT_LE_TRANSPORT,
-            timeout=datetime.timedelta(seconds=15).total_seconds(),
-            own_address_type=hci.OwnAddressType.RANDOM,
-        )
-
-        # Workaround: Request feature exchange to avoid connection failure.
-        async with self.assert_not_timeout(_DEFAULT_TIMEOUT_SECONDS):
-            await ref_dut_acl.get_remote_le_features()
+        ref_dut_acl = await self._connect_acl_from_ref()
 
         if secure:
             async with self.assert_not_timeout(_DEFAULT_TIMEOUT_SECONDS):
@@ -404,21 +387,7 @@ class L2capTest(navi_test_base.TwoDevicesTestBase):
         self.test_case_context.enter_context(server)
         self.logger.info("[DUT] Listen L2CAP on PSM %d", server.psm)
 
-        self.logger.info("[DUT] Start advertising.")
-        await self.dut.bl4a.start_legacy_advertiser(settings=bl4a_api.LegacyAdvertiseSettings(
-            own_address_type=android_constants.AddressTypeStatus.PUBLIC),)
-
-        self.logger.info("[REF] Connect to DUT.")
-        ref_dut_acl = await self.ref.device.connect(
-            f"{self.dut.address}/P",
-            transport=core.BT_LE_TRANSPORT,
-            timeout=_DEFAULT_TIMEOUT_SECONDS,
-            own_address_type=hci.OwnAddressType.RANDOM,
-        )
-
-        # Workaround: Request feature exchange to avoid connection failure.
-        async with self.assert_not_timeout(_DEFAULT_TIMEOUT_SECONDS):
-            await ref_dut_acl.get_remote_le_features()
+        ref_dut_acl = await self._connect_acl_from_ref()
 
         self.logger.info("[REF] Connect L2CAP channel to DUT.")
         async with self.assert_not_timeout(_DEFAULT_TIMEOUT_SECONDS):

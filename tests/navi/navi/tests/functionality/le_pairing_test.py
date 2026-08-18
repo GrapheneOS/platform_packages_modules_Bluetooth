@@ -118,7 +118,7 @@ class LePairingTest(navi_test_base.TwoDevicesTestBase):
         )
 
         self.logger.info('[REF] Scan for DUT.')
-        scan_result = asyncio.get_running_loop().create_future()
+        scan_result: asyncio.Future[hci.Address] = (asyncio.get_running_loop().create_future())
         with advertise, pyee_extensions.EventWatcher() as watcher:
 
             def on_advertising_report(adv: device.Advertisement) -> None:
@@ -127,22 +127,38 @@ class LePairingTest(navi_test_base.TwoDevicesTestBase):
                     if service_uuid in service_uuids and not scan_result.done():
                         scan_result.set_result(adv.address)
 
-            watcher.on(self.ref.device, 'advertisement', on_advertising_report)
+            watcher.on(
+                self.ref.device,
+                self.ref.device.EVENT_ADVERTISEMENT,
+                on_advertising_report,
+            )
             await self.ref.device.start_scanning()
             self.logger.info('[REF] Wait for advertising report(scan result) from DUT.')
             async with self.assert_not_timeout(_DEFAULT_STEP_TIMEOUT_SECONDS):
                 dut_addr = await scan_result
             await self.ref.device.stop_scanning()
 
+            # Correct address type - if scanned address is RPA, address type might be
+            # PUBLIC_IDENTITY(0x02) or RANDOM_IDENTITY(0x03) which cannot be used
+            # in connection request.
+            if dut_addr.is_random:
+                dut_addr.address_type = hci.AddressType.RANDOM_DEVICE
+            else:
+                dut_addr.address_type = hci.AddressType.PUBLIC_DEVICE
+
             self.logger.info('[REF] Connect to DUT.')
             ref_dut_connection = await self.ref.device.connect(
                 dut_addr,
                 transport=core.BT_LE_TRANSPORT,
                 own_address_type=ref_connection_address_type,
+                timeout=_DEFAULT_STEP_TIMEOUT_SECONDS,
             )
             # Remote may not receive CONNECT_IND, so we need to send something to make
             # sure connection is established correctly.
-            await ref_dut_connection.get_remote_le_features()
+            await asyncio.wait_for(
+                ref_dut_connection.get_remote_le_features(),
+                _DEFAULT_STEP_TIMEOUT_SECONDS,
+            )
 
         return ref_dut_connection
 
@@ -549,7 +565,7 @@ class LePairingTest(navi_test_base.TwoDevicesTestBase):
                 await ref_dut.disconnect()
             case TestVariant.REJECTED:
                 smp_session = self.ref.device.smp_manager.sessions[ref_dut.handle]
-                smp_session.send_pairing_failed(smp.ErrorCode.UNSPECIFIED_REASON)  # pytype: disable=wrong-arg-types
+                smp_session.send_pairing_failed(smp.ErrorCode.UNSPECIFIED_REASON)
 
         self.logger.info('[DUT] Check final state.')
         expect_state = (android_constants.BondState.BONDED

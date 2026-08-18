@@ -458,6 +458,8 @@ class A2dpSinkTest(navi_test_base.TwoDevicesTestBase):
         self.assertLen(children, 1)
         self.assertEqual(children[0].title, _SAMPLE_TRACK.displayable_name)
 
+    @navi_test_base.TwoDevicesTestBase.require_flag(
+        "com.android.bluetooth.flags.avrcp_controller_abs_vol_changed_notification")
     async def test_set_volume_from_dut(self) -> None:
         """Tests AVRCP set absolute volume.
 
@@ -759,8 +761,8 @@ class A2dpSinkTest(navi_test_base.TwoDevicesTestBase):
         ref_a2dp_source_device = self._setup_a2dp_source_device(self.ref.device)
         ref_avrcp_protocol = ref_a2dp_source_device.avrcp_protocol
         ref_avrcp_protocol.delegate = avrcp.Delegate(supported_events=[
-            avrcp.EventId.TRACK_CHANGED,  # pytype: disable=wrong-arg-types
-            avrcp.EventId.AVAILABLE_PLAYERS_CHANGED,  # pytype: disable=wrong-arg-types
+            avrcp.EventId.TRACK_CHANGED,
+            avrcp.EventId.AVAILABLE_PLAYERS_CHANGED,
         ])
 
         self.logger.info("[DUT] Connect and pair REF.")
@@ -825,7 +827,7 @@ class A2dpSinkTest(navi_test_base.TwoDevicesTestBase):
 
         ref_avrcp_protocol.delegate = Delegate(
             supported_events=[
-                avrcp.EventId.PLAYER_APPLICATION_SETTING_CHANGED,  # pytype: disable=wrong-arg-types
+                avrcp.EventId.PLAYER_APPLICATION_SETTING_CHANGED,
             ],
             supported_player_app_settings={
                 avrcp.ApplicationSetting.AttributeId.REPEAT_MODE: [
@@ -897,7 +899,7 @@ class A2dpSinkTest(navi_test_base.TwoDevicesTestBase):
                 avrcp.ApplicationSetting.AttributeId.REPEAT_MODE] = ref_repeat_mode
             ref_avrcp_protocol.notify_player_application_settings_changed([
                 avrcp.PlayerApplicationSettingChangedEvent.Setting(
-                    avrcp.ApplicationSetting.AttributeId.REPEAT_MODE,  # pytype: disable=wrong-arg-types
+                    avrcp.ApplicationSetting.AttributeId.REPEAT_MODE,
                     ref_repeat_mode,
                 )
             ])
@@ -925,7 +927,7 @@ class A2dpSinkTest(navi_test_base.TwoDevicesTestBase):
                 avrcp.ApplicationSetting.AttributeId.SHUFFLE_ON_OFF] = ref_shuffle_mode
             ref_avrcp_protocol.notify_player_application_settings_changed([
                 avrcp.PlayerApplicationSettingChangedEvent.Setting(
-                    avrcp.ApplicationSetting.AttributeId.SHUFFLE_ON_OFF,  # pytype: disable=wrong-arg-types
+                    avrcp.ApplicationSetting.AttributeId.SHUFFLE_ON_OFF,
                     ref_shuffle_mode,
                 )
             ])
@@ -958,7 +960,7 @@ class A2dpSinkTest(navi_test_base.TwoDevicesTestBase):
 
         ref_avrcp_protocol.delegate = Delegate(
             supported_events=[
-                avrcp.EventId.PLAYER_APPLICATION_SETTING_CHANGED,  # pytype: disable=wrong-arg-types
+                avrcp.EventId.PLAYER_APPLICATION_SETTING_CHANGED,
             ],
             supported_player_app_settings={
                 avrcp.ApplicationSetting.AttributeId.REPEAT_MODE: [

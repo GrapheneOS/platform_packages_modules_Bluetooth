@@ -181,19 +181,18 @@ class AndroidSnippetDeviceWrapper:
 
     def enable_debug(self) -> None:
         """Enables debug features if the build is userdebug or eng."""
-        build_type = self.getprop("ro.build.type")
-        if build_type in ("userdebug", "eng"):
+        if self.device.is_rootable:
+            self.device.root_adb()
             # Sync time.
             adb_snippets.sync_time(self.device)
             # Disable Selinux.
-            self.adb.shell("setenforce 0")
+            self.shell("setenforce 0")
             # Enable BT Snoop.
             adb_snippets.enable_btsnoop(self.device)
             # Enable BT verbose logging.
-            self.adb.shell("setprop persist.log.tag.bluetooth VERBOSE")
+            self.shell("setprop persist.log.tag.bluetooth VERBOSE")
         else:
-            logging.warning("Device is not running a userdebug or eng build. Skipping automatic "
-                            "debug configuration:\n"
+            logging.warning("Device is not rootable. Skipping automatic debug configuration:\n"
                             "1. Time synchronization was not performed (ensure DUT time matches "
                             "host to prevent log timestamp issues).\n"
                             "2. Bluetooth Snoop logs and verbose logging were not enabled "

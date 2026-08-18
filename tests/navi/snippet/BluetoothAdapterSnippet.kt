@@ -23,6 +23,7 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothQualityReport
 import android.bluetooth.BondStatus
 import android.bluetooth.OobData
+import android.bluetooth.TakStatus
 import android.bluetooth.le.AdvertiseCallback
 import android.bluetooth.le.AdvertiseData
 import android.bluetooth.le.AdvertiseSettings
@@ -363,6 +364,31 @@ class BluetoothAdapterSnippet : Snippet {
     /** Gets device of [address]'s alias name. */
     @Rpc(description = "Get alias name of remote device")
     fun getAlias(address: String): String? = bluetoothAdapter.getRemoteDevice(address).alias
+
+    /** Starts a TAK session for a given device. */
+    @AsyncRpc(description = "Start TAK session.")
+    @SuppressLint("NewApi")
+    fun startTakSession(callbackId: String, address: String, keyList: IntArray, uuidStr: String) {
+        val device = bluetoothAdapter.getRemoteDevice(address)
+        val key = keyList.map { it.toByte() }.toByteArray()
+        val uuid = ParcelUuid(UUID.fromString(uuidStr))
+
+        device.startTakSession(
+            key,
+            uuid,
+            context.mainExecutor,
+            object : BluetoothDevice.TakCallback {
+                override fun onTakSessionStatusChanged(device: BluetoothDevice, status: TakStatus) {
+                    postSnippetEvent(callbackId, SnippetConstants.TAK_STATE_CHANGED) {
+                        putString(SnippetConstants.FIELD_DEVICE, device.address)
+                        putString(SnippetConstants.FIELD_UUID, status.uuid.toString())
+                        putInt(SnippetConstants.FIELD_STATE, status.state)
+                        putInt(SnippetConstants.FIELD_STATUS, status.statusCode)
+                    }
+                }
+            },
+        )
+    }
 
     /**
      * Creates bond to a remote device with [address] and [addressType] over [transport], and
@@ -811,7 +837,7 @@ class BluetoothAdapterSnippet : Snippet {
         return bluetoothAdapter.getRemoteDevice(address).getBondStatus(transport)
     }
 
-    companion object {
+    private companion object {
         const val TAG = "BluetoothAdapterSnippet"
         private val BLUETOOTH_ON_OFF_TIMEOUT = 12.seconds
         private val ADVERTISING_START_TIMEOUT = 3.seconds
