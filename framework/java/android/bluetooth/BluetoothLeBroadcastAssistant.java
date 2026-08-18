@@ -577,7 +577,7 @@ public final class BluetoothLeBroadcastAssistant implements BluetoothProfile, Au
         log("getDevicesMatchingConnectionStates()");
         requireNonNull(states);
         final IBluetoothLeBroadcastAssistant service = getService();
-        final List<BluetoothDevice> defaultValue = new ArrayList<BluetoothDevice>();
+        final List<BluetoothDevice> defaultValue = new ArrayList<>();
         if (service == null) {
             Log.w(TAG, "Proxy not attached to service");
             log(Log.getStackTraceString(new Throwable()));
@@ -599,7 +599,7 @@ public final class BluetoothLeBroadcastAssistant implements BluetoothProfile, Au
     public @NonNull List<BluetoothDevice> getConnectedDevices() {
         log("getConnectedDevices()");
         final IBluetoothLeBroadcastAssistant service = getService();
-        final List<BluetoothDevice> defaultValue = new ArrayList<BluetoothDevice>();
+        final List<BluetoothDevice> defaultValue = new ArrayList<>();
         if (service == null) {
             Log.w(TAG, "Proxy not attached to service");
             log(Log.getStackTraceString(new Throwable()));
@@ -1123,8 +1123,7 @@ public final class BluetoothLeBroadcastAssistant implements BluetoothProfile, Au
         log("getAllSources()");
         requireNonNull(sink);
         final IBluetoothLeBroadcastAssistant service = getService();
-        final List<BluetoothLeBroadcastReceiveState> defaultValue =
-                new ArrayList<BluetoothLeBroadcastReceiveState>();
+        final List<BluetoothLeBroadcastReceiveState> defaultValue = new ArrayList<>();
         if (service == null) {
             Log.w(TAG, "Proxy not attached to service");
             log(Log.getStackTraceString(new Throwable()));

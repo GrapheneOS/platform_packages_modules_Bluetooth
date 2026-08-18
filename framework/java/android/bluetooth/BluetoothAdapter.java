@@ -3485,7 +3485,7 @@ public final class BluetoothAdapter {
     }
 
     private static Set<BluetoothDevice> toDeviceSet(List<BluetoothDevice> devices) {
-        Set<BluetoothDevice> deviceSet = new HashSet<BluetoothDevice>(devices);
+        Set<BluetoothDevice> deviceSet = new HashSet<>(devices);
         return Collections.unmodifiableSet(deviceSet);
     }
 
@@ -3773,7 +3773,7 @@ public final class BluetoothAdapter {
                                 return;
                             }
                             if (serviceUuids != null) {
-                                List<ParcelUuid> uuids = new ArrayList<ParcelUuid>();
+                                List<ParcelUuid> uuids = new ArrayList<>();
                                 for (UUID uuid : serviceUuids) {
                                     uuids.add(new ParcelUuid(uuid));
                                 }
@@ -3794,7 +3794,7 @@ public final class BluetoothAdapter {
                             .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
                             .build();
 
-            List<ScanFilter> filters = new ArrayList<ScanFilter>();
+            List<ScanFilter> filters = new ArrayList<>();
             if (serviceUuids != null && serviceUuids.length > 0) {
                 // Note scan filter does not support matching an UUID array so we put one
                 // UUID to hardware and match the whole array in callback.

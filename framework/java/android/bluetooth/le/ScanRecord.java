@@ -543,15 +543,15 @@ public final class ScanRecord {
 
         int currentPos = 0;
         int advertiseFlag = -1;
-        List<ParcelUuid> serviceUuids = new ArrayList<ParcelUuid>();
-        List<ParcelUuid> serviceSolicitationUuids = new ArrayList<ParcelUuid>();
+        List<ParcelUuid> serviceUuids = new ArrayList<>();
+        List<ParcelUuid> serviceSolicitationUuids = new ArrayList<>();
         String localName = null;
         int txPowerLevel = Integer.MIN_VALUE;
 
-        SparseArray<byte[]> manufacturerData = new SparseArray<byte[]>();
+        SparseArray<byte[]> manufacturerData = new SparseArray<>();
         SparseArray<List<Integer>> manufacturerDataBlockStartIndices = new SparseArray<>();
-        Map<ParcelUuid, byte[]> serviceData = new ArrayMap<ParcelUuid, byte[]>();
-        HashMap<Integer, byte[]> advertisingDataMap = new HashMap<Integer, byte[]>();
+        Map<ParcelUuid, byte[]> serviceData = new ArrayMap<>();
+        HashMap<Integer, byte[]> advertisingDataMap = new HashMap<>();
 
         TransportDiscoveryData transportDiscoveryData = null;
 

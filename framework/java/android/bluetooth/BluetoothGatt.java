@@ -1270,7 +1270,7 @@ public final class BluetoothGatt implements BluetoothProfile {
     @RequiresLegacyBluetoothPermission
     @RequiresNoPermission
     public List<BluetoothGattService> getServices() {
-        List<BluetoothGattService> result = new ArrayList<BluetoothGattService>();
+        List<BluetoothGattService> result = new ArrayList<>();
 
         for (BluetoothGattService service : mServices) {
             if (service.getDevice().equals(mDevice)) {
