@@ -832,12 +832,12 @@ void l2c_link_check_send_pkts(tL2C_LCB* p_lcb, uint16_t local_cid, BT_HDR* p_buf
       }
 
       /* If controller window is full, nothing to do */
-      if (((l2cb.controller_xmit_window == 0 ||
+      if (((l2cb.controller_xmit_window <= 0 ||
             (l2cb.round_robin_unacked >= l2cb.round_robin_quota)) &&
            (p_lcb->transport == BT_TRANSPORT_BR_EDR)) ||
           (p_lcb->transport == BT_TRANSPORT_LE &&
            (l2cb.ble_round_robin_unacked >= l2cb.ble_round_robin_quota ||
-            l2cb.controller_le_xmit_window == 0))) {
+            l2cb.controller_le_xmit_window <= 0))) {
         log::debug("Skipping lcb {} due to controller window full", xx);
         continue;
       }
@@ -895,8 +895,8 @@ void l2c_link_check_send_pkts(tL2C_LCB* p_lcb, uint16_t local_cid, BT_HDR* p_buf
             p_lcb->sent_not_acked, p_lcb->link_xmit_quota);
 
     /* See if we can send anything from the link queue */
-    while (((l2cb.controller_xmit_window != 0 && (p_lcb->transport == BT_TRANSPORT_BR_EDR)) ||
-            (l2cb.controller_le_xmit_window != 0 && (p_lcb->transport == BT_TRANSPORT_LE))) &&
+    while (((l2cb.controller_xmit_window > 0 && (p_lcb->transport == BT_TRANSPORT_BR_EDR)) ||
+            (l2cb.controller_le_xmit_window > 0 && (p_lcb->transport == BT_TRANSPORT_LE))) &&
            (p_lcb->sent_not_acked < p_lcb->link_xmit_quota)) {
       if ((p_lcb->link_xmit_data_q == NULL) || list_is_empty(p_lcb->link_xmit_data_q)) {
         log::verbose("No transmit data, skipping");
@@ -911,8 +911,8 @@ void l2c_link_check_send_pkts(tL2C_LCB* p_lcb, uint16_t local_cid, BT_HDR* p_buf
     if (!single_write) {
       /* See if we can send anything for any channel */
       log::verbose("Trying to send other data when single_write is false");
-      while (((l2cb.controller_xmit_window != 0 && (p_lcb->transport == BT_TRANSPORT_BR_EDR)) ||
-              (l2cb.controller_le_xmit_window != 0 && (p_lcb->transport == BT_TRANSPORT_LE))) &&
+      while (((l2cb.controller_xmit_window > 0 && (p_lcb->transport == BT_TRANSPORT_BR_EDR)) ||
+              (l2cb.controller_le_xmit_window > 0 && (p_lcb->transport == BT_TRANSPORT_LE))) &&
              (p_lcb->sent_not_acked < p_lcb->link_xmit_quota)) {
         tL2C_TX_COMPLETE_CB_INFO cbi = {};
         p_buf = l2cu_get_next_buffer_to_send(p_lcb, &cbi);
