@@ -471,19 +471,14 @@ class ProfilePolicyManager(private val adapterService: AdapterService) {
             return
         }
 
-        var groupDevices: List<BluetoothDevice> = emptyList()
-        var isAnyOtherGroupMemberAllowed = false
-
         val csipSetCoordinator = adapterService.profileManager.csipSetCoordinator
-        if (csipSetCoordinator != null) {
-            val groupId = csipSetCoordinator.getGroupId(device, BluetoothUuid.CAP)
-            groupDevices = csipSetCoordinator.getGroupDevicesOrdered(groupId)
-            for (dev in groupDevices) {
-                if (leAudio.getConnectionPolicy(dev) == CONNECTION_POLICY_ALLOWED) {
-                    isAnyOtherGroupMemberAllowed = true
-                    break
-                }
-            }
+        val groupDevices =
+            csipSetCoordinator?.let {
+                val groupId = it.getGroupId(device, BluetoothUuid.CAP)
+                it.getGroupDevicesOrdered(groupId)
+            } ?: emptyList()
+        val isAnyOtherGroupMemberAllowed = groupDevices.any {
+            leAudio.getConnectionPolicy(it) == CONNECTION_POLICY_ALLOWED
         }
 
         val isLeAudioOnlyGroup = isLeAudioOnlyGroup(device)
@@ -507,21 +502,17 @@ class ProfilePolicyManager(private val adapterService: AdapterService) {
          * ALLOWED.
          */
         for (dev in groupDevices) {
-            if (leAudio.getConnectionPolicy(dev) != CONNECTION_POLICY_ALLOWED) {
-                val bondState = adapterService.getBondState(dev)
-                if (bondState != BluetoothDevice.BOND_BONDED) {
-                    Log.w(
-                        TAG,
-                        "${log}member $dev not bonded, do not set LE Audio policy to ALLOWED.",
-                    )
-                } else {
-                    /* Setting LeAudio service as allowed is sufficient, because other LeAudio
-                     * services e.g. VC will be enabled by LeAudio service automatically.
-                     */
-                    Log.d(TAG, "$log....$dev")
-                    leAudio.setConnectionPolicy(dev, CONNECTION_POLICY_ALLOWED)
-                }
+            if (leAudio.getConnectionPolicy(dev) == CONNECTION_POLICY_ALLOWED) continue
+            if (adapterService.getBondState(dev) != BluetoothDevice.BOND_BONDED) {
+                Log.w(TAG, "${log}member $dev not bonded, do not set LE Audio policy to ALLOWED.")
+                continue
             }
+
+            /* Setting LeAudio service as allowed is sufficient, because other LeAudio services e.g.
+             * VC will be enabled by LeAudio service automatically.
+             */
+            Log.d(TAG, "$log....$dev")
+            leAudio.setConnectionPolicy(dev, CONNECTION_POLICY_ALLOWED)
         }
     }
 
