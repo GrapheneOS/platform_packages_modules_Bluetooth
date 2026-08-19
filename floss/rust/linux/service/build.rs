@@ -1,8 +1,14 @@
 use pkg_config::Config;
 
 fn main() {
+    println!("cargo:rerun-if-changed=build.rs");
+
     let target_dir = std::env::var_os("CARGO_TARGET_DIR").unwrap();
-    let cxx_outdir = std::env::var_os("CXX_OUTDIR").unwrap();
+    // If it's empty or unset we're likely running unittest or clippy check. Don't link any library.
+    let Some(cxx_outdir) = std::env::var_os("CXX_OUTDIR") else { return };
+    if cxx_outdir.is_empty() {
+        return;
+    }
 
     // The main linking point with c++ code is the libbluetooth-static.a
     // These includes all the symbols built via C++ but doesn't include other
@@ -32,6 +38,4 @@ fn main() {
     if option_env!("TARGET_OS_VARIANT").unwrap_or("None") == "chromeos" {
         Config::new().probe("libstructuredmetrics").unwrap();
     }
-
-    println!("cargo:rerun-if-changed=build.rs");
 }
