@@ -144,16 +144,6 @@ struct init_decoder {
 };
 extern struct init_decoder init_decoder;
 
-// Name: is_hal_enabled
-// Params:
-// Return: bool
-struct is_hal_enabled {
-  static bool return_value;
-  std::function<bool()> body{[]() { return return_value; }};
-  bool operator()() { return body(); }
-};
-extern struct is_hal_enabled is_hal_enabled;
-
 // Name: is_hal_offloading
 // Params:
 // Return: bool

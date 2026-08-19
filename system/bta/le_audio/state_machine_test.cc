@@ -6089,6 +6089,59 @@ TEST_F(StateMachineTest, testAseAutonomousRelease2Devices) {
   }
 }
 
+TEST_F(StateMachineTest, testDisconnectWhileAseConfiguration) {
+  /* Scenario
+   * 1. Configure device for the streaming (Ases are active)
+   * 2. Disconnect device
+   * 3. Verify ASEs are no active
+   */
+  const auto context_type = kContextTypeConversational;
+  const int leaudio_group_id = 4;
+  const int num_of_devices = 2;
+
+  // Prepare fake connected device group
+  auto* group = PrepareSingleTestDeviceGroup(leaudio_group_id, context_type, num_of_devices);
+
+  auto* firstDevice = group->GetFirstDevice();
+  auto* secondDevice = group->GetNextDevice(firstDevice);
+
+  /* Number of control point calls
+   * 1. Codec Config
+   */
+  EXPECT_CALL(gatt_queue, WriteCharacteristic(firstDevice->conn_id_, firstDevice->ctp_hdls_.val_hdl,
+                                              _, GATT_WRITE_NO_RSP, _, _))
+          .Times(1);
+
+  EXPECT_CALL(gatt_queue,
+              WriteCharacteristic(secondDevice->conn_id_, secondDevice->ctp_hdls_.val_hdl, _,
+                                  GATT_WRITE_NO_RSP, _, _))
+          .Times(1);
+
+  InjectInitialIdleAndConfiguredNotification(group);
+
+  // Start the configuration and stream Media content
+  StartStream_onMainloop(group, context_type,
+                         {.sink = types::AudioContexts(context_type),
+                          .source = types::AudioContexts(context_type)});
+  log::info("Verify active ASEs are there and group is in the transition");
+
+  ASSERT_TRUE(group->IsInTransition());
+  ASSERT_TRUE(firstDevice->HaveActiveAse());
+  ASSERT_TRUE(secondDevice->HaveActiveAse());
+
+  log::info("Simulate Timeout on state change. Code from handleStateTimeoutWhenGoingToStreaming()");
+  group->SetTargetState(types::AseState::BTA_LE_AUDIO_ASE_STATE_IDLE);
+  group->ClearAllCises();
+
+  log::info("Disconnected");
+  InjectHciNotifyAclDisconnected_andWait(group, firstDevice);
+  InjectHciNotifyAclDisconnected_andWait(group, secondDevice);
+
+  log::info("Verify active ASEs are no more active");
+  ASSERT_FALSE(firstDevice->HaveActiveAse());
+  ASSERT_FALSE(secondDevice->HaveActiveAse());
+}
+
 TEST_F(StateMachineTest, testHandlingAutonomousCodecConfigStateOnConnection) {
   /* Scenario
    * 1. After connection remote device has different ASE configurations

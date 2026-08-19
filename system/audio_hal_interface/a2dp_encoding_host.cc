@@ -67,7 +67,6 @@ std::string ahal_codec_configuration::ToString() const {
 
 void set_remote_delay(uint16_t /*delay_report*/) {}
 
-bool is_hal_enabled() { return true; }
 bool is_hal_offloading() { return false; }
 
 bool init([[maybe_unused]] bluetooth::common::MessageLoopThread* message_loop,

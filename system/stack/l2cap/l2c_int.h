@@ -47,9 +47,6 @@
 
 #define MAX_ACTIVE_AVDT_CONN 2
 
-constexpr uint16_t L2CAP_CREDIT_BASED_MIN_MTU = 64;
-constexpr uint16_t L2CAP_CREDIT_BASED_MIN_MPS = 64;
-
 /*
  * Timeout values (in milliseconds).
  */

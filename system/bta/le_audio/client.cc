@@ -614,6 +614,21 @@ public:
       alarm_cancel(reconfiguration_timeout_);
     }
     reconfiguration_group_ = bluetooth::groups::kGroupUnknown;
+
+    /* Update local metadata context types if they changed during the reconfiguration process. */
+    if (com_android_bluetooth_flags_leaudio_update_metadata_after_reconfiguration_finishes()) {
+      auto group = aseGroups_.FindById(group_id);
+      if (group) {
+        auto config = audioContextTypeManager_->GetAudioContextsForTheGroup(
+                group, bluetooth::le_audio::types::kLeAudioDirectionBoth);
+        if (local_metadata_context_types_.source != config.second.sink) {
+          UpdateSourceLocalMetadataContextTypes(config.second.sink);
+        }
+        if (local_metadata_context_types_.sink != config.second.source) {
+          UpdateSinkLocalMetadataContextTypes(config.second.source);
+        }
+      }
+    }
   }
 
   void StartSuspendTimeout(void) {
@@ -819,6 +834,7 @@ public:
     LeAudioDevice* leAudioDevice = group->GetFirstActiveDevice();
     while (leAudioDevice) {
       DisconnectDevice(leAudioDevice, true, true);
+      leAudioDevice->DeactivateAllAses();
       leAudioDevice = group->GetNextActiveDevice(leAudioDevice);
     }
 
@@ -859,6 +875,7 @@ public:
       /* Streaming were closing because user hit disconnect. Just disconnect all devices.*/
       while (leAudioDevice) {
         DisconnectDevice(leAudioDevice, true, false);
+        leAudioDevice->DeactivateAllAses();
         leAudioDevice = group->GetNextDevice(leAudioDevice);
       }
     } else {
@@ -868,6 +885,7 @@ public:
       leAudioDevice = group->GetFirstActiveDevice();
       while (leAudioDevice) {
         DisconnectDevice(leAudioDevice, true, true);
+        leAudioDevice->DeactivateAllAses();
         leAudioDevice = group->GetNextActiveDevice(leAudioDevice);
       }
     }
@@ -3008,15 +3026,6 @@ public:
     BTA_GATTC_CancelOpen(app_id_, address, false);
     BTA_GATTC_Open(app_id_, address, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS);
 
-    if (bluetooth::shim::GetController()->IsLeHdtSupported() &&
-        get_btm_client_interface().peer.BTM_IsPhyHDTSupported(address, transport)) {
-      log::info("{} set preferred PHY to HDT", address);
-      stack::leConnectionSetPhy(address, PHY_LE_HDT, PHY_LE_HDT, 0);
-    } else if (bluetooth::shim::GetController()->SupportsBle2mPhy()) {
-      log::info("{} set preferred PHY to 2M", address);
-      stack::leConnectionSetPhy(address, PHY_LE_2M, PHY_LE_2M, 0);
-    }
-
     get_btm_client_interface().peer.BTM_RequestPeerSCA(leAudioDevice->address_, transport);
 
     if (leAudioDevice->GetConnectionState() == DeviceConnectState::CONNECTING_AUTOCONNECT) {
@@ -3176,19 +3185,13 @@ public:
       return;
     }
 
-    /* If PHY update did not succeed after ACL connection, which can happen
-     * when remote feature read was not that quick, lets try to change phy here
-     * one more time
-     */
-    if (!leAudioDevice->acl_phy_update_done_) {
-      if (bluetooth::shim::GetController()->IsLeHdtSupported() &&
-          get_btm_client_interface().peer.BTM_IsPhyHDTSupported(address, BT_TRANSPORT_LE)) {
-        log::info("{} set preferred PHY to HDT", address);
-        stack::leConnectionSetPhy(address, PHY_LE_HDT, PHY_LE_HDT, 0);
-      } else if (bluetooth::shim::GetController()->SupportsBle2mPhy()) {
-        log::info("{} set preferred PHY to 2M", address);
-        stack::leConnectionSetPhy(address, PHY_LE_2M, PHY_LE_2M, 0);
-      }
+    if (bluetooth::shim::GetController()->IsLeHdtSupported() &&
+        get_btm_client_interface().peer.BTM_IsPhyHDTSupported(address, BT_TRANSPORT_LE)) {
+      log::info("{} set preferred PHY to HDT", address);
+      stack::leConnectionSetPhy(address, PHY_LE_HDT, PHY_LE_HDT, 0);
+    } else if (bluetooth::shim::GetController()->SupportsBle2mPhy()) {
+      log::info("{} set preferred PHY to 2M", address);
+      stack::leConnectionSetPhy(address, PHY_LE_2M, PHY_LE_2M, 0);
     }
 
     changeMtuIfPossible(leAudioDevice);
@@ -3357,7 +3360,6 @@ public:
     leAudioDevice->mtu_ = 0;
     leAudioDevice->closing_stream_for_disconnection_ = false;
     leAudioDevice->encrypted_ = false;
-    leAudioDevice->acl_phy_update_done_ = false;
     leAudioDevice->service_changed_proc_ = false;
     leAudioDevice->notify_connected_after_read_ = false;
 
@@ -3588,10 +3590,6 @@ public:
 
     log::info("{}, tx_phy: {:#x}, rx_phy: {:#x} , status: {:#x}", leAudioDevice->address_, tx_phy,
               rx_phy, status);
-
-    if (status == 0) {
-      leAudioDevice->acl_phy_update_done_ = true;
-    }
   }
 
   void OnConnParameterUpdate(uint16_t conn_id, tGATT_STATUS status) {

@@ -80,7 +80,7 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
     // MCP Service requests for state fields needed to fill the characteristic values
     private List<PlayerStateField> mPendingStateRequest;
 
-    private final MediaPlayerWrapper mLastActivePlayer = null;
+    private MediaPlayerWrapper mLastActivePlayer = null;
 
     private static final long BASE_PLAYER_ACTION_SET =
             PlaybackState.ACTION_STOP
@@ -190,7 +190,9 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
 
         String playerName = getCurrentPlayerName();
         Log.v(TAG, "onCurrentPlayerStateUpdated: current player is " + playerName);
-        if (mMediaPlayerList.getActivePlayer() != mLastActivePlayer) {
+        MediaPlayerWrapper activePlayer = mMediaPlayerList.getActivePlayer();
+        if (activePlayer != mLastActivePlayer) {
+            mLastActivePlayer = activePlayer;
             if (playerName != null) {
                 state_map.put(PlayerStateField.PLAYER_NAME, playerName);
             }

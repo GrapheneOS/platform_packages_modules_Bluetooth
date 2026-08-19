@@ -947,6 +947,13 @@ public final class BondStateMachine extends StateMachine {
         }
 
         if (Flags.manageBondsByTransport()) {
+            if (newState == BluetoothDevice.BOND_BONDED
+                    && mAdapterService.getBondStatus(device, BluetoothDevice.TRANSPORT_BREDR)
+                            != null
+                    && mAdapterService.getBondStatus(device, BluetoothDevice.TRANSPORT_LE)
+                            != null) {
+                transport = BluetoothDevice.TRANSPORT_AUTO;
+            }
             intent.putExtra(BluetoothDevice.EXTRA_TRANSPORT, transport);
         }
 

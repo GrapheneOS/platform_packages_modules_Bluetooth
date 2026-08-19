@@ -224,7 +224,7 @@ class ProfileManager {
     fun getPbap() = findStarted(BluetoothPbapService::class.java)
 
     // TODO(b/543538260): Remove check of `isAvailable` after verifying its redundancy
-    @get:JvmName("pbap_DO_NOT_USE_FROM_JAVA")
+    @get:JvmName("pbapClient_DO_NOT_USE_FROM_JAVA")
     val pbapClient: PbapClientService?
         get() = findStarted<PbapClientService>()?.takeIf { it.isAvailable }
 

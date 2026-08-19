@@ -19,6 +19,7 @@ package com.android.bluetooth.audio_util;
 import static android.os.Process.INVALID_UID;
 
 import android.app.ActivityManager;
+import android.media.session.MediaSession;
 import android.support.v4.media.session.MediaControllerCompat;
 import android.support.v4.media.session.MediaSessionCompat;
 import android.support.v4.media.session.PlaybackStateCompat;
@@ -98,10 +99,11 @@ public class PlayerSettingsManager {
                 unregisterMediaControllerCallback(mActivePlayerController, mControllerCallback);
             }
         }
-        if (mediaPlayerWrapper != null && mediaPlayerWrapper.getSessionToken() != null) {
-            mActiveSessionUid = mediaPlayerWrapper.getSessionToken().getUid();
-            MediaSessionCompat.Token sessionToken =
-                    MediaSessionCompat.Token.fromToken(mediaPlayerWrapper.getSessionToken());
+        MediaSession.Token token =
+                mediaPlayerWrapper != null ? mediaPlayerWrapper.getSessionToken() : null;
+        if (token != null) {
+            mActiveSessionUid = token.getUid();
+            MediaSessionCompat.Token sessionToken = MediaSessionCompat.Token.fromToken(token);
             if (sessionToken == null) {
                 Log.w(TAG, "activePlayerChanged - sessionToken is null");
                 return;

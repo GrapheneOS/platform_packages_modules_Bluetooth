@@ -716,6 +716,7 @@ public class BassClientStateMachineTest {
 
         // Characteristic read failed and mBluetoothGatt is not null.
         mStateMachine.mBluetoothGatt = btGatt;
+        doReturn(true).when(btGatt).writeDescriptor(any());
         doReturn(desc).when(characteristic).getDescriptor(CLIENT_CHARACTERISTIC_CONFIG);
         cb.onCharacteristicRead(null, characteristic, GATT_FAILURE);
         mLooper.dispatchAll();
@@ -818,6 +819,66 @@ public class BassClientStateMachineTest {
                 .verify(callbacks)
                 .notifyReceiveStateChanged(any(), eq(sourceId2), receiveStateCaptor.capture());
         assertThat(receiveStateCaptor.getValue().getSourceDevice()).isEqualTo(mSourceTestDevice);
+    }
+
+    @Test
+    public void gattCallbackOnCharacteristicRead_concurrentGattNull_noNpe() {
+        mStateMachine.mShouldHandleMessage = false;
+        mStateMachine.connectGatt(true);
+        mLooper.dispatchAll();
+        BluetoothGattCallback cb = mStateMachine.mGattCallback;
+        BluetoothGattDescriptor desc = Mockito.mock(BluetoothGattDescriptor.class);
+        BluetoothGattCharacteristic characteristic =
+                Mockito.mock(BluetoothGattCharacteristic.class);
+        BassClientStateMachine.BluetoothGattTestableWrapper btGatt =
+                Mockito.mock(BassClientStateMachine.BluetoothGattTestableWrapper.class);
+        doReturn(BassConstants.BASS_BCAST_RECEIVER_STATE).when(characteristic).getUuid();
+        doReturn(new byte[] {}).when(characteristic).getValue();
+        doReturn(desc).when(characteristic).getDescriptor(CLIENT_CHARACTERISTIC_CONFIG);
+        doAnswer(
+                invocation -> {
+                    // Simulate concurrent disconnect / reset setting mBluetoothGatt to null
+                    mStateMachine.mBluetoothGatt = null;
+                    return true;
+                })
+                .when(btGatt)
+                .setCharacteristicNotification(any(), anyBoolean());
+        doReturn(true).when(btGatt).writeDescriptor(any());
+
+        mStateMachine.mBluetoothGatt = btGatt;
+        // Should not throw NullPointerException even when mBluetoothGatt becomes null mid-execution
+        cb.onCharacteristicRead(null, characteristic, GATT_SUCCESS);
+        mLooper.dispatchAll();
+
+        verify(btGatt).setCharacteristicNotification(characteristic, true);
+        verify(btGatt).writeDescriptor(desc);
+    }
+
+    @Test
+    public void gattCallbackOnCharacteristicRead_writeDescriptorFailed() {
+        mStateMachine.mShouldHandleMessage = false;
+        mStateMachine.connectGatt(true);
+        mLooper.dispatchAll();
+        BluetoothGattCallback cb = mStateMachine.mGattCallback;
+        BluetoothGattDescriptor desc = Mockito.mock(BluetoothGattDescriptor.class);
+        BluetoothGattCharacteristic characteristic =
+                Mockito.mock(BluetoothGattCharacteristic.class);
+        BassClientStateMachine.BluetoothGattTestableWrapper btGatt =
+                Mockito.mock(BassClientStateMachine.BluetoothGattTestableWrapper.class);
+        doReturn(BassConstants.BASS_BCAST_RECEIVER_STATE).when(characteristic).getUuid();
+        doReturn(new byte[] {}).when(characteristic).getValue();
+        doReturn(desc).when(characteristic).getDescriptor(CLIENT_CHARACTERISTIC_CONFIG);
+        doReturn(false).when(btGatt).writeDescriptor(any());
+
+        mStateMachine.mBluetoothGatt = btGatt;
+        mStateMachine.mMsgWhats.clear();
+        cb.onCharacteristicRead(null, characteristic, GATT_SUCCESS);
+        mLooper.dispatchAll();
+
+        verify(btGatt).setCharacteristicNotification(characteristic, true);
+        verify(btGatt).writeDescriptor(desc);
+        assertThat(mStateMachine.mMsgWhats).contains(GATT_TXN_PROCESSED);
+        assertThat(mStateMachine.mMsgAgr1).isEqualTo(GATT_FAILURE);
     }
 
     @Test

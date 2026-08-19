@@ -127,7 +127,6 @@ public:
   uint16_t tmap_role_hdl_;
   bool allowlist_flag_;
   bool acl_asymmetric_;
-  bool acl_phy_update_done_;
   std::unique_ptr<GmapClient> gmap_client_;
   SubrateState subrate_state_;
 
@@ -157,7 +156,6 @@ public:
         ascs_feature_flags_(0),
         allowlist_flag_(false),
         acl_asymmetric_(false),
-        acl_phy_update_done_(false),
         subrate_state_(SubrateState::DISABLED),
         link_quality_timer(nullptr),
         last_ase_ctp_command_sent(0x00),

@@ -2102,7 +2102,7 @@ public class MediaControlGattService implements MediaControlGattServiceInterface
     }
 
     private boolean isFeatureSupported(long featureBit) {
-        Log.w(
+        Log.i(
                 TAG,
                 "Feature "
                         + ServiceFeature.toString(featureBit)

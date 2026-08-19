@@ -116,16 +116,19 @@ public class MediaPlayerWrapper {
         return mPackageName;
     }
 
+    @Nullable
     public MediaSession.Token getSessionToken() {
-        return mMediaController.getSessionToken();
+        return mMediaController == null ? null : mMediaController.getSessionToken();
     }
 
+    @Nullable
     protected List<MediaSession.QueueItem> getQueue() {
-        return mMediaController.getQueue();
+        return mMediaController == null ? null : mMediaController.getQueue();
     }
 
+    @Nullable
     protected MediaMetadata getMetadata() {
-        return mMediaController.getMetadata();
+        return mMediaController == null ? null : mMediaController.getMetadata();
     }
 
     Metadata getCurrentMetadata() {
@@ -178,6 +181,11 @@ public class MediaPlayerWrapper {
         return data;
     }
 
+    @Nullable
+    private MediaController.TransportControls getTransportControls() {
+        return mMediaController == null ? null : mMediaController.getTransportControls();
+    }
+
     void playItemFromQueue(long qid) {
         // Return immediately if no queue exists.
         if (getQueue() == null) {
@@ -188,53 +196,73 @@ public class MediaPlayerWrapper {
             return;
         }
 
-        MediaController.TransportControls controller = mMediaController.getTransportControls();
-        controller.skipToQueueItem(qid);
+        MediaController.TransportControls controller = getTransportControls();
+        if (controller != null) {
+            controller.skipToQueueItem(qid);
+        }
     }
 
     public void playCurrent() {
-        MediaController.TransportControls controller = mMediaController.getTransportControls();
-        controller.play();
+        MediaController.TransportControls controller = getTransportControls();
+        if (controller != null) {
+            controller.play();
+        }
     }
 
     public void stopCurrent() {
-        MediaController.TransportControls controller = mMediaController.getTransportControls();
-        controller.stop();
+        MediaController.TransportControls controller = getTransportControls();
+        if (controller != null) {
+            controller.stop();
+        }
     }
 
     public void pauseCurrent() {
-        MediaController.TransportControls controller = mMediaController.getTransportControls();
-        controller.pause();
+        MediaController.TransportControls controller = getTransportControls();
+        if (controller != null) {
+            controller.pause();
+        }
     }
 
     public void seekTo(long position) {
-        MediaController.TransportControls controller = mMediaController.getTransportControls();
-        controller.seekTo(position);
+        MediaController.TransportControls controller = getTransportControls();
+        if (controller != null) {
+            controller.seekTo(position);
+        }
     }
 
     public void fastForward() {
-        MediaController.TransportControls controller = mMediaController.getTransportControls();
-        controller.fastForward();
+        MediaController.TransportControls controller = getTransportControls();
+        if (controller != null) {
+            controller.fastForward();
+        }
     }
 
     public void rewind() {
-        MediaController.TransportControls controller = mMediaController.getTransportControls();
-        controller.rewind();
+        MediaController.TransportControls controller = getTransportControls();
+        if (controller != null) {
+            controller.rewind();
+        }
     }
 
     public void skipToPrevious() {
-        MediaController.TransportControls controller = mMediaController.getTransportControls();
-        controller.skipToPrevious();
+        MediaController.TransportControls controller = getTransportControls();
+        if (controller != null) {
+            controller.skipToPrevious();
+        }
     }
 
     public void skipToNext() {
-        MediaController.TransportControls controller = mMediaController.getTransportControls();
-        controller.skipToNext();
+        MediaController.TransportControls controller = getTransportControls();
+        if (controller != null) {
+            controller.skipToNext();
+        }
     }
 
     public void setPlaybackSpeed(float speed) {
-        MediaController.TransportControls controller = mMediaController.getTransportControls();
-        controller.setPlaybackSpeed(speed);
+        MediaController.TransportControls controller = getTransportControls();
+        if (controller != null) {
+            controller.setPlaybackSpeed(speed);
+        }
     }
 
     // TODO (apanicke): Implement shuffle and repeat support. Right now these use custom actions
@@ -408,6 +436,11 @@ public class MediaPlayerWrapper {
                 return;
             }
 
+            if (mMediaController == null) {
+                Log.v(TAG, "handleMessage(MSG_TIMEOUT): wrapper cleaned up, ignoring timeout");
+                return;
+            }
+
             final Metadata metadata = Util.toMetadata(mContext, getMetadata());
             final PlaybackState state = getPlaybackState();
             Log.e(TAG, "Timeout while waiting for metadata to sync for " + mPackageName);
@@ -440,10 +473,14 @@ public class MediaPlayerWrapper {
 
         void cleanup() {
             synchronized (mTimeoutHandlerLock) {
-                mController.unregisterCallback(this);
-                mController = null;
-                mTimeoutHandler.removeMessages(TimeoutHandler.MSG_TIMEOUT);
-                mTimeoutHandler = null;
+                if (mController != null) {
+                    mController.unregisterCallback(this);
+                    mController = null;
+                }
+                if (mTimeoutHandler != null) {
+                    mTimeoutHandler.removeCallbacksAndMessages(null);
+                    mTimeoutHandler = null;
+                }
             }
         }
 
@@ -475,6 +512,11 @@ public class MediaPlayerWrapper {
 
         @Override
         public void onMetadataChanged(@Nullable MediaMetadata mediaMetadata) {
+            if (mController == null || mTimeoutHandler == null) {
+                Log.v(TAG, "onMetadataChanged(): already cleaned up, ignoring");
+                return;
+            }
+
             final MediaMetadata metadata = getMetadata();
             if (metadata == null) {
                 Log.v(
@@ -514,7 +556,13 @@ public class MediaPlayerWrapper {
 
         @Override
         public void onPlaybackStateChanged(@Nullable PlaybackState state) {
+            if (mController == null || mTimeoutHandler == null) {
+                Log.v(TAG, "onPlaybackStateChanged(): already cleaned up, ignoring");
+                return;
+            }
+
             if (state == null) {
+                if (mMediaController == null) return;
                 state = mMediaController.getPlaybackState();
             }
             mPlaybackState = state;
@@ -550,6 +598,11 @@ public class MediaPlayerWrapper {
 
         @Override
         public void onQueueChanged(@Nullable List<MediaSession.QueueItem> queue) {
+            if (mController == null || mTimeoutHandler == null) {
+                Log.v(TAG, "onQueueChanged(): already cleaned up, ignoring");
+                return;
+            }
+
             MediaMetadata metadata = getMetadata();
             PlaybackState state = getPlaybackState();
             if (state == null || metadata == null) {
@@ -577,8 +630,19 @@ public class MediaPlayerWrapper {
 
         @Override
         public void onSessionDestroyed() {
+            synchronized (mTimeoutHandlerLock) {
+                if (mController == null || mTimeoutHandler == null) {
+                    Log.v(TAG, "onSessionDestroyed(): already cleaned up, ignoring");
+                    return;
+                }
+                // Clear mController without calling unregisterCallback since session is destroyed
+                mController = null;
+            }
+
             Log.w(TAG, "The session was destroyed " + mPackageName);
-            mRegisteredCallback.sessionUpdatedCallback(mPackageName);
+            if (mRegisteredCallback != null) {
+                mRegisteredCallback.sessionUpdatedCallback(mPackageName);
+            }
         }
 
         @VisibleForTesting
@@ -626,13 +690,17 @@ public class MediaPlayerWrapper {
     @Override
     public String toString() {
         StringBuilder sb = new StringBuilder();
-        sb.append(mMediaController.toString()).append("\n");
+        if (mMediaController != null) {
+            sb.append(mMediaController.toString()).append("\n");
+        }
         sb.append("Current Data:\n");
-        sb.append("  Song: ").append(mCurrentData.metadata).append("\n");
-        sb.append("  PlayState: ").append(mCurrentData.state).append("\n");
-        sb.append("  Queue: size=").append(mCurrentData.queue.size()).append("\n");
-        for (Metadata data : mCurrentData.queue) {
-            sb.append("    ").append(data).append("\n");
+        if (mCurrentData != null) {
+            sb.append("  Song: ").append(mCurrentData.metadata).append("\n");
+            sb.append("  PlayState: ").append(mCurrentData.state).append("\n");
+            sb.append("  Queue: size=").append(mCurrentData.queue.size()).append("\n");
+            for (Metadata data : mCurrentData.queue) {
+                sb.append("    ").append(data).append("\n");
+            }
         }
         mPlaybackStateChangeEventLogger.dump(sb);
         return sb.toString();
