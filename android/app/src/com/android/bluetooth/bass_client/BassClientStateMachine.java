@@ -1658,7 +1658,13 @@ class BassClientStateMachine extends StateMachine {
             mLastConnectionState = STATE_CONNECTED;
         }
 
-        private void writeBassControlPoint(byte[] value) {
+        private boolean writeBassControlPoint(byte[] value) {
+            BluetoothGattTestableWrapper bluetoothGatt = mBluetoothGatt;
+            if (bluetoothGatt == null || mBroadcastScanControlPoint == null) {
+                Log.e(TAG, "writeBassControlPoint: gatt or characteristic is null");
+                return false;
+            }
+
             if (value.length > mMaxSingleAttributeWriteValueLen) {
                 mBroadcastScanControlPoint.setWriteType(
                         BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
@@ -1668,12 +1674,8 @@ class BassClientStateMachine extends StateMachine {
             }
 
             mBroadcastScanControlPoint.setValue(value);
-            BluetoothGattTestableWrapper bluetoothGatt = mBluetoothGatt;
-            if (bluetoothGatt != null) {
-                bluetoothGatt.writeCharacteristic(mBroadcastScanControlPoint);
-            } else {
-                Log.w(TAG, "writeBassControlPoint: mBluetoothGatt is null");
-            }
+
+            return bluetoothGatt.writeCharacteristic(mBroadcastScanControlPoint);
         }
 
         private void handleSourceSynchronizationChange(
@@ -1702,32 +1704,30 @@ class BassClientStateMachine extends StateMachine {
                 Log.e(TAG, "update source: source Info is NULL");
                 return;
             }
-            BluetoothGattTestableWrapper bluetoothGatt = mBluetoothGatt;
-            if (bluetoothGatt != null && mBroadcastScanControlPoint != null) {
-                writeBassControlPoint(updateSourceInfo);
-                mPendingOperation = UPDATE_BCAST_SOURCE;
-                mPendingSourceId = (byte) sourceId;
-
-                /* Mark source as pending remove after sink stop synchronization */
-                if (setPendingRemove) {
-                    setPendingRemove(sourceId, /* remove */ true);
-                }
-
-                mPendingMetadata = metadata;
-                transitionTo(mConnectedProcessing);
-                sendMessageDelayed(
-                        GATT_TXN_TIMEOUT, UPDATE_BCAST_SOURCE, BassConstants.GATT_TXN_TIMEOUT_MS);
-                // convertToUpdateSourceByteArray ensures receive state valid for sourceId
-                sendMessageDelayed(
-                        CANCEL_PENDING_SOURCE_OPERATION,
-                        getBroadcastReceiveStateForSourceId(sourceId).getBroadcastId(),
-                        BassConstants.SOURCE_OPERATION_TIMEOUT_MS);
-            } else {
-                Log.e(TAG, "UPDATE_BCAST_SOURCE: no Bluetooth Gatt handle, Fatal");
+            if (!writeBassControlPoint(updateSourceInfo)) {
+                Log.e(TAG, "handleSourceSynchronizationChange: writeBassControlPoint failed");
                 mService.getCallbacks()
                         .notifySourceModifyFailed(
                                 mDevice, sourceId, BluetoothStatusCodes.ERROR_UNKNOWN);
+                return;
             }
+            mPendingOperation = UPDATE_BCAST_SOURCE;
+            mPendingSourceId = (byte) sourceId;
+
+            /* Mark source as pending remove after sink stop synchronization */
+            if (setPendingRemove) {
+                setPendingRemove(sourceId, /* remove */ true);
+            }
+
+            mPendingMetadata = metadata;
+            transitionTo(mConnectedProcessing);
+            sendMessageDelayed(
+                    GATT_TXN_TIMEOUT, UPDATE_BCAST_SOURCE, BassConstants.GATT_TXN_TIMEOUT_MS);
+            // convertToUpdateSourceByteArray ensures receive state valid for sourceId
+            sendMessageDelayed(
+                    CANCEL_PENDING_SOURCE_OPERATION,
+                    getBroadcastReceiveStateForSourceId(sourceId).getBroadcastId(),
+                    BassConstants.SOURCE_OPERATION_TIMEOUT_MS);
         }
 
         private void handleSourceRemove(int sourceId) {
@@ -1735,20 +1735,12 @@ class BassClientStateMachine extends StateMachine {
             byte[] removeSourceInfo = new byte[2];
             removeSourceInfo[0] = OPCODE_REMOVE_SOURCE;
             removeSourceInfo[1] = (byte) sourceId;
-            BluetoothGattTestableWrapper bluetoothGatt = mBluetoothGatt;
-            if (bluetoothGatt != null && mBroadcastScanControlPoint != null) {
-                if (isPendingRemove(sourceId)) {
-                    setPendingRemove(sourceId, /* remove */ false);
-                }
+            if (isPendingRemove(sourceId)) {
+                setPendingRemove(sourceId, /* remove */ false);
+            }
 
-                writeBassControlPoint(removeSourceInfo);
-                mPendingOperation = REMOVE_BCAST_SOURCE;
-                mPendingSourceId = (byte) sourceId;
-                transitionTo(mConnectedProcessing);
-                sendMessageDelayed(
-                        GATT_TXN_TIMEOUT, REMOVE_BCAST_SOURCE, BassConstants.GATT_TXN_TIMEOUT_MS);
-            } else {
-                Log.e(TAG, "REMOVE_BCAST_SOURCE: no Bluetooth Gatt handle, Fatal");
+            if (!writeBassControlPoint(removeSourceInfo)) {
+                Log.e(TAG, "handleSourceRemove: writeBassControlPoint failed");
                 mService.getCallbacks()
                         .notifySourceRemoveFailed(
                                 mDevice, sourceId, BluetoothStatusCodes.ERROR_UNKNOWN);
@@ -1762,7 +1754,13 @@ class BassClientStateMachine extends StateMachine {
                                     BluetoothStatusCodes.ERROR_UNKNOWN);
                     mPendingSourceToSwitch = null;
                 }
+                return;
             }
+            mPendingOperation = REMOVE_BCAST_SOURCE;
+            mPendingSourceId = (byte) sourceId;
+            transitionTo(mConnectedProcessing);
+            sendMessageDelayed(
+                    GATT_TXN_TIMEOUT, REMOVE_BCAST_SOURCE, BassConstants.GATT_TXN_TIMEOUT_MS);
         }
 
         @Override
@@ -1814,24 +1812,20 @@ class BassClientStateMachine extends StateMachine {
                     }
                 }
                 case START_SCAN_OFFLOAD -> {
-                    BluetoothGattTestableWrapper bluetoothGatt = mBluetoothGatt;
-                    if (bluetoothGatt != null && mBroadcastScanControlPoint != null) {
-                        writeBassControlPoint(REMOTE_SCAN_START);
-                        mPendingOperation = message.what;
-                        transitionTo(mConnectedProcessing);
-                    } else {
-                        Log.d(TAG, "no Bluetooth Gatt handle, may need to fetch write");
+                    if (!writeBassControlPoint(REMOTE_SCAN_START)) {
+                        Log.e(TAG, "START_SCAN_OFFLOAD: writeBassControlPoint failed");
+                        break;
                     }
+                    mPendingOperation = message.what;
+                    transitionTo(mConnectedProcessing);
                 }
                 case STOP_SCAN_OFFLOAD -> {
-                    BluetoothGattTestableWrapper bluetoothGatt = mBluetoothGatt;
-                    if (bluetoothGatt != null && mBroadcastScanControlPoint != null) {
-                        writeBassControlPoint(REMOTE_SCAN_STOP);
-                        mPendingOperation = message.what;
-                        transitionTo(mConnectedProcessing);
-                    } else {
-                        Log.d(TAG, "no Bluetooth Gatt handle, may need to fetch write");
+                    if (!writeBassControlPoint(REMOTE_SCAN_STOP)) {
+                        Log.e(TAG, "STOP_SCAN_OFFLOAD: writeBassControlPoint failed");
+                        break;
                     }
+                    mPendingOperation = message.what;
+                    transitionTo(mConnectedProcessing);
                 }
                 case SWITCH_BCAST_SOURCE -> {
                     metaData = (BluetoothLeBroadcastMetadata) message.obj;
@@ -1850,34 +1844,38 @@ class BassClientStateMachine extends StateMachine {
                         Log.e(TAG, "add source: source Info is NULL");
                         break;
                     }
-                    BluetoothGattTestableWrapper bluetoothGatt = mBluetoothGatt;
-                    if (bluetoothGatt != null && mBroadcastScanControlPoint != null) {
-                        mBroadcastSyncStats.put(
-                                metaData.getBroadcastId(),
-                                new LeAudioBroadcastSyncStats(
-                                        mDevice,
-                                        metaData,
-                                        mService.isLocalBroadcast(metaData),
-                                        SystemClock.elapsedRealtime()));
 
-                        writeBassControlPoint(addSourceInfo);
-                        mPendingOperation = message.what;
-                        mPendingMetadata = metaData;
-                        transitionTo(mConnectedProcessing);
-                        sendMessageDelayed(
-                                GATT_TXN_TIMEOUT,
-                                ADD_BCAST_SOURCE,
-                                BassConstants.GATT_TXN_TIMEOUT_MS);
-                        sendMessageDelayed(
-                                CANCEL_PENDING_SOURCE_OPERATION,
-                                metaData.getBroadcastId(),
-                                BassConstants.SOURCE_OPERATION_TIMEOUT_MS);
-                    } else {
-                        Log.e(TAG, "ADD_BCAST_SOURCE: no Bluetooth Gatt handle, Fatal");
+                    if (!writeBassControlPoint(addSourceInfo)) {
+                        Log.e(TAG, "ADD_BCAST_SOURCE: writeBassControlPoint failed");
                         mService.getCallbacks()
                                 .notifySourceAddFailed(
                                         mDevice, metaData, BluetoothStatusCodes.ERROR_UNKNOWN);
+                        if (mPendingSourceToSwitch != null
+                                && mPendingSourceToSwitch.getBroadcastId()
+                                        == metaData.getBroadcastId()) {
+                            mPendingSourceToSwitch = null;
+                        }
+                        break;
                     }
+                    mBroadcastSyncStats.put(
+                            metaData.getBroadcastId(),
+                            new LeAudioBroadcastSyncStats(
+                                    mDevice,
+                                    metaData,
+                                    mService.isLocalBroadcast(metaData),
+                                    SystemClock.elapsedRealtime()));
+
+                    mPendingOperation = message.what;
+                    mPendingMetadata = metaData;
+                    transitionTo(mConnectedProcessing);
+                    sendMessageDelayed(
+                            GATT_TXN_TIMEOUT,
+                            ADD_BCAST_SOURCE,
+                            BassConstants.GATT_TXN_TIMEOUT_MS);
+                    sendMessageDelayed(
+                            CANCEL_PENDING_SOURCE_OPERATION,
+                            metaData.getBroadcastId(),
+                            BassConstants.SOURCE_OPERATION_TIMEOUT_MS);
                     if (mPendingSourceToSwitch != null
                             && mPendingSourceToSwitch.getBroadcastId()
                                     == metaData.getBroadcastId()) {
@@ -1910,17 +1908,17 @@ class BassClientStateMachine extends StateMachine {
                         Log.e(TAG, "SET_BCAST_CODE: Broadcast code is NULL");
                         break;
                     }
-                    BluetoothGattTestableWrapper bluetoothGatt = mBluetoothGatt;
-                    if (bluetoothGatt != null && mBroadcastScanControlPoint != null) {
-                        writeBassControlPoint(setBroadcastPINcmd);
-                        mPendingOperation = message.what;
-                        mPendingSourceId = (byte) recvState.getSourceId();
-                        transitionTo(mConnectedProcessing);
-                        sendMessageDelayed(
-                                GATT_TXN_TIMEOUT,
-                                SET_BCAST_CODE,
-                                BassConstants.GATT_TXN_TIMEOUT_MS);
+                    if (!writeBassControlPoint(setBroadcastPINcmd)) {
+                        Log.e(TAG, "SET_BCAST_CODE: writeBassControlPoint failed");
+                        break;
                     }
+                    mPendingOperation = message.what;
+                    mPendingSourceId = (byte) recvState.getSourceId();
+                    transitionTo(mConnectedProcessing);
+                    sendMessageDelayed(
+                            GATT_TXN_TIMEOUT,
+                            SET_BCAST_CODE,
+                            BassConstants.GATT_TXN_TIMEOUT_MS);
                 }
                 case REMOVE_BCAST_SOURCE -> {
                     int sourceId = message.arg1;
