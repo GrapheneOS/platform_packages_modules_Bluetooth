@@ -100,6 +100,9 @@ protected:
   }
 
   void TearDown() override {
+    for (auto lcb : configured_lcbs_) l2cu_release_lcb(lcb);
+    configured_lcbs_.clear();
+
     GetInterfaceToProfiles()->profileSpecific_HACK->GetHearingAidDeviceCount = nullptr;
     test::mock::stack_btm_sec::btm_sec_l2cap_access_req.body = {};
     l2c_free();
@@ -109,6 +112,20 @@ protected:
   }
   test::mock::stack_acl::MockStackAcl mock_stack_acl_;
   std::unique_ptr<test::fake::FakeOsi> fake_osi_;
+
+  std::vector<tL2C_LCB*> configured_lcbs_;
+
+  tL2C_LCB* configure_lcb(tBT_TRANSPORT transport, tL2CAP_PRIORITY priority) {
+    RawAddress bd_addr("11:22:33:44:55:66");
+    tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, transport);
+    EXPECT_NE(p_lcb, nullptr);
+
+    p_lcb->link_state = LST_CONNECTED;
+    p_lcb->in_use = true;
+    p_lcb->acl_priority = priority;
+    configured_lcbs_.push_back(p_lcb);
+    return p_lcb;
+  }
 };
 
 TEST_F(StackL2capTest, l2cble_process_data_length_change_event) {
@@ -1405,3 +1422,140 @@ TEST_F(StackL2capTest, signaling_channel_invalid_cmd_len) {
   com_android_bluetooth_flags_reset_flags();
 }
 
+
+struct QuotaAllocationTestParams {
+  uint16_t num_high_pri;
+  uint16_t num_low_pri;
+  uint16_t num_acl_bufs;
+  uint16_t expected_high_quota;
+  uint16_t expected_low_quota;
+  uint16_t expected_round_robin_quota;
+};
+
+class L2capBrEdrQuotaAllocation : public StackL2capTest,
+                                  public ::testing::WithParamInterface<QuotaAllocationTestParams> {
+};
+
+class L2capLeQuotaAllocation : public StackL2capTest,
+                               public ::testing::WithParamInterface<QuotaAllocationTestParams> {
+};
+
+TEST_P(L2capBrEdrQuotaAllocation, Allocate) {
+  auto params = GetParam();
+
+  l2cb.controller_xmit_window = params.num_acl_bufs;
+  l2cb.num_lm_acl_bufs = params.num_acl_bufs;
+
+  for (int i = 0; i < params.num_high_pri; i++) {
+    configure_lcb(BT_TRANSPORT_BR_EDR, L2CAP_PRIORITY_HIGH);
+  }
+  for (int i = 0; i < params.num_low_pri; i++) {
+    configure_lcb(BT_TRANSPORT_BR_EDR, L2CAP_PRIORITY_NORMAL);
+  }
+
+  l2c_link_adjust_allocation();
+
+  for (auto lcb : configured_lcbs_) {
+    if (lcb->acl_priority == L2CAP_PRIORITY_HIGH) {
+      EXPECT_EQ(lcb->link_xmit_quota, params.expected_high_quota);
+    } else {
+      EXPECT_EQ(lcb->link_xmit_quota, params.expected_low_quota);
+    }
+  }
+  EXPECT_EQ(l2cb.round_robin_quota, params.expected_round_robin_quota);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+        QuotaAllocation, L2capBrEdrQuotaAllocation,
+        ::testing::Values(
+                // Degraded: When more high priority links are open than available ACL data buffers
+                // in the controller, verify that we fall back to aggregating high priority requests
+                // evenly into the standard round-robin pool.
+                QuotaAllocationTestParams{
+                        .num_high_pri = 3,
+                        .num_low_pri = 1,
+                        .num_acl_bufs = 2,
+                        .expected_high_quota = 0,
+                        .expected_low_quota = 0,
+                        .expected_round_robin_quota = 2,
+                },
+                // ConstrainedFairShare: When sufficient controller buffers exist to hand out
+                // quotas, but they fall short of satisfying the L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A max
+                // boundary limit, verify that the round-robin pool reserves at least 1 default
+                // buffer.
+                QuotaAllocationTestParams{
+                        .num_high_pri = 1,
+                        .num_low_pri = 1,
+                        .num_acl_bufs = L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A - 1,
+                        .expected_high_quota = L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A - 2,
+                        .expected_low_quota = 1,
+                        .expected_round_robin_quota = 0,
+                },
+                // BoundLimit: If the controller provides abundant buffers, verify that high
+                // priority links are capped at L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A.
+                QuotaAllocationTestParams{
+                        .num_high_pri = 1,
+                        .num_low_pri = 1,
+                        .num_acl_bufs = L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A +
+                                        L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A,
+                        .expected_high_quota = L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A,
+                        .expected_low_quota = L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A,
+                        .expected_round_robin_quota = 0,
+                }));
+
+TEST_P(L2capLeQuotaAllocation, Allocate) {
+  auto params = GetParam();
+
+  l2cb.controller_le_xmit_window = params.num_acl_bufs;
+  l2cb.num_lm_ble_bufs = params.num_acl_bufs;
+
+  for (int i = 0; i < params.num_high_pri; i++) {
+    configure_lcb(BT_TRANSPORT_LE, L2CAP_PRIORITY_HIGH);
+  }
+  for (int i = 0; i < params.num_low_pri; i++) {
+    configure_lcb(BT_TRANSPORT_LE, L2CAP_PRIORITY_NORMAL);
+  }
+
+  l2c_ble_link_adjust_allocation();
+
+  for (auto lcb : configured_lcbs_) {
+    if (lcb->acl_priority == L2CAP_PRIORITY_HIGH) {
+      EXPECT_EQ(lcb->link_xmit_quota, params.expected_high_quota);
+    } else {
+      EXPECT_EQ(lcb->link_xmit_quota, params.expected_low_quota);
+    }
+  }
+  EXPECT_EQ(l2cb.ble_round_robin_quota, params.expected_round_robin_quota);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+        QuotaAllocation, L2capLeQuotaAllocation,
+        ::testing::Values(
+                // Degraded
+                QuotaAllocationTestParams{
+                        .num_high_pri = 3,
+                        .num_low_pri = 1,
+                        .num_acl_bufs = 2,
+                        .expected_high_quota = 0,
+                        .expected_low_quota = 0,
+                        .expected_round_robin_quota = 2,
+                },
+                // ConstrainedFairShare
+                QuotaAllocationTestParams{
+                        .num_high_pri = 1,
+                        .num_low_pri = 1,
+                        .num_acl_bufs = L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A - 1,
+                        .expected_high_quota = L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A - 2,
+                        .expected_low_quota = 1,
+                        .expected_round_robin_quota = 0,
+                },
+                // BoundLimit
+                QuotaAllocationTestParams{
+                        .num_high_pri = 1,
+                        .num_low_pri = 1,
+                        .num_acl_bufs = L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A +
+                                        L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A,
+                        .expected_high_quota = L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A,
+                        .expected_low_quota = L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A,
+                        .expected_round_robin_quota = 0,
+                }));
