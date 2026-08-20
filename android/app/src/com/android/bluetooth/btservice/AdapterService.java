@@ -207,10 +207,11 @@ public class AdapterService extends Service {
     private static final Duration GENERATE_LOCAL_OOB_DATA_TIMEOUT = Duration.ofSeconds(2);
     private static final Duration PREFERRED_AUDIO_PROFILE_CHANGE_TIMEOUT = Duration.ofSeconds(10);
 
-    static final String LE_AUDIO_ALLOW_LIST_EXTEND = "persist.bluetooth.leaudio.allow_list_extend";
+    private static final String LE_AUDIO_ALLOW_LIST_EXTEND =
+            "persist.bluetooth.leaudio.allow_list_extend";
 
     // The Bluetooth Device Name can be up to 248 bytes (see [Vol 2] Part C, Section 4.3.5).
-    static final int BLUETOOTH_NAME_MAX_LENGTH_BYTES = 248;
+    private static final int BLUETOOTH_NAME_MAX_LENGTH_BYTES = 248;
 
     private static AdapterService sAdapterService;
 
@@ -378,7 +379,7 @@ public class AdapterService extends Service {
     private final Map<BluetoothDevice, Integer> mDisconnectReasons = new ConcurrentHashMap<>();
 
     // Report ID definition
-    public enum BqrQualityReportId {
+    private enum BqrQualityReportId {
         QUALITY_REPORT_ID_MONITOR_MODE(0x01),
         QUALITY_REPORT_ID_APPROACH_LSTO(0x02),
         QUALITY_REPORT_ID_A2DP_AUDIO_CHOPPY(0x03),
@@ -395,7 +396,7 @@ public class AdapterService extends Service {
             mValue = value;
         }
 
-        public int getValue() {
+        int getValue() {
             return mValue;
         }
     }
