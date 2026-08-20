@@ -927,6 +927,10 @@ public class BassClientService extends ConnectableProfile {
                 }
             }
             PeriodicAdvertisementResult paRes = paResMap.get(bId);
+            if (paRes == null) {
+                Log.w(TAG, "updatePeriodicAdvertisementResultMap: paRes is null for bId: " + bId);
+                return;
+            }
             if (advSid != BassConstants.INVALID_ADV_SID) {
                 paRes.updateAdvSid(advSid);
             }
