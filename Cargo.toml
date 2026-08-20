@@ -17,22 +17,37 @@
 resolver = "1"
 
 default-members = [
-  "floss/rust/topshim",
+  "floss/rust/linux/client",
+  "floss/rust/linux/dbus_projection",
+  "floss/rust/linux/dbus_projection/dbus_macros",
   "floss/rust/linux/mgmt",
+  "floss/rust/linux/repositories/featured_stub",
   "floss/rust/linux/service",
   "floss/rust/linux/stack",
-  "floss/rust/linux/client",
+  "floss/rust/linux/stack/btif_macros",
   "floss/rust/linux/utils",
+  "floss/rust/logger",
+  "floss/rust/logger/attr_macros",
+  "floss/rust/topshim",
+  "floss/rust/topshim/macros",
 ]
 
 members = [
-  "floss/rust/topshim",
+  "floss/hcidoc",
+  "floss/hcidoc/packets",
+  "floss/rust/linux/client",
+  "floss/rust/linux/dbus_projection",
+  "floss/rust/linux/dbus_projection/dbus_macros",
   "floss/rust/linux/mgmt",
+  "floss/rust/linux/repositories/featured_stub",
   "floss/rust/linux/service",
   "floss/rust/linux/stack",
-  "floss/rust/linux/client",
+  "floss/rust/linux/stack/btif_macros",
   "floss/rust/linux/utils",
-  "floss/hcidoc",
+  "floss/rust/logger",
+  "floss/rust/logger/attr_macros",
+  "floss/rust/topshim",
+  "floss/rust/topshim/macros",
 ]
 
 exclude = [
