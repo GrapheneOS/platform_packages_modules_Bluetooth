@@ -157,16 +157,14 @@ void l2cu_update_lcb_4_bonding(const RawAddress& p_bd_addr, bool is_bonding) {
  *
  ******************************************************************************/
 void l2cu_release_lcb(tL2C_LCB* p_lcb) {
-  tL2C_CCB* p_ccb;
-
   p_lcb->in_use = false;
   p_lcb->ResetBonding();
 
   /* Stop and free timers */
   alarm_free(p_lcb->l2c_lcb_timer);
-  p_lcb->l2c_lcb_timer = NULL;
+  p_lcb->l2c_lcb_timer = nullptr;
   alarm_free(p_lcb->info_resp_timer);
-  p_lcb->info_resp_timer = NULL;
+  p_lcb->info_resp_timer = nullptr;
 
   if (p_lcb->transport == BT_TRANSPORT_BR_EDR) { /* Release all SCO links */
     get_btm_client_interface().sco.BTM_RemoveScoByBdaddr(p_lcb->remote_bd_addr);
@@ -189,7 +187,8 @@ void l2cu_release_lcb(tL2C_LCB* p_lcb) {
   l2cu_process_fixed_disc_cback(p_lcb);
 
   /* Ensure no CCBs left on this LCB */
-  for (p_ccb = p_lcb->ccb_queue.p_first_ccb; p_ccb; p_ccb = p_lcb->ccb_queue.p_first_ccb) {
+  for (tL2C_CCB* p_ccb = p_lcb->ccb_queue.p_first_ccb; p_ccb;
+       p_ccb = p_lcb->ccb_queue.p_first_ccb) {
     l2cu_release_ccb(p_ccb);
   }
 
@@ -206,7 +205,7 @@ void l2cu_release_lcb(tL2C_LCB* p_lcb) {
       osi_free(p_buf);
     }
     list_free(p_lcb->link_xmit_data_q);
-    p_lcb->link_xmit_data_q = NULL;
+    p_lcb->link_xmit_data_q = nullptr;
   }
 
   /* Re-adjust flow control windows make sure it does not go negative */
@@ -236,8 +235,8 @@ void l2cu_release_lcb(tL2C_LCB* p_lcb) {
       }
       osi_free(p_buf);
     }
-    fixed_queue_free(p_lcb->le_sec_pending_q, NULL);
-    p_lcb->le_sec_pending_q = NULL;
+    fixed_queue_free(p_lcb->le_sec_pending_q, nullptr);
+    p_lcb->le_sec_pending_q = nullptr;
   }
 }
 
