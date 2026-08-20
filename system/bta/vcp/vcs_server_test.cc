@@ -72,8 +72,10 @@ public:
 
     // Use peripheral role by default
     ON_CALL(mock_btm_interface_, BTM_GetRole(_, _, _))
-            .WillByDefault(DoAll(testing::SetArgPointee<2>(HCI_ROLE_PERIPHERAL),
-                                 Return(tBTM_STATUS::BTM_SUCCESS)));
+            .WillByDefault([](const RawAddress&, tBT_TRANSPORT, tHCI_ROLE* role) {
+              *role = HCI_ROLE_PERIPHERAL;
+              return tBTM_STATUS::BTM_SUCCESS;
+            });
 
     gatt::SetMockBtaGattServerInterface(&gatt_server_interface_);
     ON_CALL(gatt_server_interface_, HandleValueNotification(_, _, _))
@@ -116,7 +118,11 @@ TEST_F(VcsTestBase, RegisterGattService) {
           .initial_mute_state = MuteState::kNotMuted,
           .initial_volume_setting_persisted = VolumeSettingPersisted::kResetVolumeSetting};
   EXPECT_CALL(gatt_server_interface_, AppRegister("VcsServer", _, false))
-          .WillOnce(DoAll(testing::SaveArg<1>(&p_gatt_event_source_cb), Return(0xDE)));
+          .WillOnce([&p_gatt_event_source_cb](const std::string&, const stack::AppCallbacks* cb,
+                                              bool) {
+            p_gatt_event_source_cb = cb;
+            return 0xDE;
+          });
   EXPECT_CALL(gatt_server_interface_, AddService(_, _)).WillOnce(Return(GATT_SERVICE_STARTED));
   vcs_->RegisterGattService(service_descriptor, &vcs_callbacks_);
   ASSERT_NE(nullptr, p_gatt_event_source_cb);
@@ -150,21 +156,24 @@ public:
 
     // Mock GATT application registration success
     EXPECT_CALL(gatt_server_interface_, AppRegister("VcsServer", _, false))
-            .WillRepeatedly(DoAll(SaveArg<1>(&p_gatt_event_source_cb_), Return(0xDE)));
+            .WillRepeatedly([this](const std::string&, const stack::AppCallbacks* cb, bool) {
+              p_gatt_event_source_cb_ = cb;
+              return 0xDE;
+            });
 
     // Mock GATT service registration success
     EXPECT_CALL(gatt_server_interface_, AddService(0xDE, _))
-            .WillOnce(DoAll(SaveArg<0>(&server_if_),
-                            [this](AppId /*app_id*/, std::vector<btgatt_db_element_t>* service) {
-                              // Assign some ATT handles
-                              uint16_t handle_idx = 0x2000;
-                              for (auto& el : *service) {
-                                el.attribute_handle = handle_idx++;
-                              }
-                              service_db_ = *service;  // Store for using it by mock GATT layer
-                              return service->empty() ? tGATT_STATUS::GATT_ERROR
-                                                      : tGATT_STATUS::GATT_SERVICE_STARTED;
-                            }));
+            .WillOnce([this](AppId app_id, std::vector<btgatt_db_element_t>* service) {
+              server_if_ = app_id;
+              // Assign some ATT handles
+              uint16_t handle_idx = 0x2000;
+              for (auto& el : *service) {
+                el.attribute_handle = handle_idx++;
+              }
+              service_db_ = *service;  // Store for using it by mock GATT layer
+              return service->empty() ? tGATT_STATUS::GATT_ERROR
+                                      : tGATT_STATUS::GATT_SERVICE_STARTED;
+            });
 
     // Register GATT service instance
     EXPECT_CALL(vcs_callbacks_, OnVcsServerRegistered());

@@ -66,8 +66,10 @@ public:
 
     // Use peripheral role by default
     ON_CALL(mock_btm_interface_, BTM_GetRole(_, _, _))
-            .WillByDefault(DoAll(testing::SetArgPointee<2>(HCI_ROLE_PERIPHERAL),
-                                 Return(tBTM_STATUS::BTM_SUCCESS)));
+            .WillByDefault([](const RawAddress&, tBT_TRANSPORT, tHCI_ROLE* role) {
+              *role = HCI_ROLE_PERIPHERAL;
+              return tBTM_STATUS::BTM_SUCCESS;
+            });
 
     gatt::SetMockBtaGattServerInterface(&gatt_server_interface_);
   }
@@ -193,8 +195,10 @@ TEST_F(GattClientDataTrackerTest, RejectCentralRole) {
 
   // Mock BTM_GetRole to return HCI_ROLE_CENTRAL
   ON_CALL(mock_btm_interface_, BTM_GetRole(_, _, _))
-          .WillByDefault(DoAll(testing::SetArgPointee<2>(HCI_ROLE_CENTRAL),
-                               Return(tBTM_STATUS::BTM_SUCCESS)));
+          .WillByDefault([](const RawAddress&, tBT_TRANSPORT, tHCI_ROLE* role) {
+            *role = HCI_ROLE_CENTRAL;
+            return tBTM_STATUS::BTM_SUCCESS;
+          });
 
   // Call the handler
   auto device_entry =

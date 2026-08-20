@@ -128,7 +128,10 @@ public:
                     }));
 
     EXPECT_CALL(gatt_client_interface_, AppRegister(_, NotNull(), _))
-            .WillOnce(DoAll(SaveArg<1>(&gatt_callback_), Return(kTestAppId)));
+            .WillOnce(Invoke([&](auto, auto cb, auto) {
+              gatt_callback_ = cb;
+              return kTestAppId;
+            }));
 
     McpClient::Initialize(mock_callbacks_.get());
 
@@ -924,7 +927,10 @@ TEST_F(McpClientTest, mcp_client_cccd_write_callback) {
 
   EXPECT_CALL(gatt_queue_mock_,
               WriteDescriptor(kTestConnId, kMediaStateHandle + 1, _, GATT_WRITE, _, _))
-          .WillOnce(DoAll(SaveArg<4>(&cccd_cb), SaveArg<5>(&cccd_data)))
+          .WillOnce(Invoke([&](auto, auto, auto, auto, auto a5, auto a6) {
+            cccd_cb = a5;
+            cccd_data = a6;
+          }))
           .RetiresOnSaturation();
 
   // Allow all other expected GATT stack calls to go through cleanly
@@ -958,7 +964,10 @@ TEST_F(McpClientTest, notification_maybe_truncated_triggers_read_characteristic)
   void* read_data = nullptr;
 
   EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kMediaPlayerNameHandle, _, _))
-          .WillOnce(DoAll(SaveArg<2>(&read_cb), SaveArg<3>(&read_data)));
+          .WillOnce(Invoke([&](auto, auto, auto a3, auto a4) {
+            read_cb = a3;
+            read_data = a4;
+          }));
 
   EXPECT_CALL(*mock_callbacks_, OnMediaPlayerNameChanged(_, _, _)).Times(0);
 
@@ -1044,7 +1053,10 @@ TEST_F(McpClientTest, ots_integration_test) {
   GATT_READ_OP_CB features_read_cb = nullptr;
   void* features_read_data = nullptr;
   EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kOtsFeaturesHandle, _, _))
-          .WillOnce(DoAll(SaveArg<2>(&features_read_cb), SaveArg<3>(&features_read_data)));
+          .WillOnce(Invoke([&](auto, auto, auto a3, auto a4) {
+            features_read_cb = a3;
+            features_read_data = a4;
+          }));
 
   EXPECT_CALL(*mock_callbacks_, OnDiscovered(kTestAddress));
 
@@ -1132,24 +1144,40 @@ TEST_F(McpClientTest, object_id_characteristic_reads) {
   EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, _, _, _)).Times(AnyNumber());
 
   EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kCurrentTrackObjIdHandle, _, _))
-          .WillOnce(
-                  DoAll(SaveArg<2>(&current_track_read_cb), SaveArg<3>(&current_track_read_data)));
+          .WillOnce(Invoke([&](auto, auto, auto a3, auto a4) {
+            current_track_read_cb = a3;
+            current_track_read_data = a4;
+          }));
   EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kNextTrackObjIdHandle, _, _))
-          .WillOnce(DoAll(SaveArg<2>(&next_track_read_cb), SaveArg<3>(&next_track_read_data)));
+          .WillOnce(Invoke([&](auto, auto, auto a3, auto a4) {
+            next_track_read_cb = a3;
+            next_track_read_data = a4;
+          }));
   EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kParentGroupObjIdHandle, _, _))
-          .WillOnce(DoAll(SaveArg<2>(&parent_group_read_cb), SaveArg<3>(&parent_group_read_data)));
+          .WillOnce(Invoke([&](auto, auto, auto a3, auto a4) {
+            parent_group_read_cb = a3;
+            parent_group_read_data = a4;
+          }));
   EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kCurrentGroupObjIdHandle, _, _))
-          .WillOnce(
-                  DoAll(SaveArg<2>(&current_group_read_cb), SaveArg<3>(&current_group_read_data)));
+          .WillOnce(Invoke([&](auto, auto, auto a3, auto a4) {
+            current_group_read_cb = a3;
+            current_group_read_data = a4;
+          }));
   EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kSegmentObjIdHandle, _, _))
-          .WillOnce(DoAll(SaveArg<2>(&segment_read_cb), SaveArg<3>(&segment_read_data)));
+          .WillOnce(Invoke([&](auto, auto, auto a3, auto a4) {
+            segment_read_cb = a3;
+            segment_read_data = a4;
+          }));
 
   EXPECT_CALL(gatt_client_interface_, RegisterForNotifications(_, _, _)).Times(AnyNumber());
 
   GATT_READ_OP_CB features_read_cb = nullptr;
   void* features_read_data = nullptr;
   EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kOtsFeaturesHandle, _, _))
-          .WillOnce(DoAll(SaveArg<2>(&features_read_cb), SaveArg<3>(&features_read_data)));
+          .WillOnce(Invoke([&](auto, auto, auto a3, auto a4) {
+            features_read_cb = a3;
+            features_read_data = a4;
+          }));
 
   fake_services_ = BuildServices({}, true);
   EXPECT_CALL(gatt_client_interface_, GetServices(kTestConnId)).WillOnce(Return(&fake_services_));
@@ -1206,12 +1234,18 @@ TEST_F(McpClientTest, media_player_icon_object_id) {
   GATT_READ_OP_CB features_read_cb = nullptr;
   void* features_read_data = nullptr;
   EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kOtsFeaturesHandle, _, _))
-          .WillOnce(DoAll(SaveArg<2>(&features_read_cb), SaveArg<3>(&features_read_data)));
+          .WillOnce(Invoke([&](auto, auto, auto a3, auto a4) {
+            features_read_cb = a3;
+            features_read_data = a4;
+          }));
 
   GATT_READ_OP_CB icon_read_cb = nullptr;
   void* icon_read_data = nullptr;
   EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kMediaPlayerIconObjIdHandle, _, _))
-          .WillRepeatedly(DoAll(SaveArg<2>(&icon_read_cb), SaveArg<3>(&icon_read_data)));
+          .WillRepeatedly(Invoke([&](auto, auto, auto a3, auto a4) {
+            icon_read_cb = a3;
+            icon_read_data = a4;
+          }));
 
   fake_services_ = BuildServices({}, true);
   EXPECT_CALL(gatt_client_interface_, GetServices(kTestConnId)).WillOnce(Return(&fake_services_));
@@ -1278,7 +1312,10 @@ TEST_F(McpClientTest, read_object_size_limit_validation) {
   GATT_READ_OP_CB features_read_cb = nullptr;
   void* features_read_data = nullptr;
   EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kOtsFeaturesHandle, _, _))
-          .WillOnce(DoAll(SaveArg<2>(&features_read_cb), SaveArg<3>(&features_read_data)));
+          .WillOnce(Invoke([&](auto, auto, auto a3, auto a4) {
+            features_read_cb = a3;
+            features_read_data = a4;
+          }));
 
   // Trigger discovery search complete
   gatt_callback_->p_search_cmpl_cb(kTestConnId, GATT_SUCCESS);
@@ -1368,7 +1405,10 @@ TEST_F(McpClientTest, discover_objects_limit_validation) {
   GATT_READ_OP_CB features_read_cb = nullptr;
   void* features_read_data = nullptr;
   EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kOtsFeaturesHandle, _, _))
-          .WillOnce(DoAll(SaveArg<2>(&features_read_cb), SaveArg<3>(&features_read_data)));
+          .WillOnce(Invoke([&](auto, auto, auto a3, auto a4) {
+            features_read_cb = a3;
+            features_read_data = a4;
+          }));
 
   // Trigger discovery search complete
   gatt_callback_->p_search_cmpl_cb(kTestConnId, GATT_SUCCESS);
