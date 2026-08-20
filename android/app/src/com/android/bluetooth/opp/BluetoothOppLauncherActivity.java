@@ -231,11 +231,14 @@ public class BluetoothOppLauncherActivity extends Activity {
                                                 BluetoothOppLauncherActivity.this, uris);
                                         // Done getting file info..Launch device picker
                                         // and finish this activity
-                                        launchDevicePicker();
-                                        finish();
+                                        runOnUiThread(
+                                                () -> {
+                                                    launchDevicePicker();
+                                                    finish();
+                                                });
                                     } catch (IllegalArgumentException exception) {
                                         showToast(exception.getMessage());
-                                        finish();
+                                        runOnUiThread(this::finish);
                                     }
                                 })
                         .start();
@@ -621,11 +624,14 @@ public class BluetoothOppLauncherActivity extends Activity {
             BluetoothOppUtility.grantPermissionToNearbyComponent(
                     this, List.of(Uri.parse(uriString)));
             manager.saveSendingFileInfo(mimeType, uriString, isHandover, fromExternal);
-            launchDevicePicker();
-            finish();
+            runOnUiThread(
+                    () -> {
+                        launchDevicePicker();
+                        finish();
+                    });
         } catch (IllegalArgumentException exception) {
             showToast(exception.getMessage());
-            finish();
+            runOnUiThread(this::finish);
         }
     }
 

@@ -496,6 +496,23 @@ public class BluetoothOppLauncherActivityTest {
     }
 
     @Test
+    public void sendFileInfo_success_launchDevicePickerAndFinish() throws Exception {
+        doReturn(true).when(mMethodProxy).bluetoothAdapterIsEnabled(any());
+        // Unsupported action, the activity will stay without being finished right away
+        mIntent.setAction("unsupported-action");
+        try (ActivityScenario<BluetoothOppLauncherActivity> activityScenario =
+                ActivityScenario.launch(mIntent)) {
+            activityScenario.onActivity(
+                    activity -> {
+                        activity.sendFileInfo("text/plain", "content:///abc.txt", false, false);
+                        assertThat(activity.isFinishing()).isTrue();
+                    });
+            verify(mBluetoothOppManager)
+                    .saveSendingFileInfo("text/plain", "content:///abc.txt", false, false);
+        }
+    }
+
+    @Test
     public void onCreate_withActionSend_logMetrics() throws Exception {
         doReturn(true).when(mMethodProxy).bluetoothAdapterIsEnabled(any());
         doReturn(PackageManager.PERMISSION_GRANTED)
