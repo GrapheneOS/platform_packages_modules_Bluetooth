@@ -338,6 +338,7 @@ def parse_att_write_cmd(packet, connection_handle, timestamp):
         opcode, packet = unpack_data(packet, 1, False)
         if opcode == OPCODE_CONFIG_CODEC:
             debug_print("config_codec")
+            dump_cis_audio_data_to_file(connection_handle)
             (connection_map[connection_handle].number_of_ases,
              packet) = unpack_data(packet, 1, False)
             for i in range(connection_map[connection_handle].number_of_ases):
@@ -382,6 +383,9 @@ def parse_att_write_cmd(packet, connection_handle, timestamp):
 
             if debug_enable:
                 connection_map[connection_handle].dump()
+        elif opcode == OPCODE_RELEASE:
+            debug_print("release")
+            dump_cis_audio_data_to_file(connection_handle)
 
 
 def parse_att_packet(packet, connection_handle, flags, timestamp):
@@ -390,6 +394,7 @@ def parse_att_packet(packet, connection_handle, flags, timestamp):
         debug_print("parse_att_packet: opcode 0x%02x, flags %d" % (opcode, flags))
     packet_handle = {
         (OPCODE_ATT_READ_BY_TYPE_RSP, RECEIVED): (lambda x, y, z: parse_att_read_by_type_rsp(x, y)),
+        (OPCODE_ATT_WRITE_REQ, SENT): (lambda x, y, z: parse_att_write_cmd(x, y, z)),
         (OPCODE_ATT_WRITE_CMD, SENT): (lambda x, y, z: parse_att_write_cmd(x, y, z))
     }
     packet_handle.get((opcode, flags), lambda x, y, z: None)(packet, connection_handle, timestamp)
@@ -627,10 +632,7 @@ def parse_event_packet(packet):
         packet = unpack_data(packet, 2, True)
         state, packet = unpack_data(packet, 1, False)
         if state == CIS_UPDATE_INITIATED:
-            debug_print("CIS_UPDATE_INITIATED")
-            if iso_handle in cis_acl_map:
-                acl_handle = cis_acl_map[iso_handle]
-                dump_cis_audio_data_to_file(acl_handle)
+            debug_print("CIS_UPDATE_INITIATED for iso_handle 0x%04x" % iso_handle)
 
 
 def convert_time_str(timestamp):
