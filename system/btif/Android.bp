@@ -170,6 +170,7 @@ cc_test {
     srcs: [
         ":OsiCompatSources",
         "test/btif_dm_test.cc",
+        "test/btif_sock_l2cap_test.cc",
         "test/btif_storage_test.cc",
     ],
     header_libs: ["libbluetooth_headers"],

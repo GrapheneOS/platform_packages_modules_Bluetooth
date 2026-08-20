@@ -38,6 +38,7 @@
 #include "btif/include/btif_sock_thread.h"
 #include "btif/include/btif_sock_util.h"
 #include "btif/include/btif_uid.h"
+#include "btif_sock_l2cap_test.h"
 #include "btif_status.h"
 #include "common/time_util.h"
 #include "gd/os/rand.h"
@@ -402,6 +403,7 @@ BtStatus btsock_l2cap_init(int handle, uid_set_t* set) {
   std::unique_lock<std::mutex> lock(state_lock);
   pth = handle;
   socks = NULL;
+  last_sock_id = 0;
   uid_set = set;
   return BtifStatus();
 }
@@ -412,6 +414,7 @@ BtStatus btsock_l2cap_cleanup() {
   while (socks) {
     btsock_l2cap_free_l(socks, BTSOCK_ERROR_NONE);
   }
+  last_sock_id = 0;
   return BtifStatus();
 }
 
@@ -657,9 +660,9 @@ static void on_l2cap_connect(tBTA_JV* p_data, uint32_t id) {
       }
     }
     // Update data length to get better throughput on CoC
-    if (get_btm_client_interface().ble.BTM_SetBleDataLength(
-                le_open->rem_bda, BTM_BLE_DATA_SIZE_MAX,
-                /*is_privileged_client*/ false) != tBTM_STATUS::BTM_SUCCESS) {
+    if (get_btm_client_interface().ble.BTM_SetBleDataLength(le_open->rem_bda, BTM_BLE_DATA_SIZE_MAX,
+                                                            /*is_privileged_client*/ false) !=
+        tBTM_STATUS::BTM_SUCCESS) {
       log::warn("Unable to set ble data length:{}", BTM_BLE_DATA_SIZE_MAX);
     }
   } else {
@@ -721,12 +724,21 @@ static void on_l2cap_outgoing_congest(tBTA_JV_L2CAP_CONG* p, uint32_t id) {
   }
 }
 
-static void on_l2cap_write_done(uint16_t len, uint32_t id) {
+static void on_l2cap_write_done(const tBTA_JV_L2CAP_WRITE& l2c_write, uint32_t id) {
   std::unique_lock<std::mutex> lock(state_lock);
   l2cap_socket* sock = btsock_l2cap_find_by_id_l(id);
   if (!sock) {
     log::error("Unable to find l2cap socket with socket_id:{}", id);
     return;
+  }
+
+  if (com_android_bluetooth_flags_disconnect_l2cap_socket_on_write_failure()) {
+    if (l2c_write.status != tBTA_JV_STATUS::SUCCESS) {
+      log::error("L2CAP write failed status:{} socket_id:{}", bta_jv_status_text(l2c_write.status),
+                 id);
+      btsock_l2cap_free_l(sock, BTSOCK_ERROR_WRITE_SIGNALED_FAILURE);
+      return;
+    }
   }
 
   int app_uid = sock->app_uid;
@@ -736,8 +748,8 @@ static void on_l2cap_write_done(uint16_t len, uint32_t id) {
     log::info("Socket congestion on socket_id:{}", sock->id);
   }
 
-  sock->tx_bytes += len;
-  uid_set_add_tx(uid_set, app_uid, len);
+  sock->tx_bytes += l2c_write.len;
+  uid_set_add_tx(uid_set, app_uid, l2c_write.len);
 }
 
 static void on_l2cap_data_ind(tBTA_JV* /* evt */, uint32_t id) {
@@ -803,7 +815,7 @@ static void btsock_l2cap_cbk(tBTA_JV_EVT event, tBTA_JV* p_data, uint32_t l2cap_
       break;
 
     case BTA_JV_L2CAP_WRITE_EVT:
-      on_l2cap_write_done(p_data->l2c_write.len, l2cap_socket_id);
+      on_l2cap_write_done(p_data->l2c_write, l2cap_socket_id);
       break;
 
     case BTA_JV_L2CAP_CONG_EVT:
@@ -876,7 +888,7 @@ static void btsock_l2cap_server_listen(l2cap_socket* sock, bool is_assigned_psm)
     }
   } else {
     /* If we have a channel specified in the request, just start the server,
-      * else we request a PSM and start the server after we receive a PSM. */
+     * else we request a PSM and start the server after we receive a PSM. */
     if (sock->channel <= 0) {
       BTA_JvGetChannelId(connection_type, sock->id, 0, sock->lecoc_fixed_psm_slots);
       return;
@@ -1352,3 +1364,9 @@ static void on_srv_l2cap_psm_connect_offload_l(tBTA_JV_L2CAP_OPEN* p_open, l2cap
   // start monitoring the socketpair to get call back when app is accepting on server socket
   btsock_thread_add_fd(pth, sock->our_fd, BTSOCK_L2CAP, SOCK_THREAD_FD_RD, sock->id);
 }
+
+namespace bluetooth::testing {
+void btsock_l2cap_cbk_for_test(tBTA_JV_EVT event, tBTA_JV* p_data, uint32_t l2cap_socket_id) {
+  btsock_l2cap_cbk(event, p_data, l2cap_socket_id);
+}
+}  // namespace bluetooth::testing

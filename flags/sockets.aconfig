@@ -92,3 +92,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "disconnect_l2cap_socket_on_write_failure"
+    namespace: "bluetooth"
+    description: "Disconnect L2CAP socket on write failure to surface errors to the application"
+    bug: "549995737"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
