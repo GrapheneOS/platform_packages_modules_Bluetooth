@@ -23,7 +23,6 @@
 #include <mutex>
 #include <string>
 #include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
 namespace bluetooth::os {
@@ -34,69 +33,6 @@ constexpr char kDefaultSyspropsFilePath[] = "/var/lib/bluetooth/sysprops.conf";
 constexpr char kAflagSection[] = "Aflags";
 constexpr char kSyspropsSection[] = "Sysprops";
 constexpr std::string_view kAflagPrefix = "persist.device_config.aconfig_flags.bluetooth.";
-
-const std::unordered_set<std::string> kSupportedSysprops = {
-        // General
-        "bluetooth.btm.sec.delay_auth_ms.value",
-        "bluetooth.device.default_name",
-        "bluetooth.core.gap.le.privacy.enabled",
-        "bluetooth.core.gap.le.privacy.own_address_type.enabled",
-        "bluetooth.core.gap.le.conn.only_init_1m_phy.enabled",
-        "bluetooth.device.class_of_device",
-        "bluetooth.device_id.product_id",
-        "bluetooth.device_id.product_version",
-        "bluetooth.device_id.vendor_id",
-        "bluetooth.device_id.vendor_id_source",
-        "persist.bluetooth.inq_by_rssi",
-        // BR/EDR
-        "bluetooth.l2cap.socket.basic_mode.enabled",
-        "bluetooth.core.classic.page_scan_type",
-        "bluetooth.core.classic.page_scan_interval",
-        "bluetooth.core.classic.page_scan_window",
-        "bluetooth.core.classic.inq_scan_type",
-        "bluetooth.core.classic.inq_scan_interval",
-        "bluetooth.core.classic.inq_scan_window",
-        "bluetooth.core.classic.inq_length",
-        "bluetooth.core.acl.link_supervision_timeout",
-        "bluetooth.core.classic.page_timeout",
-        "bluetooth.core.classic.sniff_max_intervals",
-        "bluetooth.core.classic.sniff_min_intervals",
-        "bluetooth.core.classic.sniff_attempts",
-        "bluetooth.core.classic.sniff_timeouts",
-        "bluetooth.core.classic.auto_flush_timeout",
-        // LE
-        "bluetooth.core.le.min_connection_interval",
-        "bluetooth.core.le.max_connection_interval",
-        "bluetooth.core.le.connection_latency",
-        "bluetooth.core.le.connection_supervision_timeout",
-        "bluetooth.core.le.direct_connection_timeout",
-        "bluetooth.core.le.connection_scan_interval_fast",
-        "bluetooth.core.le.connection_scan_window_fast",
-        "bluetooth.core.le.connection_scan_window_2m_fast",
-        "bluetooth.core.le.connection_scan_window_coded_fast",
-        "bluetooth.core.le.connection_scan_interval_slow",
-        "bluetooth.core.le.connection_scan_window_slow",
-        "bluetooth.core.le.connection_scan_interval_system_suspend",
-        "bluetooth.core.le.connection_scan_window_system_suspend",
-        "bluetooth.core.le.inquiry_scan_interval",
-        "bluetooth.core.le.inquiry_scan_window",
-        "bluetooth.core.le.adv_mon_scan_interval",
-        "bluetooth.core.le.adv_mon_scan_window",
-        "bluetooth.core.le.adv_mon_rtl_quirk",
-        "bluetooth.core.le.adv_mon_qca_quirk",
-        "bluetooth.core.le.vendor_capabilities.enabled",
-        // LE Audio
-        "bluetooth.le_audio.enable_le_audio_only",
-        "bluetooth.leaudio.dual_bidirection_swb.supported",
-        // SCO
-        "bluetooth.sco.disable_enhanced_connection",
-        "bluetooth.sco.swb_supported",
-        // Profile
-        "bluetooth.hid.wait_ms_after_uhid_open",
-        "persist.bluetooth.avrcpcontrolversion",
-        // btsnoop logger
-        "persist.bluetooth.btsnooplogmode",
-};
 
 std::mutex properties_mutex;
 std::once_flag init_flag;
@@ -139,7 +75,7 @@ void ParseConfigFile(const std::string& file_path) {
       std::string key = common::StringTrim(std::move(tokens[0]));
       std::string value = common::StringTrim(std::move(tokens[1]));
 
-      if (section == kSyspropsSection && kSupportedSysprops.contains(key)) {
+      if (section == kSyspropsSection) {
         properties.insert_or_assign(key, value);
       }
 
