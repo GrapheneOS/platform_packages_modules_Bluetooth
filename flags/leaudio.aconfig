@@ -579,3 +579,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "leaudio_vap_enhancements"
+    namespace: "bluetooth"
+    description: "LE Audio VAP profile enhancements"
+    bug: "549375797"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
