@@ -16,9 +16,9 @@
 
 package com.android.bluetooth.btservice;
 
+import android.annotation.NonNull;
+
 public class BluetoothHciVendorSpecificNativeInterface {
-    private static final String TAG =
-            BluetoothHciVendorSpecificNativeInterface.class.getSimpleName();
 
     private final BluetoothHciVendorSpecificDispatcher mDispatcher;
 
@@ -34,35 +34,33 @@ public class BluetoothHciVendorSpecificNativeInterface {
         cleanupNative();
     }
 
-    void sendCommand(int ocf, byte[] parameters, byte[] cookie) {
+    void sendCommand(int ocf, @NonNull byte[] parameters, @NonNull byte[] cookie) {
         sendCommandNative(ocf, parameters, cookie);
     }
 
-    // Callbacks from the native stack
-
-    private void onCommandStatus(int ocf, int status, byte[] cookie) {
+    private void onCommandStatus(int ocf, int status, @NonNull byte[] cookie) {
         mDispatcher.dispatchCommandStatusOrComplete(
                 cookie, (cb) -> cb.onCommandStatus(ocf, status));
     }
 
-    private void onCommandComplete(int ocf, byte[] returnParameters, byte[] cookie) {
+    private void onCommandComplete(
+            int ocf, @NonNull byte[] returnParameters, @NonNull byte[] cookie) {
         mDispatcher.dispatchCommandStatusOrComplete(
                 cookie, (cb) -> cb.onCommandComplete(ocf, returnParameters));
     }
 
-    private void onEvent(int code, byte[] data) {
+    private void onEvent(int code, @NonNull byte[] data) {
         mDispatcher.broadcastEvent(code, (cb) -> cb.onEvent(code, data));
     }
 
-    private void onAclEvent(int handle, byte[] data) {
+    private void onAclEvent(int handle, @NonNull byte[] data) {
         mDispatcher.broadcastAclEvent(handle, (cb) -> cb.onAclEvent(handle, data));
     }
-
-    // Native methods that call into the JNI interface
 
     private native void initNative();
 
     private native void cleanupNative();
 
-    private native void sendCommandNative(int ocf, byte[] parameters, byte[] cookie);
+    private native void sendCommandNative(
+            int ocf, @NonNull byte[] parameters, @NonNull byte[] cookie);
 }

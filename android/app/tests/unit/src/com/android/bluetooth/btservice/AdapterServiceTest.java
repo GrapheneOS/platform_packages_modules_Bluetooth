@@ -268,7 +268,7 @@ public class AdapterServiceTest {
         IpcDataCache.setCacheTestMode(true);
 
         doReturn(mNativeCallback).when(mNativeInterface).getCallbacks();
-        doReturn(true).when(mMockLeAudioService).isAvailable();
+
         doReturn(CONNECTION_POLICY_ALLOWED).when(mMockLeAudioService).getConnectionPolicy(any());
 
         mLooper = new TestLooper();

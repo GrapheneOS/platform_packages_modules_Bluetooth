@@ -153,6 +153,10 @@ constructor(
                     notificationRunnable?.let { handler.removeCallbacks(it) }
                     notificationRunnable = null
                     cachedMetadata.clear()
+                    val nm = context.getSystemService(NotificationManager::class.java)
+                    if (nm != null && !AuracastUtils.isNotificationPostedByNfc(nm)) {
+                        dismissNotification()
+                    }
                 }
             }
 

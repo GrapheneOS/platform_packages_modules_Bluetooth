@@ -18,6 +18,7 @@ package com.android.bluetooth.btservice;
 
 import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
 
+import android.annotation.NonNull;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothSocket;
@@ -51,12 +52,12 @@ class BluetoothSocketManagerBinder extends IBluetoothSocketManager.Stub {
 
     @Override
     public ParcelFileDescriptor connectSocket(
-            BluetoothDevice device,
+            @NonNull BluetoothDevice device,
             int type,
-            ParcelUuid uuid,
+            @NonNull ParcelUuid uuid,
             int port,
             int flag,
-            AttributionSource source) {
+            @NonNull AttributionSource source) {
         enforceActiveUser();
 
         if (!PermissionUtil.enforceConnectForPreflight(mService, source)) {
@@ -79,16 +80,8 @@ class BluetoothSocketManagerBinder extends IBluetoothSocketManager.Stub {
 
         Log.i(
                 TAG,
-                "connectSocket: device="
-                        + device
-                        + ", type="
-                        + type
-                        + ", uuid="
-                        + uuid
-                        + ", port="
-                        + port
-                        + ", from "
-                        + Util.getUidPidString());
+                ("connectSocket: device=" + device + ", type=" + type + ", uuid=" + uuid)
+                        + (", port=" + port + ", from " + Util.getUidPidString()));
 
         return marshalFd(
                 mService.getNative()
@@ -111,17 +104,17 @@ class BluetoothSocketManagerBinder extends IBluetoothSocketManager.Stub {
 
     @Override
     public ParcelFileDescriptor connectSocketWithOffload(
-            BluetoothDevice device,
+            @NonNull BluetoothDevice device,
             int type,
-            ParcelUuid uuid,
+            @NonNull ParcelUuid uuid,
             int port,
             int flag,
             int dataPath,
-            String socketName,
+            @NonNull String socketName,
             long hubId,
             long endpointId,
             int maximumPacketSize,
-            AttributionSource source) {
+            @NonNull AttributionSource source) {
         enforceActiveUser();
 
         if (!PermissionUtil.enforceConnectForPreflight(mService, source)) {
@@ -141,16 +134,10 @@ class BluetoothSocketManagerBinder extends IBluetoothSocketManager.Stub {
 
         Log.i(
                 TAG,
-                "connectSocketWithOffload:"
-                        + (" device=" + device)
-                        + (" type=" + type)
-                        + (" uuid=" + uuid)
-                        + (" port=" + port)
-                        + (" from " + Util.getUidPidString())
-                        + (" dataPath=" + dataPath)
-                        + (" socketName=" + socketName)
-                        + (" hubId=" + hubId)
-                        + (" endpointId=" + endpointId)
+                ("connectSocketWithOffload:" + " device=" + device + " type=" + type)
+                        + (" uuid=" + uuid + " port=" + port + " from " + Util.getUidPidString())
+                        + (" dataPath=" + dataPath + " socketName=" + socketName)
+                        + (" hubId=" + hubId + " endpointId=" + endpointId)
                         + (" maximumPacketSize=" + maximumPacketSize));
 
         return marshalFd(
@@ -175,11 +162,11 @@ class BluetoothSocketManagerBinder extends IBluetoothSocketManager.Stub {
     @Override
     public ParcelFileDescriptor createSocketChannel(
             int type,
-            String serviceName,
-            ParcelUuid uuid,
+            @NonNull String serviceName,
+            @NonNull ParcelUuid uuid,
             int port,
             int flag,
-            AttributionSource source) {
+            @NonNull AttributionSource source) {
         enforceActiveUser();
 
         if (!PermissionUtil.enforceConnectForPreflight(mService, source)) {
@@ -193,16 +180,9 @@ class BluetoothSocketManagerBinder extends IBluetoothSocketManager.Stub {
 
         Log.i(
                 TAG,
-                "createSocketChannel: type="
-                        + type
-                        + ", serviceName="
-                        + serviceName
-                        + ", uuid="
-                        + uuid
-                        + ", port="
-                        + port
-                        + ", from "
-                        + Util.getUidPidString());
+                ("createSocketChannel: type=" + type + ", serviceName=" + serviceName)
+                        + (", uuid=" + uuid + ", port=" + port)
+                        + (", from " + Util.getUidPidString()));
 
         return marshalFd(
                 mService.getNative()
@@ -223,16 +203,16 @@ class BluetoothSocketManagerBinder extends IBluetoothSocketManager.Stub {
     @Override
     public ParcelFileDescriptor createSocketChannelWithOffload(
             int type,
-            String serviceName,
-            ParcelUuid uuid,
+            @NonNull String serviceName,
+            @NonNull ParcelUuid uuid,
             int port,
             int flag,
             int dataPath,
-            String socketName,
+            @NonNull String socketName,
             long hubId,
             long endpointId,
             int maximumPacketSize,
-            AttributionSource source) {
+            @NonNull AttributionSource source) {
         enforceActiveUser();
 
         if (!PermissionUtil.enforceConnectForPreflight(mService, source)) {
@@ -251,26 +231,11 @@ class BluetoothSocketManagerBinder extends IBluetoothSocketManager.Stub {
 
         Log.i(
                 TAG,
-                "createSocketChannelWithOffload: type="
-                        + type
-                        + ", serviceName="
-                        + serviceName
-                        + ", uuid="
-                        + uuid
-                        + ", port="
-                        + port
-                        + ", from "
-                        + Util.getUidPidString()
-                        + ", dataPath="
-                        + dataPath
-                        + ", socketName="
-                        + socketName
-                        + ", hubId="
-                        + hubId
-                        + ", endpointId="
-                        + endpointId
-                        + ", maximumPacketSize="
-                        + maximumPacketSize);
+                ("createSocketChannelWithOffload: type=" + type + ", serviceName=" + serviceName)
+                        + (", uuid=" + uuid + ", port=" + port + ", from " + Util.getUidPidString())
+                        + (", dataPath=" + dataPath + ", socketName=" + socketName)
+                        + (", hubId=" + hubId + ", endpointId=" + endpointId)
+                        + (", maximumPacketSize=" + maximumPacketSize));
 
         return marshalFd(
                 mService.getNative()
@@ -289,7 +254,8 @@ class BluetoothSocketManagerBinder extends IBluetoothSocketManager.Stub {
     }
 
     @Override
-    public void requestMaximumTxDataLength(BluetoothDevice device, AttributionSource source) {
+    public void requestMaximumTxDataLength(
+            @NonNull BluetoothDevice device, @NonNull AttributionSource source) {
         enforceActiveUser();
 
         if (!PermissionUtil.enforceConnectForPreflight(mService, source)) {

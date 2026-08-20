@@ -26,6 +26,7 @@ import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTING;
 
 import static java.util.Objects.requireNonNull;
 
+import android.annotation.Nullable;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothAssignedNumbers;
 import android.bluetooth.BluetoothClass;
@@ -2762,7 +2763,7 @@ class HeadsetStateMachine extends StateMachine {
     }
 
     private void updateAgIndicatorEnableState(
-            HeadsetAgIndicatorEnableState agIndicatorEnableState) {
+            @Nullable HeadsetAgIndicatorEnableState agIndicatorEnableState) {
         if (!mDeviceSilenced && Objects.equals(mAgIndicatorEnableState, agIndicatorEnableState)) {
             Log.i(
                     TAG,
@@ -2773,10 +2774,10 @@ class HeadsetStateMachine extends StateMachine {
         mAgIndicatorEnableState = agIndicatorEnableState;
         int events = PhoneStateListener.LISTEN_NONE;
         if (mAgIndicatorEnableState != null
-                && (mAgIndicatorEnableState.service || mAgIndicatorEnableState.roam)) {
+                && (mAgIndicatorEnableState.getService() || mAgIndicatorEnableState.getRoam())) {
             events |= PhoneStateListener.LISTEN_SERVICE_STATE;
         }
-        if (mAgIndicatorEnableState != null && mAgIndicatorEnableState.signal) {
+        if (mAgIndicatorEnableState != null && mAgIndicatorEnableState.getSignal()) {
             events |= PhoneStateListener.LISTEN_SIGNAL_STRENGTHS;
         }
         mSystemInterface.getHeadsetPhoneState().listenForPhoneState(mDevice, events);

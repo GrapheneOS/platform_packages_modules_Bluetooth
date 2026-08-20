@@ -112,6 +112,8 @@ class AudioSnippet : Snippet {
                         postSnippetEvent(callbackId, SnippetConstants.AUDIO_DEVICE_ADDED) {
                             putString(SnippetConstants.FIELD_DEVICE, addedDevice.address)
                             putInt(SnippetConstants.FIELD_TYPE, addedDevice.type)
+                            putBoolean(SnippetConstants.FIELD_IS_SOURCE, addedDevice.isSource)
+                            putBoolean(SnippetConstants.FIELD_IS_SINK, addedDevice.isSink)
                         }
                     }
                 }
@@ -121,6 +123,8 @@ class AudioSnippet : Snippet {
                         postSnippetEvent(callbackId, SnippetConstants.AUDIO_DEVICE_REMOVED) {
                             putString(SnippetConstants.FIELD_DEVICE, removedDevice.address)
                             putInt(SnippetConstants.FIELD_TYPE, removedDevice.type)
+                            putBoolean(SnippetConstants.FIELD_IS_SOURCE, removedDevice.isSource)
+                            putBoolean(SnippetConstants.FIELD_IS_SINK, removedDevice.isSink)
                         }
                     }
                 }
@@ -540,6 +544,8 @@ class AudioSnippet : Snippet {
             Bundle().apply {
                 putString(SnippetConstants.FIELD_DEVICE, device.address)
                 putInt(SnippetConstants.FIELD_TYPE, device.type)
+                putBoolean(SnippetConstants.FIELD_IS_SOURCE, device.isSource)
+                putBoolean(SnippetConstants.FIELD_IS_SINK, device.isSink)
             }
         }
     }

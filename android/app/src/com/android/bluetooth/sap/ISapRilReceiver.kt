@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,24 +14,24 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth.sap;
+package com.android.bluetooth.sap
 
-import android.hardware.radio.sap.ISap;
+import android.hardware.radio.sap.ISap
 
 /** ISapRilReceiver is used to send messages */
-public interface ISapRilReceiver extends ISap {
-    /** Set mSapProxy to null */
-    void resetSapProxy();
+interface ISapRilReceiver : ISap {
+    /** Set sapProxy to null */
+    fun resetSapProxy()
 
     /** Notify SapServer that this class is ready for shutdown. */
-    void notifyShutdown();
+    fun notifyShutdown()
 
     /** Notify SapServer that the RIL socket is connected */
-    void sendRilConnectMessage();
+    fun sendRilConnectMessage()
 
-    /** Get mSapProxyLock */
-    Object getSapProxyLock();
+    /** Get sapProxyLock */
+    val sapProxyLock: Any
 
-    /** Verifies mSapProxy is not null */
-    boolean isProxyValid();
+    /** Verifies sapProxy is not null */
+    val isProxyValid: Boolean
 }

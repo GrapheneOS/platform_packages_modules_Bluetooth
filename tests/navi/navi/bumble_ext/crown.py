@@ -27,7 +27,6 @@ from typing import Self
 import uuid
 
 from bumble import device as bumble_device
-from bumble import hci
 from bumble import host
 from bumble import snoop
 from bumble import transport
@@ -103,10 +102,6 @@ class CrownDevice:
                                      controller_sink=self.hci.sink)
         self.snoop_buffer = io.BytesIO()
         self.device.host.snooper = snoop.BtSnooper(self.snoop_buffer)
-        # Reset.
-        await self.device.host.reset()
-        # Get controller name.
-        await self.device.host.send_command(hci.HCI_Read_Local_Name_Command())
 
         # power-on.
         await self.device.power_on()

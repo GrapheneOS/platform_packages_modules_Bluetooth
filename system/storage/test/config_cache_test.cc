@@ -21,6 +21,8 @@
 #include <gtest/gtest.h>
 
 #include <cstdio>
+#include <limits>
+#include <vector>
 
 #include "hci/enum_helper.h"
 
@@ -377,6 +379,111 @@ TEST(ConfigCacheTest, test_get_section_property_names) {
   ASSERT_THAT(config.GetPropertyNames("AA:BB:CC:DD:EE:FF"), ElementsAre("B"));
   ASSERT_THAT(config.GetPropertyNames("AA:BB:CC:DD:EE:EF"), ElementsAre(BTIF_STORAGE_KEY_LINK_KEY));
   ASSERT_THAT(config.GetPropertyNames("D"), ElementsAre());
+}
+
+TEST(ConfigCacheTest, set_get_bool_test) {
+  ConfigCache config(100, {});
+  // true
+  config.SetBool("A", "B", true);
+  ASSERT_THAT(config.GetProperty("A", "B"), Optional(StrEq("true")));
+  ASSERT_THAT(config.GetBool("A", "B"), Optional(IsTrue()));
+  // false
+  config.SetBool("A", "B", false);
+  ASSERT_THAT(config.GetProperty("A", "B"), Optional(StrEq("false")));
+  ASSERT_THAT(config.GetBool("A", "B"), Optional(IsFalse()));
+}
+
+TEST(ConfigCacheTest, set_get_uint64_test) {
+  ConfigCache config(100, {});
+  // small
+  config.SetUint64("A", "B", 123);
+  ASSERT_THAT(config.GetProperty("A", "B"), Optional(StrEq("123")));
+  ASSERT_THAT(config.Get<uint64_t>("A", "B"), Optional(Eq(uint64_t(123))));
+  // big
+  uint64_t num = std::numeric_limits<int>::max();
+  num = num * 10;
+  config.SetUint64("A", "B", num);
+  ASSERT_THAT(config.GetProperty("A", "B"),
+              Optional(StrEq(std::to_string(std::numeric_limits<int>::max()) + "0")));
+  ASSERT_THAT(config.Get<uint64_t>("A", "B"), Optional(Eq(num)));
+  // zero
+  config.SetUint64("A", "B", 0);
+  ASSERT_THAT(config.GetProperty("A", "B"), Optional(StrEq("0")));
+  ASSERT_THAT(config.Get<uint64_t>("A", "B"), Optional(Eq(0ul)));
+}
+
+TEST(ConfigCacheTest, set_get_uint32_test) {
+  ConfigCache config(100, {});
+  // small
+  config.SetUint32("A", "B", 123);
+  ASSERT_THAT(config.GetProperty("A", "B"), Optional(StrEq("123")));
+  ASSERT_THAT(config.Get<uint64_t>("A", "B"), Optional(Eq(uint32_t(123))));
+  // big
+  uint64_t num = std::numeric_limits<uint32_t>::max();
+  num *= 10;
+  config.SetUint64("A", "B", num);
+  ASSERT_THAT(config.GetProperty("A", "B"),
+              Optional(StrEq(std::to_string(std::numeric_limits<uint32_t>::max()) + "0")));
+  ASSERT_FALSE(config.Get<uint32_t>("A", "B"));
+  // zero
+  config.SetUint32("A", "B", 0);
+  ASSERT_THAT(config.GetProperty("A", "B"), Optional(StrEq("0")));
+  ASSERT_THAT(config.Get<uint32_t>("A", "B"), Optional(Eq(0u)));
+}
+
+TEST(ConfigCacheTest, set_get_int64_test) {
+  ConfigCache config(100, {});
+  // positive
+  int64_t num = std::numeric_limits<int32_t>::max();
+  num *= 10;
+  config.SetInt64("A", "B", num);
+  ASSERT_THAT(config.GetProperty("A", "B"),
+              Optional(StrEq(std::to_string(std::numeric_limits<int32_t>::max()) + "0")));
+  ASSERT_THAT(config.Get<int64_t>("A", "B"), Optional(Eq(int64_t(num))));
+  // negative
+  config.SetInt64("A", "B", -1 * num);
+  ASSERT_THAT(config.GetProperty("A", "B"),
+              Optional(StrEq("-" + std::to_string(std::numeric_limits<int32_t>::max()) + "0")));
+  ASSERT_THAT(config.Get<int64_t>("A", "B"), Optional(Eq(-1 * num)));
+  // zero
+  config.SetInt("A", "B", 0);
+  ASSERT_THAT(config.GetProperty("A", "B"), Optional(StrEq("0")));
+  ASSERT_THAT(config.Get<int64_t>("A", "B"), Optional(Eq(int64_t(0))));
+}
+
+TEST(ConfigCacheTest, set_get_int_test) {
+  ConfigCache config(100, {});
+  // positive
+  config.SetInt("A", "B", 123);
+  ASSERT_THAT(config.GetProperty("A", "B"), Optional(StrEq("123")));
+  ASSERT_THAT(config.Get<int>("A", "B"), Optional(Eq(int(123))));
+  // negative
+  config.SetInt("A", "B", -123);
+  ASSERT_THAT(config.GetProperty("A", "B"), Optional(StrEq("-123")));
+  ASSERT_THAT(config.Get<int>("A", "B"), Optional(Eq(int(-123))));
+  // zero
+  config.SetInt("A", "B", 0);
+  ASSERT_THAT(config.GetProperty("A", "B"), Optional(StrEq("0")));
+  ASSERT_THAT(config.Get<int>("A", "B"), Optional(Eq(int(0))));
+  // big
+  int64_t num = std::numeric_limits<int32_t>::max();
+  num *= 10;
+  config.SetInt64("A", "B", num);
+  ASSERT_FALSE(config.Get<int>("A", "B"));
+}
+
+TEST(ConfigCacheTest, set_get_bin_test) {
+  ConfigCache config(100, {});
+  // empty
+  std::vector<uint8_t> data;
+  config.SetBin("A", "B", data);
+  ASSERT_THAT(config.GetProperty("A", "B"), Optional(StrEq("")));
+  ASSERT_THAT(config.GetBin("A", "B"), Optional(ContainerEq(data)));
+  // non-empty
+  std::vector<uint8_t> data2 = {0xAB, 0x5D, 0x42};
+  config.SetBin("A", "B", data2);
+  ASSERT_THAT(config.GetProperty("A", "B"), Optional(StrEq("ab5d42")));
+  ASSERT_THAT(config.GetBin("A", "B"), Optional(ContainerEq(data2)));
 }
 
 }  // namespace testing

@@ -189,7 +189,14 @@ class NfcAuracastActivity : Activity() {
         if (deviceName == null) {
             // No device connected: Pass the testable 'nm' and null for the pending intent
             val message = context.getString(R.string.auracast_connect_device_message)
-            AuracastUtils.showNotification(context, nm, title, message, null)
+            AuracastUtils.showNotification(
+                context,
+                nm,
+                title,
+                message,
+                connectPending = null,
+                isNfcTap = true,
+            )
             return
         }
 
@@ -210,7 +217,7 @@ class NfcAuracastActivity : Activity() {
 
         val message =
             context.getString(R.string.auracast_listen_on_device_message, streamName, deviceName)
-        AuracastUtils.showNotification(context, nm, title, message, connectPending)
+        AuracastUtils.showNotification(context, nm, title, message, connectPending, isNfcTap = true)
     }
 
     companion object {

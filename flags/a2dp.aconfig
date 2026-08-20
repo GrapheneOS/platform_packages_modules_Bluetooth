@@ -233,3 +233,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "a2dp_lhdcv5_codec_type"
+    namespace: "bluetooth"
+    description: "Fix LHDCV5 source codec type and string name in A2DP dumpsys"
+    bug: "549002106"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}

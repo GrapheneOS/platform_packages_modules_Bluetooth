@@ -71,7 +71,6 @@ filegroup {
 cc_defaults {
     name: "bluetooth_cflags",
     cflags: [
-        "-Oz",
         "-Wall",
         "-Werror",
         "-Wextra",

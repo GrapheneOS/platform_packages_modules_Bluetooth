@@ -143,6 +143,7 @@ class NfcAuracastActivityTest {
         val title = notification.extras.getString(Notification.EXTRA_TITLE)
 
         assertThat(title).contains("TestName")
+        assertThat(notification.extras.getBoolean(AuracastUtils.EXTRA_POSTED_BY_NFC)).isTrue()
     }
 
     @Test
@@ -193,6 +194,7 @@ class NfcAuracastActivityTest {
         val text = notification.extras.getString(Notification.EXTRA_TEXT)
 
         assertThat(text).isEqualTo("Listen to TestName audio stream on your My Earbuds")
+        assertThat(notification.extras.getBoolean(AuracastUtils.EXTRA_POSTED_BY_NFC)).isTrue()
 
         // Verify we didn't leak the proxy
         verify(mockBluetoothAdapter)

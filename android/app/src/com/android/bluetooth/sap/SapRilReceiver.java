@@ -16,6 +16,7 @@
 
 package com.android.bluetooth.sap;
 
+import android.annotation.NonNull;
 import android.hardware.radio.sap.ISap;
 import android.hardware.radio.sap.ISapCallback;
 import android.os.Handler;
@@ -346,6 +347,7 @@ public class SapRilReceiver implements ISapRilReceiver {
         }
     }
 
+    @NonNull
     @Override
     public Object getSapProxyLock() {
         return mSapProxyLock;

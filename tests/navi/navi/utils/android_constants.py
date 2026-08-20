@@ -1075,3 +1075,12 @@ class HidHostProtocolMode(enum.IntEnum):
 
     REPORT = 0
     BOOT = 1
+
+
+class TakState(enum.IntEnum):
+    """android.bluetooth.TakCallback.TakState."""
+
+    NONE = 0
+    ENCRYPTING = 1
+    WAITING = 2
+    ENCRYPTED = 3

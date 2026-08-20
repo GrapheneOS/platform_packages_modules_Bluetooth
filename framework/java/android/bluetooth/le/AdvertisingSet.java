@@ -45,17 +45,13 @@ public final class AdvertisingSet {
     private static final String TAG = AdvertisingSet.class.getSimpleName();
 
     private final IBluetoothAdvertise mAdvertise;
+    private final int mAdvertiserId;
     private final AttributionSource mSource;
-    private int mAdvertiserId;
 
     AdvertisingSet(IBluetoothAdvertise advertise, int advertiserId, AttributionSource source) {
         mAdvertise = requireNonNull(advertise);
+        mAdvertiserId = advertiserId;
         mSource = source;
-        mAdvertiserId = advertiserId;
-    }
-
-    /* package */ void setAdvertiserId(int advertiserId) {
-        mAdvertiserId = advertiserId;
     }
 
     /**

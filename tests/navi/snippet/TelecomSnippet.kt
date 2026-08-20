@@ -51,6 +51,7 @@ import com.google.android.bluetooth.snippet.Utils.postSnippetEvent
 import com.google.android.mobly.snippet.Snippet
 import com.google.android.mobly.snippet.rpc.AsyncRpc
 import com.google.android.mobly.snippet.rpc.Rpc
+import com.google.android.mobly.snippet.rpc.RpcOptional
 import java.util.function.Consumer
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
@@ -105,18 +106,6 @@ class TelecomSnippet : Snippet {
 
         runBlocking { inCallService = flow.timeout(3.seconds).first() }
         telecomManager.registerPhoneAccount(PHONE_ACCOUNT)
-
-        val mockPhoneAccountHandle =
-            PhoneAccountHandle(
-                ComponentName(context, MockConnectionService::class.java),
-                "mock_connection_service",
-            )
-        val mockPhoneAccount =
-            PhoneAccount.builder(mockPhoneAccountHandle, "Mock Connection Account")
-                .setCapabilities(PhoneAccount.CAPABILITY_CALL_PROVIDER)
-                .addSupportedUriScheme(PhoneAccount.SCHEME_TEL)
-                .build()
-        telecomManager.registerPhoneAccount(mockPhoneAccount)
     }
 
     /** Registers a callback with [callbackId]. */
@@ -469,6 +458,59 @@ class TelecomSnippet : Snippet {
             Log.i(TAG, "Disconnecting call: ${call.details.handle}")
             call.disconnect()
         }
+    }
+
+    /** Enables or disables a phone account using TelecomManager directly. */
+    @Rpc(description = "Enable or disable a phone account")
+    fun setPhoneAccountEnabled(
+        packageName: String,
+        className: String,
+        accountId: String,
+        enabled: Boolean,
+    ) {
+        val handle = PhoneAccountHandle(ComponentName(packageName, className), accountId)
+        telecomManager.enablePhoneAccount(handle, enabled)
+    }
+
+    /** Sets or clears user selected outgoing phone account using TelecomManager directly. */
+    @Rpc(description = "Set user selected outgoing phone account")
+    fun setUserSelectedOutgoingPhoneAccount(
+        @RpcOptional packageName: String? = null,
+        @RpcOptional className: String? = null,
+        @RpcOptional accountId: String? = null,
+    ) {
+        telecomManager.userSelectedOutgoingPhoneAccount =
+            if (packageName != null && className != null && accountId != null) {
+                PhoneAccountHandle(ComponentName(packageName, className), accountId)
+            } else {
+                null
+            }
+    }
+
+    /** Registers phone account for ConnectionService. */
+    @Rpc(description = "Register phone account for a ConnectionService")
+    fun registerPhoneAccount(
+        packageName: String,
+        className: String,
+        accountId: String,
+        accountLabel: String,
+    ) {
+        val phoneAccountHandle =
+            PhoneAccountHandle(ComponentName(packageName, className), accountId)
+        val phoneAccount =
+            PhoneAccount.builder(phoneAccountHandle, accountLabel)
+                .setCapabilities(PhoneAccount.CAPABILITY_CALL_PROVIDER)
+                .addSupportedUriScheme(PhoneAccount.SCHEME_TEL)
+                .build()
+        telecomManager.registerPhoneAccount(phoneAccount)
+    }
+
+    /** Unregisters phone account for ConnectionService. */
+    @Rpc(description = "Unregister phone account for a ConnectionService")
+    fun unregisterPhoneAccount(packageName: String, className: String, accountId: String) {
+        val phoneAccountHandle =
+            PhoneAccountHandle(ComponentName(packageName, className), accountId)
+        telecomManager.unregisterPhoneAccount(phoneAccountHandle)
     }
 
     private fun broadcastCallStateChangedEvent(name: String, handle: String, state: Int) {

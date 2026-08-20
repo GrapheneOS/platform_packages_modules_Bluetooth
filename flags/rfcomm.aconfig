@@ -10,3 +10,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "rfcomm_devb_send_msc"
+    namespace: "bluetooth"
+    description: "Proactively send MSC as DevB after DLC establishment"
+    bug: "548329054"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}

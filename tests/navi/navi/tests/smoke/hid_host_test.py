@@ -344,9 +344,6 @@ class HidHostTest(navi_test_base.TwoDevicesTestBase):
                 self.dut.bl4a.register_callback(bl4a_api.Module.HID_HOST) as dut_hid_cb,
                 self.dut.bl4a.register_callback(bl4a_api.Module.ADAPTER) as dut_adapter_cb,
         ):
-            # TODO: Remove the flag once the flag is merged.
-            self.skipTest("b/460703858 - Wait for the flag to be alawys on.")
-
             self.logger.info("[REF] Virtual unplug")
             self.ref_hid_device.virtual_cable_unplug()
 

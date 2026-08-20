@@ -212,70 +212,70 @@ void StorageModuleImpl::RemoveSectionWithProperty(const std::string& property) {
 void StorageModuleImpl::SetBool(const std::string& section, const std::string& property,
                                 bool value) {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  ConfigCacheHelper::FromConfigCache(cache_).SetBool(section, property, value);
+  cache_.SetBool(section, property, value);
 }
 
 std::optional<bool> StorageModuleImpl::GetBool(const std::string& section,
                                                const std::string& property) const {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return ConfigCacheHelper::FromConfigCache(cache_).GetBool(section, property);
+  return cache_.GetBool(section, property);
 }
 
 void StorageModuleImpl::SetUint64(const std::string& section, const std::string& property,
                                   uint64_t value) {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  ConfigCacheHelper::FromConfigCache(cache_).SetUint64(section, property, value);
+  cache_.SetUint64(section, property, value);
 }
 
 std::optional<uint64_t> StorageModuleImpl::GetUint64(const std::string& section,
                                                      const std::string& property) const {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return ConfigCacheHelper::FromConfigCache(cache_).Get<uint64_t>(section, property);
+  return cache_.Get<uint64_t>(section, property);
 }
 
 void StorageModuleImpl::SetUint32(const std::string& section, const std::string& property,
                                   uint32_t value) {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  ConfigCacheHelper::FromConfigCache(cache_).SetUint32(section, property, value);
+  cache_.SetUint32(section, property, value);
 }
 
 std::optional<uint32_t> StorageModuleImpl::GetUint32(const std::string& section,
                                                      const std::string& property) const {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return ConfigCacheHelper::FromConfigCache(cache_).Get<uint32_t>(section, property);
+  return cache_.Get<uint32_t>(section, property);
 }
 void StorageModuleImpl::SetInt64(const std::string& section, const std::string& property,
                                  int64_t value) {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  ConfigCacheHelper::FromConfigCache(cache_).SetInt64(section, property, value);
+  cache_.SetInt64(section, property, value);
 }
 std::optional<int64_t> StorageModuleImpl::GetInt64(const std::string& section,
                                                    const std::string& property) const {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return ConfigCacheHelper::FromConfigCache(cache_).Get<int64_t>(section, property);
+  return cache_.Get<int64_t>(section, property);
 }
 
 void StorageModuleImpl::SetInt(const std::string& section, const std::string& property, int value) {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  ConfigCacheHelper::FromConfigCache(cache_).SetInt(section, property, value);
+  cache_.SetInt(section, property, value);
 }
 
 std::optional<int> StorageModuleImpl::GetInt(const std::string& section,
                                              const std::string& property) const {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return ConfigCacheHelper::FromConfigCache(cache_).Get<int>(section, property);
+  return cache_.Get<int>(section, property);
 }
 
 void StorageModuleImpl::SetBin(const std::string& section, const std::string& property,
                                const std::vector<uint8_t>& value) {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  ConfigCacheHelper::FromConfigCache(cache_).SetBin(section, property, value);
+  cache_.SetBin(section, property, value);
 }
 
 std::optional<std::vector<uint8_t>> StorageModuleImpl::GetBin(const std::string& section,
                                                               const std::string& property) const {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  return ConfigCacheHelper::FromConfigCache(cache_).GetBin(section, property);
+  return cache_.GetBin(section, property);
 }
 
 }  // namespace storage

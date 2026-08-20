@@ -25,6 +25,7 @@ import static com.android.bluetooth.BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVEN
 import static java.util.Objects.requireNonNull;
 
 import android.annotation.NonNull;
+import android.annotation.Nullable;
 import android.app.Activity;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothClass;
@@ -395,15 +396,13 @@ public final class BondStateMachine extends StateMachine {
         }
     }
 
-    /** Check whether has the specific message in message queue */
     @VisibleForTesting
-    public boolean hasMessage(int what) {
+    boolean hasMessage(int what) {
         return hasMessages(what);
     }
 
-    /** Remove the specific message from message queue */
     @VisibleForTesting
-    public void removeMessage(int what) {
+    void removeMessage(int what) {
         removeMessages(what);
     }
 
@@ -469,10 +468,10 @@ public final class BondStateMachine extends StateMachine {
 
     /** Create bond, log and transition to bonding state */
     private boolean createBond(
-            BluetoothDevice dev,
+            @NonNull BluetoothDevice dev,
             int transport,
-            OobData remoteP192Data,
-            OobData remoteP256Data,
+            @Nullable OobData remoteP192Data,
+            @Nullable OobData remoteP256Data,
             boolean transition) {
         int bondState = mRemoteDevices.getBondState(dev);
         if (bondState != BluetoothDevice.BOND_NONE
@@ -616,8 +615,7 @@ public final class BondStateMachine extends StateMachine {
      * <p>This verifies the new and old states and checks if the service discovery is done or if we
      * should wait before broadcasting the new state. This also logs the bond state changes.
      */
-    @VisibleForTesting
-    void handleBondStateChanged_(
+    private void handleBondStateChanged_(
             BluetoothDevice device,
             int transport,
             int newState,
@@ -1288,7 +1286,7 @@ public final class BondStateMachine extends StateMachine {
     }
 
     /** Bond states as string */
-    public static String bondStateToString(int state) {
+    static String bondStateToString(int state) {
         if (state == BluetoothDevice.BOND_NONE) {
             return "BOND_NONE";
         } else if (state == BluetoothDevice.BOND_BONDING) {
@@ -1299,7 +1297,8 @@ public final class BondStateMachine extends StateMachine {
     }
 
     /** Converts native pairing variant to Java pairing variant */
-    static Integer convertNativePairingVariant(
+    @Nullable
+    private static Integer convertNativePairingVariant(
             int transport, int pairingAlgorithm, int nativePairingVariant) {
         if (transport == BluetoothDevice.TRANSPORT_BREDR
                 && pairingAlgorithm == BluetoothDevice.PAIRING_ALGORITHM_BREDR_LEGACY) {
@@ -1328,8 +1327,7 @@ public final class BondStateMachine extends StateMachine {
     }
 
     /** Converts native pairing variant to Java pairing variant */
-    public static int getPairingVariant(
-            int transport, int pairingAlgorithm, int nativePairingVariant) {
+    static int getPairingVariant(int transport, int pairingAlgorithm, int nativePairingVariant) {
         Integer variant =
                 convertNativePairingVariant(transport, pairingAlgorithm, nativePairingVariant);
         if (variant != null) {
@@ -1351,7 +1349,9 @@ public final class BondStateMachine extends StateMachine {
     }
 
     /** Converts native pairing algorithm to Java pairing algorithm */
-    static Integer convertNativePairingAlgorithm(int transport, int nativePairingAlgorithm) {
+    @Nullable
+    private static Integer convertNativePairingAlgorithm(
+            int transport, int nativePairingAlgorithm) {
         if (transport == BluetoothDevice.TRANSPORT_LE) {
             return switch (nativePairingAlgorithm) {
                 case AbstractionLayer.BT_PAIRING_ALGORITHM_LE_LEGACY ->
@@ -1376,7 +1376,7 @@ public final class BondStateMachine extends StateMachine {
     }
 
     /** Gets the pairing algorithm for the given transport and native pairing algorithm. */
-    public static int getPairingAlgorithm(int transport, int nativePairingAlgorithm) {
+    static int getPairingAlgorithm(int transport, int nativePairingAlgorithm) {
         Integer algorithm = convertNativePairingAlgorithm(transport, nativePairingAlgorithm);
 
         if (algorithm != null) {

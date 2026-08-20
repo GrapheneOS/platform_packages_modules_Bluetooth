@@ -514,7 +514,7 @@ class BrowsingTarget:
                 transaction_label,
                 avrcp.RejectedResponse(
                     command.pdu_id,
-                    avrcp.StatusCode.PLAYER_NOT_BROWSABLE,  # pytype: disable=wrong-arg-types
+                    avrcp.StatusCode.PLAYER_NOT_BROWSABLE,
                 ),
             )
             return
@@ -531,7 +531,7 @@ class BrowsingTarget:
                     transaction_label,
                     avrcp.RejectedResponse(
                         command.pdu_id,
-                        avrcp.StatusCode.INVALID_SCOPE,  # pytype: disable=wrong-arg-types
+                        avrcp.StatusCode.INVALID_SCOPE,
                     ),
                 )
                 return
@@ -556,7 +556,7 @@ class BrowsingTarget:
                 transaction_label,
                 avrcp.RejectedResponse(
                     command.pdu_id,
-                    avrcp.StatusCode.DOES_NOT_EXIST,  # pytype: disable=wrong-arg-types
+                    avrcp.StatusCode.DOES_NOT_EXIST,
                 ),
             )
             return
@@ -566,7 +566,7 @@ class BrowsingTarget:
                 transaction_label,
                 avrcp.RejectedResponse(
                     command.pdu_id,
-                    avrcp.StatusCode.PARAMETER_CONTENT_ERROR,  # pytype: disable=wrong-arg-types
+                    avrcp.StatusCode.PARAMETER_CONTENT_ERROR,
                 ),
             )
             return
@@ -585,7 +585,7 @@ class BrowsingTarget:
             ]
 
         response = avrcp.GetItemAttributesResponse(
-            status=avrcp.StatusCode.OPERATION_COMPLETED,  # pytype: disable=wrong-arg-types
+            status=avrcp.StatusCode.OPERATION_COMPLETED,
             attribute_value_entry_list=attributes,
         )
         self.send_response(transaction_label, response)
@@ -599,7 +599,7 @@ class BrowsingTarget:
             case avrcp.Scope.MEDIA_PLAYER_LIST:
                 items = [player.to_avrcp_item() for player in self.players]
                 response = avrcp.GetFolderItemsResponse(
-                    status=avrcp.StatusCode.OPERATION_COMPLETED,  # pytype: disable=wrong-arg-types
+                    status=avrcp.StatusCode.OPERATION_COMPLETED,
                     uid_counter=0,
                     items=items[command.start_item:command.end_item + 1],
                 )
@@ -607,19 +607,19 @@ class BrowsingTarget:
                 if not self.browsed_player:
                     response = avrcp.RejectedResponse(
                         command.pdu_id,
-                        avrcp.StatusCode.NO_AVAILABLE_PLAYERS,  # pytype: disable=wrong-arg-types
+                        avrcp.StatusCode.NO_AVAILABLE_PLAYERS,
                     )
                 else:
                     folder = self.current_folder
                     if folder is None:
                         response = avrcp.RejectedResponse(
                             command.pdu_id,
-                            avrcp.StatusCode.NO_AVAILABLE_PLAYERS,  # pytype: disable=wrong-arg-types
+                            avrcp.StatusCode.NO_AVAILABLE_PLAYERS,
                         )
                     else:
                         items = [child.to_avrcp_item() for child in folder.children]
                         response = avrcp.GetFolderItemsResponse(
-                            status=avrcp.StatusCode.OPERATION_COMPLETED,  # pytype: disable=wrong-arg-types
+                            status=avrcp.StatusCode.OPERATION_COMPLETED,
                             uid_counter=0,
                             items=items[command.start_item:command.end_item + 1],
                         )
@@ -627,11 +627,11 @@ class BrowsingTarget:
                 if not self.browsed_player:
                     response = avrcp.RejectedResponse(
                         command.pdu_id,
-                        avrcp.StatusCode.NO_AVAILABLE_PLAYERS,  # pytype: disable=wrong-arg-types
+                        avrcp.StatusCode.NO_AVAILABLE_PLAYERS,
                     )
                 else:
                     response = avrcp.GetFolderItemsResponse(
-                        status=avrcp.StatusCode.OPERATION_COMPLETED,  # pytype: disable=wrong-arg-types
+                        status=avrcp.StatusCode.OPERATION_COMPLETED,
                         uid_counter=0,
                         items=[
                             item.to_avrcp_item() for item in self.browsed_player.now_playing_items
@@ -640,7 +640,7 @@ class BrowsingTarget:
             case _:
                 response = avrcp.RejectedResponse(
                     command.pdu_id,
-                    avrcp.StatusCode.INVALID_COMMAND,  # pytype: disable=wrong-arg-types
+                    avrcp.StatusCode.INVALID_COMMAND,
                 )
         self.send_response(transaction_label, response)
 
@@ -664,7 +664,7 @@ class BrowsingTarget:
         self.send_response(
             transaction_label,
             avrcp.GetTotalNumberOfItemsResponse(
-                status=avrcp.StatusCode.OPERATION_COMPLETED,  # pytype: disable=wrong-arg-types
+                status=avrcp.StatusCode.OPERATION_COMPLETED,
                 uid_counter=0,
                 number_of_items=count,
             ),

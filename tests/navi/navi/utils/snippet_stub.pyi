@@ -23,6 +23,9 @@ class BluetoothSnippet(snippet_client_v2.SnippetClientV2):
     def getSdkVersion(self) -> int:
         ...
 
+    def getFullSdkVersion(self) -> int:
+        ...
+
     def registerVoiceCommandCallback(self,) -> callback_handler_v2.CallbackHandlerV2:
         ...
 
@@ -113,6 +116,10 @@ class BluetoothSnippet(snippet_client_v2.SnippetClientV2):
         ...
 
     def getDeviceUuids(self, address: str) -> list[str]:
+        ...
+
+    def startTakSession(self, address: str, key_list: list[int],
+                        uuid: str) -> callback_handler_v2.CallbackHandlerV2:
         ...
 
     def getBluetoothClass(self, address: str) -> int:
@@ -277,6 +284,14 @@ class BluetoothSnippet(snippet_client_v2.SnippetClientV2):
     ) -> int:
         ...
 
+    def gattReadDescriptor(
+        self,
+        cookie: str,
+        characteristic_handle: int,
+        descriptor_uuid: str,
+    ) -> bool:
+        ...
+
     def gattSubscribeCharacteristic(
         self,
         cookie: str,
@@ -311,6 +326,9 @@ class BluetoothSnippet(snippet_client_v2.SnippetClientV2):
         ...
 
     def gattServerAddService(self, cookie: str, service: dict[str, Any]) -> bool:
+        ...
+
+    def gattServerRemoveService(self, cookie: str, uuid: str) -> bool:
         ...
 
     def gattServerGetServices(self, cookie: str) -> list[dict[str, Any]]:
@@ -655,6 +673,35 @@ class BluetoothSnippet(snippet_client_v2.SnippetClientV2):
         ...
 
     def notifyMmsSmsChange(self) -> None:
+        ...
+
+    def setPhoneAccountEnabled(self, package_name: str, class_name: str, account_id: str,
+                               enabled: bool) -> None:
+        ...
+
+    def setUserSelectedOutgoingPhoneAccount(
+        self,
+        package_name: str | None = None,
+        class_name: str | None = None,
+        account_id: str | None = None,
+    ) -> None:
+        ...
+
+    def registerPhoneAccount(
+        self,
+        package_name: str,
+        class_name: str,
+        account_id: str,
+        account_label: str,
+    ) -> None:
+        ...
+
+    def unregisterPhoneAccount(
+        self,
+        package_name: str,
+        class_name: str,
+        account_id: str,
+    ) -> None:
         ...
 
     # LE Audio

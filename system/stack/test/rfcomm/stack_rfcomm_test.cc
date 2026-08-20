@@ -710,3 +710,84 @@ TEST_F(StackRfcommTest, test_PORT_WriteDataCO_AppendToLastBuffer) {
   mock_co_callback = nullptr;
 }
 
+TEST_F(StackRfcommTest, test_PORT_DlcEstablishInd_devb_send_msc_flag_disabled) {
+  com_android_bluetooth_flags_reset_flags();
+  set_com_android_bluetooth_flags_rfcomm_devb_send_msc(false);
+
+  uint8_t server_handle = 0;
+  int status = RFCOMM_CreateConnectionWithSecurity(UUID_SERIAL_PORT, test_scn, true, test_mtu,
+                                                   RawAddress::kAny, &server_handle,
+                                                   port_mgmt_cback_0, 0, RfcommCfgInfo{});
+  ASSERT_EQ(status, PORT_SUCCESS);
+  ASSERT_NE(server_handle, 0);
+
+  tRFC_MCB* p_mcb = rfc_alloc_multiplexer_channel(test_peer_addr, false);
+  ASSERT_NE(p_mcb, nullptr);
+  p_mcb->state = RFC_MX_STATE_CONNECTED;
+  p_mcb->lcid = incoming_lcid;
+  rfc_save_lcid_mcb(p_mcb, incoming_lcid);
+  uint8_t dlci = GetDlci(false, test_scn);
+
+  tPORT* p_port = &rfc_cb.port.port[server_handle - 1];
+  p_port->sm_cb.state = RFC_STATE_TERM_WAIT_SEC_CHECK;
+  p_port->p_mcb = p_mcb;
+  p_mcb->port_handles[dlci] = p_port->handle;
+
+  EXPECT_CALL(rfcomm_callback_, PortManagementCallback(PORT_SUCCESS, server_handle, 0)).Times(1);
+
+  // When flag is disabled, only UA packet is sent in response to DLC establishment
+  BT_HDR* ua_packet = AllocateWrappedOutgoingL2capAclPacket(
+          CreateQuickUaPacket(dlci, incoming_lcid, acl_handle));
+  EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_DataWrite(incoming_lcid, BtHdrEqual(ua_packet)))
+          .WillOnce(Return(tL2CAP_DW_RESULT::SUCCESS));
+
+  PORT_DlcEstablishInd(p_mcb, dlci, test_mtu);
+
+  osi_free(ua_packet);
+
+  EXPECT_EQ(p_port->state, PORT_CONNECTION_STATE_OPENED);
+  EXPECT_FALSE(p_port->port_ctrl & PORT_CTRL_REQ_SENT);
+}
+
+TEST_F(StackRfcommTest, test_PORT_DlcEstablishInd_devb_send_msc_flag_enabled) {
+  com_android_bluetooth_flags_reset_flags();
+  set_com_android_bluetooth_flags_rfcomm_devb_send_msc(true);
+
+  uint8_t server_handle = 0;
+  int status = RFCOMM_CreateConnectionWithSecurity(UUID_SERIAL_PORT, test_scn, true, test_mtu,
+                                                   RawAddress::kAny, &server_handle,
+                                                   port_mgmt_cback_0, 0, RfcommCfgInfo{});
+  ASSERT_EQ(status, PORT_SUCCESS);
+  ASSERT_NE(server_handle, 0);
+
+  tRFC_MCB* p_mcb = rfc_alloc_multiplexer_channel(test_peer_addr, false);
+  ASSERT_NE(p_mcb, nullptr);
+  p_mcb->state = RFC_MX_STATE_CONNECTED;
+  p_mcb->lcid = incoming_lcid;
+  rfc_save_lcid_mcb(p_mcb, incoming_lcid);
+  uint8_t dlci = GetDlci(false, test_scn);
+
+  tPORT* p_port = &rfc_cb.port.port[server_handle - 1];
+  p_port->sm_cb.state = RFC_STATE_TERM_WAIT_SEC_CHECK;
+  p_port->p_mcb = p_mcb;
+  p_mcb->port_handles[dlci] = p_port->handle;
+
+  EXPECT_CALL(rfcomm_callback_, PortManagementCallback(PORT_SUCCESS, server_handle, 0)).Times(1);
+
+  // When flag is enabled, UA packet is sent AND MSC command is proactively sent as DevB
+  ::testing::InSequence s;
+  BT_HDR* ua_packet = AllocateWrappedOutgoingL2capAclPacket(
+          CreateQuickUaPacket(dlci, incoming_lcid, acl_handle));
+  EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_DataWrite(incoming_lcid, BtHdrEqual(ua_packet)))
+          .WillOnce(Return(tL2CAP_DW_RESULT::SUCCESS));
+
+  EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_DataWrite(incoming_lcid, _))
+          .WillOnce(Return(tL2CAP_DW_RESULT::SUCCESS));
+
+  PORT_DlcEstablishInd(p_mcb, dlci, test_mtu);
+
+  osi_free(ua_packet);
+
+  EXPECT_EQ(p_port->state, PORT_CONNECTION_STATE_OPENED);
+  EXPECT_TRUE(p_port->port_ctrl & PORT_CTRL_REQ_SENT);
+}

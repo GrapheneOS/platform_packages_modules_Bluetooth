@@ -78,6 +78,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Scanner;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.IntStream;
 
 class BassClientStateMachine extends StateMachine {
@@ -117,8 +118,9 @@ class BassClientStateMachine extends StateMachine {
 
     /*key is combination of sourceId, Address and advSid for this hashmap*/
     private final Map<Integer, BluetoothLeBroadcastReceiveState>
-            mBluetoothLeBroadcastReceiveStates = new HashMap<>();
-    private final Map<Integer, BluetoothLeBroadcastMetadata> mCurrentMetadata = new HashMap<>();
+            mBluetoothLeBroadcastReceiveStates = new ConcurrentHashMap<>();
+    private final Map<Integer, BluetoothLeBroadcastMetadata> mCurrentMetadata =
+            new ConcurrentHashMap<>();
     private final Disconnected mDisconnected = new Disconnected();
     private final Connected mConnected = new Connected();
     private final Connecting mConnecting = new Connecting();
@@ -360,6 +362,9 @@ class BassClientStateMachine extends StateMachine {
 
     private void setCurrentBroadcastMetadata(
             Integer sourceId, BluetoothLeBroadcastMetadata metadata) {
+        if (sourceId == null) {
+            return;
+        }
         if (metadata != null) {
             mCurrentMetadata.put(sourceId, metadata);
         } else {
@@ -2189,6 +2194,9 @@ class BassClientStateMachine extends StateMachine {
     }
 
     BluetoothLeBroadcastMetadata getCurrentBroadcastMetadata(Integer sourceId) {
+        if (sourceId == null) {
+            return null;
+        }
         return mCurrentMetadata.getOrDefault(sourceId, null);
     }
 

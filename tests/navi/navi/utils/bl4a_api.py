@@ -315,7 +315,12 @@ class JsonDeserializable:
             json_field = field.metadata.get(_FIELD, field.name)
             value = mapping.get(json_field)
             mapper = field.metadata.get(_MAPPER, lambda x: x)
-            kwargs[field.name] = mapper(value) if value is not None else None
+            if value is not None:
+                kwargs[field.name] = mapper(value)
+            elif field.default is not dataclasses.MISSING:
+                kwargs[field.name] = field.default
+            else:
+                kwargs[field.name] = None
         return cls(**kwargs)
 
 
@@ -762,6 +767,8 @@ class AudioDeviceAdded(JsonDeserializableEvent):
   Attributes:
     address: MAC address of remote device in string format.
     device_type: type of audio device.
+    is_source: whether the audio device is a source (input) device.
+    is_sink: whether the audio device is a sink (output) device.
   """
 
     address: str = dataclasses.field(metadata={_FIELD: snippet_constants.FIELD_DEVICE})
@@ -769,8 +776,44 @@ class AudioDeviceAdded(JsonDeserializableEvent):
         _FIELD: snippet_constants.FIELD_TYPE,
         _MAPPER: android_constants.AudioDeviceType,
     })
+    is_source: bool = dataclasses.field(
+        default=False,
+        metadata={_FIELD: snippet_constants.FIELD_IS_SOURCE},
+    )
+    is_sink: bool = dataclasses.field(
+        default=False,
+        metadata={_FIELD: snippet_constants.FIELD_IS_SINK},
+    )
 
     EVENT_NAME = snippet_constants.AUDIO_DEVICE_ADDED
+
+
+@dataclasses.dataclass
+class AudioDeviceRemoved(JsonDeserializableEvent):
+    """android.media.AudioDeviceCallback.onAudioDevicesRemoved.
+
+  Attributes:
+    address: MAC address of remote device in string format.
+    device_type: type of audio device.
+    is_source: whether the audio device is a source (input) device.
+    is_sink: whether the audio device is a sink (output) device.
+  """
+
+    address: str = dataclasses.field(metadata={_FIELD: snippet_constants.FIELD_DEVICE})
+    device_type: android_constants.AudioDeviceType = dataclasses.field(metadata={
+        _FIELD: snippet_constants.FIELD_TYPE,
+        _MAPPER: android_constants.AudioDeviceType,
+    })
+    is_source: bool = dataclasses.field(
+        default=False,
+        metadata={_FIELD: snippet_constants.FIELD_IS_SOURCE},
+    )
+    is_sink: bool = dataclasses.field(
+        default=False,
+        metadata={_FIELD: snippet_constants.FIELD_IS_SINK},
+    )
+
+    EVENT_NAME = snippet_constants.AUDIO_DEVICE_REMOVED
 
 
 @dataclasses.dataclass
@@ -779,12 +822,16 @@ class AudioDeviceInfo:
 
     address: str
     device_type: android_constants.AudioDeviceType
+    is_source: bool = False
+    is_sink: bool = False
 
     @classmethod
     def from_mapping(cls, mapping: Mapping[str, Any]) -> AudioDeviceInfo:
         return cls(
             address=mapping[snippet_constants.FIELD_DEVICE],
             device_type=android_constants.AudioDeviceType(mapping[snippet_constants.FIELD_TYPE]),
+            is_source=mapping.get(snippet_constants.FIELD_IS_SOURCE, False),
+            is_sink=mapping.get(snippet_constants.FIELD_IS_SINK, False),
         )
 
 
@@ -905,6 +952,41 @@ class GattDescriptorWriteRequest(JsonDeserializableEvent):
 
 
 @dataclasses.dataclass
+class GattDescriptorReadRequest(JsonDeserializableEvent):
+    """android.bluetooth.BluetoothGattServerCallback.onDescriptorReadRequest."""
+
+    address: str = dataclasses.field(metadata={_FIELD: snippet_constants.FIELD_DEVICE})
+    descriptor_uuid: str = dataclasses.field(metadata={_FIELD: snippet_constants.FIELD_UUID})
+    characteristic_handle: int = dataclasses.field(
+        metadata={_FIELD: snippet_constants.FIELD_HANDLE})
+    request_id: int = dataclasses.field(metadata={_FIELD: snippet_constants.GATT_FIELD_REQUEST_ID})
+    offset: int = dataclasses.field(metadata={_FIELD: snippet_constants.GATT_FIELD_OFFSET})
+
+    EVENT_NAME = snippet_constants.GATT_SERVER_DESCRIPTOR_READ_REQUEST
+
+
+@dataclasses.dataclass
+class GattExecuteWrite(JsonDeserializableEvent):
+    """android.bluetooth.BluetoothGattServerCallback.onExecuteWrite."""
+
+    address: str = dataclasses.field(metadata={_FIELD: snippet_constants.FIELD_DEVICE})
+    request_id: int = dataclasses.field(metadata={_FIELD: snippet_constants.GATT_FIELD_REQUEST_ID})
+    execute: bool = dataclasses.field(metadata={_FIELD: snippet_constants.GATT_FIELD_EXECUTE})
+
+    EVENT_NAME = snippet_constants.GATT_SERVER_EXECUTE_WRITE
+
+
+@dataclasses.dataclass
+class GattServerMtuChanged(JsonDeserializableEvent):
+    """android.bluetooth.BluetoothGattServerCallback.onMtuChanged."""
+
+    address: str = dataclasses.field(metadata={_FIELD: snippet_constants.FIELD_DEVICE})
+    mtu: int = dataclasses.field(metadata={_FIELD: snippet_constants.FIELD_MTU})
+
+    EVENT_NAME = snippet_constants.GATT_SERVER_MTU_CHANGED
+
+
+@dataclasses.dataclass
 class GattCharacteristicChanged(JsonDeserializableEvent):
     """android.bluetooth.BluetoothGattCallback.onCharacteristicChanged."""
 
@@ -916,6 +998,44 @@ class GattCharacteristicChanged(JsonDeserializableEvent):
     })
 
     EVENT_NAME = snippet_constants.GATT_CHARACTERISTIC_CHANGED
+
+
+@dataclasses.dataclass
+class GattDescriptorRead(JsonDeserializableEvent):
+    """android.bluetooth.BluetoothGattCallback.onDescriptorRead."""
+
+    address: str = dataclasses.field(metadata={_FIELD: snippet_constants.FIELD_DEVICE})
+    handle: int = dataclasses.field(metadata={_FIELD: snippet_constants.FIELD_HANDLE})
+    uuid: str = dataclasses.field(metadata={_FIELD: snippet_constants.FIELD_UUID})
+    status: int = dataclasses.field(metadata={_FIELD: snippet_constants.FIELD_STATUS})
+    value: bytes = dataclasses.field(metadata={
+        _FIELD: snippet_constants.FIELD_VALUE,
+        _MAPPER: bytes
+    })
+
+    EVENT_NAME = snippet_constants.GATT_DESCRIPTOR_READ
+
+
+@dataclasses.dataclass
+class GattDescriptorWrite(JsonDeserializableEvent):
+    """android.bluetooth.BluetoothGattCallback.onDescriptorWrite."""
+
+    address: str = dataclasses.field(metadata={_FIELD: snippet_constants.FIELD_DEVICE})
+    handle: int = dataclasses.field(metadata={_FIELD: snippet_constants.FIELD_HANDLE})
+    uuid: str = dataclasses.field(metadata={_FIELD: snippet_constants.FIELD_UUID})
+    status: int = dataclasses.field(metadata={_FIELD: snippet_constants.FIELD_STATUS})
+
+    EVENT_NAME = snippet_constants.GATT_DESCRIPTOR_WRITE
+
+
+@dataclasses.dataclass
+class GattReliableWriteCompleted(JsonDeserializableEvent):
+    """android.bluetooth.BluetoothGattCallback.onReliableWriteCompleted."""
+
+    address: str = dataclasses.field(metadata={_FIELD: snippet_constants.FIELD_DEVICE})
+    status: int = dataclasses.field(metadata={_FIELD: snippet_constants.FIELD_STATUS})
+
+    EVENT_NAME = snippet_constants.GATT_RELIABLE_WRITE_COMPLETED
 
 
 @dataclasses.dataclass
@@ -1150,6 +1270,18 @@ class PlayerRepeatModeChanged(JsonDeserializableEvent):
     EVENT_NAME = snippet_constants.PLAYER_REPEAT_MODE_CHANGED
 
     mode: int = dataclasses.field(metadata={_FIELD: snippet_constants.MODE})
+
+
+@dataclasses.dataclass
+class TakStateChanged(JsonDeserializableEvent):
+    """TakCallback.onTakSessionStatusChanged."""
+
+    EVENT_NAME = snippet_constants.TAK_STATE_CHANGED
+
+    device: str = dataclasses.field(metadata={_FIELD: snippet_constants.FIELD_DEVICE})
+    uuid: str = dataclasses.field(default='', metadata={_FIELD: 'uuid'})
+    state: int = dataclasses.field(default=0, metadata={_FIELD: 'state'})
+    status: int = dataclasses.field(default=0, metadata={_FIELD: 'status'})
 
 
 @dataclasses.dataclass
@@ -2748,6 +2880,76 @@ class GattClient(CallbackHandler):
             android_constants.GattStatus.SUCCESS,
         )
 
+    async def read_descriptor(self, characteristic_handle: int, descriptor_uuid: str) -> bytes:
+        """Reads value of a descriptor.
+
+    Args:
+      characteristic_handle: characteristic handle.
+      descriptor_uuid: descriptor UUID.
+
+    Returns:
+      Value of descriptor in bytes.
+    """
+        asserts.assert_true(
+            self.snippet.gattReadDescriptor(self.handler.callback_id, characteristic_handle,
+                                            descriptor_uuid),
+            'Unable to read descriptor.',
+        )
+        event = await self.wait_for_event(GattDescriptorRead)
+        asserts.assert_equal(
+            event.status,
+            android_constants.GattStatus.SUCCESS,
+        )
+        return event.value
+
+    async def write_descriptor(self, characteristic_handle: int, descriptor_uuid: str,
+                               value: bytes) -> None:
+        """Writes value to a descriptor.
+
+    Args:
+      characteristic_handle: characteristic handle.
+      descriptor_uuid: descriptor UUID.
+      value: value to write in bytes.
+    """
+        asserts.assert_equal(
+            self.snippet.gattWriteDescriptor(
+                self.handler.callback_id,
+                characteristic_handle,
+                descriptor_uuid,
+                list(value),
+            ),
+            android_constants.GattStatus.SUCCESS,
+        )
+        event = await self.wait_for_event(GattDescriptorWrite)
+        asserts.assert_equal(
+            event.status,
+            android_constants.GattStatus.SUCCESS,
+        )
+
+    async def begin_reliable_write(self) -> None:
+        """Begins a reliable write transaction."""
+        asserts.assert_true(
+            self.snippet.gattBeginReliableWrite(self.handler.callback_id),
+            'Unable to begin reliable write.',
+        )
+
+    async def execute_reliable_write(self) -> None:
+        """Executes the reliable write transaction."""
+        self.handler.getAll(snippet_constants.GATT_RELIABLE_WRITE_COMPLETED)
+        asserts.assert_true(
+            self.snippet.gattExecuteReliableWrite(self.handler.callback_id),
+            'Unable to execute reliable write.',
+        )
+        event = await self.wait_for_event(GattReliableWriteCompleted)
+        asserts.assert_equal(
+            event.status,
+            android_constants.GattStatus.SUCCESS,
+        )
+
+    async def abort_reliable_write(self) -> None:
+        """Aborts the reliable write transaction."""
+        self.snippet.gattAbortReliableWrite(self.handler.callback_id)
+
     async def request_mtu(self, mtu: int) -> int:
         """Requests MTU of a GATT client.
 
@@ -2891,6 +3093,20 @@ class GattServer(CallbackHandler):
         asserts.assert_equal(
             service_added_event.data[snippet_constants.FIELD_STATUS],
             android_constants.GattStatus.SUCCESS,
+        )
+
+    async def remove_service(self, service_uuid: str) -> None:
+        """Removes a GATT service from GATT server.
+
+    Args:
+      service_uuid: UUID of service to be removed.
+    """
+        asserts.assert_true(
+            self.snippet.gattServerRemoveService(
+                self.handler.callback_id,
+                service_uuid,
+            ),
+            'Unable to remove service.',
         )
 
     @property
@@ -3124,6 +3340,36 @@ class DistanceMeasurement(CallbackHandler):
         self.snippet.stopDistanceMeasurement(self.handler.callback_id)
 
 
+class TakSession(CallbackHandler):
+    """TAK session control block."""
+
+    @classmethod
+    def create(
+        cls: Type[Self],
+        snippet: snippet_stub.BluetoothSnippet,
+        address: str,
+        key: list[int],
+        uuid: str,
+    ) -> Self:
+        """Start a TAK session.
+
+    Args:
+      snippet: Snippet client instance.
+      address: The MAC address of the remote device.
+      key: The TAK key (list of 16 ints).
+      uuid: The TAK UUID string.
+
+    Returns:
+      The TAK session.
+    """
+        handler = snippet.startTakSession(address, key, uuid)
+        return cls(snippet=snippet, handler=handler)
+
+    @override
+    def close(self) -> None:
+        pass
+
+
 class SnippetWrapper:
     """Wrapper for BluetoothSnippet."""
 
@@ -3155,6 +3401,17 @@ class SnippetWrapper:
       The distance measurement session.
     """
         return DistanceMeasurement.create(self.snippet, parameters)
+
+    def start_tak_session(
+        self,
+        address: str,
+        key: bytes | list[int],
+        uuid: str,
+    ) -> TakSession:
+        """Starts a TAK session."""
+        if isinstance(key, bytes):
+            key = list(key)
+        return TakSession.create(self.snippet, address, key, uuid)
 
     def start_scanning(
         self,

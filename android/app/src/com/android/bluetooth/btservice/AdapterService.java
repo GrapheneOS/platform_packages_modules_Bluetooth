@@ -351,6 +351,7 @@ public class AdapterService extends Service {
     // Phone Policy is not used on all devices and can be empty
     private Optional<PhonePolicy> mPhonePolicy = Optional.empty();
 
+    private final ProfilePolicyManager mProfilePolicyManager = new ProfilePolicyManager(this);
     private ActiveDeviceManager mActiveDeviceManager;
     private CompanionManager mCompanionManager;
     private AppOpsManager mAppOps;
@@ -2781,11 +2782,11 @@ public class AdapterService extends Service {
     private record CallerInfo(String callerPackageName, UserHandle user) {}
 
     boolean createBond(
-            BluetoothDevice device,
+            @NonNull BluetoothDevice device,
             int transport,
-            OobData remoteP192Data,
-            OobData remoteP256Data,
-            String callingPackage) {
+            @Nullable OobData remoteP192Data,
+            @Nullable OobData remoteP256Data,
+            @NonNull String callingPackage) {
         final int callingUid = Binder.getCallingUid();
         mBondingLogger.logi(
                 TAG,
@@ -2864,7 +2865,10 @@ public class AdapterService extends Service {
     }
 
     void sendCreateBondMessage(
-            BluetoothDevice device, int transport, OobData remoteP192Data, OobData remoteP256Data) {
+            @NonNull BluetoothDevice device,
+            int transport,
+            @Nullable OobData remoteP192Data,
+            @Nullable OobData remoteP256Data) {
         Message msg = mBondStateMachine.obtainMessage(BondStateMachine.MESSAGE_CREATE_BOND);
         msg.obj = device;
         msg.arg1 = transport;
@@ -4283,6 +4287,9 @@ public class AdapterService extends Service {
      */
     public void handleProfileConnectionStateChange(
             int profile, BluetoothDevice device, int fromState, int toState) {
+        mProfilePolicyManager.handleProfileConnectionStateChange(
+                profile, device, fromState, toState);
+
         mPhonePolicy.ifPresent(
                 policy ->
                         policy.profileConnectionStateChanged(profile, device, fromState, toState));
@@ -5137,7 +5144,8 @@ public class AdapterService extends Service {
         for (int i = 0; i < uuids.length; i++) {
             Log.d(TAG, "sendUuidsInternal: index=" + i + " uuid=" + uuids[i]);
         }
-        mPhonePolicy.ifPresent(policy -> policy.onUuidsDiscovered(device, uuids));
+        mProfilePolicyManager.initProfileConnectionPolicies(device, uuids);
+        mPhonePolicy.ifPresent(policy -> policy.autoConnectAllowedProfiles(device));
     }
 
     /** Get the number of the supported offloaded LE COC sockets. */

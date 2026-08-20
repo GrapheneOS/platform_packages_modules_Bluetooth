@@ -15,6 +15,7 @@
  */
 #pragma once
 
+#include <cstdint>
 #include <functional>
 #include <list>
 #include <mutex>
@@ -67,6 +68,16 @@ public:
   // Get property, return std::nullopt if section or property does not exist
   std::optional<std::string> GetProperty(const std::string& section,
                                          const std::string& property) const;
+  std::optional<bool> GetBool(const std::string& section, const std::string& property) const;
+  std::optional<std::vector<uint8_t>> GetBin(const std::string& section,
+                                             const std::string& property) const;
+
+  template <std::signed_integral T>
+  std::optional<T> Get(const std::string& section, const std::string& property) const;
+
+  template <std::unsigned_integral T>
+  std::optional<T> Get(const std::string& section, const std::string& property) const;
+
   // Returns a copy of persistent device MAC addresses
   std::vector<std::string> GetPersistentSections() const;
   // Return true if a property is part of persistent_property_names_
@@ -91,6 +102,13 @@ public:
   // Commit all mutation entries in sequence while holding the config mutex
   void SetProperty(std::string section, std::string property, std::string value,
                    bool notify_change = true);
+  void SetBool(const std::string& section, const std::string& property, bool value);
+  void SetUint64(const std::string& section, const std::string& property, uint64_t value);
+  void SetUint32(const std::string& section, const std::string& property, uint32_t value);
+  void SetInt64(const std::string& section, const std::string& property, int64_t value);
+  void SetInt(const std::string& section, const std::string& property, int value);
+  void SetBin(const std::string& section, const std::string& property,
+              const std::vector<uint8_t>& value);
   bool RemoveSection(const std::string& section);
   bool RemoveProperty(const std::string& section, const std::string& property);
   void ConvertEncryptOrDecryptKeyIfNeeded();
@@ -136,5 +154,25 @@ private:
     }
   }
 };
+
+extern template std::optional<char> ConfigCache::Get<char>(const std::string&,
+                                                           const std::string&) const;
+extern template std::optional<int> ConfigCache::Get<int>(const std::string&,
+                                                         const std::string&) const;
+extern template std::optional<long> ConfigCache::Get<long>(const std::string&,
+                                                           const std::string&) const;
+extern template std::optional<long long> ConfigCache::Get<long long>(const std::string&,
+                                                                     const std::string&) const;
+
+extern template std::optional<unsigned char> ConfigCache::Get<unsigned char>(
+        const std::string&, const std::string&) const;
+extern template std::optional<unsigned short> ConfigCache::Get<unsigned short>(
+        const std::string&, const std::string&) const;
+extern template std::optional<unsigned int> ConfigCache::Get<unsigned int>(
+        const std::string&, const std::string&) const;
+extern template std::optional<unsigned long> ConfigCache::Get<unsigned long>(
+        const std::string&, const std::string&) const;
+extern template std::optional<unsigned long long> ConfigCache::Get<unsigned long long>(
+        const std::string&, const std::string&) const;
 
 }  // namespace bluetooth::storage

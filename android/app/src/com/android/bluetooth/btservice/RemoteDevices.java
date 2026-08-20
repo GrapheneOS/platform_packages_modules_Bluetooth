@@ -27,6 +27,7 @@ import static android.bluetooth.BluetoothUtils.toAnonymizedAddress;
 import static java.util.Objects.requireNonNullElseGet;
 
 import android.annotation.NonNull;
+import android.annotation.Nullable;
 import android.app.Activity;
 import android.app.BroadcastOptions;
 import android.app.admin.SecurityLog;
@@ -182,6 +183,7 @@ public class RemoteDevices {
         throw new CloneNotSupportedException();
     }
 
+    @Nullable
     DeviceProperties getDeviceProperties(BluetoothDevice device) {
         if (device == null) {
             return null;
@@ -197,6 +199,7 @@ public class RemoteDevices {
         }
     }
 
+    @NonNull
     Set<AclLinkSpec> getConnectedDevices() {
         return Collections.unmodifiableSet(mConnectedDevices);
     }
@@ -209,6 +212,7 @@ public class RemoteDevices {
         return deviceProp.getBondState();
     }
 
+    @Nullable
     public String getName(BluetoothDevice device) {
         DeviceProperties deviceProp = getDeviceProperties(device);
         if (deviceProp == null) {
@@ -224,6 +228,7 @@ public class RemoteDevices {
      * @return the alias of the device, or {@code null} if no alias is set or the device is not
      *     found
      */
+    @Nullable
     public String getAlias(BluetoothDevice device) {
         DeviceProperties deviceProp = getDeviceProperties(device);
         if (deviceProp == null) {
@@ -240,6 +245,7 @@ public class RemoteDevices {
         return deviceProp.getDeviceType();
     }
 
+    @Nullable
     public ParcelUuid[] getUuids(BluetoothDevice device) {
         DeviceProperties deviceProp = getDeviceProperties(device);
         if (deviceProp == null) {
@@ -264,6 +270,7 @@ public class RemoteDevices {
         return deviceProp.getLeAppearance();
     }
 
+    @Nullable
     BluetoothDevice getDevice(String address) {
         if (address == null) {
             return null;
@@ -281,11 +288,13 @@ public class RemoteDevices {
         return null;
     }
 
+    @Nullable
     BluetoothDevice getDevice(byte[] address) {
         String addressString = Util.getAddressStringFromByte(address);
         return getDevice(addressString);
     }
 
+    @NonNull
     DeviceProperties addDeviceProperties(byte[] address, int addressType) {
         synchronized (mDevices) {
             String key = Util.getAddressStringFromByte(address);
@@ -361,6 +370,7 @@ public class RemoteDevices {
         return evictionCandidate;
     }
 
+    @NonNull
     DeviceProperties addDeviceProperties(byte[] address) {
         return addDeviceProperties(address, BluetoothDevice.ADDRESS_TYPE_PUBLIC);
     }
@@ -1872,6 +1882,7 @@ public class RemoteDevices {
      * @param deviceProp the discovered device properties to be used in the intent
      * @return the prepared intent
      */
+    @NonNull
     static Intent prepareDiscoveryResultIntent(@NonNull DeviceProperties deviceProp) {
         BluetoothDevice device = deviceProp.getDevice();
 
