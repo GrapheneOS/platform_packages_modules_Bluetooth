@@ -87,7 +87,6 @@ static bool get_pts_force_eatt_for_notifications(void) { return false; }
 static bool get_pts_connect_eatt_unconditionally(void) { return false; }
 static bool get_pts_connect_eatt_before_encryption(void) { return false; }
 static bool get_pts_unencrypt_broadcast(void) { return false; }
-static bool get_pts_eatt_peripheral_collision_support(void) { return false; }
 static bool get_pts_force_le_audio_multiple_contexts_metadata(void) { return false; }
 static bool get_pts_le_audio_disable_ases_before_stopping(void) { return false; }
 
@@ -102,7 +101,6 @@ stack_config_t mock_stack_config{
         .get_pts_connect_eatt_unconditionally = get_pts_connect_eatt_unconditionally,
         .get_pts_connect_eatt_before_encryption = get_pts_connect_eatt_before_encryption,
         .get_pts_unencrypt_broadcast = get_pts_unencrypt_broadcast,
-        .get_pts_eatt_peripheral_collision_support = get_pts_eatt_peripheral_collision_support,
         .get_pts_force_le_audio_multiple_contexts_metadata =
                 get_pts_force_le_audio_multiple_contexts_metadata,
         .get_pts_le_audio_disable_ases_before_stopping =
@@ -5998,12 +5996,18 @@ TEST_F(StateMachineTest, testAseAutonomousRelease) {
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
   reset_mock_function_count_map();
 
+  // Verify all ASEs are in STREAMING state before starting release
+  for (auto* device = group->GetFirstDevice(); device != nullptr;
+       device = group->GetNextDevice(device)) {
+    for (auto& ase : device->ases_) {
+      ASSERT_EQ(ase.state, types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
+    }
+  }
+
   for (auto* device = group->GetFirstDevice(); device != nullptr;
        device = group->GetNextDevice(device)) {
     for (auto& ase : device->ases_) {
       client_parser::ascs::ase_codec_configured_state_params codec_configured_state_params;
-
-      ASSERT_EQ(ase.state, types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
 
       // Each one does the autonomous release
       InjectAseStateNotification(&ase, device, group, ascs::kAseStateReleasing,

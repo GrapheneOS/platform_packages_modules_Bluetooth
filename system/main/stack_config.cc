@@ -40,7 +40,6 @@ const char* PTS_CONNECT_EATT_UNENCRYPTED = "PTS_ConnectEattUnencrypted";
 const char* PTS_BROADCAST_UNENCRYPTED = "PTS_BroadcastUnencrypted";
 const char* PTS_FORCE_LE_AUDIO_MULTIPLE_CONTEXTS_METADATA =
         "PTS_ForceLeAudioMultipleContextsMetadata";
-const char* PTS_EATT_PERIPHERAL_COLLISION_SUPPORT = "PTS_EattPeripheralCollisionSupport";
 const char* PTS_EATT_USE_FOR_ALL_SERVICES = "PTS_UseEattForAllServices";
 const char* PTS_GATT_USE_DB_OUT_OF_SYNC_INSTEAD_OF_SERVICE_CHANGED =
         "PTS_GattUseDbOutOfSyncInsteadOfServiceChanged";
@@ -121,11 +120,6 @@ static bool get_pts_unencrypt_broadcast(void) {
   return config_get_bool(*config, CONFIG_DEFAULT_SECTION, PTS_BROADCAST_UNENCRYPTED, false);
 }
 
-static bool get_pts_eatt_peripheral_collision_support(void) {
-  return config_get_bool(*config, CONFIG_DEFAULT_SECTION, PTS_EATT_PERIPHERAL_COLLISION_SUPPORT,
-                         false);
-}
-
 static bool get_pts_use_eatt_for_all_services(void) {
   return config_get_bool(*config, CONFIG_DEFAULT_SECTION, PTS_EATT_USE_FOR_ALL_SERVICES, false);
 }
@@ -191,7 +185,6 @@ const stack_config_t interface = {get_pts_avrcp_test,
                                   get_pts_connect_eatt_unconditionally,
                                   get_pts_connect_eatt_before_encryption,
                                   get_pts_unencrypt_broadcast,
-                                  get_pts_eatt_peripheral_collision_support,
                                   get_pts_use_eatt_for_all_services,
                                   get_pts_gatt_use_db_out_of_sync_instead_of_service_changed,
                                   get_pts_force_le_audio_multiple_contexts_metadata,

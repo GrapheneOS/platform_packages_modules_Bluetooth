@@ -20,6 +20,7 @@
 #include <bluetooth/types/address.h>
 #include <gmock/gmock.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -44,7 +45,7 @@ public:
               (const RawAddress& pseudo_addr, RawAddress& conn_addr, tBLE_ADDR_TYPE* p_addr_type,
                bool ota_address), (const));
   MOCK_METHOD(bool, BTM_is_sniff_allowed_for, (const RawAddress& peer_addr), (const));
-  MOCK_METHOD(void, acl_send_data_packet_br_edr, (const RawAddress& bd_addr, BT_HDR* p_buf));
+  MOCK_METHOD(size_t, acl_send_data_packet_br_edr, (const RawAddress& bd_addr, BT_HDR* p_buf));
   MOCK_METHOD(bool, acl_is_switch_role_idle, (const RawAddress& bd_addr, tBT_TRANSPORT transport),
               (const));
   MOCK_METHOD(bool, acl_link_is_disconnecting,
@@ -90,7 +91,7 @@ public:
   MOCK_METHOD(void, acl_process_supported_features,
               (uint16_t handle, uint64_t features));
   MOCK_METHOD(void, acl_rcv_acl_data, (BT_HDR* p_msg));
-  MOCK_METHOD(void, acl_send_data_packet_ble, (const RawAddress& bd_addr, BT_HDR* p_buf));
+  MOCK_METHOD(size_t, acl_send_data_packet_ble, (const RawAddress& bd_addr, BT_HDR* p_buf));
   MOCK_METHOD(void, acl_set_disconnect_reason, (tHCI_STATUS acl_disc_reason));
   MOCK_METHOD(void, btm_connection_request,
               (const RawAddress& bda, const bluetooth::hci::ClassOfDevice& cod));

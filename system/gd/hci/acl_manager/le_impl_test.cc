@@ -17,7 +17,7 @@
 #include "hci/acl_manager/le_impl.h"
 
 #include <bluetooth/log.h>
-#include <bluetooth/storage/storage_module_impl.h>
+#include <bluetooth/storage/storage_module.h>
 #include <bluetooth/types/bt_octets.h>
 #include <com_android_bluetooth_flags.h>
 #include <gmock/gmock.h>
@@ -244,7 +244,7 @@ protected:
     controller_ = std::make_unique<TestController>();
     round_robin_scheduler_ =
             std::make_unique<RoundRobinScheduler>(handler_, *controller_, hci_queue_.GetUpEnd());
-    test_storage_ = std::make_unique<storage::StorageModuleImpl>(handler_);
+    test_storage_ = storage::StorageModule::Create(handler_);
 
     hci_queue_.GetDownEnd()->RegisterDequeue(
             handler_, common::Bind(&LeImplTest::HciDownEndDequeue, common::Unretained(this)));

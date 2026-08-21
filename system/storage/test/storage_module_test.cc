@@ -20,7 +20,6 @@
 #include <bluetooth/storage/device.h>
 #include <bluetooth/storage/legacy_config_file.h>
 #include <bluetooth/storage/storage_module.h>
-#include <bluetooth/storage/storage_module_impl.h>
 #include <com_android_bluetooth_flags.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -35,6 +34,7 @@
 #include "common/bind.h"
 #include "os/fake_timer/fake_timerfd.h"
 #include "os/files.h"
+#include "storage_module_impl.h"
 
 namespace bluetooth::storage {
 
@@ -51,6 +51,7 @@ using bluetooth::storage::StorageModule;
 using namespace std::chrono_literals;
 
 static const std::chrono::milliseconds kTestConfigSaveDelay = 100ms;
+static const std::chrono::milliseconds kTestTimeout = 1000ms;
 static const size_t kTestTempDevicesCapacity = 10;
 
 class StorageModuleTest : public testing::Test {
@@ -179,7 +180,7 @@ TEST_F(StorageModuleTest, save_config_test) {
               Optional(StrEq("hello world")));
   SetProperty("01:02:03:ab:cd:ea", BTIF_STORAGE_KEY_NAME, "foo");
   ASSERT_THAT(GetProperty("01:02:03:ab:cd:ea", BTIF_STORAGE_KEY_NAME), Optional(StrEq("foo")));
-  ASSERT_TRUE(WaitForReactorIdle(kTestConfigSaveDelay));
+  ASSERT_TRUE(WaitForReactorIdle(kTestTimeout));
 
   auto config = LegacyConfigFile::FromPath(temp_config_.string()).Read(kTestTempDevicesCapacity);
   ASSERT_TRUE(config);
@@ -187,7 +188,7 @@ TEST_F(StorageModuleTest, save_config_test) {
 
   // Remove a property
   RemoveProperty("01:02:03:ab:cd:ea", BTIF_STORAGE_KEY_NAME);
-  ASSERT_TRUE(WaitForReactorIdle(kTestConfigSaveDelay));
+  ASSERT_TRUE(WaitForReactorIdle(kTestTimeout));
   bluetooth::log::info("After waiting 2");
   config = LegacyConfigFile::FromPath(temp_config_.string()).Read(kTestTempDevicesCapacity);
   ASSERT_TRUE(config);
@@ -195,7 +196,7 @@ TEST_F(StorageModuleTest, save_config_test) {
 
   // Remove a section
   RemoveSection("01:02:03:ab:cd:ea");
-  ASSERT_TRUE(WaitForReactorIdle(kTestConfigSaveDelay));
+  ASSERT_TRUE(WaitForReactorIdle(kTestTimeout));
   bluetooth::log::info("After waiting 3");
   config = LegacyConfigFile::FromPath(temp_config_.string()).Read(kTestTempDevicesCapacity);
   ASSERT_TRUE(config);

@@ -1229,9 +1229,22 @@ void shim::Acl::write_data_sync(HciHandle handle, std::unique_ptr<packet::RawBui
   }
 }
 
-void shim::Acl::WriteData(HciHandle handle, std::unique_ptr<packet::RawBuilder> packet) {
+/**
+ * Writes the ACL packet to the controller.
+ *
+ * Returns the number of HCI data fragments (segments) used to send the packet.
+ */
+size_t shim::Acl::WriteData(HciHandle handle, std::unique_ptr<packet::RawBuilder> packet,
+                            bool is_le) {
+  const size_t acl_data_size =
+          std::max<size_t>(1, is_le ? GetController()->GetLeBufferSize().le_data_packet_length_
+                                    : GetController()->GetAclPacketLength());
+  const size_t payload_len = packet ? packet->size() : 0;
+  const size_t num_segs = std::max<size_t>(1, (payload_len + acl_data_size - 1) / acl_data_size);
+
   handler_->Post(common::BindOnce(&Acl::write_data_sync, common::Unretained(this), handle,
                                   std::move(packet)));
+  return num_segs;
 }
 
 void shim::Acl::flush(HciHandle handle) { pimpl_->Flush(handle); }

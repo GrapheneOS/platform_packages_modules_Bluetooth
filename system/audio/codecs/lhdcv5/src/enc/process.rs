@@ -66,6 +66,16 @@ fn moving_average(input: &[i32], output: &mut [i32]) {
     output[i] = input[i - 1];
 }
 
+#[inline(always)]
+fn q31_mul_i64(lhs: i64, rhs: i64) -> i64 {
+    lhs.wrapping_mul(rhs) >> 31
+}
+
+#[inline(always)]
+fn q31_mul_i32(lhs: i32, rhs: i32) -> i64 {
+    q31_mul_i64(lhs as i64, rhs as i64)
+}
+
 static JUMP_TABLE: [i32; 64] = [
     6, 13, 19, 26, 32, 38, 45, 51, 58, 64, 77, 90, 102, 115, 128, 141, 154, 166, 186, 205, 224,
     243, 262, 282, 301, 326, 352, 378, 403, 429, 461, 493, 525, 557, 595, 634, 672, 717, 762, 813,
@@ -377,46 +387,31 @@ pub fn lhdc_enc_freq_shift(
             >> segment.segment_scale_jump) as i32;
         dirty_bottom = dirty_bottom.wrapping_add(*elem);
     }
-    data_sft[segment.segment_num - 2] = (((644245094_i32 as libc::c_longlong
-        * se[segment.segment_num - 1] as libc::c_longlong)
-        >> 31)
-        + ((858993459_i32 as libc::c_longlong * se[segment.segment_num - 2] as libc::c_longlong)
-            >> 31)
-        + ((429496729_i32 as libc::c_longlong * se[segment.segment_num - 3] as libc::c_longlong)
-            >> 31)
-        + ((214748364_i32 as libc::c_longlong * se[segment.segment_num - 4] as libc::c_longlong)
-            >> 31)) as libc::c_int;
-    data_sft[segment.segment_num - 1] = (((1503238553_i32 as libc::c_longlong
-        * se[segment.segment_num - 1] as libc::c_longlong)
-        >> 31)
-        + ((429496729_i32 as libc::c_longlong * se[segment.segment_num - 2] as libc::c_longlong)
-            >> 31)
-        + ((214748364_i32 as libc::c_longlong * se[segment.segment_num - 3] as libc::c_longlong)
-            >> 31)) as libc::c_int;
-    data_sft[0] = (((1503238553_i32 as libc::c_longlong * se[0] as libc::c_longlong) >> 31)
-        + ((429496729_i32 as libc::c_longlong * se[1] as libc::c_longlong) >> 31)
-        + ((214748364_i32 as libc::c_longlong * se[2] as libc::c_longlong) >> 31))
+    data_sft[segment.segment_num - 2] = q31_mul_i32(644245094, se[segment.segment_num - 1])
+        .wrapping_add(q31_mul_i32(858993459, se[segment.segment_num - 2]))
+        .wrapping_add(q31_mul_i32(429496729, se[segment.segment_num - 3]))
+        .wrapping_add(q31_mul_i32(214748364, se[segment.segment_num - 4]))
         as libc::c_int;
-    data_sft[1] = (((644245094_i32 as libc::c_longlong * se[0] as libc::c_longlong) >> 31)
-        + ((858993459_i32 as libc::c_longlong * se[1] as libc::c_longlong) >> 31)
-        + ((429496729_i32 as libc::c_longlong * se[2] as libc::c_longlong) >> 31)
-        + ((214748364_i32 as libc::c_longlong * se[3] as libc::c_longlong) >> 31))
+    data_sft[segment.segment_num - 1] = q31_mul_i32(1503238553, se[segment.segment_num - 1])
+        .wrapping_add(q31_mul_i32(429496729, se[segment.segment_num - 2]))
+        .wrapping_add(q31_mul_i32(214748364, se[segment.segment_num - 3]))
         as libc::c_int;
+    data_sft[0] = q31_mul_i32(1503238553, se[0])
+        .wrapping_add(q31_mul_i32(429496729, se[1]))
+        .wrapping_add(q31_mul_i32(214748364, se[2])) as libc::c_int;
+    data_sft[1] = q31_mul_i32(644245094, se[0])
+        .wrapping_add(q31_mul_i32(858993459, se[1]))
+        .wrapping_add(q31_mul_i32(429496729, se[2]))
+        .wrapping_add(q31_mul_i32(214748364, se[3])) as libc::c_int;
     for i in 2..(segment.segment_num - 2) {
-        data_sft[i] = (((214748364_i32 as libc::c_longlong
-            * (se[i - 2] as libc::c_longlong + se[i + 2] as libc::c_longlong))
-            >> 31)
-            + ((858993459_i32 as libc::c_longlong * se[i] as libc::c_longlong) >> 31)
-            + ((429496729_i32 as libc::c_longlong
-                * (se[i - 1] as libc::c_longlong + se[i + 1] as libc::c_longlong))
-                >> 31)) as libc::c_int;
+        data_sft[i] = q31_mul_i64(214748364, (se[i - 2] as i64).wrapping_add(se[i + 2] as i64))
+            .wrapping_add(q31_mul_i32(858993459, se[i]))
+            .wrapping_add(q31_mul_i64(429496729, (se[i - 1] as i64).wrapping_add(se[i + 1] as i64)))
+            as libc::c_int;
     }
-    dirty_bottom = ((dirty_bottom as libc::c_longlong
-        * segment.segment_num_inv as libc::c_longlong)
-        >> 31) as libc::c_int;
-    dirty_bottom =
-        ((dirty_bottom as libc::c_longlong * 214748_i32 as libc::c_longlong) >> 31) as libc::c_int;
-    dirty_bottom = if dirty_bottom < 1_i32 { 1 as libc::c_int } else { dirty_bottom };
+    dirty_bottom = q31_mul_i32(dirty_bottom, segment.segment_num_inv) as i32;
+    dirty_bottom = q31_mul_i32(dirty_bottom, 214748) as i32;
+    dirty_bottom = if dirty_bottom < 1_i32 { 1 } else { dirty_bottom };
 
     let mut val = dirty_bottom as u32;
     let mut tmp;
@@ -451,57 +446,40 @@ pub fn lhdc_enc_freq_shift(
         };
         avg = avg.wrapping_add(se[s]);
     }
-    avg = ((avg as libc::c_longlong * segment.segment_num_inv as libc::c_longlong) >> 31)
+    avg = q31_mul_i32(avg, segment.segment_num_inv) as i32;
+    data_sft[segment.segment_num - 2] = q31_mul_i32(644245094, se[segment.segment_num - 1])
+        .wrapping_add(q31_mul_i32(858993459, se[segment.segment_num - 2]))
+        .wrapping_add(q31_mul_i32(429496729, se[segment.segment_num - 3]))
+        .wrapping_add(q31_mul_i32(214748364, se[segment.segment_num - 4]))
         as libc::c_int;
-    data_sft[segment.segment_num - 2] = (((644245094_i32 as libc::c_longlong
-        * se[segment.segment_num - 1] as libc::c_longlong)
-        >> 31)
-        + ((858993459_i32 as libc::c_longlong * se[segment.segment_num - 2] as libc::c_longlong)
-            >> 31)
-        + ((429496729_i32 as libc::c_longlong * se[segment.segment_num - 3] as libc::c_longlong)
-            >> 31)
-        + ((214748364_i32 as libc::c_longlong * se[segment.segment_num - 4] as libc::c_longlong)
-            >> 31)) as libc::c_int;
-    data_sft[segment.segment_num - 1] = (((1503238553_i32 as libc::c_longlong
-        * se[segment.segment_num - 1] as libc::c_longlong)
-        >> 31)
-        + ((429496729_i32 as libc::c_longlong * se[segment.segment_num - 2] as libc::c_longlong)
-            >> 31)
-        + ((214748364_i32 as libc::c_longlong * se[segment.segment_num - 3] as libc::c_longlong)
-            >> 31)) as libc::c_int;
-    data_sft[0] = (((1503238553 as libc::c_int as libc::c_longlong * se[0] as libc::c_longlong)
-        >> 31)
-        + ((429496729_i32 as libc::c_longlong * se[1] as libc::c_longlong) >> 31)
-        + ((214748364_i32 as libc::c_longlong * se[2] as libc::c_longlong) >> 31))
+    data_sft[segment.segment_num - 1] = q31_mul_i32(1503238553, se[segment.segment_num - 1])
+        .wrapping_add(q31_mul_i32(429496729, se[segment.segment_num - 2]))
+        .wrapping_add(q31_mul_i32(214748364, se[segment.segment_num - 3]))
         as libc::c_int;
-    data_sft[1] = (((644245094 as libc::c_int as libc::c_longlong * se[0] as libc::c_longlong)
-        >> 31)
-        + ((858993459_i32 as libc::c_longlong * se[1] as libc::c_longlong) >> 31)
-        + ((429496729_i32 as libc::c_longlong * se[2] as libc::c_longlong) >> 31)
-        + ((214748364_i32 as libc::c_longlong * se[3] as libc::c_longlong) >> 31))
-        as libc::c_int;
+    data_sft[0] = q31_mul_i32(1503238553, se[0])
+        .wrapping_add(q31_mul_i32(429496729, se[1]))
+        .wrapping_add(q31_mul_i32(214748364, se[2])) as libc::c_int;
+    data_sft[1] = q31_mul_i32(644245094, se[0])
+        .wrapping_add(q31_mul_i32(858993459, se[1]))
+        .wrapping_add(q31_mul_i32(429496729, se[2]))
+        .wrapping_add(q31_mul_i32(214748364, se[3])) as libc::c_int;
     for i in 2..(segment.segment_num - 2) {
-        data_sft[i] = (((214748364_i32 as libc::c_longlong
-            * (se[i - 2] as libc::c_longlong + se[i + 2] as libc::c_longlong))
-            >> 31)
-            + ((858993459_i32 as libc::c_longlong * se[i] as libc::c_longlong) >> 31)
-            + ((429496729_i32 as libc::c_longlong
-                * (se[i - 1] as libc::c_longlong + se[i + 1] as libc::c_longlong))
-                >> 31)) as libc::c_int;
+        data_sft[i] = q31_mul_i64(214748364, (se[i - 2] as i64).wrapping_add(se[i + 2] as i64))
+            .wrapping_add(q31_mul_i32(858993459, se[i]))
+            .wrapping_add(q31_mul_i64(429496729, (se[i - 1] as i64).wrapping_add(se[i + 1] as i64)))
+            as libc::c_int;
     }
     if 4250_i32 > avg && (480 as libc::c_int) < cutoff {
         jump[0..(segment.segment_num - 1)].fill(0);
         *first_idx = 8_i32 + ((1 as libc::c_int) << 4 as libc::c_int) - 2 as libc::c_int + 1_i32;
         return avg;
     }
-    data_sft[0] = (((data_sft[0] as libc::c_longlong - avg as libc::c_longlong)
-        * segment.segment_scale_level as libc::c_longlong)
-        >> 31) as libc::c_int;
+    data_sft[0] =
+        q31_mul_i64(data_sft[0] as i64 - avg as i64, segment.segment_scale_level as i64) as i32;
     for s in 1..segment.segment_num {
-        data_sft[s] = (((data_sft[s] as libc::c_longlong - avg as libc::c_longlong)
-            * segment.segment_scale_level as libc::c_longlong)
-            >> 31) as libc::c_int;
-        data_sft[s] -= data_sft[0];
+        data_sft[s] =
+            q31_mul_i64(data_sft[s] as i64 - avg as i64, segment.segment_scale_level as i64) as i32;
+        data_sft[s] = data_sft[s].wrapping_sub(data_sft[0]);
     }
     data_sft[0] = 0;
     *first_idx = 8;
@@ -516,8 +494,7 @@ pub fn lhdc_enc_freq_shift(
     for i in 1..segment.segment_num {
         se[0] = se[0].wrapping_add(se[i]);
     }
-    se[0] = ((-se[0] as libc::c_longlong * segment.segment_num_inv as libc::c_longlong) >> 31)
-        as libc::c_int;
+    se[0] = q31_mul_i64(-(se[0] as i64), segment.segment_num_inv as i64) as i32;
     for i in 1..segment.segment_num {
         se[i] = se[i].wrapping_add(se[0]);
     }

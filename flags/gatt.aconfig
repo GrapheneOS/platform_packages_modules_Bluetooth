@@ -208,3 +208,13 @@ flag {
     description: "Enable background GATT server API"
     bug: "546488082"
 }
+
+flag {
+    name: "eatt_peripheral_initiate_connection"
+    namespace: "bluetooth"
+    description: "Allow device in BLE Peripheral role to initiate EATT connections"
+    bug: "545035406"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}

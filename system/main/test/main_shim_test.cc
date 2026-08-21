@@ -15,7 +15,7 @@
  */
 
 #include <bluetooth/log.h>
-#include <bluetooth/storage/storage_module_impl.h>
+#include <bluetooth/storage/storage_module.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <bluetooth/types/hci_role.h>
@@ -389,7 +389,7 @@ protected:
     /* extern */ hci_test::mock_distance_measurement_manager_ =
             new hci_test::MockDistanceMeasurementManager();
 
-    ::storage_module = new bluetooth::storage::StorageModuleImpl(handler_);
+    ::storage_module = bluetooth::storage::StorageModule::Create(handler_).release();
 
     mock_stack_ = new ::testing::NiceMock<MockStack>();
     ON_CALL(*mock_stack_, IsRunning()).WillByDefault(::testing::Return(false));

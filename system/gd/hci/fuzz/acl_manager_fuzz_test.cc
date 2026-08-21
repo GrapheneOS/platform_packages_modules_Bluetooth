@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include <bluetooth/storage/storage_module_impl.h>
+#include <bluetooth/storage/storage_module.h>
 #include <fuzzer/FuzzedDataProvider.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -47,7 +47,6 @@ using bluetooth::os::fake_timer::fake_timerfd_advance;
 using bluetooth::os::fake_timer::fake_timerfd_cap_at;
 using bluetooth::os::fake_timer::fake_timerfd_reset;
 using bluetooth::storage::StorageModule;
-using bluetooth::storage::StorageModuleImpl;
 
 using namespace std::chrono_literals;
 
@@ -78,8 +77,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
           std::make_unique<AclScheduler>(&client_handler_);
   std::unique_ptr<RemoteNameRequestModule> test_rnr_ =
           std::make_unique<RemoteNameRequestModuleMock>();
-  std::unique_ptr<StorageModule> test_storage_ =
-          std::make_unique<StorageModuleImpl>(&client_handler_);
+  std::unique_ptr<StorageModule> test_storage_ = StorageModule::Create(&client_handler_);
   std::unique_ptr<RoundRobinScheduler> test_round_robin_scheduler_ =
           std::make_unique<RoundRobinScheduler>(&client_handler_, *test_controller_,
                                                 fuzzHci->GetAclQueueEnd());

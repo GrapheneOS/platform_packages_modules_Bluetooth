@@ -20,6 +20,7 @@
 #include <bluetooth/types/ble_address_with_type.h>
 #include <bluetooth/types/bt_octets.h>
 
+#include <cstddef>
 #include <optional>
 
 #include "stack/include/bt_hdr.h"
@@ -32,7 +33,12 @@ void ACL_CreateClassicConnection(const RawAddress& raw_address, uint16_t clock_o
 void ACL_CancelClassicConnection(const RawAddress& raw_address);
 
 void ACL_Disconnect(uint16_t handle, bool is_classic, tHCI_STATUS reason, std::string comment);
-void ACL_WriteData(uint16_t handle, BT_HDR* p_buf);
+/**
+ * Writes the ACL PDU to controller.
+ *
+ * Returns the number of HCI Data fragments used to send the PDU to the controller.
+ */
+size_t ACL_WriteData(uint16_t handle, BT_HDR* p_buf, bool is_le);
 void ACL_Flush(uint16_t handle);
 void ACL_ConfigureLePrivacy(bool is_le_privacy_enabled);
 void ACL_Shutdown();

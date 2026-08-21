@@ -40,6 +40,7 @@
 #include <bluetooth/types/hci_role.h>
 #include <com_android_bluetooth_flags.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <utility>
 
@@ -2046,24 +2047,24 @@ void acl_disconnect_after_role_switch(uint16_t conn_handle, tHCI_STATUS reason,
   }
 }
 
-void acl_send_data_packet_br_edr(const RawAddress& bd_addr, BT_HDR* p_buf) {
+size_t acl_send_data_packet_br_edr(const RawAddress& bd_addr, BT_HDR* p_buf) {
   tACL_CONN* p_acl = internal_.btm_bda_to_acl(bd_addr, BT_TRANSPORT_BR_EDR);
   if (p_acl == nullptr) {
     log::warn("Acl br_edr data write for unknown device:{}", bd_addr);
     osi_free(p_buf);
-    return;
+    return 0;
   }
-  return bluetooth::shim::ACL_WriteData(p_acl->hci_handle, p_buf);
+  return bluetooth::shim::ACL_WriteData(p_acl->hci_handle, p_buf, false);
 }
 
-void acl_send_data_packet_ble(const RawAddress& bd_addr, BT_HDR* p_buf) {
+size_t acl_send_data_packet_ble(const RawAddress& bd_addr, BT_HDR* p_buf) {
   tACL_CONN* p_acl = internal_.btm_bda_to_acl(bd_addr, BT_TRANSPORT_LE);
   if (p_acl == nullptr) {
     log::warn("Acl le data write for unknown device:{}", bd_addr);
     osi_free(p_buf);
-    return;
+    return 0;
   }
-  return bluetooth::shim::ACL_WriteData(p_acl->hci_handle, p_buf);
+  return bluetooth::shim::ACL_WriteData(p_acl->hci_handle, p_buf, true);
 }
 
 static void acl_write_automatic_flush_timeout(const RawAddress& bd_addr,

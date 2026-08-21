@@ -220,6 +220,8 @@ struct CsModule {
     mock_acl_manager_ = std::make_unique<testing::MockAclManager>();
 
     EXPECT_CALL(*mock_controller_, SupportsBleChannelSounding()).WillOnce(Return(true));
+    ON_CALL(*mock_controller_, SupportsBlePowerControlRequest()).WillByDefault(Return(true));
+    ON_CALL(*mock_controller_, IsSupported(OpCode::READ_RSSI)).WillByDefault(Return(true));
     EXPECT_CALL(*mock_ranging_hal_, IsBound()).Times(AtLeast(1)).WillRepeatedly(Return(true));
     EXPECT_CALL(*mock_ranging_hal_, GetRangingHalVersion).WillRepeatedly(Return(hal::V_2));
 
@@ -2181,6 +2183,23 @@ TEST_F(DistanceMeasurementManagerTest, get_rssi_result_fail_with_retry) {
 
   cs_requester_.sync_client_handler();
   fake_timerfd_reset();
+}
+
+TEST_F(DistanceMeasurementManagerTest, start_rssi_fail_when_feature_not_supported) {
+  cs_requester_.ReceivedReadLocalCapabilitiesComplete();
+
+  EXPECT_CALL(*cs_requester_.mock_controller_, SupportsBlePowerControlRequest())
+          .WillOnce(Return(false));
+
+  StartMeasurementParameters params;
+  params.method = DistanceMeasurementMethod::METHOD_RSSI;
+  EXPECT_CALL(cs_requester_.mock_dm_callbacks_,
+              OnDistanceMeasurementStopped(
+                      params.responder_addr,
+                      DistanceMeasurementErrorCode::REASON_FEATURE_NOT_SUPPORTED_LOCAL,
+                      DistanceMeasurementMethod::METHOD_RSSI));
+  cs_requester_.StartMeasurement(params);
+  cs_requester_.sync_client_handler();
 }
 
 struct GetSupportedSessionTypesTestParams {

@@ -41,6 +41,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <mutex>
 
 #include "bta_hh_api.h"
 #include "btif_hh.h"
@@ -52,6 +53,112 @@
 #include "osi/include/compat.h"
 #include "osi/include/fixed_queue.h"
 #include "osi/include/osi.h"
+
+namespace {
+class HidProbeWakeLock {
+public:
+  static HidProbeWakeLock& Get() {
+    static HidProbeWakeLock instance;
+    return instance;
+  }
+
+  void Acquire() {
+    if (!com_android_bluetooth_flags_hid_probe_wakelock()) {
+      return;
+    }
+
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!timer_) {
+      timer_ = alarm_new("bta_hh_probe_wakelock");
+      if (!timer_) {
+        bluetooth::log::error("Failed to allocate wakelock timer");
+        return;
+      }
+    }
+
+    uint32_t generation = ++generation_;
+
+    if (!is_held_) {
+      if (SetWakeLockState(true)) {
+        is_held_ = true;
+        bluetooth::log::info("Holding native sysfs wakelock ({}) for HID probe", kWakeLockId);
+      }
+    }
+    if (is_held_) {
+      alarm_set_on_mloop(timer_, kDurationMs, OnTimeout,
+                         reinterpret_cast<void*>(static_cast<uintptr_t>(generation)));
+    }
+  }
+
+  void Cleanup() {
+    if (!com_android_bluetooth_flags_hid_probe_wakelock()) {
+      return;
+    }
+    alarm_t* timer_to_free = nullptr;
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      generation_++;
+      if (is_held_) {
+        is_held_ = false;
+        SetWakeLockState(false);
+        bluetooth::log::info("Released native sysfs wakelock ({}) on cleanup", kWakeLockId);
+      }
+      timer_to_free = timer_;
+      timer_ = nullptr;
+    }
+    if (timer_to_free) {
+      alarm_free(timer_to_free);
+    }
+  }
+
+private:
+  HidProbeWakeLock() = default;
+  ~HidProbeWakeLock() = default;
+
+  static void OnTimeout(void* data) {
+    uint32_t generation = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(data));
+    auto& self = HidProbeWakeLock::Get();
+    std::lock_guard<std::mutex> lock(self.mutex_);
+    if (self.is_held_ && self.generation_ == generation) {
+      self.is_held_ = false;
+      self.SetWakeLockState(false);
+      bluetooth::log::info("Released native sysfs wakelock ({})", kWakeLockId);
+    }
+  }
+
+  bool SetWakeLockState(bool acquire) {
+    const char* path = acquire ? "/sys/power/wake_lock" : "/sys/power/wake_unlock";
+    int fd;
+    OSI_NO_INTR(fd = open(path, O_WRONLY | O_CLOEXEC));
+    if (fd >= 0) {
+      ssize_t ret;
+      size_t len = strlen(kWakeLockId);
+      OSI_NO_INTR(ret = write(fd, kWakeLockId, len));
+      if (ret != static_cast<ssize_t>(len)) {
+        bluetooth::log::error("Failed to write full wakelock id to {}: ret={}, expected={}", path,
+                              ret, len);
+        close(fd);
+        return false;
+      }
+      close(fd);
+      return true;
+    } else {
+      bluetooth::log::error("Failed to open {}: {}", path, strerror(errno));
+      return false;
+    }
+  }
+
+  std::mutex mutex_;
+  alarm_t* timer_ = nullptr;
+  bool is_held_ = false;
+  uint32_t generation_ = 0;
+
+  static constexpr char kWakeLockId[] = "bt_hid_probe";
+  static constexpr uint64_t kDurationMs = 2000;
+};
+}  // namespace
+
+void bta_hh_co_cleanup() { HidProbeWakeLock::Get().Cleanup(); }
 
 #define BTA_HH_NV_LOAD_MAX 16
 static tBTA_HH_RPT_CACHE_ENTRY sReportCache[BTA_HH_NV_LOAD_MAX];
@@ -91,6 +198,9 @@ static void uhid_set_non_blocking(int fd) {
 static bool uhid_get_report_req_handler(btif_hh_uhid_t* p_uhid, struct uhid_get_report_req& req) {
   log::debug("Report type = {}, id = {}", req.rtype, req.rnum);
 
+  // Extend probe wakelock lease while driver queries are actively being processed
+  HidProbeWakeLock::Get().Acquire();
+
   if (req.rtype > UHID_INPUT_REPORT) {
     log::error("Invalid report type {}", req.rtype);
     return false;
@@ -117,6 +227,9 @@ static bool uhid_get_report_req_handler(btif_hh_uhid_t* p_uhid, struct uhid_get_
 #if ENABLE_UHID_SET_REPORT
 static bool uhid_set_report_req_handler(btif_hh_uhid_t* p_uhid, struct uhid_set_report_req& req) {
   log::debug("Report type = {}, id = {}", req.rtype, req.rnum);
+
+  // Extend probe wakelock lease while driver queries are actively being processed
+  HidProbeWakeLock::Get().Acquire();
 
   if (req.rtype > UHID_INPUT_REPORT) {
     log::error("Invalid report type {}", req.rtype);
@@ -807,6 +920,10 @@ void bta_hh_co_send_hid_info(btif_hh_device_t* p_dev, const char* dev_name, uint
 
   log::info("vendor_id = 0x{:04x}, product_id = 0x{:04x}, version= 0x{:04x},ctry_code=0x{:02x}",
             vendor_id, product_id, version, ctry_code);
+
+  // Acquire native sysfs wakelock before creating UHID device to prevent kernel PM freeze
+  // during driver probe
+  HidProbeWakeLock::Get().Acquire();
 
   // Create and send hid descriptor to kernel
   ev.type = UHID_CREATE2;

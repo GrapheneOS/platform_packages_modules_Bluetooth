@@ -91,8 +91,8 @@ typedef struct {
   fixed_queue_t* get_rpt_id_queue;
 #if ENABLE_UHID_SET_REPORT
   fixed_queue_t* set_rpt_id_queue;
-#endif  // ENABLE_UHID_SET_REPORT
-  fixed_queue_t* input_queue;  // to store the inputs before uhid is ready.
+#endif                           // ENABLE_UHID_SET_REPORT
+  fixed_queue_t* input_queue;    // to store the inputs before uhid is ready.
   alarm_t* delayed_ready_timer;  // to delay marking a device as ready, give input chance to listen.
   alarm_t* ready_disconn_timer;  // to disconnect device if still not ready after some time.
 } btif_hh_uhid_t;
@@ -165,6 +165,7 @@ void btif_hh_acl_disconnected(const RawAddress& addr, tBT_TRANSPORT transport);
 
 int bta_hh_co_write(int fd, uint8_t* rpt, uint16_t len);
 void bta_hh_co_close(btif_hh_device_t* p_dev);
+void bta_hh_co_cleanup();
 void bta_hh_co_send_hid_info(btif_hh_device_t* p_dev, const char* dev_name, uint16_t vendor_id,
                              uint16_t product_id, uint16_t version, uint8_t ctry_code,
                              uint16_t dscp_len, uint8_t* p_dscp);

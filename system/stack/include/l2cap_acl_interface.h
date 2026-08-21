@@ -20,14 +20,15 @@
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/ble_address_with_type.h>
 
+#include <cstddef>
 #include <cstdint>
 
 #include "stack/include/bt_hdr.h"
 
 // This header contains functions for L2cap-ACL to invoke
 
-void acl_send_data_packet_br_edr(const RawAddress& bd_addr, BT_HDR* p_buf);
-void acl_send_data_packet_ble(const RawAddress& bd_addr, BT_HDR* p_buf);
+size_t acl_send_data_packet_br_edr(const RawAddress& bd_addr, BT_HDR* p_buf);
+size_t acl_send_data_packet_ble(const RawAddress& bd_addr, BT_HDR* p_buf);
 
 // ACL data received from HCI-ACL
 void l2c_rcv_acl_data(BT_HDR* p_msg);

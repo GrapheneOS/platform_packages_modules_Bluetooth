@@ -158,6 +158,17 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
                             + " uids="
                             + uids);
         }
+
+        @Override
+        public void onLocaleChanged() {
+            String playerName = getCurrentPlayerName();
+            Log.v(TAG, "onLocaleChanged: current player is " + playerName);
+            if (playerName != null && mGMcsService != null) {
+                Map<PlayerStateField, Object> stateMap = new HashMap<>();
+                stateMap.put(PlayerStateField.PLAYER_NAME, playerName);
+                mGMcsService.updatePlayerState(stateMap);
+            }
+        }
     }
 
     @VisibleForTesting

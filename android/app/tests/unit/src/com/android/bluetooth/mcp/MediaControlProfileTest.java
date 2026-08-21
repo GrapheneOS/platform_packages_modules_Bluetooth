@@ -343,6 +343,20 @@ public class MediaControlProfileTest {
         assertThat(stateMap).containsKey(PlayerStateField.PLAYER_NAME);
     }
 
+    @Test
+    public void testOnLocaleChanged() {
+        clearInvocations(mGMcsService);
+        ArgumentCaptor<HashMap> stateMapCaptor = ArgumentCaptor.forClass(HashMap.class);
+        doReturn("TranslatedPlayer").when(mApplicationInfo).loadLabel(any(PackageManager.class));
+
+        MediaControlProfile.ListCallback callback = mMediaControlProfile.new ListCallback();
+        callback.onLocaleChanged();
+
+        verify(mGMcsService, timeout(100)).updatePlayerState(stateMapCaptor.capture());
+        HashMap stateMap = stateMapCaptor.getValue();
+        assertThat(stateMap).containsEntry(PlayerStateField.PLAYER_NAME, "TranslatedPlayer");
+    }
+
     private void testHandleTrackPositionSetRequest(long position, long duration, int times) {
         mMcpServiceCallbacks.onTrackPositionSetRequest(position);
         verify(mMediaPlayerWrapper, timeout(100).times(times)).seekTo(positionCaptor.capture());

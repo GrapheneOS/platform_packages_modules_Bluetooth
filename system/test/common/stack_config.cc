@@ -23,7 +23,6 @@
 #include <cstring>
 
 #include "hci/include/packet_fragmenter.h"
-#include "internal_include/stack_config.h"
 
 static const std::string kSmpOptions("mock smp options");
 static const std::string kBroadcastAudioConfigOptions("mock broadcast audio config options");
@@ -37,7 +36,6 @@ static bool get_pts_force_eatt_for_notifications(void) { return false; }
 static bool get_pts_connect_eatt_unconditionally(void) { return false; }
 static bool get_pts_connect_eatt_before_encryption(void) { return false; }
 static bool get_pts_unencrypt_broadcast(void) { return false; }
-static bool get_pts_eatt_peripheral_collision_support(void) { return false; }
 static bool get_pts_use_eatt_for_all_services(void) { return false; }
 static bool get_pts_gatt_use_db_out_of_sync_instead_of_service_changed(void) { return false; }
 static bool get_pts_force_le_audio_multiple_contexts_metadata(void) { return false; }
@@ -65,7 +63,6 @@ stack_config_t mock_stack_config{
         .get_pts_connect_eatt_unconditionally = get_pts_connect_eatt_unconditionally,
         .get_pts_connect_eatt_before_encryption = get_pts_connect_eatt_before_encryption,
         .get_pts_unencrypt_broadcast = get_pts_unencrypt_broadcast,
-        .get_pts_eatt_peripheral_collision_support = get_pts_eatt_peripheral_collision_support,
         .get_pts_use_eatt_for_all_services = get_pts_use_eatt_for_all_services,
         .get_pts_gatt_use_db_out_of_sync_instead_of_service_changed =
                 get_pts_gatt_use_db_out_of_sync_instead_of_service_changed,

@@ -338,6 +338,7 @@ def parse_att_write_cmd(packet, connection_handle, timestamp):
         opcode, packet = unpack_data(packet, 1, False)
         if opcode == OPCODE_CONFIG_CODEC:
             debug_print("config_codec")
+            dump_cis_audio_data_to_file(connection_handle)
             (connection_map[connection_handle].number_of_ases,
              packet) = unpack_data(packet, 1, False)
             for i in range(connection_map[connection_handle].number_of_ases):
@@ -382,6 +383,9 @@ def parse_att_write_cmd(packet, connection_handle, timestamp):
 
             if debug_enable:
                 connection_map[connection_handle].dump()
+        elif opcode == OPCODE_RELEASE:
+            debug_print("release")
+            dump_cis_audio_data_to_file(connection_handle)
 
 
 def parse_att_packet(packet, connection_handle, flags, timestamp):
@@ -390,6 +394,7 @@ def parse_att_packet(packet, connection_handle, flags, timestamp):
         debug_print("parse_att_packet: opcode 0x%02x, flags %d" % (opcode, flags))
     packet_handle = {
         (OPCODE_ATT_READ_BY_TYPE_RSP, RECEIVED): (lambda x, y, z: parse_att_read_by_type_rsp(x, y)),
+        (OPCODE_ATT_WRITE_REQ, SENT): (lambda x, y, z: parse_att_write_cmd(x, y, z)),
         (OPCODE_ATT_WRITE_CMD, SENT): (lambda x, y, z: parse_att_write_cmd(x, y, z))
     }
     packet_handle.get((opcode, flags), lambda x, y, z: None)(packet, connection_handle, timestamp)
@@ -627,10 +632,7 @@ def parse_event_packet(packet):
         packet = unpack_data(packet, 2, True)
         state, packet = unpack_data(packet, 1, False)
         if state == CIS_UPDATE_INITIATED:
-            debug_print("CIS_UPDATE_INITIATED")
-            if iso_handle in cis_acl_map:
-                acl_handle = cis_acl_map[iso_handle]
-                dump_cis_audio_data_to_file(acl_handle)
+            debug_print("CIS_UPDATE_INITIATED for iso_handle 0x%04x" % iso_handle)
 
 
 def convert_time_str(timestamp):
@@ -918,6 +920,7 @@ def parse_next_packet(btsnoop_file):
 def pre_scan(btsnoop_file):
     detected_eatt_cids = set()
     detected_ase_handles = {}
+    discovered_ase_handles = set()
 
     pos = btsnoop_file.tell()
     btsnoop_file.seek(16)
@@ -965,20 +968,48 @@ def pre_scan(btsnoop_file):
                     continue
                 sdu_len, att_payload = unpack_data(att_payload, 2, False)
 
-            if len(att_payload) >= 4:
-                att_opcode, att_payload = unpack_data(att_payload, 1, False)
-                if att_opcode in [OPCODE_ATT_WRITE_REQ, OPCODE_ATT_WRITE_CMD]:
-                    handle, att_payload = unpack_data(att_payload, 2, False)
-                    if len(att_payload) >= 1:
-                        ascs_opcode, _ = unpack_data(att_payload, 1, False)
-                        if ascs_opcode in [
-                                OPCODE_CONFIG_CODEC,
-                                OPCODE_CONFIG_QOS,
-                                OPCODE_ENABLE,
-                                OPCODE_UPDATE_METADATA,
-                                OPCODE_RELEASE,
-                        ]:
-                            detected_ase_handles[connection_handle] = handle
+            if len(att_payload) < 1:
+                continue
+
+            att_opcode, att_data = unpack_data(att_payload, 1, False)
+
+            # 1. Check for GATT Read By Type Response (GATT Discovery for ASE Control Point UUID 0x2BC6)
+            if att_opcode == OPCODE_ATT_READ_BY_TYPE_RSP and flags == RECEIVED:
+                if len(att_data) >= 1:
+                    elem_length, att_elements = unpack_data(att_data, 1, False)
+                    if elem_length == 7:
+                        while len(att_elements) >= 7:
+                            att_elements = unpack_data(att_elements, 2, True)  # skip attr_handle
+                            att_elements = unpack_data(att_elements, 1, True)  # skip properties
+                            val_handle, att_elements = unpack_data(att_elements, 2, False)
+                            uuid, att_elements = unpack_data(att_elements, 2, False)
+                            if uuid == UUID_ASE_CONTROL_POINT:
+                                detected_ase_handles[connection_handle] = val_handle
+                                discovered_ase_handles.add(connection_handle)
+                                if channel_id > 0x0040:
+                                    detected_eatt_cids.add(channel_id)
+
+            # 2. Check for outgoing ATT Write Req / Write Cmd (flags == SENT only)
+            elif att_opcode in [OPCODE_ATT_WRITE_REQ, OPCODE_ATT_WRITE_CMD] and flags == SENT:
+                if len(att_data) >= 3:
+                    handle, ascs_payload = unpack_data(att_data, 2, False)
+                    if len(ascs_payload) >= 1:
+                        ascs_opcode, ascs_data = unpack_data(ascs_payload, 1, False)
+                        # Validate ASCS opcode and payload structure
+                        is_valid_ascs = False
+                        if ascs_opcode == OPCODE_CONFIG_CODEC and len(ascs_data) >= 10:
+                            is_valid_ascs = True
+                        elif ascs_opcode == OPCODE_CONFIG_QOS and len(ascs_data) >= 17:
+                            is_valid_ascs = True
+                        elif (ascs_opcode in [OPCODE_ENABLE, OPCODE_UPDATE_METADATA] and
+                              len(ascs_data) >= 3):
+                            is_valid_ascs = True
+                        elif ascs_opcode == OPCODE_RELEASE and len(ascs_data) >= 2:
+                            is_valid_ascs = True
+
+                        if is_valid_ascs:
+                            if connection_handle not in discovered_ase_handles:
+                                detected_ase_handles[connection_handle] = handle
                             if channel_id > 0x0040:
                                 detected_eatt_cids.add(channel_id)
 

@@ -1061,6 +1061,8 @@ void l2c_ble_link_adjust_allocation(void) {
     return;
   }
 
+  log::assert_that(controller_xmit_quota > 0, "Controller provides no tx buffers");
+
   /* First, count the links */
   for (yy = 0, p_lcb = &l2cb.lcb_pool[0]; yy < MAX_L2CAP_LINKS; yy++, p_lcb++) {
     if (p_lcb->in_use && p_lcb->transport == BT_TRANSPORT_LE) {
@@ -1074,8 +1076,18 @@ void l2c_ble_link_adjust_allocation(void) {
 
   /* now adjust high priority link quota */
   low_quota = num_lowpri_links ? 1 : 0;
-  while ((num_hipri_links * high_pri_link_quota + low_quota) > controller_xmit_quota) {
-    high_pri_link_quota--;
+  if (controller_xmit_quota <= low_quota ||
+      num_hipri_links > (controller_xmit_quota - low_quota)) {
+    // Too many high priority links are open and the ACL
+    // data buffers cannot be fairly distributed.
+    log::warn("Unable to satisfy high priority link quotas. Degrading to round-robin allocation");
+    high_pri_link_quota = 0;
+    num_lowpri_links += num_hipri_links;
+  } else if (num_hipri_links > 0) {
+    // Select the highest quota per link for high priority links.
+    high_pri_link_quota = std::min<uint16_t>(
+        L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A,
+        (controller_xmit_quota - low_quota) / num_hipri_links);
   }
 
   /* Work out the xmit quota and buffer quota high and low priorities */
@@ -1108,7 +1120,7 @@ void l2c_ble_link_adjust_allocation(void) {
   /* Now, assign the quotas to each link */
   for (yy = 0, p_lcb = &l2cb.lcb_pool[0]; yy < MAX_L2CAP_LINKS; yy++, p_lcb++) {
     if (p_lcb->in_use && p_lcb->transport == BT_TRANSPORT_LE) {
-      if (p_lcb->acl_priority == L2CAP_PRIORITY_HIGH) {
+      if (p_lcb->acl_priority == L2CAP_PRIORITY_HIGH && high_pri_link_quota > 0) {
         p_lcb->link_xmit_quota = high_pri_link_quota;
       } else {
         /* Safety check in case we switched to round-robin with something

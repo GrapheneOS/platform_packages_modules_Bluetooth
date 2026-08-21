@@ -16,7 +16,7 @@
 
 #include "hci/acl_manager/acl_manager_classic_impl.h"
 
-#include <bluetooth/storage/storage_module_impl.h>
+#include <bluetooth/storage/storage_module.h>
 #include <com_android_bluetooth_flags.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -122,7 +122,7 @@ protected:
     client_handler_ = new os::Handler(thread_);
     ASSERT_NE(client_handler_, nullptr);
 
-    test_storage_ = std::make_unique<storage::StorageModuleImpl>(client_handler_);
+    test_storage_ = storage::StorageModule::Create(client_handler_);
     test_hci_layer_ = std::make_unique<HciLayerFake>(client_handler_);
     test_controller_ = std::make_unique<TestController>();
     test_acl_scheduler_ = std::make_unique<AclScheduler>(client_handler_);

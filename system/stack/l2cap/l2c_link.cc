@@ -30,6 +30,7 @@
 #include <bluetooth/types/bt_transport.h>
 #include <com_android_bluetooth_flags.h>
 
+#include <cstddef>
 #include <cstdint>
 
 #include "device/include/device_iot_config.h"
@@ -565,6 +566,8 @@ void l2c_link_adjust_allocation(void) {
     return;
   }
 
+  log::assert_that(controller_xmit_quota > 0, "Controller provides no tx buffers");
+
   /* First, count the links */
   for (yy = 0, p_lcb = &l2cb.lcb_pool[0]; yy < MAX_L2CAP_LINKS; yy++, p_lcb++) {
     if (p_lcb->in_use && (is_share_buffer || p_lcb->transport != BT_TRANSPORT_LE)) {
@@ -578,8 +581,18 @@ void l2c_link_adjust_allocation(void) {
 
   /* now adjust high priority link quota */
   low_quota = num_lowpri_links ? 1 : 0;
-  while ((num_hipri_links * high_pri_link_quota + low_quota) > controller_xmit_quota) {
-    high_pri_link_quota--;
+  if (controller_xmit_quota <= low_quota ||
+      num_hipri_links > (controller_xmit_quota - low_quota)) {
+    // Too many high priority links are open and the ACL
+    // data buffers cannot be fairly distributed.
+    log::warn("Unable to satisfy high priority link quotas. Degrading to round-robin allocation");
+    high_pri_link_quota = 0;
+    num_lowpri_links += num_hipri_links;
+  } else if (num_hipri_links > 0) {
+    // Select the highest quota per link for high priority links.
+    high_pri_link_quota = std::min<uint16_t>(
+        L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A,
+        (controller_xmit_quota - low_quota) / num_hipri_links);
   }
 
   /* Work out the xmit quota and buffer quota high and low priorities */
@@ -591,7 +604,7 @@ void l2c_link_adjust_allocation(void) {
   /* If each low priority link cannot have at least one buffer */
   if (num_lowpri_links > low_quota) {
     l2cb.round_robin_quota = low_quota;
-    qq = qq_remainder = 1;
+    qq = qq_remainder = 0;
   } else if (num_lowpri_links > 0) {
     /* If each low priority link can have at least one buffer */
     l2cb.round_robin_quota = 0;
@@ -602,7 +615,7 @@ void l2c_link_adjust_allocation(void) {
     /* If no low priority link */
     l2cb.round_robin_quota = 0;
     l2cb.round_robin_unacked = 0;
-    qq = qq_remainder = 1;
+    qq = qq_remainder = 0;
   }
 
   log::verbose(
@@ -613,7 +626,7 @@ void l2c_link_adjust_allocation(void) {
   /* Now, assign the quotas to each link */
   for (yy = 0, p_lcb = &l2cb.lcb_pool[0]; yy < MAX_L2CAP_LINKS; yy++, p_lcb++) {
     if (p_lcb->in_use && (is_share_buffer || p_lcb->transport != BT_TRANSPORT_LE)) {
-      if (p_lcb->acl_priority == L2CAP_PRIORITY_HIGH) {
+      if (p_lcb->acl_priority == L2CAP_PRIORITY_HIGH && high_pri_link_quota > 0) {
         p_lcb->link_xmit_quota = high_pri_link_quota;
       } else {
         /* Safety check in case we switched to round-robin with something
@@ -820,12 +833,12 @@ void l2c_link_check_send_pkts(tL2C_LCB* p_lcb, uint16_t local_cid, BT_HDR* p_buf
       }
 
       /* If controller window is full, nothing to do */
-      if (((l2cb.controller_xmit_window == 0 ||
+      if (((l2cb.controller_xmit_window <= 0 ||
             (l2cb.round_robin_unacked >= l2cb.round_robin_quota)) &&
            (p_lcb->transport == BT_TRANSPORT_BR_EDR)) ||
           (p_lcb->transport == BT_TRANSPORT_LE &&
            (l2cb.ble_round_robin_unacked >= l2cb.ble_round_robin_quota ||
-            l2cb.controller_le_xmit_window == 0))) {
+            l2cb.controller_le_xmit_window <= 0))) {
         log::debug("Skipping lcb {} due to controller window full", xx);
         continue;
       }
@@ -883,8 +896,8 @@ void l2c_link_check_send_pkts(tL2C_LCB* p_lcb, uint16_t local_cid, BT_HDR* p_buf
             p_lcb->sent_not_acked, p_lcb->link_xmit_quota);
 
     /* See if we can send anything from the link queue */
-    while (((l2cb.controller_xmit_window != 0 && (p_lcb->transport == BT_TRANSPORT_BR_EDR)) ||
-            (l2cb.controller_le_xmit_window != 0 && (p_lcb->transport == BT_TRANSPORT_LE))) &&
+    while (((l2cb.controller_xmit_window > 0 && (p_lcb->transport == BT_TRANSPORT_BR_EDR)) ||
+            (l2cb.controller_le_xmit_window > 0 && (p_lcb->transport == BT_TRANSPORT_LE))) &&
            (p_lcb->sent_not_acked < p_lcb->link_xmit_quota)) {
       if ((p_lcb->link_xmit_data_q == NULL) || list_is_empty(p_lcb->link_xmit_data_q)) {
         log::verbose("No transmit data, skipping");
@@ -899,8 +912,8 @@ void l2c_link_check_send_pkts(tL2C_LCB* p_lcb, uint16_t local_cid, BT_HDR* p_buf
     if (!single_write) {
       /* See if we can send anything for any channel */
       log::verbose("Trying to send other data when single_write is false");
-      while (((l2cb.controller_xmit_window != 0 && (p_lcb->transport == BT_TRANSPORT_BR_EDR)) ||
-              (l2cb.controller_le_xmit_window != 0 && (p_lcb->transport == BT_TRANSPORT_LE))) &&
+      while (((l2cb.controller_xmit_window > 0 && (p_lcb->transport == BT_TRANSPORT_BR_EDR)) ||
+              (l2cb.controller_le_xmit_window > 0 && (p_lcb->transport == BT_TRANSPORT_LE))) &&
              (p_lcb->sent_not_acked < p_lcb->link_xmit_quota)) {
         tL2C_TX_COMPLETE_CB_INFO cbi = {};
         p_buf = l2cu_get_next_buffer_to_send(p_lcb, &cbi);
@@ -944,14 +957,25 @@ void l2c_OnHciModeChangeSendPendingPackets(RawAddress remote) {
 static void l2c_link_send_to_lower_br_edr(tL2C_LCB* p_lcb, BT_HDR* p_buf) {
   const uint16_t link_xmit_quota = p_lcb->link_xmit_quota;
 
-  if (link_xmit_quota == 0) {
-    l2cb.round_robin_unacked++;
-  }
-  p_lcb->sent_not_acked++;
   p_buf->layer_specific = 0;
-  l2cb.controller_xmit_window--;
+  const size_t num_segs = acl_send_data_packet_br_edr(p_lcb->remote_bd_addr, p_buf);
 
-  acl_send_data_packet_br_edr(p_lcb->remote_bd_addr, p_buf);
+  if (link_xmit_quota == 0) {
+    if (com_android_bluetooth_flags_fix_flow_control_logic_at_l2cap()) {
+      l2cb.round_robin_unacked += num_segs;
+    } else {
+      l2cb.round_robin_unacked++;
+    }
+  }
+
+  if (com_android_bluetooth_flags_fix_flow_control_logic_at_l2cap()) {
+    p_lcb->sent_not_acked += num_segs;
+    l2cb.controller_xmit_window -= static_cast<int>(num_segs);
+  } else {
+    p_lcb->sent_not_acked++;
+    l2cb.controller_xmit_window--;
+  }
+
   log::verbose("TotalWin={},Hndl=0x{:x},Quota={},Unack={},RRQuota={},RRUnack={}",
                l2cb.controller_xmit_window, p_lcb->Handle(), p_lcb->link_xmit_quota,
                p_lcb->sent_not_acked, l2cb.round_robin_quota, l2cb.round_robin_unacked);
@@ -960,14 +984,25 @@ static void l2c_link_send_to_lower_br_edr(tL2C_LCB* p_lcb, BT_HDR* p_buf) {
 static void l2c_link_send_to_lower_ble(tL2C_LCB* p_lcb, BT_HDR* p_buf) {
   const uint16_t link_xmit_quota = p_lcb->link_xmit_quota;
 
-  if (link_xmit_quota == 0) {
-    l2cb.ble_round_robin_unacked++;
-  }
-  p_lcb->sent_not_acked++;
   p_buf->layer_specific = 0;
-  l2cb.controller_le_xmit_window--;
+  const size_t num_segs = acl_send_data_packet_ble(p_lcb->remote_bd_addr, p_buf);
 
-  acl_send_data_packet_ble(p_lcb->remote_bd_addr, p_buf);
+  if (link_xmit_quota == 0) {
+    if (com_android_bluetooth_flags_fix_flow_control_logic_at_l2cap()) {
+      l2cb.ble_round_robin_unacked += num_segs;
+    } else {
+      l2cb.ble_round_robin_unacked++;
+    }
+  }
+
+  if (com_android_bluetooth_flags_fix_flow_control_logic_at_l2cap()) {
+    p_lcb->sent_not_acked += num_segs;
+    l2cb.controller_le_xmit_window -= static_cast<int>(num_segs);
+  } else {
+    p_lcb->sent_not_acked++;
+    l2cb.controller_le_xmit_window--;
+  }
+
   log::verbose("TotalWin={},Hndl=0x{:x},Quota={},Unack={},RRQuota={},RRUnack={}",
              l2cb.controller_le_xmit_window, p_lcb->Handle(), p_lcb->link_xmit_quota,
              p_lcb->sent_not_acked, l2cb.ble_round_robin_quota, l2cb.ble_round_robin_unacked);
@@ -1031,18 +1066,20 @@ void l2c_packets_completed(uint16_t handle, uint16_t num_sent) {
   l2cu_update_outstanding_packets_lcb(p_lcb, num_sent);
 
   switch (p_lcb->transport) {
-    case BT_TRANSPORT_BR_EDR:
+    case BT_TRANSPORT_BR_EDR: {
       l2cb.controller_xmit_window += num_sent;
       if (p_lcb->is_round_robin_scheduling()) {
         l2cb.update_outstanding_classic_packets(num_sent);
       }
       break;
-    case BT_TRANSPORT_LE:
+    }
+    case BT_TRANSPORT_LE: {
       l2cb.controller_le_xmit_window += num_sent;
       if (p_lcb->is_round_robin_scheduling()) {
         l2cb.update_outstanding_le_packets(num_sent);
       }
       break;
+    }
     default:
       log::error("Unknown transport received:{}", p_lcb->transport);
       return;

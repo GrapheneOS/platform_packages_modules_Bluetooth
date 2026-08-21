@@ -16,6 +16,7 @@
 
 #include "stack/mock/mock_stack_acl.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -145,10 +146,11 @@ bool acl_set_peer_le_features_from_handle(uint16_t hci_handle, const uint8_t* p)
   }
   return false;
 }
-void acl_send_data_packet_br_edr(const RawAddress& bd_addr, BT_HDR* p_buf) {
+size_t acl_send_data_packet_br_edr(const RawAddress& bd_addr, BT_HDR* p_buf) {
   if (mock_stack_acl_instance) {
-    mock_stack_acl_instance->acl_send_data_packet_br_edr(bd_addr, p_buf);
+    return mock_stack_acl_instance->acl_send_data_packet_br_edr(bd_addr, p_buf);
   }
+  return 0;
 }
 tACL_CONN* btm_acl_for_bda(const RawAddress& bd_addr, tBT_TRANSPORT transport) {
   if (mock_stack_acl_instance) {
@@ -243,10 +245,11 @@ void acl_rcv_acl_data(BT_HDR* p_msg) {
     mock_stack_acl_instance->acl_rcv_acl_data(p_msg);
   }
 }
-void acl_send_data_packet_ble(const RawAddress& bd_addr, BT_HDR* p_buf) {
+size_t acl_send_data_packet_ble(const RawAddress& bd_addr, BT_HDR* p_buf) {
   if (mock_stack_acl_instance) {
-    mock_stack_acl_instance->acl_send_data_packet_ble(bd_addr, p_buf);
+    return mock_stack_acl_instance->acl_send_data_packet_ble(bd_addr, p_buf);
   }
+  return 0;
 }
 void acl_set_disconnect_reason(tHCI_STATUS acl_disc_reason) {
   if (mock_stack_acl_instance) {

@@ -603,7 +603,7 @@ public:
 /* Define the L2CAP control structure
  */
 struct tL2C_CB {
-  uint16_t controller_xmit_window; /* Total ACL window for all links */
+  int controller_xmit_window; /* Total ACL window for all links */
 
   uint16_t round_robin_quota;   /* Round-robin link quota */
   uint16_t round_robin_unacked; /* Round-robin unacked */
@@ -647,7 +647,7 @@ struct tL2C_CB {
   tL2CAP_FIXED_CHNL_REG fixed_reg[L2CAP_NUM_FIXED_CHNLS]; /* Reg info for fixed channels */
 
   uint16_t num_ble_links_active;                       /* Number of LE links active */
-  uint16_t controller_le_xmit_window;                  /* Total ACL window for all links */
+  int controller_le_xmit_window;                       /* Total ACL window for all links */
   tL2C_BLE_FIXED_CHNLS_MASK l2c_ble_fixed_chnls_mask;  // LE fixed channels mask
   uint16_t num_lm_ble_bufs;                            /* # of ACL buffers on controller */
   uint16_t ble_round_robin_quota;                      /* Round-robin link quota */
