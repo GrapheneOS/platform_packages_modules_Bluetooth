@@ -140,6 +140,7 @@ public:
     handler_->ClearAndWaitUntilStopped();
     delete handler_;
     delete thread_;
+    com_android_bluetooth_flags_reset_flags();
   }
 
   void AllocateClients(size_t num_clients) {
@@ -233,6 +234,40 @@ TEST_F(LeAddressManagerTest, set_resolvable_address_with_rpa_offload) {
   hci_layer_->GetCommand(OpCode::LE_SET_RANDOM_ADDRESS);
   hci_layer_->IncomingEvent(LeSetRandomAddressCompleteBuilder::Create(0x01, ErrorCode::SUCCESS));
   clients[0].get()->WaitForResume();
+  le_address_manager_->Unregister(clients[0].get());
+  sync_handler(handler_);
+}
+
+TEST_F(LeAddressManagerTest, set_non_resolvable_address_with_rpa_offload) {
+  set_com_android_bluetooth_flags_rotate_nrpa_on_rpa_offload(true);
+  controller_->SetRpaGenerationSupport(true);
+
+  Octet16 irk = {};
+  auto minimum_rotation_time = 1000ms;
+  auto maximum_rotation_time = 3000ms;
+  AddressWithType remote_address(Address::kEmpty, AddressType::RANDOM_DEVICE_ADDRESS);
+  le_address_manager_->SetPrivacyPolicyForInitiatorAddress(
+          LeAddressManager::AddressPolicy::USE_NON_RESOLVABLE_ADDRESS, remote_address, irk, false,
+          minimum_rotation_time, maximum_rotation_time);
+
+  le_address_manager_->Register(clients[0].get());
+  sync_handler(handler_);
+
+  // Verify that the initial random address is set and RPA timeout is NOT sent.
+  hci_layer_->GetCommand(OpCode::LE_SET_RANDOM_ADDRESS);
+  hci_layer_->IncomingEvent(LeSetRandomAddressCompleteBuilder::Create(0x01, ErrorCode::SUCCESS));
+  clients[0]->WaitForResume();
+
+  // Trigger address rotation and verify it rotates on RPA offload devices.
+  le_address_manager_->PrepareToRotateAddress();
+  sync_handler(handler_);
+  ASSERT_TRUE(clients[0]->paused);
+
+  hci_layer_->GetCommand(OpCode::LE_SET_RANDOM_ADDRESS);
+  hci_layer_->IncomingEvent(LeSetRandomAddressCompleteBuilder::Create(0x01, ErrorCode::SUCCESS));
+  clients[0]->WaitForResume();
+  ASSERT_FALSE(clients[0]->paused);
+
   le_address_manager_->Unregister(clients[0].get());
   sync_handler(handler_);
 }

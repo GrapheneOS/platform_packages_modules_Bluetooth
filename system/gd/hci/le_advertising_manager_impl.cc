@@ -34,6 +34,7 @@
 #include "hci/le_address_manager.h"
 #include "hci/le_advertising_interface.h"
 #include "os/handler.h"
+#include "os/rand.h"
 #include "packet/fragmenting_inserter.h"
 
 namespace bluetooth {
@@ -467,6 +468,12 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
     }
   }
 
+  bool should_rotate_nrpa_on_rpa_offload(AdvertiserId id) {
+    return com_android_bluetooth_flags_rotate_nrpa_on_rpa_offload() &&
+           controller_->IsRpaGenerationSupported() &&
+           advertising_sets_[id].address_type == AdvertiserAddressType::NONRESOLVABLE_RANDOM;
+  }
+
   void schedule_advertising_address_rotation(AdvertiserId id, const std::string& caller_name) {
     log::info("Scheduling address rotation for advertiser_id={}", id);
     auto& adv_set = advertising_sets_[id];
@@ -480,6 +487,17 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
 
     std::string client_name = "advertising_set_" + std::to_string(id);
     auto range = le_address_manager_->GetNextPrivateAddressIntervalRange(client_name);
+
+    if (should_rotate_nrpa_on_rpa_offload(id)) {
+      constexpr auto kNrpaMaxRotationTime = std::chrono::minutes(90);
+      constexpr auto kNrpaRandomJitter = std::chrono::minutes(10);
+
+      auto nrpa_wake_delay = kNrpaMaxRotationTime -
+                             (std::chrono::milliseconds(os::GenerateRandom()) % kNrpaRandomJitter);
+      range.max = std::max(range.max, nrpa_wake_delay);
+      log::info("RPA offload supported, set NRPA wake alarm interval to {}m",
+                std::chrono::duration_cast<std::chrono::minutes>(range.max).count());
+    }
 
     adv_set.address_rotation_non_wake_alarm_->Schedule(
             common::BindOnce(&impl::set_advertising_set_random_address_on_timer,
@@ -658,7 +676,8 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
       // but we only rotate if the AdvertiserAddressType is non-public
       // or non-rpa requested by leaudio(since static random addresses don't rotate)
       if (advertising_sets_[id].address_type != AdvertiserAddressType::PUBLIC &&
-          !leaudio_requested_nrpa && (!controller_->IsRpaGenerationSupported())) {
+          !leaudio_requested_nrpa &&
+          (!controller_->IsRpaGenerationSupported() || should_rotate_nrpa_on_rpa_offload(id))) {
         // start timer for random address
         schedule_advertising_address_rotation(id, __func__);
       }
