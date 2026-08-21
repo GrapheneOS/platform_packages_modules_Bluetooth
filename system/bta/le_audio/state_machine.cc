@@ -3513,6 +3513,10 @@ private:
           /* Process the Disable Transition of the rest of group members if no
            * more ASE notifications has to come from this device. */
           ProcessGroupDisable(group);
+        } else if (ase->expected_state == AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED) {
+          log::info("ASE {} reached expected QOS_CONFIGURED state, addr={}, group target {}",
+                    ase->id, leAudioDevice->address_, ToString(group->GetTargetState()));
+          /* TODO: b/551808970 - inform client about the state */
         } else {
           /* Remote may autonomously bring ASEs to QoS configured state */
           ProcessAutonomousDisable(group, leAudioDevice, ase);

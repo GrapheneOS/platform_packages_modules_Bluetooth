@@ -5109,6 +5109,57 @@ TEST_F(StateMachineTest, testDisableMultiple) {
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
 }
 
+TEST_F(StateMachineTest, testAutonomousDisableRace_SequentialSuspend) {
+  const auto context_type = kContextTypeConversational;
+  const int leaudio_group_id = 4;
+
+  // Prepare fake connected device group
+  auto* group = PrepareSingleTestDeviceGroup(leaudio_group_id, context_type);
+  PrepareConfigureCodecHandler(group, 0, true);
+  PrepareConfigureQosHandler(group);
+  PrepareEnableHandler(group);
+  PrepareDisableHandler(group);
+  PrepareReleaseHandler(group);
+  PrepareReceiverStartReadyHandler(group);
+  PrepareReceiverStopReady(group);
+
+  InjectInitialIdleNotification(group);
+
+  auto* leAudioDevice = group->GetFirstDevice();
+
+  // 1. Group is streaming both directions
+  StartStream_onMainloop(group, context_type,
+                         {.sink = types::AudioContexts(context_type),
+                          .source = types::AudioContexts(context_type)});
+  ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
+  ASSERT_EQ(group->GetTargetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
+
+  // Expect NO INVALID STATE TRANSITIONS
+  EXPECT_CALL(mock_callbacks_, OnStateMachineInvalidStatusCb(_, _)).Times(0);
+
+  log::debug("Make sure both directions are configured");
+  auto group_config = group->GetCachedConfiguration(group->GetConfigurationContextType());
+  ASSERT_NE(group_config, nullptr);
+  auto [sink_is_enabled, source_is_enabled] = group_config->getDirections();
+  ASSERT_TRUE(sink_is_enabled);
+  ASSERT_TRUE(source_is_enabled);
+
+  // 2. Disable Source direction (AHal - Input SuspendStream)
+  // This sends Disable to the Source ASE, but TargetState remains STREAMING
+  log::debug("Disable Source direction (AHal - Input SuspendStream)");
+  enabled_directions_ = 0;
+  DisableStreamDirection_onMainloop(group, types::kLeAudioDirectionSource);
+
+  // 3. Disable Sink direction (AHal - Output SuspendStream)
+  log::debug("Disable Sink direction (AHal - Output SuspendStream)");
+  DisableStreamDirection_onMainloop(group, types::kLeAudioDirectionSink);
+
+  // The group should NOT be cleared/idle.
+  // It should be safely processing the disable or in QOS_CONFIGURED state, not fully torn down by
+  // autonomous disable.
+  ASSERT_NE(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_IDLE);
+}
+
 TEST_F(StateMachineTest, testDisableBidirectional) {
   /* Device is banded headphones with 2x snk + 1x src ase
    * (1x bidirectional + 1xunidirectional CIS)
