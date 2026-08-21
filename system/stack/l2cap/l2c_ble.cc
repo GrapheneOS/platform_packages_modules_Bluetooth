@@ -897,23 +897,26 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
           return;
         }
 
-        STREAM_TO_UINT16(p_ccb->remote_cid, p);
-        STREAM_TO_UINT16(p_ccb->peer_conn_cfg.mtu, p);
-        STREAM_TO_UINT16(p_ccb->peer_conn_cfg.mps, p);
-        STREAM_TO_UINT16(p_ccb->peer_conn_cfg.credits, p);
+        STREAM_TO_UINT16(rcid, p);
+        STREAM_TO_UINT16(mtu, p);
+        STREAM_TO_UINT16(mps, p);
+        STREAM_TO_UINT16(initial_credit, p);
         uint16_t result_u16;
         STREAM_TO_UINT16(result_u16, p);
         con_info.l2cap_result = static_cast<tL2CAP_CONN>(result_u16);
-        con_info.remote_cid = p_ccb->remote_cid;
+        con_info.remote_cid = rcid;
 
         log::verbose(
                 "remote_cid = {}, mtu = {}, mps = {}, initial_credit = {}, "
                 "con_info.l2cap_result = {}",
-                p_ccb->remote_cid, p_ccb->peer_conn_cfg.mtu, p_ccb->peer_conn_cfg.mps,
-                p_ccb->peer_conn_cfg.credits, con_info.l2cap_result);
+                rcid, mtu, mps, initial_credit, con_info.l2cap_result);
 
         if (con_info.l2cap_result == static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::CONN_OK)) {
-          if (validate_l2cap_params(p_ccb->peer_conn_cfg.mtu, p_ccb->peer_conn_cfg.mps)) {
+          if (validate_l2cap_params(mtu, mps)) {
+            p_ccb->remote_cid = rcid;
+            p_ccb->peer_conn_cfg.mtu = mtu;
+            p_ccb->peer_conn_cfg.mps = mps;
+            p_ccb->peer_conn_cfg.credits = initial_credit;
             l2cble_init_ccb_coc(p_ccb, p_ccb->peer_conn_cfg.mps);
             l2c_csm_execute(p_ccb, L2CEVT_L2CAP_CONNECT_RSP, &con_info);
           } else {
