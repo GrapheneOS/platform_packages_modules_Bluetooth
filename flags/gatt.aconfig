@@ -9,14 +9,6 @@ flag {
 }
 
 flag {
-    name: "gatt_offload_api"
-    namespace: "bluetooth"
-    description: "New gatt API to offload characteristics"
-    bug: "427099808"
-    is_exported: true
-}
-
-flag {
     name: "send_service_changed_indication_upon_reconnection"
     namespace: "bluetooth"
     description: "Send service change indication upon reconnection if required"

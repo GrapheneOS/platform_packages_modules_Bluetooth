@@ -21,7 +21,6 @@ import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
 
 import static java.util.Objects.requireNonNull;
 
-import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
@@ -34,8 +33,6 @@ import android.os.Parcel;
 import android.os.Parcelable;
 import android.util.Log;
 
-import com.android.bluetooth.flags.Flags;
-
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.util.List;
@@ -45,8 +42,6 @@ import java.util.Optional;
  * GATT offload session information. This class will be returned by {@link
  * BluetoothGatt#offloadCharacteristics() or @link BluetoothGattServer#offloadCharacteristics()}.
  */
-@Hide
-@FlaggedApi(Flags.FLAG_GATT_OFFLOAD_API)
 @SystemApi
 public final class GattOffloadSession implements AutoCloseable {
 

@@ -5387,7 +5387,6 @@ public final class BluetoothAdapter {
      * @return instance of {@link GattOffloadCapabilities} or null if an error has occurred
      */
     @SystemApi
-    @FlaggedApi(Flags.FLAG_GATT_OFFLOAD_API)
     @RequiresPermission(BLUETOOTH_PRIVILEGED)
     public @Nullable GattOffloadCapabilities getSupportedGattOffloadCapabilities() {
         if (!isEnabled()) {

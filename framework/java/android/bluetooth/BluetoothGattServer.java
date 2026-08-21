@@ -24,7 +24,6 @@ import static android.bluetooth.BluetoothUtils.executeFromBinder;
 
 import static java.util.Objects.requireNonNull;
 
-import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
@@ -38,8 +37,6 @@ import android.content.AttributionSource;
 import android.os.IBinder;
 import android.os.RemoteException;
 import android.util.Log;
-
-import com.android.bluetooth.flags.Flags;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -284,7 +281,6 @@ public final class BluetoothGattServer implements BluetoothProfile {
 
         /** Callback indicating whether GATT characteristics offload has been added. */
         @RequiresNoPermission
-        @FlaggedApi(Flags.FLAG_GATT_OFFLOAD_API)
         void onCharacteristicsOffloaded(
                 BluetoothDevice device, GattOffloadSession session, int status) {
             Log.d(
@@ -300,7 +296,6 @@ public final class BluetoothGattServer implements BluetoothProfile {
         /** Callback indicating whether GATT characteristics offload has been removed. */
         @Override
         @RequiresNoPermission
-        @FlaggedApi(Flags.FLAG_GATT_OFFLOAD_API)
         public void onCharacteristicsUnoffloaded(
                 BluetoothDevice device, int sessionId, int status) {
             Log.d(
@@ -992,7 +987,6 @@ public final class BluetoothGattServer implements BluetoothProfile {
      * @throws IllegalStateException if GATT server offload is not supported.
      */
     @SystemApi
-    @FlaggedApi(Flags.FLAG_GATT_OFFLOAD_API)
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
     public @GattOffloadSession.Status int offloadCharacteristics(
@@ -1092,7 +1086,6 @@ public final class BluetoothGattServer implements BluetoothProfile {
      * @throws IllegalStateException if BluetoothGatt service not available.
      */
     @Hide
-    @FlaggedApi(Flags.FLAG_GATT_OFFLOAD_API)
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
     public void unoffloadCharacteristics(
