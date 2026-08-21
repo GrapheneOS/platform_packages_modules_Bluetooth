@@ -218,3 +218,10 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "bas_1_1"
+    namespace: "bluetooth"
+    description: "Support new BAS 1.1 characteristics"
+    bug: "550501701"
+}
