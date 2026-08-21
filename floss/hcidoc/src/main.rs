@@ -90,7 +90,7 @@ fn main() {
         Err(e) => {
             println!(
                 "Failed to load parser on {}: {}",
-                if filename.len() == 0 { "stdin" } else { filename },
+                if filename.is_empty() { "stdin" } else { filename },
                 e
             );
             return;

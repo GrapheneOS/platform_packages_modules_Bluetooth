@@ -1,8 +1,7 @@
-///! Rule group for general information.
+//! Rule group for general information.
 use chrono::NaiveDateTime;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
-use std::convert::Into;
 use std::fmt;
 use std::hash::Hash;
 use std::io::Write;
@@ -35,23 +34,23 @@ fn print_timestamps_and_initiator(
         if ts == INVALID_TS {
             return "N/A".to_owned();
         }
-        return format!("{} ({})", ts.time(), initiator);
+        format!("{} ({})", ts.time(), initiator)
     }
 
     if start == end && start != INVALID_TS {
         return format!("{} ({}) - Failed", start.time(), start_initiator);
     }
-    return format!(
+    format!(
         "{} to {}",
         print_time_initiator(start, start_initiator),
         print_time_initiator(end, end_initiator)
-    );
+    )
 }
 
 #[derive(Copy, Clone, Eq, PartialEq, PartialOrd, Ord)]
 enum AddressType {
     None,
-    BREDR,
+    Bredr,
     LE,
     Dual,
 }
@@ -60,7 +59,7 @@ impl fmt::Display for AddressType {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let str = match self {
             AddressType::None => "Unknown type",
-            AddressType::BREDR => "BR/EDR",
+            AddressType::Bredr => "BR/EDR",
             AddressType::LE => "LE",
             AddressType::Dual => "Dual",
         };
@@ -73,12 +72,12 @@ impl AddressType {
         *self = match self {
             AddressType::None => new_type,
             AddressType::Dual => AddressType::Dual,
-            AddressType::BREDR => match new_type {
+            AddressType::Bredr => match new_type {
                 AddressType::Dual | AddressType::LE => AddressType::Dual,
-                _ => AddressType::BREDR,
+                _ => AddressType::Bredr,
             },
             AddressType::LE => match new_type {
-                AddressType::Dual | AddressType::BREDR => AddressType::Dual,
+                AddressType::Dual | AddressType::Bredr => AddressType::Dual,
                 _ => AddressType::LE,
             },
         }
@@ -88,7 +87,7 @@ impl AddressType {
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize)]
 enum Transport {
     Unknown,
-    BREDR,
+    Bredr,
     LE,
 }
 
@@ -96,7 +95,7 @@ impl fmt::Display for Transport {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let str = match self {
             Transport::Unknown => "??",
-            Transport::BREDR => "BR",
+            Transport::Bredr => "BR",
             Transport::LE => "LE",
         };
         write!(f, "{}", str)
@@ -152,11 +151,11 @@ impl DeviceInformation {
     pub fn new(address: Address) -> Self {
         DeviceInformation {
             names: HashSet::new(),
-            address: address,
+            address,
             address_type: AddressType::None,
-            acls: HashMap::from([(Transport::BREDR, vec![]), (Transport::LE, vec![])]),
+            acls: HashMap::from([(Transport::Bredr, vec![]), (Transport::LE, vec![])]),
             acl_state: HashMap::from([
-                (Transport::BREDR, AclState::None),
+                (Transport::Bredr, AclState::None),
                 (Transport::LE, AclState::None),
             ]),
         }
@@ -168,8 +167,8 @@ impl DeviceInformation {
         }
 
         // not empty and last connection's end time is not set.
-        return !self.acls[&transport].is_empty()
-            && self.acls[&transport].last().unwrap().end_time == INVALID_TS;
+        !self.acls[&transport].is_empty()
+            && self.acls[&transport].last().unwrap().end_time == INVALID_TS
     }
 
     fn get_or_allocate_connection(
@@ -182,7 +181,7 @@ impl DeviceInformation {
             let acl = AclInformation::new(handle, transport);
             self.acls.get_mut(&transport).unwrap().push(acl);
         }
-        return self.acls.get_mut(&transport).unwrap().last_mut().unwrap();
+        self.acls.get_mut(&transport).unwrap().last_mut().unwrap()
     }
 
     fn report_connection_start(
@@ -208,18 +207,18 @@ impl DeviceInformation {
         initiator: InitiatorType,
         ts: NaiveDateTime,
     ) {
-        for transport in [Transport::BREDR, Transport::LE] {
-            if self.is_connection_active(transport) {
-                if self.acls[&transport].last().unwrap().handle == handle {
-                    self.acls
-                        .get_mut(&transport)
-                        .unwrap()
-                        .last_mut()
-                        .unwrap()
-                        .report_end(initiator, ts);
-                    self.acl_state.insert(transport, AclState::None);
-                    return;
-                }
+        for transport in [Transport::Bredr, Transport::LE] {
+            if self.is_connection_active(transport)
+                && self.acls[&transport].last().unwrap().handle == handle
+            {
+                self.acls
+                    .get_mut(&transport)
+                    .unwrap()
+                    .last_mut()
+                    .unwrap()
+                    .report_end(initiator, ts);
+                self.acl_state.insert(transport, AclState::None);
+                return;
             }
         }
 
@@ -246,9 +245,9 @@ impl fmt::Display for DeviceInformation {
             address = self.address,
             address_type = self.address_type,
             device_names = DeviceInformation::print_names(&self.names),
-            num_connections = self.acls[&Transport::BREDR].len() + self.acls[&Transport::LE].len()
+            num_connections = self.acls[&Transport::Bredr].len() + self.acls[&Transport::LE].len()
         );
-        for acl in &self.acls[&Transport::BREDR] {
+        for acl in &self.acls[&Transport::Bredr] {
             let _ = write!(f, "{}", acl);
         }
         for acl in &self.acls[&Transport::LE] {
@@ -372,11 +371,8 @@ impl AclInformation {
         };
 
         let psm_option = match cid_state_option {
-            Some(cid_state) => match cid_state {
-                CidState::Pending(psm) => Some(*psm),
-                _ => None,
-            },
-            None => None,
+            Some(CidState::Pending(psm)) => Some(*psm),
+            _ => None,
         };
 
         if let Some(psm) = psm_option {
@@ -408,23 +404,17 @@ impl AclInformation {
         let host_cid = cid_info.host_cid;
         let host_cid_state_option = self.host_cids.remove(&host_cid);
         let host_psm = match host_cid_state_option {
-            Some(cid_state) => match cid_state {
-                // TODO: assert that the peer cids match.
-                CidState::Connected(_peer_cid, psm) => Some(psm),
-                _ => None, // TODO: assert that state is connected.
-            },
-            None => None,
+            // TODO: assert that the peer cids match.
+            Some(CidState::Connected(_peer_cid, psm)) => Some(psm),
+            _ => None, // TODO: assert that state is connected.
         };
 
         let peer_cid = cid_info.peer_cid;
         let peer_cid_state_option = self.peer_cids.remove(&peer_cid);
         let peer_psm = match peer_cid_state_option {
-            Some(cid_state) => match cid_state {
-                // TODO: assert that the host cids match.
-                CidState::Connected(_host_cid, psm) => Some(psm),
-                _ => None, // TODO: assert that state is connected.
-            },
-            None => None,
+            // TODO: assert that the host cids match.
+            Some(CidState::Connected(_host_cid, psm)) => Some(psm),
+            _ => None, // TODO: assert that state is connected.
         };
 
         if host_psm != peer_psm {
@@ -559,10 +549,10 @@ impl ProfileInformation {
         ProfileInformation {
             start_time: INVALID_TS,
             end_time: INVALID_TS,
-            profile_type: profile_type,
+            profile_type,
             start_initiator: InitiatorType::Unknown,
             end_initiator: InitiatorType::Unknown,
-            profile_id: profile_id,
+            profile_id,
         }
     }
 
@@ -703,7 +693,7 @@ impl InformationalRule {
         if !self.devices.contains_key(address) {
             self.devices.insert(*address, DeviceInformation::new(*address));
         }
-        return self.devices.get_mut(address).unwrap();
+        self.devices.get_mut(address).unwrap()
     }
 
     fn get_or_allocate_unknown_connection(
@@ -711,10 +701,9 @@ impl InformationalRule {
         handle: ConnectionHandle,
         transport: Transport,
     ) -> &mut AclInformation {
-        if !self.unknown_connections.contains_key(&handle) {
-            self.unknown_connections.insert(handle, AclInformation::new(handle, transport));
-        }
-        return self.unknown_connections.get_mut(&handle).unwrap();
+        self.unknown_connections
+            .entry(handle)
+            .or_insert_with(|| AclInformation::new(handle, transport))
     }
 
     fn get_or_allocate_connection(
@@ -723,13 +712,12 @@ impl InformationalRule {
         transport: Transport,
     ) -> &mut AclInformation {
         if !self.handles.contains_key(&handle) || transport == Transport::Unknown {
-            let conn = self.get_or_allocate_unknown_connection(handle, transport);
-            return conn;
+            return self.get_or_allocate_unknown_connection(handle, transport);
         }
 
         let address = &self.handles.get(&handle).unwrap().clone();
         let device = self.get_or_allocate_device(address);
-        return device.get_or_allocate_connection(handle, transport);
+        device.get_or_allocate_connection(handle, transport)
     }
 
     fn report_address_type(&mut self, address: &Address, address_type: AddressType) {
@@ -772,14 +760,14 @@ impl InformationalRule {
         }
 
         let device = self.devices.get_mut(address).unwrap();
-        if !device.is_connection_active(Transport::BREDR) {
+        if !device.is_connection_active(Transport::Bredr) {
             // SCO is connected, but ACL is not. This is weird, but let's ignore for simplicity.
             eprintln!("[{}] SCO is connected, but ACL is not.", address);
             return;
         }
 
         // Whatever handle value works here - we aren't allocating a new one.
-        let acl = device.get_or_allocate_connection(0, Transport::BREDR);
+        let acl = device.get_or_allocate_connection(0, Transport::Bredr);
         let acl_handle = acl.handle;
         // We need to listen the HCI commands to determine the correct initiator.
         // Here we just assume host for simplicity.
@@ -802,7 +790,7 @@ impl InformationalRule {
         // This might be a SCO disconnection event, so check that first
         if self.sco_handles.contains_key(&handle) {
             let acl_handle = self.sco_handles[&handle];
-            let conn = self.get_or_allocate_connection(acl_handle, Transport::BREDR);
+            let conn = self.get_or_allocate_connection(acl_handle, Transport::Bredr);
             // in case of HFP failure, the initiator here would be set to peer, which is incorrect,
             // but when printing we detect by the timestamp that it was a failure anyway.
             conn.report_profile_end(
@@ -856,7 +844,7 @@ impl InformationalRule {
         while offset < data.len() {
             match GapData::parse(&data[offset..]) {
                 Ok(gap_data) => {
-                    self.process_gap_data(&address, &gap_data);
+                    self.process_gap_data(address, &gap_data);
                     // advance data len + 2 (size = 1, type = 1)
                     offset += gap_data.data.len() + 2;
                 }
@@ -879,7 +867,7 @@ impl InformationalRule {
         initiator: InitiatorType,
         ts: NaiveDateTime,
     ) {
-        let conn = self.get_or_allocate_connection(handle, Transport::BREDR);
+        let conn = self.get_or_allocate_connection(handle, Transport::Bredr);
         conn.report_l2cap_conn_req(psm, cid, initiator, ts);
     }
 
@@ -895,7 +883,7 @@ impl InformationalRule {
         if status == ConnectionResponseResult::Pending {
             return;
         }
-        let conn = self.get_or_allocate_connection(handle, Transport::BREDR);
+        let conn = self.get_or_allocate_connection(handle, Transport::Bredr);
         let cid_info = CidInformation { host_cid, peer_cid };
         conn.report_l2cap_conn_rsp(status, cid_info, initiator, ts);
     }
@@ -908,7 +896,7 @@ impl InformationalRule {
         initiator: InitiatorType,
         ts: NaiveDateTime,
     ) {
-        let conn = self.get_or_allocate_connection(handle, Transport::BREDR);
+        let conn = self.get_or_allocate_connection(handle, Transport::Bredr);
         let cid_info = CidInformation { host_cid, peer_cid };
         conn.report_l2cap_disconn_rsp(cid_info, initiator, ts);
     }
@@ -922,7 +910,7 @@ impl Rule for InformationalRule {
                     self.report_connection_start(
                         &ev.get_bd_addr(),
                         ev.get_connection_handle(),
-                        Transport::BREDR,
+                        Transport::Bredr,
                         packet.ts,
                     );
 
@@ -959,7 +947,7 @@ impl Rule for InformationalRule {
                         &ev.get_address(),
                         ev.get_extended_inquiry_response(),
                     );
-                    self.report_address_type(&ev.get_address(), AddressType::BREDR);
+                    self.report_address_type(&ev.get_address(), AddressType::Bredr);
                 }
 
                 EventChild::RemoteNameRequestComplete(ev) => {
@@ -969,7 +957,7 @@ impl Rule for InformationalRule {
                     let name = String::from_utf8_lossy(ev.get_remote_name());
                     let name = name.trim_end_matches(char::from(0));
                     self.report_name(&ev.get_bd_addr(), &name.to_owned());
-                    self.report_address_type(&ev.get_bd_addr(), AddressType::BREDR);
+                    self.report_address_type(&ev.get_bd_addr(), AddressType::Bredr);
                 }
 
                 EventChild::LeMetaEvent(ev) => match ev.specialize() {
@@ -1062,18 +1050,18 @@ impl Rule for InformationalRule {
                 CommandChild::CreateConnection(cmd) => {
                     self.report_acl_state(
                         &cmd.get_bd_addr(),
-                        Transport::BREDR,
+                        Transport::Bredr,
                         AclState::Initiating,
                     );
-                    self.report_address_type(&cmd.get_bd_addr(), AddressType::BREDR);
+                    self.report_address_type(&cmd.get_bd_addr(), AddressType::Bredr);
                 }
                 CommandChild::AcceptConnectionRequest(cmd) => {
                     self.report_acl_state(
                         &cmd.get_bd_addr(),
-                        Transport::BREDR,
+                        Transport::Bredr,
                         AclState::Accepting,
                     );
-                    self.report_address_type(&cmd.get_bd_addr(), AddressType::BREDR);
+                    self.report_address_type(&cmd.get_bd_addr(), AddressType::Bredr);
                 }
                 CommandChild::Disconnect(cmd) => {
                     // If reason is power off, the host might not wait for connection complete event
@@ -1092,8 +1080,8 @@ impl Rule for InformationalRule {
 
             PacketChild::AclTx(tx) => {
                 let content = get_acl_content(tx);
-                match content {
-                    AclContent::Control(control) => match control.specialize() {
+                if let AclContent::Control(control) = content {
+                    match control.specialize() {
                         ControlChild::ConnectionRequest(creq) => {
                             self.report_l2cap_conn_req(
                                 tx.get_handle(),
@@ -1125,17 +1113,14 @@ impl Rule for InformationalRule {
 
                         // AclContent::Control.specialize()
                         _ => {}
-                    },
-
-                    // PacketChild::AclTx(tx).specialize()
-                    _ => {}
-                }
+                    }
+                } // else PacketChild::AclTx(tx).specialize()
             }
 
             PacketChild::AclRx(rx) => {
                 let content = get_acl_content(rx);
-                match content {
-                    AclContent::Control(control) => match control.specialize() {
+                if let AclContent::Control(control) = content {
+                    match control.specialize() {
                         ControlChild::ConnectionRequest(creq) => {
                             self.report_l2cap_conn_req(
                                 rx.get_handle(),
@@ -1167,11 +1152,8 @@ impl Rule for InformationalRule {
 
                         // AclContent::Control.specialize()
                         _ => {}
-                    },
-
-                    // PacketChild::AclRx(rx).specialize()
-                    _ => {}
-                }
+                    }
+                } // else PacketChild::AclRx(rx).specialize()
             }
 
             // End packet.inner match
@@ -1188,8 +1170,8 @@ impl Rule for InformationalRule {
          * (5) Address, alphabetically
          */
         fn sort_addresses(a: &DeviceInformation, b: &DeviceInformation) -> Ordering {
-            let a_empty = a.acls[&Transport::BREDR].is_empty() && a.acls[&Transport::LE].is_empty();
-            let b_empty = b.acls[&Transport::BREDR].is_empty() && b.acls[&Transport::LE].is_empty();
+            let a_empty = a.acls[&Transport::Bredr].is_empty() && a.acls[&Transport::LE].is_empty();
+            let b_empty = b.acls[&Transport::Bredr].is_empty() && b.acls[&Transport::LE].is_empty();
             let connection_order = a_empty.cmp(&b_empty);
             if connection_order != Ordering::Equal {
                 return connection_order;
@@ -1205,8 +1187,8 @@ impl Rule for InformationalRule {
                 return address_type_order;
             }
 
-            let a_name = format!("{}", DeviceInformation::print_names(&a.names));
-            let b_name = format!("{}", DeviceInformation::print_names(&b.names));
+            let a_name = DeviceInformation::print_names(&a.names);
+            let b_name = DeviceInformation::print_names(&b.names);
             let name_order = a_name.cmp(&b_name);
             if name_order != Ordering::Equal {
                 return name_order;
@@ -1221,7 +1203,7 @@ impl Rule for InformationalRule {
                 }
             }
             // This shouldn't be executed
-            return Ordering::Equal;
+            Ordering::Equal
         }
 
         if self.devices.is_empty() && self.unknown_connections.is_empty() {
@@ -1238,7 +1220,7 @@ impl Rule for InformationalRule {
                 "Connections initiated before snoop start, {} connections",
                 self.unknown_connections.len()
             );
-            for (_, acl) in &self.unknown_connections {
+            for acl in self.unknown_connections.values() {
                 let _ = write!(writer, "{}", acl);
             }
         }
