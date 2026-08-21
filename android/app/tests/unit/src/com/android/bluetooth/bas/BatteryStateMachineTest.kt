@@ -95,6 +95,21 @@ class BatteryStateMachineTest {
     }
 
     @Test
+    fun connect_connectionTimesOut_isDisconnected() {
+        sendAndDispatchMessage(MESSAGE_CONNECT)
+        assertThat(batteryStateMachine.currentState)
+            .isInstanceOf(BatteryStateMachine.Connecting::class.java)
+        assertThat(batteryStateMachine.getConnectionState()).isEqualTo(STATE_CONNECTING)
+
+        looper.moveTimeForward(BatteryStateMachine.CONNECT_TIMEOUT.toMillis())
+        looper.dispatchAll()
+
+        assertThat(batteryStateMachine.currentState)
+            .isInstanceOf(BatteryStateMachine.Disconnected::class.java)
+        assertThat(batteryStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTED)
+    }
+
+    @Test
     fun connect_successCase_isConnected() {
         sendAndDispatchMessage(MESSAGE_CONNECT)
 

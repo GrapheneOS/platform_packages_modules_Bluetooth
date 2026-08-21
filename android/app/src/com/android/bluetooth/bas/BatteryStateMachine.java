@@ -286,6 +286,7 @@ public class BatteryStateMachine extends StateMachine {
         @Override
         public void enter() {
             log(TAG, "Enter (" + mDevice + "): " + messageWhatToString(getCurrentMessage().what));
+            sendMessageDelayed(MESSAGE_CONNECT_TIMEOUT, CONNECT_TIMEOUT.toMillis());
             dispatchConnectionStateChanged(STATE_CONNECTING);
             mLastConnectionState = STATE_CONNECTING;
         }
@@ -293,6 +294,7 @@ public class BatteryStateMachine extends StateMachine {
         @Override
         public void exit() {
             log(TAG, "Exit (" + mDevice + "): " + messageWhatToString(getCurrentMessage().what));
+            removeMessages(MESSAGE_CONNECT_TIMEOUT);
         }
 
         @Override
@@ -300,6 +302,10 @@ public class BatteryStateMachine extends StateMachine {
             log(TAG, "process message(" + mDevice + "): " + messageWhatToString(message.what));
 
             switch (message.what) {
+                case MESSAGE_CONNECT_TIMEOUT -> {
+                    Log.w(TAG, "Connection timeout with " + mDevice);
+                    transitionTo(mDisconnected);
+                }
                 case MESSAGE_DISCONNECT -> {
                     log(TAG, "Connection canceled to " + mDevice);
                     disconnectGatt();
