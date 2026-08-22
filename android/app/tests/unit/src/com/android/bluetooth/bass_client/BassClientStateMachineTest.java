@@ -1919,7 +1919,7 @@ public class BassClientStateMachineTest {
                     0x00, // metadata
                 };
         mStateMachine.mPendingOperation = REMOVE_BCAST_SOURCE;
-        mStateMachine.mPendingSourceId = (byte) sourceId;
+        mStateMachine.mPendingSourceId = sourceId;
         BluetoothGattCharacteristic characteristic =
                 Mockito.mock(BluetoothGattCharacteristic.class);
         doReturn(value).when(characteristic).getValue();
@@ -2014,7 +2014,7 @@ public class BassClientStateMachineTest {
                     0x00, 0x00,
                 };
         mStateMachine.mPendingOperation = REMOVE_BCAST_SOURCE;
-        mStateMachine.mPendingSourceId = (byte) sourceId;
+        mStateMachine.mPendingSourceId = sourceId;
         BluetoothGattCharacteristic characteristic =
                 Mockito.mock(BluetoothGattCharacteristic.class);
         doReturn(value).when(characteristic).getValue();
@@ -2160,6 +2160,79 @@ public class BassClientStateMachineTest {
     }
 
     @Test
+    public void sendRemoveBcastSource_inConnectedState_syncedSource_writeCharacteristicFails() {
+        prepareInitialReceiveStateForGatt();
+        generateBroadcastReceiveStatesAndVerify(
+                mSourceTestDevice,
+                TEST_SOURCE_ID,
+                BluetoothLeBroadcastReceiveState.PA_SYNC_STATE_SYNCHRONIZED,
+                BluetoothLeBroadcastReceiveState.BIG_ENCRYPTION_STATE_NOT_ENCRYPTED,
+                0x01L);
+        assertThat(mStateMachine.isSyncedToTheSource(TEST_SOURCE_ID)).isTrue();
+
+        BassClientService.Callbacks callbacks = Mockito.mock(BassClientService.Callbacks.class);
+        doReturn(callbacks).when(mBassClientService).getCallbacks();
+
+        BassClientStateMachine.BluetoothGattTestableWrapper btGatt =
+                Mockito.mock(BassClientStateMachine.BluetoothGattTestableWrapper.class);
+        doReturn(false).when(btGatt).writeCharacteristic(any());
+        mStateMachine.mBluetoothGatt = btGatt;
+        BluetoothGattCharacteristic scanControlPoint =
+                Mockito.mock(BluetoothGattCharacteristic.class);
+        mStateMachine.mBroadcastScanControlPoint = scanControlPoint;
+
+        mStateMachine.sendMessage(REMOVE_BCAST_SOURCE, TEST_SOURCE_ID);
+        mLooper.dispatchAll();
+
+        verify(btGatt).writeCharacteristic(any());
+        verify(callbacks)
+                .notifySourceRemoveFailed(
+                        mDevice, TEST_SOURCE_ID, BluetoothStatusCodes.ERROR_UNKNOWN);
+        verify(callbacks, never()).notifySourceModifyFailed(any(), anyInt(), anyInt());
+        assertThat(mStateMachine.getCurrentState())
+                .isInstanceOf(BassClientStateMachine.Connected.class);
+    }
+
+    @Test
+    public void sendRemoveBcastSource_inConnectedState_syncedSource_withPendingSwitch_writeFails() {
+        prepareInitialReceiveStateForGatt();
+        generateBroadcastReceiveStatesAndVerify(
+                mSourceTestDevice,
+                TEST_SOURCE_ID,
+                BluetoothLeBroadcastReceiveState.PA_SYNC_STATE_SYNCHRONIZED,
+                BluetoothLeBroadcastReceiveState.BIG_ENCRYPTION_STATE_NOT_ENCRYPTED,
+                0x01L);
+        assertThat(mStateMachine.isSyncedToTheSource(TEST_SOURCE_ID)).isTrue();
+
+        BassClientService.Callbacks callbacks = Mockito.mock(BassClientService.Callbacks.class);
+        doReturn(callbacks).when(mBassClientService).getCallbacks();
+
+        BluetoothLeBroadcastMetadata metadata = createBroadcastMetadata();
+        mStateMachine.mPendingSourceToSwitch = metadata;
+
+        BassClientStateMachine.BluetoothGattTestableWrapper btGatt =
+                Mockito.mock(BassClientStateMachine.BluetoothGattTestableWrapper.class);
+        doReturn(false).when(btGatt).writeCharacteristic(any());
+        mStateMachine.mBluetoothGatt = btGatt;
+        BluetoothGattCharacteristic scanControlPoint =
+                Mockito.mock(BluetoothGattCharacteristic.class);
+        mStateMachine.mBroadcastScanControlPoint = scanControlPoint;
+
+        mStateMachine.sendMessage(REMOVE_BCAST_SOURCE, TEST_SOURCE_ID);
+        mLooper.dispatchAll();
+
+        verify(btGatt).writeCharacteristic(any());
+        verify(callbacks)
+                .notifySourceRemoveFailed(
+                        mDevice, TEST_SOURCE_ID, BluetoothStatusCodes.ERROR_UNKNOWN);
+        verify(callbacks)
+                .notifySourceAddFailed(mDevice, metadata, BluetoothStatusCodes.ERROR_UNKNOWN);
+        assertThat(mStateMachine.mPendingSourceToSwitch).isNull();
+        assertThat(mStateMachine.getCurrentState())
+                .isInstanceOf(BassClientStateMachine.Connected.class);
+    }
+
+    @Test
     public void syncRequestForPast_initiatePaSyncTransferMessage() {
         prepareInitialReceiveStateForGatt();
 
@@ -2295,7 +2368,28 @@ public class BassClientStateMachineTest {
                 BassClientStateMachine.Connected.class);
         verify(callbacks).notifySourceModifyFailed(any(), anyInt(), anyInt());
 
+        // Test sendPendingCallbacks(UPDATE_BCAST_SOURCE, ERROR_UNKNOWN) with pending switch/remove
+        Mockito.clearInvocations(callbacks);
+        moveConnectedStateToConnectedProcessingState();
+        mStateMachine.mPendingOperation = UPDATE_BCAST_SOURCE;
+        mStateMachine.mPendingSourceId = TEST_SOURCE_ID;
+        mStateMachine.setPendingRemove(TEST_SOURCE_ID, true);
+        BluetoothLeBroadcastMetadata switchMetadata = createBroadcastMetadata();
+        mStateMachine.mPendingSourceToSwitch = switchMetadata;
+        sendMessageAndVerifyTransition(
+                mStateMachine.obtainMessage(GATT_TXN_PROCESSED, GATT_FAILURE),
+                BassClientStateMachine.Connected.class);
+        verify(callbacks)
+                .notifySourceRemoveFailed(
+                        mDevice, TEST_SOURCE_ID, BluetoothStatusCodes.ERROR_UNKNOWN);
+        verify(callbacks)
+                .notifySourceAddFailed(
+                        mDevice, switchMetadata, BluetoothStatusCodes.ERROR_UNKNOWN);
+        assertThat(mStateMachine.mPendingSourceToSwitch).isNull();
+        assertThat(mStateMachine.isPendingRemove(TEST_SOURCE_ID)).isFalse();
+
         // Test sendPendingCallbacks(REMOVE_BCAST_SOURCE, ERROR_UNKNOWN)
+        Mockito.clearInvocations(callbacks);
         moveConnectedStateToConnectedProcessingState();
         mStateMachine.mPendingOperation = REMOVE_BCAST_SOURCE;
         sendMessageAndVerifyTransition(
