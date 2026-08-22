@@ -705,7 +705,8 @@ tBTM_STATUS BTM_StartInquiry(tBTM_INQ_RESULTS_CB* p_results_cb, tBTM_INQUIRY_CMP
           .results = 0,
   };
 
-  log::debug("Starting device discovery inq_active:0x{:02x}", btm_cb.btm_inq_vars.inq_active);
+  log::info("Starting device discovery (Classic Inquiry) inq_active:0x{:02x}",
+            btm_cb.btm_inq_vars.inq_active);
 
   // Also do BLE scanning here if we aren't limiting discovery to classic only.
   // This path does not play nicely with GD BLE scanning and may cause issues
@@ -1430,7 +1431,7 @@ static void btm_process_inq_results_extended(EventView event) {
 
   /* Only process the results if the BR inquiry is still active */
   if (!(btm_cb.btm_inq_vars.inq_active & BTM_GENERAL_INQUIRY)) {
-    log::info("Inquiry is inactive so dropping inquiry result");
+    log::verbose("Inquiry is inactive so dropping inquiry result");
     return;
   }
 
@@ -1677,6 +1678,10 @@ void btm_process_inq_complete(tHCI_STATUS status, uint8_t mode) {
                           btm_cb.btm_inq_vars.inq_cmpl_info.resp_type[BTM_INQ_RESULT_EXTENDED],
                           hci_error_code_text(status)));
 
+      log::info("Classic inquiry complete duration_s:{:6.3f} results:{} status:{}",
+                (end_time_ms - btm_cb.neighbor.classic_inquiry.start_time_ms) / 1000.0,
+                btm_cb.neighbor.classic_inquiry.results, hci_error_code_text(status));
+
       btm_cb.neighbor.classic_inquiry.start_time_ms = 0;
       /* Clear the results callback if set */
       btm_cb.btm_inq_vars.p_inq_results_cb = NULL;
@@ -1684,8 +1689,8 @@ void btm_process_inq_complete(tHCI_STATUS status, uint8_t mode) {
       btm_cb.btm_inq_vars.p_inq_cmpl_cb = NULL;
 
     } else {
-      log::info("Inquiry params is not clear so not sending callback inq_parms:{}",
-                btm_cb.btm_inq_vars.inqparms.mode);
+      log::debug("Inquiry params is not clear so not sending callback inq_parms:{}",
+                 btm_cb.btm_inq_vars.inqparms.mode);
     }
   } else {
     log::error("Received inquiry complete when no inquiry was active");

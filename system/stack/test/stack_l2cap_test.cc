@@ -25,7 +25,6 @@
 
 #include "btif/include/core_callbacks.h"
 #include "hci/controller_mock.h"
-#include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
 #include "stack/btm/btm_int_types.h"
 #include "stack/include/bt_psm_types.h"
@@ -73,7 +72,6 @@ void test_fixed_conn_cb(uint16_t cid, const RawAddress& bd_addr, bool connected,
 class StackL2capTest : public ::testing::Test {
 protected:
   void SetUp() override {
-    fake_osi_ = std::make_unique<test::fake::FakeOsi>();
     test::mock::stack_acl::SetInstance(&mock_stack_acl_);
     bluetooth::hci::testing::mock_controller_ =
             std::make_unique<::testing::NiceMock<bluetooth::hci::testing::MockController>>();
@@ -108,10 +106,8 @@ protected:
     l2c_free();
     bluetooth::hci::testing::mock_controller_.reset();
     test::mock::stack_acl::SetInstance(nullptr);
-    fake_osi_.reset();
   }
   test::mock::stack_acl::MockStackAcl mock_stack_acl_;
-  std::unique_ptr<test::fake::FakeOsi> fake_osi_;
 
   std::vector<tL2C_LCB*> configured_lcbs_;
 

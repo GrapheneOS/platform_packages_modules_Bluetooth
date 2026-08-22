@@ -369,7 +369,7 @@ cc_test {
         "libbt-btu-main-thread",
         "libbt-common",
         "libbt-stack-mock",
-        "libosi_fake",
+        "libosi",
 
         "libbluetooth_sysprop_mock",
         "libbtcore",
@@ -445,6 +445,7 @@ cc_test {
         "packages/modules/Bluetooth/system/gd",
     ],
     srcs: [
+        ":TestCommonMockFunctions",
         ":TestMockBtif",
         "jv/bta_jv_act.cc",
         "rfcomm/bta_rfcomm_scn.cc",
@@ -460,14 +461,16 @@ cc_test {
     static_libs: [
         "bluetooth_flags_c_lib_for_test",
         "libbase",
+        "libbluetooth_gd",
         "libbluetooth_hci_pdl",
         "libbluetooth_log",
         "libbluetooth_metrics",
         "libbluetooth_types",
         "libbt-bta-mock",
+        "libbt-btu-main-thread",
         "libbt-common",
         "libbt-stack-mock",
-        "libosi_fake",
+        "libosi",
 
         "libbluetooth_sysprop_mock",
         "libbtcore",
@@ -1673,7 +1676,7 @@ cc_test {
         "libevent",
         "libgmock",
         "liblog",
-        "libosi_fake",
+        "libosi",
     ],
     header_libs: ["libbluetooth_headers"],
     target: {
@@ -1757,7 +1760,7 @@ cc_test {
         "libchrome",
         "libevent",
         "libgmock",
-        "libosi_fake",
+        "libosi",
     ],
     target: {
         host: {
@@ -1797,6 +1800,7 @@ cc_test {
     ],
     srcs: [
         ":BtaDmSources",
+        ":TestCommonMockFunctions",
         ":TestCommonStackConfig",
         ":TestCommonSyncMainHandler",
         ":TestMockBtif",
@@ -1831,7 +1835,7 @@ cc_test {
         "libchrome",
         "libevent",
         "libgmock",
-        "libosi_fake",
+        "libosi",
     ],
     target: {
         host: {

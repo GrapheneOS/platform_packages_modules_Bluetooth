@@ -16,7 +16,6 @@
 
 package android.bluetooth;
 
-import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
@@ -25,8 +24,6 @@ import android.annotation.SystemApi;
 import android.os.Parcel;
 import android.os.Parcelable;
 
-import com.android.bluetooth.flags.Flags;
-
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 
@@ -34,8 +31,6 @@ import java.lang.annotation.RetentionPolicy;
  * GATT offload capabilities. This class will be returned by {@link
  * BluetoothAdapter#getSupportedGattOffloadCapabilities()}.
  */
-@Hide
-@FlaggedApi(Flags.FLAG_GATT_OFFLOAD_API)
 @SystemApi
 public final class GattOffloadCapabilities {
 

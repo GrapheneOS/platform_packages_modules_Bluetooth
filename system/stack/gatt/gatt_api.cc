@@ -798,6 +798,7 @@ void GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
   if (gatt_is_pending_mtu_exchange(p_tcb)) {
     log::debug("Continue MTU pending for other client.");
     // MTU Exchange is in progress, started by other GATT Client. Wait until it is completed.
+    p_tcb->reported_mtu[app_id] = 0;
     return;
   }
 
@@ -830,6 +831,7 @@ void GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
   auto result = attp_send_cl_msg(*clcb.p_tcb, &clcb, GATT_REQ_MTU, &gatt_cl_msg);
   if (result == GATT_SUCCESS || result == GATT_CMD_STARTED) {
     clcb.p_tcb->pending_user_mtu_exchange_value = mtu;
+    clcb.p_tcb->reported_mtu[app_id] = 0;
   } else {
     if (p_reg->app_cb.p_mtu_changed_cb) {
       (*p_reg->app_cb.p_mtu_changed_cb)(conn_id, current_mtu, result);

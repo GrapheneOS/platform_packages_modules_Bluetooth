@@ -299,7 +299,6 @@ public abstract class BluetoothGattCallback {
      * @param status The result of the offload operation.
      */
     @SystemApi
-    @FlaggedApi(Flags.FLAG_GATT_OFFLOAD_API)
     public void onCharacteristicsOffloaded(
             @NonNull BluetoothGatt gatt,
             @Nullable GattOffloadSession session,
@@ -318,7 +317,6 @@ public abstract class BluetoothGattCallback {
      * @param status An status code indicating why the offload session was terminated.
      */
     @SystemApi
-    @FlaggedApi(Flags.FLAG_GATT_OFFLOAD_API)
     public void onCharacteristicsUnoffloaded(
             @NonNull BluetoothGatt gatt, int sessionId, @GattOffloadSession.Status int status) {}
 }

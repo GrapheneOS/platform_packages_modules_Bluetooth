@@ -178,7 +178,7 @@ void sdpu_log_attribute_metrics(const RawAddress& bda, tSDP_DISCOVERY_DB* p_db) 
   for (tSDP_DISC_REC* p_rec = p_db->p_first_rec; p_rec != nullptr; p_rec = p_rec->p_next_rec) {
     uint16_t service_uuid = sdpu_find_most_specific_service_uuid(p_rec);
     if (service_uuid == 0) {
-      log::info("skipping record without service uuid {}", bda);
+      log::verbose("skipping record without service uuid {}", bda);
       continue;
     }
     // Log the existence of a profile role
@@ -387,6 +387,7 @@ tCONN_CB* sdpu_allocate_ccb(void) {
  *
  ******************************************************************************/
 void sdpu_callback(const tCONN_CB& ccb, tSDP_REASON reason) {
+  log::info("SDP discovery completed peer:{} status:{}", ccb.device_address, reason);
   if (ccb.p_cb) {
     (ccb.p_cb)(ccb.device_address, reason);
   } else if (ccb.complete_callback) {
@@ -1558,16 +1559,16 @@ void sdpu_set_avrc_target_version(const tSDP_ATTRIBUTE* p_attr, RawAddress bdadd
   // Check attribute is AVRCP profile description list and get AVRC Target
   // version
   uint16_t avrcp_version = sdpu_is_avrcp_profile_description_list(p_attr);
-  log::info("SDP AVRCP DB Version {:x}", avrcp_version);
+  log::verbose("SDP AVRCP DB Version {:x}", avrcp_version);
   if (avrcp_version == 0) {
-    log::info("Not AVRCP version attribute or version not valid for device {}", bdaddr);
+    log::verbose("Not AVRCP version attribute or version not valid for device {}", bdaddr);
     return;
   }
 
   uint16_t dut_avrcp_version =
           GetInterfaceToProfiles()->profileSpecific_HACK->AVRC_GetProfileVersion();
 
-  log::info("Current DUT AVRCP Version {:x}", dut_avrcp_version);
+  log::verbose("Current DUT AVRCP Version {:x}", dut_avrcp_version);
   // Some remote devices will have interoperation issue when receive higher
   // AVRCP version. If those devices are in IOP database and our version higher
   // than device, we reply a lower version to them.
@@ -1580,8 +1581,8 @@ void sdpu_set_avrc_target_version(const tSDP_ATTRIBUTE* p_attr, RawAddress bdadd
   }
 
   if (iop_version != 0) {
-    log::info("device={} is in IOP database. Reply AVRC Target version {:x} instead of {:x}.",
-              bdaddr, iop_version, avrcp_version);
+    log::verbose("device={} is in IOP database. Reply AVRC Target version {:x} instead of {:x}.",
+                 bdaddr, iop_version, avrcp_version);
     uint8_t* p_version = p_attr->value_ptr + 6;
     UINT16_TO_BE_FIELD(p_version, iop_version);
     return;
@@ -1590,7 +1591,7 @@ void sdpu_set_avrc_target_version(const tSDP_ATTRIBUTE* p_attr, RawAddress bdadd
   // Dynamic AVRCP version. If our version high than remote device's version,
   // reply version same as its. Otherwise, reply default version.
   if (!bluetooth::os::GetSystemPropertyBool(AVRC_DYNAMIC_AVRCP_ENABLE_PROPERTY, true)) {
-    log::info("Dynamic AVRCP version feature is not enabled, skipping this method");
+    log::verbose("Dynamic AVRCP version feature is not enabled, skipping this method");
     return;
   }
 
@@ -1606,9 +1607,9 @@ void sdpu_set_avrc_target_version(const tSDP_ATTRIBUTE* p_attr, RawAddress bdadd
 
   if (!btif_config_get_bin(bdaddr.ToString(), BTIF_STORAGE_KEY_AVRCP_CONTROLLER_VERSION,
                            reinterpret_cast<uint8_t*>(&cached_version), &version_value_size)) {
-    log::info(
+    log::verbose(
             "no cached AVRC Controller version for {}. Reply default AVRC Target "
-            "version {:x}.DUT AVRC Target version {:x}.",
+            "version {:x}. DUT AVRC Target version {:x}.",
             bdaddr, avrcp_version, dut_avrcp_version);
     return;
   }
@@ -1622,9 +1623,9 @@ void sdpu_set_avrc_target_version(const tSDP_ATTRIBUTE* p_attr, RawAddress bdadd
   }
 
   uint16_t negotiated_avrcp_version = std::min(dut_avrcp_version, cached_version);
-  log::info(
+  log::verbose(
           "read cached AVRC Controller version {:x} of {}. DUT AVRC Target version "
-          "{:x}.Negotiated AVRCP version to update peer {:x}.",
+          "{:x}. Negotiated AVRCP version to update peer {:x}.",
           cached_version, bdaddr, dut_avrcp_version, negotiated_avrcp_version);
   uint8_t* p_version = p_attr->value_ptr + 6;
   UINT16_TO_BE_FIELD(p_version, negotiated_avrcp_version);
@@ -1644,23 +1645,23 @@ void sdpu_set_avrc_target_version(const tSDP_ATTRIBUTE* p_attr, RawAddress bdadd
  ******************************************************************************/
 void sdpu_set_avrc_target_features(const tSDP_ATTRIBUTE* p_attr, RawAddress bdaddr,
                                    uint16_t avrcp_version) {
-  log::info("SDP AVRCP Version {:x}", avrcp_version);
+  log::verbose("SDP AVRCP Version {:x}", avrcp_version);
 
   if ((p_attr->id != ATTR_ID_SUPPORTED_FEATURES) || (p_attr->len != 2) ||
       (p_attr->value_ptr == nullptr)) {
-    log::info("Invalid request for AVRC feature ignore");
+    log::verbose("Invalid request for AVRC feature ignore");
     return;
   }
 
   if (avrcp_version == 0) {
-    log::info("AVRCP version not valid for device {}", bdaddr);
+    log::verbose("AVRCP version not valid for device {}", bdaddr);
     return;
   }
 
   // Dynamic AVRCP version. If our version high than remote device's version,
   // reply version same as its. Otherwise, reply default version.
   if (!bluetooth::os::GetSystemPropertyBool(AVRC_DYNAMIC_AVRCP_ENABLE_PROPERTY, true)) {
-    log::info("Dynamic AVRCP version feature is not enabled, skipping this method");
+    log::verbose("Dynamic AVRCP version feature is not enabled, skipping this method");
     return;
   }
   // Read the remote device's AVRC Controller version from local storage
@@ -1684,32 +1685,32 @@ void sdpu_set_avrc_target_features(const tSDP_ATTRIBUTE* p_attr, RawAddress bdad
   // For Cover Art support, at least one of GetImage or GetThumbnail is mandatory
   bool coverart_supported = ((AVRCP_FEAT_CT_CA_BITS & avrcp_peer_features) != 0);
 
-  log::info("SDP AVRCP DB Version 0x{:x}, browse supported {}, cover art supported {}",
-            avrcp_peer_features, browsing_supported, coverart_supported);
+  log::verbose("SDP AVRCP DB Version 0x{:x}, browse supported {}, cover art supported {}",
+               avrcp_peer_features, browsing_supported, coverart_supported);
 
   if (avrcp_version < AVRC_REV_1_4) {
-    log::info("Reset Player App Settings Feature");
+    log::verbose("Reset Player App Settings Feature");
     p_attr->value_ptr[AVRCP_SUPPORTED_FEATURES_POSITION] &= ~AVRCP_APP_SETTINGS_BITMASK;
   } else {
-    log::info("Set Player App Settings Feature");
+    log::verbose("Set Player App Settings Feature");
     p_attr->value_ptr[AVRCP_SUPPORTED_FEATURES_POSITION] |= AVRCP_APP_SETTINGS_BITMASK;
   }
 
   if (avrcp_version < AVRC_REV_1_4 || !browsing_supported) {
-    log::info("Reset Browsing Feature");
+    log::verbose("Reset Browsing Feature");
     p_attr->value_ptr[AVRCP_SUPPORTED_FEATURES_POSITION] &= ~AVRCP_BROWSE_SUPPORT_BITMASK;
     p_attr->value_ptr[AVRCP_SUPPORTED_FEATURES_POSITION] &= ~AVRCP_MULTI_PLAYER_SUPPORT_BITMASK;
   } else {
-    log::info("Set Browsing Feature");
+    log::verbose("Set Browsing Feature");
     p_attr->value_ptr[AVRCP_SUPPORTED_FEATURES_POSITION] |= AVRCP_BROWSE_SUPPORT_BITMASK;
     p_attr->value_ptr[AVRCP_SUPPORTED_FEATURES_POSITION] |= AVRCP_MULTI_PLAYER_SUPPORT_BITMASK;
   }
 
   if (avrcp_version < AVRC_REV_1_6 || !coverart_supported) {
-    log::info("Reset CoverArt Feature");
+    log::verbose("Reset CoverArt Feature");
     p_attr->value_ptr[AVRCP_SUPPORTED_FEATURES_POSITION - 1] &= ~AVRCP_CA_SUPPORT_BITMASK;
   } else {
-    log::info("Set CoverArt Feature");
+    log::verbose("Set CoverArt Feature");
     p_attr->value_ptr[AVRCP_SUPPORTED_FEATURES_POSITION - 1] |= AVRCP_CA_SUPPORT_BITMASK;
   }
 }

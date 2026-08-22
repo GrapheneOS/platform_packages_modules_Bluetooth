@@ -26,7 +26,6 @@
 #include "bta/gatt/bta_gattc_int.h"
 #include "bta/include/bta_gatt_api.h"
 #include "hardware/bt_common_types.h"
-#include "osi/fake/fake_osi.h"
 
 namespace {
 
@@ -78,7 +77,6 @@ static void add_descriptor(std::vector<btgatt_db_element_t>& db, uint16_t handle
 }  // namespace
 
 TEST(BtaGattcPreloadTest, PreloadHashTest) {
-  test::fake::FakeOsi fake_osi;
   std::vector<btgatt_db_element_t> db_elements;
 
   // Replicate database from database_test.cc hash_test
@@ -146,7 +144,6 @@ TEST(BtaGattcPreloadTest, PreloadHashTest) {
 }
 
 TEST(BtaGattcPreloadTest, PreloadHashJavaOrderTest) {
-  test::fake::FakeOsi fake_osi;
   std::vector<btgatt_db_element_t> db_elements;
 
   add_primary_service(db_elements, 0x0001, 0x0005, bluetooth::Uuid::From16Bit(0x1800));
@@ -178,7 +175,6 @@ TEST(BtaGattcPreloadTest, PreloadHashJavaOrderTest) {
 }
 
 TEST(BtaGattcPreloadTest, PreloadHashWithExtendedPropertiesTest) {
-  test::fake::FakeOsi fake_osi;
   std::vector<btgatt_db_element_t> db_elements;
 
   add_primary_service(db_elements, 0x0001, 0x0005, bluetooth::Uuid::From16Bit(0x1800));

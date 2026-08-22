@@ -40,6 +40,8 @@
 #include "stack/include/acl_hci_link_interface.h"
 #include "stack/include/btm_ble_api.h"
 #include "stack/include/btm_client_interface.h"
+#include "stack/include/btm_inq.h"
+#include "stack/include/inq_hci_link_interface.h"
 #include "stack/include/sco_hci_link_interface.h"
 #include "stack/l2cap/l2c_int.h"
 #include "stack/mock/mock_stack_hcic_layer.h"
@@ -490,6 +492,54 @@ TEST_F(StackBtmWithInitFreeTest,
 
   ASSERT_TRUE(disc_cb_called);
   ASSERT_EQ(SCO_ST_UNUSED, p_sco->state);
+}
+
+TEST_F(StackBtmWithInitFreeTest, btm_process_inq_complete_active) {
+  btm_cb.btm_inq_vars.inq_active = BTM_GENERAL_INQUIRY;
+  btm_cb.btm_inq_vars.inqparms.mode = BTM_GENERAL_INQUIRY;
+  btm_cb.neighbor.classic_inquiry.start_time_ms = 1000;
+  btm_cb.neighbor.classic_inquiry.results = 2;
+
+  btm_process_inq_complete(HCI_SUCCESS, BTM_GENERAL_INQUIRY);
+  EXPECT_EQ(btm_cb.btm_inq_vars.inq_active, BTM_INQUIRY_INACTIVE);
+}
+
+TEST_F(StackBtmWithInitFreeTest, btm_process_inq_complete_mode_mismatch) {
+  btm_cb.btm_inq_vars.inq_active = BTM_GENERAL_INQUIRY | BTM_BLE_GENERAL_INQUIRY;
+  btm_cb.btm_inq_vars.inqparms.mode = BTM_GENERAL_INQUIRY | BTM_BLE_GENERAL_INQUIRY;
+
+  btm_process_inq_complete(HCI_SUCCESS, BTM_GENERAL_INQUIRY);
+  EXPECT_EQ(btm_cb.btm_inq_vars.inq_active, BTM_GENERAL_INQUIRY | BTM_BLE_GENERAL_INQUIRY);
+}
+
+TEST_F(StackBtmWithInitFreeTest, btm_process_inq_complete_not_active) {
+  btm_cb.btm_inq_vars.inq_active = 0;
+  btm_process_inq_complete(HCI_SUCCESS, BTM_GENERAL_INQUIRY);
+}
+
+TEST_F(StackBtmWithInitFreeTest, BTM_StartInquiry_DeviceNotUp) {
+  auto orig_device_up = get_btm_client_interface().local.BTM_IsDeviceUp;
+  get_btm_client_interface().local.BTM_IsDeviceUp = []() { return false; };
+
+  EXPECT_EQ(BTM_StartInquiry(nullptr, nullptr), tBTM_STATUS::BTM_WRONG_MODE);
+
+  get_btm_client_interface().local.BTM_IsDeviceUp = orig_device_up;
+}
+
+TEST_F(StackBtmWithInitFreeTest, BTM_StartInquiry_Success_and_Busy) {
+  auto orig_device_up = get_btm_client_interface().local.BTM_IsDeviceUp;
+  get_btm_client_interface().local.BTM_IsDeviceUp = []() { return true; };
+
+  EXPECT_CALL(*bluetooth::hci::testing::mock_hci_layer_,
+              EnqueueCommand(::testing::An<std::unique_ptr<bluetooth::hci::CommandBuilder>>(),
+                             ::testing::An<bluetooth::common::ContextualOnceCallback<void(
+                                     const bluetooth::hci::CommandStatusView&)>>()))
+          .Times(1);
+
+  EXPECT_EQ(BTM_StartInquiry(nullptr, nullptr), tBTM_STATUS::BTM_CMD_STARTED);
+  EXPECT_EQ(BTM_StartInquiry(nullptr, nullptr), tBTM_STATUS::BTM_BUSY);
+
+  get_btm_client_interface().local.BTM_IsDeviceUp = orig_device_up;
 }
 
 using bluetooth::Uuid;

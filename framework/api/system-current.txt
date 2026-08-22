@@ -122,7 +122,7 @@ package android.bluetooth {
     method @NonNull @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public java.util.List<android.bluetooth.BluetoothDevice> getMostRecentlyConnectedDevices();
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int getOffloadedTransportDiscoveryDataScanSupported();
     method @NonNull @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public android.os.Bundle getPreferredAudioProfiles(@NonNull android.bluetooth.BluetoothDevice);
-    method @FlaggedApi("com.android.bluetooth.flags.gatt_offload_api") @Nullable @RequiresPermission(android.Manifest.permission.BLUETOOTH_PRIVILEGED) public android.bluetooth.GattOffloadCapabilities getSupportedGattOffloadCapabilities();
+    method @Nullable @RequiresPermission(android.Manifest.permission.BLUETOOTH_PRIVILEGED) public android.bluetooth.GattOffloadCapabilities getSupportedGattOffloadCapabilities();
     method @NonNull @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public java.util.List<Integer> getSupportedProfiles();
     method @NonNull @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT) public java.util.List<android.os.ParcelUuid> getUuidsList();
     method @RequiresPermission(android.Manifest.permission.BLUETOOTH_PRIVILEGED) public boolean isAutoOnEnabled();
@@ -399,12 +399,12 @@ package android.bluetooth {
   }
 
   public final class BluetoothGatt implements android.bluetooth.BluetoothProfile {
-    method @FlaggedApi("com.android.bluetooth.flags.gatt_offload_api") @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int offloadCharacteristics(@NonNull android.bluetooth.BluetoothGattService, @NonNull java.util.List<android.bluetooth.BluetoothGattCharacteristic>, long, long);
+    method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int offloadCharacteristics(@NonNull android.bluetooth.BluetoothGattService, @NonNull java.util.List<android.bluetooth.BluetoothGattCharacteristic>, long, long);
   }
 
   public abstract class BluetoothGattCallback {
-    method @FlaggedApi("com.android.bluetooth.flags.gatt_offload_api") public void onCharacteristicsOffloaded(@NonNull android.bluetooth.BluetoothGatt, @Nullable android.bluetooth.GattOffloadSession, int);
-    method @FlaggedApi("com.android.bluetooth.flags.gatt_offload_api") public void onCharacteristicsUnoffloaded(@NonNull android.bluetooth.BluetoothGatt, int, int);
+    method public void onCharacteristicsOffloaded(@NonNull android.bluetooth.BluetoothGatt, @Nullable android.bluetooth.GattOffloadSession, int);
+    method public void onCharacteristicsUnoffloaded(@NonNull android.bluetooth.BluetoothGatt, int, int);
   }
 
   @FlaggedApi("com.android.bluetooth.flags.preload_gatt_database") public final class BluetoothGattDatabase implements android.os.Parcelable {
@@ -449,12 +449,12 @@ package android.bluetooth {
   }
 
   public final class BluetoothGattServer implements android.bluetooth.BluetoothProfile {
-    method @FlaggedApi("com.android.bluetooth.flags.gatt_offload_api") @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int offloadCharacteristics(@NonNull android.bluetooth.BluetoothDevice, @NonNull android.bluetooth.BluetoothGattService, @NonNull java.util.List<android.bluetooth.BluetoothGattCharacteristic>, long, long);
+    method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public int offloadCharacteristics(@NonNull android.bluetooth.BluetoothDevice, @NonNull android.bluetooth.BluetoothGattService, @NonNull java.util.List<android.bluetooth.BluetoothGattCharacteristic>, long, long);
   }
 
   public abstract class BluetoothGattServerCallback {
-    method @FlaggedApi("com.android.bluetooth.flags.gatt_offload_api") public void onCharacteristicsOffloaded(@NonNull android.bluetooth.BluetoothDevice, @NonNull android.bluetooth.GattOffloadSession, int);
-    method @FlaggedApi("com.android.bluetooth.flags.gatt_offload_api") public void onCharacteristicsUnoffloaded(@NonNull android.bluetooth.BluetoothDevice, int, int);
+    method public void onCharacteristicsOffloaded(@NonNull android.bluetooth.BluetoothDevice, @NonNull android.bluetooth.GattOffloadSession, int);
+    method public void onCharacteristicsUnoffloaded(@NonNull android.bluetooth.BluetoothDevice, int, int);
   }
 
   public final class BluetoothHapClient implements AutoCloseable android.bluetooth.BluetoothProfile {
@@ -1493,14 +1493,14 @@ package android.bluetooth {
     field @NonNull public static final android.os.Parcelable.Creator<android.bluetooth.BufferConstraints> CREATOR;
   }
 
-  @FlaggedApi("com.android.bluetooth.flags.gatt_offload_api") public final class GattOffloadCapabilities {
+  public final class GattOffloadCapabilities {
     method public int getSupportedClientProperties();
     method public int getSupportedServerProperties();
     method public boolean isClientOffloadSupported();
     method public boolean isServerOffloadSupported();
   }
 
-  @FlaggedApi("com.android.bluetooth.flags.gatt_offload_api") public final class GattOffloadSession implements AutoCloseable {
+  public final class GattOffloadSession implements AutoCloseable {
     method @RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_PRIVILEGED}) public void close();
     method public long getEndpointId();
     method @NonNull public java.util.List<android.bluetooth.BluetoothGattCharacteristic> getGattCharacteristics();

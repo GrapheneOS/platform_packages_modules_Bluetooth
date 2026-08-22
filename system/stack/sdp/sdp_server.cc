@@ -419,7 +419,7 @@ static void process_service_attr_req(tCONN_CB* p_ccb, uint16_t trans_num, uint16
         }
 
         avrc_sdp_version = sdpu_is_avrcp_profile_description_list(p_attr_profile_desc_list_id);
-        log::error("avrc_sdp_version in SDP records {:x}", avrc_sdp_version);
+        log::verbose("avrc_sdp_version in SDP records {:x}", avrc_sdp_version);
         sdpu_set_avrc_target_features(p_attr, p_ccb->device_address, avrc_sdp_version);
       }
     }
@@ -699,7 +699,7 @@ static void process_service_search_attr_req(tCONN_CB* p_ccb, uint16_t trans_num,
         sdpu_set_avrc_target_version(p_attr, p_ccb->device_address);
         if (p_attr->id == ATTR_ID_SUPPORTED_FEATURES && p_attr_profile_desc_list_id != nullptr) {
           avrc_sdp_version = sdpu_is_avrcp_profile_description_list(p_attr_profile_desc_list_id);
-          log::error("avrc_sdp_version in SDP records {:x}", avrc_sdp_version);
+          log::verbose("avrc_sdp_version in SDP records {:x}", avrc_sdp_version);
           sdpu_set_avrc_target_features(p_attr, p_ccb->device_address, avrc_sdp_version);
         }
       }

@@ -26,7 +26,6 @@
 #include "device/include/interop.h"
 #include "device/include/interop_config.h"
 #include "mock_btif_config.h"
-#include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
 #include "profile/avrcp/avrcp_config.h"
 #include "stack/include/avrc_api.h"
@@ -211,21 +210,16 @@ static uint16_t get_avrc_target_feature(tSDP_ATTRIBUTE* p_attr) {
 class StackSdpMockAndFakeTest : public ::testing::Test {
 protected:
   void SetUp() override {
-    fake_osi_ = std::make_unique<test::fake::FakeOsi>();
     bluetooth::testing::stack::l2cap::set_interface(&mock_stack_l2cap_interface_);
     EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_RegisterWithSecurity(_, _, _, _, _, _, _))
             .WillOnce(DoAll(SaveArg<1>(&l2cap_callbacks_), ::testing::ReturnArg<0>()));
     EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_Deregister(_));
   }
 
-  void TearDown() override {
-    bluetooth::testing::stack::l2cap::reset_interface();
-    fake_osi_.reset();
-  }
+  void TearDown() override { bluetooth::testing::stack::l2cap::reset_interface(); }
 
   tL2CAP_APPL_INFO l2cap_callbacks_{};
   bluetooth::testing::stack::l2cap::Mock mock_stack_l2cap_interface_;
-  std::unique_ptr<test::fake::FakeOsi> fake_osi_;
 };
 
 class StackSdpInitTest : public StackSdpMockAndFakeTest {
@@ -669,3 +663,74 @@ TEST_F(StackSdpUtilsTest, sdpu_build_partial_attrib_entry_within_bounds) {
   ASSERT_EQ(offset, 5);
 }
 
+TEST_F(StackSdpUtilsTest, sdpu_set_avrc_target_version_dynamic_disabled) {
+  RawAddress bdaddr;
+  bluetooth::os::SetSystemProperty("persist.bluetooth.dynamic_avrcp.enable", "false");
+  EXPECT_CALL(*localAvrcpVersionMock, AvrcpProfileVersionMock()).WillOnce(Return(AVRC_REV_1_5));
+  EXPECT_CALL(*localIopMock, InteropMatchAddr(INTEROP_AVRCP_1_4_ONLY, bdaddr))
+          .WillOnce(Return(false));
+  EXPECT_CALL(*localIopMock, InteropMatchAddr(INTEROP_AVRCP_1_3_ONLY, bdaddr))
+          .WillOnce(Return(false));
+  sdpu_set_avrc_target_version(&avrcp_attr, bdaddr);
+  ASSERT_EQ(get_avrc_target_version(&avrcp_attr), AVRC_REV_1_5);
+}
+
+TEST_F(StackSdpUtilsTest, sdpu_set_avrc_target_features_dynamic_disabled) {
+  RawAddress bdaddr;
+  bluetooth::os::SetSystemProperty("persist.bluetooth.dynamic_avrcp.enable", "false");
+  set_avrcp_feat_attr(2, ATTR_ID_SUPPORTED_FEATURES, AVRCP_SUPF_TG_1_5);
+  sdpu_set_avrc_target_features(&avrcp_feat_attr, bdaddr, AVRC_REV_1_5);
+  ASSERT_EQ(get_avrc_target_feature(&avrcp_feat_attr), AVRCP_SUPF_TG_1_5);
+}
+
+TEST_F(StackSdpUtilsTest, sdpu_set_avrc_target_features_invalid_avrcp_version_0) {
+  RawAddress bdaddr;
+  set_avrcp_feat_attr(2, ATTR_ID_SUPPORTED_FEATURES, AVRCP_SUPF_TG_1_5);
+  sdpu_set_avrc_target_features(&avrcp_feat_attr, bdaddr, 0);
+  ASSERT_EQ(get_avrc_target_feature(&avrcp_feat_attr), AVRCP_SUPF_TG_1_5);
+}
+
+TEST_F(StackSdpUtilsTest, sdpu_set_avrc_target_features_device_version_1_6_no_cover_art) {
+  RawAddress bdaddr;
+  uint8_t config_0106[2] = {0x06, 0x01};
+  uint8_t feature_0106[2] = {0xC1, 0x00};
+  EXPECT_CALL(*localAvrcpVersionMock, AvrcpProfileVersionMock()).WillOnce(Return(AVRC_REV_1_6));
+  EXPECT_CALL(*localIopMock, InteropMatchAddr(INTEROP_AVRCP_1_4_ONLY, bdaddr))
+          .WillOnce(Return(false));
+  EXPECT_CALL(*localIopMock, InteropMatchAddr(INTEROP_AVRCP_1_3_ONLY, bdaddr))
+          .WillOnce(Return(false));
+  EXPECT_CALL(btif_config_interface_, GetBinLength(bdaddr.ToString(), _)).WillOnce(Return(2));
+  EXPECT_CALL(btif_config_interface_, GetBin(bdaddr.ToString(), _, _, _))
+          .WillOnce(DoAll(SetArrayArgument<2>(config_0106, config_0106 + 2), Return(true)));
+  sdpu_set_avrc_target_version(&avrcp_attr, bdaddr);
+  ASSERT_EQ(get_avrc_target_version(&avrcp_attr), AVRC_REV_1_6);
+  set_avrcp_feat_attr(2, ATTR_ID_SUPPORTED_FEATURES, AVRCP_SUPF_TG_1_5);
+  EXPECT_CALL(btif_config_interface_, GetBinLength(bdaddr.ToString(), _)).WillOnce(Return(2));
+  EXPECT_CALL(btif_config_interface_, GetBin(bdaddr.ToString(), _, _, _))
+          .WillOnce(DoAll(SetArrayArgument<2>(feature_0106, feature_0106 + 2), Return(true)));
+  sdpu_set_avrc_target_features(&avrcp_feat_attr, bdaddr, get_avrc_target_version(&avrcp_attr));
+  ASSERT_EQ(get_avrc_target_feature(&avrcp_feat_attr), AVRCP_SUPF_TG_1_6);
+}
+
+TEST_F(StackSdpUtilsTest, sdpu_log_attribute_metrics_skip_record_without_service_uuid) {
+  tSDP_DISCOVERY_DB db{};
+  tSDP_DISC_REC rec{};
+  db.p_first_rec = &rec;
+  rec.p_first_attr = nullptr;
+  sdpu_log_attribute_metrics(RawAddress::kEmpty, &db);
+}
+
+TEST_F(StackSdpUtilsTest, sdpu_callback_invokes_callbacks) {
+  tCONN_CB ccb{};
+  ccb.device_address = RawAddress("01:02:03:04:05:06");
+  ccb.p_cb = [](const RawAddress&, tSDP_STATUS) {};
+  sdpu_callback(ccb, tSDP_STATUS::SDP_SUCCESS);
+
+  bool complete_cb_called = false;
+  ccb.p_cb = nullptr;
+  ccb.complete_callback = base::BindRepeating(
+          [](bool* called_ptr, const RawAddress&, tSDP_STATUS) { *called_ptr = true; },
+          &complete_cb_called);
+  sdpu_callback(ccb, tSDP_STATUS::SDP_SUCCESS);
+  ASSERT_TRUE(complete_cb_called);
+}

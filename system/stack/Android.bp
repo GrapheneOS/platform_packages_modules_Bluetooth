@@ -383,6 +383,7 @@ cc_defaults {
     srcs: [
         ":BluetoothPacketSources",
         ":RfcommFuzzerSources",
+        ":TestCommonMockFunctions",
         ":TestCommonStackConfig",
         ":TestMockBtif",
         ":TestMockDevice",
@@ -396,6 +397,7 @@ cc_defaults {
         "bluetooth_flags_c_lib_for_test",
         "libaconfig_storage_read_api_cc",
         "libbluetooth_crypto_toolbox",
+        "libbluetooth_gd",
         "libbluetooth_hci_pdl",
         "libbluetooth_log",
         "libbluetooth_metrics_mock",
@@ -403,9 +405,10 @@ cc_defaults {
         "libbluetooth_storage_mock",
         "libbluetooth_sysprop_mock",
         "libbluetooth_types",
+        "libbt-btu-main-thread",
         "libbt-common",
         "libbt-stack-mock",
-        "libosi_fake",
+        "libosi",
     ],
 }
 
@@ -496,10 +499,10 @@ cc_defaults {
     srcs: [
         ":BluetoothPacketSources",
         ":SmpFuzzerSources",
+        ":TestCommonMockFunctions",
         ":TestCommonStackConfig",
         ":TestMockBtif",
         ":TestMockDevice",
-        ":TestMockMainShim",
         ":TestMockMainShim",
         ":TestMockMainShimEntry",
     ],
@@ -518,10 +521,11 @@ cc_defaults {
         "libbluetooth_storage_mock",
         "libbluetooth_sysprop_mock",
         "libbluetooth_types",
+        "libbt-btu-main-thread",
         "libbt-common",
         "libbt-stack-mock",
         "libevent",
-        "libosi_fake",
+        "libosi",
     ],
 }
 
@@ -1112,6 +1116,7 @@ cc_test {
         "packages/modules/Bluetooth/system/gd",
     ],
     srcs: [
+        ":TestCommonMockFunctions",
         ":TestMockBtif",
         ":TestMockDevice",
         "avct/avct_api.cc",
@@ -1140,13 +1145,14 @@ cc_test {
         "libbluetooth_private_gatt_rs_bridge", // TODO: remove this dependency
         "libbluetooth_sysprop_mock",
         "libbluetooth_types",
+        "libbt-btu-main-thread",
         "libbt-common",
         "libbt-stack-mock",
         "libchrome",
         "libevent",
         "libgmock",
         "liblog",
-        "libosi_fake",
+        "libosi",
     ],
     target: {
         host: {
@@ -1668,7 +1674,7 @@ cc_test {
         "libgmock",
         "liblc3",
         "liblog",
-        "libosi_fake",
+        "libosi",
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
@@ -2276,7 +2282,7 @@ cc_test {
         "libevent",
         "libgmock",
         "liblog",
-        "libosi_fake",
+        "libosi",
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
@@ -2420,6 +2426,7 @@ cc_test {
     ],
     srcs: [
         ":OsiCompatSources",
+        ":TestCommonMockFunctions",
         ":TestCommonStackConfig",
         ":TestCommonSyncMainHandler",
         ":TestMockBtif",
@@ -2452,7 +2459,7 @@ cc_test {
         "libgmock",
         "liblc3",
         "liblog",
-        "libosi_fake",
+        "libosi",
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
@@ -2503,6 +2510,7 @@ cc_test {
     ],
     srcs: [
         ":LegacyStackSdp",
+        ":TestCommonMockFunctions",
         ":TestMockBtif",
         ":TestMockMainShim",
         "test/sdp/stack_sdp_api_test.cc",
@@ -2529,7 +2537,7 @@ cc_test {
         "libflagtest",
         "libgmock",
         "liblog",
-        "libosi_fake",
+        "libosi",
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",

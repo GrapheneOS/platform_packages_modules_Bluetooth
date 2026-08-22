@@ -239,7 +239,6 @@ public abstract class BluetoothGattServerCallback {
      *     GattOffloadSession#STATUS_SUCCESS}.
      */
     @SystemApi
-    @FlaggedApi(Flags.FLAG_GATT_OFFLOAD_API)
     public void onCharacteristicsOffloaded(
             @NonNull BluetoothDevice device,
             @NonNull GattOffloadSession session,
@@ -268,7 +267,6 @@ public abstract class BluetoothGattServerCallback {
      * @param status An integer status code indicating why the offload session was terminated.
      */
     @SystemApi
-    @FlaggedApi(Flags.FLAG_GATT_OFFLOAD_API)
     public void onCharacteristicsUnoffloaded(
             @NonNull BluetoothDevice device,
             int sessionId,

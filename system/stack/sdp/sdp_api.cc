@@ -157,6 +157,9 @@ bool SDP_ServiceSearchRequest(const RawAddress& bd_addr, tSDP_DISCOVERY_DB* p_db
     return false;
   }
 
+  log::info("Starting SDP ServiceSearchRequest peer:{} num_uuids:{}", bd_addr,
+            p_db->num_uuid_filters);
+
   p_ccb->disc_state = SDP_DISC_WAIT_CONN;
   p_ccb->p_db = p_db;
   p_ccb->p_cb = p_cb;
@@ -187,6 +190,9 @@ bool SDP_ServiceSearchAttributeRequest(const RawAddress& bd_addr, tSDP_DISCOVERY
     sdpu_dump_all_ccb();
     return false;
   }
+
+  log::info("Starting SDP ServiceSearchAttributeRequest peer:{} num_uuids:{} num_attrs:{}", bd_addr,
+            p_db->num_uuid_filters, p_db->num_attr_filters);
 
   p_ccb->disc_state = SDP_DISC_WAIT_CONN;
   p_ccb->p_db = p_db;
@@ -220,6 +226,9 @@ bool SDP_ServiceSearchAttributeRequest2(
     sdpu_dump_all_ccb();
     return false;
   }
+
+  log::info("Starting SDP ServiceSearchAttributeRequest2 peer:{} num_uuids:{} num_attrs:{}",
+            bd_addr, p_db->num_uuid_filters, p_db->num_attr_filters);
 
   p_ccb->disc_state = SDP_DISC_WAIT_CONN;
   p_ccb->p_db = p_db;
@@ -749,6 +758,7 @@ tSDP_STATUS SDP_DiDiscover(const RawAddress& remote_device, tSDP_DISCOVERY_DB* p
   Uuid init_uuid = Uuid::From16Bit(di_uuid);
 
   if (SDP_InitDiscoveryDb(p_db, len, num_uuids, &init_uuid, 0, NULL)) {
+    log::info("Starting SDP DiDiscover peer:{}", remote_device);
     if (SDP_ServiceSearchRequest(remote_device, p_db, p_cb)) {
       result = tSDP_STATUS::SDP_SUCCESS;
     }

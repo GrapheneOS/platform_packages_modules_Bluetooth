@@ -148,7 +148,7 @@ class BassClientStateMachine extends StateMachine {
     @VisibleForTesting int mNumOfBroadcastReceiverStates = 0;
     int mNumOfReadyBroadcastReceiverStates = 0;
     @VisibleForTesting int mPendingOperation = -1;
-    @VisibleForTesting byte mPendingSourceId = -1;
+    @VisibleForTesting int mPendingSourceId = -1;
     @VisibleForTesting BluetoothLeBroadcastMetadata mPendingMetadata = null;
 
     private final Map<Integer, Boolean> mPendingRemove = new HashMap<>();
@@ -376,7 +376,8 @@ class BassClientStateMachine extends StateMachine {
         return mPendingRemove.getOrDefault(sourceId, false);
     }
 
-    private void setPendingRemove(Integer sourceId, boolean remove) {
+    @VisibleForTesting
+    void setPendingRemove(Integer sourceId, boolean remove) {
         if (remove) {
             mPendingRemove.put(sourceId, remove);
         } else {
@@ -1603,7 +1604,7 @@ class BassClientStateMachine extends StateMachine {
         return res;
     }
 
-    private boolean isItRightTimeToUpdateBroadcastPin(byte sourceId) {
+    private boolean isItRightTimeToUpdateBroadcastPin(int sourceId) {
         Collection<BluetoothLeBroadcastReceiveState> recvStates =
                 mBluetoothLeBroadcastReceiveStates.values();
         Iterator<BluetoothLeBroadcastReceiveState> iterator = recvStates.iterator();
@@ -1706,13 +1707,27 @@ class BassClientStateMachine extends StateMachine {
             }
             if (!writeBassControlPoint(updateSourceInfo)) {
                 Log.e(TAG, "handleSourceSynchronizationChange: writeBassControlPoint failed");
-                mService.getCallbacks()
-                        .notifySourceModifyFailed(
-                                mDevice, sourceId, BluetoothStatusCodes.ERROR_UNKNOWN);
+                if (setPendingRemove) {
+                    mService.getCallbacks()
+                            .notifySourceRemoveFailed(
+                                    mDevice, sourceId, BluetoothStatusCodes.ERROR_UNKNOWN);
+                    if (mPendingSourceToSwitch != null) {
+                        mService.getCallbacks()
+                                .notifySourceAddFailed(
+                                        mDevice,
+                                        mPendingSourceToSwitch,
+                                        BluetoothStatusCodes.ERROR_UNKNOWN);
+                        mPendingSourceToSwitch = null;
+                    }
+                } else {
+                    mService.getCallbacks()
+                            .notifySourceModifyFailed(
+                                    mDevice, sourceId, BluetoothStatusCodes.ERROR_UNKNOWN);
+                }
                 return;
             }
             mPendingOperation = UPDATE_BCAST_SOURCE;
-            mPendingSourceId = (byte) sourceId;
+            mPendingSourceId = sourceId;
 
             /* Mark source as pending remove after sink stop synchronization */
             if (setPendingRemove) {
@@ -1757,7 +1772,7 @@ class BassClientStateMachine extends StateMachine {
                 return;
             }
             mPendingOperation = REMOVE_BCAST_SOURCE;
-            mPendingSourceId = (byte) sourceId;
+            mPendingSourceId = sourceId;
             transitionTo(mConnectedProcessing);
             sendMessageDelayed(
                     GATT_TXN_TIMEOUT, REMOVE_BCAST_SOURCE, BassConstants.GATT_TXN_TIMEOUT_MS);
@@ -1898,7 +1913,7 @@ class BassClientStateMachine extends StateMachine {
                 case SET_BCAST_CODE -> {
                     BluetoothLeBroadcastReceiveState recvState =
                             (BluetoothLeBroadcastReceiveState) message.obj;
-                    if (!isItRightTimeToUpdateBroadcastPin((byte) recvState.getSourceId())) {
+                    if (!isItRightTimeToUpdateBroadcastPin(recvState.getSourceId())) {
                         Log.d(TAG, "Ignore SET_BCAST now, but restore it for later");
                         break;
                     }
@@ -1913,7 +1928,7 @@ class BassClientStateMachine extends StateMachine {
                         break;
                     }
                     mPendingOperation = message.what;
-                    mPendingSourceId = (byte) recvState.getSourceId();
+                    mPendingSourceId = recvState.getSourceId();
                     transitionTo(mConnectedProcessing);
                     sendMessageDelayed(
                             GATT_TXN_TIMEOUT,
@@ -2002,8 +2017,19 @@ class BassClientStateMachine extends StateMachine {
             }
             case UPDATE_BCAST_SOURCE -> {
                 if (!isSuccess(status)) {
-                    mService.getCallbacks()
-                            .notifySourceModifyFailed(mDevice, mPendingSourceId, status);
+                    if (isPendingRemove(mPendingSourceId)) {
+                        mService.getCallbacks()
+                                .notifySourceRemoveFailed(mDevice, mPendingSourceId, status);
+                        setPendingRemove(mPendingSourceId, false);
+                    } else {
+                        mService.getCallbacks()
+                                .notifySourceModifyFailed(mDevice, mPendingSourceId, status);
+                    }
+                    if (mPendingSourceToSwitch != null) {
+                        mService.getCallbacks()
+                                .notifySourceAddFailed(mDevice, mPendingSourceToSwitch, status);
+                        mPendingSourceToSwitch = null;
+                    }
                     mPendingMetadata = null;
                     removeMessages(CANCEL_PENDING_SOURCE_OPERATION);
                 }

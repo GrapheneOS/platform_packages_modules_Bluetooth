@@ -244,14 +244,13 @@ public final class AdvertiseData implements Parcelable {
 
     /** Builder for {@link AdvertiseData}. */
     public static final class Builder {
-        private final List<ParcelUuid> mServiceUuids = new ArrayList<ParcelUuid>();
-        private final List<ParcelUuid> mServiceSolicitationUuids = new ArrayList<ParcelUuid>();
+        private final List<ParcelUuid> mServiceUuids = new ArrayList<>();
+        private final List<ParcelUuid> mServiceSolicitationUuids = new ArrayList<>();
 
-        private final List<TransportDiscoveryData> mTransportDiscoveryData =
-                new ArrayList<TransportDiscoveryData>();
+        private final List<TransportDiscoveryData> mTransportDiscoveryData = new ArrayList<>();
 
-        private final SparseArray<byte[]> mManufacturerSpecificData = new SparseArray<byte[]>();
-        private final Map<ParcelUuid, byte[]> mServiceData = new ArrayMap<ParcelUuid, byte[]>();
+        private final SparseArray<byte[]> mManufacturerSpecificData = new SparseArray<>();
+        private final Map<ParcelUuid, byte[]> mServiceData = new ArrayMap<>();
         private boolean mIncludeTxPowerLevel;
         private boolean mIncludeDeviceName;
 

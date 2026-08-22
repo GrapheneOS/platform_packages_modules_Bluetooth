@@ -26,7 +26,6 @@ import static android.bluetooth.BluetoothUtils.logRemoteException;
 import static java.util.Objects.requireNonNull;
 
 import android.annotation.CallbackExecutor;
-import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
@@ -724,7 +723,6 @@ public final class BluetoothGatt implements BluetoothProfile {
         /** Callback indicating whether GATT characteristics offload has been added. */
         @Hide
         @RequiresNoPermission
-        @FlaggedApi(Flags.FLAG_GATT_OFFLOAD_API)
         /* package */ void onCharacteristicsOffloaded(
                 BluetoothDevice device, GattOffloadSession session, int status) {
             Log.d(
@@ -752,7 +750,6 @@ public final class BluetoothGatt implements BluetoothProfile {
         @Hide
         @Override
         @RequiresNoPermission
-        @FlaggedApi(Flags.FLAG_GATT_OFFLOAD_API)
         public void onCharacteristicsUnoffloaded(
                 BluetoothDevice device, int sessionId, int status) {
             Log.d(
@@ -1270,7 +1267,7 @@ public final class BluetoothGatt implements BluetoothProfile {
     @RequiresLegacyBluetoothPermission
     @RequiresNoPermission
     public List<BluetoothGattService> getServices() {
-        List<BluetoothGattService> result = new ArrayList<BluetoothGattService>();
+        List<BluetoothGattService> result = new ArrayList<>();
 
         for (BluetoothGattService service : mServices) {
             if (service.getDevice().equals(mDevice)) {
@@ -2117,7 +2114,6 @@ public final class BluetoothGatt implements BluetoothProfile {
      * @throws IllegalStateException if GATT client offload is not supported.
      */
     @SystemApi
-    @FlaggedApi(Flags.FLAG_GATT_OFFLOAD_API)
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
     public @GattOffloadSession.Status int offloadCharacteristics(
@@ -2207,7 +2203,6 @@ public final class BluetoothGatt implements BluetoothProfile {
      * @throws IllegalStateException if BluetoothGatt service not available.
      */
     @Hide
-    @FlaggedApi(Flags.FLAG_GATT_OFFLOAD_API)
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
     public void unoffloadCharacteristics(@NonNull GattOffloadSession session) {
