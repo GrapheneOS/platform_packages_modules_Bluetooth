@@ -778,6 +778,7 @@ static void l2c_csm_w4_l2cap_connect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void* p
 
     case L2CEVT_L2CAP_CONNECT_RSP: /* Got peer connect confirm */
       p_ccb->remote_cid = p_ci->remote_cid;
+      p_ccb->local_id = 0;
       if (p_ccb->p_lcb->transport == BT_TRANSPORT_LE) {
         /* Connection is completed */
         alarm_cancel(p_ccb->l2c_ccb_timer);
@@ -805,6 +806,7 @@ static void l2c_csm_w4_l2cap_connect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void* p
     case L2CEVT_L2CAP_CREDIT_BASED_CONNECT_RSP:
       alarm_cancel(p_ccb->l2c_ccb_timer);
       p_ccb->chnl_state = CST_OPEN;
+      p_ccb->local_id = 0;
       log::verbose("Calling credit_based_connect_cfm(),cid {}, result:{}", p_ccb->local_cid,
                    tL2CAP_CONN::OK);
 

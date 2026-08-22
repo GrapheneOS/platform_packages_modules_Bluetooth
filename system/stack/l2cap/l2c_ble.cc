@@ -573,7 +573,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       /* For all channels, see whose identifier matches this id */
       for (temp_p_ccb = p_lcb->ccb_queue.p_first_ccb; temp_p_ccb;
            temp_p_ccb = temp_p_ccb->p_next_ccb) {
-        if (temp_p_ccb->local_id == id) {
+        if (temp_p_ccb->local_id == id && temp_p_ccb->chnl_state == CST_W4_L2CAP_CONNECT_RSP) {
           p_ccb = temp_p_ccb;
           break;
         }
@@ -885,7 +885,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       /* For all channels, see whose identifier matches this id */
       for (temp_p_ccb = p_lcb->ccb_queue.p_first_ccb; temp_p_ccb;
            temp_p_ccb = temp_p_ccb->p_next_ccb) {
-        if (temp_p_ccb->local_id == id) {
+        if (temp_p_ccb->local_id == id && temp_p_ccb->chnl_state == CST_W4_L2CAP_CONNECT_RSP) {
           p_ccb = temp_p_ccb;
           break;
         }
