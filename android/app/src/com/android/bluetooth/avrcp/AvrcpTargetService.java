@@ -76,6 +76,7 @@ public class AvrcpTargetService extends ProfileService {
     private final BluetoothEventLogger mMediaKeyEventLogger =
             new BluetoothEventLogger(MEDIA_KEY_EVENT_LOGGER_SIZE, MEDIA_KEY_EVENT_LOGGER_TITLE);
 
+    private final boolean mAvrcpLazyInitialization = Flags.avrcpLazyInitialization();
     private final BroadcastReceiver mUserUnlockedReceiver =
             new BroadcastReceiver() {
                 @Override
@@ -90,7 +91,7 @@ public class AvrcpTargetService extends ProfileService {
                         Log.e(TAG, "userChangeReceiver received an invalid EXTRA_USER_HANDLE");
                         return;
                     }
-                    if (Flags.avrcpLazyInitialization()) {
+                    if (mAvrcpLazyInitialization) {
                         synchronized (mUserUnlockedReceiver) {
                             if (!mReceiverRegistered) {
                                 return;
@@ -159,13 +160,14 @@ public class AvrcpTargetService extends ProfileService {
         mUserManager = requireNonNull(userManager);
         mAudioManager =
                 requireNonNullElseGet(audioManager, () -> obtainSystemService(AudioManager.class));
-        AvrcpNativeCallback nativeCallback = new AvrcpNativeCallback(adapterService, this);
+        AvrcpNativeCallback nativeCallback =
+                new AvrcpNativeCallback(adapterService, this, mAvrcpLazyInitialization);
         mNativeInterface =
                 requireNonNullElseGet(
                         nativeInterface,
                         () -> new AvrcpNativeInterface(adapterService, nativeCallback));
 
-        if (Flags.avrcpLazyInitialization()) {
+        if (mAvrcpLazyInitialization) {
             mMediaPlayerList = null;
             mPlayerSettingsManager = null;
         } else {
@@ -189,7 +191,7 @@ public class AvrcpTargetService extends ProfileService {
                         volumeManager,
                         () -> new AvrcpVolumeManager(adapterService, storage, mNativeInterface));
 
-        if (!Flags.avrcpLazyInitialization()) {
+        if (!mAvrcpLazyInitialization) {
             if (userManager.isUserUnlocked()) {
                 mMediaPlayerList.init(new ListCallback());
             }
@@ -208,7 +210,7 @@ public class AvrcpTargetService extends ProfileService {
             }
         }
 
-        if (!Flags.avrcpLazyInitialization()) {
+        if (!mAvrcpLazyInitialization) {
             mIsVfsCoverArtEnabled = mMediaPlayerList.isVfsCoverArtEnabled();
         } else {
             mIsVfsCoverArtEnabled =
@@ -329,7 +331,7 @@ public class AvrcpTargetService extends ProfileService {
     public void cleanup() {
         Log.v(TAG, "cleanup()");
 
-        if (Flags.avrcpLazyInitialization()) {
+        if (mAvrcpLazyInitialization) {
             mNativeInterface.cleanup();
             mHandler.removeCallbacksAndMessages(null);
             cleanupLazyComponents();
@@ -346,14 +348,14 @@ public class AvrcpTargetService extends ProfileService {
         }
 
         unregisterReceiver(mReceiver);
-        if (!Flags.avrcpLazyInitialization()) {
+        if (!mAvrcpLazyInitialization) {
             // We check the interfaces first since they only get set on User Unlocked
             mPlayerSettingsManager.cleanup();
             mMediaPlayerList.cleanup();
             mNativeInterface.cleanup();
         }
         mVolumeManager.cleanup();
-        if (!Flags.avrcpLazyInitialization()) {
+        if (!mAvrcpLazyInitialization) {
             getApplicationContext().unregisterReceiver(mUserUnlockedReceiver);
         }
     }
@@ -380,7 +382,7 @@ public class AvrcpTargetService extends ProfileService {
     /** Informs {@link AvrcpVolumeManager} that a new device is connected */
     void deviceConnected(BluetoothDevice device, boolean absoluteVolume) {
         Log.v(TAG, "deviceConnected: device=" + device + " absoluteVolume=" + absoluteVolume);
-        if (Flags.avrcpLazyInitialization()) {
+        if (mAvrcpLazyInitialization) {
             mConnectedDevices.add(device);
             if (mConnectedDevices.size() == 1) {
                 initLazyComponents();
@@ -392,7 +394,7 @@ public class AvrcpTargetService extends ProfileService {
     /** Informs {@link AvrcpVolumeManager} that a device is disconnected */
     void deviceDisconnected(BluetoothDevice device) {
         Log.v(TAG, "deviceDisconnected: device=" + device);
-        if (Flags.avrcpLazyInitialization()) {
+        if (mAvrcpLazyInitialization) {
             mConnectedDevices.remove(device);
             if (mConnectedDevices.isEmpty()) {
                 cleanupLazyComponents();
@@ -477,7 +479,7 @@ public class AvrcpTargetService extends ProfileService {
      * add its handle from {@link AvrcpCoverArtService}.
      */
     Metadata getSongInfo(String mediaId) {
-        if (Flags.avrcpLazyInitialization()) {
+        if (mAvrcpLazyInitialization) {
             return mActiveSession
                     .map(
                             session -> {
@@ -505,7 +507,7 @@ public class AvrcpTargetService extends ProfileService {
 
     /** Returns the current play status of the active player from {@link MediaPlayerList}. */
     PlayStatus getPlayState() {
-        if (Flags.avrcpLazyInitialization()) {
+        if (mAvrcpLazyInitialization) {
             return mActiveSession
                     .map(
                             session ->
@@ -527,7 +529,7 @@ public class AvrcpTargetService extends ProfileService {
 
     /** Returns the current media ID of the active player from {@link MediaPlayerList}. */
     String getCurrentMediaId() {
-        if (Flags.avrcpLazyInitialization()) {
+        if (mAvrcpLazyInitialization) {
             return mActiveSession
                     .map(
                             session -> {
@@ -563,7 +565,7 @@ public class AvrcpTargetService extends ProfileService {
      * the queued items, add its handle from {@link AvrcpCoverArtService}.
      */
     List<Metadata> getNowPlayingList() {
-        if (Flags.avrcpLazyInitialization()) {
+        if (mAvrcpLazyInitialization) {
             return mActiveSession
                     .map(
                             session -> {
@@ -625,7 +627,7 @@ public class AvrcpTargetService extends ProfileService {
      * subdirectories of the Bluetooth player. See {@link MediaPlayerList} class description.
      */
     int getCurrentPlayerId() {
-        if (Flags.avrcpLazyInitialization()) {
+        if (mAvrcpLazyInitialization) {
             return mActiveSession
                     .map(session -> session.mMediaPlayerList.getCurrentPlayerId())
                     .orElseGet(
@@ -644,7 +646,7 @@ public class AvrcpTargetService extends ProfileService {
      * of the Bluetooth player. See {@link MediaPlayerList} class description.
      */
     List<PlayerInfo> getMediaPlayerList() {
-        if (Flags.avrcpLazyInitialization()) {
+        if (mAvrcpLazyInitialization) {
             return mActiveSession
                     .map(session -> session.mMediaPlayerList.getMediaPlayerList())
                     .orElseGet(
@@ -659,7 +661,7 @@ public class AvrcpTargetService extends ProfileService {
     /** See {@link MediaPlayerList#setBrowsedPlayer}. */
     void setBrowsedPlayer(
             int playerId, String currentPath, MediaPlayerList.SetBrowsedPlayerCallback cb) {
-        if (Flags.avrcpLazyInitialization()) {
+        if (mAvrcpLazyInitialization) {
             AvrcpSession session = mActiveSession.orElse(null);
             if (session != null) {
                 session.mMediaPlayerList.setBrowsedPlayer(playerId, currentPath, cb);
@@ -674,7 +676,7 @@ public class AvrcpTargetService extends ProfileService {
 
     /** See {@link MediaPlayerList#setAddressedPlayer}. */
     int setAddressedPlayer(int playerId) {
-        if (Flags.avrcpLazyInitialization()) {
+        if (mAvrcpLazyInitialization) {
             return mActiveSession
                     .map(session -> session.mMediaPlayerList.setAddressedPlayer(playerId))
                     .orElseGet(
@@ -688,7 +690,7 @@ public class AvrcpTargetService extends ProfileService {
 
     /** See {@link MediaPlayerList#getFolderItems}. */
     void getFolderItems(int playerId, String mediaId, MediaPlayerList.GetFolderItemsCallback cb) {
-        if (Flags.avrcpLazyInitialization()) {
+        if (mAvrcpLazyInitialization) {
             AvrcpSession session = mActiveSession.orElse(null);
             if (session != null) {
                 session.mMediaPlayerList.getFolderItems(
@@ -734,7 +736,7 @@ public class AvrcpTargetService extends ProfileService {
 
     /** See {@link MediaPlayerList#playItem}. */
     void playItem(int playerId, boolean nowPlaying, String mediaId) {
-        if (Flags.avrcpLazyInitialization()) {
+        if (mAvrcpLazyInitialization) {
             AvrcpSession session = mActiveSession.orElse(null);
             if (session != null) {
                 // NOTE: playerId isn't used if nowPlaying is true, since its assumed to be the
@@ -855,7 +857,7 @@ public class AvrcpTargetService extends ProfileService {
         MediaPlayerWrapper activePlayer;
         MediaPlayerWrapper addressedPlayer;
 
-        if (Flags.avrcpLazyInitialization()) {
+        if (mAvrcpLazyInitialization) {
             initLazyComponents();
             AvrcpSession session = mActiveSession.get();
             activePlayer = session.mMediaPlayerList.getActivePlayer();
@@ -962,7 +964,7 @@ public class AvrcpTargetService extends ProfileService {
 
     /** Called from native to update current active player shuffle mode. */
     boolean setShuffleMode(int shuffleMode) {
-        if (Flags.avrcpLazyInitialization()) {
+        if (mAvrcpLazyInitialization) {
             return mActiveSession
                     .map(
                             session ->
@@ -979,7 +981,7 @@ public class AvrcpTargetService extends ProfileService {
 
     /** Called from native to update current active player repeat mode. */
     boolean setRepeatMode(int repeatMode) {
-        if (Flags.avrcpLazyInitialization()) {
+        if (mAvrcpLazyInitialization) {
             return mActiveSession
                     .map(session -> session.mPlayerSettingsManager.setPlayerRepeatMode(repeatMode))
                     .orElseGet(
@@ -993,7 +995,7 @@ public class AvrcpTargetService extends ProfileService {
 
     /** Called from native to get the current active player repeat mode. */
     int getRepeatMode() {
-        if (Flags.avrcpLazyInitialization()) {
+        if (mAvrcpLazyInitialization) {
             return mActiveSession
                     .map(session -> session.mPlayerSettingsManager.getPlayerRepeatMode())
                     .orElseGet(
@@ -1007,7 +1009,7 @@ public class AvrcpTargetService extends ProfileService {
 
     /** Called from native to get the current active player shuffle mode. */
     int getShuffleMode() {
-        if (Flags.avrcpLazyInitialization()) {
+        if (mAvrcpLazyInitialization) {
             return mActiveSession
                     .map(session -> session.mPlayerSettingsManager.getPlayerShuffleMode())
                     .orElseGet(
@@ -1075,7 +1077,7 @@ public class AvrcpTargetService extends ProfileService {
         StringBuilder tempBuilder = new StringBuilder();
         tempBuilder.append("AVRCP version: ").append(mAvrcpVersion).append("\n");
 
-        if (Flags.avrcpLazyInitialization()) {
+        if (mAvrcpLazyInitialization) {
             AvrcpSession session = mActiveSession.orElse(null);
             if (session != null) {
                 session.mMediaPlayerList.dump(tempBuilder);
