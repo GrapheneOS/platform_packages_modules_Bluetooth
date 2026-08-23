@@ -628,6 +628,12 @@ public:
         } else {
           log::error("State={} Event={}. Unable to create big, big_handle={}, status={}",
                      ToString(GetState()), event, evt->big_handle, evt->status);
+          if (GetState() != BroadcastStateMachine::State::STOPPING) {
+            SetState(State::CONFIGURED);
+            callbacks_->OnStateMachineEvent(GetBroadcastId(), GetState(), evt);
+          } else {
+            DisableAnnouncement();
+          }
         }
       } break;
       case HCI_BLE_TERM_BIG_CPL_EVT: {
