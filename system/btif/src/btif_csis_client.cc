@@ -140,7 +140,7 @@ public:
   }
 
   /* Callback for lock changed in the group */
-  virtual void OnGroupLockChanged(int group_id, bool locked, CsisGroupLockStatus status) override {
+  void OnGroupLockChanged(int group_id, bool locked, CsisGroupLockStatus status) override {
     do_in_jni_thread(BindOnce(&CsisClientCallbacks::OnGroupLockChanged, Unretained(callbacks_),
                               group_id, locked, status));
   }

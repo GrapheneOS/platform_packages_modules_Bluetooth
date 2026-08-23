@@ -161,7 +161,7 @@ struct le_impl : public bluetooth::hci::LeAddressManagerCallback {
             controller.GetLeResolvingListSize(), &controller_);
   }
 
-  ~le_impl() {
+  ~le_impl() override {
     if (address_manager_registered) {
       le_address_manager_->UnregisterSync(this);
     }

@@ -46,7 +46,7 @@ using Record = bluetooth::common::TimestampedEntry<std::string>;
 
 class LeAudioLogHistoryImpl : public LeAudioLogHistory {
 public:
-  ~LeAudioLogHistoryImpl(void) { history_.reset(); }
+  ~LeAudioLogHistoryImpl(void) override { history_.reset(); }
 
   LeAudioLogHistoryImpl(void) {
     history_ = std::make_shared<TimestampedStringCircularBuffer>(kLeAudioLogHistoryBufferSize);
@@ -74,12 +74,12 @@ public:
   }
 
   void AddLogHistory(const std::string& tag, int group_id, const RawAddress& addr,
-                     const std::string& msg, const std::string& extra) {
+                     const std::string& msg, const std::string& extra) override {
     add_logs_history_common(tag, group_id, addr, msg, extra);
   }
 
   void AddLogHistory(const std::string& tag, int group_id, const RawAddress& addr,
-                     const std::string& msg) {
+                     const std::string& msg) override {
     AddLogHistory(tag, group_id, addr, msg, std::string());
   }
 

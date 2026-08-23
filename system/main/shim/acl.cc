@@ -238,7 +238,7 @@ struct ClassicConnectionDescriptor : public ConnectionDescriptor {
       : ConnectionDescriptor(creation_time, teardown_time, handle, is_locally_initiated,
                              disconnect_reason),
         remote_address_(remote_address) {}
-  virtual std::string GetPrivateRemoteAddress() const {
+  std::string GetPrivateRemoteAddress() const override {
     return remote_address_.ToRedactedStringForLogging();
   }
 };
@@ -251,7 +251,7 @@ struct LeConnectionDescriptor : public ConnectionDescriptor {
       : ConnectionDescriptor(creation_time, teardown_time, handle, is_locally_initiated,
                              disconnect_reason),
         remote_address_with_type_(remote_address_with_type) {}
-  std::string GetPrivateRemoteAddress() const {
+  std::string GetPrivateRemoteAddress() const override {
     return remote_address_with_type_.ToRedactedStringForLogging();
   }
 };
@@ -494,7 +494,7 @@ public:
 
   void OnSniffSubrating(hci::ErrorCode hci_status, uint16_t maximum_transmit_latency,
                         uint16_t maximum_receive_latency, uint16_t minimum_remote_timeout,
-                        uint16_t minimum_local_timeout) {
+                        uint16_t minimum_local_timeout) override {
     TRY_POSTING_ON_MAIN(interface_.on_sniff_subrating, ToLegacyHciErrorCode(hci_status), handle_,
                         maximum_transmit_latency, maximum_receive_latency, minimum_remote_timeout,
                         minimum_local_timeout);
@@ -704,23 +704,23 @@ public:
   }
 
   void OnConnectionUpdate(hci::ErrorCode hci_status, uint16_t connection_interval,
-                          uint16_t connection_latency, uint16_t supervision_timeout) {
+                          uint16_t connection_latency, uint16_t supervision_timeout) override {
     TRY_POSTING_ON_MAIN(interface_.on_connection_update, ToLegacyHciErrorCode(hci_status), handle_,
                         connection_interval, connection_latency, supervision_timeout);
   }
   void OnParameterUpdateRequest(uint16_t interval_min, uint16_t interval_max, uint16_t latency,
-                                uint16_t supervision_timeout) {
+                                uint16_t supervision_timeout) override {
     TRY_POSTING_ON_MAIN(interface_.on_parameter_update_request, handle_, interval_min, interval_max,
                         latency, supervision_timeout);
   }
   void OnDataLengthChange(uint16_t max_tx_octets, uint16_t max_tx_time, uint16_t max_rx_octets,
-                          uint16_t max_rx_time, uint8_t phys) {
+                          uint16_t max_rx_time, uint8_t phys) override {
     TRY_POSTING_ON_MAIN(interface_.on_data_length_change, handle_, max_tx_octets, max_tx_time,
                         max_rx_octets, max_rx_time, phys);
   }
   void OnLeSubrateChange(hci::ErrorCode hci_status, uint16_t subrate_factor,
                          uint16_t peripheral_latency, uint16_t continuation_number,
-                         uint16_t supervision_timeout) {
+                         uint16_t supervision_timeout) override {
     TRY_POSTING_ON_MAIN(interface_.on_le_subrate_change, handle_, subrate_factor,
                         peripheral_latency, continuation_number, supervision_timeout,
                         ToLegacyHciErrorCode(hci_status));
@@ -734,7 +734,8 @@ public:
                         sub_version);
   }
 
-  void OnLeReadRemoteFeaturesComplete(hci::ErrorCode /* hci_status */, uint64_t /* features */) {
+  void OnLeReadRemoteFeaturesComplete(hci::ErrorCode /* hci_status */,
+                                      uint64_t /* features */) override {
     // TODO
   }
 
@@ -743,7 +744,7 @@ public:
                         rx_phy);
   }
 
-  void OnDisconnection(hci::ErrorCode reason) {
+  void OnDisconnection(hci::ErrorCode reason) override {
     Disconnect();
     on_disconnect_(handle_, reason);
   }

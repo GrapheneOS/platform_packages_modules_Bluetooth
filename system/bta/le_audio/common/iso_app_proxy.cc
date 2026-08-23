@@ -46,7 +46,7 @@ public:
     log::debug("Registered to IsoManager with client_handle: {}", iso_client_handle_);
   }
 
-  ~impl() {
+  ~impl() override {
     log::debug("Deregistered in IsoManager with client_handle: {}", iso_client_handle_);
     hci::IsoManager::GetInstance()->DeregisterCallbacks(iso_client_handle_);
   }

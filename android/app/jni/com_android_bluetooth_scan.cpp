@@ -107,7 +107,7 @@ public:
   }
 
 private:
-  void OnScannerRegistered(const Uuid app_uuid, uint8_t scanner_id, uint8_t status) {
+  void OnScannerRegistered(const Uuid app_uuid, uint8_t scanner_id, uint8_t status) override {
     std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
     CallbackEnv sCallbackEnv(__func__);
     if (!sCallbackEnv.valid() || !mScanCallbacksObj) {
@@ -118,7 +118,7 @@ private:
                                  uuid_obj.get());
   }
 
-  void OnSetScannerParameterComplete(uint8_t scanner_id, uint8_t status) {
+  void OnSetScannerParameterComplete(uint8_t scanner_id, uint8_t status) override {
     std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
     CallbackEnv sCallbackEnv(__func__);
     if (!sCallbackEnv.valid() || !mScanCallbacksObj) {
@@ -130,7 +130,7 @@ private:
 
   void OnScanResult(uint16_t event_type, uint8_t addr_type, RawAddress bda, uint8_t primary_phy,
                     uint8_t secondary_phy, uint8_t advertising_sid, int8_t tx_power, int8_t rssi,
-                    uint16_t periodic_adv_int, std::vector<uint8_t> adv_data) {
+                    uint16_t periodic_adv_int, std::vector<uint8_t> adv_data) override {
     std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
     CallbackEnv sCallbackEnv(__func__);
     if (!sCallbackEnv.valid() || !mScanCallbacksObj) {
@@ -154,7 +154,7 @@ private:
                                  tx_power, rssi, periodic_adv_int, jb.get(), fake_address.get());
   }
 
-  void OnTrackAdvFoundLost(AdvertisingTrackInfo track_info) {
+  void OnTrackAdvFoundLost(AdvertisingTrackInfo track_info) override {
     std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
     CallbackEnv sCallbackEnv(__func__);
     if (!sCallbackEnv.valid() || !mScanCallbacksObj) {
@@ -192,7 +192,7 @@ private:
   }
 
   void OnBatchScanReports(int scanner_id, int status, int report_format, int num_records,
-                          std::vector<uint8_t> data) {
+                          std::vector<uint8_t> data) override {
     std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
     CallbackEnv sCallbackEnv(__func__);
     if (!sCallbackEnv.valid() || !mScanCallbacksObj) {
@@ -205,7 +205,7 @@ private:
                                  report_format, num_records, jb.get());
   }
 
-  void OnBatchScanThresholdCrossed(int scanner_id) {
+  void OnBatchScanThresholdCrossed(int scanner_id) override {
     std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
     CallbackEnv sCallbackEnv(__func__);
     if (!sCallbackEnv.valid() || !mScanCallbacksObj) {
@@ -273,7 +273,7 @@ private:
                                  status, addr.get());
   }
 
-  void OnBigInfoReport(uint16_t sync_handle, bool encrypted) {
+  void OnBigInfoReport(uint16_t sync_handle, bool encrypted) override {
     std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
     CallbackEnv sCallbackEnv(__func__);
     if (!sCallbackEnv.valid()) {

@@ -57,7 +57,7 @@ public:
                    std::chrono::system_clock::now().time_since_epoch())
             .count();
   }
-  virtual ~TimestamperInMilliseconds() {}
+  ~TimestamperInMilliseconds() override {}
 };
 
 template <typename T>

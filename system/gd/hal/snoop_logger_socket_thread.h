@@ -36,7 +36,7 @@ public:
   SnoopLoggerSocketThread(int host, int port);
   SnoopLoggerSocketThread(const SnoopLoggerSocketThread&) = delete;
   SnoopLoggerSocketThread& operator=(const SnoopLoggerSocketThread&) = delete;
-  virtual ~SnoopLoggerSocketThread();
+  ~SnoopLoggerSocketThread() override;
 
   std::future<bool> Start();
   void Stop();

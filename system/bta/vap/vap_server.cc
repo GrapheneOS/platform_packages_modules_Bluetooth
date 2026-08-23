@@ -440,11 +440,11 @@ public:
      }
    }
 
-   void SetCcid(int ccid) {
-    do_in_main_thread(base::BindOnce(&VapServerImpl::set_ccid, base::Unretained(this), ccid));
-  }
+   void SetCcid(int ccid) override {
+     do_in_main_thread(base::BindOnce(&VapServerImpl::set_ccid, base::Unretained(this), ccid));
+   }
 
-   void SetVaName(std::string va_name) {
+   void SetVaName(std::string va_name) override {
      do_in_main_thread(
          base::BindOnce(&VapServerImpl::set_va_name, base::Unretained(this), va_name));
    }
@@ -581,7 +581,7 @@ public:
      NotifySessionStateChange(devices, true, is_success);
    }
 
-   void NotifyVaSessionStarted(std::vector<RawAddress> devices, bool is_success) {
+   void NotifyVaSessionStarted(std::vector<RawAddress> devices, bool is_success) override {
      log::info("NotifyVaSessionStarted:, is_success:{}", is_success);
 
      if (devices.empty()) {
@@ -651,7 +651,7 @@ public:
      NotifySessionStateChange(devices, false, is_success);
    }
 
-   void NotifyVaSessionStopped(std::vector<RawAddress> devices, bool is_success) {
+   void NotifyVaSessionStopped(std::vector<RawAddress> devices, bool is_success) override {
      if (!IsVaSessionActive()) {
        return;
      }
@@ -1279,7 +1279,7 @@ public:
      }
    }
 
-   void DebugDump(int fd) {
+   void DebugDump(int fd) override {
      std::stringstream stream;
 
      dprintf(fd, "VAP Server Manager:\n");

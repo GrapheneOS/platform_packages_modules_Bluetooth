@@ -129,7 +129,7 @@ static jobjectArray prepareArrayOfCodecConfigs(
 
 class LeAudioClientCallbacksImpl : public LeAudioClientCallbacks {
 public:
-  ~LeAudioClientCallbacksImpl() = default;
+  ~LeAudioClientCallbacksImpl() override = default;
 
   void OnInitialized(void) override {
     log::info("");

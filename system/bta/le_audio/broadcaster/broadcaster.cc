@@ -1130,14 +1130,14 @@ private:
       /* Not used currently */
     }
 
-    void OnBigCreated(const std::vector<uint16_t>& conn_handle) {
+    void OnBigCreated(const std::vector<uint16_t>& conn_handle) override {
       CodecManager::GetInstance()->UpdateBroadcastConnHandle(
               conn_handle, [](const bluetooth::le_audio::broadcast_offload_config& v) {
                 instance->le_audio_source_hal_client_->UpdateBroadcastAudioConfigToHal(v);
               });
     }
 
-    void OnAnnouncementUpdated(uint32_t broadcast_id) {
+    void OnAnnouncementUpdated(uint32_t broadcast_id) override {
       instance->GetBroadcastMetadata(broadcast_id);
     }
   } state_machine_callbacks_;
@@ -1145,7 +1145,7 @@ private:
   static class BroadcastAdvertisingCallbacks : public ::AdvertisingCallbacks {
   public:
     void OnAdvertisingSetStarted(int reg_id, uint8_t advertiser_id, int8_t tx_power,
-                                 uint8_t status) {
+                                 uint8_t status) override {
       if (!instance) {
         return;
       }
@@ -1159,7 +1159,7 @@ private:
       }
     }
 
-    void OnAdvertisingEnabled(uint8_t advertiser_id, bool enable, uint8_t status) {
+    void OnAdvertisingEnabled(uint8_t advertiser_id, bool enable, uint8_t status) override {
       if (!instance) {
         return;
       }
@@ -1175,7 +1175,7 @@ private:
       }
     }
 
-    void OnAdvertisingDataSet(uint8_t advertiser_id, uint8_t status) {
+    void OnAdvertisingDataSet(uint8_t advertiser_id, uint8_t status) override {
       if (!instance) {
         return;
       }
@@ -1191,25 +1191,26 @@ private:
       }
     }
 
-    void OnScanResponseDataSet(uint8_t advertiser_id, uint8_t /*status*/) {
+    void OnScanResponseDataSet(uint8_t advertiser_id, uint8_t /*status*/) override {
       log::warn("Not being used, ignored OnScanResponseDataSet callback advertiser_id:{}",
                 advertiser_id);
     }
 
     void OnAdvertisingParametersUpdated(uint8_t advertiser_id, int8_t /*tx_power*/,
-                                        uint8_t /*status*/) {
+                                        uint8_t /*status*/) override {
       log::warn("Not being used, ignored OnAdvertisingParametersUpdated callback advertiser_id:{}",
                 advertiser_id);
     }
 
-    void OnPeriodicAdvertisingParametersUpdated(uint8_t advertiser_id, uint8_t /*status*/) {
+    void OnPeriodicAdvertisingParametersUpdated(uint8_t advertiser_id,
+                                                uint8_t /*status*/) override {
       log::warn(
               "Not being used, ignored OnPeriodicAdvertisingParametersUpdated "
               "callback advertiser_id:{}",
               advertiser_id);
     }
 
-    void OnPeriodicAdvertisingDataSet(uint8_t advertiser_id, uint8_t status) {
+    void OnPeriodicAdvertisingDataSet(uint8_t advertiser_id, uint8_t status) override {
       if (!instance) {
         return;
       }
@@ -1225,12 +1226,14 @@ private:
       }
     }
 
-    void OnPeriodicAdvertisingEnabled(uint8_t advertiser_id, bool /*enable*/, uint8_t /*status*/) {
+    void OnPeriodicAdvertisingEnabled(uint8_t advertiser_id, bool /*enable*/,
+                                      uint8_t /*status*/) override {
       log::warn("Not being used, ignored OnPeriodicAdvertisingEnabled callback advertiser_id:{}",
                 advertiser_id);
     }
 
-    void OnOwnAddressRead(uint8_t advertiser_id, uint8_t /*address_type*/, RawAddress /*address*/) {
+    void OnOwnAddressRead(uint8_t advertiser_id, uint8_t /*address_type*/,
+                          RawAddress /*address*/) override {
       log::warn("Not being used, ignored OnOwnAddressRead callback advertiser_id:{}",
                 advertiser_id);
     }
@@ -1295,7 +1298,7 @@ private:
       }
     }
 
-    virtual void OnAudioDataReady(const std::vector<uint8_t>& data) override {
+    void OnAudioDataReady(const std::vector<uint8_t>& data) override {
       if (!instance) {
         return;
       }
@@ -1343,7 +1346,7 @@ private:
       log::verbose("All data sent.");
     }
 
-    virtual void OnAudioSuspend(void) override {
+    void OnAudioSuspend(void) override {
       log::info("");
       if (!instance) {
         return;
@@ -1359,7 +1362,7 @@ private:
       instance->setBroadcastTimers();
     }
 
-    virtual void OnAudioResume(void) override {
+    void OnAudioResume(void) override {
       log::info("");
       if (!instance) {
         return;
@@ -1404,9 +1407,8 @@ private:
       }
     }
 
-    virtual void OnAudioMetadataUpdate(
-            const std::vector<struct playback_track_metadata_v7> source_metadata,
-            DsaMode /*dsa_mode*/) override {
+    void OnAudioMetadataUpdate(const std::vector<struct playback_track_metadata_v7> source_metadata,
+                               DsaMode /*dsa_mode*/) override {
       log::info("");
       if (!instance) {
         return;

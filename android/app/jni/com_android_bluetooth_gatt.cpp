@@ -750,7 +750,8 @@ public:
   }
 
 private:
-  void OnAdvertisingSetStarted(int reg_id, uint8_t advertiser_id, int8_t tx_power, uint8_t status) {
+  void OnAdvertisingSetStarted(int reg_id, uint8_t advertiser_id, int8_t tx_power,
+                               uint8_t status) override {
     std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
     CallbackEnv sCallbackEnv(__func__);
     if (!sCallbackEnv.valid() || mAdvertiseCallbacksObj == NULL) {
@@ -760,7 +761,7 @@ private:
                                  advertiser_id, tx_power, status);
   }
 
-  void OnAdvertisingEnabled(uint8_t advertiser_id, bool enable, uint8_t status) {
+  void OnAdvertisingEnabled(uint8_t advertiser_id, bool enable, uint8_t status) override {
     std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
     CallbackEnv sCallbackEnv(__func__);
     if (!sCallbackEnv.valid() || mAdvertiseCallbacksObj == NULL) {
@@ -770,7 +771,7 @@ private:
                                  enable, status);
   }
 
-  void OnAdvertisingDataSet(uint8_t advertiser_id, uint8_t status) {
+  void OnAdvertisingDataSet(uint8_t advertiser_id, uint8_t status) override {
     std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
     CallbackEnv sCallbackEnv(__func__);
     if (!sCallbackEnv.valid() || mAdvertiseCallbacksObj == NULL) {
@@ -780,7 +781,7 @@ private:
                                  status);
   }
 
-  void OnScanResponseDataSet(uint8_t advertiser_id, uint8_t status) {
+  void OnScanResponseDataSet(uint8_t advertiser_id, uint8_t status) override {
     std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
     CallbackEnv sCallbackEnv(__func__);
     if (!sCallbackEnv.valid() || mAdvertiseCallbacksObj == NULL) {
@@ -790,7 +791,8 @@ private:
                                  advertiser_id, status);
   }
 
-  void OnAdvertisingParametersUpdated(uint8_t advertiser_id, int8_t tx_power, uint8_t status) {
+  void OnAdvertisingParametersUpdated(uint8_t advertiser_id, int8_t tx_power,
+                                      uint8_t status) override {
     std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
     CallbackEnv sCallbackEnv(__func__);
     if (!sCallbackEnv.valid() || mAdvertiseCallbacksObj == NULL) {
@@ -800,7 +802,7 @@ private:
                                  advertiser_id, tx_power, status);
   }
 
-  void OnPeriodicAdvertisingParametersUpdated(uint8_t advertiser_id, uint8_t status) {
+  void OnPeriodicAdvertisingParametersUpdated(uint8_t advertiser_id, uint8_t status) override {
     std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
     CallbackEnv sCallbackEnv(__func__);
     if (!sCallbackEnv.valid() || mAdvertiseCallbacksObj == NULL) {
@@ -811,7 +813,7 @@ private:
                                  status);
   }
 
-  void OnPeriodicAdvertisingDataSet(uint8_t advertiser_id, uint8_t status) {
+  void OnPeriodicAdvertisingDataSet(uint8_t advertiser_id, uint8_t status) override {
     std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
     CallbackEnv sCallbackEnv(__func__);
     if (!sCallbackEnv.valid() || mAdvertiseCallbacksObj == NULL) {
@@ -821,7 +823,7 @@ private:
                                  advertiser_id, status);
   }
 
-  void OnPeriodicAdvertisingEnabled(uint8_t advertiser_id, bool enable, uint8_t status) {
+  void OnPeriodicAdvertisingEnabled(uint8_t advertiser_id, bool enable, uint8_t status) override {
     std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
     CallbackEnv sCallbackEnv(__func__);
     if (!sCallbackEnv.valid() || mAdvertiseCallbacksObj == NULL) {
@@ -831,7 +833,7 @@ private:
                                  advertiser_id, enable, status);
   }
 
-  void OnOwnAddressRead(uint8_t advertiser_id, uint8_t address_type, RawAddress address) {
+  void OnOwnAddressRead(uint8_t advertiser_id, uint8_t address_type, RawAddress address) override {
     std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
     CallbackEnv sCallbackEnv(__func__);
     if (!sCallbackEnv.valid() || mAdvertiseCallbacksObj == NULL) {
@@ -852,7 +854,7 @@ public:
   }
 
 private:
-  void OnDistanceMeasurementStarted(RawAddress address, uint8_t method) {
+  void OnDistanceMeasurementStarted(RawAddress address, uint8_t method) override {
     std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
     CallbackEnv sCallbackEnv(__func__);
     if (!sCallbackEnv.valid() || !mDistanceMeasurementCallbacksObj) {
@@ -863,7 +865,7 @@ private:
                                  method_onDistanceMeasurementStarted, addr.get(), method);
   }
 
-  void OnDistanceMeasurementStopped(RawAddress address, uint8_t reason, uint8_t method) {
+  void OnDistanceMeasurementStopped(RawAddress address, uint8_t reason, uint8_t method) override {
     std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
     CallbackEnv sCallbackEnv(__func__);
     if (!sCallbackEnv.valid() || !mDistanceMeasurementCallbacksObj) {
@@ -880,7 +882,7 @@ private:
                                    int error_altitude_angle, uint64_t elapsed_realtime_nanos,
                                    int remote_tx_power, int rssi, int8_t confidence_level,
                                    double delay_spread_meters, uint8_t detected_attack_level,
-                                   double velocity_meters_per_second, uint8_t method) {
+                                   double velocity_meters_per_second, uint8_t method) override {
     std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
     CallbackEnv sCallbackEnv(__func__);
     if (!sCallbackEnv.valid() || !mDistanceMeasurementCallbacksObj) {

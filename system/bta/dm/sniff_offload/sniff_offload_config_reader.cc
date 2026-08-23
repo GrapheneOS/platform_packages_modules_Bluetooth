@@ -27,7 +27,8 @@ namespace sniff_offload {
 class SniffConfigReaderImpl : public SniffConfigReader {
 
 public:
-  SniffOffloadConfig ReadSniffConfig(ProfileId profile_id, uint8_t app_id, ProfileState state) {
+  SniffOffloadConfig ReadSniffConfig(ProfileId profile_id, uint8_t app_id,
+                                     ProfileState state) override {
     bool valid_sniff_params = false;
     SniffOffloadParameters sniff_params{.allow_exit_on_rx = true, .allow_exit_on_tx = true};
 

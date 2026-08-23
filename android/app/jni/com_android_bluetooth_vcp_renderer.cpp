@@ -46,7 +46,7 @@ static jfieldID sCallbacksField;
 
 class VcpRendererCallbacksImpl : public bluetooth::vcp::VolumeRendererCallbacks {
 public:
-  ~VcpRendererCallbacksImpl() = default;
+  ~VcpRendererCallbacksImpl() override = default;
 
   void OnInitialized(void) override {
     log::info("");

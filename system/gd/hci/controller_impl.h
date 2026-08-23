@@ -39,177 +39,176 @@ public:
 
   void Dump(int fd) const override;
 
-  virtual ~ControllerImpl();
+  ~ControllerImpl() override;
 
-  virtual void RegisterCompletedAclPacketsCallback(CompletedAclPacketsCallback cb) override;
+  void RegisterCompletedAclPacketsCallback(CompletedAclPacketsCallback cb) override;
 
-  virtual void UnregisterCompletedAclPacketsCallback() override;
+  void UnregisterCompletedAclPacketsCallback() override;
 
-  virtual void RegisterCompletedMonitorAclPacketsCallback(CompletedAclPacketsCallback cb) override;
-  virtual void UnregisterCompletedMonitorAclPacketsCallback() override;
+  void RegisterCompletedMonitorAclPacketsCallback(CompletedAclPacketsCallback cb) override;
+  void UnregisterCompletedMonitorAclPacketsCallback() override;
 
-  virtual LocalVersionInformation GetLocalVersionInformation() const override;
+  LocalVersionInformation GetLocalVersionInformation() const override;
 
-  virtual bool SupportsSimplePairing() const override;
-  virtual bool SupportsSecureConnections() const override;
-  virtual bool SupportsSimultaneousLeBrEdr() const override;
-  virtual bool SupportsInterlacedInquiryScan() const override;
-  virtual bool SupportsRssiWithInquiryResults() const override;
-  virtual bool SupportsExtendedInquiryResponse() const override;
-  virtual bool SupportsRoleSwitch() const override;
-  virtual bool Supports3SlotPackets() const override;
-  virtual bool Supports5SlotPackets() const override;
-  virtual bool SupportsClassic2mPhy() const override;
-  virtual bool SupportsClassic3mPhy() const override;
-  virtual bool Supports3SlotEdrPackets() const override;
-  virtual bool Supports5SlotEdrPackets() const override;
-  virtual bool SupportsSco() const override;
-  virtual bool SupportsHv2Packets() const override;
-  virtual bool SupportsHv3Packets() const override;
-  virtual bool SupportsEv3Packets() const override;
-  virtual bool SupportsEv4Packets() const override;
-  virtual bool SupportsEv5Packets() const override;
-  virtual bool SupportsEsco2mPhy() const override;
-  virtual bool SupportsEsco3mPhy() const override;
-  virtual bool Supports3SlotEscoEdrPackets() const override;
-  virtual bool SupportsHoldMode() const override;
-  virtual bool SupportsSniffMode() const override;
-  virtual bool SupportsParkMode() const override;
-  virtual bool SupportsNonFlushablePb() const override;
-  virtual bool SupportsSniffSubrating() const override;
-  virtual bool SupportsEncryptionPause() const override;
-  virtual bool SupportsBle() const override;
+  bool SupportsSimplePairing() const override;
+  bool SupportsSecureConnections() const override;
+  bool SupportsSimultaneousLeBrEdr() const override;
+  bool SupportsInterlacedInquiryScan() const override;
+  bool SupportsRssiWithInquiryResults() const override;
+  bool SupportsExtendedInquiryResponse() const override;
+  bool SupportsRoleSwitch() const override;
+  bool Supports3SlotPackets() const override;
+  bool Supports5SlotPackets() const override;
+  bool SupportsClassic2mPhy() const override;
+  bool SupportsClassic3mPhy() const override;
+  bool Supports3SlotEdrPackets() const override;
+  bool Supports5SlotEdrPackets() const override;
+  bool SupportsSco() const override;
+  bool SupportsHv2Packets() const override;
+  bool SupportsHv3Packets() const override;
+  bool SupportsEv3Packets() const override;
+  bool SupportsEv4Packets() const override;
+  bool SupportsEv5Packets() const override;
+  bool SupportsEsco2mPhy() const override;
+  bool SupportsEsco3mPhy() const override;
+  bool Supports3SlotEscoEdrPackets() const override;
+  bool SupportsHoldMode() const override;
+  bool SupportsSniffMode() const override;
+  bool SupportsParkMode() const override;
+  bool SupportsNonFlushablePb() const override;
+  bool SupportsSniffSubrating() const override;
+  bool SupportsEncryptionPause() const override;
+  bool SupportsBle() const override;
 
-  virtual bool SupportsBleEncryption() const override;
-  virtual bool SupportsBleConnectionParametersRequest() const override;
-  virtual bool SupportsBleExtendedReject() const override;
-  virtual bool SupportsBlePeripheralInitiatedFeaturesExchange() const override;
-  virtual bool SupportsBlePing() const override;
-  virtual bool SupportsBleDataPacketLengthExtension() const override;
-  virtual bool SupportsBlePrivacy() const override;
-  virtual bool SupportsBleExtendedScannerFilterPolicies() const override;
-  virtual bool SupportsBle2mPhy() const override;
-  virtual bool SupportsBleStableModulationIndexTx() const override;
-  virtual bool SupportsBleStableModulationIndexRx() const override;
-  virtual bool SupportsBleCodedPhy() const override;
-  virtual bool SupportsBleExtendedAdvertising() const override;
-  virtual bool SupportsBlePeriodicAdvertising() const override;
-  virtual bool SupportsBleChannelSelectionAlgorithm2() const override;
-  virtual bool SupportsBlePowerClass1() const override;
-  virtual bool SupportsBleMinimumUsedChannels() const override;
-  virtual bool SupportsBleConnectionCteRequest() const override;
-  virtual bool SupportsBleConnectionCteResponse() const override;
-  virtual bool SupportsBleConnectionlessCteTransmitter() const override;
-  virtual bool SupportsBleConnectionlessCteReceiver() const override;
-  virtual bool SupportsBleAntennaSwitchingDuringCteTx() const override;
-  virtual bool SupportsBleAntennaSwitchingDuringCteRx() const override;
-  virtual bool SupportsBleReceivingConstantToneExtensions() const override;
-  virtual bool SupportsBlePeriodicAdvertisingSyncTransferSender() const override;
-  virtual bool SupportsBlePeriodicAdvertisingSyncTransferRecipient() const override;
-  virtual bool SupportsBleSleepClockAccuracyUpdates() const override;
-  virtual bool SupportsBleRemotePublicKeyValidation() const override;
-  virtual bool SupportsBleConnectedIsochronousStreamCentral() const override;
-  virtual bool SupportsBleConnectedIsochronousStreamPeripheral() const override;
-  virtual bool SupportsBleIsochronousBroadcaster() const override;
-  virtual bool SupportsBleSynchronizedReceiver() const override;
-  virtual bool SupportsBleIsochronousChannelsHostSupport() const override;
-  virtual bool SupportsBlePowerControlRequest() const override;
-  virtual bool SupportsBlePowerChangeIndication() const override;
-  virtual bool SupportsBlePathLossMonitoring() const override;
-  virtual bool SupportsBlePeriodicAdvertisingAdi() const override;
-  virtual bool SupportsBleConnectionSubrating() const override;
-  virtual bool SupportsBleConnectionSubratingHost() const override;
-  virtual bool SupportsBleChannelSounding() const override;
-  virtual bool SupportsCisTransportLatencyChangeHostSupport() const override;
-  virtual bool SupportsCisTransportLatencyChange() const override;
-  virtual bool SupportsCisParameterUpdateHostSupport() const override;
-  virtual bool SupportsCisParameterUpdate() const override;
-  virtual bool SupportsBleHighDataThroughputPhy() const override;
+  bool SupportsBleEncryption() const override;
+  bool SupportsBleConnectionParametersRequest() const override;
+  bool SupportsBleExtendedReject() const override;
+  bool SupportsBlePeripheralInitiatedFeaturesExchange() const override;
+  bool SupportsBlePing() const override;
+  bool SupportsBleDataPacketLengthExtension() const override;
+  bool SupportsBlePrivacy() const override;
+  bool SupportsBleExtendedScannerFilterPolicies() const override;
+  bool SupportsBle2mPhy() const override;
+  bool SupportsBleStableModulationIndexTx() const override;
+  bool SupportsBleStableModulationIndexRx() const override;
+  bool SupportsBleCodedPhy() const override;
+  bool SupportsBleExtendedAdvertising() const override;
+  bool SupportsBlePeriodicAdvertising() const override;
+  bool SupportsBleChannelSelectionAlgorithm2() const override;
+  bool SupportsBlePowerClass1() const override;
+  bool SupportsBleMinimumUsedChannels() const override;
+  bool SupportsBleConnectionCteRequest() const override;
+  bool SupportsBleConnectionCteResponse() const override;
+  bool SupportsBleConnectionlessCteTransmitter() const override;
+  bool SupportsBleConnectionlessCteReceiver() const override;
+  bool SupportsBleAntennaSwitchingDuringCteTx() const override;
+  bool SupportsBleAntennaSwitchingDuringCteRx() const override;
+  bool SupportsBleReceivingConstantToneExtensions() const override;
+  bool SupportsBlePeriodicAdvertisingSyncTransferSender() const override;
+  bool SupportsBlePeriodicAdvertisingSyncTransferRecipient() const override;
+  bool SupportsBleSleepClockAccuracyUpdates() const override;
+  bool SupportsBleRemotePublicKeyValidation() const override;
+  bool SupportsBleConnectedIsochronousStreamCentral() const override;
+  bool SupportsBleConnectedIsochronousStreamPeripheral() const override;
+  bool SupportsBleIsochronousBroadcaster() const override;
+  bool SupportsBleSynchronizedReceiver() const override;
+  bool SupportsBleIsochronousChannelsHostSupport() const override;
+  bool SupportsBlePowerControlRequest() const override;
+  bool SupportsBlePowerChangeIndication() const override;
+  bool SupportsBlePathLossMonitoring() const override;
+  bool SupportsBlePeriodicAdvertisingAdi() const override;
+  bool SupportsBleConnectionSubrating() const override;
+  bool SupportsBleConnectionSubratingHost() const override;
+  bool SupportsBleChannelSounding() const override;
+  bool SupportsCisTransportLatencyChangeHostSupport() const override;
+  bool SupportsCisTransportLatencyChange() const override;
+  bool SupportsCisParameterUpdateHostSupport() const override;
+  bool SupportsCisParameterUpdate() const override;
+  bool SupportsBleHighDataThroughputPhy() const override;
 
-  virtual uint16_t GetAclPacketLength() const override;
+  uint16_t GetAclPacketLength() const override;
 
-  virtual uint16_t GetNumAclPacketBuffers() const override;
+  uint16_t GetNumAclPacketBuffers() const override;
 
-  virtual uint8_t GetScoPacketLength() const override;
+  uint8_t GetScoPacketLength() const override;
 
-  virtual uint16_t GetNumScoPacketBuffers() const override;
+  uint16_t GetNumScoPacketBuffers() const override;
 
-  virtual Address GetMacAddress() const override;
+  Address GetMacAddress() const override;
 
-  virtual void SetEventMask(uint64_t event_mask) override;
+  void SetEventMask(uint64_t event_mask) override;
 
-  virtual void Reset() override;
+  void Reset() override;
 
-  virtual void LeRand(LeRandCallback cb) override;
+  void LeRand(LeRandCallback cb) override;
 
-  virtual void SetEventFilterClearAll() override;
+  void SetEventFilterClearAll() override;
 
-  virtual void SetEventFilterInquiryResultAllDevices() override;
+  void SetEventFilterInquiryResultAllDevices() override;
 
-  virtual void SetEventFilterInquiryResultClassOfDevice(
-          ClassOfDevice class_of_device, ClassOfDevice class_of_device_mask) override;
+  void SetEventFilterInquiryResultClassOfDevice(ClassOfDevice class_of_device,
+                                                ClassOfDevice class_of_device_mask) override;
 
-  virtual void SetEventFilterInquiryResultAddress(Address address) override;
+  void SetEventFilterInquiryResultAddress(Address address) override;
 
-  virtual void SetEventFilterConnectionSetupAllDevices(AutoAcceptFlag auto_accept_flag) override;
+  void SetEventFilterConnectionSetupAllDevices(AutoAcceptFlag auto_accept_flag) override;
 
-  virtual void SetEventFilterConnectionSetupClassOfDevice(ClassOfDevice class_of_device,
-                                                          ClassOfDevice class_of_device_mask,
-                                                          AutoAcceptFlag auto_accept_flag) override;
+  void SetEventFilterConnectionSetupClassOfDevice(ClassOfDevice class_of_device,
+                                                  ClassOfDevice class_of_device_mask,
+                                                  AutoAcceptFlag auto_accept_flag) override;
 
-  virtual void SetEventFilterConnectionSetupAddress(Address address,
-                                                    AutoAcceptFlag auto_accept_flag) override;
+  void SetEventFilterConnectionSetupAddress(Address address,
+                                            AutoAcceptFlag auto_accept_flag) override;
 
-  virtual void WriteLocalName(std::string local_name) override;
+  void WriteLocalName(std::string local_name) override;
 
-  virtual void HostBufferSize(uint16_t host_acl_data_packet_length,
-                              uint8_t host_synchronous_data_packet_length,
-                              uint16_t host_total_num_acl_data_packets,
-                              uint16_t host_total_num_synchronous_data_packets) override;
+  void HostBufferSize(uint16_t host_acl_data_packet_length,
+                      uint8_t host_synchronous_data_packet_length,
+                      uint16_t host_total_num_acl_data_packets,
+                      uint16_t host_total_num_synchronous_data_packets) override;
 
   // LE controller commands
-  virtual void LeSetEventMask(uint64_t le_event_mask) override;
+  void LeSetEventMask(uint64_t le_event_mask) override;
 
-  virtual LeBufferSize GetLeBufferSize() const override;
+  LeBufferSize GetLeBufferSize() const override;
 
-  virtual uint64_t GetLeSupportedStates() const override;
+  uint64_t GetLeSupportedStates() const override;
 
-  virtual LeBufferSize GetControllerIsoBufferSize() const override;
+  LeBufferSize GetControllerIsoBufferSize() const override;
 
-  virtual uint64_t GetControllerLeLocalSupportedFeatures() const override;
+  uint64_t GetControllerLeLocalSupportedFeatures() const override;
 
-  virtual uint8_t GetLeFilterAcceptListSize() const override;
+  uint8_t GetLeFilterAcceptListSize() const override;
 
-  virtual uint8_t GetLeResolvingListSize() const override;
+  uint8_t GetLeResolvingListSize() const override;
 
-  virtual LeMaximumDataLength GetLeMaximumDataLength() const override;
+  LeMaximumDataLength GetLeMaximumDataLength() const override;
 
-  virtual LeMaximumDataLengthV2 GetLeMaximumDataLengthV2(uint8_t phy_selected) const override;
+  LeMaximumDataLengthV2 GetLeMaximumDataLengthV2(uint8_t phy_selected) const override;
 
-  virtual uint16_t GetLeMaximumAdvertisingDataLength() const override;
+  uint16_t GetLeMaximumAdvertisingDataLength() const override;
 
-  virtual uint16_t GetLeSuggestedDefaultDataLength() const override;
+  uint16_t GetLeSuggestedDefaultDataLength() const override;
 
-  virtual uint16_t GetLeSuggestedDefaultDataLengthV2() const override;
+  uint16_t GetLeSuggestedDefaultDataLengthV2() const override;
 
-  virtual uint8_t GetLeNumberOfSupportedAdvertisingSets() const override;
+  uint8_t GetLeNumberOfSupportedAdvertisingSets() const override;
 
-  virtual uint8_t GetLePeriodicAdvertiserListSize() const override;
+  uint8_t GetLePeriodicAdvertiserListSize() const override;
 
   // 7.4.8 Read Local Supported Codecs command v1 only returns codecs on the BR/EDR transport
-  virtual std::vector<uint8_t> GetLocalSupportedBrEdrCodecIds() const override;
+  std::vector<uint8_t> GetLocalSupportedBrEdrCodecIds() const override;
 
-  virtual VendorCapabilities GetVendorCapabilities() const override;
+  VendorCapabilities GetVendorCapabilities() const override;
 
-  virtual uint8_t GetCisUpdateCapabilities() const override;
+  uint8_t GetCisUpdateCapabilities() const override;
 
-  virtual uint32_t GetDabSupportedCodecs() const override;
-  virtual const std::array<DynamicAudioBufferCodecCapability, 32>& GetDabCodecCapabilities()
-          const override;
+  uint32_t GetDabSupportedCodecs() const override;
+  const std::array<DynamicAudioBufferCodecCapability, 32>& GetDabCodecCapabilities() const override;
 
-  virtual void SetDabAudioBufferTime(uint16_t buffer_time_ms) override;
+  void SetDabAudioBufferTime(uint16_t buffer_time_ms) override;
 
-  virtual bool IsSupported(OpCode op_code) const override;
+  bool IsSupported(OpCode op_code) const override;
 
   static constexpr uint64_t kLeEventMask53 = 0x00000007ffffffff;
   static constexpr uint64_t kLeEventMask52 = 0x00000003ffffffff;
@@ -220,8 +219,8 @@ public:
 
   static uint64_t MaskLeEventMask(HciVersion version, uint64_t mask);
 
-  virtual bool IsRpaGenerationSupported(void) const override;
-  virtual bool IsLeHdtSupported(void) const override;
+  bool IsRpaGenerationSupported(void) const override;
+  bool IsLeHdtSupported(void) const override;
 
 private:
   virtual uint64_t GetLocalFeatures(uint8_t page_number) const;

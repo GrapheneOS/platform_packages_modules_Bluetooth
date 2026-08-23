@@ -67,7 +67,7 @@ static jmethodID callConstructor;
 
 class CcpClientCallbacksImpl : public CcpClientCallbacks {
 public:
-  ~CcpClientCallbacksImpl() = default;
+  ~CcpClientCallbacksImpl() override = default;
 
   void OnConnectionState(const RawAddress& address, ConnectionState state) override {
     log::info("state:{}, addr: {}", static_cast<int>(state), address);

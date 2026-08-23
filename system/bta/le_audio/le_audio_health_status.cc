@@ -47,7 +47,7 @@ class LeAudioHealthStatusImpl : public LeAudioHealthStatus {
 public:
   LeAudioHealthStatusImpl(void) { log::verbose("Initiated"); }
 
-  ~LeAudioHealthStatusImpl(void) { clear_module(); }
+  ~LeAudioHealthStatusImpl(void) override { clear_module(); }
 
   void RegisterCallback(LeAudioRecommendationActionCb cb) override {
     register_callback(std::move(cb));

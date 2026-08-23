@@ -34,7 +34,7 @@ public:
   bool IsBound() const { return socket_hal_instance_ != nullptr; }
 
   SocketHalImpl();
-  ~SocketHalImpl();
+  ~SocketHalImpl() override;
 
   hal::SocketCapabilities GetSocketCapabilities() const override;
   bool RegisterCallback(hal::SocketHalCallback const* callback) override;

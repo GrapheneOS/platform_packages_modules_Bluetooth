@@ -39,7 +39,7 @@ public:
       : acl_connection_interface_(acl_connection_interface),
         address_(address),
         connection_handle_(connection_handle) {}
-  ~AclConnectionTracker() {
+  ~AclConnectionTracker() override {
     // If callbacks were registered, they should have been delivered.
     log::assert_that(client_callbacks_ == nullptr || queued_callbacks_.empty(),
                      "assert failed: client_callbacks_ == nullptr || queued_callbacks_.empty()");
@@ -162,7 +162,7 @@ public:
                                             uint64_t features) override {
     SAVE_OR_CALL(OnReadRemoteExtendedFeaturesComplete, page_number, max_page_number, features);
   }
-  void OnDisconnection(ErrorCode reason) { SAVE_OR_CALL(OnDisconnection, reason); }
+  void OnDisconnection(ErrorCode reason) override { SAVE_OR_CALL(OnDisconnection, reason); }
 
 #undef SAVE_OR_CALL
 

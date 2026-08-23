@@ -39,7 +39,7 @@ static jobject mCallbacksObj = nullptr;
 class BluetoothHciVendorSpecificCallbacksImpl
     : public bluetooth::hci_vs::BluetoothHciVendorSpecificCallbacks {
 public:
-  ~BluetoothHciVendorSpecificCallbacksImpl() = default;
+  ~BluetoothHciVendorSpecificCallbacksImpl() override = default;
 
   void onCommandStatus(uint16_t ocf, uint8_t status, Cookie cookie) override {
     log::info("");

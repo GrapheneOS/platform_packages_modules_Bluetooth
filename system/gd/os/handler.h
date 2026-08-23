@@ -70,10 +70,10 @@ public:
 
   // Unregister this handler from the thread and release resource. Unhandled events will be
   // discarded and not executed.
-  virtual ~Handler();
+  ~Handler() override;
 
   // Enqueue a closure to the queue of this handler
-  virtual std::optional<base::OnceClosure> Post(base::OnceClosure closure) override;
+  std::optional<base::OnceClosure> Post(base::OnceClosure closure) override;
 
   // Remove all pending events from the queue of this handler, and wait synchronously
   void ClearAndWaitUntilStopped(std::chrono::milliseconds timeout = kHandlerStopTimeout);

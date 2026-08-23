@@ -98,8 +98,8 @@ private:
 class HidlHci : public HciBackend {
   class DeathRecipient : public ::android::hardware::hidl_death_recipient {
   public:
-    virtual void serviceDied(uint64_t /*cookie*/,
-                             const android::wp<::android::hidl::base::V1_0::IBase>& /*who*/) {
+    void serviceDied(uint64_t /*cookie*/,
+                     const android::wp<::android::hidl::base::V1_0::IBase>& /*who*/) override {
       log::error("The Bluetooth HAL service died. Dumping logs and crashing in 1 second.");
       common::StopWatch::DumpStopWatchLog();
       common::Watchdog::Dump();
@@ -156,7 +156,7 @@ public:
     log::assert_that(death_link.isOk(), "Unable to set the death recipient for the Bluetooth HAL");
   }
 
-  ~HidlHci() {
+  ~HidlHci() override {
     log::assert_that(hci_ != nullptr, "assert failed: hci_ != nullptr");
     auto death_unlink = hci_->unlinkToDeath(death_recipient_);
     if (!death_unlink.isOk()) {

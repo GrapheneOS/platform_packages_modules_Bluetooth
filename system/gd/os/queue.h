@@ -77,7 +77,7 @@ public:
   using DequeueCallback = base::RepeatingCallback<void()>;
   // Create a queue with |capacity| is the maximum number of messages a queue can contain
   explicit Queue(size_t capacity);
-  ~Queue();
+  ~Queue() override;
   // Register |callback| that will be called on |handler| when the queue is able to enqueue one
   // piece of data. This will cause a crash if handler or callback has already been registered
   // before.

@@ -36,7 +36,7 @@ public:
   bool IsBound() const { return gatt_hal_instance_ != nullptr; }
 
   GattHalImpl();
-  ~GattHalImpl();
+  ~GattHalImpl() override;
 
   bool Initialize(hal::GattHalCallback const* callback) override;
   hal::GattCapabilities GetGattCapabilities() const override;

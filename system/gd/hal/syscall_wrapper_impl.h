@@ -25,31 +25,31 @@ namespace hal {
 
 class SyscallWrapperImpl : public SyscallWrapperInterface {
 public:
-  int Socket(int domain, int type, int protocol);
+  int Socket(int domain, int type, int protocol) override;
 
-  int Bind(int fd, const struct sockaddr* addr, socklen_t len);
+  int Bind(int fd, const struct sockaddr* addr, socklen_t len) override;
 
-  int Connect(int fd, const struct sockaddr* addr, socklen_t len);
+  int Connect(int fd, const struct sockaddr* addr, socklen_t len) override;
 
-  ssize_t Send(int fd, const void* buf, size_t n, int flags);
+  ssize_t Send(int fd, const void* buf, size_t n, int flags) override;
 
-  ssize_t Recv(int fd, void* buf, size_t n, int flags);
+  ssize_t Recv(int fd, void* buf, size_t n, int flags) override;
 
-  int Setsockopt(int fd, int level, int optname, const void* optval, socklen_t optlen);
+  int Setsockopt(int fd, int level, int optname, const void* optval, socklen_t optlen) override;
 
-  int Listen(int fd, int n);
+  int Listen(int fd, int n) override;
 
-  int Accept(int fd, struct sockaddr* addr, socklen_t* addr_len, int flags);
+  int Accept(int fd, struct sockaddr* addr, socklen_t* addr_len, int flags) override;
 
-  ssize_t Write(int, const void*, size_t);
+  ssize_t Write(int, const void*, size_t) override;
 
-  int Close(int fd);
+  int Close(int fd) override;
 
-  int Pipe2(int* pipefd, int flags);
+  int Pipe2(int* pipefd, int flags) override;
 
-  int GetErrno() const;
+  int GetErrno() const override;
 
-  int Poll(struct pollfd* fds, nfds_t nfds, int timeout);
+  int Poll(struct pollfd* fds, nfds_t nfds, int timeout) override;
 
 private:
   int errno_;

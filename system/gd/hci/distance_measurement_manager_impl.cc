@@ -287,9 +287,9 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
     return false;
   }
 
-  void OnOpened(
-          uint16_t connection_handle,
-          const std::vector<bluetooth::hal::VendorSpecificCharacteristic>& vendor_specific_reply) {
+  void OnOpened(uint16_t connection_handle,
+                const std::vector<bluetooth::hal::VendorSpecificCharacteristic>&
+                        vendor_specific_reply) override {
     log::info("connection_handle:0x{:04x}, vendor_specific_reply size:{}", connection_handle,
               vendor_specific_reply.size());
     if (cs_requester_trackers_.find(connection_handle) == cs_requester_trackers_.end()) {
@@ -308,7 +308,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
     start_distance_measurement_with_cs(tracker.address, connection_handle, false);
   }
 
-  void OnOpenFailed(uint16_t connection_handle) {
+  void OnOpenFailed(uint16_t connection_handle) override {
     log::info("connection_handle:0x{:04x}", connection_handle);
     if (cs_requester_trackers_.find(connection_handle) == cs_requester_trackers_.end()) {
       log::error("Can't find CS tracker for connection_handle {}", connection_handle);
@@ -320,7 +320,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
                                    ChannelSoundingStopReason::REASON_HAL_OPEN_FAILED);
   }
 
-  void OnClosed(uint16_t connection_handle, hal::Reason reason) {
+  void OnClosed(uint16_t connection_handle, hal::Reason reason) override {
     if (cs_requester_trackers_.find(connection_handle) == cs_requester_trackers_.end()) {
       log::error("Can't find CS tracker for connection_handle {}", connection_handle);
       return;
@@ -340,7 +340,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
                                    ChannelSoundingStopReason::REASON_UNSPECIFIED);
   }
 
-  void OnHandleVendorSpecificReplyComplete(uint16_t connection_handle, bool success) {
+  void OnHandleVendorSpecificReplyComplete(uint16_t connection_handle, bool success) override {
     log::info("connection_handle:0x{:04x}, success:{}", connection_handle, success);
     auto it = cs_responder_trackers_.find(connection_handle);
     if (it == cs_responder_trackers_.end()) {
@@ -351,7 +351,8 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
                                                                          success);
   }
 
-  void OnResult(uint16_t connection_handle, const bluetooth::hal::RangingResult& ranging_result) {
+  void OnResult(uint16_t connection_handle,
+                const bluetooth::hal::RangingResult& ranging_result) override {
     if (cs_requester_trackers_.find(connection_handle) == cs_requester_trackers_.end()) {
       log::warn("Can't find CS tracker for connection_handle {}", connection_handle);
       return;
@@ -406,9 +407,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
     }
   }
 
-  ~impl() {
-    stop();
-  }
+  ~impl() override { stop(); }
 
   void stop() {
     hci_layer_->ReleaseDistanceMeasurementInterface();

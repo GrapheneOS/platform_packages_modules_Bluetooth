@@ -138,7 +138,7 @@ void copyJavaArraytoCppVector(JNIEnv* env, const jbyteArray& jArray, std::vector
 // as it is hard to get a handle on the JNI thread from here.
 class AvrcpMediaInterfaceImpl : public MediaInterface {
 public:
-  void SendKeyEvent(const RawAddress& bdaddr, uint8_t key, KeyState state) {
+  void SendKeyEvent(const RawAddress& bdaddr, uint8_t key, KeyState state) override {
     sendMediaKeyEvent(bdaddr, key, state);
   }
 
@@ -216,19 +216,22 @@ VolumeInterfaceImpl mVolumeInterface;
 
 class PlayerSettingsInterfaceImpl : public PlayerSettingsInterface {
 public:
-  void ListPlayerSettings(ListPlayerSettingsCallback cb) { listPlayerSettings(std::move(cb)); }
+  void ListPlayerSettings(ListPlayerSettingsCallback cb) override {
+    listPlayerSettings(std::move(cb));
+  }
 
-  void ListPlayerSettingValues(PlayerAttribute setting, ListPlayerSettingValuesCallback cb) {
+  void ListPlayerSettingValues(PlayerAttribute setting,
+                               ListPlayerSettingValuesCallback cb) override {
     listPlayerSettingValues(setting, std::move(cb));
   }
 
   void GetCurrentPlayerSettingValue(std::vector<PlayerAttribute> attributes,
-                                    GetCurrentPlayerSettingValueCallback cb) {
+                                    GetCurrentPlayerSettingValueCallback cb) override {
     getPlayerSettings(attributes, std::move(cb));
   }
 
   void SetPlayerSettings(std::vector<PlayerAttribute> attributes, std::vector<uint8_t> values,
-                         SetPlayerSettingValueCallback cb) {
+                         SetPlayerSettingValueCallback cb) override {
     setPlayerSettings(attributes, values, std::move(cb));
   }
 };

@@ -60,23 +60,23 @@ public:
   StackImpl(const Stack&) = delete;
   StackImpl& operator=(const Stack&) = delete;
 
-  ~StackImpl();
+  ~StackImpl() override;
 
   bool IsRunning() override;
 
-  virtual Acl* GetAcl() const override;
-  virtual hal::SnoopLogger* GetSnoopLogger() const override;
-  virtual lpp::LppOffloadInterface* GetLppOffloadInterface() const override;
-  virtual hci::HciInterface* GetHciLayer() const override;
-  virtual hci::Controller* GetController() const override;
-  virtual hci::RemoteNameRequestModule* GetRemoteNameRequest() const override;
-  virtual hci::acl_manager::AclManagerClassic* GetAclManagerClassic() const override;
-  virtual hci::AclManagerLe* GetAclManagerLe() const override;
-  virtual hci::MsftExtensionManager* GetMsftExtensionManager() const override;
-  virtual hci::LeScanningManager* GetLeScanningManager() const override;
-  virtual hci::LeAdvertisingManager* GetLeAdvertisingManager() const override;
-  virtual hci::DistanceMeasurementManager* GetDistanceMeasurementManager() const override;
-  os::Handler* GetHandler();
+  Acl* GetAcl() const override;
+  hal::SnoopLogger* GetSnoopLogger() const override;
+  lpp::LppOffloadInterface* GetLppOffloadInterface() const override;
+  hci::HciInterface* GetHciLayer() const override;
+  hci::Controller* GetController() const override;
+  hci::RemoteNameRequestModule* GetRemoteNameRequest() const override;
+  hci::acl_manager::AclManagerClassic* GetAclManagerClassic() const override;
+  hci::AclManagerLe* GetAclManagerLe() const override;
+  hci::MsftExtensionManager* GetMsftExtensionManager() const override;
+  hci::LeScanningManager* GetLeScanningManager() const override;
+  hci::LeAdvertisingManager* GetLeAdvertisingManager() const override;
+  hci::DistanceMeasurementManager* GetDistanceMeasurementManager() const override;
+  os::Handler* GetHandler() override;
 
   void Dump(int fd, std::promise<void> promise) const override;
 

@@ -45,7 +45,7 @@ private:
 class A2dpCodecConfigOpusSource : public A2dpCodecConfigOpusBase {
 public:
   A2dpCodecConfigOpusSource(btav_a2dp_codec_priority_t codec_priority);
-  virtual ~A2dpCodecConfigOpusSource();
+  ~A2dpCodecConfigOpusSource() override;
 
   bool useRtpHeaderMarkerBit() const override;
 
@@ -57,7 +57,7 @@ protected:
 class A2dpCodecConfigOpusSink : public A2dpCodecConfigOpusBase {
 public:
   A2dpCodecConfigOpusSink(btav_a2dp_codec_priority_t codec_priority);
-  virtual ~A2dpCodecConfigOpusSink();
+  ~A2dpCodecConfigOpusSink() override;
 
   bool useRtpHeaderMarkerBit() const override;
 

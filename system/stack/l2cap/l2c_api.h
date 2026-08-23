@@ -34,7 +34,7 @@ namespace l2cap {
 
 class Impl : public Interface {
 public:
-  virtual ~Impl() = default;
+  ~Impl() override = default;
 
   // Lifecycle methods to register BR/EDR l2cap services
   [[nodiscard]] uint16_t L2CA_Register(uint16_t psm, const tL2CAP_APPL_INFO& p_cb_info,

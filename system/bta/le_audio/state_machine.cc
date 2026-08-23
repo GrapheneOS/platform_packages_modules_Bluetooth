@@ -253,7 +253,7 @@ public:
     log_history_ = LeAudioLogHistory::Get();
   }
 
-  ~LeAudioGroupStateMachineImpl() {
+  ~LeAudioGroupStateMachineImpl() override {
     alarm_free(watchdog_);
     watchdog_ = nullptr;
     log_history_->Cleanup();
@@ -569,7 +569,7 @@ public:
     return PrepareAndSendCodecConfigToTheGroup(group);
   }
 
-  bool EnableStreamingDirection(LeAudioDeviceGroup* group, uint8_t remote_direction) {
+  bool EnableStreamingDirection(LeAudioDeviceGroup* group, uint8_t remote_direction) override {
     if (group == nullptr) {
       log::error("Group is null");
       return false;
@@ -593,7 +593,7 @@ public:
     return PrepareAndSendEnableToTheGroup(group, remote_direction);
   }
 
-  bool DisableStreamingDirection(LeAudioDeviceGroup* group, uint8_t remote_direction) {
+  bool DisableStreamingDirection(LeAudioDeviceGroup* group, uint8_t remote_direction) override {
     if (group == nullptr) {
       log::error("Group is null");
       return false;
@@ -717,7 +717,7 @@ public:
   }
 
   void ProcessGattCtpNotification(LeAudioDeviceGroup* group, LeAudioDevice* leAudioDevice,
-                                  const uint8_t* value, uint16_t len) {
+                                  const uint8_t* value, uint16_t len) override {
     auto ntf = std::make_unique<struct bluetooth::le_audio::client_parser::ascs::ctp_ntf>();
 
     bool valid_notification = ParseAseCtpNotification(*ntf, len, value);
@@ -1150,7 +1150,7 @@ public:
                                          uint32_t tx_last_subevent_packets,
                                          uint32_t retransmitted_packets, uint32_t crc_error_packets,
                                          uint32_t rx_unreceived_packets,
-                                         uint32_t duplicate_packets) {
+                                         uint32_t duplicate_packets) override {
     log::info(
             "conn_handle: 0x{:x}, tx_unacked_packets: 0x{:x}, tx_flushed_packets: "
             "0x{:x}, tx_last_subevent_packets: 0x{:x}, retransmitted_packets: 0x{:x}, "
@@ -1235,7 +1235,8 @@ public:
     return true;
   }
 
-  void ProcessHciNotifAclDisconnected(LeAudioDeviceGroup* group, LeAudioDevice* leAudioDevice) {
+  void ProcessHciNotifAclDisconnected(LeAudioDeviceGroup* group,
+                                      LeAudioDevice* leAudioDevice) override {
     leAudioDevice->FreeLinkQualityReports();
     if (!group) {
       log::error("group is null for device: {} group_id: {}", leAudioDevice->address_,

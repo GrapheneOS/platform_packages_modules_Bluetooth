@@ -172,7 +172,7 @@ static JniProfile<LeAudioServerInterface, LeAudioServerCallbacks>& getJniProfile
 
 class LeAudioServerCallbacksImpl : public LeAudioServerCallbacks {
 public:
-  ~LeAudioServerCallbacksImpl() = default;
+  ~LeAudioServerCallbacksImpl() override = default;
 
   void OnInitialized(void) override {
     log::info("");

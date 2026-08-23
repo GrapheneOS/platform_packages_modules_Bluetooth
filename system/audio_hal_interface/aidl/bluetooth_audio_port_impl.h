@@ -53,7 +53,7 @@ public:
   ndk::ScopedAStatus updateSinkLatency(int64_t in_latency_ms) override;
 
 protected:
-  virtual ~BluetoothAudioPortImpl();
+  ~BluetoothAudioPortImpl() override;
 
   IBluetoothTransportInstance* transport_instance_;
   const std::shared_ptr<IBluetoothAudioProvider> provider_;

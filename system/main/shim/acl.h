@@ -55,7 +55,7 @@ public:
   Acl(const Acl&) = delete;
   Acl& operator=(const Acl&) = delete;
 
-  ~Acl();
+  ~Acl() override;
 
   // hci::acl_manager::ConnectionCallbacks
   void OnConnectSuccess(std::unique_ptr<hci::acl_manager::ClassicAclConnection>,

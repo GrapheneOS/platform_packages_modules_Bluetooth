@@ -50,7 +50,7 @@ public:
   LeScanningManagerImpl(const LeScanningManagerImpl&) = delete;
   LeScanningManagerImpl& operator=(const LeScanningManagerImpl&) = delete;
 
-  ~LeScanningManagerImpl();
+  ~LeScanningManagerImpl() override;
 
   void RegisterScanner(const Uuid app_uuid) override;
 

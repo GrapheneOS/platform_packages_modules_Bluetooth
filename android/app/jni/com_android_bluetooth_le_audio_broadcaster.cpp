@@ -58,7 +58,7 @@ static std::shared_timed_mutex sBroadcasterCallbacksMutex;
 
 class LeAudioBroadcasterCallbacksImpl : public LeAudioBroadcasterCallbacks {
 public:
-  ~LeAudioBroadcasterCallbacksImpl() = default;
+  ~LeAudioBroadcasterCallbacksImpl() override = default;
 
   void OnBroadcastCreated(uint32_t broadcast_id, bool success) override {
     log::info("");

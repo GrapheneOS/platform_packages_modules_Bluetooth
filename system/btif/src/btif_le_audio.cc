@@ -50,9 +50,9 @@ std::atomic_bool initialized = false;
 
 class LeAudioClientInterfaceImpl : public LeAudioClientInterface, public LeAudioClientCallbacks {
 public:
-  ~LeAudioClientInterfaceImpl() = default;
+  ~LeAudioClientInterfaceImpl() override = default;
 
-  void OnInitialized(void) {
+  void OnInitialized(void) override {
     do_in_jni_thread(BindOnce(&LeAudioClientCallbacks::OnInitialized, Unretained(callbacks)));
   }
 
@@ -251,7 +251,7 @@ public:
   }
 
   void SetCodecConfigPreference(int group_id, btle_audio_codec_config_t input_codec_config,
-                                btle_audio_codec_config_t output_codec_config) {
+                                btle_audio_codec_config_t output_codec_config) override {
     if (!initialized || !LeAudioClient::IsLeAudioClientRunning()) {
       log::verbose(
               "call ignored, due to already started cleanup procedure or service being not read");
@@ -262,7 +262,7 @@ public:
                                output_codec_config));
   }
 
-  void SetCcidInformation(int ccid, int context_type) {
+  void SetCcidInformation(int ccid, int context_type) override {
     if (!initialized || !LeAudioClient::IsLeAudioClientRunning()) {
       log::verbose(
               "call ignored, due to already started cleanup procedure or service being not read");
@@ -273,7 +273,7 @@ public:
                                ccid, context_type));
   }
 
-  void SetInCall(bool in_call) {
+  void SetInCall(bool in_call) override {
     if (!initialized || !LeAudioClient::IsLeAudioClientRunning()) {
       log::verbose(
               "call ignored, due to already started cleanup procedure or service being not read");
@@ -295,7 +295,7 @@ public:
                                address, allowed));
   }
 
-  void SetUnicastMonitorMode(uint8_t local_directions, bool enable) {
+  void SetUnicastMonitorMode(uint8_t local_directions, bool enable) override {
     log::verbose("enable: {}", enable);
     if (!initialized || !LeAudioClient::IsLeAudioClientRunning()) {
       log::verbose(
@@ -309,7 +309,7 @@ public:
   }
 
   void SendAudioProfilePreferences(int group_id, bool is_output_preference_le_audio,
-                                   bool is_duplex_preference_le_audio) {
+                                   bool is_duplex_preference_le_audio) override {
     if (!initialized || !LeAudioClient::IsLeAudioClientRunning()) {
       log::verbose(
               "call ignored, due to already started cleanup procedure or service being not read");
@@ -321,7 +321,8 @@ public:
                                is_output_preference_le_audio, is_duplex_preference_le_audio));
   }
 
-  void SetGroupAllowedContextMask(int group_id, int sink_context_types, int source_context_types) {
+  void SetGroupAllowedContextMask(int group_id, int sink_context_types,
+                                  int source_context_types) override {
     if (!initialized || !LeAudioClient::IsLeAudioClientRunning()) {
       log::verbose(
               "call ignored, due to already started cleanup procedure or service being not read");
@@ -336,7 +337,7 @@ public:
                                source_context_types));
   }
 
-  void GroupConfirmActive(int group_id) {
+  void GroupConfirmActive(int group_id) override {
     if (!initialized || !LeAudioClient::IsLeAudioClientRunning()) {
       log::verbose(
               "call ignored, due to already started cleanup procedure or service being not read");
@@ -347,7 +348,7 @@ public:
                                group_id));
   }
 
-  void SetInGame(bool in_game, bool is_background) {
+  void SetInGame(bool in_game, bool is_background) override {
     if (!initialized || !LeAudioClient::IsLeAudioClientRunning()) {
       log::verbose(
               "call ignored, due to already started cleanup procedure or service being not read");

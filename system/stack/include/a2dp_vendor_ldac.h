@@ -51,7 +51,7 @@ private:
 class A2dpCodecConfigLdacSource : public A2dpCodecConfigLdacBase {
 public:
   A2dpCodecConfigLdacSource(btav_a2dp_codec_priority_t codec_priority);
-  virtual ~A2dpCodecConfigLdacSource();
+  ~A2dpCodecConfigLdacSource() override;
 
   bool useRtpHeaderMarkerBit() const override;
 

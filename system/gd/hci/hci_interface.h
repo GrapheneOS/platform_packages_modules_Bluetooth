@@ -43,7 +43,7 @@ namespace hci {
 class HciInterface : public CommandInterface<CommandBuilder> {
 public:
   HciInterface() = default;
-  virtual ~HciInterface() = default;
+  ~HciInterface() override = default;
 
   void EnqueueCommand(std::unique_ptr<CommandBuilder> command,
                       common::ContextualOnceCallback<void(const CommandCompleteView&)> on_complete)

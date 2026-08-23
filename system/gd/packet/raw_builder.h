@@ -31,11 +31,11 @@ public:
   RawBuilder() = default;
   explicit RawBuilder(size_t max_bytes);
   explicit RawBuilder(std::vector<uint8_t> vec);
-  virtual ~RawBuilder() = default;
+  ~RawBuilder() override = default;
 
-  virtual size_t size() const override;
+  size_t size() const override;
 
-  virtual void Serialize(BitInserter& it) const;
+  void Serialize(BitInserter& it) const override;
 
   // Return true if |num_bytes| can be added to the payload.
   bool CanAddOctets(size_t num_bytes) const;

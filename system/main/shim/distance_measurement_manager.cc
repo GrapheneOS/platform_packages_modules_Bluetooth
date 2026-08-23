@@ -70,7 +70,7 @@ public:
     return kIllegalConnectionHandle;
   }
 
-  void RegisterDistanceMeasurementCallbacks(::DistanceMeasurementCallbacks* callbacks) {
+  void RegisterDistanceMeasurementCallbacks(::DistanceMeasurementCallbacks* callbacks) override {
     distance_measurement_callbacks_ = callbacks;
   }
 
@@ -122,7 +122,7 @@ public:
     }
   }
 
-  void StopDistanceMeasurement(RawAddress identity_addr, uint8_t method) {
+  void StopDistanceMeasurement(RawAddress identity_addr, uint8_t method) override {
     do_in_main_thread(base::BindOnce(&DistanceMeasurementInterfaceImpl::DoStopDistanceMeasurement,
                                      base::Unretained(this), identity_addr, method));
   }
@@ -294,30 +294,30 @@ public:
             hal_vendor_specific_characteristics, conn_interval);
   }
 
-  void OnConnIntervalUpdated(const RawAddress& address, uint16_t conn_interval) {
+  void OnConnIntervalUpdated(const RawAddress& address, uint16_t conn_interval) override {
     distance_measurement_manager_->HandleConnIntervalUpdated(
             address, GetConnectionHandleAndRole(address), conn_interval);
   }
 
   void OnDisconnected(const RawAddress& address,
-                      const ras::RasDisconnectReason& ras_disconnect_reason) {
+                      const ras::RasDisconnectReason& ras_disconnect_reason) override {
     distance_measurement_manager_->HandleRasClientDisconnectedEvent(address, ras_disconnect_reason);
   }
 
   // Must be called from main_thread
-  void OnWriteVendorSpecificReplyComplete(const RawAddress& address, bool success) {
+  void OnWriteVendorSpecificReplyComplete(const RawAddress& address, bool success) override {
     distance_measurement_manager_->HandleVendorSpecificReplyComplete(
             address, GetConnectionHandleAndRole(address), success);
   }
 
   // Must be called from main_thread
-  void OnRemoteData(const RawAddress& address, const std::vector<uint8_t>& data) {
+  void OnRemoteData(const RawAddress& address, const std::vector<uint8_t>& data) override {
     distance_measurement_manager_->HandleRemoteData(address, GetConnectionHandleAndRole(address),
                                                     data);
   }
 
   // Must be called from main_thread
-  void OnRemoteDataTimeout(const RawAddress& address) {
+  void OnRemoteDataTimeout(const RawAddress& address) override {
     distance_measurement_manager_->HandleRemoteDataTimeout(address,
                                                            GetConnectionHandleAndRole(address));
   }

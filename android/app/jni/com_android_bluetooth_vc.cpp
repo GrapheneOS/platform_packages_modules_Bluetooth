@@ -70,7 +70,7 @@ static jfieldID sCallbacksField;
 
 class VolumeControllerCallbacksImpl : public VolumeControllerCallbacks {
 public:
-  ~VolumeControllerCallbacksImpl() = default;
+  ~VolumeControllerCallbacksImpl() override = default;
   void OnConnectionState(ConnectionState state, const RawAddress& bd_addr) override {
     log::info("state:{}, addr: {}", static_cast<int>(state), bd_addr.ToRedactedStringForLogging());
 

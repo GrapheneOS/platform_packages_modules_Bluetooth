@@ -48,7 +48,7 @@ std::unique_ptr<LeAudioServerInterface> leAudioServerInstance;
 class LeAudioServerInterfaceImpl : public LeAudioServerInterface, public LeAudioServerCallbacks {
 public:
   LeAudioServerInterfaceImpl() = default;
-  ~LeAudioServerInterfaceImpl() = default;
+  ~LeAudioServerInterfaceImpl() override = default;
 
   void OnInitialized(void) override {
     do_in_jni_thread(

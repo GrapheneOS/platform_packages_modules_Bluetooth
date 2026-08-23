@@ -50,7 +50,7 @@ private:
 class A2dpCodecConfigSbcSource : public A2dpCodecConfigSbcBase {
 public:
   A2dpCodecConfigSbcSource(btav_a2dp_codec_priority_t codec_priority);
-  virtual ~A2dpCodecConfigSbcSource();
+  ~A2dpCodecConfigSbcSource() override;
 
   bool useRtpHeaderMarkerBit() const override;
 
@@ -62,7 +62,7 @@ protected:
 class A2dpCodecConfigSbcSink : public A2dpCodecConfigSbcBase {
 public:
   A2dpCodecConfigSbcSink(btav_a2dp_codec_priority_t codec_priority);
-  virtual ~A2dpCodecConfigSbcSink();
+  ~A2dpCodecConfigSbcSink() override;
 
   bool useRtpHeaderMarkerBit() const override;
 

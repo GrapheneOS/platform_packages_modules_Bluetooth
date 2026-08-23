@@ -79,7 +79,7 @@ static struct {
 
 class HasClientCallbacksImpl : public HasClientCallbacks {
 public:
-  ~HasClientCallbacksImpl() = default;
+  ~HasClientCallbacksImpl() override = default;
 
   void OnConnectionState(ConnectionState state, const RawAddress& bd_addr) override {
     log::info("");

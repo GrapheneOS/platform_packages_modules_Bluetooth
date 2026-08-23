@@ -98,7 +98,7 @@ static class AvrcpInterfaceImpl : public AvrcpInterface {
 public:
   uint16_t GetAvrcpControlVersion() { return AVRC_GetControlProfileVersion(); }
 
-  uint16_t GetAvrcpVersion() { return AVRC_GetProfileVersion(); }
+  uint16_t GetAvrcpVersion() override { return AVRC_GetProfileVersion(); }
 
   tSDP_STATUS AddRecord(uint16_t service_uuid, const char* p_service_name,
                         const char* p_provider_name, uint16_t categories, uint32_t sdp_handle,
@@ -138,7 +138,7 @@ public:
   void SaveControllerVersion(const RawAddress& bdaddr, uint16_t version) override {
     AVRC_SaveControllerVersion(bdaddr, version);
   }
-  void ResetServiceUuid() { AVRC_ResetServiceUuid(); }
+  void ResetServiceUuid() override { AVRC_ResetServiceUuid(); }
 } avrcp_interface_;
 
 static class SdpInterfaceImpl : public SdpInterface {

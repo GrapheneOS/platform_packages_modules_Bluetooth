@@ -42,7 +42,7 @@ public:
   // Interface implementation
   bool Start(const LeAudioCodecConfiguration& codecConfiguration,
              LeAudioSinkAudioHalClient::Callbacks* audioReceiver, DsaModes dsa_modes) override;
-  void Stop();
+  void Stop() override;
   size_t SendData(std::span<const uint8_t> data) override;
   void NotifyNonSuspendedReconfigInitiated() override;
   void NotifyNonSuspendedReconfigComplete() override;

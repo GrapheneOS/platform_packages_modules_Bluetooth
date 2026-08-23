@@ -69,7 +69,7 @@ public:
   // compiling AclManagerLeImpl's destructor. Hence we need to forward declare the
   // destructor for AclManagerLeImpl to delay compiling AclManagerLeImpl's destructor until
   // it starts linking the .cc file.
-  virtual ~AclManagerLeImpl() { log::verbose("AclManagerLe module stopped !!"); }
+  ~AclManagerLeImpl() override { log::verbose("AclManagerLe module stopped !!"); }
 
   void Dump(int fd) const override;
 

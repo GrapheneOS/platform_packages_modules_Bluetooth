@@ -47,7 +47,7 @@ public:
     }
   }
 
-  ~VolumeRendererImpl() { Cleanup(); }
+  ~VolumeRendererImpl() override { Cleanup(); }
 
   void Initialize() {
     vcs_ = factory_->InstantiateVcsServer();

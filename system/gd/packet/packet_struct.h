@@ -35,7 +35,7 @@ template <bool little_endian>
 class PacketStruct : public BaseStruct, protected EndianInserter<little_endian> {
 public:
   PacketStruct() = default;
-  virtual ~PacketStruct() = default;
+  ~PacketStruct() override = default;
 };
 
 }  // namespace packet
