@@ -600,7 +600,7 @@ public:
         }
 
         if (evt->status == 0x00) {
-          log::info("BIG create BIG complete, big_handle={}", evt->big_handle);
+          log::info("BIG create complete, big_handle={}", evt->big_handle);
           active_config_ = {
                   .status = evt->status,
                   .big_handle = evt->big_handle,
@@ -633,7 +633,7 @@ public:
       case HCI_BLE_TERM_BIG_CPL_EVT: {
         auto* evt = static_cast<big_terminate_cmpl_evt*>(data);
 
-        log::info("BIG terminate BIG cmpl in state={}, reason={} big_handle={}",
+        log::info("BIG terminate complete in state={}, reason={} big_handle={}",
                   ToString(GetState()), evt->reason, evt->big_handle);
 
         if (evt->big_handle != GetAdvertisingSid()) {

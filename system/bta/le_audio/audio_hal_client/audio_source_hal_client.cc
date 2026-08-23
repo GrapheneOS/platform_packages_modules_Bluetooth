@@ -337,7 +337,7 @@ bool SourceImpl::OnMetadataUpdateReq(const source_metadata_v7_t& source_metadata
                                      DsaMode dsa_mode) {
   std::lock_guard<std::mutex> guard(audioSourceCallbacksMutex_);
   if (audioSourceCallbacks_ == nullptr) {
-    log::error("audio receiver not started");
+    log::error("audioSourceCallbacks_ not set");
     return false;
   }
 
