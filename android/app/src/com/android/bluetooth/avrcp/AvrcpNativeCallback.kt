@@ -27,12 +27,13 @@ import com.android.bluetooth.profile.NativeCallback
 class AvrcpNativeCallback(
     adapterService: AdapterService,
     private val avrcpService: AvrcpTargetService,
+    private val avrcpLazyInitialization: Boolean = Flags.avrcpLazyInitialization(),
 ) : NativeCallback(adapterService) {
 
     private val TAG = "AvrcpNativeCallback"
 
     private fun <T> execute(action: () -> T): T {
-        if (Flags.avrcpLazyInitialization()) {
+        if (avrcpLazyInitialization) {
             var result: Any? = null
             avrcpService.postAndWait { result = action() }
             @Suppress("UNCHECKED_CAST")
@@ -42,7 +43,7 @@ class AvrcpNativeCallback(
     }
 
     private fun executeVoid(action: () -> Unit) {
-        if (Flags.avrcpLazyInitialization()) {
+        if (avrcpLazyInitialization) {
             avrcpService.postRunnable { action() }
         } else {
             action()

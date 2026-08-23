@@ -106,6 +106,7 @@ public:
     return instance;
   }
 
+private:
   void OnScannerRegistered(const Uuid app_uuid, uint8_t scanner_id, uint8_t status) {
     std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
     CallbackEnv sCallbackEnv(__func__);

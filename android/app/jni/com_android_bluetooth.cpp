@@ -58,7 +58,7 @@ ScopedLocalRef<jstring> addressToJString(const CallbackEnv& env, RawAddress addr
   return object;
 }
 
-std::string stringFromJstring(JNIEnv* env, const jstring object) {
+std::string stringFromJstring(JNIEnv* env, jstring object) {
   const char* string_char = env->GetStringUTFChars(object, nullptr);
   log::assert_that(string_char != nullptr, "null string");
   std::string cpp_string = std::string(string_char);

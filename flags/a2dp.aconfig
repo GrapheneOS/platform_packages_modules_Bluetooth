@@ -225,6 +225,16 @@ flag {
 }
 
 flag {
+    name: "a2dp_media_alarm_cancel_timeout"
+    namespace: "bluetooth"
+    description: "Set a timeout when cancelling the A2DP media alarm"
+    bug: "549156819"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "a2dp_ack_start_failure_during_suspend"
     namespace: "bluetooth"
     description: "Ack start failure during suspend"

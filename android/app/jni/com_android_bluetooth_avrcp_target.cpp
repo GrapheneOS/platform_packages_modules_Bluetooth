@@ -71,7 +71,7 @@ static struct {
 // Forward Declarations
 void sendMediaKeyEvent(const RawAddress& address, int, KeyState);
 std::string getCurrentMediaId();
-SongInfo getSongInfo(std::string media_id);
+SongInfo getSongInfo(const std::string& media_id);
 PlayStatus getCurrentPlayStatus();
 std::vector<SongInfo> getNowPlayingList();
 uint16_t getCurrentPlayerId();
@@ -81,7 +81,7 @@ void setBrowsedPlayer(uint16_t player_id, const std::string& current_path, SetBr
 uint16_t setAddressedPlayer(uint16_t player_id);
 using GetFolderItemsCb = MediaInterface::FolderItemsCallback;
 void getFolderItems(uint16_t player_id, std::string media_id, GetFolderItemsCb cb);
-void playItem(uint16_t player_id, bool now_playing, std::string media_id);
+void playItem(uint16_t player_id, bool now_playing, const std::string& media_id);
 void setActiveDevice(const RawAddress& address);
 
 void volumeDeviceConnected(const RawAddress& address);
@@ -155,13 +155,13 @@ public:
   void GetNowPlayingList(NowPlayingCallback cb) override {
     auto curr_song_id = getCurrentMediaId();
     auto now_playing_list = getNowPlayingList();
-    std::move(cb).Run(curr_song_id, std::move(now_playing_list));
+    std::move(cb).Run(curr_song_id, now_playing_list);
   }
 
   void GetMediaPlayerList(MediaListCallback cb) override {
     uint16_t current_player = getCurrentPlayerId();
     auto player_list = getMediaPlayerList();
-    std::move(cb).Run(current_player, std::move(player_list));
+    std::move(cb).Run(current_player, player_list);
   }
 
   void GetFolderItems(uint16_t player_id, std::string media_id,
@@ -553,7 +553,7 @@ FolderInfo getFolderInfoFromJavaObj(JNIEnv* env, jobject folder) {
   return info;
 }
 
-SongInfo getSongInfo(std::string media_id) {
+SongInfo getSongInfo(const std::string& media_id) {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -870,7 +870,7 @@ void getFolderItemsResponseNative(JNIEnv* env, jobject /* object */, jstring par
       std::move(cb).Run(ret_list);
     }
   } else {
-    std::move(callback).Run(std::move(ret_list));
+    std::move(callback).Run(ret_list);
   }
 }
 
@@ -903,7 +903,7 @@ void getFolderItems(uint16_t player_id, std::string media_id, GetFolderItemsCb c
   sCallbackEnv->CallVoidMethod(mCallbacksObj, method_getFolderItemsRequest, player_id, j_media_id);
 }
 
-void playItem(uint16_t player_id, bool now_playing, std::string media_id) {
+void playItem(uint16_t player_id, bool now_playing, const std::string& media_id) {
   log::debug("");
   std::shared_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);

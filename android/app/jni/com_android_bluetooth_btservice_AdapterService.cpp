@@ -886,11 +886,10 @@ static bool initNative(JNIEnv* env, jobject obj, jboolean isGuest, jboolean isCo
     return JNI_FALSE;
   }
 
-  const std::string hci_instance_name = stringFromJstring(env, jHciInstanceName);
+  std::string hci_instance_name = stringFromJstring(env, jHciInstanceName);
 
   bluetooth_init(&sBluetoothCallbacks, isGuest == JNI_TRUE, isCommonCriteriaMode == JNI_TRUE,
-                 configCompareResult, std::move(hci_instance_name),
-                 &sBluetoothOsCallouts);
+                 configCompareResult, std::move(hci_instance_name), &sBluetoothOsCallouts);
 
   sBluetoothSocketInterface = reinterpret_cast<const btsock_interface_t*>(
           sBluetoothInterface->get_profile_interface(BT_PROFILE_SOCKETS_ID));
@@ -929,7 +928,7 @@ static void enableNative(JNIEnv* env, jobject /* obj */, jstring jLocalName) {
   std::string local_name = stringFromJstring(env, jLocalName);
   log::verbose("local_name={}", local_name);
 
-  bluetooth_enable(std::move(local_name));
+  bluetooth_enable(local_name);
 }
 
 static void disableNative(JNIEnv* /* env */, jobject /* obj */) {

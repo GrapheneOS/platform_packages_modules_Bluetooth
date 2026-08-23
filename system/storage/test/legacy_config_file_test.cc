@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 
+#include "legacy_config_file.h"
+
 #include <bluetooth/storage/config_keys.h>
 #include <bluetooth/storage/device.h>
-#include <bluetooth/storage/legacy_config_file.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 

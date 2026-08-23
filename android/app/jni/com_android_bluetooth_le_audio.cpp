@@ -42,7 +42,6 @@
 #include "nativehelper/scoped_local_ref.h"
 
 using bluetooth::le_audio::BroadcastId;
-using bluetooth::le_audio::BroadcastState;
 using bluetooth::le_audio::btle_audio_bits_per_sample_index_t;
 using bluetooth::le_audio::btle_audio_channel_count_index_t;
 using bluetooth::le_audio::btle_audio_codec_config_t;
@@ -112,7 +111,7 @@ static jobject prepareCodecConfigObj(JNIEnv* env, btle_audio_codec_config_t code
 }
 
 static jobjectArray prepareArrayOfCodecConfigs(
-        JNIEnv* env, std::vector<btle_audio_codec_config_t> codecConfigs) {
+        JNIEnv* env, const std::vector<btle_audio_codec_config_t>& codecConfigs) {
   jsize i = 0;
   jobjectArray CodecConfigArray;
   CodecConfigArray = env->NewObjectArray(
