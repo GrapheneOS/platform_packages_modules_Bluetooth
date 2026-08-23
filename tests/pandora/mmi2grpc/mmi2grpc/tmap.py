@@ -32,6 +32,7 @@ from pandora.le_audio_pb2 import (
     AUDIO_SOURCE_VOICE_COMMUNICATION,
     AUDIO_USAGE_MEDIA,
     AUDIO_USAGE_VOICE_COMMUNICATION,
+    GROUP_STREAM_STATUS_STREAMING,
 )
 from pandora.mediaplayer_grpc import MediaPlayer
 from pandora.mediaplayer_pb2 import REPEAT_ALL
@@ -158,18 +159,32 @@ class TMAPProxy(ProfileProxy):
         """
 
         assert self.connection is not None
-        self.le_audio.Open(connection=self.connection)
-        self.mediaplayer.SetRepeatMode(mode=REPEAT_ALL)
-        self.mediaplayer.StartTestPlayback(
-            audio_usage=AUDIO_USAGE_VOICE_COMMUNICATION,
-            metadata_tag="VX_AOSP_BIDIRECTIONAL",
-        )
-        self.audio_control.StartRecording(
-            connection=self.connection,
-            audio_source=AUDIO_SOURCE_VOICE_COMMUNICATION,
-        )
-        self.audio_control.SetAudioMode(audio_mode=AUDIO_MODE_IN_COMMUNICATION)
-        self.audio_control.SetCommunicationDevice(connection=self.connection)
+
+        def start_streaming() -> None:
+            self.le_audio.Open(connection=self.connection)
+            self.audio_control.SetAudioMode(audio_mode=AUDIO_MODE_IN_COMMUNICATION)
+            self.audio_control.SetCommunicationDevice(connection=self.connection)
+            self.audio_control.StartRecording(
+                connection=self.connection,
+                audio_source=AUDIO_SOURCE_VOICE_COMMUNICATION,
+            )
+            self.mediaplayer.SetRepeatMode(mode=REPEAT_ALL)
+            self.mediaplayer.StartTestPlayback(
+                audio_usage=AUDIO_USAGE_VOICE_COMMUNICATION,
+                metadata_tag="VX_AOSP_BIDIRECTIONAL",
+            )
+            with contextlib.suppress(grpc.RpcError):
+                self.le_audio.LeAudioWaitGroupStreamStatusChanged(
+                    connection=self.connection,
+                    groupStreamStatus=GROUP_STREAM_STATUS_STREAMING,
+                )
+                time.sleep(1)
+                self.telecom.CreateConnection(
+                    number=str(IXIT_PHONE_NUMBER),
+                    direction=DIRECTION_INCOMING,
+                )
+
+        threading.Thread(target=start_streaming, daemon=True).start()
 
         return "OK"
 
@@ -189,12 +204,17 @@ class TMAPProxy(ProfileProxy):
         the call with confirmation from the Upper Tester
         """
 
-        def enable_call() -> None:
-            self.telecom.CreateConnection(number=str(IXIT_PHONE_NUMBER),
-                                          direction=DIRECTION_INCOMING)
+        try:
+            self.telecom.WaitCallState(state=CALL_STATE_RINGING, timeout=5)
+        except Exception:
 
-        threading.Thread(target=enable_call, daemon=True).start()
-        self.telecom.WaitCallState(state=CALL_STATE_RINGING)
+            def enable_call() -> None:
+                self.telecom.CreateConnection(number=str(IXIT_PHONE_NUMBER),
+                                              direction=DIRECTION_INCOMING)
+
+            threading.Thread(target=enable_call, daemon=True).start()
+            self.telecom.WaitCallState(state=CALL_STATE_RINGING)
+
         time.sleep(2)
         self.telecom.AnswerCall()
         return "OK"
@@ -244,6 +264,7 @@ class TMAPProxy(ProfileProxy):
         # Enable VCP, so that the notifications are sent from the remote.
         assert self.connection is not None
         self.vcp.SetConnectionPolicy(connection=self.connection, policy=CONNECTION_POLICY_ALLOWED)
+        self.vcp.WaitConnect(connection=self.connection)
 
         handle_int = int(handle, base=16)
         self.gatt.ReadCharacteristicFromHandle(
@@ -253,8 +274,16 @@ class TMAPProxy(ProfileProxy):
 
         return "OK"
 
+    def _terminate_call(self) -> None:
+        with contextlib.suppress(Exception):
+            self.telecom.DeclineCall()
+            self.mediaplayer.StopTestPlayback()
+            self.audio_control.StopRecording()
+            self.audio_control.ClearCommunicationDevice()
+            self.audio_control.SetAudioMode(audio_mode=AUDIO_MODE_NORMAL)
+
     @match_description
-    def _mmi_20110(self, volume_setting: str, **kwargs) -> str:
+    def _mmi_20110(self, test: str, volume_setting: str, **kwargs) -> str:
         r"""
         Please send write request to handle 0x[0-9A-Fa-f]{4} with following value.
         Volume Control Point:
@@ -271,6 +300,11 @@ class TMAPProxy(ProfileProxy):
         self.vcp.SetDeviceVolume(connection=self.connection, volume=volume_value)
         time.sleep(2)
 
+        if "BV-01-C" in test or volume_value == 0:
+            timer = threading.Timer(interval=3.0, function=self._terminate_call)
+            timer.daemon = True
+            timer.start()
+
         return "OK"
 
     @assert_description
@@ -285,13 +319,5 @@ class TMAPProxy(ProfileProxy):
         """
         Please order IUT to hang up the call
         """
-        self.telecom.DeclineCall()
-        with contextlib.suppress(Exception):
-            self.mediaplayer.StopTestPlayback()
-        with contextlib.suppress(Exception):
-            self.audio_control.StopRecording()
-        with contextlib.suppress(Exception):
-            self.audio_control.ClearCommunicationDevice()
-        with contextlib.suppress(Exception):
-            self.audio_control.SetAudioMode(audio_mode=AUDIO_MODE_NORMAL)
+        self._terminate_call()
         return "OK"
