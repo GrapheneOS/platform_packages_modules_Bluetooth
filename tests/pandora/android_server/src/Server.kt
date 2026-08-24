@@ -60,7 +60,6 @@ class Server(context: Context) {
                         BluetoothProfile.A2DP to ::A2dp,
                         BluetoothProfile.A2DP_SINK to ::A2dpSink,
                         BluetoothProfile.HAP_CLIENT to ::Hap,
-                        BluetoothProfile.HEARING_AID to ::Asha,
                         BluetoothProfile.AVRCP to ::Avrcp,
                         BluetoothProfile.AVRCP_CONTROLLER to ::AvrcpController,
                         BluetoothProfile.GATT to ::Gatt,

@@ -43,10 +43,6 @@ genrule {
         "pandora/a2dp_grpc_aio.py",
         "pandora/a2dp_pb2.py",
         "pandora/a2dp_pb2.pyi",
-        "pandora/asha_grpc.py",
-        "pandora/asha_grpc_aio.py",
-        "pandora/asha_pb2.py",
-        "pandora/asha_pb2.pyi",
         "pandora/audio_control_grpc.py",
         "pandora/audio_control_grpc_aio.py",
         "pandora/audio_control_pb2.py",
@@ -169,7 +165,6 @@ filegroup {
     name: "pandora_interfaces-python-stubs",
     srcs: [
         ":pandora_interfaces-python-gen-src{pandora/a2dp_pb2.pyi}",
-        ":pandora_interfaces-python-gen-src{pandora/asha_pb2.pyi}",
         ":pandora_interfaces-python-gen-src{pandora/audio_control_pb2.pyi}",
         ":pandora_interfaces-python-gen-src{pandora/avrcp_controller_pb2.pyi}",
         ":pandora_interfaces-python-gen-src{pandora/avrcp_pb2.pyi}",
