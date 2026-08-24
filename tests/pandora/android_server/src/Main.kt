@@ -27,14 +27,11 @@ import androidx.test.runner.MonitoringInstrumentation
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class Main : MonitoringInstrumentation() {
-
-    private val TAG = "PandoraMain"
-
     override fun onCreate(arguments: Bundle) {
         super.onCreate(arguments)
 
         // Activate debugger.
-        if (arguments.getString("debug").toBoolean()) {
+        if (arguments.getString(DEBUG_ARG).toBoolean()) {
             Log.i(TAG, "Waiting for debugger to connect...")
             Debug.waitForDebugger()
             Log.i(TAG, "Debugger connected")
@@ -54,7 +51,7 @@ class Main : MonitoringInstrumentation() {
 
         while (true) {
             val server = Server(context)
-            sendString("READY")
+            sendString(READY_STATUS)
             server.awaitTermination()
             server.deinit()
         }
@@ -65,5 +62,11 @@ class Main : MonitoringInstrumentation() {
         val bundle = Bundle()
         bundle.putString(Instrumentation.REPORT_KEY_STREAMRESULT, "$string\n")
         sendStatus(0, bundle)
+    }
+
+    private companion object {
+        const val TAG = "PandoraMain"
+        const val DEBUG_ARG = "debug"
+        const val READY_STATUS = "READY"
     }
 }

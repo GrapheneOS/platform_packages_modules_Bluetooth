@@ -33,12 +33,12 @@ import pandora.HidProto.SendHostReportResponse
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class Hid(val context: Context) : HIDImplBase(), Closeable {
-    private val TAG = "PandoraHid"
-
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
 
     private val bluetoothManager =
-        context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+        requireNotNull(context.getSystemService(BluetoothManager::class.java)) {
+            "BluetoothManager service not available"
+        }
     private val bluetoothAdapter = bluetoothManager.adapter
     private val bluetoothHidHost =
         getProfileProxy<BluetoothHidHost>(context, BluetoothProfile.HID_HOST)
@@ -85,5 +85,9 @@ class Hid(val context: Context) : HIDImplBase(), Closeable {
             )
             SendHostReportResponse.getDefaultInstance()
         }
+    }
+
+    private companion object {
+        const val TAG = "PandoraHid"
     }
 }

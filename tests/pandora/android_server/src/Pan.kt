@@ -39,10 +39,12 @@ import pandora.PanProto.*
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class Pan(private val context: Context) : PANImplBase(), Closeable {
-    private val TAG = "PandoraPan"
     private val mScope: CoroutineScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
 
-    private val bluetoothManager = context.getSystemService(BluetoothManager::class.java)!!
+    private val bluetoothManager =
+        requireNotNull(context.getSystemService(BluetoothManager::class.java)) {
+            "BluetoothManager service not available"
+        }
     private val bluetoothAdapter = bluetoothManager.adapter
     private val bluetoothPan = getProfileProxy<BluetoothPan>(context, BluetoothProfile.PAN)
 
@@ -63,7 +65,10 @@ class Pan(private val context: Context) : PANImplBase(), Closeable {
         }
 
     init {
-        mTetheringManager = context.getSystemService(TetheringManager::class.java)!!
+        mTetheringManager =
+            requireNotNull(context.getSystemService(TetheringManager::class.java)) {
+                "TetheringManager service not available"
+            }
     }
 
     override fun close() {
@@ -103,5 +108,9 @@ class Pan(private val context: Context) : PANImplBase(), Closeable {
                 .setConnection(device.toConnection(TRANSPORT_BREDR))
                 .build()
         }
+    }
+
+    private companion object {
+        const val TAG = "PandoraPan"
     }
 }

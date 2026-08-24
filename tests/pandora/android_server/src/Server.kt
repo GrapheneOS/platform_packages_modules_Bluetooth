@@ -28,14 +28,15 @@ import java.io.Closeable
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class Server(context: Context) {
 
-    private val TAG = "PandoraServer"
-    private val GRPC_PORT = 8999
-
     private var grpcServer: GrpcServer
     private var services: List<BindableService>
 
     init {
-        val bluetoothAdapter = context.getSystemService(BluetoothManager::class.java)!!.adapter
+        val bluetoothManager =
+            requireNotNull(context.getSystemService(BluetoothManager::class.java)) {
+                "BluetoothManager service not available"
+            }
+        val bluetoothAdapter = bluetoothManager.adapter
 
         val security = Security(context)
 
@@ -96,4 +97,9 @@ class Server(context: Context) {
     fun awaitTermination() = grpcServer.awaitTermination()
 
     fun deinit() = services.forEach { if (it is Closeable) it.close() }
+
+    private companion object {
+        const val TAG = "PandoraServer"
+        const val GRPC_PORT = 8999
+    }
 }

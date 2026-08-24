@@ -52,13 +52,13 @@ import pandora.LeAudioProto.*
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class LeAudio(val context: Context) : LeAudioImplBase(), Closeable {
-
-    private val TAG = "PandoraLeAudio"
-
     private val scope: CoroutineScope
     private val flow: Flow<Intent>
 
-    private val bluetoothManager = context.getSystemService(BluetoothManager::class.java)!!
+    private val bluetoothManager =
+        requireNotNull(context.getSystemService(BluetoothManager::class.java)) {
+            "BluetoothManager service not available"
+        }
     private val bluetoothAdapter = bluetoothManager.adapter
     private val bluetoothLeAudio =
         getProfileProxy<BluetoothLeAudio>(context, BluetoothProfile.LE_AUDIO)
@@ -240,5 +240,9 @@ class LeAudio(val context: Context) : LeAudioImplBase(), Closeable {
                 .first()
             Empty.getDefaultInstance()
         }
+    }
+
+    private companion object {
+        const val TAG = "PandoraLeAudio"
     }
 }

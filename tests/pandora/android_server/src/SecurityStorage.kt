@@ -42,8 +42,6 @@ import pandora.HostProto.*
 import pandora.SecurityProto.*
 import pandora.SecurityStorageGrpc.SecurityStorageImplBase
 
-private const val TAG = "PandoraSecurityStorage"
-
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class SecurityStorage(private val context: Context) : SecurityStorageImplBase(), Closeable {
 
@@ -51,7 +49,10 @@ class SecurityStorage(private val context: Context) : SecurityStorageImplBase(),
         CoroutineScope(Dispatchers.Default.limitedParallelism(1))
     private val flow: Flow<Intent>
 
-    private val bluetoothManager = context.getSystemService(BluetoothManager::class.java)!!
+    private val bluetoothManager =
+        requireNotNull(context.getSystemService(BluetoothManager::class.java)) {
+            "BluetoothManager service not available"
+        }
     private val bluetoothAdapter = bluetoothManager.adapter
 
     init {
@@ -71,7 +72,7 @@ class SecurityStorage(private val context: Context) : SecurityStorageImplBase(),
         grpcUnary(globalScope, responseObserver) {
             val bondedDevices = bluetoothAdapter.getBondedDevices()
             val bondedDevice =
-                when (request.getAddressCase()!!) {
+                when (request.addressCase) {
                     IsBondedRequest.AddressCase.PUBLIC ->
                         bondedDevices.firstOrNull { it.toByteString() == request.public }
                     IsBondedRequest.AddressCase.RANDOM ->
@@ -87,7 +88,7 @@ class SecurityStorage(private val context: Context) : SecurityStorageImplBase(),
     override fun deleteBond(request: DeleteBondRequest, responseObserver: StreamObserver<Empty>) {
         grpcUnary(globalScope, responseObserver) {
             val (address, type) =
-                when (request.getAddressCase()!!) {
+                when (request.addressCase) {
                     DeleteBondRequest.AddressCase.PUBLIC ->
                         Pair(request.public, BluetoothDevice.ADDRESS_TYPE_PUBLIC)
                     DeleteBondRequest.AddressCase.RANDOM ->
@@ -119,5 +120,9 @@ class SecurityStorage(private val context: Context) : SecurityStorageImplBase(),
             }
             Empty.getDefaultInstance()
         }
+    }
+
+    private companion object {
+        const val TAG = "PandoraSecurityStorage"
     }
 }

@@ -107,12 +107,13 @@ class Host(
     private val security: Security,
     private val server: Server,
 ) : HostImplBase(), Closeable {
-    private val TAG = "PandoraHost"
-
     private val scope: CoroutineScope
     private val flow: Flow<Intent>
 
-    private val bluetoothManager = context.getSystemService(BluetoothManager::class.java)!!
+    private val bluetoothManager =
+        requireNotNull(context.getSystemService(BluetoothManager::class.java)) {
+            "BluetoothManager service not available"
+        }
     private val bluetoothAdapter = bluetoothManager.adapter
 
     private var connectability = ConnectabilityMode.NOT_CONNECTABLE
@@ -469,7 +470,7 @@ class Host(
                 throw RuntimeException("connectLE: Unsupported OwnAddressType: $ownAddressType")
             }
             val (address, type) =
-                when (request.getAddressCase()!!) {
+                when (request.addressCase) {
                     ConnectLERequest.AddressCase.PUBLIC ->
                         Pair(request.public, BluetoothDevice.ADDRESS_TYPE_PUBLIC)
                     ConnectLERequest.AddressCase.RANDOM ->
@@ -608,7 +609,11 @@ class Host(
                         .setScannable(request.legacy && request.connectable)
                         .build()
 
-                bluetoothAdapter.bluetoothLeAdvertiser!!.startAdvertisingSet(
+                val advertiser =
+                    requireNotNull(bluetoothAdapter.bluetoothLeAdvertiser) {
+                        "BluetoothLeAdvertiser not available"
+                    }
+                advertiser.startAdvertisingSet(
                     advertisingSetParameters,
                     advertisingData,
                     null, /* scanResponse */
@@ -631,7 +636,7 @@ class Host(
                     }
                 }
 
-                awaitClose { bluetoothAdapter.bluetoothLeAdvertiser!!.stopAdvertisingSet(callback) }
+                awaitClose { advertiser.stopAdvertisingSet(callback) }
             }
         }
     }
@@ -844,9 +849,13 @@ class Host(
                         .setLegacy(request.legacy)
                         .setPhy(PHY_LE_ALL_SUPPORTED)
                         .build()
-                bluetoothAdapter.bluetoothLeScanner!!.startScan(null, scanSettings, callback)
+                val scanner =
+                    requireNotNull(bluetoothAdapter.bluetoothLeScanner) {
+                        "BluetoothLeScanner not available"
+                    }
+                scanner.startScan(null, scanSettings, callback)
 
-                awaitClose { bluetoothAdapter.bluetoothLeScanner!!.stopScan(callback) }
+                awaitClose { scanner.stopScan(callback) }
             }
         }
     }
@@ -878,7 +887,7 @@ class Host(
     ) {
         Log.d(TAG, "setDiscoverabilityMode")
         grpcUnary(scope, responseObserver) {
-            discoverability = request.mode!!
+            discoverability = request.mode
 
             val scanMode =
                 when (discoverability) {
@@ -900,7 +909,7 @@ class Host(
 
             if (discoverability == DiscoverabilityMode.DISCOVERABLE_LIMITED) {
                 bluetoothAdapter.setDiscoverableTimeout(
-                    Duration.ofSeconds(120)
+                    Duration.ofSeconds(LIMITED_DISCOVERABLE_TIMEOUT_SECONDS)
                 ) // limited discoverability needs a timeout, 120s is Android default
             }
             Empty.getDefaultInstance()
@@ -913,7 +922,7 @@ class Host(
     ) {
         grpcUnary(scope, responseObserver) {
             Log.d(TAG, "setConnectabilityMode")
-            connectability = request.mode!!
+            connectability = request.mode
 
             val scanMode =
                 when (connectability) {
@@ -937,5 +946,10 @@ class Host(
             }
             Empty.getDefaultInstance()
         }
+    }
+
+    private companion object {
+        const val TAG = "PandoraHost"
+        const val LIMITED_DISCOVERABLE_TIMEOUT_SECONDS = 120L
     }
 }

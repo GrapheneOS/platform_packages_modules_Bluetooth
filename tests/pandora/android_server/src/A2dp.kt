@@ -51,8 +51,6 @@ import pandora.A2DPProto.*
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class A2dp(val context: Context) : A2DPImplBase(), Closeable {
-    private val TAG = "PandoraA2dp"
-
     private val scope: CoroutineScope
     private val flow: Flow<Intent>
 
@@ -535,5 +533,9 @@ class A2dp(val context: Context) : A2DPImplBase(), Closeable {
             .setBitsPerSample(bitsPerSample)
             .setChannelMode(channelMode)
             .build()
+    }
+
+    private companion object {
+        const val TAG = "PandoraA2dp"
     }
 }

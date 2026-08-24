@@ -36,7 +36,7 @@ class AvrcpController(val context: Context) : AvrcpControllerImplBase(), Closeab
         scope.cancel()
     }
 
-    companion object {
-        private const val TAG = "PandoraAvrcpController"
+    private companion object {
+        const val TAG = "PandoraAvrcpController"
     }
 }

@@ -29,6 +29,7 @@ import android.graphics.Bitmap
 import android.os.Environment
 import android.provider.MediaStore.Images.Media
 import android.provider.MediaStore.MediaColumns
+import android.util.Log
 import androidx.test.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
@@ -48,17 +49,14 @@ import kotlinx.coroutines.flow.shareIn
 import pandora.OppGrpc.OppImplBase
 import pandora.OppProto.*
 
-private const val TAG = "PandoraOpp"
-
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class Opp(val context: Context) : OppImplBase(), Closeable {
-    private val IMAGE_FILE_NAME = "OPP_TEST_IMAGE.bmp"
-    private val INCOMING_FILE_TITLE = "Incoming file"
-    private val INCOMING_FILE_ACCEPT_BTN = "ACCEPT"
-    private val INCOMING_FILE_WAIT_TIMEOUT = 2000L
     private val flow: Flow<Intent>
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
-    private val bluetoothManager = context.getSystemService(BluetoothManager::class.java)!!
+    private val bluetoothManager =
+        requireNotNull(context.getSystemService(BluetoothManager::class.java)) {
+            "BluetoothManager service not available"
+        }
     private val bluetoothAdapter = bluetoothManager.adapter
     private var uiDevice: UiDevice =
         UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
@@ -154,17 +152,21 @@ class Opp(val context: Context) : OppImplBase(), Closeable {
         try {
             var sendingIntent = Intent(Intent.ACTION_SEND)
             sendingIntent.setType(type)
+            val packageManager = context.packageManager
             val activity =
-                context.packageManager!!
-                    .queryIntentActivities(
-                        sendingIntent,
-                        PackageManager.ResolveInfoFlags.of(
-                            PackageManager.MATCH_DEFAULT_ONLY.toLong()
-                        ),
-                    )
-                    .filter { it!!.loadLabel(context.packageManager) == "Bluetooth" }
-                    .first()
-                    .activityInfo
+                checkNotNull(
+                    packageManager
+                        .queryIntentActivities(
+                            sendingIntent,
+                            PackageManager.ResolveInfoFlags.of(
+                                PackageManager.MATCH_DEFAULT_ONLY.toLong()
+                            ),
+                        )
+                        .firstOrNull { it.loadLabel(packageManager) == "Bluetooth" }
+                        ?.activityInfo
+                ) {
+                    "Bluetooth share activity not found"
+                }
             sendingIntent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
             sendingIntent.setComponent(
                 ComponentName(activity.applicationInfo.packageName, activity.name)
@@ -172,7 +174,7 @@ class Opp(val context: Context) : OppImplBase(), Closeable {
             sendingIntent.putExtra(Intent.EXTRA_STREAM, contentUri)
             context.startActivity(sendingIntent)
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.e(TAG, "Failed to initiate send file", e)
         }
     }
 
@@ -221,5 +223,13 @@ class Opp(val context: Context) : OppImplBase(), Closeable {
             }
         }
         return 0L
+    }
+
+    private companion object {
+        const val TAG = "PandoraOpp"
+        const val IMAGE_FILE_NAME = "OPP_TEST_IMAGE.bmp"
+        const val INCOMING_FILE_TITLE = "Incoming file"
+        const val INCOMING_FILE_ACCEPT_BTN = "ACCEPT"
+        const val INCOMING_FILE_WAIT_TIMEOUT = 2000L
     }
 }

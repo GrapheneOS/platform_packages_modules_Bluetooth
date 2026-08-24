@@ -40,15 +40,19 @@ import kotlinx.coroutines.flow.shareIn
 import pandora.HFPGrpc.HFPImplBase
 import pandora.HfpProto.*
 
-private const val TAG = "PandoraHfpHandsfree"
-
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class HfpHandsfree(val context: Context) : HFPImplBase(), Closeable {
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
     private val flow: Flow<Intent>
 
-    private val bluetoothManager = context.getSystemService(BluetoothManager::class.java)!!
-    private val telecomManager = context.getSystemService(TelecomManager::class.java)!!
+    private val bluetoothManager =
+        requireNotNull(context.getSystemService(BluetoothManager::class.java)) {
+            "BluetoothManager service not available"
+        }
+    private val telecomManager =
+        requireNotNull(context.getSystemService(TelecomManager::class.java)) {
+            "TelecomManager service not available"
+        }
     private val bluetoothAdapter = bluetoothManager.adapter
 
     private val bluetoothHfpClient =
@@ -263,7 +267,9 @@ class HfpHandsfree(val context: Context) : HFPImplBase(), Closeable {
         }
     }
 
-    companion object {
+    private companion object {
+        const val TAG = "PandoraHfpHandsfree"
+
         @SuppressLint("StaticFieldLeak") private lateinit var inCallService: InCallService
     }
 }

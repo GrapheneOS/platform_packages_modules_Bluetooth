@@ -58,8 +58,6 @@ import pandora.SecurityProto.SecurityLevel.LEVEL1
 import pandora.SecurityProto.SecurityLevel.LEVEL2
 import pandora.SecurityProto.SecurityLevel.LEVEL3
 
-private const val TAG = "PandoraSecurity"
-
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class Security(private val context: Context) : SecurityImplBase(), Closeable {
 
@@ -67,7 +65,10 @@ class Security(private val context: Context) : SecurityImplBase(), Closeable {
         CoroutineScope(Dispatchers.Default.limitedParallelism(1))
     private val flow: Flow<Intent>
 
-    private val bluetoothManager = context.getSystemService(BluetoothManager::class.java)!!
+    private val bluetoothManager =
+        requireNotNull(context.getSystemService(BluetoothManager::class.java)) {
+            "BluetoothManager service not available"
+        }
     private val bluetoothAdapter = bluetoothManager.adapter
 
     var manuallyConfirm = false
@@ -243,7 +244,7 @@ class Security(private val context: Context) : SecurityImplBase(), Closeable {
                         "OnPairing: Handling PairingEventAnswer ${answer.answerCase} for device ${answer.event.address}",
                     )
                     val device = answer.event.address.toBluetoothDevice(bluetoothAdapter)
-                    when (answer.answerCase!!) {
+                    when (answer.answerCase) {
                         PairingEventAnswer.AnswerCase.CONFIRM ->
                             device.setPairingConfirmation(answer.confirm)
                         PairingEventAnswer.AnswerCase.PASSKEY ->
@@ -335,4 +336,8 @@ class Security(private val context: Context) : SecurityImplBase(), Closeable {
                     eventBuilder.build()
                 }
         }
+
+    private companion object {
+        const val TAG = "PandoraSecurity"
+    }
 }

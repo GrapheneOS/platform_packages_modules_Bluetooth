@@ -43,11 +43,12 @@ import pandora.vcp.VcpProto.*
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class Vcp(val context: Context) : VCPImplBase(), Closeable {
-    private val TAG = "PandoraVcp"
-
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
 
-    private val bluetoothManager = context.getSystemService(BluetoothManager::class.java)!!
+    private val bluetoothManager =
+        requireNotNull(context.getSystemService(BluetoothManager::class.java)) {
+            "BluetoothManager service not available"
+        }
     private val bluetoothAdapter = bluetoothManager.adapter
 
     private val bluetoothVolumeControl =
@@ -180,5 +181,9 @@ class Vcp(val context: Context) : VCPImplBase(), Closeable {
 
             Empty.getDefaultInstance()
         }
+    }
+
+    private companion object {
+        const val TAG = "PandoraVcp"
     }
 }

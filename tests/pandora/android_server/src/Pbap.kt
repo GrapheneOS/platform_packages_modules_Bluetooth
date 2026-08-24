@@ -34,12 +34,12 @@ import pandora.PbapProto.*
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class Pbap(val context: Context) : PBAPImplBase(), Closeable {
-    private val TAG = "PandoraPbap"
-
     private val scope: CoroutineScope
-    private val allowedDigits = ('0'..'9')
 
-    private val bluetoothManager = context.getSystemService(BluetoothManager::class.java)!!
+    private val bluetoothManager =
+        requireNotNull(context.getSystemService(BluetoothManager::class.java)) {
+            "BluetoothManager service not available"
+        }
     private val bluetoothAdapter = bluetoothManager.adapter
 
     init {
@@ -150,7 +150,9 @@ class Pbap(val context: Context) : PBAPImplBase(), Closeable {
         scope.cancel()
     }
 
-    companion object {
+    private companion object {
+        const val TAG = "PandoraPbap"
+        val allowedDigits = ('0'..'9')
         const val DEFAULT_DISPLAY_NAME = "Contact Name %d"
         const val DEFAULT_EMAIL_ID = "user%d@example.com"
         const val CONTACT_LIST_SIZE = 125

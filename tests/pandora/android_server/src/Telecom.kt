@@ -54,9 +54,15 @@ import pandora.TelecomProto.*
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class Telecom(val context: Context) : TelecomImplBase(), Closeable {
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
-    private val bluetoothManager = context.getSystemService(BluetoothManager::class.java)
+    private val bluetoothManager =
+        requireNotNull(context.getSystemService(BluetoothManager::class.java)) {
+            "BluetoothManager service not available"
+        }
     private val bluetoothAdapter = bluetoothManager.adapter
-    private val telecomManager = context.getSystemService(TelecomManager::class.java)
+    private val telecomManager =
+        requireNotNull(context.getSystemService(TelecomManager::class.java)) {
+            "TelecomManager service not available"
+        }
     private val phoneAccountHandle =
         PhoneAccountHandle(
             ComponentName(context, MockConnectionService::class.java),
@@ -82,9 +88,13 @@ class Telecom(val context: Context) : TelecomImplBase(), Closeable {
         val conn =
             object : ServiceConnection {
                 override fun onServiceConnected(name: ComponentName, service: IBinder) {
-                    val localService = (service as PandoraInCallService.LocalBinder).getService()
-                    inCallService = localService
-                    Log.i(TAG, "PandoraInCallService locally connected")
+                    val localService = (service as? PandoraInCallService.LocalBinder)?.getService()
+                    if (localService != null) {
+                        inCallService = localService
+                        Log.i(TAG, "PandoraInCallService locally connected")
+                    } else {
+                        Log.e(TAG, "Unexpected binder service connected: $service")
+                    }
                 }
 
                 override fun onServiceDisconnected(name: ComponentName) {

@@ -38,15 +38,15 @@ import pandora.RfcommProto.*
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class Rfcomm(val context: Context) : RFCOMMImplBase(), Closeable {
 
-    private val TAG = "PandoraRfcomm"
-    private val _bufferSize = 512
-
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
 
-    private val bluetoothManager = context.getSystemService(BluetoothManager::class.java)!!
+    private val bluetoothManager =
+        requireNotNull(context.getSystemService(BluetoothManager::class.java)) {
+            "BluetoothManager service not available"
+        }
     private val bluetoothAdapter = bluetoothManager.adapter
 
-    private var currentCookie = 0x12FC0 // Non-zero cookie RFCo(mm)
+    private var currentCookie = INITIAL_COOKIE // Non-zero cookie RFCo(mm)
 
     data class Connection(
         val connection: BluetoothSocket,
@@ -81,8 +81,8 @@ class Rfcomm(val context: Context) : RFCOMMImplBase(), Closeable {
 
             Log.i(TAG, "connected: socket= $clientSocket")
             val connectedClientSocket = currentCookie++
-            val tmpIn = clientSocket.inputStream!!
-            val tmpOut = clientSocket.outputStream!!
+            val tmpIn = clientSocket.inputStream
+            val tmpOut = clientSocket.outputStream
             connectionMap[connectedClientSocket] = Connection(clientSocket, tmpIn, tmpOut)
 
             ConnectionResponse.newBuilder()
@@ -99,12 +99,10 @@ class Rfcomm(val context: Context) : RFCOMMImplBase(), Closeable {
             val id = request.connection.id
             Log.i(TAG, "Disconnect: id=${id}")
 
-            if (!connectionMap.containsKey(id)) {
-                throw RuntimeException("Unknown connection identifier")
-            }
+            val conn =
+                connectionMap.remove(id) ?: throw RuntimeException("Unknown connection identifier")
 
-            connectionMap[id]!!.connection.close()
-            connectionMap.remove(id)
+            conn.connection.close()
 
             DisconnectionResponse.newBuilder().build()
         }
@@ -138,9 +136,14 @@ class Rfcomm(val context: Context) : RFCOMMImplBase(), Closeable {
         grpcUnary(scope, responseObserver) {
             Log.i(TAG, "Accept: id=${request.server.id}")
 
+            val serverSocket =
+                checkNotNull(serverMap[request.server.id]) {
+                    "Unknown server identifier ${request.server.id}"
+                }
+
             val acceptedSocket: BluetoothSocket =
                 try {
-                    serverMap[request.server.id]!!.accept(2000)
+                    serverSocket.accept(ACCEPT_TIMEOUT_MS)
                 } catch (e: IOException) {
                     Log.e(TAG, "Accept failed with exception", e)
                     throw RuntimeException("RFCOMM accept failure")
@@ -148,8 +151,8 @@ class Rfcomm(val context: Context) : RFCOMMImplBase(), Closeable {
 
             Log.i(TAG, "accepted: socket=$acceptedSocket")
             val acceptedSocketCookie = currentCookie++
-            val tmpIn = acceptedSocket.inputStream!!
-            val tmpOut = acceptedSocket.outputStream!!
+            val tmpIn = acceptedSocket.inputStream
+            val tmpOut = acceptedSocket.outputStream
             connectionMap[acceptedSocketCookie] = Connection(acceptedSocket, tmpIn, tmpOut)
 
             AcceptConnectionResponse.newBuilder()
@@ -165,12 +168,13 @@ class Rfcomm(val context: Context) : RFCOMMImplBase(), Closeable {
             if (request.data.isEmpty) {
                 throw RuntimeException("Invalid data parameter")
             }
-            if (!connectionMap.containsKey(request.connection.id)) {
-                throw RuntimeException("Unknown connection identifier")
-            }
+            val conn =
+                checkNotNull(connectionMap[request.connection.id]) {
+                    "Unknown connection identifier"
+                }
 
-            val data = request.data!!.toByteArray()
-            val socketOut = connectionMap[request.connection.id]!!.outputStream
+            val data = request.data.toByteArray()
+            val socketOut = conn.outputStream
 
             withContext(Dispatchers.IO) {
                 try {
@@ -189,12 +193,13 @@ class Rfcomm(val context: Context) : RFCOMMImplBase(), Closeable {
         grpcUnary(scope, responseObserver) {
             Log.i(TAG, "Receive: id=${request.connection.id}")
 
-            if (!connectionMap.containsKey(request.connection.id)) {
-                throw RuntimeException("Unknown connection identifier")
-            }
+            val conn =
+                checkNotNull(connectionMap[request.connection.id]) {
+                    "Unknown connection identifier"
+                }
 
-            val data = ByteArray(_bufferSize)
-            val socketIn = connectionMap[request.connection.id]!!.inputStream
+            val data = ByteArray(BUFFER_SIZE)
+            val socketIn = conn.inputStream
 
             withContext(Dispatchers.IO) {
                 try {
@@ -206,5 +211,12 @@ class Rfcomm(val context: Context) : RFCOMMImplBase(), Closeable {
 
             RxResponse.newBuilder().setData(ByteString.copyFrom(data)).build()
         }
+    }
+
+    private companion object {
+        const val TAG = "PandoraRfcomm"
+        const val BUFFER_SIZE = 512
+        const val INITIAL_COOKIE = 0x12FC0
+        const val ACCEPT_TIMEOUT_MS = 2000
     }
 }

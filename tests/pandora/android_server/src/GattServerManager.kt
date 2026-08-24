@@ -35,8 +35,6 @@ class GattServerManager(
     context: Context,
     scope: CoroutineScope,
 ) {
-    val TAG = "PandoraGattServerManager"
-
     val services = mutableMapOf<UUID, BluetoothGattService>()
     val serviceFlow = MutableSharedFlow<BluetoothGattService>()
     var negotiatedMtu = -1
@@ -75,7 +73,7 @@ class GattServerManager(
                         requestId,
                         BluetoothGatt.GATT_SUCCESS,
                         offset,
-                        ByteArray(512 - offset),
+                        ByteArray(MAX_ATT_MTU - offset),
                     )
                 }
             }
@@ -98,4 +96,9 @@ class GattServerManager(
         }
 
     val server: BluetoothGattServer = bluetoothManager.openGattServer(context, callback)
+
+    private companion object {
+        const val TAG = "PandoraGattServerManager"
+        const val MAX_ATT_MTU = 512
+    }
 }
