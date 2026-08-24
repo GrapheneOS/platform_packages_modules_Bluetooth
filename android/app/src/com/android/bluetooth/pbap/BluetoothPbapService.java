@@ -119,11 +119,9 @@ public class BluetoothPbapService extends ConnectableProfile implements IObexCon
     static final int USER_CONFIRM_TIMEOUT_VALUE = 30000;
     private static final int RELEASE_WAKE_LOCK_DELAY_MS = 10000;
 
-    private static final int SDP_PBAP_SERVER_VERSION_1_2 = 0x0102;
     // PBAP v1.2.3, Sec. 7.1.2: local phonebook and favorites
     private static final int SDP_PBAP_SUPPORTED_REPOSITORIES_WITHOUT_SIM = 0x0009;
     private static final int SDP_PBAP_SUPPORTED_REPOSITORIES_WITH_SIM = 0x000B;
-    private static final int SDP_PBAP_SUPPORTED_FEATURES = 0x021F;
 
     /* PBAP will use Bluetooth notification ID from 1000000 (included) to 2000000 (excluded).
     The notification ID should be unique in Bluetooth package. */
@@ -158,7 +156,7 @@ public class BluetoothPbapService extends ConnectableProfile implements IObexCon
     private static String sLocalPhoneName;
 
     private PowerManager.WakeLock mWakeLock = null;
-    private ObexServerSockets mServerSockets = null;
+    @VisibleForTesting ObexServerSockets mServerSockets = null;
     private int mSdpHandle = -1;
     private int mNextNotificationId = PBAP_NOTIFICATION_ID_START;
 
@@ -432,7 +430,8 @@ public class BluetoothPbapService extends ConnectableProfile implements IObexCon
         }
     }
 
-    private void createSdpRecord() {
+    @VisibleForTesting
+    void createSdpRecord() {
         if (mSdpHandle > -1) {
             Log.w(TAG, "createSdpRecord, SDP record already created");
             return;
@@ -449,6 +448,8 @@ public class BluetoothPbapService extends ConnectableProfile implements IObexCon
             return;
         }
 
+        PbapVersion version = PbapVersion.getCurrentSystemPropertiesValue();
+
         mSdpHandle =
                 nativeInterface
                         .get()
@@ -456,9 +457,9 @@ public class BluetoothPbapService extends ConnectableProfile implements IObexCon
                                 "OBEX Phonebook Access Server",
                                 mServerSockets.getRfcommChannel(),
                                 mServerSockets.getL2capPsm(),
-                                SDP_PBAP_SERVER_VERSION_1_2,
+                                version.getSdpVersion(),
                                 pbapSupportedRepositories,
-                                SDP_PBAP_SUPPORTED_FEATURES);
+                                version.getSdpSupportedFeatures());
 
         Log.d(TAG, "created Sdp record, mSdpHandle=" + mSdpHandle);
     }

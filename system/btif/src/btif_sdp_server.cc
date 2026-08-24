@@ -710,10 +710,12 @@ static int add_pbaps_sdp(const bluetooth_sdp_pse_record* rec) {
   status &= get_legacy_stack_sdp_api()->SDP_AddAttribute(sdp_handle, ATTR_ID_SUPPORTED_REPOSITORIES,
                                                          UINT_DESC_TYPE, (uint32_t)1,
                                                          (uint8_t*)&rec->supported_repositories);
-  /* Add supported feature 4 bytes*/
-  UINT32_TO_BE_STREAM(p_temp, rec->supported_features);
-  status &= get_legacy_stack_sdp_api()->SDP_AddAttribute(
-          sdp_handle, ATTR_ID_PBAP_SUPPORTED_FEATURES, UINT_DESC_TYPE, (uint32_t)4, temp);
+  /* Add supported feature 4 bytes */
+  if (!com_android_bluetooth_flags_pbap_version_selection() || rec->hdr.profile_version >= 0x0102) {
+    UINT32_TO_BE_STREAM(p_temp, rec->supported_features);
+    status &= get_legacy_stack_sdp_api()->SDP_AddAttribute(
+            sdp_handle, ATTR_ID_PBAP_SUPPORTED_FEATURES, UINT_DESC_TYPE, (uint32_t)4, temp);
+  }
 
   /* Add the L2CAP PSM if present */
   if (rec->hdr.l2cap_psm != -1) {

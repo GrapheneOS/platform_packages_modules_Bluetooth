@@ -208,6 +208,7 @@ public class BluetoothPbapObexServer extends ServerRequestHandler {
 
     private final PbapStateMachine mStateMachine;
     private final BluetoothMethodProxy mPbapMethodProxy;
+    private final PbapVersion mPbapVersion;
 
     private enum ContactsType {
         TYPE_PHONEBOOK,
@@ -232,6 +233,15 @@ public class BluetoothPbapObexServer extends ServerRequestHandler {
 
     public BluetoothPbapObexServer(
             Handler callback, Context context, PbapStateMachine stateMachine) {
+        this(callback, context, stateMachine, PbapVersion.getCurrentSystemPropertiesValue());
+    }
+
+    @VisibleForTesting
+    public BluetoothPbapObexServer(
+            Handler callback,
+            Context context,
+            PbapStateMachine stateMachine,
+            PbapVersion pbapVersion) {
         super();
         mCallback = callback;
         mContext = context;
@@ -239,6 +249,7 @@ public class BluetoothPbapObexServer extends ServerRequestHandler {
         mVcardSimManager = new BluetoothPbapSimVcardManager(mContext);
         mStateMachine = stateMachine;
         mPbapMethodProxy = BluetoothMethodProxy.getInstance();
+        mPbapVersion = (pbapVersion != null) ? pbapVersion : PbapVersion.PBAP_VERSION_1_2;
     }
 
     @Override
@@ -1663,6 +1674,9 @@ public class BluetoothPbapObexServer extends ServerRequestHandler {
     }
 
     private boolean checkPbapFeatureSupport(long featureBitMask) {
+        if (mPbapVersion == PbapVersion.PBAP_VERSION_1_1) {
+            return false;
+        }
         Log.d(TAG, "checkPbapFeatureSupport featureBitMask is " + featureBitMask);
         return ((ByteBuffer.wrap(mConnAppParamValue.supportedFeature).getInt() & featureBitMask)
                 != 0);
