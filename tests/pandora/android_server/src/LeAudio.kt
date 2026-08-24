@@ -42,16 +42,21 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.withTimeoutOrNull
 import pandora.LeAudioGrpc.LeAudioImplBase
-import pandora.LeAudioProto.*
+import pandora.LeAudioProto.GroupStreamStatus
+import pandora.LeAudioProto.LeAudioConnectionPolicy
+import pandora.LeAudioProto.LeAudioSetConnectionPolicyRequest
+import pandora.LeAudioProto.LeAudioWaitGroupStreamStatusChangedRequest
+import pandora.LeAudioProto.OpenRequest
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
-class LeAudio(val context: Context) : LeAudioImplBase(), Closeable {
+class LeAudio(private val context: Context) : LeAudioImplBase(), Closeable {
     private val scope: CoroutineScope
     private val flow: Flow<Intent>
 
@@ -91,8 +96,8 @@ class LeAudio(val context: Context) : LeAudioImplBase(), Closeable {
                 .shareIn(scope, SharingStarted.Eagerly, replay = 1)
     }
 
-    private val mCallbackEvents =
-        callbackFlow {
+    private val callbackEvents =
+        callbackFlow<LeAudioCallbackEvent> {
                 val callback =
                     object : BluetoothLeAudio.Callback {
                         override fun onCodecConfigChanged(
@@ -178,7 +183,7 @@ class LeAudio(val context: Context) : LeAudioImplBase(), Closeable {
     }
 
     override fun open(request: OpenRequest, responseObserver: StreamObserver<Empty>) {
-        grpcUnary<Empty>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             val device = request.connection.toBluetoothDevice(bluetoothAdapter)
             Log.i(TAG, "open: device=$device")
 
@@ -186,8 +191,7 @@ class LeAudio(val context: Context) : LeAudioImplBase(), Closeable {
                 val connectionStateFlow =
                     flow
                         .filter {
-                            it.getAction() ==
-                                BluetoothLeAudio.ACTION_LE_AUDIO_CONNECTION_STATE_CHANGED
+                            it.action == BluetoothLeAudio.ACTION_LE_AUDIO_CONNECTION_STATE_CHANGED
                         }
                         .filter { it.getBluetoothDeviceExtra() == device }
                         .map {
@@ -204,7 +208,7 @@ class LeAudio(val context: Context) : LeAudioImplBase(), Closeable {
             }
 
             val activeDevices = bluetoothAdapter.getActiveDevices(BluetoothProfile.LE_AUDIO)
-            if (!activeDevices.contains(device)) {
+            if (device !in activeDevices) {
                 val activeDeviceChangedFlow =
                     flow
                         .filter {
@@ -225,16 +229,16 @@ class LeAudio(val context: Context) : LeAudioImplBase(), Closeable {
     ) {
         grpcUnary(scope, responseObserver) {
             val device = request.connection.toBluetoothDevice(bluetoothAdapter)
-            val groupId: Int = bluetoothLeAudio.getGroupId(device)
-            val groupStreamStatus: GroupStreamStatus = request.groupStreamStatus
+            val groupId = bluetoothLeAudio.getGroupId(device)
+            val groupStreamStatus = request.groupStreamStatus
             Log.i(
                 TAG,
-                "waitLeAudioGroupStreamStatusChanged: device=$device, groupId=${groupId}, groupStreamStatus=${groupStreamStatus}",
+                "waitLeAudioGroupStreamStatusChanged: device=$device, groupId=$groupId, groupStreamStatus=$groupStreamStatus",
             )
-            mCallbackEvents
+            callbackEvents
+                .filterIsInstance<LeAudioCallbackEvent.GroupStreamStatusChanged>()
                 .filter {
-                    it is LeAudioCallbackEvent.GroupStreamStatusChanged &&
-                        it.groupId == groupId &&
+                    it.groupId == groupId &&
                         it.groupStreamStatus == groupStreamStatus.toAndroidStatus()
                 }
                 .first()

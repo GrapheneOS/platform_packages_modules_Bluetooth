@@ -28,8 +28,8 @@ import java.io.Closeable
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class Server(context: Context) {
 
-    private var grpcServer: GrpcServer
-    private var services: List<BindableService>
+    private val grpcServer: GrpcServer
+    private val services: List<BindableService>
 
     init {
         val bluetoothManager =
@@ -76,7 +76,7 @@ class Server(context: Context) {
                         BluetoothProfile.VOLUME_CONTROL to ::Vcp,
                     )
                     .filter { bluetoothAdapter.isEnabled }
-                    .filter { bluetoothAdapter.getSupportedProfiles().contains(it.key) == true }
+                    .filter { it.key in bluetoothAdapter.supportedProfiles }
                     .map { it.value(context) }
 
         val grpcServerBuilder = NettyServerBuilder.forPort(GRPC_PORT)
@@ -90,13 +90,13 @@ class Server(context: Context) {
         Log.d(TAG, "Pandora Server started at $GRPC_PORT")
     }
 
-    fun shutdown() = grpcServer.shutdown()
+    fun shutdown(): GrpcServer = grpcServer.shutdown()
 
-    fun shutdownNow() = grpcServer.shutdownNow()
+    fun shutdownNow(): GrpcServer = grpcServer.shutdownNow()
 
     fun awaitTermination() = grpcServer.awaitTermination()
 
-    fun deinit() = services.forEach { if (it is Closeable) it.close() }
+    fun deinit() = services.filterIsInstance<Closeable>().forEach { it.close() }
 
     private companion object {
         const val TAG = "PandoraServer"

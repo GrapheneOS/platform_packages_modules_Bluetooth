@@ -41,11 +41,18 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.withTimeoutOrNull
 import pandora.AudioControlGrpc.AudioControlImplBase
-import pandora.AudioControlProto.*
+import pandora.AudioControlProto.AudioMode
+import pandora.AudioControlProto.GetAudioModeResponse
+import pandora.AudioControlProto.GetRingerModeResponse
+import pandora.AudioControlProto.RingerMode
+import pandora.AudioControlProto.SetAudioModeRequest
+import pandora.AudioControlProto.SetCommunicationDeviceRequest
+import pandora.AudioControlProto.SetRingerModeRequest
+import pandora.AudioControlProto.StartRecordingRequest
 import pandora.LeAudioProto.AudioSource
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
-class AudioControl(val context: Context) : AudioControlImplBase(), Closeable {
+class AudioControl(private val context: Context) : AudioControlImplBase(), Closeable {
 
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
     private val bluetoothManager =
@@ -334,7 +341,7 @@ class AudioControl(val context: Context) : AudioControlImplBase(), Closeable {
         request: StartRecordingRequest,
         responseObserver: StreamObserver<Empty>,
     ) {
-        grpcUnary<Empty>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             Log.i(TAG, "startRecording: request=$request")
             stopRecordingInternal()
 

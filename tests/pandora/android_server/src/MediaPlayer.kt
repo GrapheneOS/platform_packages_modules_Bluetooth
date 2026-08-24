@@ -18,7 +18,7 @@ package com.android.pandora
 
 import android.content.Context
 import android.content.Intent
-import android.media.*
+import android.media.AudioAttributes
 import android.support.v4.media.session.PlaybackStateCompat.REPEAT_MODE_ALL
 import android.support.v4.media.session.PlaybackStateCompat.REPEAT_MODE_GROUP
 import android.support.v4.media.session.PlaybackStateCompat.REPEAT_MODE_NONE
@@ -34,21 +34,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import pandora.LeAudioProto.AudioUsage
 import pandora.MediaPlayerGrpc.MediaPlayerImplBase
-import pandora.MediaPlayerProto.*
 import pandora.MediaPlayerProto.GetRepeatModeResponse
 import pandora.MediaPlayerProto.GetShuffleModeResponse
 import pandora.MediaPlayerProto.RepeatMode
 import pandora.MediaPlayerProto.SetRepeatModeRequest
 import pandora.MediaPlayerProto.SetShuffleModeRequest
 import pandora.MediaPlayerProto.ShuffleMode
+import pandora.MediaPlayerProto.StartTestPlaybackRequest
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
-class MediaPlayer(val context: Context) : MediaPlayerImplBase(), Closeable {
-    private val scope: CoroutineScope
+class MediaPlayer(private val context: Context) : MediaPlayerImplBase(), Closeable {
+    private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
 
     init {
-        // Init the CoroutineScope
-        scope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
         if (!MediaPlayerBrowserService.isInitialized()) {
             context.startService(Intent(context, MediaPlayerBrowserService::class.java))
         }

@@ -18,7 +18,6 @@ package com.android.pandora
 
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
-import android.bluetooth.BluetoothDevice.BOND_NONE
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
@@ -38,8 +37,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.shareIn
-import pandora.HostProto.*
-import pandora.SecurityProto.*
+import pandora.SecurityProto.DeleteBondRequest
+import pandora.SecurityProto.IsBondedRequest
 import pandora.SecurityStorageGrpc.SecurityStorageImplBase
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -70,7 +69,7 @@ class SecurityStorage(private val context: Context) : SecurityStorageImplBase(),
 
     override fun isBonded(request: IsBondedRequest, responseObserver: StreamObserver<BoolValue>) {
         grpcUnary(globalScope, responseObserver) {
-            val bondedDevices = bluetoothAdapter.getBondedDevices()
+            val bondedDevices = bluetoothAdapter.bondedDevices
             val bondedDevice =
                 when (request.addressCase) {
                     IsBondedRequest.AddressCase.PUBLIC ->

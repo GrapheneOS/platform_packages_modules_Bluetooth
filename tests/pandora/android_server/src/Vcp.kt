@@ -39,10 +39,17 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import pandora.vcp.VCPGrpc.VCPImplBase
-import pandora.vcp.VcpProto.*
+import pandora.vcp.VcpProto.ConnectionPolicy
+import pandora.vcp.VcpProto.SetConnectionPolicyRequest
+import pandora.vcp.VcpProto.SetDeviceVolumeRequest
+import pandora.vcp.VcpProto.SetGainModeRequest
+import pandora.vcp.VcpProto.SetGainSettingRequest
+import pandora.vcp.VcpProto.SetMuteRequest
+import pandora.vcp.VcpProto.SetVolumeOffsetRequest
+import pandora.vcp.VcpProto.WaitConnectRequest
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
-class Vcp(val context: Context) : VCPImplBase(), Closeable {
+class Vcp(private val context: Context) : VCPImplBase(), Closeable {
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
 
     private val bluetoothManager =
@@ -96,10 +103,10 @@ class Vcp(val context: Context) : VCPImplBase(), Closeable {
         request: SetDeviceVolumeRequest,
         responseObserver: StreamObserver<Empty>,
     ) {
-        grpcUnary<Empty>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             val device = request.connection.toBluetoothDevice(bluetoothAdapter)
 
-            Log.i(TAG, "setDeviceVolume(${device}, ${request.volume})")
+            Log.i(TAG, "setDeviceVolume($device, ${request.volume})")
 
             bluetoothVolumeControl.setDeviceVolume(device, request.volume, false)
 
@@ -111,10 +118,10 @@ class Vcp(val context: Context) : VCPImplBase(), Closeable {
         request: SetVolumeOffsetRequest,
         responseObserver: StreamObserver<Empty>,
     ) {
-        grpcUnary<Empty>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             val device = request.connection.toBluetoothDevice(bluetoothAdapter)
 
-            Log.i(TAG, "setVolumeOffset(${device}, ${request.offset})")
+            Log.i(TAG, "setVolumeOffset($device, ${request.offset})")
 
             bluetoothVolumeControl.setVolumeOffset(device, 1, request.offset)
 
@@ -123,9 +130,9 @@ class Vcp(val context: Context) : VCPImplBase(), Closeable {
     }
 
     override fun waitConnect(request: WaitConnectRequest, responseObserver: StreamObserver<Empty>) {
-        grpcUnary<Empty>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             val device = request.connection.toBluetoothDevice(bluetoothAdapter)
-            Log.i(TAG, "waitPeripheral(${device}")
+            Log.i(TAG, "waitPeripheral($device)")
             if (bluetoothVolumeControl.getConnectionState(device) != STATE_CONNECTED) {
                 Log.d(TAG, "Manual call to setConnectionPolicy")
                 bluetoothVolumeControl.setConnectionPolicy(device, CONNECTION_POLICY_ALLOWED)
@@ -145,9 +152,9 @@ class Vcp(val context: Context) : VCPImplBase(), Closeable {
         request: SetGainSettingRequest,
         responseObserver: StreamObserver<Empty>,
     ) {
-        grpcUnary<Empty>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             val device = request.connection.toBluetoothDevice(bluetoothAdapter)
-            Log.i(TAG, "setGainSetting(${device}, ${request.gainSetting})")
+            Log.i(TAG, "setGainSetting($device, ${request.gainSetting})")
 
             bluetoothVolumeControl.getAudioInputControlServices(device).forEach {
                 it.setGainSetting(request.gainSetting)
@@ -158,9 +165,9 @@ class Vcp(val context: Context) : VCPImplBase(), Closeable {
     }
 
     override fun setMute(request: SetMuteRequest, responseObserver: StreamObserver<Empty>) {
-        grpcUnary<Empty>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             val device = request.connection.toBluetoothDevice(bluetoothAdapter)
-            Log.i(TAG, "setMute(${device}, ${request.mute})")
+            Log.i(TAG, "setMute($device, ${request.mute})")
 
             bluetoothVolumeControl.getAudioInputControlServices(device).forEach {
                 it.setMute(request.mute)
@@ -171,9 +178,9 @@ class Vcp(val context: Context) : VCPImplBase(), Closeable {
     }
 
     override fun setGainMode(request: SetGainModeRequest, responseObserver: StreamObserver<Empty>) {
-        grpcUnary<Empty>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             val device = request.connection.toBluetoothDevice(bluetoothAdapter)
-            Log.i(TAG, "setMute(${device}, ${request.gainMode})")
+            Log.i(TAG, "setGainMode($device, ${request.gainMode})")
 
             bluetoothVolumeControl.getAudioInputControlServices(device).forEach {
                 it.setGainMode(request.gainMode)

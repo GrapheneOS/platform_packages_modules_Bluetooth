@@ -45,7 +45,7 @@ class Main : MonitoringInstrumentation() {
         super.onStart()
 
         val context: Context = getApplicationContext()
-        val uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation()
+        val uiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
         // Adopt all the permissions of the shell
         uiAutomation.adoptShellPermissionIdentity()
 
@@ -59,8 +59,8 @@ class Main : MonitoringInstrumentation() {
 
     private fun sendString(string: String) {
         Log.i(TAG, "Sending protocol message: $string")
-        val bundle = Bundle()
-        bundle.putString(Instrumentation.REPORT_KEY_STREAMRESULT, "$string\n")
+        val bundle =
+            Bundle().apply { putString(Instrumentation.REPORT_KEY_STREAMRESULT, "$string\n") }
         sendStatus(0, bundle)
     }
 

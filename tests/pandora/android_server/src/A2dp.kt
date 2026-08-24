@@ -47,7 +47,27 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.withTimeoutOrNull
 import pandora.A2DPGrpc.A2DPImplBase
-import pandora.A2DPProto.*
+import pandora.A2DPProto.ChannelMode
+import pandora.A2DPProto.CloseRequest
+import pandora.A2DPProto.CloseResponse
+import pandora.A2DPProto.CodecId
+import pandora.A2DPProto.CodecParameters
+import pandora.A2DPProto.Configuration
+import pandora.A2DPProto.GetConfigurationRequest
+import pandora.A2DPProto.GetConfigurationResponse
+import pandora.A2DPProto.IsSuspendedRequest
+import pandora.A2DPProto.OpenSourceRequest
+import pandora.A2DPProto.OpenSourceResponse
+import pandora.A2DPProto.SetConfigurationRequest
+import pandora.A2DPProto.SetConfigurationResponse
+import pandora.A2DPProto.Source
+import pandora.A2DPProto.StartRequest
+import pandora.A2DPProto.StartResponse
+import pandora.A2DPProto.SuspendRequest
+import pandora.A2DPProto.SuspendResponse
+import pandora.A2DPProto.Vendor
+import pandora.A2DPProto.WaitSourceRequest
+import pandora.A2DPProto.WaitSourceResponse
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class A2dp(val context: Context) : A2DPImplBase(), Closeable {
@@ -454,78 +474,39 @@ class A2dp(val context: Context) : A2DPImplBase(), Closeable {
     private fun getCodecConfigFromProtoConfiguration(
         configuration: Configuration
     ): BluetoothCodecConfig? {
-        var selectedCodecType: BluetoothCodecType? = null
-        val codecTypes = bluetoothA2dp.getSupportedCodecTypes()
+        val codecTypes = bluetoothA2dp.supportedCodecTypes
         val codecId = packCodecId(configuration.id)
-        var sampleRate: Int
-        var bitsPerSample: Int
-        var channelMode: Int
-        for (codecType: BluetoothCodecType in codecTypes) {
-            if (codecType.getCodecId() == codecId) {
-                selectedCodecType = codecType
-            }
-        }
+        val selectedCodecType = codecTypes.firstOrNull { it.codecId == codecId }
         if (selectedCodecType == null) {
             Log.e(TAG, "getCodecConfigFromProtoConfiguration: selectedCodecType is null")
             return null
         }
-        when (configuration.parameters.getSamplingFrequencyHz()) {
-            0 -> {
-                sampleRate = BluetoothCodecConfig.SAMPLE_RATE_NONE
+        val sampleRate =
+            when (configuration.parameters.samplingFrequencyHz) {
+                0 -> BluetoothCodecConfig.SAMPLE_RATE_NONE
+                44100 -> BluetoothCodecConfig.SAMPLE_RATE_44100
+                48000 -> BluetoothCodecConfig.SAMPLE_RATE_48000
+                88200 -> BluetoothCodecConfig.SAMPLE_RATE_88200
+                96000 -> BluetoothCodecConfig.SAMPLE_RATE_96000
+                176400 -> BluetoothCodecConfig.SAMPLE_RATE_176400
+                192000 -> BluetoothCodecConfig.SAMPLE_RATE_192000
+                else -> throw RuntimeException("Unknown sample rate")
             }
-            44100 -> {
-                sampleRate = BluetoothCodecConfig.SAMPLE_RATE_44100
+        val bitsPerSample =
+            when (configuration.parameters.bitDepth) {
+                0 -> BluetoothCodecConfig.BITS_PER_SAMPLE_NONE
+                16 -> BluetoothCodecConfig.BITS_PER_SAMPLE_16
+                24 -> BluetoothCodecConfig.BITS_PER_SAMPLE_24
+                32 -> BluetoothCodecConfig.BITS_PER_SAMPLE_32
+                else -> throw RuntimeException("Unknown bit depth")
             }
-            48000 -> {
-                sampleRate = BluetoothCodecConfig.SAMPLE_RATE_48000
+        val channelMode =
+            when (configuration.parameters.channelMode) {
+                ChannelMode.UNKNOWN -> BluetoothCodecConfig.CHANNEL_MODE_NONE
+                ChannelMode.MONO -> BluetoothCodecConfig.CHANNEL_MODE_MONO
+                ChannelMode.STEREO -> BluetoothCodecConfig.CHANNEL_MODE_STEREO
+                else -> throw RuntimeException("Unknown channel mode")
             }
-            88200 -> {
-                sampleRate = BluetoothCodecConfig.SAMPLE_RATE_88200
-            }
-            96000 -> {
-                sampleRate = BluetoothCodecConfig.SAMPLE_RATE_96000
-            }
-            176400 -> {
-                sampleRate = BluetoothCodecConfig.SAMPLE_RATE_176400
-            }
-            192000 -> {
-                sampleRate = BluetoothCodecConfig.SAMPLE_RATE_192000
-            }
-            else -> {
-                throw RuntimeException("Unknown sample rate")
-            }
-        }
-        when (configuration.parameters.getBitDepth()) {
-            0 -> {
-                bitsPerSample = BluetoothCodecConfig.BITS_PER_SAMPLE_NONE
-            }
-            16 -> {
-                bitsPerSample = BluetoothCodecConfig.BITS_PER_SAMPLE_16
-            }
-            24 -> {
-                bitsPerSample = BluetoothCodecConfig.BITS_PER_SAMPLE_24
-            }
-            32 -> {
-                bitsPerSample = BluetoothCodecConfig.BITS_PER_SAMPLE_32
-            }
-            else -> {
-                throw RuntimeException("Unknown bit depth")
-            }
-        }
-        when (configuration.parameters.getChannelMode()) {
-            ChannelMode.UNKNOWN -> {
-                channelMode = BluetoothCodecConfig.CHANNEL_MODE_NONE
-            }
-            ChannelMode.MONO -> {
-                channelMode = BluetoothCodecConfig.CHANNEL_MODE_MONO
-            }
-            ChannelMode.STEREO -> {
-                channelMode = BluetoothCodecConfig.CHANNEL_MODE_STEREO
-            }
-            else -> {
-                throw RuntimeException("Unknown channel mode")
-            }
-        }
         return BluetoothCodecConfig.Builder()
             .setExtendedCodecType(selectedCodecType)
             .setCodecPriority(BluetoothCodecConfig.CODEC_PRIORITY_HIGHEST)

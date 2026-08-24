@@ -41,6 +41,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
@@ -64,7 +65,7 @@ import pandora.HapProto.WaitPresetChangedResponse
 import pandora.HapProto.WritePresetNameRequest
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
-class Hap(val context: Context) : HAPImplBase(), Closeable {
+class Hap(private val context: Context) : HAPImplBase(), Closeable {
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
 
     private val bluetoothManager =
@@ -115,8 +116,8 @@ class Hap(val context: Context) : HAPImplBase(), Closeable {
             HapCallbackEvent()
     }
 
-    private val mCallbackEvents =
-        callbackFlow {
+    private val callbackEvents =
+        callbackFlow<HapCallbackEvent> {
                 val callback =
                     object : BluetoothHapClient.Callback {
                         override fun onPresetSelected(
@@ -181,9 +182,9 @@ class Hap(val context: Context) : HAPImplBase(), Closeable {
         request: GetFeaturesRequest,
         responseObserver: StreamObserver<GetFeaturesResponse>,
     ) {
-        grpcUnary<GetFeaturesResponse>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             val device = request.connection.toBluetoothDevice(bluetoothAdapter)
-            Log.i(TAG, "getFeatures(${device})")
+            Log.i(TAG, "getFeatures($device)")
             GetFeaturesResponse.newBuilder()
                 .setFeatures(bluetoothHapClient.getFeatures(device))
                 .build()
@@ -194,7 +195,7 @@ class Hap(val context: Context) : HAPImplBase(), Closeable {
         request: GetPresetRequest,
         responseObserver: StreamObserver<GetPresetResponse>,
     ) {
-        grpcUnary<GetPresetResponse>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             val device = request.connection.toBluetoothDevice(bluetoothAdapter)
             Log.i(TAG, "getPreset($device, ${request.index})")
 
@@ -215,17 +216,13 @@ class Hap(val context: Context) : HAPImplBase(), Closeable {
         request: GetAllPresetsRequest,
         responseObserver: StreamObserver<GetAllPresetsResponse>,
     ) {
-        grpcUnary<GetAllPresetsResponse>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             val device = request.connection.toBluetoothDevice(bluetoothAdapter)
-            Log.i(TAG, "getAllPresets(${device})")
+            Log.i(TAG, "getAllPresets($device)")
 
             GetAllPresetsResponse.newBuilder()
                 .addAllPresetRecordList(
-                    bluetoothHapClient
-                        .getAllPresetInfo(device)
-                        .stream()
-                        .map(Hap::toProtoPresetRecord)
-                        .toList()
+                    bluetoothHapClient.getAllPresetInfo(device).map(::toProtoPresetRecord)
                 )
                 .build()
         }
@@ -327,18 +324,14 @@ class Hap(val context: Context) : HAPImplBase(), Closeable {
         responseObserver: StreamObserver<WaitPresetChangedResponse>,
     ) {
         Log.i(TAG, "waitPresetChanged()")
-        grpcUnary<WaitPresetChangedResponse>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             val presetChangedReceived =
-                mCallbackEvents.filter { it is HapCallbackEvent.PresetInfoChanged }.first()
-                    as HapCallbackEvent.PresetInfoChanged
+                callbackEvents.filterIsInstance<HapCallbackEvent.PresetInfoChanged>().first()
 
             WaitPresetChangedResponse.newBuilder()
                 .setConnection(presetChangedReceived.device.toConnection(TRANSPORT_LE))
                 .addAllPresetRecordList(
-                    presetChangedReceived.presetInfoList
-                        .stream()
-                        .map(Hap::toProtoPresetRecord)
-                        .toList()
+                    presetChangedReceived.presetInfoList.map(::toProtoPresetRecord)
                 )
                 .setReason(presetChangedReceived.reason)
                 .build()
@@ -349,15 +342,12 @@ class Hap(val context: Context) : HAPImplBase(), Closeable {
         request: WaitActivePresetChangedRequest,
         responseObserver: StreamObserver<Empty>,
     ) {
-        grpcUnary<Empty>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             val device = request.connection.toBluetoothDevice(bluetoothAdapter)
             Log.i(TAG, "waitActivePresetChanged($device, ${request.index})")
-            mCallbackEvents
-                .filter {
-                    it is HapCallbackEvent.PresetSelected &&
-                        it.device == device &&
-                        it.presetIndex == request.index
-                }
+            callbackEvents
+                .filterIsInstance<HapCallbackEvent.PresetSelected>()
+                .filter { it.device == device && it.presetIndex == request.index }
                 .first()
 
             Empty.getDefaultInstance()
@@ -368,7 +358,7 @@ class Hap(val context: Context) : HAPImplBase(), Closeable {
         request: WaitPeripheralRequest,
         responseObserver: StreamObserver<Empty>,
     ) {
-        grpcUnary<Empty>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             val device = request.connection.toBluetoothDevice(bluetoothAdapter)
             Log.i(TAG, "waitPeripheral($device)")
             if (bluetoothHapClient.getConnectionState(device) != STATE_CONNECTED) {
@@ -389,13 +379,12 @@ class Hap(val context: Context) : HAPImplBase(), Closeable {
     private companion object {
         const val TAG = "PandoraHap"
 
-        private fun toProtoPresetRecord(presetInfo: BluetoothHapPresetInfo): PresetRecord {
-            return PresetRecord.newBuilder()
-                .setIndex(presetInfo.getIndex())
-                .setName(presetInfo.getName())
-                .setIsWritable(presetInfo.isWritable())
-                .setIsAvailable(presetInfo.isAvailable())
+        private fun toProtoPresetRecord(presetInfo: BluetoothHapPresetInfo): PresetRecord =
+            PresetRecord.newBuilder()
+                .setIndex(presetInfo.index)
+                .setName(presetInfo.name)
+                .setIsWritable(presetInfo.isWritable)
+                .setIsAvailable(presetInfo.isAvailable)
                 .build()
-        }
     }
 }
