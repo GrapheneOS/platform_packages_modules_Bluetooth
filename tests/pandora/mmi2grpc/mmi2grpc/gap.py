@@ -1093,7 +1093,7 @@ class GAPProxy(ProfileProxy):
                 GattCharacteristicParams(
                     uuid="cf99ed9b-3c43-4343-b8a7-8afa513752ce",
                     properties=0x02,  # PROPERTY_READ,
-                    permissions=0x04,  # PERMISSION_READ_ENCRYPTED_MITM
+                    permissions=0x02,  # PERMISSION_READ_ENCRYPTED
                 ),
             ],
         ))
