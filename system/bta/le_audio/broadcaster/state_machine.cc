@@ -72,7 +72,7 @@ public:
   BroadcastStateMachineImpl(BroadcastStateMachineConfig msg)
       : active_config_(std::nullopt), sm_config_(std::move(msg)) {}
 
-  ~BroadcastStateMachineImpl() {
+  ~BroadcastStateMachineImpl() override {
     if (GetState() == State::STREAMING) {
       TerminateBig();
     }
@@ -144,7 +144,7 @@ public:
     return sm_config_.public_announcement;
   }
 
-  void OnCreateAnnouncement(uint8_t advertising_sid, int8_t tx_power, uint8_t status) {
+  void OnCreateAnnouncement(uint8_t advertising_sid, int8_t tx_power, uint8_t status) override {
     log::info("advertising_sid={} tx_power={} status={}", advertising_sid, tx_power, status);
 
     /* If this callback gets called the advertising_sid is valid even though the
@@ -163,7 +163,7 @@ public:
             base::Bind(&BroadcastStateMachineImpl::OnAddressResponse, base::Unretained(this)));
   }
 
-  void OnEnableAnnouncement(bool enable, uint8_t status) {
+  void OnEnableAnnouncement(bool enable, uint8_t status) override {
     log::info("operation={}, broadcast_id={}, status={}", enable ? "enable" : "disable",
               GetBroadcastId(), status);
 
@@ -191,7 +191,7 @@ public:
     }
   }
 
-  void OnUpdateAnnouncement(uint8_t status) {
+  void OnUpdateAnnouncement(uint8_t status) override {
     log::info("broadcast_id={}, status={}", GetBroadcastId(), status);
 
     if (status == bluetooth::hci::AdvertisingCallback::AdvertisingStatus::SUCCESS) {

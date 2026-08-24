@@ -35,7 +35,7 @@ constexpr int INVALID_FD = -1;
 class HciHalImpl : public HciHal {
 public:
   HciHalImpl(os::Handler*, LinkClocker&, SnoopLogger*);
-  ~HciHalImpl();
+  ~HciHalImpl() override;
 
   void registerIncomingPacketCallback(HciHalCallbacks* callback) override;
   void unregisterIncomingPacketCallback() override;

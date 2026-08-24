@@ -125,7 +125,7 @@ public:
     log::info("AidlHci constructor completed service: {}", service_name);
   }
 
-  ~AidlHci() {
+  ~AidlHci() override {
     auto death_unlink =
             AIBinder_unlinkToDeath(hci_->asBinder().get(), death_recipient_.get(), this);
     if (death_unlink != STATUS_OK) {
@@ -137,7 +137,7 @@ public:
     }
   }
 
-  void initialize(std::shared_ptr<HciBackendCallbacks> callbacks) {
+  void initialize(std::shared_ptr<HciBackendCallbacks> callbacks) override {
     hci_callbacks_ = ::ndk::SharedRefBase::make<AidlHciCallbacks>(callbacks);
     hci_->initialize(hci_callbacks_);
   }

@@ -17,6 +17,7 @@
 package com.android.bluetooth.audio_util;
 
 import android.media.session.PlaybackState;
+import android.os.SystemClock;
 
 /** Carries the playback status information in a custom object. */
 // TODO(apanicke): Send the current active song ID along with this object so that all information
@@ -39,7 +40,26 @@ public class PlayStatus {
         if (state == null) return ret;
 
         ret.state = playbackStateToAvrcpState(state.getState());
-        ret.position = (state.getPosition() > 0) ? state.getPosition() : 0;
+
+        long position = state.getPosition();
+        if (position != PlaybackState.PLAYBACK_POSITION_UNKNOWN
+                && (state.getState() == PlaybackState.STATE_PLAYING
+                        || state.getState() == PlaybackState.STATE_FAST_FORWARDING
+                        || state.getState() == PlaybackState.STATE_REWINDING)) {
+            long updateTime = state.getLastPositionUpdateTime();
+            if (updateTime > 0) {
+                long currentTime = SystemClock.elapsedRealtime();
+                long timeDelta = currentTime - updateTime;
+                position += (long) (state.getPlaybackSpeed() * timeDelta);
+                if (duration >= 0 && position > duration) {
+                    position = duration;
+                } else if (position < 0) {
+                    position = 0;
+                }
+            }
+        }
+
+        ret.position = (position > 0) ? position : 0;
         ret.duration = duration;
         return ret;
     }

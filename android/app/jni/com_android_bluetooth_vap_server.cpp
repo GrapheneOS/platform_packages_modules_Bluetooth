@@ -52,7 +52,7 @@
 
  class VapServerCallbacksImpl : public VapServerCallbacks {
  public:
-   ~VapServerCallbacksImpl() = default;
+   ~VapServerCallbacksImpl() override = default;
 
    void OnInitialized(void) override {
      log::info("");

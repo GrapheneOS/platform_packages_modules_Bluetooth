@@ -288,7 +288,7 @@ class LeAudioClientImpl : public LeAudioClient {
 public:
   IsoClientHandle iso_client_handle_ = kInvalidIsoClientHandle;
 
-  ~LeAudioClientImpl() {
+  ~LeAudioClientImpl() override {
     if (iso_client_handle_ != kInvalidIsoClientHandle) {
       IsoManager::GetInstance()->DeregisterCallbacks(iso_client_handle_);
     }
@@ -1849,7 +1849,7 @@ public:
     le_audio_sink_hal_client_->Start(audio_framework_sink_config, audioSourceReceiver, dsa_modes);
   }
 
-  bool isOutputPreferenceLeAudio(const RawAddress& address) {
+  bool isOutputPreferenceLeAudio(const RawAddress& address) override {
     log::info("address: {}, active_group_id_: {}", address, active_group_id_);
     std::vector<RawAddress> active_leaudio_devices = GetGroupDevices(active_group_id_);
     if (std::find(active_leaudio_devices.begin(), active_leaudio_devices.end(), address) ==
@@ -1864,7 +1864,7 @@ public:
     return group->is_output_preference_le_audio;
   }
 
-  bool isDuplexPreferenceLeAudio(const RawAddress& address) {
+  bool isDuplexPreferenceLeAudio(const RawAddress& address) override {
     log::info("address: {}, active_group_id_: {}", address, active_group_id_);
     std::vector<RawAddress> active_leaudio_devices = GetGroupDevices(active_group_id_);
     if (std::find(active_leaudio_devices.begin(), active_leaudio_devices.end(), address) ==
@@ -7897,7 +7897,7 @@ public:
   void OnIsoLinkQualityRead(uint16_t conn_handle, uint8_t cig_id, uint32_t tx_unacked_packets,
                             uint32_t tx_flushed_packets, uint32_t tx_last_subevent_packets,
                             uint32_t retransmitted_packets, uint32_t crc_error_packets,
-                            uint32_t rx_unreceived_packets, uint32_t duplicate_packets) {
+                            uint32_t rx_unreceived_packets, uint32_t duplicate_packets) override {
     if (instance) {
       instance->IsoLinkQualityReadCb(conn_handle, cig_id, tx_unacked_packets, tx_flushed_packets,
                                      tx_last_subevent_packets, retransmitted_packets,
@@ -7910,13 +7910,14 @@ LeAudioStateMachineHciCallbacksImpl stateMachineHciCallbacksImpl;
 
 class CallbacksImpl : public LeAudioGroupStateMachine::Callbacks {
 public:
-  uint8_t OnGetEnabledDirections(int group_id) {
+  uint8_t OnGetEnabledDirections(int group_id) override {
     if (instance) {
       return instance->getEnabledDirections(group_id);
     }
     return 0;
   }
-  void OnStateMachineInvalidStatusCb(int group_id, StateMachineInvalidStatus invalid_state) {
+  void OnStateMachineInvalidStatusCb(int group_id,
+                                     StateMachineInvalidStatus invalid_state) override {
     do_in_main_thread(base::BindOnce(
             [](int group_id, StateMachineInvalidStatus invalid_state) {
               if (instance) {
@@ -7957,7 +7958,7 @@ public:
             group_id));
   }
 
-  void OnUpdatedCisConfiguration(int group_id, uint8_t direction) {
+  void OnUpdatedCisConfiguration(int group_id, uint8_t direction) override {
     do_in_main_thread(base::BindOnce(
             [](int group_id, uint8_t direction) {
               if (instance) {
@@ -7982,7 +7983,7 @@ public:
             group_id, update_packet_sequence_number, updated_sdu));
   }
 
-  void OnIsoConfigurationUpdateCompleted(int group_id) {
+  void OnIsoConfigurationUpdateCompleted(int group_id) override {
     do_in_main_thread(base::BindOnce(
             [](int group_id) {
               if (instance) {
@@ -8069,9 +8070,9 @@ public:
     }
   }
   void OnGroupRemoved(const bluetooth::Uuid& /*uuid*/,
-                      int /*group_id*/) { /* to implement if needed */ }
+                      int /*group_id*/) override { /* to implement if needed */ }
   void OnGroupAddFromStorage(const RawAddress& /*address*/, const bluetooth::Uuid& /*uuid*/,
-                             int /*group_id*/) {
+                             int /*group_id*/) override {
     /* to implement if needed */
   }
 };

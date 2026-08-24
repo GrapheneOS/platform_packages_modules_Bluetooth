@@ -178,7 +178,7 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
     le_tx_path_loss_comp_ = get_tx_path_loss_compensation();
   }
 
-  ~impl() {
+  ~impl() override {
     hci_->ReleaseLeAdvertisingInterface();
 
     if (address_manager_registered) {

@@ -888,8 +888,16 @@ public class BassClientService extends ConnectableProfile {
                             broadcastName);
             if (paRes != null) {
                 paRes.print();
-                mPeriodicAdvertisementResults.putIfAbsent(device, new ConcurrentHashMap<>());
-                mPeriodicAdvertisementResults.get(device).put(bId, paRes);
+                final int broadcastId = bId;
+                mPeriodicAdvertisementResults.compute(
+                        device,
+                        (k, results) -> {
+                            if (results == null) {
+                                results = new ConcurrentHashMap<>();
+                            }
+                            results.put(broadcastId, paRes);
+                            return results;
+                        });
             }
         } else {
             Log.v(TAG, "PAResmap: update >>>");
@@ -919,6 +927,10 @@ public class BassClientService extends ConnectableProfile {
                 }
             }
             PeriodicAdvertisementResult paRes = paResMap.get(bId);
+            if (paRes == null) {
+                Log.w(TAG, "updatePeriodicAdvertisementResultMap: paRes is null for bId: " + bId);
+                return;
+            }
             if (advSid != BassConstants.INVALID_ADV_SID) {
                 paRes.updateAdvSid(advSid);
             }
@@ -3393,14 +3405,12 @@ public class BassClientService extends ConnectableProfile {
             }
             mSyncHandleToBroadcastIds.remove(syncHandle);
             if (srcDevice != null) {
-                Map<Integer, PeriodicAdvertisementResult> results =
-                        mPeriodicAdvertisementResults.get(srcDevice);
-                if (results != null) {
-                    results.remove(broadcastId);
-                    if (results.isEmpty()) {
-                        mPeriodicAdvertisementResults.remove(srcDevice);
-                    }
-                }
+                mPeriodicAdvertisementResults.computeIfPresent(
+                        srcDevice,
+                        (device, results) -> {
+                            results.remove(broadcastId);
+                            return results.isEmpty() ? null : results;
+                        });
             }
         }
     }

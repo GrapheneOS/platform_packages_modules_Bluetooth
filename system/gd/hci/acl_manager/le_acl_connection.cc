@@ -34,7 +34,7 @@ public:
                          uint16_t connection_handle)
       : le_acl_connection_interface_(le_acl_connection_interface),
         connection_handle_(connection_handle) {}
-  ~LeAclConnectionTracker() {
+  ~LeAclConnectionTracker() override {
     log::assert_that(queued_callbacks_.empty(), "assert failed: queued_callbacks_.empty()");
     if (client_callbacks_ != nullptr) {
       client_callbacks_ = nullptr;
@@ -84,7 +84,8 @@ public:
   }
 
   void OnReadRemoteVersionInformationComplete(hci::ErrorCode hci_status, uint8_t lmp_version,
-                                              uint16_t manufacturer_name, uint16_t sub_version) {
+                                              uint16_t manufacturer_name,
+                                              uint16_t sub_version) override {
     bluetooth::metrics::LogMetricRemoteVersionInfo(connection_handle_,
                                                    static_cast<uint8_t>(hci_status), lmp_version,
                                                    manufacturer_name, sub_version);

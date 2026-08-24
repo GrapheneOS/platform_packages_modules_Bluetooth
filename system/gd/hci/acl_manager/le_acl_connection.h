@@ -61,7 +61,7 @@ public:
   LeAclConnection(const LeAclConnection&) = delete;
   LeAclConnection& operator=(const LeAclConnection&) = delete;
 
-  ~LeAclConnection();
+  ~LeAclConnection() override;
 
   virtual AddressWithType GetLocalAddress() const;
 
@@ -134,7 +134,7 @@ public:
                                   uint16_t conn_latency, uint16_t supervision_timeout,
                                   uint16_t min_ce_length, uint16_t max_ce_length);
 
-  virtual bool ReadRemoteVersionInformation() override;
+  bool ReadRemoteVersionInformation() override;
   virtual bool LeReadRemoteFeatures();
 
   virtual void LeSubrateRequest(uint16_t subrate_min, uint16_t subrate_max, uint16_t max_latency,

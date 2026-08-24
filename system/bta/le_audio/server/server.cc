@@ -115,7 +115,7 @@ public:
     callbacks_->OnInitialized();
   }
 
-  ~LeAudioServerImpl() {
+  ~LeAudioServerImpl() override {
     {
       std::scoped_lock<std::mutex> lock(g_instance_mutex);
       if (g_le_audio_server_instance == this) {

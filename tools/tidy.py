@@ -38,6 +38,7 @@ DEFAULT_MODULES = [
     "libbluetooth_types",
     "libbluetooth_crypto_toolbox",
     "libbluetooth_gd",
+    "libbluetooth_jni",
     "libbluetooth_le_audio_rs_bridge",
     "libbluetooth_log",
     "libbluetooth_log_test",

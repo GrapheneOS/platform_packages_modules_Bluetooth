@@ -333,7 +333,7 @@ public:
             is_dsa_active_, is_gmap_active_);
   }
 
-  void Flush() {
+  void Flush() override {
     for (auto& p : opened_devices_) {
       p.second->AddStateChangedEvent(bluetooth::le_audio::ConnectionState::DISCONNECTED,
                                      ConnectionStatus::SUCCESS);

@@ -36,7 +36,7 @@ public:
   ClassicAclConnection(const ClassicAclConnection&) = delete;
   ClassicAclConnection& operator=(const ClassicAclConnection&) = delete;
 
-  ~ClassicAclConnection();
+  ~ClassicAclConnection() override;
 
   virtual Address GetAddress() const { return address_; }
 
@@ -73,7 +73,7 @@ public:
   virtual bool ReadAfhChannelMap();
   virtual bool ReadRssi();
   virtual bool ReadClock(WhichClock which_clock);
-  virtual bool ReadRemoteVersionInformation() override;
+  bool ReadRemoteVersionInformation() override;
   virtual bool ReadRemoteSupportedFeatures();
   virtual bool ReadRemoteExtendedFeatures(uint8_t page_number);
 

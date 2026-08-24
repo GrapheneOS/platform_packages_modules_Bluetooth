@@ -73,7 +73,7 @@ static jfieldID sCallbacksField;
 
 class McpClientCallbacksImpl : public McpClientCallbacks {
 public:
-  ~McpClientCallbacksImpl() = default;
+  ~McpClientCallbacksImpl() override = default;
 
   void OnConnectionState(const RawAddress& address, ConnectionState state) override {
     log::info("state:{}, addr: {}", static_cast<int>(state), address.ToRedactedStringForLogging());

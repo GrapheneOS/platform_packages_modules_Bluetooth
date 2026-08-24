@@ -35,7 +35,7 @@ template <bool little_endian>
 class PacketBuilder : public BasePacketBuilder, protected EndianInserter<little_endian> {
 public:
   PacketBuilder() = default;
-  virtual ~PacketBuilder() = default;
+  ~PacketBuilder() override = default;
 
   // Classes which need fragmentation should define a function like this:
   // std::forward_list<DerivedBuilder>& Fragment(size_t max_size);

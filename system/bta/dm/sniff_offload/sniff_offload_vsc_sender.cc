@@ -33,10 +33,11 @@ namespace sniff_offload {
 
 class SniffOffloadVscSenderImpl : public SniffOffloadVscSender {
 public:
-  void WriteSniffOffloadEnable(uint16_t subrate_max_latency, uint16_t subrate_min_remote_timeout,
-                               uint16_t subrate_min_local_timeout, bool suppress_mode_change_event,
-                               bool suppress_subrating_event,
-                               sniff_offload::WriteSniffOffloadEnableCompleteCallback callback) {
+  void WriteSniffOffloadEnable(
+          uint16_t subrate_max_latency, uint16_t subrate_min_remote_timeout,
+          uint16_t subrate_min_local_timeout, bool suppress_mode_change_event,
+          bool suppress_subrating_event,
+          sniff_offload::WriteSniffOffloadEnableCompleteCallback callback) override {
     shim::GetHciLayer()->EnqueueCommand(
             hci::WriteSniffOffloadEnableBuilder::Create(
                     true, subrate_max_latency, subrate_min_local_timeout,
@@ -49,7 +50,7 @@ public:
 
   void WriteSniffOffloadParameters(
           uint16_t acl_handle, sniff_offload::SniffOffloadParameters params,
-          sniff_offload::WriteSniffOffloadParametersCompleteCallback callback) {
+          sniff_offload::WriteSniffOffloadParametersCompleteCallback callback) override {
     shim::GetHciLayer()->EnqueueCommand(
             hci::WriteSniffOffloadParametersBuilder::Create(
                     acl_handle, params.sniff_max_interval, params.sniff_min_interval,

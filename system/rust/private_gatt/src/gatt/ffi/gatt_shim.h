@@ -69,7 +69,7 @@ public:
       : acl_arbiter_(acl_arbiter), arbiter_(arbiter) {
     acl_arbiter_->set_arbiter(this);
   }
-  ~ArbiterShim() { acl_arbiter_->set_arbiter(nullptr); }
+  ~ArbiterShim() override { acl_arbiter_->set_arbiter(nullptr); }
 
   void OnLeConnect(uint8_t tcb_idx, uint16_t advertiser_id) override;
   void OnLeDisconnect(uint8_t tcb_idx) override;

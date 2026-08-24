@@ -159,7 +159,7 @@ public:
                                  Address /* address */) override {
     log::verbose("OnPeriodicSyncTransferred in NullScanningCallback");
   }
-  void OnBigInfoReport(uint16_t /* sync_handle */, bool /* encrypted */) {
+  void OnBigInfoReport(uint16_t /* sync_handle */, bool /* encrypted */) override {
     log::verbose("OnBigInfoReport in NullScanningCallback");
   }
 };
@@ -235,7 +235,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     csis_scan_timer_ = std::make_unique<os::Alarm>(&handler_->thread(), true);
   }
 
-  ~impl() {
+  ~impl() override {
     stop();
     if (address_manager_registered_) {
       le_address_manager_->UnregisterSync(this);

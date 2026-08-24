@@ -121,7 +121,7 @@ public:
     base::WeakPtrFactory<Callbacks> weak_factory_{this};
   };
 
-  virtual ~LeAudioSinkAudioHalClient() = default;
+  ~LeAudioSinkAudioHalClient() override = default;
   virtual bool Start(const LeAudioCodecConfiguration& codecConfiguration, Callbacks* audioReceiver,
                      DsaModes dsa_modes = {DsaMode::DISABLED}) = 0;
   virtual void Stop() = 0;
@@ -171,7 +171,7 @@ public:
     base::WeakPtrFactory<Callbacks> weak_factory_{this};
   };
 
-  virtual ~LeAudioSourceAudioHalClient() = default;
+  ~LeAudioSourceAudioHalClient() override = default;
   virtual bool Start(const LeAudioCodecConfiguration& codecConfiguration, Callbacks* audioReceiver,
                      DsaModes dsa_modes = {DsaMode::DISABLED}) = 0;
   virtual void Stop() = 0;

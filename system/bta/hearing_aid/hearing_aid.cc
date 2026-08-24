@@ -543,12 +543,22 @@ public:
       }
     }
 
-    hearingDevice->connection_update_status = STARTED;
-    hearingDevice->requested_connection_interval = UpdateBleConnParams(address);
+    if (com_android_bluetooth_flags_asha_phy_update_and_conn_update_sequential()) {
+      if (bluetooth::shim::GetController()->SupportsBle2mPhy()) {
+        log::info("{} set preferred 2M PHY", address);
+        stack::leConnectionSetPhy(address, PHY_LE_2M, PHY_LE_2M, 0);
+      } else {
+        hearingDevice->connection_update_status = STARTED;
+        hearingDevice->requested_connection_interval = UpdateBleConnParams(address);
+      }
+    } else {
+      hearingDevice->connection_update_status = STARTED;
+      hearingDevice->requested_connection_interval = UpdateBleConnParams(address);
 
-    if (bluetooth::shim::GetController()->SupportsBle2mPhy()) {
-      log::info("{} set preferred 2M PHY", address);
-      stack::leConnectionSetPhy(address, PHY_LE_2M, PHY_LE_2M, 0);
+      if (bluetooth::shim::GetController()->SupportsBle2mPhy()) {
+        log::info("{} set preferred 2M PHY", address);
+        stack::leConnectionSetPhy(address, PHY_LE_2M, PHY_LE_2M, 0);
+      }
     }
 
     // Set data length
@@ -709,29 +719,56 @@ public:
       return;
     }
 
-    if (status != GATT_SUCCESS) {
-      log::warn("phy update failed: conn_id={:#x} status={}", conn_id, status);
-      return;
-    }
+    if (com_android_bluetooth_flags_asha_phy_update_and_conn_update_sequential()) {
+      if (status != GATT_SUCCESS) {
+        log::warn("phy update failed: conn_id={:#x} status={}", conn_id, status);
+        UpdateBleConnParamsIfPending(hearingDevice);
+        return;
+      }
+      if (tx_phys == PHY_LE_2M && rx_phys == PHY_LE_2M) {
+        log::info("phy update to 2M successful: conn_id={:#x}", conn_id);
+        hearingDevice->phy_update_retry_remain = kPhyUpdateRetryLimit;
 
-    if (tx_phys == PHY_LE_2M && rx_phys == PHY_LE_2M) {
-      log::info("phy update to 2M successful: conn_id={:#x}", conn_id);
-      hearingDevice->phy_update_retry_remain = kPhyUpdateRetryLimit;
-      return;
-    }
-
-    if (hearingDevice->phy_update_retry_remain > 0) {
-      log::info(
-              "phy update successful with unexpected phys, retrying:"
-              " conn_id={:#x} tx_phy=0x{:x} rx_phy=0x{:x}",
-              conn_id, tx_phys, rx_phys);
-      stack::leConnectionSetPhy(hearingDevice->address, PHY_LE_2M, PHY_LE_2M, 0);
-      hearingDevice->phy_update_retry_remain--;
+        UpdateBleConnParamsIfPending(hearingDevice);
+        return;
+      }
+      if (hearingDevice->phy_update_retry_remain > 0) {
+        log::info(
+                "phy update successful with unexpected phys, retrying:"
+                " conn_id={:#x} tx_phy=0x{:x} rx_phy=0x{:x}",
+                conn_id, tx_phys, rx_phys);
+        stack::leConnectionSetPhy(hearingDevice->address, PHY_LE_2M, PHY_LE_2M, 0);
+        hearingDevice->phy_update_retry_remain--;
+      } else {
+        log::warn(
+                "phy update successful with unexpected phys, exceeded retry count:"
+                " conn_id={:#x} tx_phy=0x{:x} rx_phy=0x{:x}",
+                conn_id, tx_phys, rx_phys);
+        UpdateBleConnParamsIfPending(hearingDevice);
+      }
     } else {
-      log::warn(
-              "phy update successful with unexpected phys, exceeded retry count:"
-              " conn_id={:#x} tx_phy=0x{:x} rx_phy=0x{:x}",
-              conn_id, tx_phys, rx_phys);
+      if (status != GATT_SUCCESS) {
+        log::warn("phy update failed: conn_id={:#x} status={}", conn_id, status);
+        return;
+      }
+      if (tx_phys == PHY_LE_2M && rx_phys == PHY_LE_2M) {
+        log::info("phy update to 2M successful: conn_id={:#x}", conn_id);
+        hearingDevice->phy_update_retry_remain = kPhyUpdateRetryLimit;
+        return;
+      }
+      if (hearingDevice->phy_update_retry_remain > 0) {
+        log::info(
+                "phy update successful with unexpected phys, retrying:"
+                " conn_id={:#x} tx_phy=0x{:x} rx_phy=0x{:x}",
+                conn_id, tx_phys, rx_phys);
+        stack::leConnectionSetPhy(hearingDevice->address, PHY_LE_2M, PHY_LE_2M, 0);
+        hearingDevice->phy_update_retry_remain--;
+      } else {
+        log::warn(
+                "phy update successful with unexpected phys, exceeded retry count:"
+                " conn_id={:#x} tx_phy=0x{:x} rx_phy=0x{:x}",
+                conn_id, tx_phys, rx_phys);
+      }
     }
   }
 
@@ -864,6 +901,14 @@ public:
                 hearingDevice->read_psm_handle);
       BtaGattQueue::ReadCharacteristic(hearingDevice->conn_id, hearingDevice->read_psm_handle,
                                        HearingAidImpl::OnPsmReadStatic, nullptr);
+    }
+  }
+
+  void UpdateBleConnParamsIfPending(HearingDevice* hearingDevice) {
+    if (hearingDevice->connection_update_status == NONE ||
+        hearingDevice->connection_update_status == AWAITING) {
+      hearingDevice->connection_update_status = STARTED;
+      hearingDevice->requested_connection_interval = UpdateBleConnParams(hearingDevice->address);
     }
   }
 
@@ -1864,6 +1909,9 @@ public:
     }
     hearingDevice->connection_update_status = NONE;
     hearingDevice->gap_opened = false;
+    if (com_android_bluetooth_flags_asha_phy_update_and_conn_update_sequential()) {
+      hearingDevice->phy_update_retry_remain = kPhyUpdateRetryLimit;
+    }
 
     if (hearingDevice->conn_id != INVALID_CONN_ID) {
       log::info("[gatt] Clean conn_id={:#x}", hearingDevice->conn_id);

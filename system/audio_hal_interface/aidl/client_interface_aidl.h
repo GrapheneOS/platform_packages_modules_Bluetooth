@@ -183,7 +183,7 @@ public:
    ***/
   BluetoothAudioSinkClientInterface(IBluetoothSinkTransportInstance* sink,
                                     bluetooth::common::MessageLoopThread* message_loop);
-  virtual ~BluetoothAudioSinkClientInterface();
+  ~BluetoothAudioSinkClientInterface() override;
 
   IBluetoothSinkTransportInstance* GetTransportInstance() const { return sink_; }
 
@@ -207,7 +207,7 @@ public:
    ***/
   BluetoothAudioSourceClientInterface(IBluetoothSourceTransportInstance* source,
                                       bluetooth::common::MessageLoopThread* message_loop);
-  virtual ~BluetoothAudioSourceClientInterface();
+  ~BluetoothAudioSourceClientInterface() override;
 
   IBluetoothSourceTransportInstance* GetTransportInstance() const { return source_; }
 

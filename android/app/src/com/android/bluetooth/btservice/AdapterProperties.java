@@ -124,6 +124,7 @@ public class AdapterProperties {
     private boolean mIsLeConnectedIsochronousStreamPeripheralSupported;
     private boolean mIsLeIsochronousBroadcasterSupported;
     private boolean mIsLeChannelSoundingSupported;
+    private boolean mIsLeRssiDistanceMeasurementSupported;
 
     private int mNumberOfSupportedOffloadedLeCocSockets;
     private int mNumberOfSupportedOffloadedRfcommSockets;
@@ -295,6 +296,10 @@ public class AdapterProperties {
 
     boolean isLeChannelSoundingSupported() {
         return mIsLeChannelSoundingSupported;
+    }
+
+    boolean isLeRssiDistanceMeasurementSupported() {
+        return mIsLeRssiDistanceMeasurementSupported;
     }
 
     int getLeMaximumAdvertisingDataLength() {
@@ -767,6 +772,7 @@ public class AdapterProperties {
         mIsLeHighDataThroughputPhySupported = ((0xFF & ((int) val[31])) != 0);
         mIsLeConnectedIsochronousStreamPeripheralSupported = ((0xFF & ((int) val[32])) != 0);
         mIsLeBigSetChannelClassificationSupported = ((0xFF & ((int) val[33])) != 0);
+        mIsLeRssiDistanceMeasurementSupported = ((0xFF & ((int) val[34])) != 0);
 
         debugLog(
                 "BT_PROPERTY_LOCAL_LE_FEATURES: update from BT controller"
@@ -809,7 +815,9 @@ public class AdapterProperties {
                         + (", isLeHighDataThroughputPhySupported = "
                                 + mIsLeHighDataThroughputPhySupported)
                         + (", isLeBigSetChannelClassificationSupported = "
-                                + mIsLeBigSetChannelClassificationSupported));
+                                + mIsLeBigSetChannelClassificationSupported)
+                        + (", isLeRssiDistanceMeasurementSupported = "
+                                + mIsLeRssiDistanceMeasurementSupported));
         invalidateIsOffloadedFilteringSupportedCache();
     }
 

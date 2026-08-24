@@ -145,13 +145,14 @@ public:
   Impl() = default;
 
   void BTM_SecAddRmtNameNotifyCallback(BtmRemoteNameCallback& callback) override;
-  [[nodiscard]] bool BTM_IsRemoteNameKnown(const RawAddress& bd_addr, tBT_TRANSPORT transport);
+  [[nodiscard]] bool BTM_IsRemoteNameKnown(const RawAddress& bd_addr,
+                                           tBT_TRANSPORT transport) override;
   [[nodiscard]] tBTM_STATUS BTM_ReadRemoteDeviceName(const RawAddress& remote_bda,
                                                      tBTM_NAME_CMPL_CB* p_cb,
-                                                     tBT_TRANSPORT transport);
-  [[nodiscard]] tBTM_STATUS BTM_CancelRemoteDeviceName(void);
+                                                     tBT_TRANSPORT transport) override;
+  [[nodiscard]] tBTM_STATUS BTM_CancelRemoteDeviceName(void) override;
   void btm_process_remote_name(const RawAddress* bda, const BD_NAME bdn, uint16_t /* evt_len */,
-                               tHCI_STATUS hci_status);
+                               tHCI_STATUS hci_status) override;
 };
 
 }  // namespace rnr

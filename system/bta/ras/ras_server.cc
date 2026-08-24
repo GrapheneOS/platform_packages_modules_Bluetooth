@@ -269,14 +269,16 @@ public:
     }
   }
 
-  void RegisterCallbacks(bluetooth::ras::RasServerCallbacks* callbacks) { callbacks_ = callbacks; }
+  void RegisterCallbacks(bluetooth::ras::RasServerCallbacks* callbacks) override {
+    callbacks_ = callbacks;
+  }
 
-  void SetVendorSpecificCharacteristic(
-          const std::vector<VendorSpecificCharacteristic>& vendor_specific_characteristics) {
+  void SetVendorSpecificCharacteristic(const std::vector<VendorSpecificCharacteristic>&
+                                               vendor_specific_characteristics) override {
     vendor_specific_characteristics_ = vendor_specific_characteristics;
   }
 
-  void HandleVendorSpecificReplyComplete(RawAddress address, bool success) {
+  void HandleVendorSpecificReplyComplete(RawAddress address, bool success) override {
     log::info("address:{}, success:{}", address, success);
     tBLE_BD_ADDR ble_bd_addr;
     ResolveAddress(ble_bd_addr, address);
@@ -292,7 +294,7 @@ public:
   }
 
   void PushProcedureData(RawAddress address, uint16_t procedure_counter, bool is_last,
-                         std::vector<uint8_t> data) {
+                         std::vector<uint8_t> data) override {
     log::debug("{}, counter:{}, is_last:{}, with size {}", address, procedure_counter, is_last,
                data.size());
     tBLE_BD_ADDR ble_bd_addr;

@@ -93,6 +93,7 @@ class DistanceMeasurementManagerTest {
         adapterService.mockPackageManager(packageManager)
         doReturn(true).whenever(packageManager).hasSystemFeature(any())
         doReturn(true).whenever(adapterService).isLeChannelSoundingSupported
+        doReturn(true).whenever(adapterService).isLeRssiDistanceMeasurementSupported
         val address = device.address
         doReturn(address).whenever(adapterService).getIdentityAddress(address)
         doReturn(true).whenever(adapterService).isConnected(any<BluetoothDevice>())
@@ -957,6 +958,118 @@ class DistanceMeasurementManagerTest {
 
         // Native interface should not have received false
         verify(nativeInterface, never()).setBluetoothAudioStreaming(false)
+    }
+
+    @Test
+    fun testGetSupportedDistanceMeasurementMethods_allSupported() {
+        doReturn(true).whenever(adapterService).isLeRssiDistanceMeasurementSupported
+        doReturn(true).whenever(adapterService).isLeChannelSoundingSupported
+        doReturn(true).whenever(packageManager).hasSystemFeature(any())
+
+        val methods = distanceMeasurementManager.supportedDistanceMeasurementMethods
+        assertThat(methods.map { it.methodId })
+            .containsExactly(
+                DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_RSSI,
+                DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING,
+            )
+    }
+
+    @Test
+    fun testGetSupportedDistanceMeasurementMethods_rssiNotSupported() {
+        doReturn(false).whenever(adapterService).isLeRssiDistanceMeasurementSupported
+        doReturn(true).whenever(adapterService).isLeChannelSoundingSupported
+        doReturn(true).whenever(packageManager).hasSystemFeature(any())
+
+        val methods = distanceMeasurementManager.supportedDistanceMeasurementMethods
+        assertThat(methods.map { it.methodId })
+            .containsExactly(DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING)
+    }
+
+    @Test
+    fun testStartRssiTracker_whenRssiNotSupported() {
+        doReturn(false).whenever(adapterService).isLeRssiDistanceMeasurementSupported
+
+        val params =
+            DistanceMeasurementParams.Builder(device)
+                .setDurationSeconds(1000)
+                .setFrequency(DistanceMeasurementParams.REPORT_FREQUENCY_LOW)
+                .setMethodId(DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_RSSI)
+                .build()
+        distanceMeasurementManager.startDistanceMeasurement(uuid, APP_UID, params, callback)
+
+        verify(callback).onStartFail(device, BluetoothStatusCodes.FEATURE_NOT_SUPPORTED)
+        verify(nativeInterface, never())
+            .startDistanceMeasurement(any(), any(), any(), any(), any(), any(), any(), any())
+    }
+
+    @Test
+    fun testStartAutoTracker_rssiSupported_choosesRssi() {
+        doReturn(true).whenever(adapterService).isLeRssiDistanceMeasurementSupported
+
+        val params =
+            DistanceMeasurementParams.Builder(device)
+                .setDurationSeconds(1000)
+                .setFrequency(DistanceMeasurementParams.REPORT_FREQUENCY_LOW)
+                .setMethodId(DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_AUTO)
+                .build()
+        distanceMeasurementManager.startDistanceMeasurement(uuid, APP_UID, params, callback)
+
+        verify(nativeInterface)
+            .startDistanceMeasurement(
+                APP_UID,
+                device.address,
+                RSSI_FREQUENCY_LOW,
+                DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_RSSI,
+                ChannelSoundingParams.SIGHT_TYPE_UNKNOWN,
+                ChannelSoundingParams.LOCATION_TYPE_UNKNOWN,
+                ChannelSoundingParams.ROLE_INITIATOR,
+                false,
+            )
+    }
+
+    @Test
+    fun testStartAutoTracker_rssiNotSupported_csSupported_choosesCs() {
+        doReturn(false).whenever(adapterService).isLeRssiDistanceMeasurementSupported
+        doReturn(true).whenever(adapterService).isLeChannelSoundingSupported
+        doReturn(true).whenever(packageManager).hasSystemFeature(any())
+
+        val params =
+            DistanceMeasurementParams.Builder(device)
+                .setDurationSeconds(1000)
+                .setFrequency(DistanceMeasurementParams.REPORT_FREQUENCY_LOW)
+                .setMethodId(DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_AUTO)
+                .build()
+        distanceMeasurementManager.startDistanceMeasurement(uuid, APP_UID, params, callback)
+
+        verify(nativeInterface)
+            .startDistanceMeasurement(
+                APP_UID,
+                device.address,
+                CS_FREQUENCY_LOW,
+                DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_CHANNEL_SOUNDING,
+                ChannelSoundingParams.SIGHT_TYPE_UNKNOWN,
+                ChannelSoundingParams.LOCATION_TYPE_UNKNOWN,
+                ChannelSoundingParams.ROLE_INITIATOR,
+                false,
+            )
+    }
+
+    @Test
+    fun testStartAutoTracker_neitherSupported_fails() {
+        doReturn(false).whenever(adapterService).isLeRssiDistanceMeasurementSupported
+        doReturn(false).whenever(adapterService).isLeChannelSoundingSupported
+
+        val params =
+            DistanceMeasurementParams.Builder(device)
+                .setDurationSeconds(1000)
+                .setFrequency(DistanceMeasurementParams.REPORT_FREQUENCY_LOW)
+                .setMethodId(DistanceMeasurementMethod.DISTANCE_MEASUREMENT_METHOD_AUTO)
+                .build()
+        distanceMeasurementManager.startDistanceMeasurement(uuid, APP_UID, params, callback)
+
+        verify(callback).onStartFail(device, BluetoothStatusCodes.FEATURE_NOT_SUPPORTED)
+        verify(nativeInterface, never())
+            .startDistanceMeasurement(any(), any(), any(), any(), any(), any(), any(), any())
     }
 
     companion object {

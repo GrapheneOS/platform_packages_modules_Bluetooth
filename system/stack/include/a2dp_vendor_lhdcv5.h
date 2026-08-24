@@ -48,7 +48,7 @@ public:
   A2dpCodecConfigLhdcV5Source(btav_a2dp_codec_priority_t codec_priority,
                               btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates =
                                       BTAV_A2DP_CODEC_SAMPLE_RATE_NONE);
-  virtual ~A2dpCodecConfigLhdcV5Source();
+  ~A2dpCodecConfigLhdcV5Source() override;
 
   bool useRtpHeaderMarkerBit() const override;
 

@@ -49,7 +49,7 @@ static std::shared_timed_mutex callbacks_mutex;
 
 class HearingAidCallbacksImpl : public HearingAidCallbacks {
 public:
-  ~HearingAidCallbacksImpl() = default;
+  ~HearingAidCallbacksImpl() override = default;
   void OnConnectionState(ConnectionState state, const RawAddress& bd_addr) override {
     log::info("");
 

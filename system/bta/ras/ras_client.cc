@@ -172,7 +172,9 @@ public:
     log::info("Initialize, app_id {}", app_id_);
   }
 
-  void RegisterCallbacks(bluetooth::ras::RasClientCallbacks* callbacks) { callbacks_ = callbacks; }
+  void RegisterCallbacks(bluetooth::ras::RasClientCallbacks* callbacks) override {
+    callbacks_ = callbacks;
+  }
 
   void Connect(const RawAddress& address) override {
     tBLE_BD_ADDR ble_bd_addr;
@@ -203,7 +205,7 @@ public:
 
   void SendVendorSpecificReply(
           const RawAddress& address,
-          const std::vector<VendorSpecificCharacteristic>& vendor_specific_data) {
+          const std::vector<VendorSpecificCharacteristic>& vendor_specific_data) override {
     tBLE_BD_ADDR ble_bd_addr;
     ResolveAddress(ble_bd_addr, address);
     log::info("address {}, resolve {}", address, ble_bd_addr.bda);
@@ -906,7 +908,9 @@ public:
     return nullptr;
   }
 
-  void NotifyRangingHardwareOffloadEnabled() { is_ranging_hardware_offload_enabled_ = true; }
+  void NotifyRangingHardwareOffloadEnabled() override {
+    is_ranging_hardware_offload_enabled_ = true;
+  }
 
   void SetTimeOutAlarm(const std::shared_ptr<RasTracker>& tracker, uint16_t interval_ms,
                        TimeoutType timeout_type) {

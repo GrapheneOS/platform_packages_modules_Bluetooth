@@ -34,7 +34,7 @@ public:
   DistanceMeasurementManagerImpl(os::Handler* handler, hci::HciInterface* hci_layer,
                                  hci::Controller* controller, hci::AclManagerLe* acl_manager,
                                  hal::RangingHal* ranging_hal);
-  ~DistanceMeasurementManagerImpl();
+  ~DistanceMeasurementManagerImpl() override;
   DistanceMeasurementManagerImpl(const DistanceMeasurementManagerImpl&) = delete;
   DistanceMeasurementManagerImpl& operator=(const DistanceMeasurementManagerImpl&) = delete;
 

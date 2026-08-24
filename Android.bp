@@ -114,7 +114,6 @@ cc_defaults {
 bluetooth_tidy_checks = [
     "-*",
     "misc-*",
-    "modernize-avoid-bind",
 
     // Memory Safety & Bug Prevention
     "bugprone-dangling-handle",
@@ -131,6 +130,10 @@ bluetooth_tidy_checks = [
     "performance-for-range-copy",
     "performance-move-const-arg",
     "performance-unnecessary-value-param",
+
+    // Modernize
+    "modernize-avoid-bind",
+    "modernize-use-override",
 
     // Checks for unused and missing includes.
     // Should be enabled as an alternative to IWYU, but currently generates

@@ -3920,6 +3920,15 @@ public class AdapterService extends Service {
     }
 
     /**
+     * Check if the LE RSSI distance measurement feature is supported.
+     *
+     * @return true, if the LE RSSI distance measurement is supported
+     */
+    public boolean isLeRssiDistanceMeasurementSupported() {
+        return mAdapterProperties.isLeRssiDistanceMeasurementSupported();
+    }
+
+    /**
      * Check if the LE audio CIS central feature is supported.
      *
      * @return true, if the LE audio CIS central is supported

@@ -24,7 +24,7 @@ namespace bluetooth::common {
 
 class PostableContext : public IPostableContext {
 public:
-  virtual ~PostableContext() = default;
+  ~PostableContext() override = default;
 
   template <typename Functor, typename... Args>
   auto BindOnce(Functor&& functor, Args&&... args) {

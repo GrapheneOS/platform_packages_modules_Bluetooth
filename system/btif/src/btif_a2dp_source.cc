@@ -70,6 +70,7 @@
 using bluetooth::audio::a2dp::Status;
 using bluetooth::common::RepeatingTimer;
 using namespace bluetooth;
+using namespace std::chrono_literals;
 
 /**
  * The typical runlevel of the tx queue size is ~1 buffer
@@ -200,7 +201,7 @@ public:
     tx_audio_queue = nullptr;
     tx_flush = false;
     if (btif_a2dp_source_is_streaming()) {
-      media_alarm.CancelAndWait();
+      CancelMediaAlarm();
       wakelock_release();
     }
     encoder_interface = nullptr;
@@ -209,6 +210,15 @@ public:
     accumulated_stats.Reset();
     // Do not reset offload_enabled - it is set once at Bluetooth startup
     state_ = kStateOff;
+  }
+
+  void CancelMediaAlarm() {
+    if (com_android_bluetooth_flags_a2dp_media_alarm_cancel_timeout()) {
+      log::assert_that(media_alarm.Cancel().wait_for(1s) == std::future_status::ready,
+                       "failed to cancel the media alarm");
+    } else {
+      media_alarm.CancelAndWait();
+    }
   }
 
   BtifA2dpSource::RunState State() const { return state_; }
@@ -646,7 +656,7 @@ void btif_a2dp_source_shutdown(std::promise<void> shutdown_complete_promise) {
 
   // Stop the timer.
   if (btif_a2dp_source_is_streaming()) {
-    btif_a2dp_source_cb.media_alarm.CancelAndWait();
+    btif_a2dp_source_cb.CancelMediaAlarm();
     wakelock_release();
   }
 
@@ -905,7 +915,7 @@ static void btif_a2dp_source_audio_tx_stop_event(void) {
   bluetooth::audio::a2dp::flush_source();
 
   // Stop the timer first.
-  btif_a2dp_source_cb.media_alarm.CancelAndWait();
+  btif_a2dp_source_cb.CancelMediaAlarm();
   wakelock_release();
 
   bluetooth::audio::a2dp::ack_stream_suspended(Status::SUCCESS);

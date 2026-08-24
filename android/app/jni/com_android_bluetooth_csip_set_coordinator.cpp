@@ -55,7 +55,7 @@ static std::shared_timed_mutex callbacks_mutex;
 
 class CsisClientCallbacksImpl : public CsisClientCallbacks {
 public:
-  ~CsisClientCallbacksImpl() = default;
+  ~CsisClientCallbacksImpl() override = default;
 
   void OnConnectionState(const RawAddress& bd_addr, ConnectionState state) override {
     log::info("state:{}, addr: {}", int(state), bd_addr.ToRedactedStringForLogging());

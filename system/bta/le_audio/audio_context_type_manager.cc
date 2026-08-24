@@ -56,7 +56,7 @@ public:
   }
 
   void SetEncodingSessionMetadata(
-          const std::vector<struct playback_track_metadata_v7>& encoding_metadata) {
+          const std::vector<struct playback_track_metadata_v7>& encoding_metadata) override {
     /* From encoding metadata it is possible to figure out metadata for both directions. */
     local_encoding_contexts_types_.sink.clear();
     local_encoding_contexts_types_.source.clear();
@@ -99,7 +99,8 @@ public:
     printCurrentState("SetEncodingSession:");
   }
 
-  void SetDecodingSessionMetadata(const std::vector<record_track_metadata_v7>& sink_metadata) {
+  void SetDecodingSessionMetadata(
+          const std::vector<record_track_metadata_v7>& sink_metadata) override {
     local_decoding_context_types_.clear();
 
     if (sink_metadata.empty()) {
@@ -152,7 +153,7 @@ public:
     printCurrentState("SetDecodingSession:");
   }
 
-  void OverrideContextTypes(const BidirectionalPair<AudioContexts>& local_context_types) {
+  void OverrideContextTypes(const BidirectionalPair<AudioContexts>& local_context_types) override {
     local_encoding_contexts_types_.sink.clear();
     local_encoding_contexts_types_.source = local_context_types.source;
     local_decoding_context_types_ = local_context_types.sink;
@@ -160,15 +161,15 @@ public:
     printCurrentState("Override");
   }
 
-  void SetInCall(bool in_call) {
+  void SetInCall(bool in_call) override {
     log::verbose("{}", in_call);
     in_call_ = in_call;
     printCurrentState("SetInCall");
   }
 
-  bool IsInCall(void) { return in_call_; }
-  bool IsInVoip(void) { return in_voip_; }
-  bool IsInGame(void) { return in_game_; }
+  bool IsInCall(void) override { return in_call_; }
+  bool IsInVoip(void) override { return in_voip_; }
+  bool IsInGame(void) override { return in_game_; }
   bool IsGameInBackground(void) override { return in_game_background_; }
 
   void SetInGame(bool in_game, bool is_background) override {
@@ -187,7 +188,7 @@ public:
   bool IsInVoiceAssistant(void) override { return in_voice_assistant_; }
 
   bool IsAnyMetadataSet(
-          uint8_t local_directions = bluetooth::le_audio::types::kLeAudioDirectionBoth) {
+          uint8_t local_directions = bluetooth::le_audio::types::kLeAudioDirectionBoth) override {
     log::verbose("local_directions: {:#x}", local_directions);
 
     if (local_directions == bluetooth::le_audio::types::kLeAudioDirectionBoth) {
@@ -203,7 +204,7 @@ public:
   }
 
   BidirectionalPair<bool> GetDirectionsForGivenContext(LeAudioContextType context_type,
-                                                       const LeAudioDeviceGroup* group) {
+                                                       const LeAudioDeviceGroup* group) override {
     BidirectionalPair<bool> remote_directions = {false, false};
     if (group == nullptr) {
       log::error("Group is null");
@@ -263,7 +264,7 @@ public:
   }
 
   std::pair<LeAudioContextType, BidirectionalPair<AudioContexts>> GetAudioContextsForTheGroup(
-          const LeAudioDeviceGroup* group, uint8_t remote_directions) {
+          const LeAudioDeviceGroup* group, uint8_t remote_directions) override {
     if (group == nullptr) {
       log::error("Group is null");
       BidirectionalPair<AudioContexts> empty_metadata = {AudioContexts(), AudioContexts()};

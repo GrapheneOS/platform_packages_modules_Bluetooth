@@ -109,7 +109,7 @@ class IBluetoothSinkTransportInstance : public IBluetoothTransportInstance {
 public:
   IBluetoothSinkTransportInstance(SessionType sessionType, AudioConfiguration audioConfig)
       : IBluetoothTransportInstance{sessionType, std::move(audioConfig)} {}
-  virtual ~IBluetoothSinkTransportInstance() = default;
+  ~IBluetoothSinkTransportInstance() override = default;
 
   /***
    * Invoked when the transport is requested to log bytes read
@@ -121,7 +121,7 @@ class IBluetoothSourceTransportInstance : public IBluetoothTransportInstance {
 public:
   IBluetoothSourceTransportInstance(SessionType sessionType, AudioConfiguration audioConfig)
       : IBluetoothTransportInstance{sessionType, std::move(audioConfig)} {}
-  virtual ~IBluetoothSourceTransportInstance() = default;
+  ~IBluetoothSourceTransportInstance() override = default;
 
   /***
    * Invoked when the transport is requested to log bytes written

@@ -51,7 +51,7 @@ class OtpClient : public OtpL2capClientInterface {
 public:
   OtpClient(const RawAddress& addr, uint16_t conn_id, const gatt::Service& service,
             std::weak_ptr<OtpClientCallbacks> callbacks);
-  virtual ~OtpClient();
+  ~OtpClient() override;
 
   // Check if the given GATT handle belongs to this OTS instance
   bool ContainsHandle(uint16_t handle) const;

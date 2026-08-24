@@ -253,3 +253,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "a2dp_dynamic_interop_codec_capabilities"
+    namespace: "bluetooth"
+    description: "Enable dynamic per-device local codec capability modification and refactored interop architecture"
+    bug: "549576851"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}

@@ -63,7 +63,7 @@ public:
   // compiling AclManagerClassicImpl's destructor. Hence we need to forward declare the
   // destructor for AclManagerClassicImpl to delay compiling AclManagerClassicImpl's destructor
   // until it starts linking the .cc file.
-  virtual ~AclManagerClassicImpl();
+  ~AclManagerClassicImpl() override;
 
   // Should register only once when user module starts.
   // Generates OnConnectSuccess when an incoming connection is established.

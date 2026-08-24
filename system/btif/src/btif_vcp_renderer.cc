@@ -43,7 +43,7 @@ std::atomic_bool initialized = false;
 class VolumeRendererInterfaceImpl : public VolumeRendererInterface, public VolumeRendererCallbacks {
 public:
   VolumeRendererInterfaceImpl() = default;
-  ~VolumeRendererInterfaceImpl() = default;
+  ~VolumeRendererInterfaceImpl() override = default;
 
   void OnInitialized(void) override {
     do_in_jni_thread(

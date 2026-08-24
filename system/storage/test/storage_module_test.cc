@@ -102,17 +102,14 @@ protected:
   bool HasSection(const std::string& section) { return storage_->HasSection(section); }
   std::vector<std::string> GetPersistentSections() { return storage_->GetPersistentSections(); }
 
-  void FakeTimerAdvance(std::chrono::milliseconds time) {
-    handler_->Post(bluetooth::common::BindOnce(fake_timerfd_advance, time.count()));
-  }
-
-  bool WaitForReactorIdle(std::chrono::milliseconds time) {
-    bool stopped = thread_->GetReactor()->WaitForIdle(200ms);
+  bool WaitForReactorIdle(std::chrono::milliseconds timer_advance,
+                          std::chrono::milliseconds timeout) {
+    bool stopped = thread_->GetReactor()->WaitForIdle(timeout);
     if (!stopped) {
       return false;
     }
-    FakeTimerAdvance(time);
-    return thread_->GetReactor()->WaitForIdle(200ms);
+    handler_->Post(bluetooth::common::BindOnce(fake_timerfd_advance, timer_advance.count()));
+    return thread_->GetReactor()->WaitForIdle(timeout);
   }
 
   bluetooth::os::Thread* thread_;
@@ -180,7 +177,7 @@ TEST_F(StorageModuleTest, save_config_test) {
               Optional(StrEq("hello world")));
   SetProperty("01:02:03:ab:cd:ea", BTIF_STORAGE_KEY_NAME, "foo");
   ASSERT_THAT(GetProperty("01:02:03:ab:cd:ea", BTIF_STORAGE_KEY_NAME), Optional(StrEq("foo")));
-  ASSERT_TRUE(WaitForReactorIdle(kTestTimeout));
+  ASSERT_TRUE(WaitForReactorIdle(kTestConfigSaveDelay, kTestTimeout));
 
   auto config = LegacyConfigFile::FromPath(temp_config_.string()).Read(kTestTempDevicesCapacity);
   ASSERT_TRUE(config);
@@ -188,7 +185,7 @@ TEST_F(StorageModuleTest, save_config_test) {
 
   // Remove a property
   RemoveProperty("01:02:03:ab:cd:ea", BTIF_STORAGE_KEY_NAME);
-  ASSERT_TRUE(WaitForReactorIdle(kTestTimeout));
+  ASSERT_TRUE(WaitForReactorIdle(kTestConfigSaveDelay, kTestTimeout));
   bluetooth::log::info("After waiting 2");
   config = LegacyConfigFile::FromPath(temp_config_.string()).Read(kTestTempDevicesCapacity);
   ASSERT_TRUE(config);
@@ -196,7 +193,7 @@ TEST_F(StorageModuleTest, save_config_test) {
 
   // Remove a section
   RemoveSection("01:02:03:ab:cd:ea");
-  ASSERT_TRUE(WaitForReactorIdle(kTestTimeout));
+  ASSERT_TRUE(WaitForReactorIdle(kTestConfigSaveDelay, kTestTimeout));
   bluetooth::log::info("After waiting 3");
   config = LegacyConfigFile::FromPath(temp_config_.string()).Read(kTestTempDevicesCapacity);
   ASSERT_TRUE(config);
@@ -254,7 +251,7 @@ TEST_F(StorageModuleTest, changed_config_causes_a_write) {
   // Change a property
   SetProperty("01:02:03:ab:cd:ea", BTIF_STORAGE_KEY_NAME, "foo");
 
-  ASSERT_TRUE(WaitForReactorIdle(1ms));
+  ASSERT_TRUE(WaitForReactorIdle(1ms, kTestTimeout));
 
   // Tear down
   storage_.reset();

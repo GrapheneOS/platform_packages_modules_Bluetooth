@@ -220,11 +220,11 @@ struct MSBCCodec : bluetooth::core::CodecInterface {
     hfp_msbc_encoder_cleanup();
   }
 
-  uint32_t encodePacket(int16_t* input, uint8_t* output) {
+  uint32_t encodePacket(int16_t* input, uint8_t* output) override {
     return hfp_msbc_encode_frames(input, output);
   }
 
-  bool decodePacket(const uint8_t* i_buf, int16_t* o_buf, size_t out_len) {
+  bool decodePacket(const uint8_t* i_buf, int16_t* o_buf, size_t out_len) override {
     return hfp_msbc_decoder_decode_packet(i_buf, o_buf, out_len);
   }
 };
@@ -242,11 +242,11 @@ struct LC3Codec : bluetooth::core::CodecInterface {
     hfp_lc3_decoder_cleanup();
   }
 
-  uint32_t encodePacket(int16_t* input, uint8_t* output) {
+  uint32_t encodePacket(int16_t* input, uint8_t* output) override {
     return hfp_lc3_encode_frames(input, output);
   }
 
-  bool decodePacket(const uint8_t* i_buf, int16_t* o_buf, size_t out_len) {
+  bool decodePacket(const uint8_t* i_buf, int16_t* o_buf, size_t out_len) override {
     return hfp_lc3_decoder_decode_packet(i_buf, o_buf, out_len);
   }
 };

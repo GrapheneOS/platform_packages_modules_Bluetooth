@@ -76,7 +76,7 @@ struct AseManager::manager_impl : public hci::iso_manager::CigCallbacks,
     event_tracker_ = LeAudioEventTracker::GetLeAudioSinkInstance();
   }
 
-  ~manager_impl() {
+  ~manager_impl() override {
     log::debug("");
     iso_app_.reset();
     ascs_.reset();
@@ -1081,7 +1081,8 @@ struct AseManager::manager_impl : public hci::iso_manager::CigCallbacks,
     }
   }
 
-  void OnAseControlPointRequest(const RawAddress& address, const Ascs::AseCtpRequest& request) {
+  void OnAseControlPointRequest(const RawAddress& address,
+                                const Ascs::AseCtpRequest& request) override {
     log::info("Handling ASE Control Point command: {} from device: {}", request.opcode, address);
 
     Ascs::AseCtpResponse response{.opcode = request.opcode};

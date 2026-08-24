@@ -117,7 +117,7 @@ public:
   class Sink : public IClientInterfaceEndpoint {
   public:
     Sink(bool is_broadcaster = false) : is_broadcaster_(is_broadcaster) {}
-    virtual ~Sink() = default;
+    ~Sink() override = default;
 
     void Cleanup() override;
     void SetPcmParameters(const PcmParameters& params) override;
@@ -154,7 +154,7 @@ public:
   class Source : public IClientInterfaceEndpoint {
   public:
     Source(bool is_broadcast_sink = false) : is_broadcast_sink_(is_broadcast_sink) {}
-    virtual ~Source() = default;
+    ~Source() override = default;
 
     void Cleanup() override;
     void SetPcmParameters(const PcmParameters& params) override;
