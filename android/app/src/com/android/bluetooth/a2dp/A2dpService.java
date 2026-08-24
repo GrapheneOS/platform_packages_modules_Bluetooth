@@ -1409,7 +1409,7 @@ public class A2dpService extends ConnectableProfile {
             ProfileService.println(
                     sb,
                     "  "
-                            + BluetoothCodecConfig.getCodecName(codecConfig.getCodecType())
+                            + codecConfig.getExtendedCodecType().getCodecName()
                             + ": "
                             + codecConfig.getCodecPriority());
         }
