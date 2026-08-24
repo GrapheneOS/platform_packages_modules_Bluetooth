@@ -187,7 +187,7 @@ void bluetooth::shim::ACL_RemoteNameRequest(const RawAddress& addr, uint8_t page
                       status));
             }
           }),
-          GetGdShimHandler()->BindOnce(
+          GetGdShimHandler()->Bind(
                   [](RawAddress addr, uint64_t features) {
                     static_assert(sizeof(features) == 8);
                     do_in_main_thread(base::BindOnce(btm_sec_rmt_host_support_feat_evt, addr,
