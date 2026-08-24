@@ -1800,7 +1800,6 @@ cc_test {
     ],
     srcs: [
         ":BtaDmSources",
-        ":TestCommonMockFunctions",
         ":TestCommonStackConfig",
         ":TestCommonSyncMainHandler",
         ":TestMockBtif",
@@ -1835,7 +1834,7 @@ cc_test {
         "libchrome",
         "libevent",
         "libgmock",
-        "libosi",
+        "libosi_fake",
     ],
     target: {
         host: {
