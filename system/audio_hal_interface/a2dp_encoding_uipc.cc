@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-#include "a2dp_encoding_host.h"
-
 #include <bluetooth/log.h>
 #include <bluetooth/types/address.h>
 #include <grp.h>
@@ -25,6 +23,7 @@
 #include <vector>
 
 #include "a2dp_encoding.h"
+#include "a2dp_encoding_host.h"
 #include "btif/include/btif_a2dp_source.h"
 #include "btif/include/btif_av.h"
 #include "btif/include/btif_hf.h"

@@ -149,8 +149,7 @@ bt_os_callouts_t bt_os_callouts = {
 void BtIntf::set_adapter_index(int adapter_index) const { intf_->set_adapter_index(adapter_index); }
 
 void BtIntf::bluetooth_init(bool guest_mode, bool is_common_criteria_mode,
-                            int config_compare_result,
-                            ::rust::String hci_instance_name) const {
+                            int config_compare_result, ::rust::String hci_instance_name) const {
   ::bluetooth_init(&internal::bt_callbacks, guest_mode, is_common_criteria_mode,
                    config_compare_result,
                    std::string(hci_instance_name.data(), hci_instance_name.size()),

@@ -894,7 +894,7 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
     if (controller_->IsRpaGenerationSupported() &&
         own_address_type != OwnAddressType::PUBLIC_DEVICE_ADDRESS &&
         advertising_sets_[advertiser_id].address_type !=
-            AdvertiserAddressType::NONRESOLVABLE_RANDOM) {
+                AdvertiserAddressType::NONRESOLVABLE_RANDOM) {
       log::info("Support RPA offload, set own address type RESOLVABLE_OR_RANDOM_ADDRESS");
       own_address_type = OwnAddressType::RESOLVABLE_OR_RANDOM_ADDRESS;
     }
@@ -1851,7 +1851,7 @@ LeAdvertisingManagerImpl::LeAdvertisingManagerImpl(
 
 LeAdvertisingManagerImpl::~LeAdvertisingManagerImpl() {
   log::verbose("LeAdvertisingManager module stopped !!");
-};
+}
 
 size_t LeAdvertisingManagerImpl::GetNumberOfAdvertisingInstancesInUse() const {
   return pimpl_->GetNumberOfAdvertisingInstancesInUse();

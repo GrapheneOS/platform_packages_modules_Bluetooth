@@ -1746,9 +1746,7 @@ ControllerImpl::ControllerImpl(Handler* handler, hci::HciInterface* hci_interfac
   log::verbose("Controller module started !!");
 }
 
-ControllerImpl::~ControllerImpl() {
-  log::verbose("Controller module stopped !!");
-}
+ControllerImpl::~ControllerImpl() { log::verbose("Controller module stopped !!"); }
 
 template <typename OutputT>
 void ControllerImpl::impl::dump(OutputT&& out) const {

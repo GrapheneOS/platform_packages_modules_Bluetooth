@@ -1305,8 +1305,8 @@ TEST(BluetoothAudioClientInterfaceAidlTest,
   aidl_config.dataPathConfiguration = std::nullopt;
 
   // The stack configuration should be generated with a default data path
-  ::aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::
-          LeAudioDataPathConfiguration default_datapath_config{};
+  ::aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::LeAudioDataPathConfiguration
+          default_datapath_config{};
   expected_stack_config.data_path =
           bluetooth::audio::aidl::GetStackDataPathFromAidlFormat(default_datapath_config);
 

@@ -17,8 +17,8 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
-#include "bta/vap/vap_server_types.h"
 #include "bluetooth/types/uuid.h"
+#include "bta/vap/vap_server_types.h"
 
 namespace vap {
 namespace uuid {

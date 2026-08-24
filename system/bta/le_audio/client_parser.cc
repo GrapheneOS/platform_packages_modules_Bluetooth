@@ -417,7 +417,7 @@ bool PrepareAseCtpEnable(const std::vector<struct ctp_enable>& confs, std::vecto
     ARRAY_TO_STREAM(msg, conf.metadata.data(), static_cast<int>(conf.metadata.size()));
 
     log::verbose("Enable\n\tAse id: 0x{:x}\n\tMetadata: {}", conf.ase_id,
-              base::HexEncode(conf.metadata.data(), conf.metadata.size()));
+                 base::HexEncode(conf.metadata.data(), conf.metadata.size()));
   }
 
   return true;
@@ -614,7 +614,7 @@ bool PrepareAseCtpUpdateMetadata(const std::vector<struct ctp_update_metadata>& 
     ARRAY_TO_STREAM(msg, conf.metadata.data(), static_cast<int>(conf.metadata.size()));
 
     log::verbose("Update Metadata\n\tAse id: 0x{:x}\n\tMetadata: {}", conf.ase_id,
-              base::HexEncode(conf.metadata.data(), conf.metadata.size()));
+                 base::HexEncode(conf.metadata.data(), conf.metadata.size()));
   }
 
   return true;

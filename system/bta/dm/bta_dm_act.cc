@@ -231,11 +231,11 @@ void BTA_dm_on_hw_on(std::string local_name, std::promise<void> enable_promise) 
 
   if (key_mask & BTA_BLE_LOCAL_KEY_TYPE_ER) {
     get_security_client_interface().BTM_BleLoadLocalKeys(BTA_BLE_LOCAL_KEY_TYPE_ER,
-                                                             (tBTM_BLE_LOCAL_KEYS*)&er);
+                                                         (tBTM_BLE_LOCAL_KEYS*)&er);
   }
   if (key_mask & BTA_BLE_LOCAL_KEY_TYPE_ID) {
     get_security_client_interface().BTM_BleLoadLocalKeys(BTA_BLE_LOCAL_KEY_TYPE_ID,
-                                                             (tBTM_BLE_LOCAL_KEYS*)&id_key);
+                                                         (tBTM_BLE_LOCAL_KEYS*)&id_key);
   }
 
   btm_dm_sec_init();

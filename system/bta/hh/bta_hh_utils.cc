@@ -217,7 +217,7 @@ void bta_hh_clean_up_kdev(tBTA_HH_DEV_CB* p_cb) {
 
   uint8_t index = p_cb->index;  // Preserve index for this control block
   bta_hh_reset_cb(p_cb);        // Reset control block
-  p_cb->index = index; /* Restore index for this control block */
+  p_cb->index = index;          /* Restore index for this control block */
   p_cb->state = BTA_HH_IDLE_ST;
   p_cb->hid_handle = BTA_HH_INVALID_HANDLE;
 }

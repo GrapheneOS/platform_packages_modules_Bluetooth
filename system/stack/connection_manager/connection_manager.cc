@@ -270,9 +270,9 @@ static bool IsTargetedAnnouncement(const uint8_t* p_eir, uint16_t eir_len) {
     uint8_t service_data_len = 0;
     size_t position = 0;
 
-    while ((p_service_data = AdvertiseDataParser::GetFieldByType(
-                    p_eir, eir_len, BTM_BLE_AD_TYPE_SERVICE_DATA_TYPE, &service_data_len,
-                    &position))) {
+    while ((p_service_data = AdvertiseDataParser::GetFieldByType(p_eir, eir_len,
+                                                                 BTM_BLE_AD_TYPE_SERVICE_DATA_TYPE,
+                                                                 &service_data_len, &position))) {
       uint16_t uuid;
       uint8_t announcement_type;
       const uint8_t* p_tmp = p_service_data;
@@ -888,7 +888,7 @@ bool direct_connect_add(uint8_t app_id, const RawAddress& address, tBLE_ADDR_TYP
   // Setup a timer
   uint32_t connection_timeout =
           android::sysprop::bluetooth::Core::getLeDirectConnectionTimeout().value_or(
-                           kCreateConnectionTimeoutMs);
+                  kCreateConnectionTimeoutMs);
   alarm_t* timeout = alarm_new("direct_connect_tout_30s");
   alarm_set_closure(timeout, connection_timeout,
                     base::BindOnce(&wl_direct_connect_timeout_cb, app_id, address));

@@ -155,8 +155,7 @@ const static std::unordered_map<tBTM_STATUS, ConnectionStatus> kBtmStatToConnect
         {tBTM_STATUS::BTM_NOT_ENCRYPTED, ConnectionStatus::FAILED_BTM_NOT_ENCRYPTED},
         {tBTM_STATUS::BTM_INSUFFICIENT_ENCRYPT_KEY_SIZE,
          ConnectionStatus::FAILED_BTM_INSUFFICIENT_ENCRYPT_KEY_SIZE},
-        {tBTM_STATUS::BTM_MAX_STATUS_VALUE,
-         ConnectionStatus::FAILED_BTM_MAX_STATUS_VALUE},
+        {tBTM_STATUS::BTM_MAX_STATUS_VALUE, ConnectionStatus::FAILED_BTM_MAX_STATUS_VALUE},
         {tBTM_STATUS::BTM_UNDEFINED, ConnectionStatus::FAILED_BTM_UNDEFINED},
 };
 
@@ -244,7 +243,7 @@ public:
   }
 
   void AddStreamStartedEvent(bluetooth::le_audio::types::LeAudioContextType context_type,
-                           const LeAudioMetricsCodecInfo& info) override {
+                             const LeAudioMetricsCodecInfo& info) override {
     int32_t atom_context_type = to_atom_context_type(context_type);
     // Make sure events aligned
     // Check if the context type or codec info(Codec, DSA, GMAP)
@@ -328,9 +327,8 @@ public:
             device_connected_offset_nanos, device_connection_duration_nanos,
             device_connection_statuses, device_disconnection_statuses, device_address,
             streaming_offset_nanos_, streaming_duration_nanos_, streaming_context_type_,
-            codec_format_, vendor_company_id_, vendor_codec_id_,
-            sink_sampling_frequency_hz_, source_sampling_frequency_hz_,
-            is_dsa_active_, is_gmap_active_);
+            codec_format_, vendor_company_id_, vendor_codec_id_, sink_sampling_frequency_hz_,
+            source_sampling_frequency_hz_, is_dsa_active_, is_gmap_active_);
   }
 
   void Flush() override {
@@ -379,9 +377,9 @@ void MetricsCollector::OnConnectionStateChanged(int32_t group_id, const RawAddre
   }
 }
 
-void MetricsCollector::OnStreamStarted(
-        int32_t group_id, bluetooth::le_audio::types::LeAudioContextType context_type,
-        const LeAudioMetricsCodecInfo& info) {
+void MetricsCollector::OnStreamStarted(int32_t group_id,
+                                       bluetooth::le_audio::types::LeAudioContextType context_type,
+                                       const LeAudioMetricsCodecInfo& info) {
   if (group_id <= 0) {
     return;
   }

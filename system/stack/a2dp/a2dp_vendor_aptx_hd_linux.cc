@@ -22,8 +22,7 @@
 
 bool A2DP_IsCodecValidAptxHd(const uint8_t* p_codec_info) { return false; }
 
-bool A2DP_VendorUsesRtpHeaderAptxHd(bool content_protection_enabled,
-                                    const uint8_t* p_codec_info) {
+bool A2DP_VendorUsesRtpHeaderAptxHd(bool content_protection_enabled, const uint8_t* p_codec_info) {
   return false;
 }
 

@@ -181,9 +181,8 @@ TEST_F(LeAudioIsoUpdatePolicyTest, IsTeardownCisRequired_NoPendingConfig) {
 
 TEST_F(LeAudioIsoUpdatePolicyTest, IsTeardownCisRequired_HasPendingConfig) {
   LeAudioDeviceGroup group(1);
-  auto device = AddDummyDevice(
-          &group, GetTestAddress(0),
-          types::LeAudioContextType::MEDIA | types::LeAudioContextType::GAME);
+  auto device = AddDummyDevice(&group, GetTestAddress(0),
+                               types::LeAudioContextType::MEDIA | types::LeAudioContextType::GAME);
   SetIpuSupport(device, true);
   group.SetConfigurationContextType(types::LeAudioContextType::MEDIA);
   group.stream_conf.conf = CreateConfig("Current", codec_spec_conf::kLeAudioSamplingFreq16000Hz, 0);
@@ -383,8 +382,7 @@ TEST_F(LeAudioIsoUpdatePolicyTest, IsTeardownCisRequired_RemoteContextNotAvailab
                                types::AudioContexts(types::LeAudioContextType::MEDIA));
   SetIpuSupport(device, true);
   group.SetConfigurationContextType(types::LeAudioContextType::MEDIA);
-  group.stream_conf.conf =
-          CreateConfig("Current", codec_spec_conf::kLeAudioSamplingFreq16000Hz, 0);
+  group.stream_conf.conf = CreateConfig("Current", codec_spec_conf::kLeAudioSamplingFreq16000Hz, 0);
   group.UpdateAudioSetConfigurationCache(types::LeAudioContextType::MEDIA);
 
   auto audio_context_type_manager = AudioContextTypeManager::Get();
@@ -405,8 +403,7 @@ TEST_F(LeAudioIsoUpdatePolicyTest, IsSuspensionRequired_RemoteContextNotAvailabl
                                types::AudioContexts(types::LeAudioContextType::MEDIA));
   SetIpuSupport(device, true);
   group.SetConfigurationContextType(types::LeAudioContextType::MEDIA);
-  group.stream_conf.conf =
-          CreateConfig("Current", codec_spec_conf::kLeAudioSamplingFreq16000Hz, 0);
+  group.stream_conf.conf = CreateConfig("Current", codec_spec_conf::kLeAudioSamplingFreq16000Hz, 0);
   group.UpdateAudioSetConfigurationCache(types::LeAudioContextType::MEDIA);
 
   auto audio_context_type_manager = AudioContextTypeManager::Get();
@@ -421,9 +418,8 @@ TEST_F(LeAudioIsoUpdatePolicyTest, IsSuspensionRequired_RemoteContextNotAvailabl
 
 TEST_F(LeAudioIsoUpdatePolicyTest, IsContextSwitchSupported_MediaToGame) {
   LeAudioDeviceGroup group(1);
-  auto device = AddDummyDevice(
-          &group, GetTestAddress(0),
-          types::LeAudioContextType::MEDIA | types::LeAudioContextType::GAME);
+  auto device = AddDummyDevice(&group, GetTestAddress(0),
+                               types::LeAudioContextType::MEDIA | types::LeAudioContextType::GAME);
   SetIpuSupport(device, true);
   group.SetConfigurationContextType(types::LeAudioContextType::MEDIA);
   group.SetPendingConfiguration();
@@ -441,11 +437,9 @@ TEST_F(LeAudioIsoUpdatePolicyTest, IsContextSwitchSupported_MediaToGame) {
 TEST_F(LeAudioIsoUpdatePolicyTest,
        IsContextSwitchSupported_MediaToConversational_RequiresTeardown) {
   LeAudioDeviceGroup group(1);
-  auto sink_contexts = types::LeAudioContextType::MEDIA |
-                       types::LeAudioContextType::CONVERSATIONAL;
-  auto device = AddDummyDevice(
-          &group, GetTestAddress(0), sink_contexts,
-          types::AudioContexts(types::LeAudioContextType::CONVERSATIONAL));
+  auto sink_contexts = types::LeAudioContextType::MEDIA | types::LeAudioContextType::CONVERSATIONAL;
+  auto device = AddDummyDevice(&group, GetTestAddress(0), sink_contexts,
+                               types::AudioContexts(types::LeAudioContextType::CONVERSATIONAL));
   SetIpuSupport(device, true);
   group.SetConfigurationContextType(types::LeAudioContextType::MEDIA);
 
@@ -507,10 +501,9 @@ TEST_F(LeAudioIsoUpdatePolicyTest,
 TEST_F(LeAudioIsoUpdatePolicyTest,
        IsContextSwitchSupported_MediaToGame_SourceOnlyTarget_RequiresTeardown) {
   LeAudioDeviceGroup group(1);
-  auto device = AddDummyDevice(&group, GetTestAddress(0),
-                               types::AudioContexts(types::LeAudioContextType::MEDIA),
-                               types::AudioContexts(types::LeAudioContextType::MEDIA |
-                                                    types::LeAudioContextType::GAME));
+  auto device = AddDummyDevice(
+          &group, GetTestAddress(0), types::AudioContexts(types::LeAudioContextType::MEDIA),
+          types::AudioContexts(types::LeAudioContextType::MEDIA | types::LeAudioContextType::GAME));
   SetIpuSupport(device, true);
   group.SetConfigurationContextType(types::LeAudioContextType::MEDIA);
   group.stream_conf.conf = CreateConfig("Current", codec_spec_conf::kLeAudioSamplingFreq16000Hz,
@@ -529,9 +522,9 @@ TEST_F(LeAudioIsoUpdatePolicyTest,
 
 TEST_F(LeAudioIsoUpdatePolicyTest, IsContextSwitchSupported_GameToMedia_SinkOnly_Supported) {
   LeAudioDeviceGroup group(1);
-  auto device = AddDummyDevice(&group, GetTestAddress(0),
-                               types::AudioContexts(types::LeAudioContextType::MEDIA |
-                                                    types::LeAudioContextType::GAME));
+  auto device = AddDummyDevice(
+          &group, GetTestAddress(0),
+          types::AudioContexts(types::LeAudioContextType::MEDIA | types::LeAudioContextType::GAME));
   SetIpuSupport(device, true);
   group.SetConfigurationContextType(types::LeAudioContextType::GAME);
   group.stream_conf.conf = CreateConfig("Current", codec_spec_conf::kLeAudioSamplingFreq16000Hz, 0);
@@ -549,8 +542,7 @@ TEST_F(LeAudioIsoUpdatePolicyTest, IsContextSwitchSupported_GameToMedia_SinkOnly
 
 TEST_F(LeAudioIsoUpdatePolicyTest, IsTargetSequenceReached_Uninitialized) {
   LeAudioDeviceGroup group(1);
-  group.SetTargetUpdatePacketSequenceNumber(
-          kUpdatePacketSequenceNumberUninitialized);
+  group.SetTargetUpdatePacketSequenceNumber(kUpdatePacketSequenceNumberUninitialized);
 
   EXPECT_FALSE(IsoUpdatePolicy::IsTargetUpdatePacketSequenceNumberReached(group));
 }

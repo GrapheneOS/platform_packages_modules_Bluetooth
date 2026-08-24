@@ -16,16 +16,17 @@
 
 #include "sniff_offload_config_reader.h"
 
-#include <cstdint>
 #include <bluetooth/log.h>
-#include "bta/dm/bta_dm_int.h"
+
+#include <cstdint>
+
 #include "bluetooth/types/address.h"
+#include "bta/dm/bta_dm_int.h"
 
 namespace bluetooth {
 namespace sniff_offload {
 
 class SniffConfigReaderImpl : public SniffConfigReader {
-
 public:
   SniffOffloadConfig ReadSniffConfig(ProfileId profile_id, uint8_t app_id,
                                      ProfileState state) override {
@@ -63,15 +64,14 @@ public:
     const tBTA_DM_PM_ACTN* p_act0 = &p_pm_spec->actn_tbl[static_cast<uint8_t>(state)][0];
     uint8_t sniff_subrating_index = 0;
     bool allow_subrating_update = true;
-    switch(state) {
+    switch (state) {
       case ProfileState::BTA_SYS_CONN_OPEN: {
         // The strategy to follow to read the config for CONN_OPEN is:
         // 1. Check the action for CONN_OPEN.
         // 2. If the action is not a sniff action,
         //    read the action for CONN_IDLE.
         // 3. Use the action specified in CONN_IDLE.
-        if ((p_act0->power_mode > BTA_DM_PM_SNIFF7) ||
-            (p_act0->power_mode < BTA_DM_PM_SNIFF)) {
+        if ((p_act0->power_mode > BTA_DM_PM_SNIFF7) || (p_act0->power_mode < BTA_DM_PM_SNIFF)) {
           p_act0 = &p_pm_spec->actn_tbl[static_cast<uint8_t>(ProfileState::BTA_SYS_CONN_IDLE)][0];
         }
 
@@ -94,7 +94,7 @@ public:
         break;
       }
       case ProfileState::BTA_SYS_CONN_BUSY: {
-        if(profile_id == ProfileId::BTA_ID_AV) {
+        if (profile_id == ProfileId::BTA_ID_AV) {
           // Handle CONN_BUSY for AV only.
           valid_sniff_params = true;
           allow_subrating_update = false;
@@ -103,7 +103,7 @@ public:
         break;
       }
       case ProfileState::BTA_SYS_CONN_IDLE: {
-        if(profile_id == ProfileId::BTA_ID_AV) {
+        if (profile_id == ProfileId::BTA_ID_AV) {
           // Handle CONN_IDLE for AV only.
           valid_sniff_params = true;
           allow_subrating_update = true;

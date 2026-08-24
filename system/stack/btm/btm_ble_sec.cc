@@ -746,9 +746,8 @@ tBTM_STATUS btm_ble_set_encryption(const RawAddress& bd_addr, tBTM_BLE_SEC_ACT s
   if (com_android_bluetooth_flags_encryption_using_transient_application_key() &&
       p_device->sec_rec.tak_info && p_device->sec_rec.tak_info->state != TAK_STATE_NONE) {
     log::warn("TAK encryption in {} state", p_device->sec_rec.tak_info->state);
-    bluetooth::metrics::LogBluetoothEvent(
-            bd_addr, bluetooth::metrics::EventType::TAK_SESSION,
-            bluetooth::metrics::State::TAK_REJECTS_PAIRING_REQUEST);
+    bluetooth::metrics::LogBluetoothEvent(bd_addr, bluetooth::metrics::EventType::TAK_SESSION,
+                                          bluetooth::metrics::State::TAK_REJECTS_PAIRING_REQUEST);
     return tBTM_STATUS::BTM_BUSY;
   }
 

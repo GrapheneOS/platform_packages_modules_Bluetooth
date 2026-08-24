@@ -381,7 +381,7 @@ static bool IsCodecConfigSupported(const types::LeAudioLtvMap& pacs,
   if (!caps.IsSamplingFrequencyConfigSupported(config.sampling_frequency.value())) {
     log::verbose("Cfg: SamplingFrequency= {:#x}", config.sampling_frequency.value());
     log::verbose("Cap: SupportedSamplingFrequencies= {:#x}",
-               caps.supported_sampling_frequencies.value());
+                 caps.supported_sampling_frequencies.value());
     log::verbose("Sampling frequency not supported");
     return false;
   }
@@ -390,7 +390,7 @@ static bool IsCodecConfigSupported(const types::LeAudioLtvMap& pacs,
   if (!caps.IsAudioChannelCountsSupported(channel_cnt_per_ase)) {
     log::verbose("Cfg: Allocated channel count= {:#x}", channel_cnt_per_ase);
     log::verbose("Cap: Supported channel counts= {:#x}",
-               caps.supported_audio_channel_counts.value_or(1));
+                 caps.supported_audio_channel_counts.value_or(1));
     log::verbose("Channel count not supported");
     return false;
   }
@@ -490,7 +490,7 @@ bool IsAseConfigMatchedWithPreferredRequirements(
     /* Channel counts */
     if (ase_confs.at(i).codec.GetChannelCountPerIsoStream() != channel_cnt_per_ase) {
       log::verbose("Ase cfg: Allocated channel count= {:#x}",
-                 ase_confs.at(i).codec.GetChannelCountPerIsoStream());
+                   ase_confs.at(i).codec.GetChannelCountPerIsoStream());
       log::verbose("Req cfg: Allocated channel counts= {:#x}", channel_cnt_per_ase);
       log::verbose("Channel count not supported");
       return false;

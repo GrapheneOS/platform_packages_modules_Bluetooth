@@ -133,8 +133,7 @@ void LogMetricLeAudioConnectionSessionReported(
         const std::vector<int32_t>& /*vendor_codec_id*/,
         const std::vector<int32_t>& /*sink_sampling_frequency_hz*/,
         const std::vector<int32_t>& /*source_sampling_frequency_hz*/,
-        const std::vector<bool>& /*is_dsa_active*/,
-        const std::vector<bool>& /*is_gmap_active*/) {}
+        const std::vector<bool>& /*is_dsa_active*/, const std::vector<bool>& /*is_gmap_active*/) {}
 
 void LogMetricLeAudioBroadcastSessionReported(int64_t /*duration_nanos*/) {}
 
@@ -150,8 +149,8 @@ void LogMetricsChannelSoundingRequesterSessionReported(
         android::bluetooth::ChannelSoundingType /*cs_type*/, int32_t /*min_subevent_len*/,
         int32_t /*min_subevent_len_count*/) {}
 
-void LogMetricBluetoothEnergyMonitorReported(
-        uint16_t /*bqr_version*/, const bqr::BqrEnergyMonitoringEventV7& /*event*/) {}
+void LogMetricBluetoothEnergyMonitorReported(uint16_t /*bqr_version*/,
+                                             const bqr::BqrEnergyMonitoringEventV7& /*event*/) {}
 
 void LogMetricBluetoothRFStatsReported(uint16_t /*bqr_version*/,
                                        const bqr::BqrRFStatsEvent& /*event*/) {}

@@ -787,7 +787,9 @@ static bool bta_gattc_cmd_targets_handle_range(const tBTA_GATTC_DATA& test_cmd, 
       case GATT_READ_MULTIPLE_VAR_LEN: {
         for (uint16_t i = 0; i < api_read->read_param.read_multiple.num_handles; i++) {
           uint16_t h = api_read->read_param.read_multiple.handles[i];
-          if (h >= s_handle && h <= e_handle) return true;
+          if (h >= s_handle && h <= e_handle) {
+            return true;
+          }
         }
         return false;
       }
@@ -810,7 +812,9 @@ void bta_gattc_invalidate_requests_in_range(tBTA_GATTC_SERV* p_srcb, uint16_t s_
   CHECK(p_srcb != nullptr);
   for (const auto& cb : bta_gattc_cb.clcb_set) {
     tBTA_GATTC_CLCB* p_clcb = cb.get();
-    if (!p_clcb || !p_clcb->in_use || p_clcb->p_srcb != p_srcb) continue;
+    if (!p_clcb || !p_clcb->in_use || p_clcb->p_srcb != p_srcb) {
+      continue;
+    }
 
     if (p_clcb->p_q_cmd.has_value() &&
         bta_gattc_cmd_targets_handle_range(*p_clcb->p_q_cmd, s_handle, e_handle)) {

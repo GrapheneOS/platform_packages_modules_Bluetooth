@@ -304,7 +304,11 @@ TEST(LeAudioClientParserTest, testParsePacsInvalidMetaLength) {
           // Num records
           0x01,
           // Codec_ID
-          0x01, 0x03, 0x02, 0x05, 0x04,
+          0x01,
+          0x03,
+          0x02,
+          0x05,
+          0x04,
           // Codec Spec. Caps. Len
           0x07,
           // Codec Spec. Caps.
@@ -333,7 +337,11 @@ TEST(LeAudioClientParserTest, testParsePacsInvalidMetaLtvFormat) {
           // Num records
           0x03,
           // [#1] Codec_ID for the valid entry
-          0x01, 0x03, 0x02, 0x05, 0x04,
+          0x01,
+          0x03,
+          0x02,
+          0x05,
+          0x04,
           // Codec Spec. Caps. Len
           0x07,
           // Codec Spec. Caps.
@@ -352,7 +360,11 @@ TEST(LeAudioClientParserTest, testParsePacsInvalidMetaLtvFormat) {
           0x00,  // [0].value[0]
           0x04,  // [0].value[1]
           // [#2] Codec_ID for the invalid entry
-          0x01, 0x03, 0x02, 0x05, 0x04,
+          0x01,
+          0x03,
+          0x02,
+          0x05,
+          0x04,
           // Codec Spec. Caps. Len
           0x07,
           // Codec Spec. Caps.
@@ -376,7 +388,11 @@ TEST(LeAudioClientParserTest, testParsePacsInvalidMetaLtvFormat) {
           0x01,  // [0].value[5]
           0x01,  // [0].value[6]
           // [#3] Codec_ID for the valid entry
-          0x01, 0x03, 0x02, 0x05, 0x04,
+          0x01,
+          0x03,
+          0x02,
+          0x05,
+          0x04,
           // Codec Spec. Caps. Len
           0x07,
           // Codec Spec. Caps.
@@ -411,7 +427,11 @@ TEST(LeAudioClientParserTest, testParsePacsValidMeta) {
           // Num records
           0x01,
           // Codec_ID
-          0x06, 0x00, 0x00, 0x00, 0x00,
+          0x06,
+          0x00,
+          0x00,
+          0x00,
+          0x00,
           // Codec Spec. Caps. Len
           0x07,
           // Codec Spec. Caps.
@@ -465,7 +485,11 @@ TEST(LeAudioClientParserTest, testParsePacsInvalidNumRecords) {
           // Num records
           0x02,
           // Codec_ID
-          0x01, 0x03, 0x02, 0x05, 0x04,
+          0x01,
+          0x03,
+          0x02,
+          0x05,
+          0x04,
           // Codec Spec. Caps. Len
           0x07,
           // Codec Spec. Caps.
@@ -494,13 +518,21 @@ TEST(LeAudioClientParserTest, testParsePacsMultipleRecords) {
           // Num records
           0x03,
           // Codec_ID
-          0x01, 0x03, 0x02, 0x05, 0x04,
+          0x01,
+          0x03,
+          0x02,
+          0x05,
+          0x04,
           // Codec Spec. Caps. Len
           0x00,
           // Metadata Length
           0x00,
           // Codec_ID
-          0x06, 0x00, 0x00, 0x00, 0x00,
+          0x06,
+          0x00,
+          0x00,
+          0x00,
+          0x00,
           // Codec Spec. Caps. Len
           0x03,
           // Codec Spec. Caps.
@@ -515,7 +547,11 @@ TEST(LeAudioClientParserTest, testParsePacsMultipleRecords) {
           0x01,  // [0].value[0]
           0x00,  // [0].value[1],
                  // Codec_ID
-          0x11, 0x13, 0x12, 0x15, 0x14,
+          0x11,
+          0x13,
+          0x12,
+          0x15,
+          0x14,
           // Codec Spec. Caps. Len
           0x07,
           // Codec Spec. Caps.
@@ -654,7 +690,8 @@ TEST(LeAudioClientParserTest, testParseAvailableAudioContextsInvalidLength) {
   types::BidirectionalPair<types::AudioContexts> avail_contexts;
   const uint8_t value1[] = {
           // Sink available contexts
-          0x01, 0x02,
+          0x01,
+          0x02,
           // Missing Source available contexts
   };
 
@@ -683,7 +720,8 @@ TEST(LeAudioClientParserTest, testParseSupportedAudioContextsInvalidLength) {
   types::BidirectionalPair<types::AudioContexts> supp_contexts;
   const uint8_t value1[] = {
           // Sink supported contexts
-          0x01, 0x02,
+          0x01,
+          0x02,
           // Missing Source supported contexts
   };
 
@@ -769,17 +807,32 @@ TEST(LeAudioClientParserTest, testParseAseStatusCodecConfiguredStateParamsInvali
           // Preferred retransimssion Num.
           0x04,
           // Max transport Latency
-          0x05, 0x00,
+          0x05,
+          0x00,
           // Pressentation delay min.
-          0x00, 0x01, 0x02, 0x03,
+          0x00,
+          0x01,
+          0x02,
+          0x03,
           // Pressentation delay max.
-          0x00, 0x01, 0x02, 0x03,
+          0x00,
+          0x01,
+          0x02,
+          0x03,
           // Preferred presentation delay min.
-          0x01, 0x02, 0x03,
+          0x01,
+          0x02,
+          0x03,
           // Preferred presentation delay max.
-          0x01, 0x02, 0x03,
+          0x01,
+          0x02,
+          0x03,
           // Codec ID
-          0x01, 0x02, 0x03, 0x04, 0x05,
+          0x01,
+          0x02,
+          0x03,
+          0x04,
+          0x05,
           // Missing Codec spec. conf. length
   };
 
@@ -914,9 +967,7 @@ TEST(LeAudioClientParserTest, testParseAseStatusCodecConfiguredStateParams) {
 }
 
 TEST(LeAudioClientParserTest, testParseAseStatusQosConfiguredStateParamsInvalidLength) {
-  struct ase_qos_configured_state_params rsp {
-    .cig_id = 0, .cis_id = 0
-  };
+  struct ase_qos_configured_state_params rsp{.cig_id = 0, .cis_id = 0};
   const uint8_t value1[] = {
           // Ase ID
           0x01,
@@ -940,19 +991,24 @@ TEST(LeAudioClientParserTest, testParseAseStatusQosConfiguredStateParamsInvalidL
           // CIS_ID
           0x04,
           // SDU Interval
-          0x05, 0x06, 0x07,
+          0x05,
+          0x06,
+          0x07,
           // Framing
           0x01,
           // PHY
           0x02,
           // Max SDU
-          0x08, 0x09,
+          0x08,
+          0x09,
           // Retransmission Num.
           0x0A,
           // Max Transport Latency
-          0x0B, 0x0C,
+          0x0B,
+          0x0C,
           // Presentation Delay
-          0x0D, 0x0E,
+          0x0D,
+          0x0E,
           // Missing Byte
   };
 

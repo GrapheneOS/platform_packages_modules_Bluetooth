@@ -29,9 +29,9 @@
 #include "btif_status.h"
 #include "hardware/bluetooth_headset_interface.h"
 
-using ::bluetooth::audio::aidl::BluetoothAudioCtrlAck;
 using ::aidl::android::hardware::bluetooth::audio::LatencyMode;
 using ::aidl::android::hardware::bluetooth::audio::SessionType;
+using ::bluetooth::audio::aidl::BluetoothAudioCtrlAck;
 using ::testing::_;
 using ::testing::Return;
 using ::testing::Test;
@@ -186,8 +186,7 @@ TEST_F(HfpTransportTest, SuspendRequest_NullHeadsetInterface) {
 
 TEST_F(HfpTransportTest, SuspendRequest_FlagDisabled_Success) {
   set_com_android_bluetooth_flags_hfp_aidl_suspend_pending_ack(false);
-  EXPECT_CALL(*headset_interface_, DisconnectAudio(kTestAddress))
-          .WillOnce(Return(BtifStatus()));
+  EXPECT_CALL(*headset_interface_, DisconnectAudio(kTestAddress)).WillOnce(Return(BtifStatus()));
 
   EXPECT_EQ(BluetoothAudioCtrlAck::SUCCESS_FINISHED, transport_->SuspendRequest());
 }
@@ -202,8 +201,7 @@ TEST_F(HfpTransportTest, SuspendRequest_FlagDisabled_Failure) {
 
 TEST_F(HfpTransportTest, SuspendRequest_FlagEnabled_ReturnsPendingOnSuccess) {
   set_com_android_bluetooth_flags_hfp_aidl_suspend_pending_ack(true);
-  EXPECT_CALL(*headset_interface_, DisconnectAudio(kTestAddress))
-          .WillOnce(Return(BtifStatus()));
+  EXPECT_CALL(*headset_interface_, DisconnectAudio(kTestAddress)).WillOnce(Return(BtifStatus()));
 
   EXPECT_EQ(BluetoothAudioCtrlAck::PENDING, transport_->SuspendRequest());
 }
@@ -242,8 +240,7 @@ TEST_F(HfpTransportTest, SuspendRequest_FlagEnabled_ReturnsFailureUnsupported) {
 
 TEST_F(HfpTransportTest, SuspendRequest_BusyWhenPendingCmdAlreadySet) {
   set_com_android_bluetooth_flags_hfp_aidl_suspend_pending_ack(true);
-  EXPECT_CALL(*headset_interface_, DisconnectAudio(kTestAddress))
-          .WillOnce(Return(BtifStatus()));
+  EXPECT_CALL(*headset_interface_, DisconnectAudio(kTestAddress)).WillOnce(Return(BtifStatus()));
 
   EXPECT_EQ(BluetoothAudioCtrlAck::PENDING, transport_->SuspendRequest());
   // Second call while pending should return FAILURE_BUSY
@@ -266,8 +263,7 @@ TEST_F(HfpTransportTest, StartRequest_ScoAlreadyOpen) {
 }
 
 TEST_F(HfpTransportTest, StartRequest_ConnectAudioSuccess) {
-  EXPECT_CALL(*headset_interface_, ConnectAudio(kTestAddress, 0))
-          .WillOnce(Return(BtifStatus()));
+  EXPECT_CALL(*headset_interface_, ConnectAudio(kTestAddress, 0)).WillOnce(Return(BtifStatus()));
 
   EXPECT_EQ(BluetoothAudioCtrlAck::PENDING, transport_->StartRequest());
   EXPECT_TRUE(transport_->IsStreamActive());
@@ -281,8 +277,7 @@ TEST_F(HfpTransportTest, StartRequest_ConnectAudioFailure) {
 }
 
 TEST_F(HfpTransportTest, StartRequest_AlreadyInProgress) {
-  EXPECT_CALL(*headset_interface_, ConnectAudio(kTestAddress, 0))
-          .WillOnce(Return(BtifStatus()));
+  EXPECT_CALL(*headset_interface_, ConnectAudio(kTestAddress, 0)).WillOnce(Return(BtifStatus()));
 
   EXPECT_EQ(BluetoothAudioCtrlAck::PENDING, transport_->StartRequest());
   // Second start request while START is pending
@@ -294,8 +289,7 @@ TEST_F(HfpTransportTest, StartRequest_AlreadyInProgress) {
 // =============================================================================
 
 TEST_F(HfpTransportTest, StopRequest_WithActiveDevice) {
-  EXPECT_CALL(*headset_interface_, DisconnectAudio(kTestAddress))
-          .WillOnce(Return(BtifStatus()));
+  EXPECT_CALL(*headset_interface_, DisconnectAudio(kTestAddress)).WillOnce(Return(BtifStatus()));
 
   transport_->SetStreamActive(true);
   transport_->StopRequest();
@@ -312,8 +306,7 @@ TEST_F(HfpTransportTest, StopRequest_NoActiveDevice) {
 
 TEST_F(HfpTransportTest, ResetPendingCmd) {
   set_com_android_bluetooth_flags_hfp_aidl_suspend_pending_ack(true);
-  EXPECT_CALL(*headset_interface_, DisconnectAudio(kTestAddress))
-          .WillOnce(Return(BtifStatus()));
+  EXPECT_CALL(*headset_interface_, DisconnectAudio(kTestAddress)).WillOnce(Return(BtifStatus()));
 
   EXPECT_EQ(BluetoothAudioCtrlAck::PENDING, transport_->SuspendRequest());
   EXPECT_EQ(HFP_CTRL_CMD_SUSPEND, transport_->GetPendingCmd());
@@ -332,24 +325,22 @@ TEST_F(HfpTransportTest, GetHfpScoConfig) {
 
 TEST_F(HfpTransportTest, DecodingTransport_SuspendRequest_EncodingInactive) {
   set_com_android_bluetooth_flags_hfp_aidl_suspend_pending_ack(true);
-  auto decoding_transport = std::make_unique<HfpDecodingTransport>(
-          SessionType::HFP_SOFTWARE_DECODING_DATAPATH);
+  auto decoding_transport =
+          std::make_unique<HfpDecodingTransport>(SessionType::HFP_SOFTWARE_DECODING_DATAPATH);
 
-  EXPECT_CALL(*headset_interface_, DisconnectAudio(kTestAddress))
-          .WillOnce(Return(BtifStatus()));
+  EXPECT_CALL(*headset_interface_, DisconnectAudio(kTestAddress)).WillOnce(Return(BtifStatus()));
 
   EXPECT_EQ(BluetoothAudioCtrlAck::PENDING, decoding_transport->SuspendRequest());
 }
 
 TEST_F(HfpTransportTest, DecodingTransport_SuspendRequest_EncodingActive) {
-  auto decoding_transport = std::make_unique<HfpDecodingTransport>(
-          SessionType::HFP_SOFTWARE_DECODING_DATAPATH);
-  auto encoding_transport = std::make_unique<HfpEncodingTransport>(
-          SessionType::HFP_SOFTWARE_ENCODING_DATAPATH);
+  auto decoding_transport =
+          std::make_unique<HfpDecodingTransport>(SessionType::HFP_SOFTWARE_DECODING_DATAPATH);
+  auto encoding_transport =
+          std::make_unique<HfpEncodingTransport>(SessionType::HFP_SOFTWARE_ENCODING_DATAPATH);
 
   HfpEncodingTransport::instance_ = encoding_transport.get();
-  EXPECT_CALL(*headset_interface_, ConnectAudio(kTestAddress, 0))
-          .WillOnce(Return(BtifStatus()));
+  EXPECT_CALL(*headset_interface_, ConnectAudio(kTestAddress, 0)).WillOnce(Return(BtifStatus()));
   encoding_transport->StartRequest(false);
 
   // When encoding is active, decoding suspend should ACK immediately
@@ -359,14 +350,13 @@ TEST_F(HfpTransportTest, DecodingTransport_SuspendRequest_EncodingActive) {
 }
 
 TEST_F(HfpTransportTest, EncodingTransport_SuspendRequest_DecodingActive) {
-  auto decoding_transport = std::make_unique<HfpDecodingTransport>(
-          SessionType::HFP_SOFTWARE_DECODING_DATAPATH);
-  auto encoding_transport = std::make_unique<HfpEncodingTransport>(
-          SessionType::HFP_SOFTWARE_ENCODING_DATAPATH);
+  auto decoding_transport =
+          std::make_unique<HfpDecodingTransport>(SessionType::HFP_SOFTWARE_DECODING_DATAPATH);
+  auto encoding_transport =
+          std::make_unique<HfpEncodingTransport>(SessionType::HFP_SOFTWARE_ENCODING_DATAPATH);
 
   HfpDecodingTransport::instance_ = decoding_transport.get();
-  EXPECT_CALL(*headset_interface_, ConnectAudio(kTestAddress, 0))
-          .WillOnce(Return(BtifStatus()));
+  EXPECT_CALL(*headset_interface_, ConnectAudio(kTestAddress, 0)).WillOnce(Return(BtifStatus()));
   decoding_transport->StartRequest(false);
 
   // When decoding is active, encoding suspend should ACK immediately
@@ -376,16 +366,14 @@ TEST_F(HfpTransportTest, EncodingTransport_SuspendRequest_DecodingActive) {
 }
 
 TEST_F(HfpTransportTest, EncodingTransport_StartAndStop) {
-  auto encoding_transport = std::make_unique<HfpEncodingTransport>(
-          SessionType::HFP_SOFTWARE_ENCODING_DATAPATH);
+  auto encoding_transport =
+          std::make_unique<HfpEncodingTransport>(SessionType::HFP_SOFTWARE_ENCODING_DATAPATH);
 
-  EXPECT_CALL(*headset_interface_, ConnectAudio(kTestAddress, 0))
-          .WillOnce(Return(BtifStatus()));
+  EXPECT_CALL(*headset_interface_, ConnectAudio(kTestAddress, 0)).WillOnce(Return(BtifStatus()));
   EXPECT_EQ(BluetoothAudioCtrlAck::PENDING, encoding_transport->StartRequest(false));
   EXPECT_TRUE(encoding_transport->IsStreamActive());
 
-  EXPECT_CALL(*headset_interface_, DisconnectAudio(kTestAddress))
-          .WillOnce(Return(BtifStatus()));
+  EXPECT_CALL(*headset_interface_, DisconnectAudio(kTestAddress)).WillOnce(Return(BtifStatus()));
   encoding_transport->StopRequest();
   EXPECT_FALSE(encoding_transport->IsStreamActive());
 }

@@ -984,9 +984,8 @@ bool bta_av_link_role_ok(tBTA_AV_SCB* p_scb, uint8_t bits) {
             "conn_audio:0x{:x} bits:{} features:{}",
             p_scb->PeerAddress(), p_scb->hndl, RoleText(role), bta_av_cb.conn_audio, bits,
             bta_av_cb.features);
-    const tBTM_STATUS status =
-            get_btm_client_interface().link_policy.BTM_SwitchRole(p_scb->PeerAddress(),
-                                                                  HCI_ROLE_CENTRAL);
+    const tBTM_STATUS status = get_btm_client_interface().link_policy.BTM_SwitchRole(
+            p_scb->PeerAddress(), HCI_ROLE_CENTRAL);
     switch (status) {
       case tBTM_STATUS::BTM_CMD_STARTED:
         break;

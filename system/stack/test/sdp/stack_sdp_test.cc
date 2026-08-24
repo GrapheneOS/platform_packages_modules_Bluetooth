@@ -623,15 +623,15 @@ TEST_F(StackSdpInitTest, write_read_max_attr_len_slicing) {
     p_req = p_param_len;
     UINT16_TO_BE_STREAM(p_req, param_len);
 
-    p_req_msg->len = (p_param_start - (uint8_t*)p_req_msg) + param_len -
-                     sizeof(BT_HDR) - L2CAP_MIN_OFFSET;
+    p_req_msg->len =
+            (p_param_start - (uint8_t*)p_req_msg) + param_len - sizeof(BT_HDR) - L2CAP_MIN_OFFSET;
 
     BT_HDR* p_rsp_msg = nullptr;
     EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_DataWrite(L2CA_ConnectReqWithSecurity_cid, _))
-        .WillOnce(Invoke([&p_rsp_msg](uint16_t /* cid */, BT_HDR* p_data) -> tL2CAP_DW_RESULT {
-          p_rsp_msg = p_data;
-          return tL2CAP_DW_RESULT::SUCCESS;
-        }));
+            .WillOnce(Invoke([&p_rsp_msg](uint16_t /* cid */, BT_HDR* p_data) -> tL2CAP_DW_RESULT {
+              p_rsp_msg = p_data;
+              return tL2CAP_DW_RESULT::SUCCESS;
+            }));
 
     sdp_server_handle_client_req(p_ccb, p_req_msg);
     osi_free(p_req_msg);

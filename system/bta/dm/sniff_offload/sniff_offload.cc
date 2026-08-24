@@ -292,9 +292,7 @@ void SniffOffloadImpl::NotifyParametersUpdated(uint16_t handle,
   callbacks_->OnLinkParamsUpdated(handle, params, status);
 }
 
-SniffOffloadParameters SniffOffloadImpl::GetDefaultParams() {
-  return default_params_;
-}
+SniffOffloadParameters SniffOffloadImpl::GetDefaultParams() { return default_params_; }
 
 // Implementation of SniffOffloadImpl::LinkStateManager
 SniffOffloadImpl::LinkStateManager::LinkStateManager(SniffOffloadImpl* owner, uint16_t handle,
@@ -328,8 +326,7 @@ void SniffOffloadImpl::LinkStateManager::UpdateProfileStatus(ProfileId profile_i
     auto curr_profile = active_profiles_.find(key);
     if (curr_profile == active_profiles_.end()) {
       // We have no entry for the profile, create one
-      active_profiles_[key] =
-              ProfileInfo{key.first, state, {.priority_ = Priority::kNoPriority}};
+      active_profiles_[key] = ProfileInfo{key.first, state, {.priority_ = Priority::kNoPriority}};
     } else {
       auto profile_info = active_profiles_[key];
       profile_info.state = state;
@@ -438,7 +435,7 @@ void SniffOffloadImpl::LinkStateManager::SelectAndUpdateParams() {
     new_params.link_idle_timeout = idle_timeout;
   }
 
-  log::verbose("Active configurations count = {}.",  active_configs.size());
+  log::verbose("Active configurations count = {}.", active_configs.size());
   if (all_allow_subrating && (active_configs.size() > 0)) {
     // Only start a comparison of subrating parameters if none prohibits
     const SniffOffloadConfig* min_subrate_config = nullptr;

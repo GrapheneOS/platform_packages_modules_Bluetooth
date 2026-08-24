@@ -534,8 +534,7 @@ static bool sdp_add_attribute_to_record(tSDP_RECORD* p_rec, uint16_t attr_id, ui
   p_attr->type = attr_type;
   p_attr->len = attr_len;
 
-  if (attr_len > SDP_MAX_ATTR_LEN ||
-      p_rec->free_pad_ptr + attr_len >= SDP_MAX_PAD_LEN) {
+  if (attr_len > SDP_MAX_ATTR_LEN || p_rec->free_pad_ptr + attr_len >= SDP_MAX_PAD_LEN) {
     if (p_rec->free_pad_ptr >= SDP_MAX_PAD_LEN) {
       log::error("failed: free pad {} equals or exceeds max padding length {}", p_rec->free_pad_ptr,
                  SDP_MAX_PAD_LEN);

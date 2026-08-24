@@ -1121,13 +1121,15 @@ TEST_F(LeAudioServerTest, RendezvousConnectionPattern) {
   testing::Mock::VerifyAndClearExpectations(&mock_callbacks_);
 
   // 3. PACS connects while ASCS is connected -> fires GattConnectionState::CONNECTED
-  EXPECT_CALL(mock_callbacks_, OnConnectionStateChanged(addr, le_audio::GattConnectionState::CONNECTED))
+  EXPECT_CALL(mock_callbacks_,
+              OnConnectionStateChanged(addr, le_audio::GattConnectionState::CONNECTED))
           .Times(1);
   pacs_callbacks_->OnDeviceConnected(addr);
   testing::Mock::VerifyAndClearExpectations(&mock_callbacks_);
 
   // 4. ASCS disconnects -> fires GattConnectionState::DISCONNECTED
-  EXPECT_CALL(mock_callbacks_, OnConnectionStateChanged(addr, le_audio::GattConnectionState::DISCONNECTED))
+  EXPECT_CALL(mock_callbacks_,
+              OnConnectionStateChanged(addr, le_audio::GattConnectionState::DISCONNECTED))
           .Times(1);
   ase_manager_callbacks_->OnClientDisconnected(addr);
   testing::Mock::VerifyAndClearExpectations(&mock_callbacks_);
@@ -1150,7 +1152,8 @@ TEST_F(LeAudioServerTest, LegacyConnectionPatternWithoutRendezvous) {
   ON_CALL(*mock_ascs_, GetConnectionId(addr)).WillByDefault(Return(1));
 
   // Legacy connection fires CONNECTED immediately on ASCS connection without PACS
-  EXPECT_CALL(mock_callbacks_, OnConnectionStateChanged(addr, le_audio::GattConnectionState::CONNECTED))
+  EXPECT_CALL(mock_callbacks_,
+              OnConnectionStateChanged(addr, le_audio::GattConnectionState::CONNECTED))
           .Times(1);
   ase_manager_callbacks_->OnClientConnected(addr);
   testing::Mock::VerifyAndClearExpectations(&mock_callbacks_);
@@ -1173,7 +1176,8 @@ TEST_F(LeAudioServerTest, RendezvousNoDuplicateConnectedOnPacsDropAndRestore) {
   ON_CALL(*mock_ascs_, GetConnectionId(addr)).WillByDefault(Return(1));
 
   // 1. PACS & ASCS both connect -> fires CONNECTED once
-  EXPECT_CALL(mock_callbacks_, OnConnectionStateChanged(addr, le_audio::GattConnectionState::CONNECTED))
+  EXPECT_CALL(mock_callbacks_,
+              OnConnectionStateChanged(addr, le_audio::GattConnectionState::CONNECTED))
           .Times(1);
   pacs_callbacks_->OnDeviceConnected(addr);
   ase_manager_callbacks_->OnClientConnected(addr);
@@ -1190,7 +1194,8 @@ TEST_F(LeAudioServerTest, RendezvousNoDuplicateConnectedOnPacsDropAndRestore) {
   testing::Mock::VerifyAndClearExpectations(&mock_callbacks_);
 
   // 4. ASCS disconnects -> fires DISCONNECTED
-  EXPECT_CALL(mock_callbacks_, OnConnectionStateChanged(addr, le_audio::GattConnectionState::DISCONNECTED))
+  EXPECT_CALL(mock_callbacks_,
+              OnConnectionStateChanged(addr, le_audio::GattConnectionState::DISCONNECTED))
           .Times(1);
   ase_manager_callbacks_->OnClientDisconnected(addr);
   testing::Mock::VerifyAndClearExpectations(&mock_callbacks_);
@@ -1213,26 +1218,30 @@ TEST_F(LeAudioServerTest, RendezvousSymmetricOnAscsDropAndRestore) {
   ON_CALL(*mock_ascs_, GetConnectionId(addr)).WillByDefault(Return(1));
 
   // 1. PACS & ASCS both connect -> fires CONNECTED once
-  EXPECT_CALL(mock_callbacks_, OnConnectionStateChanged(addr, le_audio::GattConnectionState::CONNECTED))
+  EXPECT_CALL(mock_callbacks_,
+              OnConnectionStateChanged(addr, le_audio::GattConnectionState::CONNECTED))
           .Times(1);
   pacs_callbacks_->OnDeviceConnected(addr);
   ase_manager_callbacks_->OnClientConnected(addr);
   testing::Mock::VerifyAndClearExpectations(&mock_callbacks_);
 
   // 2. ASCS disconnects -> fires DISCONNECTED immediately
-  EXPECT_CALL(mock_callbacks_, OnConnectionStateChanged(addr, le_audio::GattConnectionState::DISCONNECTED))
+  EXPECT_CALL(mock_callbacks_,
+              OnConnectionStateChanged(addr, le_audio::GattConnectionState::DISCONNECTED))
           .Times(1);
   ase_manager_callbacks_->OnClientDisconnected(addr);
   testing::Mock::VerifyAndClearExpectations(&mock_callbacks_);
 
   // 3. ASCS reconnects -> fires CONNECTED again (PACS was still connected)
-  EXPECT_CALL(mock_callbacks_, OnConnectionStateChanged(addr, le_audio::GattConnectionState::CONNECTED))
+  EXPECT_CALL(mock_callbacks_,
+              OnConnectionStateChanged(addr, le_audio::GattConnectionState::CONNECTED))
           .Times(1);
   ase_manager_callbacks_->OnClientConnected(addr);
   testing::Mock::VerifyAndClearExpectations(&mock_callbacks_);
 
   // 4. ASCS disconnects again -> fires DISCONNECTED again
-  EXPECT_CALL(mock_callbacks_, OnConnectionStateChanged(addr, le_audio::GattConnectionState::DISCONNECTED))
+  EXPECT_CALL(mock_callbacks_,
+              OnConnectionStateChanged(addr, le_audio::GattConnectionState::DISCONNECTED))
           .Times(1);
   ase_manager_callbacks_->OnClientDisconnected(addr);
   testing::Mock::VerifyAndClearExpectations(&mock_callbacks_);

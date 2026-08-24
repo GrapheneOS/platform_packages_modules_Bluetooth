@@ -270,8 +270,6 @@ static void init_message_loop_thread() {
   if (!message_loop_thread.EnableRealTimeScheduling()) {
     bluetooth::log::warn("Unable to set real time scheduling");
   }
-
-
 }
 
 static void cleanup_message_loop_thread() { message_loop_thread.ShutDown(); }

@@ -23,7 +23,6 @@
 #include <cstdint>
 
 #include "btif/include/stack_manager.h"
-
 #include "stack/btm/btm_ble_int.h"
 #include "stack/btm/btm_dev.h"
 #include "stack/btm/btm_sec.h"

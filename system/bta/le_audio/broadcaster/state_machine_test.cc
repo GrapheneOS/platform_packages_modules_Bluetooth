@@ -498,17 +498,15 @@ TEST_F(StateMachineTest, RequestOwnAddressWithCallback) {
   std::promise<std::pair<uint8_t, RawAddress>> promise;
   auto future = promise.get_future();
 
-  auto cb = base::BindOnce(
-          [](std::promise<std::pair<uint8_t, RawAddress>> p, uint8_t address_type,
-             RawAddress address) { p.set_value({address_type, address}); },
-          std::move(promise));
+  auto cb = base::BindOnce([](std::promise<std::pair<uint8_t, RawAddress>> p, uint8_t address_type,
+                              RawAddress address) { p.set_value({address_type, address}); },
+                           std::move(promise));
 
   EXPECT_CALL(*mock_ble_advertising_manager_, GetOwnAddress)
-          .WillOnce(
-                  [](uint8_t /*inst_id*/, ::BleAdvertiserInterface::GetAddressCallback cb) {
-                    uint8_t address_type = 0x02;
-                    std::move(cb).Run(address_type, "11:22:33:44:55:66");
-                  });
+          .WillOnce([](uint8_t /*inst_id*/, ::BleAdvertiserInterface::GetAddressCallback cb) {
+            uint8_t address_type = 0x02;
+            std::move(cb).Run(address_type, "11:22:33:44:55:66");
+          });
 
   broadcasts_[broadcast_id]->RequestOwnAddress(std::move(cb));
 

@@ -715,37 +715,37 @@ protected:
 
     // default action for WriteDescriptor function call
     ON_CALL(mock_gatt_queue_, WriteDescriptor(_, _, _, _, _, _))
-            .WillByDefault(Invoke([this](uint16_t conn_id, uint16_t handle,
-                                         std::vector<uint8_t> value,
-                                         tGATT_WRITE_TYPE /*write_type*/, GATT_WRITE_OP_CB cb,
-                                         void* cb_data) -> void {
-              auto& ascs = peer_devices.at(conn_id)->ascs;
-              uint8_t idx;
+            .WillByDefault(
+                    Invoke([this](uint16_t conn_id, uint16_t handle, std::vector<uint8_t> value,
+                                  tGATT_WRITE_TYPE /*write_type*/, GATT_WRITE_OP_CB cb,
+                                  void* cb_data) -> void {
+                      auto& ascs = peer_devices.at(conn_id)->ascs;
+                      uint8_t idx;
 
-              if (handle == ascs->ctp_ccc) {
-                value = UINT16_TO_VEC_UINT8(ascs->ctp_ccc_val);
-              } else {
-                for (idx = 0; idx < ascs->ase_count; idx++) {
-                  if (handle == ascs->sink_ase_ccc[idx] + 1) {
-                    value = UINT16_TO_VEC_UINT8(ascs->sink_ase_ccc_val[idx]);
-                    break;
-                  }
-                  if (handle == ascs->source_ase_char[idx] + 1) {
-                    value = UINT16_TO_VEC_UINT8(ascs->source_ase_ccc_val[idx]);
-                    break;
-                  }
-                }
-              }
+                      if (handle == ascs->ctp_ccc) {
+                        value = UINT16_TO_VEC_UINT8(ascs->ctp_ccc_val);
+                      } else {
+                        for (idx = 0; idx < ascs->ase_count; idx++) {
+                          if (handle == ascs->sink_ase_ccc[idx] + 1) {
+                            value = UINT16_TO_VEC_UINT8(ascs->sink_ase_ccc_val[idx]);
+                            break;
+                          }
+                          if (handle == ascs->source_ase_char[idx] + 1) {
+                            value = UINT16_TO_VEC_UINT8(ascs->source_ase_ccc_val[idx]);
+                            break;
+                          }
+                        }
+                      }
 
-              if (cb) {
-                do_in_main_thread(base::BindOnce(
-                        [](GATT_WRITE_OP_CB cb, uint16_t conn_id, uint16_t handle, uint16_t len,
-                           uint8_t* value, void* cb_data) {
-                          cb(conn_id, GATT_SUCCESS, handle, len, value, cb_data);
-                        },
-                        cb, conn_id, handle, value.size(), value.data(), cb_data));
-              }
-            }));
+                      if (cb) {
+                        do_in_main_thread(base::BindOnce(
+                                [](GATT_WRITE_OP_CB cb, uint16_t conn_id, uint16_t handle,
+                                   uint16_t len, uint8_t* value, void* cb_data) {
+                                  cb(conn_id, GATT_SUCCESS, handle, len, value, cb_data);
+                                },
+                                cb, conn_id, handle, value.size(), value.data(), cb_data));
+                      }
+                    }));
 
     global_conn_id = 1;
     ON_CALL(mock_gatt_interface_, Open(_, _, BTM_BLE_DIRECT_CONNECTION))
@@ -3952,7 +3952,6 @@ TEST_F(UnicastTest, ConnectAndSetupPhyHDT_NotSupported) {
   Mock::VerifyAndClearExpectations(&mock_btm_interface_);
   set_com_android_bluetooth_flags_leaudio_hdt_control_path_improvements(false);
 }
-
 
 TEST_F(UnicastTest, ConnectOneEarbudEmpty) {
   const RawAddress test_address0 = GetTestAddress(0);
@@ -17003,52 +17002,48 @@ TEST_F(UnicastTest, CodecFrameBlocks2) {
   // Add a frame block PAC passing provider
   bool is_fb2_passed_as_requirement = false;
   ON_CALL(*mock_codec_manager_, GetCodecConfig)
-          .WillByDefault(Invoke(
-                  [&](const bluetooth::le_audio::CodecManager::UnicastConfigurationRequirements&
-                              requirements,
-                      bluetooth::le_audio::CodecManager::UnicastConfigurationProvider provider) {
-                    auto filtered = *bluetooth::le_audio::AudioSetConfigurationProvider::Get()
-                                             ->GetConfigurations(requirements.audio_context_type);
-                    // Filter out the dual bidir SWB configurations
-                    if (!bluetooth::le_audio::CodecManager::GetInstance()
-                                 ->IsDualBiDirSwbSupported()) {
-                      filtered.erase(
-                              std::remove_if(filtered.begin(), filtered.end(),
-                                             [](auto const& el) {
-                                               if (el->confs.source.empty()) {
-                                                 return false;
-                                               }
-                                               return AudioSetConfigurationProvider::Get()
-                                                       ->CheckConfigurationIsDualBiDirSwb(*el);
-                                             }),
-                              filtered.end());
-                    }
-                    auto cfg = provider(requirements, &filtered);
-                    if (cfg == nullptr) {
-                      return std::unique_ptr<bluetooth::le_audio::types::AudioSetConfiguration>(
-                              nullptr);
-                    }
+          .WillByDefault(Invoke([&](const bluetooth::le_audio::CodecManager::
+                                            UnicastConfigurationRequirements& requirements,
+                                    bluetooth::le_audio::CodecManager::UnicastConfigurationProvider
+                                            provider) {
+            auto filtered =
+                    *bluetooth::le_audio::AudioSetConfigurationProvider::Get()->GetConfigurations(
+                            requirements.audio_context_type);
+            // Filter out the dual bidir SWB configurations
+            if (!bluetooth::le_audio::CodecManager::GetInstance()->IsDualBiDirSwbSupported()) {
+              filtered.erase(std::remove_if(filtered.begin(), filtered.end(),
+                                            [](auto const& el) {
+                                              if (el->confs.source.empty()) {
+                                                return false;
+                                              }
+                                              return AudioSetConfigurationProvider::Get()
+                                                      ->CheckConfigurationIsDualBiDirSwb(*el);
+                                            }),
+                             filtered.end());
+            }
+            auto cfg = provider(requirements, &filtered);
+            if (cfg == nullptr) {
+              return std::unique_ptr<bluetooth::le_audio::types::AudioSetConfiguration>(nullptr);
+            }
 
-                    if (requirements.sink_pacs.has_value()) {
-                      for (auto const& rec : requirements.sink_pacs.value()) {
-                        auto caps = rec.codec_spec_caps.GetAsCoreCodecCapabilities();
-                        if (caps.HasSupportedMaxCodecFramesPerSdu()) {
-                          if (caps.supported_max_codec_frames_per_sdu.value() ==
-                              max_codec_frames_per_sdu) {
-                            // Inject the proper Codec Frames Per SDU as the json
-                            // configs are conservative and will always give us 1
-                            for (auto& entry : cfg->confs.sink) {
-                              entry.codec.params.Add(
-                                      codec_spec_conf::kLeAudioLtvTypeCodecFrameBlocksPerSdu,
-                                      (uint8_t)max_codec_frames_per_sdu);
-                            }
-                            is_fb2_passed_as_requirement = true;
-                          }
-                        }
-                      }
+            if (requirements.sink_pacs.has_value()) {
+              for (auto const& rec : requirements.sink_pacs.value()) {
+                auto caps = rec.codec_spec_caps.GetAsCoreCodecCapabilities();
+                if (caps.HasSupportedMaxCodecFramesPerSdu()) {
+                  if (caps.supported_max_codec_frames_per_sdu.value() == max_codec_frames_per_sdu) {
+                    // Inject the proper Codec Frames Per SDU as the json
+                    // configs are conservative and will always give us 1
+                    for (auto& entry : cfg->confs.sink) {
+                      entry.codec.params.Add(codec_spec_conf::kLeAudioLtvTypeCodecFrameBlocksPerSdu,
+                                             (uint8_t)max_codec_frames_per_sdu);
                     }
-                    return cfg;
-                  }));
+                    is_fb2_passed_as_requirement = true;
+                  }
+                }
+              }
+            }
+            return cfg;
+          }));
 
   types::BidirectionalPair<stream_parameters> codec_manager_stream_params;
   ON_CALL(*mock_codec_manager_, UpdateActiveAudioConfig)
@@ -19469,14 +19464,14 @@ TEST_F(UnicastTestLockConnParamsForStreaming, LockConnParamsForStreaming) {
 }
 
 TEST_F(UnicastTestLockConnParamsForStreaming,
-        LockConnParamsForStreaming_NotLock_CurrConIntval_Greater_Than_Aggressive) {
+       LockConnParamsForStreaming_NotLock_CurrConIntval_Greater_Than_Aggressive) {
   uint16_t current_interval = LeConnectionParameters::GetMaxConnIntervalAggressive() + 10;
   const RawAddress test_address0 = GetTestAddress(0);
   SetSampleDatabaseEarbudsValid(1, test_address0, codec_spec_conf::kLeAudioLocationStereo,
                                 codec_spec_conf::kLeAudioLocationStereo);
 
   ON_CALL(mock_stack_l2cap_interface_, L2CA_GetBleConnInterval(test_address0))
-      .WillByDefault(Return(current_interval));
+          .WillByDefault(Return(current_interval));
   EXPECT_CALL(mock_stack_l2cap_interface_,
               L2CA_LockBleConnParamsForProfileConnection(test_address0, true))
           .Times(0);
@@ -19575,8 +19570,7 @@ TEST_F(UnicastTestLockConnParamsForStreaming, UnlockConnParamsForStreaming_TwoEa
   Mock::VerifyAndClearExpectations(&mock_stack_l2cap_interface_);
 
   /* Make sure configurations are non empty */
-  EXPECT_CALL(mock_stack_l2cap_interface_,
-              L2CA_LockBleConnParamsForProfileConnection(_, false))
+  EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_LockBleConnParamsForProfileConnection(_, false))
           .Times(2);
   StartStreaming(AUDIO_USAGE_VOICE_COMMUNICATION, AUDIO_CONTENT_TYPE_SPEECH, group_id);
 
@@ -19587,8 +19581,7 @@ TEST_F(UnicastTestLockConnParamsForStreaming, UnlockConnParamsForStreaming_TwoEa
   Mock::VerifyAndClearExpectations(&mock_stack_l2cap_interface_);
 
   // if streaming again, unlocking is not called repeatedly
-  EXPECT_CALL(mock_stack_l2cap_interface_,
-              L2CA_LockBleConnParamsForProfileConnection(_, false))
+  EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_LockBleConnParamsForProfileConnection(_, false))
           .Times(0);
   // Resume
   StartStreaming(AUDIO_USAGE_VOICE_COMMUNICATION, AUDIO_CONTENT_TYPE_SPEECH, group_id);

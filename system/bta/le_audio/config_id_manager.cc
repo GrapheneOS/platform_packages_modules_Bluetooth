@@ -164,8 +164,7 @@ struct ConfigIdManager::impl {
     log::error(
             "group_id: {}, could not assign config id for {}, assigned_count: {}, "
             "max_cis_config_id: {}, returned nullopt",
-            group->group_id_, key, static_cast<int>(config_id_map_.size()),
-            max_cis_config_id_);
+            group->group_id_, key, static_cast<int>(config_id_map_.size()), max_cis_config_id_);
     return std::nullopt;
   }
 

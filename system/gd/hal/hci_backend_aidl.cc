@@ -158,9 +158,7 @@ private:
   std::shared_ptr<AidlHciCallbacks> hci_callbacks_;
 };
 
-std::shared_ptr<HciBackend> HciBackend::CreateAidl() {
-  return CreateAidl("");
-}
+std::shared_ptr<HciBackend> HciBackend::CreateAidl() { return CreateAidl(""); }
 
 std::shared_ptr<HciBackend> HciBackend::CreateAidl(const std::string& hci_instance_name) {
   const std::string bluetoothAidlHalServiceName =

@@ -15,14 +15,13 @@
  * limitations under the License.
  */
 
-#include "audio_hal_interface/le_audio_software_host.h"
-
 #include <bluetooth/log.h>
 #include <errno.h>
 #include <grp.h>
 #include <sys/stat.h>
 
 #include "audio_hal_interface/le_audio_software.h"
+#include "audio_hal_interface/le_audio_software_host.h"
 #include "audio_hal_interface/le_audio_software_host_transport.h"
 #include "bta/include/bta_le_audio_api.h"
 #include "bta/le_audio/codec_manager.h"

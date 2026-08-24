@@ -113,9 +113,7 @@ void bta_dm_consolidate(const RawAddress& identity_addr, const RawAddress& rpa) 
 void btm_dm_sec_init() { get_security_client_interface().BTM_SecRegister(bta_security); }
 
 /** Initializes the BT device security manager */
-void bta_dm_sec_enable(const tBTA_DM_SEC_CBACK& sec_cback) {
-  bta_dm_sec_cb.sec_cback = sec_cback;
-}
+void bta_dm_sec_enable(const tBTA_DM_SEC_CBACK& sec_cback) { bta_dm_sec_cb.sec_cback = sec_cback; }
 
 void bta_dm_on_encryption_change(bt_encryption_change_evt encryption_change) {
   if (bta_dm_sec_cb.sec_cback) {
@@ -139,8 +137,7 @@ void bta_dm_bond(const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type, tBT_TRANSP
   log::debug("Bonding with peer device:{} type:{} transport:{}", bd_addr,
              AddressTypeText(addr_type), bt_transport_text(transport));
 
-  tBTM_STATUS status =
-          get_security_client_interface().BTM_SecBond(bd_addr, addr_type, transport);
+  tBTM_STATUS status = get_security_client_interface().BTM_SecBond(bd_addr, addr_type, transport);
 
   // TODO (b/440298497): If the link exists with the device, disconnect it now, as per status
   if (bta_dm_sec_cb.sec_cback && status != tBTM_STATUS::BTM_CMD_STARTED) {
@@ -180,10 +177,10 @@ void bta_dm_bond_cancel(const RawAddress& bd_addr) {
 void bta_dm_pin_reply(std::unique_ptr<tBTA_DM_API_PIN_REPLY> msg) {
   if (msg->accept) {
     get_security_client_interface().BTM_PINCodeReply(msg->bd_addr, tBTM_STATUS::BTM_SUCCESS,
-                                                         msg->pin_len, msg->pin_code);
+                                                     msg->pin_len, msg->pin_code);
   } else {
-    get_security_client_interface().BTM_PINCodeReply(
-            msg->bd_addr, tBTM_STATUS::BTM_NOT_AUTHORIZED, 0, PinCode{});
+    get_security_client_interface().BTM_PINCodeReply(msg->bd_addr, tBTM_STATUS::BTM_NOT_AUTHORIZED,
+                                                     0, PinCode{});
   }
 }
 
@@ -920,9 +917,9 @@ void bta_dm_set_encryption(const RawAddress& bd_addr, tBT_TRANSPORT transport,
     return;
   }
 
-  if (get_security_client_interface().BTM_SetEncryption(bd_addr, transport,
-                                                            bta_dm_encrypt_cback, NULL, sec_act) ==
-      tBTM_STATUS::BTM_CMD_STARTED) {
+  if (get_security_client_interface().BTM_SetEncryption(bd_addr, transport, bta_dm_encrypt_cback,
+                                                        NULL,
+                                                        sec_act) == tBTM_STATUS::BTM_CMD_STARTED) {
     p_link->p_encrypt_cback = p_callback;
     log::debug("Started encryption peer:{} transport:{}", bd_addr, bt_transport_text(transport));
   } else {

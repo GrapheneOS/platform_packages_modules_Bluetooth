@@ -51,8 +51,8 @@ public:
   MOCK_METHOD(void, OnConnectionState, (const RawAddress&, le_audio::ConnectionState), (override));
   MOCK_METHOD(void, OnDiscovered, (const RawAddress&), (override));
   MOCK_METHOD(void, OnCallState, (const RawAddress&, const std::vector<Call>&), (override));
-  MOCK_METHOD(void, OnCallControlResult, (const RawAddress&, uint8_t, uint8_t, CallControlResultCode),
-              (override));
+  MOCK_METHOD(void, OnCallControlResult,
+              (const RawAddress&, uint8_t, uint8_t, CallControlResultCode), (override));
   MOCK_METHOD(void, OnStatusFlags, (const RawAddress&, uint8_t), (override));
   MOCK_METHOD(void, OnBearerProviderName, (const RawAddress&, const std::string&), (override));
   MOCK_METHOD(void, OnBearerTechnology, (const RawAddress&, uint8_t), (override));

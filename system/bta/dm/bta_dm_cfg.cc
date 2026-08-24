@@ -45,11 +45,10 @@
 #define BTA_DM_AVOID_SCATTER_A2DP TRUE
 #endif
 
-const tBTA_DM_CFG bta_dm_cfg = {
-        /* page timeout in 625uS */
-        BTA_DM_PAGE_TIMEOUT,
-        /* true to avoid scatternet when av is streaming (be the central) */
-        BTA_DM_AVOID_SCATTER_A2DP};
+const tBTA_DM_CFG bta_dm_cfg = {/* page timeout in 625uS */
+                                BTA_DM_PAGE_TIMEOUT,
+                                /* true to avoid scatternet when av is streaming (be the central) */
+                                BTA_DM_AVOID_SCATTER_A2DP};
 
 #ifndef BTA_DM_SCATTERNET
 /* By default, allow partial scatternet */
@@ -133,13 +132,11 @@ tBTA_DM_PM_TYPE_QUALIFIER tBTA_DM_PM_SPEC* get_bta_dm_pm_spec() {
           bluetooth::os::GetSystemPropertyUint32("bluetooth.bta_ftc_idle_to_sniff_delay_ms.config",
                                                  (uint32_t)BTA_FTC_IDLE_TO_SNIFF_DELAY_MS));
 
-  static uint16_t jv_idle_timeout_ms = uint16_t(
-          bluetooth::os::GetSystemPropertyUint32("bluetooth.bta_jv_pm_idle_timeout_ms.config",
-                                                 (uint32_t)BTA_JV_PM_IDLE_TIMEOUT_MS));
+  static uint16_t jv_idle_timeout_ms = uint16_t(bluetooth::os::GetSystemPropertyUint32(
+          "bluetooth.bta_jv_pm_idle_timeout_ms.config", (uint32_t)BTA_JV_PM_IDLE_TIMEOUT_MS));
 
   // Before this triggered, we've waited
-  fts_ops_idle_to_sniff_delay_ms =
-          std::max(0, fts_ops_idle_to_sniff_delay_ms - jv_idle_timeout_ms);
+  fts_ops_idle_to_sniff_delay_ms = std::max(0, fts_ops_idle_to_sniff_delay_ms - jv_idle_timeout_ms);
   ftc_idle_to_sniff_delay_ms = std::max(0, ftc_idle_to_sniff_delay_ms - jv_idle_timeout_ms);
 
   static tBTA_DM_PM_TYPE_QUALIFIER tBTA_DM_PM_SPEC bta_dm_pm_spec[BTA_DM_NUM_PM_SPEC] = {

@@ -690,8 +690,7 @@ void l2c_lcc_proc_pdu(tL2C_CCB* p_ccb, BT_HDR* p_buf) {
 
   /* Buffer length should not exceed local mps */
   if (p_buf->len > local_mps) {
-    log::error("buffer length={} exceeds local mps={}. Drop and disconnect", p_buf->len,
-               local_mps);
+    log::error("buffer length={} exceeds local mps={}. Drop and disconnect", p_buf->len, local_mps);
 
     /* Discard the buffer and disconnect*/
     osi_free(p_buf);
@@ -1517,7 +1516,7 @@ BT_HDR* l2c_lcc_get_next_xmit_sdu_seg(tL2C_CCB* p_ccb, bool* last_piece_of_sdu) 
   uint16_t max_pdu = p_ccb->peer_conn_cfg.mps; /* the max payload size is MPS */
 
   if (!com::android::bluetooth::flags::donot_release_wakelock_if_tx_queue_is_not_empty()) {
-      max_pdu = max_pdu - 4 /* Length and CID */;
+    max_pdu = max_pdu - 4 /* Length and CID */;
   }
 
   BT_HDR* p_buf = (BT_HDR*)fixed_queue_try_peek_first(p_ccb->xmit_hold_q);

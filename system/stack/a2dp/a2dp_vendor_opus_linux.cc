@@ -25,18 +25,15 @@ tA2DP_STATUS A2DP_IsVendorSinkCodecSupportedOpus(const uint8_t* p_codec_info) {
   return A2DP_NOT_SUPPORTED_CODEC_TYPE;
 }
 
-bool A2DP_VendorUsesRtpHeaderOpus(bool content_protection_enabled,
-                                  const uint8_t* p_codec_info) {
+bool A2DP_VendorUsesRtpHeaderOpus(bool content_protection_enabled, const uint8_t* p_codec_info) {
   return false;
 }
 
-bool A2DP_VendorCodecTypeEqualsOpus(const uint8_t* p_codec_info_a,
-                                    const uint8_t* p_codec_info_b) {
+bool A2DP_VendorCodecTypeEqualsOpus(const uint8_t* p_codec_info_a, const uint8_t* p_codec_info_b) {
   return false;
 }
 
-bool A2DP_VendorCodecEqualsOpus(const uint8_t* p_codec_info_a,
-                                const uint8_t* p_codec_info_b) {
+bool A2DP_VendorCodecEqualsOpus(const uint8_t* p_codec_info_a, const uint8_t* p_codec_info_b) {
   return false;
 }
 

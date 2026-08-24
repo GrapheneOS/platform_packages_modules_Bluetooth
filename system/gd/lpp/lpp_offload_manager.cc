@@ -96,9 +96,7 @@ LppOffloadManager::LppOffloadManager(os::Handler* handler, hal::SocketHal* socke
   log::verbose("module started !!");
 }
 
-LppOffloadManager::~LppOffloadManager() {
-  log::verbose("module stopped !!");
-};
+LppOffloadManager::~LppOffloadManager() { log::verbose("module stopped !!"); }
 
 bool LppOffloadManager::RegisterSocketHalCallback(hal::SocketHalCallback* callbacks) {
   return pimpl_->register_socket_hal_callbacks(callbacks);

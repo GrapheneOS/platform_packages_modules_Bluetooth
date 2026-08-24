@@ -541,7 +541,10 @@ TEST(GeneratedPacketTest, testFixedSizeByteArray) {
 }
 
 vector<uint8_t> one_variable{
-        0x03, 'o', 'n', 'e',  // "one"
+        0x03,
+        'o',
+        'n',
+        'e',  // "one"
 };
 
 TEST(GeneratedPacketTest, testOneVariableField) {
@@ -567,7 +570,10 @@ TEST(GeneratedPacketTest, testOneVariableField) {
 }
 
 vector<uint8_t> fou_variable{
-        0x04, 'f', 'o', 'u',  // too short
+        0x04,
+        'f',
+        'o',
+        'u',  // too short
 };
 
 TEST(GeneratedPacketTest, testOneVariableFieldTooShort) {
@@ -816,7 +822,9 @@ TEST(GeneratedPacketTest, testCountArrayVariableLengthMissingData) {
 }
 
 vector<uint8_t> one_struct{
-        0x01, 0x02, 0x03,  // id = 0x01, count = 0x0302
+        0x01,
+        0x02,
+        0x03,  // id = 0x01, count = 0x0302
 };
 
 TEST(GeneratedPacketTest, testOneStruct) {
@@ -1143,7 +1151,10 @@ TEST(GeneratedPacketTest, testBitFieldPacket) {
 }
 
 vector<uint8_t> bit_field_group_after_unsized_array_packet{
-        0x01, 0x02, 0x03, 0x04,  // byte array
+        0x01,
+        0x02,
+        0x03,
+        0x04,  // byte array
         // seven_bits_ = 0x77, straddle_ = 0x5, five_bits_ = 0x15
         0xf7,  // 0x77 | (0x5 & 0x1) << 7
         0xaa,  //  0x15 << 3 | (0x5 >> 1)
@@ -1191,7 +1202,10 @@ TEST(GeneratedPacketTest, testBitFieldGroupAfterUnsizedArrayPacket) {
 }
 
 vector<uint8_t> bit_field_after_unsized_array_packet{
-        0x01, 0x02, 0x03, 0x04,  // byte array
+        0x01,
+        0x02,
+        0x03,
+        0x04,  // byte array
         // seven_bits_ = 0x77, straddle_ = 0x5, five_bits_ = 0x15
         0xf7,  // 0x77 | (0x5 & 0x1) << 7
         0xaa,  //  0x15 << 3 | (0x5 >> 1)
@@ -1359,8 +1373,9 @@ TEST(GeneratedPacketTest, testOneFourByteStruct) {
 }
 
 vector<uint8_t> generic_struct_two{
-        0x02,        // struct_type_ = TwoByte
-        0x01, 0x02,  // two_bytes_
+        0x02,  // struct_type_ = TwoByte
+        0x01,
+        0x02,  // two_bytes_
 };
 
 TEST(GeneratedPacketTest, testOneGenericStructTwo) {
@@ -1844,14 +1859,11 @@ TEST(GeneratedPacketTest, testArrays) {
 TEST(GeneratedPacketTest, testTruncateTrailingBytes) {
   // Create a buffer with a valid Parent packet (5 bytes) followed by 3 trailing bytes.
   std::shared_ptr<std::vector<uint8_t>> packet_bytes =
-      std::make_shared<std::vector<uint8_t>>(std::vector<uint8_t>{
-      0x12 /* fixed */,
-      0x02 /* Size of the payload */,
-      0xa1 /* First byte of the payload */,
-      0xa2,
-      0xb1 /* footer */,
-      0xc1, 0xc2, 0xc3 /* trailing bytes not part of the packet */
-  });
+          std::make_shared<std::vector<uint8_t>>(std::vector<uint8_t>{
+                  0x12 /* fixed */, 0x02 /* Size of the payload */,
+                  0xa1 /* First byte of the payload */, 0xa2, 0xb1 /* footer */, 0xc1, 0xc2,
+                  0xc3 /* trailing bytes not part of the packet */
+          });
 
   PacketView<kLittleEndian> packet_bytes_view(packet_bytes);
   ASSERT_EQ(packet_bytes_view.size(), 8u);

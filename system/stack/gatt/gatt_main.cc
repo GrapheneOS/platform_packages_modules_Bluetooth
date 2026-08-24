@@ -454,17 +454,15 @@ void gatt_notify_subrate_change(uint16_t handle, uint16_t subrate_factor, uint16
     return;
   }
 
-  if (gatt_handle_subrate_cback_status(p_device->ble.pseudo_addr, subrate_factor, latency,
-                                  cont_num, timeout, status)) {
-    tGATT_SUBRATE_MODE mode
-            = gatt_cb.subrate_info[p_device->ble.pseudo_addr].current_config.mode;
+  if (gatt_handle_subrate_cback_status(p_device->ble.pseudo_addr, subrate_factor, latency, cont_num,
+                                       timeout, status)) {
+    tGATT_SUBRATE_MODE mode = gatt_cb.subrate_info[p_device->ble.pseudo_addr].current_config.mode;
     log::verbose("Subrate event callback mode: {} status: {}", mode, status);
     for (auto& [i, p_reg] : gatt_cb.cl_rcb_map) {
       if (p_reg->in_use && p_reg->app_cb.p_subrate_chg_cb) {
         tCONN_ID conn_id = gatt_create_conn_id(p_tcb->tcb_idx, p_reg->app_id);
-        (*p_reg->app_cb.p_subrate_chg_cb)(p_reg->app_id, conn_id, subrate_factor, latency,
-                                          cont_num, timeout, mode,
-                                          static_cast<tGATT_STATUS>(status));
+        (*p_reg->app_cb.p_subrate_chg_cb)(p_reg->app_id, conn_id, subrate_factor, latency, cont_num,
+                                          timeout, mode, static_cast<tGATT_STATUS>(status));
       }
     }
   }

@@ -82,11 +82,10 @@ TEST_F(A2dpAidlTransportTest, UpdateAudioConfiguration_UnsupportedConfig) {
 
   // Create an audio configuration with an unsupported tag.
   // `hfpConfig` is used here as an example of a valid but unsupported config.
-  auto unsupported_config =
-      ::aidl::android::hardware::bluetooth::audio::AudioConfiguration();
-  unsupported_config.set<
-      ::aidl::android::hardware::bluetooth::audio::AudioConfiguration::hfpConfig>(
-      ::aidl::android::hardware::bluetooth::audio::HfpConfiguration{});
+  auto unsupported_config = ::aidl::android::hardware::bluetooth::audio::AudioConfiguration();
+  unsupported_config
+          .set<::aidl::android::hardware::bluetooth::audio::AudioConfiguration::hfpConfig>(
+                  ::aidl::android::hardware::bluetooth::audio::HfpConfiguration{});
 
   // Attempt to update with the unsupported configuration.
   software_transport_aidl->UpdateAudioConfiguration(unsupported_config);

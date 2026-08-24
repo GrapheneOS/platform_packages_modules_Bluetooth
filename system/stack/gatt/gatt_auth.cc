@@ -112,7 +112,7 @@ void gatt_verify_signature(tGATT_TCB& tcb, uint16_t cid, BT_HDR* p_buf) {
   STREAM_TO_UINT32(counter, p);
 
   if (!get_security_client_interface().BTM_BleVerifySignature(tcb.peer_bda, p_orig, cmd_len,
-                                                                  counter, p)) {
+                                                              counter, p)) {
     /* if this is a bad signature, assume from attacker, ignore it  */
     log::error("Signature Verification Failed, data ignored");
     return;
@@ -321,10 +321,10 @@ static tGATT_SEC_ACTION gatt_determine_sec_act(tGATT_CLCB* p_clcb) {
     return GATT_SEC_ENC_PENDING;
   }
 
-  is_link_key_known = get_security_client_interface().BTM_IsBonded(p_tcb->peer_bda,
-                                                                       p_clcb->p_tcb->transport);
+  is_link_key_known =
+          get_security_client_interface().BTM_IsBonded(p_tcb->peer_bda, p_clcb->p_tcb->transport);
   is_link_encrypted = get_security_client_interface().BTM_IsEncrypted(p_tcb->peer_bda,
-                                                                          p_clcb->p_tcb->transport);
+                                                                      p_clcb->p_tcb->transport);
   is_key_mitm = btm_is_link_key_authed(p_tcb->peer_bda, p_clcb->p_tcb->transport);
 
   /* first check link key upgrade required or not */
@@ -387,8 +387,7 @@ tGATT_STATUS gatt_get_link_encrypt_status(tGATT_TCB& tcb) {
   tGATT_STATUS encrypt_status = GATT_NOT_ENCRYPTED;
 
   bool encrypted = get_security_client_interface().BTM_IsEncrypted(tcb.peer_bda, tcb.transport);
-  bool link_key_known =
-          get_security_client_interface().BTM_IsBonded(tcb.peer_bda, tcb.transport);
+  bool link_key_known = get_security_client_interface().BTM_IsBonded(tcb.peer_bda, tcb.transport);
   bool link_key_authed = btm_is_link_key_authed(tcb.peer_bda, tcb.transport);
 
   if (encrypted && link_key_known) {

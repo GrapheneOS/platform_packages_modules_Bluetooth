@@ -3080,10 +3080,10 @@ TEST_F(LeAudioDeviceSubrateTest, startConnSubrateMgrRegisterFail) {
           .WillByDefault(Return(GATT_ERROR));
   EXPECT_CALL(mock_stack_l2cap_interface_,
               L2CA_LockBleConnParamsForLeAudioSubrate(device_->address_, true))
-              .Times(1);
+          .Times(1);
   EXPECT_CALL(mock_stack_l2cap_interface_,
               L2CA_LockBleConnParamsForLeAudioSubrate(device_->address_, false))
-              .Times(1);
+          .Times(1);
   device_->StartConnSubrate();
   ASSERT_EQ(device_->GetSubrateState(), SubrateState::DISABLED);
 }
@@ -3096,10 +3096,10 @@ TEST_F(LeAudioDeviceSubrateTest, startConnSubrateMgerRegisterFailAfterConnParams
           .WillByDefault(Return(GATT_ERROR));
   EXPECT_CALL(mock_stack_l2cap_interface_,
               L2CA_LockBleConnParamsForLeAudioSubrate(device_->address_, true))
-              .Times(1);
+          .Times(1);
   EXPECT_CALL(mock_stack_l2cap_interface_,
               L2CA_LockBleConnParamsForLeAudioSubrate(device_->address_, false))
-              .Times(1);
+          .Times(1);
   device_->StartConnSubrate();
   ASSERT_EQ(device_->GetSubrateState(), SubrateState::DISABLED);
 }

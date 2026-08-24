@@ -288,7 +288,7 @@ void L2CA_LockBleConnParamsForLeAudioSubrate(const RawAddress& rem_bda, bool loc
 
 static bool l2c_enable_update_ble_conn_params(tL2C_LCB* p_lcb, bool enable) {
   log::verbose("{} enable {} current upd state 0x{:02x}", p_lcb->remote_bd_addr, enable,
-             p_lcb->conn_update_mask);
+               p_lcb->conn_update_mask);
 
   if (enable) {
     p_lcb->conn_update_mask &= ~L2C_BLE_CONN_UPDATE_DISABLE;
@@ -397,8 +397,8 @@ void l2cble_start_conn_update(tL2C_LCB* p_lcb) {
           if (p_lcb->ConnInterval() >= p_lcb->min_interval &&
               p_lcb->ConnInterval() <= p_lcb->max_interval) {
             log::verbose("Sending HCI cmd for subrate req to reset first");
-            bluetooth::shim::ACL_LeSubrateRequest(
-                p_lcb->Handle(), 1, 1, p_lcb->PeriphLatency(), 0, p_lcb->timeout);
+            bluetooth::shim::ACL_LeSubrateRequest(p_lcb->Handle(), 1, 1, p_lcb->PeriphLatency(), 0,
+                                                  p_lcb->timeout);
             p_lcb->subrate_req_mask |= L2C_BLE_SUBRATE_REQ_PENDING;
             p_lcb->conn_update_mask |= L2C_BLE_NOT_DEFAULT_PARAM;
             return;
@@ -723,8 +723,7 @@ bool L2CA_SubrateRequest(const RawAddress& rem_bda, uint16_t subrate_min, uint16
  * Returns          void
  *
  ******************************************************************************/
-void l2cble_process_subrate_change_evt(uint16_t handle, uint8_t status,
-                                       uint16_t subrate_factor,
+void l2cble_process_subrate_change_evt(uint16_t handle, uint8_t status, uint16_t subrate_factor,
                                        uint16_t /* peripheral_latency */, uint16_t cont_num,
                                        uint16_t /* timeout */) {
   log::verbose("");

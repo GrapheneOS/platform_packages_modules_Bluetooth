@@ -443,7 +443,8 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, tGATTC_OPTYPE op, tGATT_STATUS s
     // discovery will be scheduled when "service changed" indication is received.
     p_clcb->p_srcb->state = BTA_GATTC_DISCOVER_ST;
 
-    if (stack_config_get_interface()->get_pts_gatt_use_db_out_of_sync_instead_of_service_changed()) {
+    if (stack_config_get_interface()
+                ->get_pts_gatt_use_db_out_of_sync_instead_of_service_changed()) {
       // TODO: As per BT spec 6.3 Vol 3, Part G 2.5.2.1 we should wait until there is no outstanding
       // request on any bearer, and only then trigger service discovery
       log::info("DATABASE_OUT_OF_SYNC, re-discover service");

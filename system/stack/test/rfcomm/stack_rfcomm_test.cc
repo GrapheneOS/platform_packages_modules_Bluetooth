@@ -53,7 +53,7 @@ const RawAddress kRawAddress2 = RawAddress("01:02:03:04:05:06");
 bluetooth::rfcomm::MockRfcommCallback* rfcomm_callback = nullptr;
 
 class MockCoCallback {
- public:
+public:
   MOCK_METHOD(int, Callback, (uint8_t handle, uint8_t* p_buf, uint16_t len, int type));
 };
 
@@ -633,8 +633,8 @@ TEST_F(StackRfcommTest, test_PORT_WriteDataCO_PartialRead) {
   // We simulate a situation where we request reading 100 bytes (or up to MTU),
   // but callback returns only 10!
   EXPECT_CALL(local_mock, Callback(client_handle, _, _, DATA_CO_CALLBACK_TYPE_OUTGOING))
-          .WillOnce([](uint8_t /* handle */, uint8_t* /* p_buf */,
-                       uint16_t /* len */, int /* type */) {
+          .WillOnce([](uint8_t /* handle */, uint8_t* /* p_buf */, uint16_t /* len */,
+                       int /* type */) {
             // Assume len is what it requested. We return less!
             // Let's say we read 10 bytes!
             return 10;
@@ -675,8 +675,8 @@ TEST_F(StackRfcommTest, test_PORT_WriteDataCO_AppendToLastBuffer) {
           });
 
   EXPECT_CALL(local_mock, Callback(client_handle, _, _, DATA_CO_CALLBACK_TYPE_OUTGOING))
-          .WillOnce([&first_call_ptr](uint8_t /* handle */, uint8_t* p_buf,
-                                      uint16_t /* len */, int /* type */) {
+          .WillOnce([&first_call_ptr](uint8_t /* handle */, uint8_t* p_buf, uint16_t /* len */,
+                                      int /* type */) {
             first_call_ptr = p_buf;
             return 10;
           });
@@ -695,8 +695,8 @@ TEST_F(StackRfcommTest, test_PORT_WriteDataCO_AppendToLastBuffer) {
           });
 
   EXPECT_CALL(local_mock, Callback(client_handle, _, _, DATA_CO_CALLBACK_TYPE_OUTGOING))
-          .WillOnce([&first_call_ptr](uint8_t /* handle */, uint8_t* p_buf,
-                                      uint16_t /* len */, int /* type */) {
+          .WillOnce([&first_call_ptr](uint8_t /* handle */, uint8_t* p_buf, uint16_t /* len */,
+                                      int /* type */) {
             // Verify that the pointer is shifted by 10!
             EXPECT_EQ(p_buf, first_call_ptr + 10);
             return 20;

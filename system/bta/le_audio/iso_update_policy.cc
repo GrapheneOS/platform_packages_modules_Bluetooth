@@ -207,10 +207,8 @@ bool IsoUpdatePolicy::IsSuspensionRequired(const LeAudioDeviceGroup& group) {
   return false;
 }
 
-bool IsoUpdatePolicy::IsTargetUpdatePacketSequenceNumberReached(
-        const LeAudioDeviceGroup& group) {
-  if (group.GetTargetUpdatePacketSequenceNumber() ==
-      kUpdatePacketSequenceNumberUninitialized) {
+bool IsoUpdatePolicy::IsTargetUpdatePacketSequenceNumberReached(const LeAudioDeviceGroup& group) {
+  if (group.GetTargetUpdatePacketSequenceNumber() == kUpdatePacketSequenceNumberUninitialized) {
     return false;
   }
 

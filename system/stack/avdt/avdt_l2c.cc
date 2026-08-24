@@ -27,11 +27,10 @@
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/bluetooth_event.h>
 #include <bluetooth/types/address.h>
+#include <com_android_bluetooth_flags.h>
 
 #include <cstddef>
 #include <cstdint>
-
-#include <com_android_bluetooth_flags.h>
 
 #include "avdt_int.h"
 #include "bta/include/bta_av_api.h"
@@ -47,7 +46,8 @@
 using namespace bluetooth;
 
 /* callback function declarations */
-static void avdt_l2c_connect_ind_cback(const RawAddress& bd_addr, uint16_t lcid, uint16_t psm, uint8_t id);
+static void avdt_l2c_connect_ind_cback(const RawAddress& bd_addr, uint16_t lcid, uint16_t psm,
+                                       uint8_t id);
 static void avdt_l2c_connect_cfm_cback(uint16_t lcid, tL2CAP_CONN result);
 static void avdt_l2c_config_cfm_cback(uint16_t lcid, uint16_t result, tL2CAP_CFG_INFO* p_cfg);
 static void avdt_l2c_config_ind_cback(uint16_t lcid, tL2CAP_CFG_INFO* p_cfg);
@@ -84,7 +84,7 @@ const tL2CAP_APPL_INFO avdt_l2c_appl = {avdt_l2c_connect_ind_cback,
  *
  ******************************************************************************/
 static void avdt_l2c_connect_ind_cback(const RawAddress& bd_addr, uint16_t lcid, uint16_t /* psm */,
-                                uint8_t /* id */) {
+                                       uint8_t /* id */) {
   AvdtpCcb* p_ccb;
   AvdtpTransportChannel* p_tbl = NULL;
   tL2CAP_CONN result;

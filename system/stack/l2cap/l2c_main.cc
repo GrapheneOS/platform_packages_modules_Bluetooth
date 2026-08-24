@@ -25,8 +25,8 @@
 #define LOG_TAG "bt_l2c_main"
 
 #include <bluetooth/log.h>
-#include <string.h>
 #include <com_android_bluetooth_flags.h>
+#include <string.h>
 
 #include "hal/snoop_logger.h"
 #include "internal_include/bt_target.h"

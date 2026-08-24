@@ -223,7 +223,7 @@ bool WakelockManager::Acquire() {
     log::error("unable to acquire wake lock, error code: {}", status);
   }
 
-  return status == StatusCode ::SUCCESS;
+  return status == StatusCode::SUCCESS;
 }
 
 bool WakelockManager::Release() {
@@ -240,7 +240,7 @@ bool WakelockManager::Release() {
     status = WakelockNative::Get().Release(kBtWakelockId);
   } else {
     os_callouts_handler_->CallOn(os_callouts_, &OsCallouts::ReleaseCallout, kBtWakelockId);
-    status = StatusCode ::SUCCESS;
+    status = StatusCode::SUCCESS;
   }
 
   pstats_->UpdateReleasedStats(status);
@@ -249,7 +249,7 @@ bool WakelockManager::Release() {
     log::error("unable to release wake lock, error code: {}", status);
   }
 
-  return status == StatusCode ::SUCCESS;
+  return status == StatusCode::SUCCESS;
 }
 
 void WakelockManager::CleanUp() {

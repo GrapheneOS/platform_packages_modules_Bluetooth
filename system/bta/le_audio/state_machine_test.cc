@@ -375,8 +375,9 @@ protected:
             .WillByDefault(Invoke([this](int group_id,
                                          bluetooth::le_audio::StateMachineInvalidStatus
                                                  invalid_status) {
-              log::debug("[Testing] OnStateMachineInvalidStatusCb: group id: {}, invalid_status: {}",
-                         group_id, invalid_status);
+              log::debug(
+                      "[Testing] OnStateMachineInvalidStatusCb: group id: {}, invalid_status: {}",
+                      group_id, invalid_status);
               auto& group = le_audio_device_groups_[group_id];
 
               do_in_main_thread(base::BindOnce(
@@ -554,36 +555,35 @@ protected:
     ASSERT_NE(mock_iso_manager_, nullptr);
 
     ON_CALL(*mock_iso_manager_, CreateCig)
-            .WillByDefault(
-                    [this](bluetooth::hci::iso_manager::IsoClientHandle /*client_handle*/,
-                           uint8_t cig_id, bluetooth::hci::iso_manager::cig_create_params p) {
-                      log::debug("CreateCig");
-                      last_cig_params_ = p;
+            .WillByDefault([this](bluetooth::hci::iso_manager::IsoClientHandle /*client_handle*/,
+                                  uint8_t cig_id,
+                                  bluetooth::hci::iso_manager::cig_create_params p) {
+              log::debug("CreateCig");
+              last_cig_params_ = p;
 
-                      auto& group = le_audio_device_groups_[cig_id];
-                      if (group) {
-                        std::vector<uint16_t> conn_handles;
-                        // Fake connection ID for each cis in a request
-                        for (auto i = 0u; i < p.cis_cfgs.size(); ++i) {
-                          conn_handles.push_back(UNIQUE_CIS_CONN_HANDLE(cig_id, i));
-                        }
-                        auto status = HCI_SUCCESS;
-                        if (group_create_command_disallowed_) {
-                          group_create_command_disallowed_ = false;
-                          status = HCI_ERR_COMMAND_DISALLOWED;
-                        }
+              auto& group = le_audio_device_groups_[cig_id];
+              if (group) {
+                std::vector<uint16_t> conn_handles;
+                // Fake connection ID for each cis in a request
+                for (auto i = 0u; i < p.cis_cfgs.size(); ++i) {
+                  conn_handles.push_back(UNIQUE_CIS_CONN_HANDLE(cig_id, i));
+                }
+                auto status = HCI_SUCCESS;
+                if (group_create_command_disallowed_) {
+                  group_create_command_disallowed_ = false;
+                  status = HCI_ERR_COMMAND_DISALLOWED;
+                }
 
-                        do_in_main_thread(base::BindOnce(
-                                [](LeAudioDeviceGroup* group,
-                                   LeAudioGroupStateMachine* state_machine, int status,
-                                   uint8_t cig_id, std::vector<uint16_t> conn_handles) {
-                                  state_machine->ProcessHciNotifOnCigCreate(group, status, cig_id,
-                                                                            conn_handles);
-                                },
-                                group.get(), LeAudioGroupStateMachine::Get(), status, cig_id,
-                                conn_handles));
-                      }
-                    });
+                do_in_main_thread(base::BindOnce(
+                        [](LeAudioDeviceGroup* group, LeAudioGroupStateMachine* state_machine,
+                           int status, uint8_t cig_id, std::vector<uint16_t> conn_handles) {
+                          state_machine->ProcessHciNotifOnCigCreate(group, status, cig_id,
+                                                                    conn_handles);
+                        },
+                        group.get(), LeAudioGroupStateMachine::Get(), status, cig_id,
+                        conn_handles));
+              }
+            });
 
     ON_CALL(*mock_iso_manager_, RemoveCig).WillByDefault([this](uint8_t cig_id, bool /*force*/) {
       log::debug("CreateRemove");
@@ -2619,73 +2619,76 @@ TEST_F(StateMachineTest, testConfigureCodecSingleFb2) {
   bool is_fb2_passed_as_source_requirement = false;
 
   ON_CALL(*mock_codec_manager_, GetCodecConfig)
-          .WillByDefault(Invoke([&](const bluetooth::le_audio::CodecManager::
-                                            UnicastConfigurationRequirements& requirements,
-                                    bluetooth::le_audio::CodecManager::UnicastConfigurationProvider
-                                            provider) {
-            auto configs =
-                    *bluetooth::le_audio::AudioSetConfigurationProvider::Get()->GetConfigurations(
-                            requirements.audio_context_type);
-            // Note: This dual bidir SWB exclusion logic has to match the
-            // CodecManager::GetCodecConfig() implementation.
-            if (!CodecManager::GetInstance()->IsDualBiDirSwbSupported()) {
-              configs.erase(std::remove_if(configs.begin(), configs.end(),
-                                           [](auto const& el) {
-                                             if (el->confs.source.empty()) {
-                                               return false;
-                                             }
-                                             return AudioSetConfigurationProvider::Get()
-                                                     ->CheckConfigurationIsDualBiDirSwb(*el);
-                                           }),
-                            configs.end());
-            }
-
-            auto cfg = provider(requirements, &configs);
-            if (cfg == nullptr) {
-              return std::unique_ptr<bluetooth::le_audio::types::AudioSetConfiguration>(nullptr);
-            }
-
-            if (requirements.sink_pacs.has_value()) {
-              for (auto const& rec : requirements.sink_pacs.value()) {
-                auto caps = rec.codec_spec_caps.GetAsCoreCodecCapabilities();
-                if (caps.HasSupportedMaxCodecFramesPerSdu()) {
-                  if (caps.supported_max_codec_frames_per_sdu.value() ==
-                      codec_frame_blocks_per_sdu_) {
-                    // Scale by Codec Frames Per SDU = 2
-                    for (auto& entry : cfg->confs.sink) {
-                      entry.codec.params.Add(codec_spec_conf::kLeAudioLtvTypeCodecFrameBlocksPerSdu,
-                                             (uint8_t)codec_frame_blocks_per_sdu_);
-                      entry.qos.maxSdu *= codec_frame_blocks_per_sdu_;
-                      entry.qos.sduIntervalUs *= codec_frame_blocks_per_sdu_;
-                      entry.qos.max_transport_latency *= codec_frame_blocks_per_sdu_;
+          .WillByDefault(Invoke(
+                  [&](const bluetooth::le_audio::CodecManager::UnicastConfigurationRequirements&
+                              requirements,
+                      bluetooth::le_audio::CodecManager::UnicastConfigurationProvider provider) {
+                    auto configs = *bluetooth::le_audio::AudioSetConfigurationProvider::Get()
+                                            ->GetConfigurations(requirements.audio_context_type);
+                    // Note: This dual bidir SWB exclusion logic has to match the
+                    // CodecManager::GetCodecConfig() implementation.
+                    if (!CodecManager::GetInstance()->IsDualBiDirSwbSupported()) {
+                      configs.erase(
+                              std::remove_if(configs.begin(), configs.end(),
+                                             [](auto const& el) {
+                                               if (el->confs.source.empty()) {
+                                                 return false;
+                                               }
+                                               return AudioSetConfigurationProvider::Get()
+                                                       ->CheckConfigurationIsDualBiDirSwb(*el);
+                                             }),
+                              configs.end());
                     }
-                    is_fb2_passed_as_sink_requirement = true;
-                  }
-                }
-              }
-            }
-            if (requirements.source_pacs.has_value()) {
-              for (auto const& rec : requirements.source_pacs.value()) {
-                auto caps = rec.codec_spec_caps.GetAsCoreCodecCapabilities();
-                if (caps.HasSupportedMaxCodecFramesPerSdu()) {
-                  if (caps.supported_max_codec_frames_per_sdu.value() ==
-                      codec_frame_blocks_per_sdu_) {
-                    // Scale by Codec Frames Per SDU = 2
-                    for (auto& entry : cfg->confs.source) {
-                      entry.codec.params.Add(codec_spec_conf::kLeAudioLtvTypeCodecFrameBlocksPerSdu,
-                                             (uint8_t)codec_frame_blocks_per_sdu_);
-                      entry.qos.maxSdu *= codec_frame_blocks_per_sdu_;
-                      entry.qos.sduIntervalUs *= codec_frame_blocks_per_sdu_;
-                      entry.qos.max_transport_latency *= codec_frame_blocks_per_sdu_;
-                    }
-                    is_fb2_passed_as_source_requirement = true;
-                  }
-                }
-              }
-            }
 
-            return cfg;
-          }));
+                    auto cfg = provider(requirements, &configs);
+                    if (cfg == nullptr) {
+                      return std::unique_ptr<bluetooth::le_audio::types::AudioSetConfiguration>(
+                              nullptr);
+                    }
+
+                    if (requirements.sink_pacs.has_value()) {
+                      for (auto const& rec : requirements.sink_pacs.value()) {
+                        auto caps = rec.codec_spec_caps.GetAsCoreCodecCapabilities();
+                        if (caps.HasSupportedMaxCodecFramesPerSdu()) {
+                          if (caps.supported_max_codec_frames_per_sdu.value() ==
+                              codec_frame_blocks_per_sdu_) {
+                            // Scale by Codec Frames Per SDU = 2
+                            for (auto& entry : cfg->confs.sink) {
+                              entry.codec.params.Add(
+                                      codec_spec_conf::kLeAudioLtvTypeCodecFrameBlocksPerSdu,
+                                      (uint8_t)codec_frame_blocks_per_sdu_);
+                              entry.qos.maxSdu *= codec_frame_blocks_per_sdu_;
+                              entry.qos.sduIntervalUs *= codec_frame_blocks_per_sdu_;
+                              entry.qos.max_transport_latency *= codec_frame_blocks_per_sdu_;
+                            }
+                            is_fb2_passed_as_sink_requirement = true;
+                          }
+                        }
+                      }
+                    }
+                    if (requirements.source_pacs.has_value()) {
+                      for (auto const& rec : requirements.source_pacs.value()) {
+                        auto caps = rec.codec_spec_caps.GetAsCoreCodecCapabilities();
+                        if (caps.HasSupportedMaxCodecFramesPerSdu()) {
+                          if (caps.supported_max_codec_frames_per_sdu.value() ==
+                              codec_frame_blocks_per_sdu_) {
+                            // Scale by Codec Frames Per SDU = 2
+                            for (auto& entry : cfg->confs.source) {
+                              entry.codec.params.Add(
+                                      codec_spec_conf::kLeAudioLtvTypeCodecFrameBlocksPerSdu,
+                                      (uint8_t)codec_frame_blocks_per_sdu_);
+                              entry.qos.maxSdu *= codec_frame_blocks_per_sdu_;
+                              entry.qos.sduIntervalUs *= codec_frame_blocks_per_sdu_;
+                              entry.qos.max_transport_latency *= codec_frame_blocks_per_sdu_;
+                            }
+                            is_fb2_passed_as_source_requirement = true;
+                          }
+                        }
+                      }
+                    }
+
+                    return cfg;
+                  }));
 
   /* Device is banded headphones with 1x snk + 0x src ase
    * (1xunidirectional CIS) with channel count 2 (for stereo
@@ -14938,8 +14941,7 @@ TEST_F(StateMachineIpuTest, testIpuReconfigurationIgnoreBackgroundCisCreated) {
   // Mock configurations with different names to force IPU reconfiguration
   auto prune_sinks = [](auto& config) {
     if (config->confs.sink.size() > 1) {
-      config->confs.sink.erase(config->confs.sink.begin() + 1,
-                               config->confs.sink.end());
+      config->confs.sink.erase(config->confs.sink.begin() + 1, config->confs.sink.end());
     }
   };
 
@@ -14961,7 +14963,7 @@ TEST_F(StateMachineIpuTest, testIpuReconfigurationIgnoreBackgroundCisCreated) {
               GetCodecConfig(
                       ::testing::Field(&bluetooth::le_audio::CodecManager::
                                                UnicastConfigurationRequirements::audio_context_type,
-                                        context_type_media),
+                                       context_type_media),
                       _))
           .WillRepeatedly(Invoke([config_media_tpl](const auto&, auto) {
             return std::make_unique<types::AudioSetConfiguration>(*config_media_tpl);
@@ -14971,7 +14973,7 @@ TEST_F(StateMachineIpuTest, testIpuReconfigurationIgnoreBackgroundCisCreated) {
               GetCodecConfig(
                       ::testing::Field(&bluetooth::le_audio::CodecManager::
                                                UnicastConfigurationRequirements::audio_context_type,
-                                        context_type_game),
+                                       context_type_game),
                       _))
           .WillRepeatedly(Invoke([config_game_tpl](const auto&, auto) {
             return std::make_unique<types::AudioSetConfiguration>(*config_game_tpl);
@@ -15063,8 +15065,7 @@ TEST_F(StateMachineIpuTest, testIpuReconfigurationIgnoreBackgroundCisCreated) {
 
   // We expect UpdateCigFromCentral to be called ONLY for target config_id, NOT for background one.
   uint8_t background_config_id = config_id ^ 0xFF;
-  EXPECT_CALL(*mock_iso_manager_,
-              UpdateCigFromCentral(leaudio_group_id, background_config_id, _))
+  EXPECT_CALL(*mock_iso_manager_, UpdateCigFromCentral(leaudio_group_id, background_config_id, _))
           .Times(0);
   EXPECT_CALL(*mock_iso_manager_, UpdateCigFromCentral(leaudio_group_id, config_id, _)).Times(1);
 

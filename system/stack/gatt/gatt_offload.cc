@@ -519,9 +519,9 @@ static void on_gatt_offload_clear_services_complete(uint16_t acl_connection_hand
   }
 
   for (const auto& info : sessions_to_clear) {
-    remove_hal_session(
-        info.session_id, GattOffloadSessionStateEnum::GATT_OFFLOAD_SESSION_STATE_STOPPED,
-        GattOffloadErrorEnum::GATT_OFFLOAD_ERROR_NONE);
+    remove_hal_session(info.session_id,
+                       GattOffloadSessionStateEnum::GATT_OFFLOAD_SESSION_STATE_STOPPED,
+                       GattOffloadErrorEnum::GATT_OFFLOAD_ERROR_NONE);
     for (auto& [unused_i, p_reg] : gatt_cb.cl_rcb_map) {
       if (p_reg->app_id != info.app_id) {
         continue;

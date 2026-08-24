@@ -165,10 +165,10 @@ void BluetoothAudioClientInterface::FetchAudioProvider() {
                 SessionType::LE_AUDIO_PERIPHERAL_OFFLOAD_DECODING_DATAPATH) {
       provider_info_ = std::nullopt;
       auto aidl_retval =
-          provider_factory->getProviderInfo(transport_->GetSessionType(), &provider_info_);
+              provider_factory->getProviderInfo(transport_->GetSessionType(), &provider_info_);
       if (!aidl_retval.isOk()) {
         log::error("BluetoothAudioHal::getProviderInfo failure: {}, retry number {}",
-                  aidl_retval.getDescription(), retry_no + 1);
+                   aidl_retval.getDescription(), retry_no + 1);
         continue;
       }
       if (!provider_info_.has_value()) {
@@ -177,14 +177,14 @@ void BluetoothAudioClientInterface::FetchAudioProvider() {
         return;
       }
       log::info("BluetoothAudioHal SessionType={} has providerInfo: {}",
-                toString(transport_->GetSessionType()), provider_info_ -> toString());
+                toString(transport_->GetSessionType()), provider_info_->toString());
     } else {
       capabilities_.clear();
-      auto aidl_retval =
-          provider_factory->getProviderCapabilities(transport_->GetSessionType(), &capabilities_);
+      auto aidl_retval = provider_factory->getProviderCapabilities(transport_->GetSessionType(),
+                                                                   &capabilities_);
       if (!aidl_retval.isOk()) {
         log::error("BluetoothAudioHal::getProviderCapabilities failure: {}, retry number {}",
-                  aidl_retval.getDescription(), retry_no + 1);
+                   aidl_retval.getDescription(), retry_no + 1);
         continue;
       }
       if (capabilities_.empty()) {
@@ -291,9 +291,9 @@ bool BluetoothAudioClientInterface::UpdateAudioConfig(const AudioConfiguration& 
                    SessionType::LE_AUDIO_PERIPHERAL_OFFLOAD_DECODING_DATAPATH);
   bool is_leaudio_broadcast_offload_session =
           (transport_->GetSessionType() ==
-           SessionType::LE_AUDIO_BROADCAST_HARDWARE_OFFLOAD_ENCODING_DATAPATH ||
+                   SessionType::LE_AUDIO_BROADCAST_HARDWARE_OFFLOAD_ENCODING_DATAPATH ||
            transport_->GetSessionType() ==
-           SessionType::LE_AUDIO_BROADCAST_HARDWARE_OFFLOAD_DECODING_DATAPATH);
+                   SessionType::LE_AUDIO_BROADCAST_HARDWARE_OFFLOAD_DECODING_DATAPATH);
   auto audio_config_tag = audio_config.getTag();
   bool is_software_audio_config =
           (is_software_session && audio_config_tag == AudioConfiguration::pcmConfig);

@@ -921,8 +921,7 @@ int PORT_WriteDataCO(uint8_t handle, int* p_len) {
       (((int)p_buf->len + available) <= (int)length)) {
     int read_bytes = p_port->p_data_co_callback
                              ? p_port->p_data_co_callback(
-                                       handle,
-                                       (uint8_t*)(p_buf + 1) + p_buf->offset + p_buf->len,
+                                       handle, (uint8_t*)(p_buf + 1) + p_buf->offset + p_buf->len,
                                        available, DATA_CO_CALLBACK_TYPE_OUTGOING)
                              : -1;
     if (read_bytes < 0) {
@@ -972,11 +971,11 @@ int PORT_WriteDataCO(uint8_t handle, int* p_len) {
     p_buf->len = length;
     p_buf->event = BT_EVT_TO_BTU_SP_DATA;
 
-    int read_bytes = p_port->p_data_co_callback
-                             ? p_port->p_data_co_callback(
-                                       handle, (uint8_t*)(p_buf + 1) + p_buf->offset, length,
-                                       DATA_CO_CALLBACK_TYPE_OUTGOING)
-                             : -1;
+    int read_bytes =
+            p_port->p_data_co_callback
+                    ? p_port->p_data_co_callback(handle, (uint8_t*)(p_buf + 1) + p_buf->offset,
+                                                 length, DATA_CO_CALLBACK_TYPE_OUTGOING)
+                    : -1;
     if (read_bytes < 0) {
       log::error("p_data_co_callback DATA_CO_CALLBACK_TYPE_OUTGOING failed, length:{}", length);
       osi_free(p_buf);

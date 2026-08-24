@@ -89,8 +89,8 @@ bool btif_av_is_sink_enabled(void) { return true; }
 RawAddress btif_av_sink_active_peer(void) { return RawAddress(); }
 RawAddress btif_av_source_active_peer(void) { return RawAddress(); }
 bool btif_av_stream_started_ready(const A2dpType /*local_a2dp_type*/) { return false; }
-BtStatus btif_transfer_context(tBTIF_CBACK* p_cback, uint16_t event, char* p_params,
-                               int param_len, tBTIF_COPY_CBACK* p_copy_cback) {
+BtStatus btif_transfer_context(tBTIF_CBACK* p_cback, uint16_t event, char* p_params, int param_len,
+                               tBTIF_COPY_CBACK* p_copy_cback) {
   inc_func_call_count("btif_transfer_context");
   if (p_cback) {
     if (param_len > 0 && p_params != nullptr) {

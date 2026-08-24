@@ -61,18 +61,17 @@ public:
   void RegisterAdvertiser(AdvertiserStatusCallback cb) override {
     log::info("in shim layer");
 
-    le_advertising_manager_->RegisterAdvertiser(
-            handler_->BindOnce(
-                    [](::BleAdvertiserInterface::AdvertiserStatusCallback cb, uint8_t id,
-                       AdvertisingCallback::AdvertisingStatus status) {
-                      do_in_main_thread(base::BindOnce(
-                              [](::BleAdvertiserInterface::AdvertiserStatusCallback cb, uint8_t id,
-                                 AdvertisingCallback::AdvertisingStatus status) {
-                                std::move(cb).Run(id, static_cast<uint8_t>(status));
-                              },
-                              std::move(cb), id, status));
-                    },
-                    std::move(cb)));
+    le_advertising_manager_->RegisterAdvertiser(handler_->BindOnce(
+            [](::BleAdvertiserInterface::AdvertiserStatusCallback cb, uint8_t id,
+               AdvertisingCallback::AdvertisingStatus status) {
+              do_in_main_thread(base::BindOnce(
+                      [](::BleAdvertiserInterface::AdvertiserStatusCallback cb, uint8_t id,
+                         AdvertisingCallback::AdvertisingStatus status) {
+                        std::move(cb).Run(id, static_cast<uint8_t>(status));
+                      },
+                      std::move(cb), id, status));
+            },
+            std::move(cb)));
   }
 
   // ::BleAdvertiserInterface

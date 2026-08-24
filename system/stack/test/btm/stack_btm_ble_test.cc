@@ -489,11 +489,11 @@ TEST_F(StackBtmBleTest, BtmBleConnectionEstablished_CodKnown_AppearanceUnknown_R
   p_dev->dev_class = {0x01, 0x02, 0x03};  // COD is known
   p_dev->sec_rec.sec_flags |= BTM_SEC_NAME_KNOWN;
 
-  test::mock::btif_storage::btif_storage_get_appearance.body =
-          [](const RawAddress&, LeAppearance* appearance) {
-            *appearance = LE_APPEARANCE_UNKNOWN;
-            return false;
-          };
+  test::mock::btif_storage::btif_storage_get_appearance.body = [](const RawAddress&,
+                                                                  LeAppearance* appearance) {
+    *appearance = LE_APPEARANCE_UNKNOWN;
+    return false;
+  };
 
   gap_ble_read_peer_appearance_cb = nullptr;
   btm_ble_connection_established(kTestAddress);
@@ -511,11 +511,11 @@ TEST_F(StackBtmBleTest, BtmBleConnectionEstablished_CodKnown_AppearanceKnown_NoR
   p_dev->dev_class = {0x01, 0x02, 0x03};  // COD is known
   p_dev->sec_rec.sec_flags |= BTM_SEC_NAME_KNOWN;
 
-  test::mock::btif_storage::btif_storage_get_appearance.body =
-          [](const RawAddress&, LeAppearance* appearance) {
-            *appearance = 0x0340;  // Known appearance (Generic Heart Rate Sensor)
-            return true;
-          };
+  test::mock::btif_storage::btif_storage_get_appearance.body = [](const RawAddress&,
+                                                                  LeAppearance* appearance) {
+    *appearance = 0x0340;  // Known appearance (Generic Heart Rate Sensor)
+    return true;
+  };
 
   gap_ble_read_peer_appearance_cb = nullptr;
   btm_ble_connection_established(kTestAddress);
@@ -533,11 +533,11 @@ TEST_F(StackBtmBleTest, BtmBleConnectionEstablished_CodUnknown_AppearanceUnknown
   p_dev->dev_class = kDevClassEmpty;  // COD is unknown
   p_dev->sec_rec.sec_flags |= BTM_SEC_NAME_KNOWN;
 
-  test::mock::btif_storage::btif_storage_get_appearance.body =
-          [](const RawAddress&, LeAppearance* appearance) {
-            *appearance = LE_APPEARANCE_UNKNOWN;
-            return false;
-          };
+  test::mock::btif_storage::btif_storage_get_appearance.body = [](const RawAddress&,
+                                                                  LeAppearance* appearance) {
+    *appearance = LE_APPEARANCE_UNKNOWN;
+    return false;
+  };
 
   gap_ble_read_peer_appearance_cb = nullptr;
   btm_ble_connection_established(kTestAddress);

@@ -532,7 +532,7 @@ void avdt_ad_open_req(uint8_t type, AvdtpCcb* p_ccb, AvdtpScb* p_scb, tAVDT_ROLE
 
     /* call l2cap connect req */
     lcid = stack::l2cap::get_interface().L2CA_ConnectReqWithSecurity(
-      AVDT_PSM, p_ccb->peer_addr, BTM_SEC_OUT_AUTHENTICATE | BTM_SEC_OUT_ENCRYPT);
+            AVDT_PSM, p_ccb->peer_addr, BTM_SEC_OUT_AUTHENTICATE | BTM_SEC_OUT_ENCRYPT);
 
     if (lcid == 0) {
       /* if connect req failed, call avdt_ad_tc_close_ind() */

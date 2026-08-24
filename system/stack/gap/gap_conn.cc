@@ -53,10 +53,10 @@ typedef struct {
 #define GAP_CCB_FLAGS_CONN_DONE 0x0E
   uint8_t con_flags;
 
-  uint16_t gap_handle;    /* GAP handle */
-  uint16_t local_cid;     /* Local L2CAP CID */
-  uint16_t remote_cid;    /* Remote L2CAP CID */
-  uint16_t acl_handle;    /* ACL handle */
+  uint16_t gap_handle; /* GAP handle */
+  uint16_t local_cid;  /* Local L2CAP CID */
+  uint16_t remote_cid; /* Remote L2CAP CID */
+  uint16_t acl_handle; /* ACL handle */
   bool rem_addr_specified;
   uint8_t chan_mode_mask; /* Supported channel modes (FCR) */
   RawAddress rem_dev_address;

@@ -1465,8 +1465,7 @@ public:
     log::debug(" group_id: {}, previous context_type {}, IsTeardownCisRequired={}",
                group->group_id_, ToString(previous_context_type), teardown_required);
     if (group->IsIsoParameterUpdateSupported() && !teardown_required) {
-      group->SetTargetUpdatePacketSequenceNumber(
-            kUpdatePacketSequenceNumberUninitialized);
+      group->SetTargetUpdatePacketSequenceNumber(kUpdatePacketSequenceNumberUninitialized);
       groupStateMachine_->SuspendStream(group);
     } else {
       groupStateMachine_->StopStream(group);
@@ -1834,8 +1833,7 @@ public:
      */
     const auto sink_context_types = {LeAudioContextType::UNSPECIFIED,
                                      LeAudioContextType::CONVERSATIONAL, LeAudioContextType::GAME,
-                                     LeAudioContextType::VOICEASSISTANTS,
-                                     LeAudioContextType::LIVE};
+                                     LeAudioContextType::VOICEASSISTANTS, LeAudioContextType::LIVE};
     audio_framework_sink_config.sample_rate = bluetooth::audio::le_audio::kSampleRate16000;
     for (auto context_type : sink_context_types) {
       auto sink_configuration = group->GetAudioSessionCodecConfigForDirection(

@@ -88,11 +88,10 @@ bool IsOutgoingSecuritySatisfied(const BtmDevice* p_device, uint16_t requirement
 
 bool IsIncomingSecuritySatisfied(const BtmDevice* p_device, uint16_t requirements) {
   uint16_t in_flags = requirements & BTM_SEC_IN_FLAGS;
-  bool basic_satisfied =
-          (in_flags == 0) ||
-          (in_flags == BTM_SEC_IN_AUTHENTICATE && btm_dev_authenticated(p_device)) ||
-          (in_flags == (BTM_SEC_IN_AUTHENTICATE | BTM_SEC_IN_ENCRYPT) &&
-           btm_dev_encrypted(p_device));
+  bool basic_satisfied = (in_flags == 0) ||
+                         (in_flags == BTM_SEC_IN_AUTHENTICATE && btm_dev_authenticated(p_device)) ||
+                         (in_flags == (BTM_SEC_IN_AUTHENTICATE | BTM_SEC_IN_ENCRYPT) &&
+                          btm_dev_encrypted(p_device));
   if (!basic_satisfied) {
     return false;
   }
@@ -115,7 +114,7 @@ bool ScSupported(const BtmDevice* p_device) {
 }
 
 bool IsSecuritySatisfiedDuringPairing(const BtmDevice* p_device, bool outgoing,
-                                       uint16_t requirements) {
+                                      uint16_t requirements) {
   bool can_check =
           BtmSecurity::Get().security_mode_ == BTM_SEC_MODE_SERVICE ||
           BTM_SM4_KNOWN == p_device->sm4 ||
@@ -150,8 +149,8 @@ void PrepareSm4LinkKeyUpgrade(BtmDevice* p_device, bool outgoing) {
 }
 
 bool HandleSm4AcceptorAuthCheck(BtmDevice* p_device, const RawAddress& bd_addr,
-                                 tBT_TRANSPORT transport, tBTM_SEC_CALLBACK* p_callback,
-                                 void* p_ref_data) {
+                                tBT_TRANSPORT transport, tBTM_SEC_CALLBACK* p_callback,
+                                void* p_ref_data) {
   log::verbose("{} authenticated:x{:x}, enc:x{:x}", bd_addr,
                p_device->sec_rec.sec_flags & BTM_SEC_AUTHENTICATED,
                p_device->sec_rec.sec_flags & BTM_SEC_ENCRYPTED);

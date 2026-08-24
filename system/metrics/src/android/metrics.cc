@@ -538,13 +538,11 @@ void LogMetricLeAudioConnectionSessionReported(
         const std::vector<int64_t>& streaming_offset_nanos,
         const std::vector<int64_t>& streaming_duration_nanos,
         const std::vector<int32_t>& streaming_context_type,
-        const std::vector<int32_t>& codec_format,
-        const std::vector<int32_t>& vendor_company_id,
+        const std::vector<int32_t>& codec_format, const std::vector<int32_t>& vendor_company_id,
         const std::vector<int32_t>& vendor_codec_id,
         const std::vector<int32_t>& sink_sampling_frequency_hz,
         const std::vector<int32_t>& source_sampling_frequency_hz,
-        const std::vector<bool>& is_dsa_active,
-        const std::vector<bool>& is_gmap_active) {
+        const std::vector<bool>& is_dsa_active, const std::vector<bool>& is_gmap_active) {
   std::vector<int32_t> device_metric_id(device_address.size());
   for (uint64_t i = 0; i < device_address.size(); i++) {
     if (!device_address[i].IsEmpty()) {
@@ -565,9 +563,8 @@ void LogMetricLeAudioConnectionSessionReported(
           device_connection_duration_nanos, device_connection_status, device_disconnection_status,
           device_metric_id, streaming_offset_nanos, streaming_duration_nanos,
           streaming_context_type, codec_format, vendor_company_id, vendor_codec_id,
-          sink_sampling_frequency_hz, source_sampling_frequency_hz,
-          temp_is_dsa_active_buffer.get(), is_dsa_active.size(),
-          temp_is_gmap_active_buffer.get(), is_gmap_active.size());
+          sink_sampling_frequency_hz, source_sampling_frequency_hz, temp_is_dsa_active_buffer.get(),
+          is_dsa_active.size(), temp_is_gmap_active_buffer.get(), is_gmap_active.size());
   if (ret < 0) {
     log::warn(
             "failed for group {}device_connecting_offset_nanos[{}], "
@@ -601,14 +598,14 @@ void LogMetricBluetoothQualityReport(const RawAddress& remote_addr,
   if (!remote_addr.IsEmpty()) {
     metric_id = MetricIdManager::GetInstance().AllocateId(remote_addr);
   }
-  int ret = stats_write(
-          BLUETOOTH_QUALITY_REPORT_REPORTED, event.quality_report_id, event.packet_types,
-          event.connection_handle, event.connection_role, event.tx_power_level, event.rssi,
-          event.snr, event.unused_afh_channel_count, event.afh_select_unideal_channel_count,
-          event.lsto, event.connection_piconet_clock, event.retransmission_count, event.no_rx_count,
-          event.nak_count, event.last_tx_ack_timestamp, event.flow_off_count,
-          event.last_flow_on_timestamp, event.buffer_overflow_bytes, event.buffer_underflow_bytes,
-          metric_id);
+  int ret = stats_write(BLUETOOTH_QUALITY_REPORT_REPORTED, event.quality_report_id,
+                        event.packet_types, event.connection_handle, event.connection_role,
+                        event.tx_power_level, event.rssi, event.snr, event.unused_afh_channel_count,
+                        event.afh_select_unideal_channel_count, event.lsto,
+                        event.connection_piconet_clock, event.retransmission_count,
+                        event.no_rx_count, event.nak_count, event.last_tx_ack_timestamp,
+                        event.flow_off_count, event.last_flow_on_timestamp,
+                        event.buffer_overflow_bytes, event.buffer_underflow_bytes, metric_id);
   if (ret < 0) {
     log::warn("failed to log BQR event to statsd, error {}", ret);
   }

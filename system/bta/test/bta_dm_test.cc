@@ -236,7 +236,7 @@ TEST_F(BtaDmTest, bta_dm_set_encryption) {
 
   // Setup a device that fails encryption
   EXPECT_CALL(mock_security_client_interface_, BTM_SetEncryption(_, _, _, _, _))
-    .WillOnce(::testing::Return(tBTM_STATUS::BTM_MODE_UNSUPPORTED));
+          .WillOnce(::testing::Return(tBTM_STATUS::BTM_MODE_UNSUPPORTED));
 
   bta_dm_set_encryption(kRawAddress, transport, BTA_DM_ENCRYPT_CBACK, sec_act);
   ASSERT_EQ(0UL, BTA_DM_ENCRYPT_CBACK_queue.size());
@@ -244,7 +244,7 @@ TEST_F(BtaDmTest, bta_dm_set_encryption) {
 
   // Setup a device that successfully starts encryption
   EXPECT_CALL(mock_security_client_interface_, BTM_SetEncryption(_, _, _, _, _))
-    .WillOnce(::testing::Return(tBTM_STATUS::BTM_CMD_STARTED));
+          .WillOnce(::testing::Return(tBTM_STATUS::BTM_CMD_STARTED));
 
   bta_dm_set_encryption(kRawAddress, transport, BTA_DM_ENCRYPT_CBACK, sec_act);
   ASSERT_EQ(0UL, BTA_DM_ENCRYPT_CBACK_queue.size());
@@ -752,8 +752,7 @@ TEST_F(BtaDmCustomAlarmTest, acl_up_no_switch_when_initial_role_matches_preferre
 
 TEST_F(BtaDmCustomAlarmTest, acl_up_force_central_role_when_mismatched) {
   set_com_android_bluetooth_flags_force_preferred_role(true);
-  bluetooth::legacy::testing::bta_dm_set_default_preferred_role_for_testing(
-          BTA_CENTRAL_ROLE_ONLY);
+  bluetooth::legacy::testing::bta_dm_set_default_preferred_role_for_testing(BTA_CENTRAL_ROLE_ONLY);
 
   std::promise<void> promise;
   std::future<void> future = promise.get_future();

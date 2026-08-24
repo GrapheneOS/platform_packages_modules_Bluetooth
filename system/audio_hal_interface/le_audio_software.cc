@@ -158,7 +158,7 @@ OffloadCapabilities get_offload_capabilities() {
 }
 
 static aidl::BluetoothAudioSinkClientInterface* get_aidl_sink_client_interface(
-    bool is_broadcaster) {
+        bool is_broadcaster) {
   if (is_broadcaster) {
     return aidl::le_audio::LeAudioSinkTransport::interface_broadcast_;
   }
@@ -166,8 +166,7 @@ static aidl::BluetoothAudioSinkClientInterface* get_aidl_sink_client_interface(
   return aidl::le_audio::LeAudioSinkTransport::interface_unicast_;
 }
 
-static aidl::le_audio::LeAudioSinkTransport* get_aidl_sink_transport_instance(
-    bool is_broadcaster) {
+static aidl::le_audio::LeAudioSinkTransport* get_aidl_sink_transport_instance(bool is_broadcaster) {
   if (is_broadcaster) {
     return aidl::le_audio::LeAudioSinkTransport::instance_broadcast_;
   }
@@ -175,8 +174,8 @@ static aidl::le_audio::LeAudioSinkTransport* get_aidl_sink_transport_instance(
   return aidl::le_audio::LeAudioSinkTransport::instance_unicast_;
 }
 
-static aidl::BluetoothAudioSourceClientInterface*
-get_aidl_source_client_interface(bool is_broadcast_sink) {
+static aidl::BluetoothAudioSourceClientInterface* get_aidl_source_client_interface(
+        bool is_broadcast_sink) {
   if (is_broadcast_sink) {
     return aidl::le_audio::LeAudioSourceTransport::interface_broadcast_;
   }
@@ -184,8 +183,8 @@ get_aidl_source_client_interface(bool is_broadcast_sink) {
   return aidl::le_audio::LeAudioSourceTransport::interface_unicast_;
 }
 
-static aidl::le_audio::LeAudioSourceTransport*
-get_aidl_source_transport_instance(bool is_broadcast_sink) {
+static aidl::le_audio::LeAudioSourceTransport* get_aidl_source_transport_instance(
+        bool is_broadcast_sink) {
   if (is_broadcast_sink) {
     return aidl::le_audio::LeAudioSourceTransport::instance_broadcast_;
   }
@@ -195,20 +194,20 @@ get_aidl_source_transport_instance(bool is_broadcast_sink) {
 
 static bool is_aidl_offload_encoding_session(bool is_broadcaster) {
   aidl::BluetoothAudioSinkClientInterface* interface =
-      get_aidl_sink_client_interface(is_broadcaster);
+          get_aidl_sink_client_interface(is_broadcaster);
   return interface->GetTransportInstance()->GetSessionType() ==
-             aidl::SessionType::LE_AUDIO_HARDWARE_OFFLOAD_ENCODING_DATAPATH ||
+                 aidl::SessionType::LE_AUDIO_HARDWARE_OFFLOAD_ENCODING_DATAPATH ||
          interface->GetTransportInstance()->GetSessionType() ==
-             aidl::SessionType::LE_AUDIO_BROADCAST_HARDWARE_OFFLOAD_ENCODING_DATAPATH;
+                 aidl::SessionType::LE_AUDIO_BROADCAST_HARDWARE_OFFLOAD_ENCODING_DATAPATH;
 }
 
 static bool is_aidl_offload_decoding_session(bool is_broadcast_sink) {
   aidl::BluetoothAudioSourceClientInterface* interface =
-      get_aidl_source_client_interface(is_broadcast_sink);
+          get_aidl_source_client_interface(is_broadcast_sink);
   return interface->GetTransportInstance()->GetSessionType() ==
-             aidl::SessionType::LE_AUDIO_HARDWARE_OFFLOAD_DECODING_DATAPATH ||
+                 aidl::SessionType::LE_AUDIO_HARDWARE_OFFLOAD_DECODING_DATAPATH ||
          interface->GetTransportInstance()->GetSessionType() ==
-             aidl::SessionType::LE_AUDIO_BROADCAST_HARDWARE_OFFLOAD_DECODING_DATAPATH;
+                 aidl::SessionType::LE_AUDIO_BROADCAST_HARDWARE_OFFLOAD_DECODING_DATAPATH;
 }
 
 LeAudioClientInterface* LeAudioClientInterface::interface = nullptr;
@@ -267,7 +266,7 @@ void LeAudioClientInterface::Sink::SetPcmParameters(const PcmParameters& params)
             params.data_interval_us);
   }
   aidl::le_audio::LeAudioSinkTransport* instance =
-      get_aidl_sink_transport_instance(is_broadcaster_);
+          get_aidl_sink_transport_instance(is_broadcaster_);
   if (instance == nullptr) {
     log::error("sink transport instance is nullptr");
     return;
@@ -284,7 +283,7 @@ void LeAudioClientInterface::Sink::SetRemoteDelay(uint16_t delay_report_ms) {
     return;
   }
   aidl::le_audio::LeAudioSinkTransport* instance =
-      get_aidl_sink_transport_instance(is_broadcaster_);
+          get_aidl_sink_transport_instance(is_broadcaster_);
   if (instance == nullptr) {
     log::error("sink transport instance is nullptr");
     return;
@@ -306,9 +305,9 @@ void LeAudioClientInterface::Sink::StartSession() {
     return;
   } else if (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::AIDL) {
     aidl::BluetoothAudioSinkClientInterface* interface =
-        get_aidl_sink_client_interface(is_broadcaster_);
+            get_aidl_sink_client_interface(is_broadcaster_);
     aidl::le_audio::LeAudioSinkTransport* instance =
-        get_aidl_sink_transport_instance(is_broadcaster_);
+            get_aidl_sink_transport_instance(is_broadcaster_);
     if (interface == nullptr) {
       log::error("sink client interface is nullptr");
       return;
@@ -321,7 +320,7 @@ void LeAudioClientInterface::Sink::StartSession() {
     if (is_aidl_offload_encoding_session(is_broadcaster_)) {
       if (is_broadcaster_) {
         audio_config.set<AudioConfigurationAIDL::leAudioBroadcastConfig>(
-            instance->LeAudioGetBroadcastConfig());
+                instance->LeAudioGetBroadcastConfig());
       } else {
         aidl::le_audio::LeAudioConfiguration le_audio_config = {};
         if (com_android_bluetooth_flags_leaudio_populate_leaudioconfig_at_start_session()) {
@@ -332,7 +331,7 @@ void LeAudioClientInterface::Sink::StartSession() {
       }
     } else {
       audio_config.set<AudioConfigurationAIDL::pcmConfig>(
-          instance->LeAudioGetSelectedHalPcmConfig());
+              instance->LeAudioGetSelectedHalPcmConfig());
     }
     if (!interface->UpdateAudioConfig(audio_config)) {
       log::error("cannot update audio config to HAL");
@@ -403,9 +402,9 @@ void LeAudioClientInterface::Sink::ConfirmStreamingRequest() {
     return;
   }
   aidl::BluetoothAudioSinkClientInterface* interface =
-      get_aidl_sink_client_interface(is_broadcaster_);
+          get_aidl_sink_client_interface(is_broadcaster_);
   aidl::le_audio::LeAudioSinkTransport* instance =
-      get_aidl_sink_transport_instance(is_broadcaster_);
+          get_aidl_sink_transport_instance(is_broadcaster_);
   if (interface == nullptr) {
     log::error("sink client interface is nullptr");
     return;
@@ -449,9 +448,9 @@ void LeAudioClientInterface::Sink::CancelStreamingRequest() {
     return;
   }
   aidl::BluetoothAudioSinkClientInterface* interface =
-      get_aidl_sink_client_interface(is_broadcaster_);
+          get_aidl_sink_client_interface(is_broadcaster_);
   aidl::le_audio::LeAudioSinkTransport* instance =
-      get_aidl_sink_transport_instance(is_broadcaster_);
+          get_aidl_sink_transport_instance(is_broadcaster_);
   if (interface == nullptr) {
     log::error("sink client interface is nullptr");
     return;
@@ -475,9 +474,9 @@ void LeAudioClientInterface::Sink::StopSession() {
     return;
   }
   aidl::BluetoothAudioSinkClientInterface* interface =
-      get_aidl_sink_client_interface(is_broadcaster_);
+          get_aidl_sink_client_interface(is_broadcaster_);
   aidl::le_audio::LeAudioSinkTransport* instance =
-      get_aidl_sink_transport_instance(is_broadcaster_);
+          get_aidl_sink_transport_instance(is_broadcaster_);
   if (interface == nullptr) {
     log::error("sink client interface is nullptr");
     return;
@@ -507,7 +506,7 @@ void LeAudioClientInterface::Sink::UpdateAudioConfigToHal(
     return;
   }
   aidl::BluetoothAudioSinkClientInterface* interface =
-      get_aidl_sink_client_interface(is_broadcaster_);
+          get_aidl_sink_client_interface(is_broadcaster_);
   if (interface == nullptr) {
     log::error("sink client interface is nullptr");
     return;
@@ -529,7 +528,7 @@ void LeAudioClientInterface::Sink::SetCodecPriority(
     return;
   }
   aidl::BluetoothAudioSinkClientInterface* interface =
-      get_aidl_sink_client_interface(is_broadcaster_);
+          get_aidl_sink_client_interface(is_broadcaster_);
   if (interface == nullptr) {
     log::error("sink client interface is nullptr");
     return;
@@ -551,7 +550,7 @@ LeAudioClientInterface::Sink::GetBroadcastConfig(
     return std::nullopt;
   }
   aidl::BluetoothAudioSinkClientInterface* interface =
-      get_aidl_sink_client_interface(is_broadcaster_);
+          get_aidl_sink_client_interface(is_broadcaster_);
   if (interface == nullptr) {
     log::error("sink client interface is nullptr");
     return std::nullopt;
@@ -590,7 +589,7 @@ LeAudioClientInterface::Sink::GetUnicastConfig(
           requirements.source_requirements, requirements.flags));
 
   aidl::BluetoothAudioSinkClientInterface* interface =
-      get_aidl_sink_client_interface(is_broadcaster_);
+          get_aidl_sink_client_interface(is_broadcaster_);
   if (interface == nullptr) {
     log::error("sink client interface is nullptr");
     return std::nullopt;
@@ -621,9 +620,9 @@ void LeAudioClientInterface::Sink::UpdateBroadcastAudioConfigToHal(
     return;
   }
   aidl::BluetoothAudioSinkClientInterface* interface =
-      get_aidl_sink_client_interface(is_broadcaster_);
+          get_aidl_sink_client_interface(is_broadcaster_);
   aidl::le_audio::LeAudioSinkTransport* instance =
-      get_aidl_sink_transport_instance(is_broadcaster_);
+          get_aidl_sink_transport_instance(is_broadcaster_);
   if (interface == nullptr) {
     log::error("sink client interface is nullptr");
     return;
@@ -639,7 +638,7 @@ void LeAudioClientInterface::Sink::UpdateBroadcastAudioConfigToHal(
 
   instance->LeAudioSetBroadcastConfig(offload_config);
   interface->UpdateAudioConfig(aidl::le_audio::broadcast_config_to_hal_audio_config(
-      instance->LeAudioGetBroadcastConfig()));
+          instance->LeAudioGetBroadcastConfig()));
 }
 
 void LeAudioClientInterface::Sink::SuspendedForReconfiguration() {
@@ -649,7 +648,7 @@ void LeAudioClientInterface::Sink::SuspendedForReconfiguration() {
     return;
   }
   aidl::BluetoothAudioSinkClientInterface* interface =
-      get_aidl_sink_client_interface(is_broadcaster_);
+          get_aidl_sink_client_interface(is_broadcaster_);
   if (interface == nullptr) {
     log::error("sink client interface is nullptr");
     return;
@@ -665,7 +664,7 @@ void LeAudioClientInterface::Sink::ReconfigurationComplete() {
     // FIXME: For now we have to workaround the missing API and use
     //        StreamSuspended() with SUCCESS_FINISHED ack code.
     aidl::BluetoothAudioSinkClientInterface* interface =
-        get_aidl_sink_client_interface(is_broadcaster_);
+            get_aidl_sink_client_interface(is_broadcaster_);
     if (interface == nullptr) {
       log::error("sink client interface is nullptr");
       return;
@@ -681,7 +680,7 @@ void LeAudioClientInterface::Sink::StreamSuspended() {
     // FIXME: For now we have to workaround the missing API and use
     //        StreamSuspended() with SUCCESS_FINISHED ack code.
     aidl::BluetoothAudioSinkClientInterface* interface =
-        get_aidl_sink_client_interface(is_broadcaster_);
+            get_aidl_sink_client_interface(is_broadcaster_);
     if (interface == nullptr) {
       log::error("sink client interface is nullptr");
       return;
@@ -695,7 +694,7 @@ size_t LeAudioClientInterface::Sink::Read(uint8_t* p_buf, uint32_t len) {
     return hidl::le_audio::LeAudioSinkTransport::interface->ReadAudioData(p_buf, len);
   }
   aidl::BluetoothAudioSinkClientInterface* interface =
-      get_aidl_sink_client_interface(is_broadcaster_);
+          get_aidl_sink_client_interface(is_broadcaster_);
   if (interface == nullptr) {
     log::error("sink client interface is nullptr");
     return 0;
@@ -748,7 +747,7 @@ void LeAudioClientInterface::Source::SetPcmParameters(const PcmParameters& param
     return;
   }
   aidl::le_audio::LeAudioSourceTransport* instance =
-      get_aidl_source_transport_instance(is_broadcast_sink_);
+          get_aidl_source_transport_instance(is_broadcast_sink_);
   if (instance == nullptr) {
     log::error("source transport instance is nullptr");
     return;
@@ -764,7 +763,7 @@ void LeAudioClientInterface::Source::SetRemoteDelay(uint16_t delay_report_ms) {
     return;
   }
   aidl::le_audio::LeAudioSourceTransport* instance =
-      get_aidl_source_transport_instance(is_broadcast_sink_);
+          get_aidl_source_transport_instance(is_broadcast_sink_);
   if (instance == nullptr) {
     log::error("source transport instance is nullptr");
     return;
@@ -786,9 +785,9 @@ void LeAudioClientInterface::Source::StartSession() {
     return;
   } else if (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::AIDL) {
     aidl::BluetoothAudioSourceClientInterface* interface =
-        get_aidl_source_client_interface(is_broadcast_sink_);
+            get_aidl_source_client_interface(is_broadcast_sink_);
     aidl::le_audio::LeAudioSourceTransport* instance =
-        get_aidl_source_transport_instance(is_broadcast_sink_);
+            get_aidl_source_transport_instance(is_broadcast_sink_);
     if (interface == nullptr) {
       log::error("source client interface is nullptr");
       return;
@@ -801,7 +800,7 @@ void LeAudioClientInterface::Source::StartSession() {
     if (is_aidl_offload_decoding_session(is_broadcast_sink_)) {
       if (is_broadcast_sink_) {
         audio_config.set<AudioConfigurationAIDL::leAudioBroadcastConfig>(
-            instance->LeAudioGetBroadcastConfig());
+                instance->LeAudioGetBroadcastConfig());
       } else {
         aidl::le_audio::LeAudioConfiguration le_audio_config = {};
         if (com_android_bluetooth_flags_leaudio_populate_leaudioconfig_at_start_session()) {
@@ -812,7 +811,7 @@ void LeAudioClientInterface::Source::StartSession() {
       }
     } else {
       audio_config.set<AudioConfigurationAIDL::pcmConfig>(
-          instance->LeAudioGetSelectedHalPcmConfig());
+              instance->LeAudioGetSelectedHalPcmConfig());
     }
 
     if (!interface->UpdateAudioConfig(audio_config)) {
@@ -830,7 +829,7 @@ void LeAudioClientInterface::Source::SuspendedForReconfiguration() {
     return;
   }
   aidl::BluetoothAudioSourceClientInterface* interface =
-      get_aidl_source_client_interface(is_broadcast_sink_);
+          get_aidl_source_client_interface(is_broadcast_sink_);
   if (interface == nullptr) {
     log::error("source client interface is nullptr");
     return;
@@ -846,7 +845,7 @@ void LeAudioClientInterface::Source::ReconfigurationComplete() {
     // FIXME: For now we have to workaround the missing API and use
     //        StreamSuspended() with SUCCESS_FINISHED ack code.
     aidl::BluetoothAudioSourceClientInterface* interface =
-        get_aidl_source_client_interface(is_broadcast_sink_);
+            get_aidl_source_client_interface(is_broadcast_sink_);
     if (interface == nullptr) {
       log::error("source client interface is nullptr");
       return;
@@ -862,7 +861,7 @@ void LeAudioClientInterface::Source::StreamSuspended() {
     // FIXME: For now we have to workaround the missing API and use
     //        StreamSuspended() with SUCCESS_FINISHED ack code.
     aidl::BluetoothAudioSourceClientInterface* interface =
-        get_aidl_source_client_interface(is_broadcast_sink_);
+            get_aidl_source_client_interface(is_broadcast_sink_);
     if (interface == nullptr) {
       log::error("source client interface is nullptr");
       return;
@@ -915,9 +914,9 @@ void LeAudioClientInterface::Source::ConfirmStreamingRequest() {
   }
 
   aidl::BluetoothAudioSourceClientInterface* interface =
-      get_aidl_source_client_interface(is_broadcast_sink_);
+          get_aidl_source_client_interface(is_broadcast_sink_);
   aidl::le_audio::LeAudioSourceTransport* instance =
-      get_aidl_source_transport_instance(is_broadcast_sink_);
+          get_aidl_source_transport_instance(is_broadcast_sink_);
   if (interface == nullptr) {
     log::error("source client interface is nullptr");
     return;
@@ -961,9 +960,9 @@ void LeAudioClientInterface::Source::CancelStreamingRequest() {
   }
 
   aidl::BluetoothAudioSourceClientInterface* interface =
-      get_aidl_source_client_interface(is_broadcast_sink_);
+          get_aidl_source_client_interface(is_broadcast_sink_);
   aidl::le_audio::LeAudioSourceTransport* instance =
-      get_aidl_source_transport_instance(is_broadcast_sink_);
+          get_aidl_source_transport_instance(is_broadcast_sink_);
   if (interface == nullptr) {
     log::error("source client interface is nullptr");
     return;
@@ -986,9 +985,9 @@ void LeAudioClientInterface::Source::StopSession() {
     return;
   }
   aidl::BluetoothAudioSourceClientInterface* interface =
-      get_aidl_source_client_interface(is_broadcast_sink_);
+          get_aidl_source_client_interface(is_broadcast_sink_);
   aidl::le_audio::LeAudioSourceTransport* instance =
-      get_aidl_source_transport_instance(is_broadcast_sink_);
+          get_aidl_source_transport_instance(is_broadcast_sink_);
   if (interface == nullptr) {
     log::error("source client interface is nullptr");
     return;
@@ -1007,7 +1006,7 @@ void LeAudioClientInterface::Source::UpdateAudioConfigToHal(
     return;
   }
   aidl::BluetoothAudioSourceClientInterface* interface =
-      get_aidl_source_client_interface(is_broadcast_sink_);
+          get_aidl_source_client_interface(is_broadcast_sink_);
   if (interface == nullptr) {
     log::error("source client interface is nullptr");
     return;
@@ -1029,7 +1028,7 @@ void LeAudioClientInterface::Source::SetCodecPriority(
     return;
   }
   aidl::BluetoothAudioSourceClientInterface* interface =
-      get_aidl_source_client_interface(is_broadcast_sink_);
+          get_aidl_source_client_interface(is_broadcast_sink_);
   if (interface == nullptr) {
     log::error("source client interface is nullptr");
     return;
@@ -1048,9 +1047,9 @@ void LeAudioClientInterface::Source::UpdateBroadcastAudioConfigToHal(
     return;
   }
   aidl::BluetoothAudioSourceClientInterface* interface =
-      get_aidl_source_client_interface(is_broadcast_sink_);
+          get_aidl_source_client_interface(is_broadcast_sink_);
   aidl::le_audio::LeAudioSourceTransport* instance =
-      get_aidl_source_transport_instance(is_broadcast_sink_);
+          get_aidl_source_transport_instance(is_broadcast_sink_);
   if (interface == nullptr) {
     log::error("source client interface is nullptr");
     return;
@@ -1066,7 +1065,7 @@ void LeAudioClientInterface::Source::UpdateBroadcastAudioConfigToHal(
 
   instance->LeAudioSetBroadcastConfig(offload_config);
   interface->UpdateAudioConfig(aidl::le_audio::broadcast_config_to_hal_audio_config(
-      instance->LeAudioGetBroadcastConfig()));
+          instance->LeAudioGetBroadcastConfig()));
 }
 
 size_t LeAudioClientInterface::Source::Write(const uint8_t* p_buf, uint32_t len) {
@@ -1074,7 +1073,7 @@ size_t LeAudioClientInterface::Source::Write(const uint8_t* p_buf, uint32_t len)
     return hidl::le_audio::LeAudioSourceTransport::interface->WriteAudioData(p_buf, len);
   }
   aidl::BluetoothAudioSourceClientInterface* interface =
-      get_aidl_source_client_interface(is_broadcast_sink_);
+          get_aidl_source_client_interface(is_broadcast_sink_);
   if (interface == nullptr) {
     log::error("source client interface is nullptr");
     return 0;
@@ -1091,7 +1090,7 @@ LeAudioClientInterface::Source::GetBroadcastConfig(
     return std::nullopt;
   }
   aidl::BluetoothAudioSourceClientInterface* interface =
-      get_aidl_source_client_interface(is_broadcast_sink_);
+          get_aidl_source_client_interface(is_broadcast_sink_);
   if (interface == nullptr) {
     log::error("source client interface is nullptr");
     return std::nullopt;
@@ -1310,7 +1309,7 @@ LeAudioClientInterface::Source* LeAudioClientInterface::GetSource(
               new aidl::le_audio::LeAudioSourceTransport(session_type, stream_cb);
       aidl::le_audio::LeAudioSourceTransport::interface_broadcast_ =
               new aidl::BluetoothAudioSourceClientInterface(
-                        aidl::le_audio::LeAudioSourceTransport::instance_broadcast_, message_loop);
+                      aidl::le_audio::LeAudioSourceTransport::instance_broadcast_, message_loop);
       if (!aidl::le_audio::LeAudioSourceTransport::interface_broadcast_->IsValid()) {
         log::warn("BluetoothAudio HAL for Le Audio is invalid?!");
         delete aidl::le_audio::LeAudioSourceTransport::interface_broadcast_;

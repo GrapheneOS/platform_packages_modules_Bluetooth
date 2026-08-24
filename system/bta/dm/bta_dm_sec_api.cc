@@ -115,7 +115,7 @@ void BTA_DmAddDevice(const RawAddress& bd_addr, const DEV_CLASS& dev_class,
                      const PairingType& pairing_type, const LinkKey& link_key, uint8_t key_type,
                      uint8_t pin_length) {
   get_security_client_interface().BTM_SecAddDevice(bd_addr, dev_class, pairing_type, link_key,
-                                                       key_type, pin_length);
+                                                   key_type, pin_length);
 }
 
 /** This function removes a device from the security database list of peer

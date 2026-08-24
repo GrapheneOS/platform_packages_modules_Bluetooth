@@ -89,8 +89,8 @@ void shim::Acl::GetConnectionPeerAddress(
   inc_func_call_count(__func__);
 }
 
-void shim::Acl::GetAdvertisingSetConnectedTo(
-        const RawAddress& /* remote_bda */, std::promise<std::optional<uint8_t>> /* promise */) {
+void shim::Acl::GetAdvertisingSetConnectedTo(const RawAddress& /* remote_bda */,
+                                             std::promise<std::optional<uint8_t>> /* promise */) {
   inc_func_call_count(__func__);
 }
 

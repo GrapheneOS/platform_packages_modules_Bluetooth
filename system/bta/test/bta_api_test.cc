@@ -54,6 +54,4 @@ TEST_F(BtaApiTest, bta_status_text) {
           bta_status_text(static_cast<tBTA_STATUS>(std::numeric_limits<uint8_t>::max())).c_str());
 }
 
-TEST_F(BtaApiTest, bta_ag_silence_ringer) {
-  BTA_AgSilenceRinger(1);
-}
+TEST_F(BtaApiTest, bta_ag_silence_ringer) { BTA_AgSilenceRinger(1); }

@@ -249,7 +249,8 @@ public:
   LeAudioGroupStateMachineImpl(Callbacks* state_machine_callbacks,
                                bluetooth::hci::iso_manager::IsoClientHandle iso_client_handle)
       : state_machine_callbacks_(state_machine_callbacks),
-        watchdog_(alarm_new("LeAudioStateMachineTimer")), iso_client_handle_(iso_client_handle) {
+        watchdog_(alarm_new("LeAudioStateMachineTimer")),
+        iso_client_handle_(iso_client_handle) {
     log_history_ = LeAudioLogHistory::Get();
   }
 
@@ -385,38 +386,38 @@ public:
         /* If configuration is needed but for sure CIG does not exist at this moment */
         [[fallthrough]];
 
-      case AseState::BTA_LE_AUDIO_ASE_STATE_IDLE:
-        if (!group->Configure(context_type, metadata_context_types, ccid_lists)) {
-          log::error("failed to set ASE configuration");
-          return false;
-        }
-
-        /* We are here only when CIG exists in idle state which might be due to controller
-         * misbehavior */
-        if (group->cig.GetState() == CigState::CREATED) {
-          log::warn("Cig is created for group_id: {}", group->group_id_);
-          group->cig.PrintCigState();
-        } else {
-          group->cig.GenerateCisIds(context_type);
-        }
-
-        /* All ASEs should aim to achieve target state */
-        SetTargetState(group, AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
-        bool result = false;
-        if (group->IsFastEnablePossible(group->GetConfigurationContextType())) {
-          result = PrepareCigForFastEnable(group);
-          if (result && group->cig.GetState() == CigState::CREATED) {
-            result = PrepareAndSendEnableToTheGroup(group);
+        case AseState::BTA_LE_AUDIO_ASE_STATE_IDLE:
+          if (!group->Configure(context_type, metadata_context_types, ccid_lists)) {
+            log::error("failed to set ASE configuration");
+            return false;
           }
-        } else {
-          result = PrepareAndSendCodecConfigToTheGroup(group);
-        }
 
-        if (!result) {
-          group->PrintDebugState();
-          ClearGroup(group, true);
-        }
-        break;
+          /* We are here only when CIG exists in idle state which might be due to controller
+           * misbehavior */
+          if (group->cig.GetState() == CigState::CREATED) {
+            log::warn("Cig is created for group_id: {}", group->group_id_);
+            group->cig.PrintCigState();
+          } else {
+            group->cig.GenerateCisIds(context_type);
+          }
+
+          /* All ASEs should aim to achieve target state */
+          SetTargetState(group, AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
+          bool result = false;
+          if (group->IsFastEnablePossible(group->GetConfigurationContextType())) {
+            result = PrepareCigForFastEnable(group);
+            if (result && group->cig.GetState() == CigState::CREATED) {
+              result = PrepareAndSendEnableToTheGroup(group);
+            }
+          } else {
+            result = PrepareAndSendCodecConfigToTheGroup(group);
+          }
+
+          if (!result) {
+            group->PrintDebugState();
+            ClearGroup(group, true);
+          }
+          break;
       }
       case AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED: {
         LeAudioDevice* leAudioDevice = group->GetFirstActiveDevice();
@@ -465,7 +466,7 @@ public:
         }
 
         log::verbose("group_id: {}, wait_for_cig_removal: {}, send_codec_config: {}",
-                   group->group_id_, wait_for_cig_removal, send_codec_config);
+                     group->group_id_, wait_for_cig_removal, send_codec_config);
 
         // Even stream is already configured for the context, update the metadata.
         group->SetMetadataContexts(metadata_context_types);
@@ -782,13 +783,13 @@ public:
     }
 
     log::info("Ctp result OK for group {} inTransition: {} , targetState: {}, currentState: {}",
-               group->group_id_, in_transition, ToString(target_state), ToString(current_state));
+              group->group_id_, in_transition, ToString(target_state), ToString(current_state));
   }
 
   static void set_ase_data_path(const RawAddress& addr, struct ase* ase, DataPathState state) {
     log::verbose("{}, ase_id: {}: {} -> {}", addr, ase->id,
-               bluetooth::common::ToString(ase->data_path_state),
-               bluetooth::common::ToString(state));
+                 bluetooth::common::ToString(ase->data_path_state),
+                 bluetooth::common::ToString(state));
     ase->data_path_state = state;
   }
 
@@ -1566,8 +1567,8 @@ public:
     }
     if (event->status != HCI_SUCCESS) {
       log::error("{}: failed to update CIS config 0x{:04x}, config_id: {}, status: {}",
-                leAudioDevice->address_, event->cis_conn_hdl, static_cast<int>(event->config_id),
-                ErrorCodeText((ErrorCode)event->status));
+                 leAudioDevice->address_, event->cis_conn_hdl, static_cast<int>(event->config_id),
+                 ErrorCodeText((ErrorCode)event->status));
       group->cig.SetState(CigState::RECOVERING);
       group->SetNotifyStreamingWhenCisUpdateCompleted(false);
       group->SetTargetUpdatePacketSequenceNumber(
@@ -1668,7 +1669,7 @@ public:
         }
         if (!pending_update_config_id.has_value() ||
             pending_update_config_id.value() == event->config_id) {
-            group->ClearPendingUpdateConfigId();
+          group->ClearPendingUpdateConfigId();
         }
 
         if (group->GetNotifyStreamingWhenCisUpdateCompleted()) {
@@ -2487,8 +2488,7 @@ private:
     auto active_config = group->GetActiveConfiguration();
 
     if (!active_config) {
-      log::warn("Active_config is null for group_id={}",
-                group->group_id_);
+      log::warn("Active_config is null for group_id={}", group->group_id_);
       return;
     }
 
@@ -2513,8 +2513,8 @@ private:
     for (const auto& sdu_pair : sdu_sizes_to_configure) {
       bluetooth::le_audio::ConfigKey key{.name = active_config->name, .sdu = sdu_pair};
       bool is_created = config_id_manager->IsConfigIdCreated(key);
-      log::info("Checking sdu_pair={}:{} is_created={}", sdu_pair.sink,
-                sdu_pair.source, is_created);
+      log::info("Checking sdu_pair={}:{} is_created={}", sdu_pair.sink, sdu_pair.source,
+                is_created);
       if (is_created) {
         continue;
       }

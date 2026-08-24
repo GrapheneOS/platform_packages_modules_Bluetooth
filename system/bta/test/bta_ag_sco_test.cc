@@ -516,10 +516,10 @@ TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, codec_negotiation_time
   alarm_callback_t codec_negotiation_cb = nullptr;
   void* codec_negotiation_data = nullptr;
   test::mock::osi_alarm::alarm_set_on_mloop.body =
-      [&](alarm_t* /* alarm */, uint64_t /* interval_ms */, alarm_callback_t cb, void* data) {
-        codec_negotiation_cb = cb;
-        codec_negotiation_data = data;
-      };
+          [&](alarm_t* /* alarm */, uint64_t /* interval_ms */, alarm_callback_t cb, void* data) {
+            codec_negotiation_cb = cb;
+            codec_negotiation_data = data;
+          };
 
   tBTA_AG_SCB scb{
           .peer_addr = kRawAddress,
@@ -535,7 +535,7 @@ TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, codec_negotiation_time
   constexpr uint8_t kHciLmpTranspntSupported = 0x08;
   dummy_features[2] |= kHciLmpTranspntSupported;
   EXPECT_CALL(btm_client_interface_, BTM_ReadRemoteFeatures(kRawAddress))
-      .WillOnce(Return(dummy_features));
+          .WillOnce(Return(dummy_features));
 
   // Provide a dummy callback to prevent crashes when the timeout handler notifies the app
   bta_ag_cb.p_cback = [](tBTA_AG_EVT /* event */, tBTA_AG* /* p_data */) {};
@@ -553,8 +553,8 @@ TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, codec_negotiation_time
   codec_negotiation_cb(codec_negotiation_data);
 
   bta_clear_active_device();
-  test::mock::osi_alarm::alarm_set_on_mloop.body =
-      [](alarm_t*, uint64_t, alarm_callback_t, void*) {};
+  test::mock::osi_alarm::alarm_set_on_mloop.body = [](alarm_t*, uint64_t, alarm_callback_t, void*) {
+  };
 }
 
 TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, codec_negotiation_timeout_offload_path) {
@@ -575,10 +575,10 @@ TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, codec_negotiation_time
   alarm_callback_t codec_negotiation_cb = nullptr;
   void* codec_negotiation_data = nullptr;
   test::mock::osi_alarm::alarm_set_on_mloop.body =
-      [&](alarm_t* /* alarm */, uint64_t /* interval_ms */, alarm_callback_t cb, void* data) {
-        codec_negotiation_cb = cb;
-        codec_negotiation_data = data;
-      };
+          [&](alarm_t* /* alarm */, uint64_t /* interval_ms */, alarm_callback_t cb, void* data) {
+            codec_negotiation_cb = cb;
+            codec_negotiation_data = data;
+          };
 
   tBTA_AG_SCB scb{
           .peer_addr = kRawAddress,
@@ -593,7 +593,7 @@ TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, codec_negotiation_time
   constexpr uint8_t kHciLmpTranspntSupported = 0x08;
   dummy_features[2] |= kHciLmpTranspntSupported;
   EXPECT_CALL(btm_client_interface_, BTM_ReadRemoteFeatures(kRawAddress))
-      .WillOnce(Return(dummy_features));
+          .WillOnce(Return(dummy_features));
 
   bta_ag_cb.p_cback = [](tBTA_AG_EVT /* event */, tBTA_AG* /* p_data */) {};
 
@@ -609,6 +609,6 @@ TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, codec_negotiation_time
   codec_negotiation_cb(codec_negotiation_data);
 
   bta_clear_active_device();
-  test::mock::osi_alarm::alarm_set_on_mloop.body =
-      [](alarm_t*, uint64_t, alarm_callback_t, void*) {};
+  test::mock::osi_alarm::alarm_set_on_mloop.body = [](alarm_t*, uint64_t, alarm_callback_t, void*) {
+  };
 }

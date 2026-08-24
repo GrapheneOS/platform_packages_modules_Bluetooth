@@ -313,8 +313,7 @@ static bool cfg2prop(const RawAddress* addr, bt_property_t* prop) {
 
       if (btif_config_get_str(bdstr, key, value, &size)) {
         Uuid* p_uuid = reinterpret_cast<Uuid*>(prop->val);
-        size_t num_uuids =
-                btif_split_uuids_string(value, p_uuid, prop->len / sizeof(Uuid));
+        size_t num_uuids = btif_split_uuids_string(value, p_uuid, prop->len / sizeof(Uuid));
         prop->len = num_uuids * sizeof(Uuid);
         ret = true;
       } else {
@@ -950,8 +949,8 @@ static void btif_storage_load_remote_device_properties(const RawAddress& remote_
                                &remote_properties[num_props]);
   num_props++;
 
-  btif_storage_get_remote_prop(remote_addr, BT_PROPERTY_REMOTE_FRIENDLY_NAME, &alias,
-                               sizeof(alias), &remote_properties[num_props]);
+  btif_storage_get_remote_prop(remote_addr, BT_PROPERTY_REMOTE_FRIENDLY_NAME, &alias, sizeof(alias),
+                               &remote_properties[num_props]);
   num_props++;
 
   uint32_t cod = 0;
@@ -960,12 +959,12 @@ static void btif_storage_load_remote_device_properties(const RawAddress& remote_
   num_props++;
 
   uint32_t devtype = 0;
-  btif_storage_get_remote_prop(remote_addr, BT_PROPERTY_TYPE_OF_DEVICE, &devtype,
-                               sizeof(devtype), &remote_properties[num_props]);
+  btif_storage_get_remote_prop(remote_addr, BT_PROPERTY_TYPE_OF_DEVICE, &devtype, sizeof(devtype),
+                               &remote_properties[num_props]);
   num_props++;
 
-  btif_storage_get_remote_prop(remote_addr, BT_PROPERTY_UUIDS, &remote_uuids,
-                               sizeof(remote_uuids), &remote_properties[num_props]);
+  btif_storage_get_remote_prop(remote_addr, BT_PROPERTY_UUIDS, &remote_uuids, sizeof(remote_uuids),
+                               &remote_properties[num_props]);
   num_props++;
 
   btif_storage_get_remote_prop(remote_addr, BT_PROPERTY_UUIDS_LE, &remote_uuids_le,

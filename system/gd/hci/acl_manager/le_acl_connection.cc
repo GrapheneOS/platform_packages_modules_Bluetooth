@@ -285,7 +285,7 @@ bool LeAclConnection::LeConnectionUpdate(uint16_t conn_interval_min, uint16_t co
                                             conn_latency, supervision_timeout, min_ce_length,
                                             max_ce_length),
           pimpl_->tracker.client_handler_->BindOnceOn(
-              this, &LeAclConnection::OnLeConnectionUpdateStatus));
+                  this, &LeAclConnection::OnLeConnectionUpdateStatus));
   return true;
 }
 

@@ -90,9 +90,9 @@ static constexpr uint8_t kMaxRetryCounterForCreateConfig = 0x03;
 static constexpr uint8_t kMaxRetryCounterForSetProcedureParameter = 0x0a;
 static constexpr uint32_t kCsEnableTimeoutMs = 5000;      // 5s
 static constexpr uint16_t kCommandRetryIntervalMs = 300;  // 300 ms
-static constexpr uint16_t kInvalidConnInterval = 0;  // valid value is from 0x0006 to 0x0C80
-static constexpr uint16_t kDefaultRasMtu = 247;      // Section 3.1.2 of RAP 1.0
-static constexpr uint8_t kAttHeaderSize = 5;         // Section 3.2.2.1 of RAS 1.0
+static constexpr uint16_t kInvalidConnInterval = 0;       // valid value is from 0x0006 to 0x0C80
+static constexpr uint16_t kDefaultRasMtu = 247;           // Section 3.1.2 of RAP 1.0
+static constexpr uint8_t kAttHeaderSize = 5;              // Section 3.2.2.1 of RAS 1.0
 static constexpr uint8_t kRasSegmentHeaderSize = 1;
 static constexpr uint16_t kEnableSecurityTimeoutMs = 10000;  // 10s
 static constexpr uint16_t kProcedureScheduleGuardMs = 1000;  // 1s
@@ -2716,18 +2716,18 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
               live_tracker->procedure_sequence_after_enable;
     }
 
-      for (size_t i = 0; i < procedure_data->rssi_reflector.size(); i++) {
-        live_tracker->reflector_rssi_sum += procedure_data->rssi_reflector[i];
-      }
-      live_tracker->reflector_rssi_count += procedure_data->rssi_reflector.size();
+    for (size_t i = 0; i < procedure_data->rssi_reflector.size(); i++) {
+      live_tracker->reflector_rssi_sum += procedure_data->rssi_reflector[i];
+    }
+    live_tracker->reflector_rssi_count += procedure_data->rssi_reflector.size();
 
-      try_send_data_to_hal(connection_handle, live_tracker, procedure_data);
+    try_send_data_to_hal(connection_handle, live_tracker, procedure_data);
 
-      // If the procedure is completed or aborted, delete all previous data
-      if (procedure_data->local_status != CsProcedureDoneStatus::PARTIAL_RESULTS &&
-          procedure_data->remote_status != CsProcedureDoneStatus::PARTIAL_RESULTS) {
-        delete_consumed_procedure_data(live_tracker, procedure_data->counter);
-      }
+    // If the procedure is completed or aborted, delete all previous data
+    if (procedure_data->local_status != CsProcedureDoneStatus::PARTIAL_RESULTS &&
+        procedure_data->remote_status != CsProcedureDoneStatus::PARTIAL_RESULTS) {
+      delete_consumed_procedure_data(live_tracker, procedure_data->counter);
+    }
   }
 
   static void delete_consumed_procedure_data(CsTracker* live_tracker, uint16_t current_counter) {
@@ -3293,7 +3293,7 @@ DistanceMeasurementManagerImpl::DistanceMeasurementManagerImpl(os::Handler* hand
 
 DistanceMeasurementManagerImpl::~DistanceMeasurementManagerImpl() {
   log::verbose("DistanceMeasurementManager module stopped !!");
-};
+}
 
 void DistanceMeasurementManagerImpl::RegisterDistanceMeasurementCallbacks(
         DistanceMeasurementCallbacks* callbacks) {

@@ -257,14 +257,14 @@ private:
 class BtifAvPeer {
 public:
   enum {
-    kFlagSuspending = 0x1,           // Local SUSPEND in progress; stack is waiting for response
-    kFlagRemoteSuspended = 0x2,      // Stream suspended by the remote device
-    kFlagStarting = 0x4,             // Local START in progress; stack is waiting for response
-    kFlagStopping = 0x8,             // Local STOP/CLOSE in progress; stack is waiting for response
-    kFlagPendingReconfigure = 0x10,  // Reconfig pending, waiting for START process to finished
-    kFlagReconfiguring = 0x20,       // Reconfiguring is active, stack is waiting for response
-    kFlagPendingStart = 0x40,        // START pending, waiting for Reconfig process to finish
-    kFlagPendingOffloadStart = 0x80, // Offload START in progress
+    kFlagSuspending = 0x1,            // Local SUSPEND in progress; stack is waiting for response
+    kFlagRemoteSuspended = 0x2,       // Stream suspended by the remote device
+    kFlagStarting = 0x4,              // Local START in progress; stack is waiting for response
+    kFlagStopping = 0x8,              // Local STOP/CLOSE in progress; stack is waiting for response
+    kFlagPendingReconfigure = 0x10,   // Reconfig pending, waiting for START process to finished
+    kFlagReconfiguring = 0x20,        // Reconfiguring is active, stack is waiting for response
+    kFlagPendingStart = 0x40,         // START pending, waiting for Reconfig process to finish
+    kFlagPendingOffloadStart = 0x80,  // Offload START in progress
   };
   static constexpr uint64_t kTimeoutAvOpenOnRcMs = 2 * 1000;  // 2s
 
@@ -2477,9 +2477,8 @@ bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_da
       break;
 
     case tBTA_AV_EVT::RECONFIG:
-      log::info("Peer {} : event={} status={} restart_output={} flags={}",
-                peer_.PeerAddress(), event, p_av->reconfig.status,
-                p_av->reconfig.restart_output, peer_.FlagsToString());
+      log::info("Peer {} : event={} status={} restart_output={} flags={}", peer_.PeerAddress(),
+                event, p_av->reconfig.status, p_av->reconfig.restart_output, peer_.FlagsToString());
       peer_.ClearFlags(BtifAvPeer::kFlagReconfiguring);
       if (!p_av->reconfig.restart_output) {
         log::info("Peer {} : reconfiguration without stream restart", peer_.PeerAddress());
@@ -2840,9 +2839,8 @@ bool BtifAvStateMachine::StateStarted::ProcessEvent(tBTA_AV_EVT event, void* p_d
       break;
 
     case tBTA_AV_EVT::RECONFIG:
-      log::info("Peer {} : event={} status={} restart_output={} flags={}",
-                peer_.PeerAddress(), event, p_av->reconfig.status,
-                p_av->reconfig.restart_output, peer_.FlagsToString());
+      log::info("Peer {} : event={} status={} restart_output={} flags={}", peer_.PeerAddress(),
+                event, p_av->reconfig.status, p_av->reconfig.restart_output, peer_.FlagsToString());
       peer_.ClearFlags(BtifAvPeer::kFlagReconfiguring);
       break;
 

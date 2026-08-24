@@ -397,4 +397,3 @@ TEST_F(BtaJvTest, bta_jv_enable__scn_search_index_flag_disabled) {
   bta_jv_enable(nullptr);
   EXPECT_EQ(1, bta_jv_cb.scn_search_index);
 }
-

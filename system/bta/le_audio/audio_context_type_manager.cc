@@ -74,9 +74,9 @@ public:
         continue;
       }
 
-      log::info("usage={}({}), content_type={}({}), gain={:f}, tag:{}",
-                   usageToString(track.usage), track.usage, contentTypeToString(track.content_type),
-                   track.content_type, track.gain, entry.tags);
+      log::info("usage={}({}), content_type={}({}), gain={:f}, tag:{}", usageToString(track.usage),
+                track.usage, contentTypeToString(track.content_type), track.content_type,
+                track.gain, entry.tags);
 
       auto context_type = AudioContentToLeAudioContext(track.content_type, track.usage);
       if (isMetadataTagPresent(entry.tags, "VX_AOSP_SAMPLESOUND")) {
