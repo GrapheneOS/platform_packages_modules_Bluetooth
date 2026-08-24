@@ -41,7 +41,36 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.take
 import pandora.GATTGrpc.GATTImplBase
-import pandora.GattProto.*
+import pandora.GattProto.AttValue
+import pandora.GattProto.ClearCacheRequest
+import pandora.GattProto.ClearCacheResponse
+import pandora.GattProto.DiscoverServiceByUuidRequest
+import pandora.GattProto.DiscoverServicesRequest
+import pandora.GattProto.DiscoverServicesResponse
+import pandora.GattProto.DiscoverServicesSdpRequest
+import pandora.GattProto.DiscoverServicesSdpResponse
+import pandora.GattProto.EnableValue
+import pandora.GattProto.ExchangeMTURequest
+import pandora.GattProto.ExchangeMTUResponse
+import pandora.GattProto.GattCharacteristic
+import pandora.GattProto.GattCharacteristicDescriptor
+import pandora.GattProto.GattService
+import pandora.GattProto.ReadCharacteristicDescriptorRequest
+import pandora.GattProto.ReadCharacteristicDescriptorResponse
+import pandora.GattProto.ReadCharacteristicRequest
+import pandora.GattProto.ReadCharacteristicResponse
+import pandora.GattProto.ReadCharacteristicsFromUuidRequest
+import pandora.GattProto.ReadCharacteristicsFromUuidResponse
+import pandora.GattProto.RegisterServiceRequest
+import pandora.GattProto.RegisterServiceResponse
+import pandora.GattProto.ServiceType
+import pandora.GattProto.SetCharacteristicNotificationFromHandleRequest
+import pandora.GattProto.SetCharacteristicNotificationFromHandleResponse
+import pandora.GattProto.WaitCharacteristicNotificationRequest
+import pandora.GattProto.WaitCharacteristicNotificationResponse
+import pandora.GattProto.WriteRequest
+import pandora.GattProto.WriteResponse
+import pandora.GattProto.WriteWithoutResponseRequest
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class Gatt(private val context: Context) : GATTImplBase(), Closeable {
@@ -78,10 +107,10 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         request: ExchangeMTURequest,
         responseObserver: StreamObserver<ExchangeMTUResponse>,
     ) {
-        grpcUnary<ExchangeMTUResponse>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             val mtu = request.mtu
             Log.i(TAG, "exchangeMTU MTU=$mtu")
-            if (!GattInstance.get(request.connection.address).mGatt.requestMtu(mtu)) {
+            if (!GattInstance.get(request.connection.address).gatt.requestMtu(mtu)) {
                 throw RuntimeException("Error on requesting MTU $mtu")
             }
             ExchangeMTUResponse.newBuilder().build()
@@ -92,10 +121,10 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         request: WriteRequest,
         responseObserver: StreamObserver<WriteResponse>,
     ) {
-        grpcUnary<WriteResponse>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             Log.i(TAG, "writeAttFromHandle handle=${request.handle}")
             val gattInstance = GattInstance.get(request.connection.address)
-            var characteristic: BluetoothGattCharacteristic? =
+            val characteristic: BluetoothGattCharacteristic? =
                 getCharacteristicWithHandle(request.handle, gattInstance)
             if (characteristic == null) {
                 val descriptor: BluetoothGattDescriptor? =
@@ -127,7 +156,7 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         request: WriteWithoutResponseRequest,
         responseObserver: StreamObserver<Empty>,
     ) {
-        grpcUnary<Empty>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             Log.i(TAG, "writeAttFromHandleWithoutResponse handle=${request.handle}")
             val gattInstance = GattInstance.get(request.connection.address)
             val characteristic: BluetoothGattCharacteristic? =
@@ -162,13 +191,13 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         request: DiscoverServiceByUuidRequest,
         responseObserver: StreamObserver<DiscoverServicesResponse>,
     ) {
-        grpcUnary<DiscoverServicesResponse>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             val gattInstance = GattInstance.get(request.connection.address)
             Log.i(TAG, "discoverServiceByUuid uuid=${request.uuid}")
             // In some cases, GATT starts a discovery immediately after being connected, so
             // we need to wait until the service discovery is finished to be able to discover again.
             tryDiscoverServices(gattInstance)
-            check(gattInstance.mGatt.discoverServiceByUuid(UUID.fromString(request.uuid)))
+            check(gattInstance.gatt.discoverServiceByUuid(UUID.fromString(request.uuid)))
             // BluetoothGatt#discoverServiceByUuid does not trigger any callback and does not return
             // any service, the API was made for PTS testing only.
             DiscoverServicesResponse.newBuilder().build()
@@ -179,19 +208,19 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         request: DiscoverServicesRequest,
         responseObserver: StreamObserver<DiscoverServicesResponse>,
     ) {
-        grpcUnary<DiscoverServicesResponse>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             Log.i(TAG, "discoverServices")
             val gattInstance = GattInstance.get(request.connection.address)
 
             if (request.force) {
                 tryDiscoverServices(gattInstance)
                 gattInstance.clearServicesDiscovered()
-                check(gattInstance.mGatt.refresh())
+                check(gattInstance.gatt.refresh())
             }
-            check(gattInstance.mGatt.discoverServices())
+            check(gattInstance.gatt.discoverServices())
             gattInstance.waitForDiscoveryEnd()
             DiscoverServicesResponse.newBuilder()
-                .addAllServices(generateServicesList(gattInstance.mGatt.services, 1))
+                .addAllServices(generateServicesList(gattInstance.gatt.services.orEmpty(), 1))
                 .build()
         }
     }
@@ -200,19 +229,19 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         request: DiscoverServicesSdpRequest,
         responseObserver: StreamObserver<DiscoverServicesSdpResponse>,
     ) {
-        grpcUnary<DiscoverServicesSdpResponse>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             Log.i(TAG, "discoverServicesSdp")
             val bluetoothDevice = request.address.toBluetoothDevice(bluetoothAdapter)
             check(bluetoothDevice.fetchUuidsWithSdp())
             // Several ACTION_UUID could be sent and some of them are empty (null)
             flow
-                .filter { it.getAction() == BluetoothDevice.ACTION_UUID }
+                .filter { it.action == BluetoothDevice.ACTION_UUID }
                 .filter { it.getBluetoothDeviceExtra() == bluetoothDevice }
                 .take(2)
-                .filter { bluetoothDevice.getUuids() != null }
+                .filter { bluetoothDevice.uuids != null }
                 .first()
             val uuidsList = arrayListOf<String>()
-            for (parcelUuid in bluetoothDevice.getUuids()) {
+            for (parcelUuid in bluetoothDevice.uuids.orEmpty()) {
                 uuidsList.add(parcelUuid.toString().uppercase())
             }
             DiscoverServicesSdpResponse.newBuilder().addAllServiceUuids(uuidsList).build()
@@ -223,10 +252,10 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         request: ClearCacheRequest,
         responseObserver: StreamObserver<ClearCacheResponse>,
     ) {
-        grpcUnary<ClearCacheResponse>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             Log.i(TAG, "clearCache")
             val gattInstance = GattInstance.get(request.connection.address)
-            check(gattInstance.mGatt.refresh())
+            check(gattInstance.gatt.refresh())
             ClearCacheResponse.newBuilder().build()
         }
     }
@@ -235,7 +264,7 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         request: ReadCharacteristicRequest,
         responseObserver: StreamObserver<ReadCharacteristicResponse>,
     ) {
-        grpcUnary<ReadCharacteristicResponse>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             Log.i(TAG, "readCharacteristicFromHandle handle=${request.handle}")
             val gattInstance = GattInstance.get(request.connection.address)
             val characteristic: BluetoothGattCharacteristic? =
@@ -255,7 +284,7 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         request: ReadCharacteristicsFromUuidRequest,
         responseObserver: StreamObserver<ReadCharacteristicsFromUuidResponse>,
     ) {
-        grpcUnary<ReadCharacteristicsFromUuidResponse>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             Log.i(TAG, "readCharacteristicsFromUuid uuid=${request.uuid}")
             val gattInstance = GattInstance.get(request.connection.address)
             tryDiscoverServices(gattInstance)
@@ -275,7 +304,7 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         request: ReadCharacteristicDescriptorRequest,
         responseObserver: StreamObserver<ReadCharacteristicDescriptorResponse>,
     ) {
-        grpcUnary<ReadCharacteristicDescriptorResponse>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             Log.i(TAG, "readCharacteristicDescriptorFromHandle handle=${request.handle}")
             val gattInstance = GattInstance.get(request.connection.address)
             val descriptor: BluetoothGattDescriptor? =
@@ -299,19 +328,19 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
             Log.i(TAG, "registerService")
             val service =
                 BluetoothGattService(UUID.fromString(request.service.uuid), SERVICE_TYPE_PRIMARY)
-            for (characteristic_params in request.service.characteristicsList) {
+            for (characteristicParams in request.service.characteristicsList) {
                 val characteristic =
                     BluetoothGattCharacteristic(
-                        UUID.fromString(characteristic_params.uuid),
-                        characteristic_params.properties,
-                        characteristic_params.permissions,
+                        UUID.fromString(characteristicParams.uuid),
+                        characteristicParams.properties,
+                        characteristicParams.permissions,
                     )
-                for (descriptor_params in characteristic_params.descriptorsList) {
+                for (descriptorParams in characteristicParams.descriptorsList) {
                     characteristic.addDescriptor(
                         BluetoothGattDescriptor(
-                            UUID.fromString(descriptor_params.uuid),
-                            descriptor_params.properties,
-                            descriptor_params.permissions,
+                            UUID.fromString(descriptorParams.uuid),
+                            descriptorParams.properties,
+                            descriptorParams.permissions,
                         )
                     )
                 }
@@ -339,14 +368,14 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         request: SetCharacteristicNotificationFromHandleRequest,
         responseObserver: StreamObserver<SetCharacteristicNotificationFromHandleResponse>,
     ) {
-        grpcUnary<SetCharacteristicNotificationFromHandleResponse>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             Log.i(TAG, "SetCharcteristicNotificationFromHandle")
             val gattInstance = GattInstance.get(request.connection.address)
             val descriptor: BluetoothGattDescriptor? =
                 getDescriptorWithHandle(request.handle, gattInstance)
             checkNotNull(descriptor) { "Found no descriptor with handle ${request.handle}" }
-            var characteristic = descriptor.getCharacteristic()
-            gattInstance.mGatt.setCharacteristicNotification(characteristic, true)
+            val characteristic = descriptor.characteristic
+            gattInstance.gatt.setCharacteristicNotification(characteristic, true)
             if (request.enableValue == EnableValue.ENABLE_INDICATION_VALUE) {
                 val valueWrote =
                     gattInstance.writeDescriptorBlocking(
@@ -375,12 +404,12 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         request: WaitCharacteristicNotificationRequest,
         responseObserver: StreamObserver<WaitCharacteristicNotificationResponse>,
     ) {
-        grpcUnary<WaitCharacteristicNotificationResponse>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             val gattInstance = GattInstance.get(request.connection.address)
             val descriptor: BluetoothGattDescriptor? =
                 getDescriptorWithHandle(request.handle, gattInstance)
             checkNotNull(descriptor) { "Found no descriptor with handle ${request.handle}" }
-            var characteristic = descriptor.getCharacteristic()
+            val characteristic = descriptor.characteristic
             val characteristicNotificationReceived =
                 gattInstance.waitForOnCharacteristicChanged(characteristic)
             WaitCharacteristicNotificationResponse.newBuilder()
@@ -398,7 +427,7 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         gattInstance: GattInstance,
     ): BluetoothGattCharacteristic? {
         tryDiscoverServices(gattInstance)
-        for (service: BluetoothGattService in gattInstance.mGatt.services.orEmpty()) {
+        for (service: BluetoothGattService in gattInstance.gatt.services.orEmpty()) {
             for (characteristic: BluetoothGattCharacteristic in service.characteristics) {
                 if (characteristic.instanceId == handle) {
                     return characteristic
@@ -417,10 +446,10 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         gattInstance: GattInstance,
     ): BluetoothGattDescriptor? {
         tryDiscoverServices(gattInstance)
-        for (service: BluetoothGattService in gattInstance.mGatt.services.orEmpty()) {
+        for (service: BluetoothGattService in gattInstance.gatt.services.orEmpty()) {
             for (characteristic: BluetoothGattCharacteristic in service.characteristics) {
                 for (descriptor: BluetoothGattDescriptor in characteristic.descriptors) {
-                    if (descriptor.getInstanceId() == handle) {
+                    if (descriptor.instanceId == handle) {
                         return descriptor
                     }
                 }
@@ -438,11 +467,11 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         for (service in servicesList) {
             val serviceBuilder =
                 GattService.newBuilder()
-                    .setHandle(service.getInstanceId())
+                    .setHandle(service.instanceId)
                     .setServiceType(ServiceType.forNumber(service.type))
-                    .setUuid(service.getUuid().toString().uppercase())
+                    .setUuid(service.uuid.toString().uppercase())
                     .addAllIncludedServices(
-                        generateServicesList(service.getIncludedServices(), dpth + 1)
+                        generateServicesList(service.includedServices, dpth + 1)
                     )
                     .addAllCharacteristics(generateCharacteristicsList(service.characteristics))
             newServicesList.add(serviceBuilder.build())
@@ -458,11 +487,11 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         for (characteristic in characteristicsList) {
             val characteristicBuilder =
                 GattCharacteristic.newBuilder()
-                    .setProperties(characteristic.getProperties())
-                    .setPermissions(characteristic.getPermissions())
-                    .setUuid(characteristic.getUuid().toString().uppercase())
-                    .addAllDescriptors(generateDescriptorsList(characteristic.getDescriptors()))
-                    .setHandle(characteristic.getInstanceId())
+                    .setProperties(characteristic.properties)
+                    .setPermissions(characteristic.permissions)
+                    .setUuid(characteristic.uuid.toString().uppercase())
+                    .addAllDescriptors(generateDescriptorsList(characteristic.descriptors))
+                    .setHandle(characteristic.instanceId)
             newCharacteristicsList.add(characteristicBuilder.build())
         }
         return newCharacteristicsList
@@ -476,9 +505,9 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         for (descriptor in descriptorsList) {
             val descriptorBuilder =
                 GattCharacteristicDescriptor.newBuilder()
-                    .setHandle(descriptor.getInstanceId())
-                    .setPermissions(descriptor.getPermissions())
-                    .setUuid(descriptor.getUuid().toString().uppercase())
+                    .setHandle(descriptor.instanceId)
+                    .setPermissions(descriptor.permissions)
+                    .setUuid(descriptor.uuid.toString().uppercase())
             newDescriptorsList.add(descriptorBuilder.build())
         }
         return newDescriptorsList
@@ -502,7 +531,7 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
     }
 
     private suspend fun tryDiscoverServices(gattInstance: GattInstance) {
-        if (!gattInstance.servicesDiscovered() && !gattInstance.mGatt.discoverServices()) {
+        if (!gattInstance.servicesDiscovered() && !gattInstance.gatt.discoverServices()) {
             throw RuntimeException("Error on discovering services for $gattInstance")
         } else {
             gattInstance.waitForDiscoveryEnd()

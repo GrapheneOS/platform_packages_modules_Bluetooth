@@ -27,37 +27,21 @@ class MockConnection : Connection() {
         connectionCapabilities = CAPABILITY_MUTE or CAPABILITY_SUPPORT_HOLD or CAPABILITY_HOLD
     }
 
-    override fun onAnswer() {
-        setActive()
-    }
+    override fun onAnswer() = setActive()
 
-    override fun onDisconnect() {
-        cleanupAndDestroy(DisconnectCause(DisconnectCause.LOCAL))
-    }
+    override fun onDisconnect() = cleanupAndDestroy(DisconnectCause(DisconnectCause.LOCAL))
 
-    override fun onAbort() {
-        cleanupAndDestroy(DisconnectCause(DisconnectCause.CANCELED))
-    }
+    override fun onAbort() = cleanupAndDestroy(DisconnectCause(DisconnectCause.CANCELED))
 
-    override fun onReject() {
-        cleanupAndDestroy(DisconnectCause(DisconnectCause.REJECTED))
-    }
+    override fun onReject() = cleanupAndDestroy(DisconnectCause(DisconnectCause.REJECTED))
 
-    override fun onReject(rejectReason: Int) {
-        onReject()
-    }
+    override fun onReject(rejectReason: Int) = onReject()
 
-    override fun onReject(replyMessage: String) {
-        onReject()
-    }
+    override fun onReject(replyMessage: String) = onReject()
 
-    override fun onHold() {
-        setOnHold()
-    }
+    override fun onHold() = setOnHold()
 
-    override fun onUnhold() {
-        setActive()
-    }
+    override fun onUnhold() = setActive()
 
     private fun cleanupAndDestroy(cause: DisconnectCause) {
         setDisconnected(cause)

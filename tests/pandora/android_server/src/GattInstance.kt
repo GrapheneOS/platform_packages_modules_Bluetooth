@@ -31,19 +31,19 @@ import com.google.protobuf.ByteString
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import pandora.GattProto.*
+import pandora.GattProto.AttStatusCode
 
 /** GattInstance extends and simplifies Android GATT APIs without re-implementing them. */
 @kotlinx.coroutines.ExperimentalCoroutinesApi
-class GattInstance(val mDevice: BluetoothDevice, val mTransport: Int, val mContext: Context) {
-    val mGatt: BluetoothGatt
+class GattInstance(val device: BluetoothDevice, val transport: Int, val context: Context) {
+    val gatt: BluetoothGatt
 
-    private var mServiceDiscovered = MutableStateFlow(false)
-    private var mConnectionState = MutableStateFlow(STATE_DISCONNECTED)
-    private var mValuesRead = MutableStateFlow(0)
-    private var mValueWrote = MutableStateFlow(false)
-    private var mOnCharacteristicChanged = MutableStateFlow(false)
-    private var mCharacteristicChangedMap: MutableMap<BluetoothGattCharacteristic, Boolean> =
+    private var serviceDiscovered = MutableStateFlow(false)
+    private var connectionState = MutableStateFlow(STATE_DISCONNECTED)
+    private var valuesRead = MutableStateFlow(0)
+    private var valueWrote = MutableStateFlow(false)
+    private var onCharacteristicChanged = MutableStateFlow(false)
+    private var characteristicChangedMap: MutableMap<BluetoothGattCharacteristic, Boolean> =
         mutableMapOf()
 
     /**
@@ -56,33 +56,33 @@ class GattInstance(val mDevice: BluetoothDevice, val mTransport: Int, val mConte
         var handle: Int,
         var value: ByteString?,
         var status: AttStatusCode,
-    ) {}
+    )
 
-    private var mGattInstanceValuesRead = arrayListOf<GattInstanceValueRead>()
+    private var gattInstanceValuesRead = arrayListOf<GattInstanceValueRead>()
 
-    class GattInstanceValueWrote(var uuid: UUID?, var handle: Int, var status: AttStatusCode) {}
+    class GattInstanceValueWrote(var uuid: UUID?, var handle: Int, var status: AttStatusCode)
 
-    private var mGattInstanceValueWrote =
+    private var gattInstanceValueWrote =
         GattInstanceValueWrote(null, 0, AttStatusCode.UNKNOWN_ERROR)
 
-    private val mCallback =
+    private val callback =
         object : BluetoothGattCallback() {
             override fun onConnectionStateChange(
                 bluetoothGatt: BluetoothGatt,
                 status: Int,
                 newState: Int,
             ) {
-                Log.i(TAG, "$mDevice connection state changed to $newState")
-                mConnectionState.value = newState
+                Log.i(TAG, "$device connection state changed to $newState")
+                connectionState.value = newState
                 if (newState == STATE_DISCONNECTED) {
-                    gattInstances.remove(mDevice.address)
+                    gattInstances.remove(device.address)
                 }
             }
 
             override fun onServicesDiscovered(bluetoothGatt: BluetoothGatt, status: Int) {
                 if (status == BluetoothGatt.GATT_SUCCESS) {
-                    Log.i(TAG, "Services have been discovered for $mDevice")
-                    mServiceDiscovered.value = true
+                    Log.i(TAG, "Services have been discovered for $device")
+                    serviceDiscovered.value = true
                 }
             }
 
@@ -93,14 +93,14 @@ class GattInstance(val mDevice: BluetoothDevice, val mTransport: Int, val mConte
                 status: Int,
             ) {
                 Log.i(TAG, "onCharacteristicRead, status: $status")
-                for (gattInstanceValueRead: GattInstanceValueRead in mGattInstanceValuesRead) {
+                for (gattInstanceValueRead: GattInstanceValueRead in gattInstanceValuesRead) {
                     if (
-                        characteristic.getUuid() == gattInstanceValueRead.uuid &&
-                            characteristic.getInstanceId() == gattInstanceValueRead.handle
+                        characteristic.uuid == gattInstanceValueRead.uuid &&
+                            characteristic.instanceId == gattInstanceValueRead.handle
                     ) {
                         gattInstanceValueRead.value = ByteString.copyFrom(value)
                         gattInstanceValueRead.status = AttStatusCode.forNumber(status)
-                        mValuesRead.value++
+                        valuesRead.value++
                     }
                 }
             }
@@ -112,14 +112,14 @@ class GattInstance(val mDevice: BluetoothDevice, val mTransport: Int, val mConte
                 value: ByteArray,
             ) {
                 Log.i(TAG, "onDescriptorRead, status: $status")
-                for (gattInstanceValueRead: GattInstanceValueRead in mGattInstanceValuesRead) {
+                for (gattInstanceValueRead: GattInstanceValueRead in gattInstanceValuesRead) {
                     if (
-                        descriptor.getUuid() == gattInstanceValueRead.uuid &&
-                            descriptor.getInstanceId() >= gattInstanceValueRead.handle
+                        descriptor.uuid == gattInstanceValueRead.uuid &&
+                            descriptor.instanceId >= gattInstanceValueRead.handle
                     ) {
                         gattInstanceValueRead.value = ByteString.copyFrom(value)
                         gattInstanceValueRead.status = AttStatusCode.forNumber(status)
-                        mValuesRead.value++
+                        valuesRead.value++
                     }
                 }
             }
@@ -130,8 +130,8 @@ class GattInstance(val mDevice: BluetoothDevice, val mTransport: Int, val mConte
                 status: Int,
             ) {
                 Log.i(TAG, "onCharacteristicWrite, status: $status")
-                mGattInstanceValueWrote.status = AttStatusCode.forNumber(status)
-                mValueWrote.value = true
+                gattInstanceValueWrote.status = AttStatusCode.forNumber(status)
+                valueWrote.value = true
             }
 
             override fun onDescriptorWrite(
@@ -140,8 +140,8 @@ class GattInstance(val mDevice: BluetoothDevice, val mTransport: Int, val mConte
                 status: Int,
             ) {
                 Log.i(TAG, "onDescriptorWrite, status: $status")
-                mGattInstanceValueWrote.status = AttStatusCode.forNumber(status)
-                mValueWrote.value = true
+                gattInstanceValueWrote.status = AttStatusCode.forNumber(status)
+                valueWrote.value = true
             }
 
             override fun onCharacteristicChanged(
@@ -152,110 +152,100 @@ class GattInstance(val mDevice: BluetoothDevice, val mTransport: Int, val mConte
                 Log.i(
                     TAG,
                     "onCharacteristicChanged, characteristic: " +
-                        characteristic.getUuid().toString().uppercase(),
+                        characteristic.uuid.toString().uppercase(),
                 )
-                mCharacteristicChangedMap[characteristic] = true
-                mOnCharacteristicChanged.value = true
+                characteristicChangedMap[characteristic] = true
+                onCharacteristicChanged.value = true
             }
         }
 
     init {
         if (!isBLETransport()) {
-            require(isBonded()) { "Trying to connect non BLE GATT on a not bonded device $mDevice" }
+            require(isBonded()) { "Trying to connect non BLE GATT on a not bonded device $device" }
         }
-        require(gattInstances.get(mDevice.address) == null) {
-            "Trying to connect GATT on an already connected device $mDevice"
+        require(gattInstances[device.address] == null) {
+            "Trying to connect GATT on an already connected device $device"
         }
 
-        val gatt = mDevice.connectGatt(mContext, false, mCallback, mTransport)
-        mGatt = checkNotNull(gatt) { "Failed to connect GATT on $mDevice" }
+        val connectedGatt = device.connectGatt(context, false, callback, transport)
+        gatt = checkNotNull(connectedGatt) { "Failed to connect GATT on $device" }
 
-        gattInstances.put(mDevice.address, this)
+        gattInstances[device.address] = this
     }
 
-    fun isConnected(): Boolean {
-        return mConnectionState.value == STATE_CONNECTED
-    }
+    fun isConnected(): Boolean = connectionState.value == STATE_CONNECTED
 
-    fun isDisconnected(): Boolean {
-        return mConnectionState.value == STATE_DISCONNECTED
-    }
+    fun isDisconnected(): Boolean = connectionState.value == STATE_DISCONNECTED
 
-    fun isBonded(): Boolean {
-        return mDevice.getBondState() == BluetoothDevice.BOND_BONDED
-    }
+    fun isBonded(): Boolean = device.bondState == BluetoothDevice.BOND_BONDED
 
-    fun isBLETransport(): Boolean {
-        return mTransport == BluetoothDevice.TRANSPORT_LE
-    }
+    fun isBLETransport(): Boolean = transport == BluetoothDevice.TRANSPORT_LE
 
-    fun servicesDiscovered(): Boolean {
-        return mServiceDiscovered.value
-    }
+    fun servicesDiscovered(): Boolean = serviceDiscovered.value
 
     fun clearServicesDiscovered() {
-        mServiceDiscovered.value = false
+        serviceDiscovered.value = false
     }
 
     suspend fun waitForOnCharacteristicChanged(
         characteristic: BluetoothGattCharacteristic
     ): Boolean {
-        if (mOnCharacteristicChanged.value == false) {
-            mOnCharacteristicChanged.first { it == true }
+        if (!onCharacteristicChanged.value) {
+            onCharacteristicChanged.first { it }
         }
-        return mCharacteristicChangedMap[characteristic] == true
+        return characteristicChangedMap[characteristic] == true
     }
 
     suspend fun waitForState(newState: Int) {
-        if (mConnectionState.value != newState) {
-            mConnectionState.first { it == newState }
+        if (connectionState.value != newState) {
+            connectionState.first { it == newState }
         }
     }
 
     suspend fun waitForDiscoveryEnd() {
-        if (mServiceDiscovered.value != true) {
-            mServiceDiscovered.first { it == true }
+        if (!serviceDiscovered.value) {
+            serviceDiscovered.first { it }
         }
     }
 
     suspend fun waitForValuesReadEnd() {
-        if (mValuesRead.value < mGattInstanceValuesRead.size) {
-            mValuesRead.first { it == mGattInstanceValuesRead.size }
+        if (valuesRead.value < gattInstanceValuesRead.size) {
+            valuesRead.first { it == gattInstanceValuesRead.size }
         }
-        mValuesRead.value = 0
+        valuesRead.value = 0
     }
 
     suspend fun waitForValuesRead() {
-        if (mValuesRead.value < mGattInstanceValuesRead.size) {
-            mValuesRead.first { it == mGattInstanceValuesRead.size }
+        if (valuesRead.value < gattInstanceValuesRead.size) {
+            valuesRead.first { it == gattInstanceValuesRead.size }
         }
     }
 
     suspend fun waitForWriteEnd() {
-        if (mValueWrote.value != true) {
-            mValueWrote.first { it == true }
+        if (!valueWrote.value) {
+            valueWrote.first { it }
         }
-        mValueWrote.value = false
+        valueWrote.value = false
     }
 
     suspend fun readCharacteristicBlocking(
         characteristic: BluetoothGattCharacteristic
     ): GattInstanceValueRead {
-        // Init mGattInstanceValuesRead with characteristic values.
-        mGattInstanceValuesRead =
+        // Init gattInstanceValuesRead with characteristic values.
+        gattInstanceValuesRead =
             arrayListOf(
                 GattInstanceValueRead(
-                    characteristic.getUuid(),
-                    characteristic.getInstanceId(),
+                    characteristic.uuid,
+                    characteristic.instanceId,
                     ByteString.EMPTY,
                     AttStatusCode.UNKNOWN_ERROR,
                 )
             )
-        if (mGatt.readCharacteristic(characteristic)) {
+        if (gatt.readCharacteristic(characteristic)) {
             waitForValuesReadEnd()
         }
         // This method read only one characteristic.
-        return mGattInstanceValuesRead.get(0)
+        return gattInstanceValuesRead[0]
     }
 
     suspend fun readCharacteristicUuidBlocking(
@@ -263,28 +253,28 @@ class GattInstance(val mDevice: BluetoothDevice, val mTransport: Int, val mConte
         startHandle: Int,
         endHandle: Int,
     ): ArrayList<GattInstanceValueRead> {
-        mGattInstanceValuesRead = arrayListOf()
-        // Init mGattInstanceValuesRead with characteristics values.
-        for (service: BluetoothGattService in mGatt.services.orEmpty()) {
+        gattInstanceValuesRead = arrayListOf()
+        // Init gattInstanceValuesRead with characteristics values.
+        for (service: BluetoothGattService in gatt.services.orEmpty()) {
             for (characteristic: BluetoothGattCharacteristic in service.characteristics) {
                 if (
-                    characteristic.getUuid() == uuid &&
-                        characteristic.getInstanceId() >= startHandle &&
-                        characteristic.getInstanceId() <= endHandle
+                    characteristic.uuid == uuid &&
+                        characteristic.instanceId >= startHandle &&
+                        characteristic.instanceId <= endHandle
                 ) {
-                    mGattInstanceValuesRead.add(
+                    gattInstanceValuesRead.add(
                         GattInstanceValueRead(
                             uuid,
-                            characteristic.getInstanceId(),
+                            characteristic.instanceId,
                             ByteString.EMPTY,
                             AttStatusCode.UNKNOWN_ERROR,
                         )
                     )
                     check(
-                        mGatt.readUsingCharacteristicUuid(
+                        gatt.readUsingCharacteristicUuid(
                             uuid,
-                            characteristic.getInstanceId(),
-                            characteristic.getInstanceId(),
+                            characteristic.instanceId,
+                            characteristic.instanceId,
                         )
                     )
                     waitForValuesRead()
@@ -292,13 +282,13 @@ class GattInstance(val mDevice: BluetoothDevice, val mTransport: Int, val mConte
             }
         }
         // All needed characteristics are read.
-        mValuesRead.value = 0
+        valuesRead.value = 0
 
         // When PTS tests with wrong UUID, we return an empty GattInstanceValueRead
         // with UNKNOWN_ERROR so the MMI can confirm the fail. We also have to try
         // and read the characteristic anyway for the PTS to validate the test.
-        if (mGattInstanceValuesRead.size == 0) {
-            mGattInstanceValuesRead.add(
+        if (gattInstanceValuesRead.isEmpty()) {
+            gattInstanceValuesRead.add(
                 GattInstanceValueRead(
                     uuid,
                     startHandle,
@@ -306,27 +296,27 @@ class GattInstance(val mDevice: BluetoothDevice, val mTransport: Int, val mConte
                     AttStatusCode.UNKNOWN_ERROR,
                 )
             )
-            mGatt.readUsingCharacteristicUuid(uuid, startHandle, endHandle)
+            gatt.readUsingCharacteristicUuid(uuid, startHandle, endHandle)
         }
-        return mGattInstanceValuesRead
+        return gattInstanceValuesRead
     }
 
     suspend fun readDescriptorBlocking(descriptor: BluetoothGattDescriptor): GattInstanceValueRead {
-        // Init mGattInstanceValuesRead with descriptor values.
-        mGattInstanceValuesRead =
+        // Init gattInstanceValuesRead with descriptor values.
+        gattInstanceValuesRead =
             arrayListOf(
                 GattInstanceValueRead(
-                    descriptor.getUuid(),
-                    descriptor.getInstanceId(),
+                    descriptor.uuid,
+                    descriptor.instanceId,
                     ByteString.EMPTY,
                     AttStatusCode.UNKNOWN_ERROR,
                 )
             )
-        if (mGatt.readDescriptor(descriptor)) {
+        if (gatt.readDescriptor(descriptor)) {
             waitForValuesReadEnd()
         }
         // This method read only one descriptor.
-        return mGattInstanceValuesRead.get(0)
+        return gattInstanceValuesRead[0]
     }
 
     suspend fun writeCharacteristicBlocking(
@@ -334,12 +324,12 @@ class GattInstance(val mDevice: BluetoothDevice, val mTransport: Int, val mConte
         value: ByteArray,
     ): GattInstanceValueWrote {
         GattInstanceValueWrote(
-            characteristic.getUuid(),
-            characteristic.getInstanceId(),
+            characteristic.uuid,
+            characteristic.instanceId,
             AttStatusCode.UNKNOWN_ERROR,
         )
         if (
-            mGatt.writeCharacteristic(
+            gatt.writeCharacteristic(
                 characteristic,
                 value,
                 BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT,
@@ -347,14 +337,14 @@ class GattInstance(val mDevice: BluetoothDevice, val mTransport: Int, val mConte
         ) {
             waitForWriteEnd()
         }
-        return mGattInstanceValueWrote
+        return gattInstanceValueWrote
     }
 
     fun writeCharacteristicNonBlocking(
         characteristic: BluetoothGattCharacteristic,
         value: ByteArray,
     ): Int {
-        return mGatt.writeCharacteristic(
+        return gatt.writeCharacteristic(
             characteristic,
             value,
             BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE,
@@ -365,46 +355,38 @@ class GattInstance(val mDevice: BluetoothDevice, val mTransport: Int, val mConte
         descriptor: BluetoothGattDescriptor,
         value: ByteArray,
     ): GattInstanceValueWrote {
-        GattInstanceValueWrote(
-            descriptor.getUuid(),
-            descriptor.getInstanceId(),
-            AttStatusCode.UNKNOWN_ERROR,
-        )
-        if (mGatt.writeDescriptor(descriptor, value) == BluetoothStatusCodes.SUCCESS) {
+        GattInstanceValueWrote(descriptor.uuid, descriptor.instanceId, AttStatusCode.UNKNOWN_ERROR)
+        if (gatt.writeDescriptor(descriptor, value) == BluetoothStatusCodes.SUCCESS) {
             waitForWriteEnd()
         }
-        return mGattInstanceValueWrote
+        return gattInstanceValueWrote
     }
 
     fun writeDescriptorNonBlocking(descriptor: BluetoothGattDescriptor, value: ByteArray): Int {
-        return mGatt.writeDescriptor(descriptor, value)
+        return gatt.writeDescriptor(descriptor, value)
     }
 
     fun disconnectInstance() {
-        require(isConnected()) { "Trying to disconnect an already disconnected device $mDevice" }
-        mGatt.disconnect()
-        gattInstances.remove(mDevice.address)
+        require(isConnected()) { "Trying to disconnect an already disconnected device $device" }
+        gatt.disconnect()
+        gattInstances.remove(device.address)
     }
 
-    override fun toString(): String {
-        return "GattInstance($mDevice)"
-    }
+    override fun toString(): String = "GattInstance($device)"
 
     companion object {
         private const val TAG = "GattInstance"
 
-        val gattInstances: MutableMap<String, GattInstance> = mutableMapOf<String, GattInstance>()
+        val gattInstances: MutableMap<String, GattInstance> = mutableMapOf()
 
         fun get(address: String): GattInstance {
-            val instance = gattInstances.get(address)
-            requireNotNull(instance) { "Unable to find GATT instance for $address" }
-            return instance
+            val instance = gattInstances[address]
+            return requireNotNull(instance) { "Unable to find GATT instance for $address" }
         }
 
         fun get(address: ByteString): GattInstance {
-            val instance = gattInstances.get(address.toByteArray().decodeToString())
-            requireNotNull(instance) { "Unable to find GATT instance for $address" }
-            return instance
+            val instance = gattInstances[address.toByteArray().decodeToString()]
+            return requireNotNull(instance) { "Unable to find GATT instance for $address" }
         }
 
         fun clearAllInstances() {

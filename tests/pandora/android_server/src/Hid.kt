@@ -32,7 +32,7 @@ import pandora.HidProto.SendHostReportRequest
 import pandora.HidProto.SendHostReportResponse
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
-class Hid(val context: Context) : HIDImplBase(), Closeable {
+class Hid(private val context: Context) : HIDImplBase(), Closeable {
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
 
     private val bluetoothManager =

@@ -32,10 +32,10 @@ class MockConnectionService : ConnectionService() {
         connectionManagerPhoneAccount: PhoneAccountHandle?,
         request: ConnectionRequest?,
     ): Connection? {
-        if (request == null) return null
-        Log.i(TAG, "onCreateOutgoingConnection: ${request.address}")
+        val req = request ?: return null
+        Log.i(TAG, "onCreateOutgoingConnection: ${req.address}")
         val connection = MockConnection()
-        connection.setAddress(request.address, TelecomManager.PRESENTATION_ALLOWED)
+        connection.setAddress(req.address, TelecomManager.PRESENTATION_ALLOWED)
         connection.setDialing()
         connections.add(connection)
         latestConnection = connection
@@ -54,10 +54,10 @@ class MockConnectionService : ConnectionService() {
         connectionManagerPhoneAccount: PhoneAccountHandle?,
         request: ConnectionRequest?,
     ): Connection? {
-        if (request == null) return null
-        Log.i(TAG, "onCreateIncomingConnection: ${request.address}")
+        val req = request ?: return null
+        Log.i(TAG, "onCreateIncomingConnection: ${req.address}")
         val connection = MockConnection()
-        connection.setAddress(request.address, TelecomManager.PRESENTATION_ALLOWED)
+        connection.setAddress(req.address, TelecomManager.PRESENTATION_ALLOWED)
         connection.setRinging()
         connections.add(connection)
         latestConnection = connection

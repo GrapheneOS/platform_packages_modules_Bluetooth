@@ -25,7 +25,6 @@ import io.grpc.stub.StreamObserver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import pandora.MapGrpc.MapImplBase
-import pandora.MapProto.*
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class Map(context: Context) : MapImplBase() {
@@ -36,11 +35,11 @@ class Map(context: Context) : MapImplBase() {
         }
 
     override fun sendSMS(request: Empty, responseObserver: StreamObserver<Empty>) {
-        grpcUnary<Empty>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             val smsManager = SmsManager.getDefault()
             val defaultSmsSub = SubscriptionManager.getDefaultSmsSubscriptionId()
             telephonyManager = telephonyManager.createForSubscriptionId(defaultSmsSub)
-            val avdPhoneNumber = telephonyManager.getLine1Number()
+            val avdPhoneNumber = telephonyManager.line1Number
 
             smsManager.sendTextMessage(
                 avdPhoneNumber,

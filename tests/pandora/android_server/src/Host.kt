@@ -67,38 +67,51 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import pandora.HostGrpc.HostImplBase
-import pandora.HostProto.*
+import pandora.HostProto.AdvertiseRequest
+import pandora.HostProto.AdvertiseResponse
+import pandora.HostProto.ConnectLERequest
+import pandora.HostProto.ConnectLEResponse
+import pandora.HostProto.ConnectRequest
+import pandora.HostProto.ConnectResponse
+import pandora.HostProto.ConnectabilityMode
+import pandora.HostProto.DataTypes
+import pandora.HostProto.DisconnectRequest
+import pandora.HostProto.DiscoverabilityMode
+import pandora.HostProto.InquiryResponse
+import pandora.HostProto.OwnAddressType
+import pandora.HostProto.PrimaryPhy
+import pandora.HostProto.ReadLocalAddressResponse
+import pandora.HostProto.ScanRequest
+import pandora.HostProto.ScanningResponse
+import pandora.HostProto.SecondaryPhy
+import pandora.HostProto.SetConnectabilityModeRequest
+import pandora.HostProto.SetDiscoverabilityModeRequest
+import pandora.HostProto.SetLocalNameRequest
+import pandora.HostProto.WaitConnectionRequest
+import pandora.HostProto.WaitConnectionResponse
+import pandora.HostProto.WaitDisconnectionRequest
 
 object ByteArrayOps {
-    fun getUShortAt(input: ByteArray, index: Int): UShort {
-        return (((input[index + 1].toUInt() and 0xffU) shl 8) or (input[index].toUInt() and 0xffU))
+    fun getUShortAt(input: ByteArray, index: Int): UShort =
+        (((input[index + 1].toUInt() and 0xffU) shl 8) or (input[index].toUInt() and 0xffU))
             .toUShort()
-    }
 
-    fun getShortAt(input: ByteArray, index: Int): Short {
-        return getUShortAt(input, index).toShort()
-    }
+    fun getShortAt(input: ByteArray, index: Int): Short = getUShortAt(input, index).toShort()
 
-    fun getUIntAt(input: ByteArray, index: Int): UInt {
-        return (((input[index + 3].toUInt() and 0xffU) shl 24) or
+    fun getUIntAt(input: ByteArray, index: Int): UInt =
+        (((input[index + 3].toUInt() and 0xffU) shl 24) or
             ((input[index + 2].toUInt() and 0xffU) shl 16) or
             ((input[index + 1].toUInt() and 0xffU) shl 8) or
             (input[index].toUInt() and 0xffU))
-    }
 
-    fun getIntAt(input: ByteArray, index: Int): Int {
-        return getUIntAt(input, index).toInt()
-    }
+    fun getIntAt(input: ByteArray, index: Int): Int = getUIntAt(input, index).toInt()
 
-    fun getUInt24At(input: ByteArray, index: Int): UInt {
-        return (((input[index + 2].toUInt() and 0xffU) shl 16) or
+    fun getUInt24At(input: ByteArray, index: Int): UInt =
+        (((input[index + 2].toUInt() and 0xffU) shl 16) or
             ((input[index + 1].toUInt() and 0xffU) shl 8) or
             (input[index].toUInt() and 0xffU))
-    }
 
-    fun getInt24At(input: ByteArray, index: Int): Int {
-        return getUInt24At(input, index).toInt()
-    }
+    fun getInt24At(input: ByteArray, index: Int): Int = getUInt24At(input, index).toInt()
 }
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -107,7 +120,7 @@ class Host(
     private val security: Security,
     private val server: Server,
 ) : HostImplBase(), Closeable {
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
     private val flow: Flow<Intent>
 
     private val bluetoothManager =
@@ -122,8 +135,6 @@ class Host(
     private val advertisers = mutableMapOf<UUID, AdvertiseCallback>()
 
     init {
-        scope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
-
         // Add all intent actions to be listened.
         val intentFilter =
             IntentFilter().apply {

@@ -31,7 +31,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import pandora.MapClientGrpc.MapClientImplBase
-import pandora.MapClientProto.*
+import pandora.MapClientProto.ConnectionPolicy
+import pandora.MapClientProto.SendMessageRequest
+import pandora.MapClientProto.SetConnectionPolicyRequest
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class MapClient(context: Context) : MapClientImplBase(), Closeable {

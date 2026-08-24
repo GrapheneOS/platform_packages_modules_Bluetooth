@@ -33,13 +33,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import pandora.HostProto.*
 import pandora.PANGrpc.PANImplBase
-import pandora.PanProto.*
+import pandora.PanProto.ConnectPanRequest
+import pandora.PanProto.ConnectPanResponse
+import pandora.PanProto.EnableTetheringRequest
+import pandora.PanProto.EnableTetheringResponse
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class Pan(private val context: Context) : PANImplBase(), Closeable {
-    private val mScope: CoroutineScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
+    private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
 
     private val bluetoothManager =
         requireNotNull(context.getSystemService(BluetoothManager::class.java)) {
@@ -48,48 +50,44 @@ class Pan(private val context: Context) : PANImplBase(), Closeable {
     private val bluetoothAdapter = bluetoothManager.adapter
     private val bluetoothPan = getProfileProxy<BluetoothPan>(context, BluetoothProfile.PAN)
 
-    private var mTetheringEnabled = MutableStateFlow(false)
+    private val tetheringEnabled = MutableStateFlow(false)
 
-    private val mTetheringManager: TetheringManager
-    private val mStartTetheringCallback =
+    private val tetheringManager =
+        requireNotNull(context.getSystemService(TetheringManager::class.java)) {
+            "TetheringManager service not available"
+        }
+    private val startTetheringCallback =
         object : TetheringManager.StartTetheringCallback {
             override fun onTetheringStarted() {
                 Log.i(TAG, "onTetheringStarted")
-                mTetheringEnabled.value = true
+                tetheringEnabled.value = true
             }
 
             override fun onTetheringFailed(error: Int) {
                 Log.e(TAG, "onTetheringFailed $error")
-                mTetheringEnabled.value = false
+                tetheringEnabled.value = false
             }
         }
 
-    init {
-        mTetheringManager =
-            requireNotNull(context.getSystemService(TetheringManager::class.java)) {
-                "TetheringManager service not available"
-            }
-    }
-
     override fun close() {
-        mTetheringManager.stopTethering(TETHERING_BLUETOOTH)
+        tetheringManager.stopTethering(TETHERING_BLUETOOTH)
         bluetoothAdapter.closeProfileProxy(BluetoothProfile.PAN, bluetoothPan)
-        mScope.cancel()
+        scope.cancel()
     }
 
     override fun enableTethering(
         request: EnableTetheringRequest,
         responseObserver: StreamObserver<EnableTetheringResponse>,
     ) {
-        grpcUnary<EnableTetheringResponse>(mScope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             Log.i(TAG, "enableTethering")
-            if (mTetheringEnabled.value != true) {
-                mTetheringManager.startTethering(
+            if (!tetheringEnabled.value) {
+                tetheringManager.startTethering(
                     TETHERING_BLUETOOTH,
                     Executors.newSingleThreadExecutor(),
-                    mStartTetheringCallback,
+                    startTetheringCallback,
                 )
-                mTetheringEnabled.first { it == true }
+                tetheringEnabled.first { it }
             }
             EnableTetheringResponse.newBuilder().build()
         }
@@ -99,7 +97,7 @@ class Pan(private val context: Context) : PANImplBase(), Closeable {
         request: ConnectPanRequest,
         responseObserver: StreamObserver<ConnectPanResponse>,
     ) {
-        grpcUnary<ConnectPanResponse>(mScope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             Log.i(TAG, "connectPan")
             val device = request.address.toBluetoothDevice(bluetoothAdapter)
             bluetoothPan.setConnectionPolicy(device, CONNECTION_POLICY_ALLOWED)

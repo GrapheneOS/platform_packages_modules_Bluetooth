@@ -48,11 +48,31 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import pandora.TelecomGrpc.TelecomImplBase
-import pandora.TelecomProto.*
+import pandora.TelecomProto.AnswerCallRequest
+import pandora.TelecomProto.AnswerCallResponse
+import pandora.TelecomProto.AnswerConnectionRequest
+import pandora.TelecomProto.AnswerConnectionResponse
+import pandora.TelecomProto.AudioPath
+import pandora.TelecomProto.CallState
+import pandora.TelecomProto.ClearCallHistoryRequest
+import pandora.TelecomProto.ClearCallHistoryResponse
+import pandora.TelecomProto.ConnectionDirection
+import pandora.TelecomProto.CreateConnectionRequest
+import pandora.TelecomProto.CreateConnectionResponse
+import pandora.TelecomProto.DeclineCallRequest
+import pandora.TelecomProto.DeclineCallResponse
+import pandora.TelecomProto.MakeCallRequest
+import pandora.TelecomProto.MakeCallResponse
+import pandora.TelecomProto.SetAudioPathRequest
+import pandora.TelecomProto.SetAudioPathResponse
+import pandora.TelecomProto.SwapActiveCallRequest
+import pandora.TelecomProto.SwapActiveCallResponse
+import pandora.TelecomProto.WaitCallStateRequest
+import pandora.TelecomProto.WaitCallStateResponse
 
 @RequiresApi(34)
 @kotlinx.coroutines.ExperimentalCoroutinesApi
-class Telecom(val context: Context) : TelecomImplBase(), Closeable {
+class Telecom(private val context: Context) : TelecomImplBase(), Closeable {
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
     private val bluetoothManager =
         requireNotNull(context.getSystemService(BluetoothManager::class.java)) {
@@ -275,15 +295,16 @@ class Telecom(val context: Context) : TelecomImplBase(), Closeable {
         responseObserver: StreamObserver<SetAudioPathResponse>,
     ) {
         grpcUnary(scope, responseObserver) {
-            when (request.audioPath ?: AudioPath.AUDIO_PATH_UNKNOWN) {
-                AudioPath.AUDIO_PATH_UNKNOWN,
-                AudioPath.UNRECOGNIZED -> {}
+            when (request.audioPath) {
                 AudioPath.AUDIO_PATH_HANDSFREE -> {
                     changeCallEndpoint(CallEndpoint.TYPE_BLUETOOTH, "BT")
                 }
                 AudioPath.AUDIO_PATH_SPEAKERS -> {
                     changeCallEndpoint(CallEndpoint.TYPE_SPEAKER, "Speaker")
                 }
+                AudioPath.AUDIO_PATH_UNKNOWN,
+                AudioPath.UNRECOGNIZED,
+                null -> {}
             }
             SetAudioPathResponse.getDefaultInstance()
         }
