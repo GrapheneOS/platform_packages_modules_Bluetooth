@@ -1181,7 +1181,7 @@ static void handle_notification_response(tBTA_AV_META_MSG* pmeta_msg, tAVRC_REG_
   const uint8_t attr_list_size = get_requested_attributes_list_size(p_dev);
 
   if (pmeta_msg->code == AVRC_RSP_INTERIM) {
-    btif_rc_supported_event_t* p_event = nullptr;
+    btif_rc_supported_event_t* p_event;
     list_node_t* node;
 
     log::verbose("Interim response: {}", p_rsp->event_id);
@@ -1237,21 +1237,19 @@ static void handle_notification_response(tBTA_AV_META_MSG* pmeta_msg, tAVRC_REG_
         return;
     }
 
-    if (p_dev->rc_supported_event_list != nullptr) {
-      list_foreach(p_dev->rc_supported_event_list, iterate_supported_event_list_for_interim_rsp,
-                   &p_rsp->event_id);
+    list_foreach(p_dev->rc_supported_event_list, iterate_supported_event_list_for_interim_rsp,
+                 &p_rsp->event_id);
 
-      node = list_begin(p_dev->rc_supported_event_list);
+    node = list_begin(p_dev->rc_supported_event_list);
 
-      while (node != nullptr) {
-        p_event = (btif_rc_supported_event_t*)list_node(node);
-        if ((p_event != nullptr) && (p_event->status == eNOT_REGISTERED)) {
-          register_for_event_notification(p_event, p_dev);
-          break;
-        }
-        node = list_next(node);
-        p_event = nullptr;
+    while (node != nullptr) {
+      p_event = (btif_rc_supported_event_t*)list_node(node);
+      if ((p_event != nullptr) && (p_event->status == eNOT_REGISTERED)) {
+        register_for_event_notification(p_event, p_dev);
+        break;
       }
+      node = list_next(node);
+      p_event = nullptr;
     }
     /* Registered for all events, we can request application settings */
     if (p_event == nullptr && !p_dev->rc_app_settings.query_started) {
@@ -1272,18 +1270,16 @@ static void handle_notification_response(tBTA_AV_META_MSG* pmeta_msg, tAVRC_REG_
 
     log::verbose("Notification completed: {}", p_rsp->event_id);
 
-    if (p_dev->rc_supported_event_list != nullptr) {
-      node = list_begin(p_dev->rc_supported_event_list);
+    node = list_begin(p_dev->rc_supported_event_list);
 
-      while (node != nullptr) {
-        p_event = (btif_rc_supported_event_t*)list_node(node);
-        if (p_event != nullptr && p_event->event_id == p_rsp->event_id) {
-          p_event->status = eNOT_REGISTERED;
-          register_for_event_notification(p_event, p_dev);
-          break;
-        }
-        node = list_next(node);
+    while (node != nullptr) {
+      p_event = (btif_rc_supported_event_t*)list_node(node);
+      if (p_event != nullptr && p_event->event_id == p_rsp->event_id) {
+        p_event->status = eNOT_REGISTERED;
+        register_for_event_notification(p_event, p_dev);
+        break;
       }
+      node = list_next(node);
     }
 
     switch (p_rsp->event_id) {
