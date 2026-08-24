@@ -953,13 +953,13 @@ public final class BluetoothGatt implements BluetoothProfile {
             @NonNull @CallbackExecutor Executor executor) {
         mService = iGatt;
         mDevice = device;
-        mTransport = gattConnectionSettings.getTransport();
-        mAutoConnect = gattConnectionSettings.isAutoConnectEnabled();
-        mOpportunistic = gattConnectionSettings.isOpportunisticEnabled();
+        mGattConnectionSettings = requireNonNull(gattConnectionSettings);
+        mTransport = mGattConnectionSettings.getTransport();
+        mAutoConnect = mGattConnectionSettings.isAutoConnectEnabled();
+        mOpportunistic = mGattConnectionSettings.isOpportunisticEnabled();
         mAttributionSource = source;
         mCallback = callback;
         mExecutor = executor;
-        mGattConnectionSettings = requireNonNull(gattConnectionSettings);
 
         try {
             mService.registerClient(
@@ -1536,34 +1536,28 @@ public final class BluetoothGatt implements BluetoothProfile {
             }
         } catch (RemoteException e) {
             Log.e(TAG, "", e);
-            synchronized (mDeviceBusyLock) {
-                if (Flags.gattConcurrentNoResponseWrites()) {
-                    if (writeType == BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) {
-                        mPendingNoResponseCount--;
-                    } else {
-                        mDeviceBusy = false;
-                    }
-                } else {
-                    mDeviceBusy = false;
-                }
-            }
+            releaseDeviceBusy(writeType);
             throw e.rethrowAsRuntimeException();
         }
         if (requestStatus != BluetoothStatusCodes.SUCCESS) {
-            synchronized (mDeviceBusyLock) {
-                if (Flags.gattConcurrentNoResponseWrites()) {
-                    if (writeType == BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) {
-                        mPendingNoResponseCount--;
-                    } else {
-                        mDeviceBusy = false;
-                    }
-                } else {
-                    mDeviceBusy = false;
-                }
-            }
+            releaseDeviceBusy(writeType);
         }
 
         return requestStatus;
+    }
+
+    private void releaseDeviceBusy(int writeType) {
+        synchronized (mDeviceBusyLock) {
+            if (Flags.gattConcurrentNoResponseWrites()) {
+                if (writeType == BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) {
+                    mPendingNoResponseCount--;
+                } else {
+                    mDeviceBusy = false;
+                }
+            } else {
+                mDeviceBusy = false;
+            }
+        }
     }
 
     /**
@@ -2181,7 +2175,7 @@ public final class BluetoothGatt implements BluetoothProfile {
                     .onCharacteristicsOffloaded(
                             mDevice,
                             new GattOffloadSession(
-                                    requireNonNull(sessionParcel).getSessionId(),
+                                    sessionParcel.getSessionId(),
                                     mDevice,
                                     this,
                                     null,
