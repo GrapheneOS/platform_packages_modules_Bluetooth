@@ -22,7 +22,6 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
-#include <future>
 #include <vector>
 
 #include "hci/hci_layer_mock.h"
@@ -299,13 +298,22 @@ TEST_F(StackBtmSecWithInitFreeTest, wipe_secrets_and_remove) {
 
   // Case 2: device is the collided device and collision timer is active
   BtmSecurity::Get().p_collided_dev_ = p_device;
-  alarm_set_on_mloop(BtmSecurity::Get().sec_collision_timer_, 10000, [](void*) {}, nullptr);
-  ASSERT_TRUE(alarm_is_scheduled(BtmSecurity::Get().sec_collision_timer_));
+  bool alarm_cancelled = false;
+  test::mock::osi_alarm::alarm_cancel.body = [&alarm_cancelled](alarm_t* alarm) {
+    if (alarm == BtmSecurity::Get().sec_collision_timer_) {
+      alarm_cancelled = true;
+    }
+  };
+  test::mock::osi_alarm::alarm_is_scheduled.return_value = true;
 
   wipe_secrets_and_remove(p_device);
 
   EXPECT_EQ(nullptr, BtmSecurity::Get().p_collided_dev_);
-  EXPECT_FALSE(alarm_is_scheduled(BtmSecurity::Get().sec_collision_timer_));
+  EXPECT_TRUE(alarm_cancelled);
+
+  // Clean up mocks
+  test::mock::osi_alarm::alarm_cancel.body = [](alarm_t*) {};
+  test::mock::osi_alarm::alarm_is_scheduled.return_value = false;
 }
 
 TEST_F(StackBtmSecWithInitFreeTest, btm_sec_rmt_name_request_complete) {
@@ -558,6 +566,12 @@ TEST_F(StackBtmSecSecurityUpgradeTest, MitmUpgradeNotPossible) {
   ASSERT_EQ(p_device_->sec_rec.sec_flags, initial_sec_flags);
 }
 
+// Must be global to resolve the symbol within the legacy stack
+struct alarm_t {
+  alarm_callback_t cb;
+  void* data;
+};
+
 static tBTM_STATUS dummy_pin_callback(const RawAddress&, const DEV_CLASS&, const BD_NAME&, bool,
                                       PairingAlgorithm) {
   return tBTM_STATUS::BTM_SUCCESS;
@@ -639,7 +653,7 @@ TEST_F(StackBtmSecLinkKeyRequestTest, LinkKeyRequest_TimerStarted) {
 
   // Assert
   ASSERT_NE(nullptr, BtmSecurity::Get().lk_req_timer_);
-  ASSERT_TRUE(alarm_is_scheduled(BtmSecurity::Get().lk_req_timer_));
+  ASSERT_NE(nullptr, BtmSecurity::Get().lk_req_timer_->cb);
 
   wipe_secrets_and_remove(p_device);
 }
@@ -656,19 +670,13 @@ TEST_F(StackBtmSecLinkKeyRequestTest, LinkKeyRequest_Timeout) {
 
   btm_sec_link_key_request(bd_addr);
   ASSERT_NE(nullptr, BtmSecurity::Get().lk_req_timer_);
-  ASSERT_TRUE(alarm_is_scheduled(BtmSecurity::Get().lk_req_timer_));
 
-  // Wait for the timeout to occur and dispatch on the message loop
-  std::promise<void> promise;
-  auto future = promise.get_future();
-  alarm_t* test_alarm = alarm_new("test_sync_alarm");
-  alarm_set_on_mloop(
-          test_alarm, 1100, [](void* p) { static_cast<std::promise<void>*>(p)->set_value(); },
-          &promise);
-  ASSERT_EQ(std::future_status::ready, future.wait_for(std::chrono::seconds(3)));
-  alarm_free(test_alarm);
+  // Trigger callback
+  alarm_callback_t cb = BtmSecurity::Get().lk_req_timer_->cb;
+  void* data = BtmSecurity::Get().lk_req_timer_->data;
+  cb(data);
 
-  // Verify timer is reset by timeout handler
+  // Verify timer is reset
   ASSERT_EQ(nullptr, BtmSecurity::Get().lk_req_timer_);
 
   wipe_secrets_and_remove(p_device);
