@@ -225,7 +225,7 @@ public class AdapterNativeInterface {
         return allowLowLatencyAudioNative(allowed, Util.getByteAddress(device));
     }
 
-    void metadataChanged(@NonNull BluetoothDevice device, int key, @Nullable byte[] value) {
+    void metadataChanged(@NonNull BluetoothDevice device, int key, @NonNull byte[] value) {
         metadataChangedNative(Util.getBytesFromAddress(device.getAddress()), key, value);
     }
 
@@ -368,7 +368,7 @@ public class AdapterNativeInterface {
     private native boolean allowLowLatencyAudioNative(boolean allowed, @NonNull byte[] address);
 
     private native void metadataChangedNative(
-            @NonNull byte[] address, int key, @Nullable byte[] value);
+            @NonNull byte[] address, int key, @NonNull byte[] value);
 
     private native boolean interopMatchAddrOrNameNative(
             @NonNull String featureName, @NonNull String address);

@@ -3757,8 +3757,8 @@ public class AdapterService extends Service {
     }
 
     /** Check if A2DP disconnection should be delayed for interop device. */
-    private boolean shouldDelayA2dpDisconnection(BluetoothDevice device) {
-        Objects.requireNonNull(device, "device must not be null");
+    private boolean shouldDelayA2dpDisconnection(@NonNull BluetoothDevice device) {
+        requireNonNull(device);
         boolean matched =
                 interopMatchDevice(
                         InteropUtil.InteropFeature.INTEROP_A2DP_DELAY_DISCONNECT, device);
@@ -4522,11 +4522,14 @@ public class AdapterService extends Service {
     }
 
     /** Update metadata change to registered listeners */
-    public void onMetadataChanged(BluetoothDevice device, int key, byte[] value) {
+    public void onMetadataChanged(@NonNull BluetoothDevice device, int key, @NonNull byte[] value) {
+        requireNonNull(device);
+        requireNonNull(value);
         mHandler.post(() -> onMetadataChangedInternal(device, key, value));
     }
 
-    private void onMetadataChangedInternal(BluetoothDevice device, int key, byte[] value) {
+    private void onMetadataChangedInternal(
+            @NonNull BluetoothDevice device, int key, @NonNull byte[] value) {
         String info = "onMetadataChangedInternal(" + device + ", " + key + ")";
 
         // pass just interesting metadata to native, to reduce spam
