@@ -42,6 +42,7 @@
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_psm_types.h"
 #include "stack/include/bt_types.h"
+#include "stack/include/btm_client_interface.h"
 #include "stack/include/l2cdefs.h"
 #include "stack/l2cap/l2c_int.h"
 
@@ -748,8 +749,27 @@ static void l2c_csm_term_w4_sec_comp(tL2C_CCB* p_ccb, tL2CEVT event, void* p_dat
 
     case L2CEVT_TIMEOUT:
       /* SM4 related. */
-      acl_disconnect_from_handle(p_ccb->p_lcb->Handle(), HCI_ERR_AUTH_FAILURE,
-                                 "stack::l2cap::l2c_csm::l2c_csm_term_w4_sec_comp Event timeout");
+      if (p_ccb->p_lcb->transport == BT_TRANSPORT_LE) {
+        if (get_security_client_interface().BTM_SecIsLeSecurityPending(
+                    p_ccb->p_lcb->remote_bd_addr)) {
+          // Reject L2CAP channel, preserve ACL link.
+          l2cu_reject_ble_connection(p_ccb, p_ccb->remote_id,
+                                     tL2CAP_LE_RESULT_CODE::INSUFFICIENT_AUTHENTICATION);
+        } else {
+          // Generic auth failure, drop ACL link.
+          acl_disconnect_from_handle(
+                  p_ccb->p_lcb->Handle(), HCI_ERR_AUTH_FAILURE,
+                  "stack::l2cap::l2c_csm::l2c_csm_term_w4_sec_comp Event timeout");
+        }
+      } else {
+        // Reject L2CAP channel, preserve ACL link.
+        l2cu_send_peer_connect_rsp(p_ccb, tL2CAP_CONN::SECURITY_BLOCK, 0);
+        p_ccb->p_lcb->with_active_local_clients = false;
+
+        btm_sec_abort_access_req(p_ccb->p_lcb->remote_bd_addr);
+      }
+      l2cu_release_ccb(p_ccb);
+      ccb_released = true;
       break;
 
     case L2CEVT_SEC_RE_SEND_CMD: /* BTM has enough info to proceed */
