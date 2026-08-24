@@ -676,8 +676,7 @@ constexpr uint8_t HCI_LE_STATES_INIT_CENTRAL_PERIPHERAL_BIT = 41;
 #define HCI_PAGE_SCAN_REP_MODE_CHNG_EV(p) (*((uint32_t*)(p)) & 0x80000000)
 
 /* the event mask for 2.0 + EDR and later (includes Lisbon events) */
-#define HCI_DUMO_EVENT_MASK_EXT \
-  { 0x3D, 0xBF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF }
+#define HCI_DUMO_EVENT_MASK_EXT {0x3D, 0xBF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF}
 /*  0x00001FFF FFFFFFFF Default - no Lisbon events
     0x00000800 00000000 Synchronous Connection Complete Event
     0x00001000 00000000 Synchronous Connection Changed Event

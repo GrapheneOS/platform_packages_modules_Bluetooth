@@ -64,7 +64,7 @@ typedef enum : uint8_t {
   BTA_DM_SIRK_VERIFICATION_REQ_EVT = 35,
   BTA_DM_BOND_LOSS_EVT = 36,
   BTA_DM_ENCRYPTION_CHANGE_EVT = 37,
-  BTA_DM_TAK_STATE_CHANGE_EVT = 38,  /* TAK state change event */
+  BTA_DM_TAK_STATE_CHANGE_EVT = 38, /* TAK state change event */
 } tBTA_DM_SEC_EVT;
 
 /* Structure associated with BTA_DM_PIN_REQ_EVT */
@@ -75,7 +75,7 @@ typedef struct {
   DEV_CLASS dev_class; /* Class of Device */
   BD_NAME bd_name;     /* Name of peer device. */
 
-  bool min_16_digit;   /* true if the pin returned must be at least 16 digits */
+  bool min_16_digit; /* true if the pin returned must be at least 16 digits */
   PairingAlgorithm pairing_algorithm;
 } tBTA_DM_PIN_REQ;
 
@@ -127,7 +127,7 @@ typedef struct {
    * order */
   RawAddress bd_addr; /* peer address */
   DEV_CLASS dev_class;
-  BD_NAME bd_name;    /* peer device name */
+  BD_NAME bd_name; /* peer device name */
 
   PairingAlgorithm pairing_algorithm;
 } tBTA_DM_BLE_SEC_REQ;
@@ -149,7 +149,7 @@ typedef struct {
   tHCI_REASON fail_reason;  /* The HCI reason/error code for when success=false */
   tBLE_ADDR_TYPE addr_type; /* Peer device address type */
   tBT_DEVICE_TYPE dev_type;
-  bool is_ctkd; /* True if key is derived using CTKD procedure */
+  bool is_ctkd;                        /* True if key is derived using CTKD procedure */
   PairingVariant ctkd_pairing_variant; /* The pairing variant used (meant for CTKD only) */
 } tBTA_DM_AUTH_CMPL;
 
@@ -181,9 +181,9 @@ typedef struct {
 typedef struct {
   /* Note: First 3 data members must be, bd_addr, dev_class, and bd_name in
    * order */
-  RawAddress bd_addr;         /* peer address */
-  DEV_CLASS dev_class;        /* peer CoD */
-  BD_NAME bd_name;            /* peer device name */
+  RawAddress bd_addr;  /* peer address */
+  DEV_CLASS dev_class; /* peer CoD */
+  BD_NAME bd_name;     /* peer device name */
 
   uint32_t num_val;           /* the numeric value for comparison. If just_works, do not
                                  show this number to UI */
@@ -203,8 +203,8 @@ typedef struct {
   DEV_CLASS dev_class; /* peer CoD */
   BD_NAME bd_name;     /* peer device name */
 
-  uint32_t passkey;    /* the numeric value for comparison. If just_works, do not
-                          show this number to UI */
+  uint32_t passkey; /* the numeric value for comparison. If just_works, do not
+                       show this number to UI */
   PairingAlgorithm pairing_algorithm;
 } tBTA_DM_SP_KEY_NOTIF;
 

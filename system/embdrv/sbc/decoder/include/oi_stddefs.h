@@ -89,10 +89,8 @@ typedef struct {
   uint32_t I2; /* least significant 32 bits */
 } OI_UINT64;
 
-#define OI_UINT64_MIN \
-  { (uint32_t)0x00000000, (uint32_t)0x00000000 }
-#define OI_UINT64_MAX \
-  { (uint32_t)0XFFFFFFFF, (uint32_t)0XFFFFFFFF }
+#define OI_UINT64_MIN {(uint32_t)0x00000000, (uint32_t)0x00000000}
+#define OI_UINT64_MAX {(uint32_t)0XFFFFFFFF, (uint32_t)0XFFFFFFFF}
 
 /* signed 64-bit integer as a structure of one unsigned 32-bit integer and one
  * signed 32-bit integer
@@ -102,10 +100,8 @@ typedef struct {
   uint32_t I2; /* least significant 32 bits as an unsigned integer */
 } OI_INT64;
 
-#define OI_INT64_MIN \
-  { (int32_t)0x80000000, (uint32_t)0x00000000 }
-#define OI_INT64_MAX \
-  { (int32_t)0X7FFFFFFF, (uint32_t)0XFFFFFFFF }
+#define OI_INT64_MIN {(int32_t)0x80000000, (uint32_t)0x00000000}
+#define OI_INT64_MAX {(int32_t)0X7FFFFFFF, (uint32_t)0XFFFFFFFF}
 
 /** unsigned 128-bit integer as a structure of four unsigned 32-bit integers */
 typedef struct {
@@ -116,9 +112,9 @@ typedef struct {
 } OI_UINT128;
 
 #define OI_UINT128_MIN \
-  { (uint32_t)0x00000000, (uint32_t)0x00000000, (uint32_t)0x00000000, (uint32_t)0x00000000 }
+  {(uint32_t)0x00000000, (uint32_t)0x00000000, (uint32_t)0x00000000, (uint32_t)0x00000000}
 #define OI_UINT128_MAX \
-  { (uint32_t)0XFFFFFFFF, (uint32_t)0XFFFFFFFF, (uint32_t)0XFFFFFFFF, (uint32_t)0XFFFFFFFF }
+  {(uint32_t)0XFFFFFFFF, (uint32_t)0XFFFFFFFF, (uint32_t)0XFFFFFFFF, (uint32_t)0XFFFFFFFF}
 
 /* signed 128-bit integer as a structure of three unsigned 32-bit integers and
  * one signed 32-bit integer */
@@ -130,9 +126,9 @@ typedef struct {
 } OI_INT128;
 
 #define OI_INT128_MIN \
-  { (uint32_t)0x80000000, (uint32_t)0x00000000, (uint32_t)0x00000000, (uint32_t)0x00000000 }
+  {(uint32_t)0x80000000, (uint32_t)0x00000000, (uint32_t)0x00000000, (uint32_t)0x00000000}
 #define OI_INT128_MAX \
-  { (uint32_t)0X7FFFFFFF, (uint32_t)0XFFFFFFFF, (uint32_t)0XFFFFFFFF, (uint32_t)0XFFFFFFFF }
+  {(uint32_t)0X7FFFFFFF, (uint32_t)0XFFFFFFFF, (uint32_t)0XFFFFFFFF, (uint32_t)0XFFFFFFFF}
 
 /**
  * @}

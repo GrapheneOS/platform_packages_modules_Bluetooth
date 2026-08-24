@@ -24,10 +24,10 @@
 #include <frameworks/proto_logging/stats/enums/bluetooth/hci/enums.pb.h>
 #include <frameworks/proto_logging/stats/enums/bluetooth/le/enums.pb.h>
 #include <frameworks/proto_logging/stats/enums/bluetooth/rfcomm/enums.pb.h>
+#include <hardware/bluetooth.h>
 
 #include <vector>
 
-#include <hardware/bluetooth.h>
 #include "btif/include/btif_bqr.h"
 #include "hci/address.h"
 
@@ -340,13 +340,11 @@ void LogMetricLeAudioConnectionSessionReported(
         const std::vector<int64_t>& streaming_offset_nanos,
         const std::vector<int64_t>& streaming_duration_nanos,
         const std::vector<int32_t>& streaming_context_type,
-        const std::vector<int32_t>& codec_format,
-        const std::vector<int32_t>& vendor_company_id,
+        const std::vector<int32_t>& codec_format, const std::vector<int32_t>& vendor_company_id,
         const std::vector<int32_t>& vendor_codec_id,
         const std::vector<int32_t>& sink_sampling_frequency_hz,
         const std::vector<int32_t>& source_sampling_frequency_hz,
-        const std::vector<bool>& is_dsa_active,
-        const std::vector<bool>& is_gmap_active);
+        const std::vector<bool>& is_dsa_active, const std::vector<bool>& is_gmap_active);
 
 void LogMetricLeAudioBroadcastSessionReported(int64_t duration_nanos);
 

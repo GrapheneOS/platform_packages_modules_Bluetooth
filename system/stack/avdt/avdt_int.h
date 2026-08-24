@@ -695,10 +695,10 @@ public:
   uint16_t peer_mtu;  // L2CAP MTU of the peer device
   uint16_t my_mtu;    // Our MTU for this channel
   uint16_t lcid;
-  uint8_t tcid;       // Transport channel ID
-  uint8_t ccb_idx;    // Channel control block for with this transport channel
-  uint8_t state;      // Transport channel state
-  tAVDT_ROLE role;    // Role for the establishment of the AVDTP signaling channel
+  uint8_t tcid;     // Transport channel ID
+  uint8_t ccb_idx;  // Channel control block for with this transport channel
+  uint8_t state;    // Transport channel state
+  tAVDT_ROLE role;  // Role for the establishment of the AVDTP signaling channel
 };
 
 /**

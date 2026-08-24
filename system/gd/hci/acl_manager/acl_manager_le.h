@@ -38,7 +38,6 @@ public:
   virtual void UnregisterLeCallbacks(acl_manager::LeConnectionCallbacks* callbacks,
                                      std::promise<void> promise) = 0;
 
-
   // ***!!!***WARNING***!!!***
 
   // THIS API IS JUST FOR CONNECTION MANAGER!
@@ -56,7 +55,6 @@ public:
   virtual void CancelDirectConnect(AddressWithType address_with_type) = 0;
 
   // ***!!!***END OF WARNING***!!!***
-
 
   virtual void SetPrivacyPolicyForInitiatorAddress(
           LeAddressManager::AddressPolicy address_policy, AddressWithType fixed_address,

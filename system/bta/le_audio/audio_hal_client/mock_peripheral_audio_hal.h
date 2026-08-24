@@ -32,11 +32,11 @@ public:
               (override));
   MOCK_METHOD(void, ConfirmStreamingRequest, (), (override));
   MOCK_METHOD(void, CancelStreamingRequest, (), (override));
-  MOCK_METHOD(::bluetooth::audio::le_audio::endpoint_config_rsp, RequestAseConfigurations,
-              (const std::vector<::bluetooth::audio::le_audio::endpoint_config_req>& sink_configs,
-               const std::vector<::bluetooth::audio::le_audio::endpoint_config_req>&
-                       source_configs),
-              (const override));
+  MOCK_METHOD(
+          ::bluetooth::audio::le_audio::endpoint_config_rsp, RequestAseConfigurations,
+          (const std::vector<::bluetooth::audio::le_audio::endpoint_config_req>& sink_configs,
+           const std::vector<::bluetooth::audio::le_audio::endpoint_config_req>& source_configs),
+          (const override));
 };
 
 class MockPeripheralAudioIn : public bluetooth::audio::le_audio::IPeripheralAudioIn {
@@ -48,11 +48,11 @@ public:
               (override));
   MOCK_METHOD(void, ConfirmStreamingRequest, (), (override));
   MOCK_METHOD(void, CancelStreamingRequest, (), (override));
-  MOCK_METHOD(::bluetooth::audio::le_audio::endpoint_config_rsp, RequestAseConfigurations,
-              (const std::vector<::bluetooth::audio::le_audio::endpoint_config_req>& sink_configs,
-               const std::vector<::bluetooth::audio::le_audio::endpoint_config_req>&
-                       source_configs),
-              (const override));
+  MOCK_METHOD(
+          ::bluetooth::audio::le_audio::endpoint_config_rsp, RequestAseConfigurations,
+          (const std::vector<::bluetooth::audio::le_audio::endpoint_config_req>& sink_configs,
+           const std::vector<::bluetooth::audio::le_audio::endpoint_config_req>& source_configs),
+          (const override));
 };
 
 /*
@@ -90,7 +90,7 @@ class MockPeripheralAudioProviderFactory
     : public bluetooth::audio::le_audio::IPeripheralAudioProviderFactory {
 public:
   MOCK_METHOD(std::unique_ptr<bluetooth::audio::le_audio::IPeripheralAudioProvider>,
-                      GetPlaybackSessionAudioProvider, (), (override));
+              GetPlaybackSessionAudioProvider, (), (override));
   MOCK_METHOD(std::unique_ptr<bluetooth::audio::le_audio::IPeripheralAudioProvider>,
-                      GetRecordingSessionAudioProvider, (), (override));
+              GetRecordingSessionAudioProvider, (), (override));
 };

@@ -25,9 +25,9 @@ extern "C" {
 
 int32_t lhdcv5BT_free_handle(HANDLE_LHDC_BT handle);
 
-int32_t lhdcv5BT_get_handle(uint32_t version, HANDLE_LHDC_BT *handle);
+int32_t lhdcv5BT_get_handle(uint32_t version, HANDLE_LHDC_BT* handle);
 
-int32_t lhdcv5BT_get_bitrate(HANDLE_LHDC_BT handle, uint32_t *bitrate);
+int32_t lhdcv5BT_get_bitrate(HANDLE_LHDC_BT handle, uint32_t* bitrate);
 
 int32_t lhdcv5BT_set_bitrate(HANDLE_LHDC_BT handle, uint32_t bitrate_inx);
 
@@ -41,11 +41,11 @@ int32_t lhdcv5BT_init_encoder(HANDLE_LHDC_BT handle, uint32_t sampling_freq,
                               uint32_t bits_per_sample, uint32_t bitrate_inx, uint32_t mtu,
                               uint32_t interval, uint32_t reserved);
 
-int32_t lhdcv5BT_get_block_Size(HANDLE_LHDC_BT handle, uint32_t *samples_per_frame);
+int32_t lhdcv5BT_get_block_Size(HANDLE_LHDC_BT handle, uint32_t* samples_per_frame);
 
-int32_t lhdcv5BT_encode(HANDLE_LHDC_BT handle, void *p_in_pcm, uint32_t pcm_bytes,
-                        uint8_t *p_out_buf, uint32_t out_buf_bytes, uint32_t *p_out_bytes,
-                        uint32_t *p_out_frames);
+int32_t lhdcv5BT_encode(HANDLE_LHDC_BT handle, void* p_in_pcm, uint32_t pcm_bytes,
+                        uint8_t* p_out_buf, uint32_t out_buf_bytes, uint32_t* p_out_bytes,
+                        uint32_t* p_out_frames);
 
 #ifdef __cplusplus
 }

@@ -75,7 +75,7 @@ constexpr uint16_t kScanIntervalSlow = 0x0800;          /* 1.28 s = 2048 *0.625 
 constexpr uint16_t kScanWindowSlow = 0x00C0;            /* 120 ms = 192 *0.625 */
 constexpr uint16_t kScanIntervalSystemSuspend = 0x0400; /* 640 ms = 1024 * 0.625 */
 constexpr uint16_t kScanWindowSystemSuspend = 0x0012;   /* 11.25ms = 18 * 0.625 */
-constexpr uint8_t kDefaultPhys = 0x00; /* All GFSK PHYs */
+constexpr uint8_t kDefaultPhys = 0x00;                  /* All GFSK PHYs */
 constexpr uint8_t PHY_LE_NO_PACKET = 0x00;
 constexpr uint8_t PHY_LE_1M = 0x01;
 constexpr uint8_t PHY_LE_2M = 0x02;
@@ -773,12 +773,11 @@ public:
       log::error("This LE link has not existed");
       return;
     }
-    connections.execute(handle,
-                        [request_view](LeConnectionManagementCallbacks* callbacks) {
-                          callbacks->OnParameterUpdateRequest(
-                                  request_view.GetIntervalMin(), request_view.GetIntervalMax(),
-                                  request_view.GetLatency(), request_view.GetTimeout());
-                        });
+    connections.execute(handle, [request_view](LeConnectionManagementCallbacks* callbacks) {
+      callbacks->OnParameterUpdateRequest(request_view.GetIntervalMin(),
+                                          request_view.GetIntervalMax(), request_view.GetLatency(),
+                                          request_view.GetTimeout());
+    });
   }
 
   void on_le_subrate_change(const LeMetaEventView& view) {
@@ -1560,9 +1559,9 @@ public:
                            uint16_t cont_num, uint16_t sup_tout) {
     auto command = LeSetDefaultSubrateBuilder::Create(subrate_min, subrate_max, max_latency,
                                                       cont_num, sup_tout);
-    hci_layer_.EnqueueCommand(std::move(command),
-                              handler_->BindOnceOn(this,
-                                                   &le_impl::on_set_default_subrate_complete));
+    hci_layer_.EnqueueCommand(
+            std::move(command),
+            handler_->BindOnceOn(this, &le_impl::on_set_default_subrate_complete));
   }
 
   void on_set_default_subrate_complete(const CommandCompleteView& view) {

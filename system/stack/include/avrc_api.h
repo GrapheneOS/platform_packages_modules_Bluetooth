@@ -109,11 +109,11 @@ struct formatter<tAVRC_EVENT> : string_formatter<tAVRC_EVENT, avrc_event_text> {
 #endif
 
 /* Supported categories */
-#define AVRC_SUPF_CT_CAT1 0x0001         /* Category 1 */
-#define AVRC_SUPF_CT_CAT2 0x0002         /* Category 2 */
-#define AVRC_SUPF_CT_CAT3 0x0004         /* Category 3 */
-#define AVRC_SUPF_CT_CAT4 0x0008         /* Category 4 */
-#define AVRC_SUPF_CT_BROWSE 0x0040       /* Browsing */
+#define AVRC_SUPF_CT_CAT1 0x0001   /* Category 1 */
+#define AVRC_SUPF_CT_CAT2 0x0002   /* Category 2 */
+#define AVRC_SUPF_CT_CAT3 0x0004   /* Category 3 */
+#define AVRC_SUPF_CT_CAT4 0x0008   /* Category 4 */
+#define AVRC_SUPF_CT_BROWSE 0x0040 /* Browsing */
 
 /* Cover Art, get image property */
 #define AVRC_SUPF_CT_COVER_ART_GET_IMAGE_PROP 0x0080
@@ -179,14 +179,14 @@ using tAVRC_MSG_CBACK =
         base::Callback<void(uint8_t handle, uint8_t label, tAVRC_OP opcode, tAVRC_MSG* p_msg)>;
 
 typedef struct {
-  tAVRC_CTRL_CBACK ctrl_cback; /* application control callback */
+  tAVRC_CTRL_CBACK ctrl_cback;       /* application control callback */
   tAVRC_MSG_CBACK msg_control_cback; /* application control message callback */
   tAVRC_MSG_CBACK msg_browse_cback;  /* application browse message callback */
-  uint32_t company_id;         /* the company ID  */
-  tAVCT_ROLE conn;             /* Connection role (Initiator/acceptor) */
-  bool is_controller;          /* Request Controller role */
-  bool is_target;              /* Request Target role */
-  bool is_passive;             /* If conflict, allow the other side to succeed */
+  uint32_t company_id;               /* the company ID  */
+  tAVCT_ROLE conn;                   /* Connection role (Initiator/acceptor) */
+  bool is_controller;                /* Request Controller role */
+  bool is_target;                    /* Request Target role */
+  bool is_passive;                   /* If conflict, allow the other side to succeed */
 } tAVRC_CONN_CB;
 
 typedef struct {

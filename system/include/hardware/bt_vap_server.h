@@ -14,49 +14,49 @@
  * limitations under the License.
  */
 
- #pragma once
+#pragma once
 
- #include <hardware/bluetooth.h>
+#include <hardware/bluetooth.h>
 
- #include <variant>
- #include <vector>
+#include <variant>
+#include <vector>
 
- namespace bluetooth {
- namespace vap {
+namespace bluetooth {
+namespace vap {
 
- class VapServerCallbacks {
- public:
-   virtual ~VapServerCallbacks() = default;
+class VapServerCallbacks {
+public:
+  virtual ~VapServerCallbacks() = default;
 
-   /** Callback for VAP Server profile initialization */
-   virtual void OnInitialized(void) = 0;
+  /** Callback for VAP Server profile initialization */
+  virtual void OnInitialized(void) = 0;
 
-   /** Callback for start VA session from remote headset */
-   virtual void OnStartVaSession(const RawAddress& addr) = 0;
+  /** Callback for start VA session from remote headset */
+  virtual void OnStartVaSession(const RawAddress& addr) = 0;
 
-   /** Callback for stop VA session from remote headset */
-   virtual void OnStopVaSession(const RawAddress& addr) = 0;
+  /** Callback for stop VA session from remote headset */
+  virtual void OnStopVaSession(const RawAddress& addr) = 0;
 };
 
- class VapServerInterface {
- public:
-   virtual ~VapServerInterface() = default;
+class VapServerInterface {
+public:
+  virtual ~VapServerInterface() = default;
 
-   /** Register the VAP Server profile callbacks */
-   virtual void Init(VapServerCallbacks* callbacks) = 0;
+  /** Register the VAP Server profile callbacks */
+  virtual void Init(VapServerCallbacks* callbacks) = 0;
 
-   /** Set the CCID for the VAP Server profile */
-   virtual void SetCcid(int ccid) = 0;
+  /** Set the CCID for the VAP Server profile */
+  virtual void SetCcid(int ccid) = 0;
 
-   /** Set VA name */
-   virtual void SetVaName(std::string va_name) = 0;
+  /** Set VA name */
+  virtual void SetVaName(std::string va_name) = 0;
 
-   /** Reject VA session */
-   virtual void RejectVaSession(const RawAddress& bd_addr) = 0;
+  /** Reject VA session */
+  virtual void RejectVaSession(const RawAddress& bd_addr) = 0;
 
-   /** Closes the interface */
-   virtual void Cleanup(void) = 0;
- };
+  /** Closes the interface */
+  virtual void Cleanup(void) = 0;
+};
 
- }  // namespace vap
- }  // namespace bluetooth
+}  // namespace vap
+}  // namespace bluetooth

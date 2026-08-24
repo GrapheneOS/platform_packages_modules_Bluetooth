@@ -53,8 +53,8 @@ typedef struct tBTM_DEVCB {
   tBTM_READ_RSSI_CB* p_rssi_cmpl_cb; /* Callback function to be called when  */
                                      /* read RSSI function completes */
 
-  alarm_t* read_automatic_flush_timeout_timer;     /* Read Automatic Flush Timeout */
-                                                   /* timer */
+  alarm_t* read_automatic_flush_timeout_timer; /* Read Automatic Flush Timeout */
+                                               /* timer */
   tBTM_READ_AUTOMATIC_FLUSH_TIMEOUT_CB*
           p_automatic_flush_timeout_cmpl_cb; /* Callback function to be */
                                              /* called when read Automatic Flush Timeout function

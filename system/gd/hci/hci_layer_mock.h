@@ -67,9 +67,7 @@ public:
   MOCK_METHOD((void), UnregisterDefaultVendorSpecificEventHandler, (), (override));
   MOCK_METHOD(void, SetVendorAclHandleRange, (uint16_t min, uint16_t max), (override));
   MOCK_METHOD(void, RegisterVendorSpecificAclHandler,
-              (common::ContextualCallback<
-                   void(uint16_t, std::vector<uint8_t>)>
-                   handler),
+              (common::ContextualCallback<void(uint16_t, std::vector<uint8_t>)> handler),
               (override));
 
   MOCK_METHOD(void, UnregisterVendorSpecificAclHandler, (), (override));

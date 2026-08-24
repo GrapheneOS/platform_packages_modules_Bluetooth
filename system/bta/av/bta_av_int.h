@@ -244,7 +244,7 @@ typedef struct {
   RawAddress bd_addr;
   bool use_rc;
   tBTA_AV_RS_RES switch_res;
-  uint16_t uuid; /* uuid of initiator */
+  uint16_t uuid;          /* uuid of initiator */
   bool is_peer_initiated; /* peer initiated connection */
 } tBTA_AV_API_OPEN;
 

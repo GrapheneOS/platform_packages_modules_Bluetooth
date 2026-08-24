@@ -53,10 +53,10 @@ enum tBTM_PAIRING_STATE : uint8_t {
   BTM_PAIR_STATE_WAIT_DISCONNECT       /* Waiting to disconnect the ACL */
 };
 
-#define BTM_PAIR_FLAGS_WE_STARTED_DD 0x01    /* We want to do dedicated bonding              */
-#define BTM_PAIR_FLAGS_PEER_STARTED_DD 0x02  /* Peer initiated dedicated bonding             */
-#define BTM_PAIR_FLAGS_DISC_WHEN_DONE 0x04   /* Disconnect when done     */
-#define BTM_PAIR_FLAGS_PIN_REQD 0x08         /* set this bit when pin_callback is called     */
+#define BTM_PAIR_FLAGS_WE_STARTED_DD 0x01   /* We want to do dedicated bonding              */
+#define BTM_PAIR_FLAGS_PEER_STARTED_DD 0x02 /* Peer initiated dedicated bonding             */
+#define BTM_PAIR_FLAGS_DISC_WHEN_DONE 0x04  /* Disconnect when done     */
+#define BTM_PAIR_FLAGS_PIN_REQD 0x08        /* set this bit when pin_callback is called     */
 // TODO(b/460502961): remove when security_mode_3_pairing is shipped
 #define BTM_PAIR_FLAGS_PRE_FETCH_PIN 0x10 /* set this bit when pre-fetch pin */
 
@@ -78,7 +78,7 @@ typedef struct {
 typedef struct tBTM_SEC_DEVCB {
   tBTM_BLE_LOCAL_ID_KEYS id_keys;   /* local BLE ID keys */
   Octet16 ble_encryption_key_value; /* BLE encryption key */
-  tBTM_AUTH_REQ loc_auth_req; /* the auth_req flag  */
+  tBTM_AUTH_REQ loc_auth_req;       /* the auth_req flag  */
 } tBTM_SEC_DEVCB;
 
 /* security action for L2CAP COC channels */

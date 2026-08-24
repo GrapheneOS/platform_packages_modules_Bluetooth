@@ -85,8 +85,8 @@ private:
 };
 
 template <typename Callback>
-ContextualCallback(Callback&& callback,
-                   IPostableContext* context) -> ContextualCallback<typename Callback::RunType>;
+ContextualCallback(Callback&& callback, IPostableContext* context)
+        -> ContextualCallback<typename Callback::RunType>;
 
 }  // namespace common
 }  // namespace bluetooth

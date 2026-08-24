@@ -116,9 +116,13 @@
     *(p)++ = (uint8_t)((u16) >> 8); \
   }
 #define UINT8_TO_STREAM(p, u8) \
-  { *(p)++ = (uint8_t)(u8); }
+  {                            \
+    *(p)++ = (uint8_t)(u8);    \
+  }
 #define INT8_TO_STREAM(p, u8) \
-  { *(p)++ = (int8_t)(u8); }
+  {                           \
+    *(p)++ = (int8_t)(u8);    \
+  }
 #define ARRAY16_TO_STREAM(p, a)        \
   {                                    \
     unsigned int ijk;                  \
@@ -259,7 +263,9 @@ inline void STREAM_TO_BDADDR(RawAddress& a, const uint8_t*& p) {
     *(p)++ = (uint8_t)(u16);        \
   }
 #define UINT8_TO_BE_STREAM(p, u8) \
-  { *(p)++ = (uint8_t)(u8); }
+  {                               \
+    *(p)++ = (uint8_t)(u8);       \
+  }
 #define ARRAY_TO_BE_STREAM(p, a, len)                          \
   {                                                            \
     unsigned int ijk;                                          \

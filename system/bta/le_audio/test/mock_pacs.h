@@ -42,7 +42,7 @@ public:
               (override));
   MOCK_METHOD(void, ConfirmAudioLocationsWritten, (const RawAddress& pseudo_addr, bool accepted),
               (override));
-  MOCK_METHOD(void, Dump, (std::stringstream& stream), (const, override));
+  MOCK_METHOD(void, Dump, (std::stringstream & stream), (const, override));
 };
 
 }  // namespace bluetooth::le_audio

@@ -81,7 +81,7 @@ protected:
     });
 
     ON_CALL(mock_security_client_interface_, BTM_SecRegister(::testing::_))
-      .WillByDefault(::testing::Return(true));
+            .WillByDefault(::testing::Return(true));
   }
 
   void TearDown() override {

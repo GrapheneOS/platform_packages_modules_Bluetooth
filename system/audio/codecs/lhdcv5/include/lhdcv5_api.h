@@ -42,7 +42,7 @@ typedef struct lhdc_cb_t lhdc_cb_t;
 
 typedef int32_t STATUS_LHDC_BT;
 
-typedef struct lhdc_cb_t *HANDLE_LHDC_BT;
+typedef struct lhdc_cb_t* HANDLE_LHDC_BT;
 
 typedef unsigned int HeaderInfoIndex;
 
@@ -242,7 +242,7 @@ typedef uint32_t SegmentRate;
 
 void lhdcv5_enc_ffi_init();
 
-STATUS_LHDC_BT lhdcv5_enc_ffi_get_handle(uint32_t version, HANDLE_LHDC_BT *handle);
+STATUS_LHDC_BT lhdcv5_enc_ffi_get_handle(uint32_t version, HANDLE_LHDC_BT* handle);
 
 STATUS_LHDC_BT lhdcv5_enc_ffi_free_handle(HANDLE_LHDC_BT handle);
 
@@ -253,15 +253,15 @@ STATUS_LHDC_BT lhdcv5_enc_ffi_init_encoder(HANDLE_LHDC_BT handle, uint32_t sampl
 /**
  * Returns current quality status
  */
-STATUS_LHDC_BT lhdcv5_enc_ffi_get_quality_mode(HANDLE_LHDC_BT handle, uint32_t *quality_status);
+STATUS_LHDC_BT lhdcv5_enc_ffi_get_quality_mode(HANDLE_LHDC_BT handle, uint32_t* quality_status);
 
 /**
  * Returns current (last) bitrate
  */
-STATUS_LHDC_BT lhdcv5_enc_ffi_get_last_bitrate(HANDLE_LHDC_BT handle, uint32_t *bitrate);
+STATUS_LHDC_BT lhdcv5_enc_ffi_get_last_bitrate(HANDLE_LHDC_BT handle, uint32_t* bitrate);
 
 STATUS_LHDC_BT lhdcv5_enc_ffi_get_bitrate_index(HANDLE_LHDC_BT handle, uint32_t bitrate,
-                                                uint32_t *bitrate_inx);
+                                                uint32_t* bitrate_inx);
 
 STATUS_LHDC_BT lhdcv5_enc_ffi_set_bitrate_index(HANDLE_LHDC_BT handle, uint32_t bitrate_inx,
                                                 bool upd_qual_status);
@@ -270,8 +270,8 @@ STATUS_LHDC_BT lhdcv5_enc_ffi_set_max_bitrate(HANDLE_LHDC_BT handle, uint32_t ma
 
 STATUS_LHDC_BT lhdcv5_enc_ffi_set_min_bitrate(HANDLE_LHDC_BT handle, uint32_t min_bitrate_inx);
 
-STATUS_LHDC_BT lhdcv5_enc_ffi_get_block_size(HANDLE_LHDC_BT handle, uint32_t *samples_per_frame);
+STATUS_LHDC_BT lhdcv5_enc_ffi_get_block_size(HANDLE_LHDC_BT handle, uint32_t* samples_per_frame);
 
-STATUS_LHDC_BT lhdcv5_enc_ffi_encode(HANDLE_LHDC_BT handle, const uint8_t *in_pcm,
-                                     size_t in_pcm_len, uint8_t *out_buf, size_t out_buf_len,
-                                     uint32_t *written_bytes, uint32_t *written_frames);
+STATUS_LHDC_BT lhdcv5_enc_ffi_encode(HANDLE_LHDC_BT handle, const uint8_t* in_pcm,
+                                     size_t in_pcm_len, uint8_t* out_buf, size_t out_buf_len,
+                                     uint32_t* written_bytes, uint32_t* written_frames);

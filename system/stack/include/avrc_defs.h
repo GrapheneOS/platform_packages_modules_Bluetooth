@@ -967,15 +967,15 @@ typedef struct {
 
 /* PASS THROUGH message structure */
 typedef struct {
-  tAVRC_HDR hdr;        /* hdr.ctype Unused.
-                         * hdr.subunit_type Unused.
-                         * hdr.subunit_id Unused. */
-  uint8_t op_id;        /* Operation ID.  */
-  uint8_t state;        /* Keypress state.  */
-  uint8_t len;          /* Length in bytes of data. This parameter is only
-                         * valid when the op_id is AVRC_ID_VENDOR.*/
-  uint8_t* p_data;      /* Pointer to data.  This parameter is only valid
-                         * when the op_id is AVRC_ID_VENDOR.*/
+  tAVRC_HDR hdr;   /* hdr.ctype Unused.
+                    * hdr.subunit_type Unused.
+                    * hdr.subunit_id Unused. */
+  uint8_t op_id;   /* Operation ID.  */
+  uint8_t state;   /* Keypress state.  */
+  uint8_t len;     /* Length in bytes of data. This parameter is only
+                    * valid when the op_id is AVRC_ID_VENDOR.*/
+  uint8_t* p_data; /* Pointer to data.  This parameter is only valid
+                    * when the op_id is AVRC_ID_VENDOR.*/
 } tAVRC_MSG_PASS_THRU;
 
 // Command/Response indicator
@@ -999,12 +999,12 @@ typedef struct {
 
 /* This is a union of all message type structures. */
 typedef union {
-  tAVRC_HDR hdr;           /* Message header. */
-  tAVRC_MSG_UNIT unit;     /* UNIT INFO message. */
-  tAVRC_MSG_SUB sub;       /* SUBUNIT INFO message. */
-  tAVRC_MSG_VENDOR vendor; /* VENDOR DEPENDENT message. */
+  tAVRC_HDR hdr;                 /* Message header. */
+  tAVRC_MSG_UNIT unit;           /* UNIT INFO message. */
+  tAVRC_MSG_SUB sub;             /* SUBUNIT INFO message. */
+  tAVRC_MSG_VENDOR vendor;       /* VENDOR DEPENDENT message. */
   tAVRC_MSG_PASS_THRU pass_thru; /* PASS THROUGH message. */
-  tAVRC_MSG_BROWSE browse; /* messages thru browsing channel */
+  tAVRC_MSG_BROWSE browse;       /* messages thru browsing channel */
 } tAVRC_MSG;
 
 /* macros */

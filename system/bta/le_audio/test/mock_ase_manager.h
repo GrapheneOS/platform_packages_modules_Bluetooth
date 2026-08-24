@@ -30,7 +30,7 @@ public:
   MockAseManager(const MockAseManager&) = delete;
   MockAseManager& operator=(const MockAseManager&) = delete;
 
-  MOCK_METHOD(void, Dump, (std::stringstream& stream), (const, override));
+  MOCK_METHOD(void, Dump, (std::stringstream & stream), (const, override));
   MOCK_METHOD(void, Initialize, (const Ascs::ServiceDescriptor& desc, Callbacks* callbacks),
               (override));
   MOCK_METHOD(bool, IsKnownPeerDevice, (const RawAddress& pseudo_address), (const, override));

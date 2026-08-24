@@ -397,9 +397,9 @@ public:
  * transferred during the discovery procedure.
  */
 typedef struct {
-  bool in_use;        /* true if stream is currently in use */
-  uint8_t seid;       /* Stream endpoint identifier */
-  uint8_t media_type; /* Media type: AVDT_MEDIA_TYPE_* */
+  bool in_use;                    /* true if stream is currently in use */
+  uint8_t seid;                   /* Stream endpoint identifier */
+  uint8_t media_type;             /* Media type: AVDT_MEDIA_TYPE_* */
   tAVDT_TSEP tsep{AVDT_TSEP_SRC}; /* SEP type */
 } tAVDT_SEP_INFO;
 

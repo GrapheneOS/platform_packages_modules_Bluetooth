@@ -154,9 +154,9 @@ typedef struct {
    * Properties */
   bool read_multiple_not_supported;
 
-  bool srvc_hdl_chg;       /* service handle change indication pending */
+  bool srvc_hdl_chg;         /* service handle change indication pending */
   bool force_full_discovery; /* skip reading hash, do full discovery */
-  uint8_t srvc_disc_count; /* current discovery retry count */
+  uint8_t srvc_disc_count;   /* current discovery retry count */
 
   bool disc_blocked_waiting_on_version;
 
@@ -180,8 +180,8 @@ typedef struct {
 typedef struct {
   tBTA_GATTC_CBACK cback;
   bool in_use;
-  AppId app_id;       /* client interface with BTE stack for this application */
-  uint8_t num_clcb;   /* number of associated CLCB */
+  AppId app_id;     /* client interface with BTE stack for this application */
+  uint8_t num_clcb; /* number of associated CLCB */
   tBTA_GATTC_NOTIF_REG notif_reg[BTA_GATTC_NOTIF_REG_MAX];
 
   /* TODO: connection_manager already tracks which client want to connect to which device, but sends
@@ -194,9 +194,9 @@ typedef struct {
 typedef struct {
   tCONN_ID bta_conn_id; /* client channel ID, unique for clcb */
   RawAddress bda;
-  tBT_TRANSPORT transport;        /* channel transport */
-  tBTA_GATTC_RCB* p_rcb;          /* pointer to the registration CB */
-  tBTA_GATTC_SERV* p_srcb;        /* server cache CB */
+  tBT_TRANSPORT transport;                /* channel transport */
+  tBTA_GATTC_RCB* p_rcb;                  /* pointer to the registration CB */
+  tBTA_GATTC_SERV* p_srcb;                /* server cache CB */
   std::optional<tBTA_GATTC_DATA> p_q_cmd; /* command in queue waiting for execution */
   std::deque<tBTA_GATTC_DATA> p_q_cmd_queue;
   bool in_use;

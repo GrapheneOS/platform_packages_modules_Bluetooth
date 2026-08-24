@@ -281,58 +281,58 @@ typedef enum { BTA_AG_INIT_ST, BTA_AG_OPENING_ST, BTA_AG_OPEN_ST, BTA_AG_CLOSING
 
 /* type for each service control block */
 struct tBTA_AG_SCB {
-  char clip[BTA_AG_AT_MAX_LEN + 1];     /* number string used for CLIP */
-  uint8_t serv_handle[BTA_AG_NUM_IDX];  /* RFCOMM server handles */
-  tBTA_AG_AT_CB at_cb;                  /* AT command interpreter */
-  RawAddress peer_addr;                 /* peer bd address */
-  tSDP_DISCOVERY_DB* p_disc_db;         /* pointer to discovery database */
-  tBTA_AG_SDP_METRICS_CB sdp_metrics;   /* SDP information for metrics */
-  tBTA_SERVICE_MASK reg_services;       /* services specified in register API */
-  tBTA_SERVICE_MASK open_services;      /* services specified in open API */
-  uint8_t conn_handle;                  /* RFCOMM handle of connected service */
-  tBTA_AG_FEAT features;                /* features registered by application */
-  tBTA_AG_FEAT masked_features;         /* local BRSF features for this connection */
-  tBTA_AG_PEER_FEAT peer_features;      /* peer device features */
-  uint16_t peer_sdp_features;           /* peer device SDP features */
-  uint16_t peer_version;                /* profile version of peer device */
-  uint16_t hsp_version;                 /* HSP profile version before SDP */
-  uint16_t sco_idx;                     /* SCO handle */
-  bool in_use;                          /* scb in use */
-  bool dealloc;                         /* true if service shutting down */
-  bool clip_enabled;                    /* set to true if HF enables CLIP reporting */
-  bool ccwa_enabled;                    /* set to true if HF enables CCWA reporting */
-  bool cmer_enabled;                    /* set to true if HF enables CMER reporting */
-  bool cmee_enabled;                    /* set to true if HF enables CME ERROR reporting */
-  bool inband_enabled;                  /* set to true if inband ring enabled */
-  bool nrec_enabled;                    /* noise reduction & echo canceling */
-  bool svc_conn;                        /* set to true when service level connection up */
-  tBTA_AG_STATE state;                  /* state machine state */
-  uint8_t conn_service;                 /* connected service */
-  uint8_t peer_scn;                     /* peer scn */
-  uint8_t app_id;                       /* application id */
-  uint8_t role;                         /* initiator/acceptor role */
-  uint8_t post_sco;                     /* action to perform after sco event */
-  uint8_t call_ind;                     /* CIEV call indicator value */
-  uint8_t callsetup_ind;                /* CIEV callsetup indicator value */
-  uint8_t service_ind;                  /* CIEV service indicator value */
-  uint8_t signal_ind;                   /* CIEV signal indicator value */
-  uint8_t roam_ind;                     /* CIEV roam indicator value */
-  uint8_t battchg_ind;                  /* CIEV battery charge indicator value */
-  uint8_t callheld_ind;                 /* CIEV call held indicator value */
-  uint32_t bia_masked_out;              /* indicators HF does not want us to send */
-  alarm_t* bind_timer;                  /* Timer for toyota camry 2018 carkit workaround */
+  char clip[BTA_AG_AT_MAX_LEN + 1];    /* number string used for CLIP */
+  uint8_t serv_handle[BTA_AG_NUM_IDX]; /* RFCOMM server handles */
+  tBTA_AG_AT_CB at_cb;                 /* AT command interpreter */
+  RawAddress peer_addr;                /* peer bd address */
+  tSDP_DISCOVERY_DB* p_disc_db;        /* pointer to discovery database */
+  tBTA_AG_SDP_METRICS_CB sdp_metrics;  /* SDP information for metrics */
+  tBTA_SERVICE_MASK reg_services;      /* services specified in register API */
+  tBTA_SERVICE_MASK open_services;     /* services specified in open API */
+  uint8_t conn_handle;                 /* RFCOMM handle of connected service */
+  tBTA_AG_FEAT features;               /* features registered by application */
+  tBTA_AG_FEAT masked_features;        /* local BRSF features for this connection */
+  tBTA_AG_PEER_FEAT peer_features;     /* peer device features */
+  uint16_t peer_sdp_features;          /* peer device SDP features */
+  uint16_t peer_version;               /* profile version of peer device */
+  uint16_t hsp_version;                /* HSP profile version before SDP */
+  uint16_t sco_idx;                    /* SCO handle */
+  bool in_use;                         /* scb in use */
+  bool dealloc;                        /* true if service shutting down */
+  bool clip_enabled;                   /* set to true if HF enables CLIP reporting */
+  bool ccwa_enabled;                   /* set to true if HF enables CCWA reporting */
+  bool cmer_enabled;                   /* set to true if HF enables CMER reporting */
+  bool cmee_enabled;                   /* set to true if HF enables CME ERROR reporting */
+  bool inband_enabled;                 /* set to true if inband ring enabled */
+  bool nrec_enabled;                   /* noise reduction & echo canceling */
+  bool svc_conn;                       /* set to true when service level connection up */
+  tBTA_AG_STATE state;                 /* state machine state */
+  uint8_t conn_service;                /* connected service */
+  uint8_t peer_scn;                    /* peer scn */
+  uint8_t app_id;                      /* application id */
+  uint8_t role;                        /* initiator/acceptor role */
+  uint8_t post_sco;                    /* action to perform after sco event */
+  uint8_t call_ind;                    /* CIEV call indicator value */
+  uint8_t callsetup_ind;               /* CIEV callsetup indicator value */
+  uint8_t service_ind;                 /* CIEV service indicator value */
+  uint8_t signal_ind;                  /* CIEV signal indicator value */
+  uint8_t roam_ind;                    /* CIEV roam indicator value */
+  uint8_t battchg_ind;                 /* CIEV battery charge indicator value */
+  uint8_t callheld_ind;                /* CIEV call held indicator value */
+  uint32_t bia_masked_out;             /* indicators HF does not want us to send */
+  alarm_t* bind_timer;                 /* Timer for toyota camry 2018 carkit workaround */
   alarm_t* collision_timer;
   alarm_t* ring_timer;
   alarm_t* codec_negotiation_timer;
-  bool received_at_bac;                  /* indicate AT+BAC is received at least once */
-  tBTA_AG_PEER_CODEC disabled_codecs;    /* set by app to block certain codecs from being used */
-  tBTA_AG_PEER_CODEC peer_codecs;        /* codecs for eSCO supported by the peer */
-  tBTA_AG_PEER_CODEC sco_codec;          /* codecs to be used for eSCO connection */
-  tBTA_AG_UUID_CODEC inuse_codec;        /* codec being used for the current SCO connection */
-  bool codec_updated;                    /* set to true whenever the app updates codec type */
-  bool codec_fallback;                   /* If sco nego fails for mSBC, fallback to CVSD */
-  bool trying_cvsd_safe_settings;        /* set to true whenever we are trying CVSD
-                                            safe settings */
+  bool received_at_bac;               /* indicate AT+BAC is received at least once */
+  tBTA_AG_PEER_CODEC disabled_codecs; /* set by app to block certain codecs from being used */
+  tBTA_AG_PEER_CODEC peer_codecs;     /* codecs for eSCO supported by the peer */
+  tBTA_AG_PEER_CODEC sco_codec;       /* codecs to be used for eSCO connection */
+  tBTA_AG_UUID_CODEC inuse_codec;     /* codec being used for the current SCO connection */
+  bool codec_updated;                 /* set to true whenever the app updates codec type */
+  bool codec_fallback;                /* If sco nego fails for mSBC, fallback to CVSD */
+  bool trying_cvsd_safe_settings;     /* set to true whenever we are trying CVSD
+                                         safe settings */
   tBTA_AG_SCO_MSBC_SETTINGS codec_msbc_settings;     /* settings to be used for the
                                                         impending eSCO on WB */
   tBTA_AG_SCO_LC3_SETTINGS codec_lc3_settings;       /* settings to be used for the
