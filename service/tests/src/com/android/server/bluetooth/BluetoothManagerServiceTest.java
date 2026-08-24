@@ -341,6 +341,31 @@ public class BluetoothManagerServiceTest {
     }
 
     @Test
+    public void onUserRestrictionsChanged_whenRestrictionCleared_reEnablesBluetooth()
+            throws Exception {
+        mManagerService.enable(
+                0, "onUserRestrictionsChanged_whenRestrictionCleared_reEnablesBluetooth");
+        IBluetoothCallback btCallback = transition_offToOn();
+        assertThat(mManagerService.getState()).isEqualTo(State.ON);
+
+        // Disallow Bluetooth via user restriction -> transitions to OFF
+        doReturn(true).when(mUserManager).hasUserRestriction(eq(UserManager.DISALLOW_BLUETOOTH));
+        BluetoothRestriction.handleRestrictionChange(
+                mContext, mManagerService::onRestrictionChange);
+        transition_onToOff(btCallback);
+        assertThat(mManagerService.getState()).isEqualTo(State.OFF);
+
+        // Allow Bluetooth again -> automatically re-enables to ON
+        doReturn(false).when(mUserManager).hasUserRestriction(eq(UserManager.DISALLOW_BLUETOOTH));
+        BluetoothRestriction.handleRestrictionChange(
+                mContext, mManagerService::onRestrictionChange);
+        transition_offToOn();
+        assertThat(mManagerService.getState()).isEqualTo(State.ON);
+
+        endTest();
+    }
+
+    @Test
     public void broadcastIntentStateChange_sendsToAllUserProfiles() throws Exception {
         UserHandle profile1 = UserHandle.of(10);
         UserHandle profile2 = UserHandle.of(11);

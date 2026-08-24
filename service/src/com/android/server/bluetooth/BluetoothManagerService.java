@@ -651,6 +651,7 @@ public class BluetoothManagerService {
                 autoOnSetupTimer();
             } else {
                 Log.i(TAG, "onRestrictionChange: Re-enabling Bluetooth for " + mUser);
+                mEnableExternal = true;
                 sendEnableMsg(ENABLE_DISABLE_REASON_DISALLOWED);
             }
         }
