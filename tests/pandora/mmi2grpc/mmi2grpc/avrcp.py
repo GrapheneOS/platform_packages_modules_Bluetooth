@@ -13,6 +13,7 @@
 # limitations under the License.
 """AVRCP proxy module."""
 
+import contextlib
 import functools
 import threading
 from typing import Any
@@ -73,6 +74,8 @@ class AVRCPProxy(ProfileProxy):
         """
         self.connection = self.host.WaitConnection(address=pts_addr).connection
         assert self.connection is not None
+        if "AVCTP" in test:
+            return "OK"
         if ("TG" in test and "TG/VLH" not in test) or "CT/VLH" in test:
             try:
                 self.source = self.a2dp.WaitSource(connection=self.connection).source
@@ -190,10 +193,9 @@ class AVRCPProxy(ProfileProxy):
         """
         self.connection = self.host.WaitConnection(address=pts_addr).connection
         assert self.connection is not None
-        try:
-            self.sink = self.a2dp.WaitSink(connection=self.connection).sink
-        except RpcError:
-            pass
+        if "AVCTP" not in test:
+            with contextlib.suppress(RpcError):
+                self.sink = self.a2dp.WaitSink(connection=self.connection).sink
 
         return "OK"
 
