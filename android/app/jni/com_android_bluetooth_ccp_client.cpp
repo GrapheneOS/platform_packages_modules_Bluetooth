@@ -28,9 +28,9 @@
 #include <string>
 #include <vector>
 
-#include "com_android_bluetooth.h"
 #include "bta/ccp/ccp_client.h"
 #include "bta/ccp/ccp_types.h"
+#include "com_android_bluetooth.h"
 #include "hardware/bt_le_audio.h"
 
 using bluetooth::ccp::Call;
@@ -116,23 +116,25 @@ public:
     }
 
     ScopedLocalRef<jobjectArray> callArray(
-        sCallbackEnv.get(), sCallbackEnv->NewObjectArray(calls.size(), callClass, nullptr));
+            sCallbackEnv.get(), sCallbackEnv->NewObjectArray(calls.size(), callClass, nullptr));
     if (callArray.get() == nullptr) {
       log::error("Failed to allocate callArray");
       return;
     }
     for (size_t i = 0; i < calls.size(); ++i) {
       const auto& call = calls[i];
-      ScopedLocalRef<jstring> j_uri(
-          sCallbackEnv.get(), sCallbackEnv->NewStringUTF(call.uri.c_str()));
+      ScopedLocalRef<jstring> j_uri(sCallbackEnv.get(),
+                                    sCallbackEnv->NewStringUTF(call.uri.c_str()));
       ScopedLocalRef<jstring> j_name(
-          sCallbackEnv.get(),
-          call.friendly_name ? sCallbackEnv->NewStringUTF(call.friendly_name->c_str()) : nullptr);
+              sCallbackEnv.get(), call.friendly_name
+                                          ? sCallbackEnv->NewStringUTF(call.friendly_name->c_str())
+                                          : nullptr);
 
       ScopedLocalRef<jobject> callObj(
-          sCallbackEnv.get(),
-          sCallbackEnv->NewObject(callClass, callConstructor, (jint)call.index, (jint)call.state,
-                                  (jint)call.flags, j_uri.get(), j_name.get()));
+              sCallbackEnv.get(),
+              sCallbackEnv->NewObject(callClass, callConstructor, (jint)call.index,
+                                      (jint)call.state, (jint)call.flags, j_uri.get(),
+                                      j_name.get()));
       sCallbackEnv->SetObjectArrayElement(callArray.get(), i, callObj.get());
     }
 
@@ -229,7 +231,7 @@ public:
 
     ScopedLocalRef<jbyteArray> addr = addressToJByteArray(sCallbackEnv, address);
     ScopedLocalRef<jstring> j_schemes(sCallbackEnv.get(),
-                                   sCallbackEnv->NewStringUTF(schemes.c_str()));
+                                      sCallbackEnv->NewStringUTF(schemes.c_str()));
     sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onBearerUriSchemesSupportedChanged,
                                  addr.get(), j_schemes.get());
   }
@@ -264,8 +266,8 @@ public:
 
     ScopedLocalRef<jbyteArray> addr = addressToJByteArray(sCallbackEnv, address);
     ScopedLocalRef<jstring> j_uri(sCallbackEnv.get(), sCallbackEnv->NewStringUTF(uri.c_str()));
-    sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onIncomingCall, addr.get(),
-                                 (jint)call_index, j_uri.get());
+    sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onIncomingCall, addr.get(), (jint)call_index,
+                                 j_uri.get());
   }
 
   void OnIncomingCallTarget(const RawAddress& address, uint8_t call_index,
@@ -356,8 +358,8 @@ static void initNative(JNIEnv* env, jobject object) {
     log::fatal("Failed to allocate Global Ref for CcpCall class");
   }
 
-  callConstructor = env->GetMethodID(
-      callClass, "<init>", "(IIILjava/lang/String;Ljava/lang/String;)V");
+  callConstructor =
+          env->GetMethodID(callClass, "<init>", "(IIILjava/lang/String;Ljava/lang/String;)V");
   if (callConstructor == nullptr) {
     log::fatal("Failed to get constructor method ID for CcpCall");
   }
@@ -410,7 +412,7 @@ static void disconnectNative(JNIEnv* env, jobject /* object */, jbyteArray addre
 }
 
 static void acceptCallNative(JNIEnv* env, jobject /* object */, jbyteArray address,
-                            jint call_index) {
+                             jint call_index) {
   log::info("");
   std::shared_lock<std::shared_timed_mutex> lock(interface_mutex);
   if (!CcpClient::Get()) {
@@ -426,7 +428,7 @@ static void acceptCallNative(JNIEnv* env, jobject /* object */, jbyteArray addre
 }
 
 static void terminateCallNative(JNIEnv* env, jobject /* object */, jbyteArray address,
-                               jint call_index) {
+                                jint call_index) {
   log::info("");
   std::shared_lock<std::shared_timed_mutex> lock(interface_mutex);
   if (!CcpClient::Get()) {
@@ -441,8 +443,7 @@ static void terminateCallNative(JNIEnv* env, jobject /* object */, jbyteArray ad
   CcpClient::Get()->TerminateCall(bd_addr, (uint8_t)call_index);
 }
 
-static void holdCallNative(JNIEnv* env, jobject /* object */, jbyteArray address,
-                            jint call_index) {
+static void holdCallNative(JNIEnv* env, jobject /* object */, jbyteArray address, jint call_index) {
   log::info("");
   std::shared_lock<std::shared_timed_mutex> lock(interface_mutex);
   if (!CcpClient::Get()) {
@@ -458,7 +459,7 @@ static void holdCallNative(JNIEnv* env, jobject /* object */, jbyteArray address
 }
 
 static void retrieveCallNative(JNIEnv* env, jobject /* object */, jbyteArray address,
-                                jint call_index) {
+                               jint call_index) {
   log::info("");
   std::shared_lock<std::shared_timed_mutex> lock(interface_mutex);
   if (!CcpClient::Get()) {
@@ -473,8 +474,7 @@ static void retrieveCallNative(JNIEnv* env, jobject /* object */, jbyteArray add
   CcpClient::Get()->RetrieveCall(bd_addr, (uint8_t)call_index);
 }
 
-static void placeCallNative(JNIEnv* env, jobject /* object */, jbyteArray address,
-                            jstring uri) {
+static void placeCallNative(JNIEnv* env, jobject /* object */, jbyteArray address, jstring uri) {
   log::info("");
   std::shared_lock<std::shared_timed_mutex> lock(interface_mutex);
   if (!CcpClient::Get()) {
