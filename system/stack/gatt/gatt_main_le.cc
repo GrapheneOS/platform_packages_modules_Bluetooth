@@ -76,7 +76,7 @@ static void gatt_le_connect_cback(uint16_t /* chan */, const RawAddress& bd_addr
                                   uint16_t reason, tBT_TRANSPORT transport) {
   tGATT_TCB* p_tcb = gatt_find_tcb_by_addr(bd_addr, transport);
   bool check_srv_chg = false;
-  tGATTS_SRV_CHG* p_srv_chg_clt = NULL;
+  tGATTS_SRV_CHG* p_srv_chg_clt = nullptr;
 
   if (transport == BT_TRANSPORT_BR_EDR) {
     log::warn("Ignoring fixed channel connect/disconnect on br_edr for GATT");
@@ -87,13 +87,13 @@ static void gatt_le_connect_cback(uint16_t /* chan */, const RawAddress& bd_addr
                (connected) ? "connected" : "disconnected");
 
   p_srv_chg_clt = gatt_is_bda_in_the_srv_chg_clt_list(bd_addr);
-  if (p_srv_chg_clt != NULL) {
+  if (p_srv_chg_clt != nullptr) {
     check_srv_chg = true;
   } else if (get_security_client_interface().BTM_IsBonded(bd_addr, BT_TRANSPORT_AUTO)) {
     gatt_add_a_bonded_dev_for_srv_chg(bd_addr);
     if (com_android_bluetooth_flags_send_service_changed_indication_upon_reconnection()) {
       p_srv_chg_clt = gatt_is_bda_in_the_srv_chg_clt_list(bd_addr);
-      check_srv_chg = (p_srv_chg_clt != NULL);
+      check_srv_chg = (p_srv_chg_clt != nullptr);
     }
   }
 
@@ -196,14 +196,14 @@ static bool check_cached_model_name(const RawAddress& bd_addr) {
 }
 
 static void read_dis_cback(const RawAddress& bd_addr, tDIS_VALUE* p_dis_value) {
-  if (p_dis_value == NULL) {
+  if (p_dis_value == nullptr) {
     log::error("received unexpected/error DIS callback");
     return;
   }
 
   if (p_dis_value->attr_mask & DIS_ATTR_MODEL_NUM_BIT) {
     for (int i = 0; i < DIS_MAX_STRING_DATA; i++) {
-      if (p_dis_value->data_string[i] != NULL) {
+      if (p_dis_value->data_string[i] != nullptr) {
         bt_property_t prop;
         prop.type = BT_PROPERTY_REMOTE_MODEL_NUM;
         prop.val = p_dis_value->data_string[i];

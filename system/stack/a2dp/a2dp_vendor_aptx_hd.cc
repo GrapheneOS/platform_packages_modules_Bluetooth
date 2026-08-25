@@ -103,7 +103,7 @@ static const tA2DP_ENCODER_INTERFACE a2dp_encoder_interface_aptx_hd = {
 // otherwise the corresponding A2DP error status code.
 static bool A2DP_BuildInfoAptxHd(uint8_t media_type, const tA2DP_APTX_HD_CIE* p_ie,
                                  uint8_t* p_result) {
-  if (p_ie == NULL || p_result == NULL) {
+  if (p_ie == nullptr || p_result == nullptr) {
     return false;
   }
 
@@ -137,7 +137,7 @@ static tA2DP_STATUS A2DP_ParseInfoAptxHd(tA2DP_APTX_HD_CIE* p_ie, const uint8_t*
   uint8_t media_type;
   tA2DP_CODEC_TYPE codec_type;
 
-  if (p_ie == NULL || p_codec_info == NULL) {
+  if (p_ie == nullptr || p_codec_info == nullptr) {
     return AVDTP_UNSUPPORTED_CONFIGURATION;
   }
 
@@ -357,7 +357,7 @@ std::string A2DP_VendorCodecInfoStringAptxHd(const uint8_t* p_codec_info) {
 
 const tA2DP_ENCODER_INTERFACE* A2DP_VendorGetEncoderInterfaceAptxHd(const uint8_t* p_codec_info) {
   if (!A2DP_IsCodecValidAptxHd(p_codec_info)) {
-    return NULL;
+    return nullptr;
   }
 
   return &a2dp_encoder_interface_aptx_hd;

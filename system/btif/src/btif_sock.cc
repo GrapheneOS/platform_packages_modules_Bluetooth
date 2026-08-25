@@ -77,11 +77,11 @@ const btsock_interface_t* btif_sock_get_interface(void) {
 
 BtStatus btif_sock_init(uid_set_t* uid_set) {
   log::assert_that(thread_handle == -1, "assert failed: thread_handle == -1");
-  log::assert_that(thread == NULL, "assert failed: thread == NULL");
+  log::assert_that(thread == nullptr, "assert failed: thread == NULL");
 
   BtStatus status = BtifStatus();
   btsock_thread_init();
-  thread_handle = btsock_thread_create(btsock_signaled, NULL);
+  thread_handle = btsock_thread_create(btsock_signaled, nullptr);
   if (thread_handle == -1) {
     log::error("unable to create btsock_thread.");
     goto error;
@@ -122,12 +122,12 @@ BtStatus btif_sock_init(uid_set_t* uid_set) {
 
 error:
   thread_free(thread);
-  thread = NULL;
+  thread = nullptr;
   if (thread_handle != -1) {
     btsock_thread_exit(thread_handle);
   }
   thread_handle = -1;
-  uid_set = NULL;
+  uid_set = nullptr;
   return BtifStatus(SOCKET_ERROR);
 }
 
@@ -142,7 +142,7 @@ void btif_sock_cleanup(void) {
   btsock_sco_cleanup();
   btsock_l2cap_cleanup();
   thread_free(thread);
-  thread = NULL;
+  thread = nullptr;
 }
 
 static BtStatus btsock_control_req(uint8_t dlci, const RawAddress& bd_addr, uint8_t modem_signal,
@@ -157,7 +157,7 @@ static BtStatus btsock_listen(btsock_type_t type, const char* service_name,
                               int app_uid, btsock_data_path_t data_path, const char* socket_name,
                               uint64_t hub_id, uint64_t endpoint_id, int max_rx_packet_size) {
   if ((flags & BTSOCK_FLAG_NO_SDP) == 0) {
-    log::assert_that(sock_fd != NULL, "assert failed: sock_fd != NULL");
+    log::assert_that(sock_fd != nullptr, "assert failed: sock_fd != NULL");
   }
 
   *sock_fd = INVALID_FD;
@@ -211,7 +211,7 @@ static BtStatus btsock_connect(const RawAddress bd_addr, btsock_type_t type, con
                                int channel, int* sock_fd, int flags, int app_uid,
                                btsock_data_path_t data_path, const char* socket_name,
                                uint64_t hub_id, uint64_t endpoint_id, int max_rx_packet_size) {
-  log::assert_that(sock_fd != NULL, "assert failed: sock_fd != NULL");
+  log::assert_that(sock_fd != nullptr, "assert failed: sock_fd != NULL");
 
   log::info(
           "Attempting socket connection for device: {}, type: {}, channel: {}, "

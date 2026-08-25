@@ -692,7 +692,7 @@ static uint8_t avdt_msg_prs_single(tAVDT_MSG* p_msg, uint8_t* p, uint16_t len) {
   } else {
     AVDT_MSG_PRS_SEID(p, p_msg->single.seid);
 
-    if (avdt_connected_scb_by_hdl(p_msg->single.seid) == NULL) {
+    if (avdt_connected_scb_by_hdl(p_msg->single.seid) == nullptr) {
       err = AVDT_ERR_SEID;
     }
   }
@@ -721,7 +721,7 @@ static uint8_t avdt_msg_prs_setconfig_cmd(tAVDT_MSG* p_msg, uint8_t* p, uint16_t
   } else {
     /* get seids */
     AVDT_MSG_PRS_SEID(p, p_msg->config_cmd.hdr.seid);
-    if (avdt_connected_scb_by_hdl(p_msg->config_cmd.hdr.seid) == NULL) {
+    if (avdt_connected_scb_by_hdl(p_msg->config_cmd.hdr.seid) == nullptr) {
       err = AVDT_ERR_SEID;
     }
 
@@ -772,7 +772,7 @@ static uint8_t avdt_msg_prs_reconfig_cmd(tAVDT_MSG* p_msg, uint8_t* p, uint16_t 
   } else {
     /* get seid */
     AVDT_MSG_PRS_SEID(p, p_msg->reconfig_cmd.hdr.seid);
-    if (avdt_connected_scb_by_hdl(p_msg->reconfig_cmd.hdr.seid) == NULL) {
+    if (avdt_connected_scb_by_hdl(p_msg->reconfig_cmd.hdr.seid) == nullptr) {
       err = AVDT_ERR_SEID;
     } else {
       /* parse config parameters */
@@ -819,7 +819,7 @@ static uint8_t avdt_msg_prs_multi(tAVDT_MSG* p_msg, uint8_t* p, uint16_t len) {
     /* get and verify all seps */
     for (i = 0; i < len; i++) {
       AVDT_MSG_PRS_SEID(p, p_msg->multi.seid_list[i]);
-      if (avdt_connected_scb_by_hdl(p_msg->multi.seid_list[i]) == NULL) {
+      if (avdt_connected_scb_by_hdl(p_msg->multi.seid_list[i]) == nullptr) {
         err = AVDT_ERR_SEID;
         p_msg->hdr.err_param = p_msg->multi.seid_list[i];
         break;
@@ -851,7 +851,7 @@ static uint8_t avdt_msg_prs_security_cmd(tAVDT_MSG* p_msg, uint8_t* p, uint16_t 
   } else {
     /* get seid */
     AVDT_MSG_PRS_SEID(p, p_msg->security_cmd.hdr.seid);
-    if (avdt_connected_scb_by_hdl(p_msg->security_cmd.hdr.seid) == NULL) {
+    if (avdt_connected_scb_by_hdl(p_msg->security_cmd.hdr.seid) == nullptr) {
       err = AVDT_ERR_SEID;
     } else {
       p_msg->security_cmd.p_data = p;
@@ -1017,7 +1017,7 @@ static uint8_t avdt_msg_prs_delay_rpt(tAVDT_MSG* p_msg, uint8_t* p, uint16_t len
     /* get seid */
     AVDT_MSG_PRS_SEID(p, p_msg->delay_rpt_cmd.hdr.seid);
 
-    if (avdt_connected_scb_by_hdl(p_msg->delay_rpt_cmd.hdr.seid) == NULL) {
+    if (avdt_connected_scb_by_hdl(p_msg->delay_rpt_cmd.hdr.seid) == nullptr) {
       err = AVDT_ERR_SEID;
     } else {
       BE_STREAM_TO_UINT16(p_msg->delay_rpt_cmd.delay, p);
@@ -1050,10 +1050,10 @@ bool avdt_msg_send(AvdtpCcb* p_ccb, BT_HDR* p_msg) {
   uint8_t nosp = 0; /* number of subsequent packets */
 
   /* look up transport channel table entry to get peer mtu */
-  p_tbl = avdt_ad_tc_tbl_by_type(AVDT_CHAN_SIG, p_ccb, NULL);
+  p_tbl = avdt_ad_tc_tbl_by_type(AVDT_CHAN_SIG, p_ccb, nullptr);
 
   /* set the current message if there is a message passed in */
-  if (p_msg != NULL) {
+  if (p_msg != nullptr) {
     p_ccb->p_curr_msg = p_msg;
   }
 
@@ -1061,7 +1061,7 @@ bool avdt_msg_send(AvdtpCcb* p_ccb, BT_HDR* p_msg) {
   curr_msg_len = p_ccb->p_curr_msg->len;
 
   /* while not congested and we haven't sent it all */
-  while ((!p_ccb->cong) && (p_ccb->p_curr_msg != NULL)) {
+  while ((!p_ccb->cong) && (p_ccb->p_curr_msg != nullptr)) {
     /* check what kind of message we've got here; we are using the offset
     ** to indicate that a message is being fragmented
     */
@@ -1120,7 +1120,7 @@ bool avdt_msg_send(AvdtpCcb* p_ccb, BT_HDR* p_msg) {
     curr_msg_len -= p_buf->len;
     if (curr_msg_len == 0) {
       /* entire message sent; mark as finished */
-      p_ccb->p_curr_msg = NULL;
+      p_ccb->p_curr_msg = nullptr;
 
       /* start timer here for commands */
       if (msg == AVDT_MSG_TYPE_CMD) {
@@ -1161,7 +1161,7 @@ bool avdt_msg_send(AvdtpCcb* p_ccb, BT_HDR* p_msg) {
     }
 
     /* send msg buffer down */
-    avdt_ad_write_req(AVDT_CHAN_SIG, p_ccb, NULL, p_buf);
+    avdt_ad_write_req(AVDT_CHAN_SIG, p_ccb, nullptr, p_buf);
   }
   return p_ccb->cong;
 }
@@ -1188,7 +1188,7 @@ static BT_HDR* avdt_msg_asmbl(AvdtpCcb* p_ccb, BT_HDR* p_buf) {
   /* Check if is valid length */
   if (p_buf->len < 1) {
     osi_free(p_buf);
-    p_ret = NULL;
+    p_ret = nullptr;
     return p_ret;
   }
   AVDT_MSG_PRS_PKT_TYPE(p, pkt_type);
@@ -1197,11 +1197,11 @@ static BT_HDR* avdt_msg_asmbl(AvdtpCcb* p_ccb, BT_HDR* p_buf) {
   if (p_buf->len < avdt_msg_pkt_type_len[pkt_type]) {
     osi_free(p_buf);
     log::warn("Bad length during reassembly");
-    p_ret = NULL;
+    p_ret = nullptr;
   } else if (pkt_type == AVDT_PKT_TYPE_SINGLE) {
     /* single packet */
     /* if reassembly in progress drop message and process new single */
-    if (p_ccb->p_rx_msg != NULL) {
+    if (p_ccb->p_rx_msg != nullptr) {
       log::warn("Got single during reassembly");
     }
 
@@ -1211,7 +1211,7 @@ static BT_HDR* avdt_msg_asmbl(AvdtpCcb* p_ccb, BT_HDR* p_buf) {
   } else if (pkt_type == AVDT_PKT_TYPE_START) {
     /* start packet */
     /* if reassembly in progress drop message and process new single */
-    if (p_ccb->p_rx_msg != NULL) {
+    if (p_ccb->p_rx_msg != nullptr) {
       log::warn("Got start during reassembly");
     }
 
@@ -1224,7 +1224,7 @@ static BT_HDR* avdt_msg_asmbl(AvdtpCcb* p_ccb, BT_HDR* p_buf) {
      */
     if (sizeof(BT_HDR) + p_buf->offset + p_buf->len > BT_DEFAULT_BUFFER_SIZE) {
       osi_free(p_buf);
-      p_ret = NULL;
+      p_ret = nullptr;
       return p_ret;
     }
     p_ccb->p_rx_msg = (BT_HDR*)osi_malloc(BT_DEFAULT_BUFFER_SIZE);
@@ -1245,14 +1245,14 @@ static BT_HDR* avdt_msg_asmbl(AvdtpCcb* p_ccb, BT_HDR* p_buf) {
     /* adjust length for packet header */
     p_ccb->p_rx_msg->len -= 1;
 
-    p_ret = NULL;
+    p_ret = nullptr;
   } else {
     /* continue or end */
     /* if no reassembly in progress drop message */
-    if (p_ccb->p_rx_msg == NULL) {
+    if (p_ccb->p_rx_msg == nullptr) {
       osi_free(p_buf);
       log::warn("Pkt type={} out of order", pkt_type);
-      p_ret = NULL;
+      p_ret = nullptr;
     } else {
       /* get size of buffer holding assembled message */
       /*
@@ -1271,7 +1271,7 @@ static BT_HDR* avdt_msg_asmbl(AvdtpCcb* p_ccb, BT_HDR* p_buf) {
         log::warn("Fragmented message too big!");
         osi_free_and_reset((void**)&p_ccb->p_rx_msg);
         osi_free(p_buf);
-        p_ret = NULL;
+        p_ret = nullptr;
       } else {
         /* copy contents of p_buf to p_rx_msg */
         memcpy((uint8_t*)(p_ccb->p_rx_msg + 1) + p_ccb->p_rx_msg->offset,
@@ -1281,11 +1281,11 @@ static BT_HDR* avdt_msg_asmbl(AvdtpCcb* p_ccb, BT_HDR* p_buf) {
           p_ccb->p_rx_msg->offset -= p_ccb->p_rx_msg->len;
           p_ccb->p_rx_msg->len += p_buf->len;
           p_ret = p_ccb->p_rx_msg;
-          p_ccb->p_rx_msg = NULL;
+          p_ccb->p_rx_msg = nullptr;
         } else {
           p_ccb->p_rx_msg->offset += p_buf->len;
           p_ccb->p_rx_msg->len += p_buf->len;
-          p_ret = NULL;
+          p_ret = nullptr;
         }
         osi_free(p_buf);
       }
@@ -1325,7 +1325,7 @@ void avdt_msg_send_cmd(AvdtpCcb* p_ccb, void* p_scb, uint8_t sig_id, tAVDT_MSG* 
   p_buf->len = (uint16_t)(p - p_start);
 
   /* now store scb hdls, if any, in buf */
-  if (p_scb != NULL) {
+  if (p_scb != nullptr) {
     p = (uint8_t*)(p_buf + 1);
 
     /* for start and suspend, p_scb points to array of handles */
@@ -1346,7 +1346,7 @@ void avdt_msg_send_cmd(AvdtpCcb* p_ccb, void* p_scb, uint8_t sig_id, tAVDT_MSG* 
 
   /* queue message and trigger ccb to send it */
   fixed_queue_enqueue(p_ccb->cmd_q, p_buf);
-  avdt_ccb_event(p_ccb, AVDT_CCB_SENDMSG_EVT, NULL);
+  avdt_ccb_event(p_ccb, AVDT_CCB_SENDMSG_EVT, nullptr);
 }
 
 /*******************************************************************************
@@ -1385,7 +1385,7 @@ void avdt_msg_send_rsp(AvdtpCcb* p_ccb, uint8_t sig_id, tAVDT_MSG* p_params) {
 
   /* queue message and trigger ccb to send it */
   fixed_queue_enqueue(p_ccb->rsp_q, p_buf);
-  avdt_ccb_event(p_ccb, AVDT_CCB_SENDMSG_EVT, NULL);
+  avdt_ccb_event(p_ccb, AVDT_CCB_SENDMSG_EVT, nullptr);
 }
 
 /*******************************************************************************
@@ -1435,7 +1435,7 @@ void avdt_msg_send_rej(AvdtpCcb* p_ccb, uint8_t sig_id, tAVDT_MSG* p_params) {
 
   /* queue message and trigger ccb to send it */
   fixed_queue_enqueue(p_ccb->rsp_q, p_buf);
-  avdt_ccb_event(p_ccb, AVDT_CCB_SENDMSG_EVT, NULL);
+  avdt_ccb_event(p_ccb, AVDT_CCB_SENDMSG_EVT, nullptr);
 }
 
 /*******************************************************************************
@@ -1472,7 +1472,7 @@ void avdt_msg_send_grej(AvdtpCcb* p_ccb, uint8_t sig_id, tAVDT_MSG* p_params) {
 
   /* queue message and trigger ccb to send it */
   fixed_queue_enqueue(p_ccb->rsp_q, p_buf);
-  avdt_ccb_event(p_ccb, AVDT_CCB_SENDMSG_EVT, NULL);
+  avdt_ccb_event(p_ccb, AVDT_CCB_SENDMSG_EVT, nullptr);
 }
 
 /*******************************************************************************
@@ -1507,7 +1507,7 @@ void avdt_msg_ind(AvdtpCcb* p_ccb, BT_HDR* p_buf) {
   /* reassemble message; if no message available (we received a fragment) return
    */
   p_buf = avdt_msg_asmbl(p_ccb, p_buf);
-  if (p_buf == NULL) {
+  if (p_buf == nullptr) {
     return;
   }
 
@@ -1527,7 +1527,7 @@ void avdt_msg_ind(AvdtpCcb* p_ccb, BT_HDR* p_buf) {
   } else if ((msg_type == AVDT_MSG_TYPE_REJ) && (p_buf->len == AVDT_LEN_GEN_REJ)) {
     /* check for general reject */
     gen_rej = true;
-    if (p_ccb->p_curr_cmd != NULL) {
+    if (p_ccb->p_curr_cmd != nullptr) {
       msg.hdr.sig_id = sig = (uint8_t)p_ccb->p_curr_cmd->event;
       evt = avdt_msg_rej_2_evt[sig - 1];
       msg.hdr.err_code = AVDT_ERR_NSC;
@@ -1615,7 +1615,7 @@ void avdt_msg_ind(AvdtpCcb* p_ccb, BT_HDR* p_buf) {
   */
   if (ok) {
     if ((msg_type == AVDT_MSG_TYPE_RSP) || (msg_type == AVDT_MSG_TYPE_REJ)) {
-      if ((p_ccb->p_curr_cmd != NULL) && (p_ccb->p_curr_cmd->event == sig) &&
+      if ((p_ccb->p_curr_cmd != nullptr) && (p_ccb->p_curr_cmd->event == sig) &&
           (AVDT_LAYERSPEC_LABEL(p_ccb->p_curr_cmd->layer_specific) == label)) {
         /* stop timer */
         alarm_cancel(p_ccb->idle_ccb_timer);
@@ -1656,7 +1656,7 @@ void avdt_msg_ind(AvdtpCcb* p_ccb, BT_HDR* p_buf) {
       */
       if (evt) {
         p_scb = avdt_scb_by_hdl(scb_hdl);
-        if (p_scb != NULL) {
+        if (p_scb != nullptr) {
           tAVDT_SCB_EVT avdt_scb_evt;
           avdt_scb_evt.msg = msg;
           avdt_scb_event(p_scb, evt, &avdt_scb_evt);
@@ -1672,6 +1672,6 @@ void avdt_msg_ind(AvdtpCcb* p_ccb, BT_HDR* p_buf) {
   ** cmd msg buffer and handle cmd queue
   */
   if (handle_rsp) {
-    avdt_ccb_event(p_ccb, AVDT_CCB_RCVRSP_EVT, NULL);
+    avdt_ccb_event(p_ccb, AVDT_CCB_RCVRSP_EVT, nullptr);
   }
 }

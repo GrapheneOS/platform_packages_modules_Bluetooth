@@ -357,7 +357,7 @@ static tBTA_HH_LE_RPT* bta_hh_le_find_report_entry(tBTA_HH_DEV_CB* p_cb,
     hid_inst_id = bta_hh_le_find_service_inst_by_battery_inst_id(p_cb, srvc_inst_id);
 
     if (hid_inst_id == BTA_HH_IDX_INVALID) {
-      return NULL;
+      return nullptr;
     }
   }
 
@@ -369,7 +369,7 @@ static tBTA_HH_LE_RPT* bta_hh_le_find_report_entry(tBTA_HH_DEV_CB* p_cb,
       return p_rpt;
     }
   }
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -405,7 +405,7 @@ static tBTA_HH_LE_RPT* bta_hh_le_find_rpt_by_idtype(tBTA_HH_LE_RPT* p_head, uint
       }
     }
   }
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -425,7 +425,7 @@ tBTA_HH_LE_RPT* bta_hh_le_find_alloc_report_entry(tBTA_HH_DEV_CB* p_cb, uint8_t 
     hid_inst_id = bta_hh_le_find_service_inst_by_battery_inst_id(p_cb, srvc_inst_id);
 
     if (hid_inst_id == BTA_HH_IDX_INVALID) {
-      return NULL;
+      return nullptr;
     }
   }
   p_rpt = &p_cb->hid_srvc.report[0];
@@ -460,7 +460,7 @@ tBTA_HH_LE_RPT* bta_hh_le_find_alloc_report_entry(tBTA_HH_DEV_CB* p_cb, uint8_t 
       return p_rpt;
     }
   }
-  return NULL;
+  return nullptr;
 }
 
 static const gatt::Descriptor* find_descriptor_by_short_uuid(tCONN_ID conn_id, uint16_t char_handle,
@@ -469,7 +469,7 @@ static const gatt::Descriptor* find_descriptor_by_short_uuid(tCONN_ID conn_id, u
 
   if (!p_char) {
     log::warn("No such characteristic:{}", char_handle);
-    return NULL;
+    return nullptr;
   }
 
   for (const gatt::Descriptor& desc : p_char->descriptors) {
@@ -478,7 +478,7 @@ static const gatt::Descriptor* find_descriptor_by_short_uuid(tCONN_ID conn_id, u
     }
   }
 
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -623,7 +623,7 @@ static void bta_hh_le_open_cmpl(tBTA_HH_DEV_CB* p_cb) {
   if (p_cb->disc_active == BTA_HH_LE_DISC_NONE) {
     bta_hh_le_hid_report_dbg(p_cb);
     bta_hh_le_register_input_notif(p_cb, p_cb->mode, true);
-    bta_hh_sm_execute(p_cb, BTA_HH_OPEN_CMPL_EVT, NULL);
+    bta_hh_sm_execute(p_cb, BTA_HH_OPEN_CMPL_EVT, nullptr);
 
     // TODO(b/444476206): Remove INTEROP_HOGP_FORCE_MTU_EXCHANGE from interop database when
     // hogp_host_mtu_exchange flag is shipped.
@@ -977,7 +977,7 @@ static void bta_hh_le_encrypt_cback(RawAddress bd_addr, tBT_TRANSPORT transport,
   p_dev_cb->status = (result == tBTM_STATUS::BTM_SUCCESS) ? BTHH_OK : BTHH_ERR_SEC;
   p_dev_cb->btm_status = result;
 
-  bta_hh_sm_execute(p_dev_cb, BTA_HH_ENC_CMPL_EVT, NULL);
+  bta_hh_sm_execute(p_dev_cb, BTA_HH_ENC_CMPL_EVT, nullptr);
 }
 
 /*******************************************************************************
@@ -1001,7 +1001,7 @@ void bta_hh_security_cmpl(tBTA_HH_DEV_CB* p_cb, const tBTA_HH_DATA* /* p_buf */)
       tBTA_HH_RPT_CACHE_ENTRY* p_rpt_cache;
       uint8_t num_rpt = 0;
       if ((p_rpt_cache = bta_hh_le_co_cache_load(p_cb->link_spec, &num_rpt, p_cb->app_id)) !=
-          NULL) {
+          nullptr) {
         log::debug("Cache found, no need to perform service discovery");
         bta_hh_process_cache_rpt(p_cb, p_rpt_cache, num_rpt);
       }
@@ -1045,7 +1045,7 @@ void bta_hh_security_cmpl(tBTA_HH_DEV_CB* p_cb, const tBTA_HH_DATA* /* p_buf */)
  *
  ******************************************************************************/
 void bta_hh_le_notify_enc_cmpl(tBTA_HH_DEV_CB* p_cb, const tBTA_HH_DATA* p_buf) {
-  if (p_cb == NULL) {
+  if (p_cb == nullptr) {
     log::error("p_cb is NULL");
     return;
   }
@@ -1055,7 +1055,7 @@ void bta_hh_le_notify_enc_cmpl(tBTA_HH_DEV_CB* p_cb, const tBTA_HH_DATA* p_buf) 
     return;
   }
 
-  if (p_buf == NULL) {
+  if (p_buf == nullptr) {
     log::error("Empty payload for {}", p_cb->link_spec);
     return;
   }
@@ -1066,7 +1066,7 @@ void bta_hh_le_notify_enc_cmpl(tBTA_HH_DEV_CB* p_cb, const tBTA_HH_DATA* p_buf) 
   }
 
   p_cb->security_pending = false;
-  bta_hh_start_security(p_cb, NULL);
+  bta_hh_start_security(p_cb, nullptr);
 }
 
 /*******************************************************************************
@@ -1082,7 +1082,7 @@ static void bta_hh_clear_service_cache(tBTA_HH_DEV_CB* p_cb) {
   tBTA_HH_LE_HID_SRVC* p_hid_srvc = &p_cb->hid_srvc;
 
   p_cb->app_id = 0;
-  p_cb->dscp_info.descriptor.dsc_list = NULL;
+  p_cb->dscp_info.descriptor.dsc_list = nullptr;
 
   osi_free_and_reset((void**)&p_hid_srvc->rpt_map);
   memset(p_hid_srvc, 0, sizeof(tBTA_HH_LE_HID_SRVC));
@@ -1101,7 +1101,7 @@ void bta_hh_start_security(tBTA_HH_DEV_CB* p_cb, const tBTA_HH_DATA* /* p_buf */
   if (get_security_client_interface().BTM_IsEncrypted(p_cb->link_spec.addrt.bda, BT_TRANSPORT_LE)) {
     log::debug("{} is already encrypted", p_cb->link_spec);
     p_cb->status = BTHH_OK;
-    bta_hh_sm_execute(p_cb, BTA_HH_ENC_CMPL_EVT, NULL);
+    bta_hh_sm_execute(p_cb, BTA_HH_ENC_CMPL_EVT, nullptr);
   } else if (get_security_client_interface().BTM_SecIsLeSecurityPending(
                      p_cb->link_spec.addrt.bda)) {
     log::info("Some security procedure already pending for {}", p_cb->link_spec);
@@ -1111,14 +1111,14 @@ void bta_hh_start_security(tBTA_HH_DEV_CB* p_cb, const tBTA_HH_DATA* /* p_buf */
     log::info("{} is bonded, but not encrypted", p_cb->link_spec);
     p_cb->status = BTHH_ERR_AUTH_FAILED;
     get_security_client_interface().BTM_SetEncryption(p_cb->link_spec.addrt.bda, BT_TRANSPORT_LE,
-                                                      bta_hh_le_encrypt_cback, NULL,
+                                                      bta_hh_le_encrypt_cback, nullptr,
                                                       BTM_BLE_SEC_ENCRYPT);
   } else {
     log::warn("{} is not bonded", p_cb->link_spec);
     p_cb->status = BTHH_ERR_AUTH_FAILED;
     bta_hh_clear_service_cache(p_cb);
     get_security_client_interface().BTM_SetEncryption(p_cb->link_spec.addrt.bda, BT_TRANSPORT_LE,
-                                                      bta_hh_le_encrypt_cback, NULL,
+                                                      bta_hh_le_encrypt_cback, nullptr,
                                                       BTM_BLE_SEC_ENCRYPT_NO_MITM);
   }
 }
@@ -1136,7 +1136,7 @@ void bta_hh_gatt_open(tBTA_HH_DEV_CB* p_cb, const tBTA_HH_DATA* p_buf) {
   const tBTA_GATTC_OPEN* p_data = &p_buf->le_open;
 
   /* if received invalid callback data , ignore it */
-  if (p_cb == NULL || p_data == NULL) {
+  if (p_cb == nullptr || p_data == nullptr) {
     log::warn("Invalid callback data");
     return;
   }
@@ -1166,7 +1166,7 @@ void bta_hh_gatt_open(tBTA_HH_DEV_CB* p_cb, const tBTA_HH_DATA* p_buf) {
       // Ensure that the MTU is set to the maximum size
       BTA_GATTC_ConfigureMTU(p_cb->conn_id, GATT_MAX_MTU_SIZE);
     }
-    bta_hh_sm_execute(p_cb, BTA_HH_START_ENC_EVT, NULL);
+    bta_hh_sm_execute(p_cb, BTA_HH_START_ENC_EVT, nullptr);
   } else {
     /* open failure */
     log::warn("Fail to open HOGP");
@@ -1496,7 +1496,7 @@ static void bta_hh_le_parse_hogp_service(tBTA_HH_DEV_CB* p_dev_cb, const gatt::S
       case GATT_UUID_HID_REPORT:
         p_rpt = bta_hh_le_find_alloc_report_entry(p_dev_cb, p_dev_cb->hid_srvc.srvc_inst_id,
                                                   GATT_UUID_HID_REPORT, charac.value_handle);
-        if (p_rpt == NULL) {
+        if (p_rpt == nullptr) {
           log::error("Add report entry failed !!!");
           break;
         }
@@ -1514,7 +1514,7 @@ static void bta_hh_le_parse_hogp_service(tBTA_HH_DEV_CB* p_dev_cb, const gatt::S
       case GATT_UUID_HID_BT_MOUSE_INPUT:
       case GATT_UUID_HID_BT_KB_INPUT:
         if (bta_hh_le_find_alloc_report_entry(p_dev_cb, service->handle, uuid16,
-                                              charac.value_handle) == NULL) {
+                                              charac.value_handle) == nullptr) {
           log::error("Add report entry failed !!!");
         }
 
@@ -1555,7 +1555,7 @@ static void bta_hh_le_srvc_search_cmpl(tCONN_ID conn_id, tGATT_STATUS status) {
   tBTA_HH_DEV_CB* p_dev_cb = bta_hh_le_find_dev_cb_by_conn_id(conn_id);
 
   /* service search exception or no HID service is supported on remote */
-  if (p_dev_cb == NULL) {
+  if (p_dev_cb == nullptr) {
     return;
   }
 
@@ -1659,13 +1659,13 @@ static void bta_hh_le_input_rpt_notify(tCONN_ID conn_id, const RawAddress& /*rem
   uint8_t* p_buf;
   tBTA_HH_LE_RPT* p_rpt;
 
-  if (p_dev_cb == NULL) {
+  if (p_dev_cb == nullptr) {
     log::error("Unknown device, conn_id: 0x{:04x}", conn_id);
     return;
   }
 
   const gatt::Characteristic* p_char = BTA_GATTC_GetCharacteristic(p_dev_cb->conn_id, handle);
-  if (p_char == NULL) {
+  if (p_char == nullptr) {
     log::warn("Unknown Characteristic, conn_id:0x{:04x}, handle:0x{:04x}", p_dev_cb->conn_id,
               handle);
     return;
@@ -1675,7 +1675,7 @@ static void bta_hh_le_input_rpt_notify(tCONN_ID conn_id, const RawAddress& /*rem
 
   p_rpt = bta_hh_le_find_report_entry(
           p_dev_cb, p_svc->handle, bta_hh_get_uuid16(p_dev_cb, p_char->uuid), p_char->value_handle);
-  if (p_rpt == NULL) {
+  if (p_rpt == nullptr) {
     log::warn("Unknown Report, uuid:{}, handle:0x{:04x}", p_char->uuid.ToString(),
               p_char->value_handle);
     return;
@@ -1985,7 +1985,7 @@ static void bta_hh_le_write_rpt(tBTA_HH_DEV_CB* p_cb, tBTA_HH_RPT_TYPE r_type, B
   tBTA_HH_LE_RPT* p_rpt;
   uint8_t rpt_id;
 
-  if (p_buf == NULL || p_buf->len == 0) {
+  if (p_buf == nullptr || p_buf->len == 0) {
     log::error("Illegal data");
     send_write_report_reply(p_cb->hid_handle, BTHH_ERR, w4_evt);
     return;
@@ -1997,7 +1997,7 @@ static void bta_hh_le_write_rpt(tBTA_HH_DEV_CB* p_cb, tBTA_HH_RPT_TYPE r_type, B
   vector<uint8_t> value(vec_start, vec_start + p_buf->len - 1);
 
   p_rpt = bta_hh_le_find_rpt_by_idtype(p_cb->hid_srvc.report, p_cb->mode, r_type, rpt_id);
-  if (p_rpt == NULL) {
+  if (p_rpt == nullptr) {
     log::error("no matching report");
     send_write_report_reply(p_cb->hid_handle, BTHH_ERR, w4_evt);
     osi_free(p_buf);
@@ -2037,7 +2037,7 @@ static void bta_hh_le_suspend(tBTA_HH_DEV_CB* p_cb, tBTA_HH_TRANS_CTRL_TYPE ctrl
 
   // We don't care about response
   BtaGattQueue::WriteCharacteristic(p_cb->conn_id, p_cb->hid_srvc.control_point_handle,
-                                    {(uint8_t)ctrl_type}, GATT_WRITE_NO_RSP, NULL, NULL);
+                                    {(uint8_t)ctrl_type}, GATT_WRITE_NO_RSP, nullptr, nullptr);
 }
 
 /*******************************************************************************
@@ -2198,7 +2198,7 @@ static void bta_hh_le_service_changed(const RawAddress& remote_bda, tCONN_ID /*c
 
   /* Forget the cached reports */
   bta_hh_le_co_reset_rpt_cache(p_cb->link_spec, p_cb->app_id);
-  p_cb->dscp_info.descriptor.dsc_list = NULL;
+  p_cb->dscp_info.descriptor.dsc_list = nullptr;
   osi_free_and_reset((void**)&p_cb->hid_srvc.rpt_map);
   p_cb->hid_srvc = {};
   p_cb->hid_srvc.state = BTA_HH_SERVICE_CHANGED;
@@ -2319,7 +2319,7 @@ static void bta_hh_process_cache_rpt(tBTA_HH_DEV_CB* p_cb, tBTA_HH_RPT_CACHE_ENT
     for (; i < num_rpt; i++, p_rpt_cache++) {
       if ((p_rpt = bta_hh_le_find_alloc_report_entry(p_cb, p_rpt_cache->srvc_inst_id,
                                                      p_rpt_cache->rpt_uuid,
-                                                     p_rpt_cache->char_inst_id)) == NULL) {
+                                                     p_rpt_cache->char_inst_id)) == nullptr) {
         log::error("allocation report entry failure");
         break;
       } else {

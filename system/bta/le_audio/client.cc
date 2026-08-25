@@ -683,7 +683,7 @@ public:
             gatt_profile_get_eatt_support_by_conn_id(leAudioDevice->conn_id_) && ases_num > 1 &&
             !btif_storage_is_gatt_multi_read_broken(leAudioDevice->address_);
 
-    void* notify_flag_ptr = NULL;
+    void* notify_flag_ptr = nullptr;
 
     tBTA_GATTC_MULTI multi_read{};
 
@@ -804,7 +804,7 @@ public:
     }
 
     LeAudioDeviceGroup* group = aseGroups_.FindById(group_id);
-    if (group == NULL) {
+    if (group == nullptr) {
       log::info("device not in the group: {}, {}", leAudioDevice->address_, group_id);
       return;
     }
@@ -1236,7 +1236,7 @@ public:
       return;
     }
 
-    if (group == NULL) {
+    if (group == nullptr) {
       log::error("device not in the group ?!");
       return;
     }
@@ -3140,23 +3140,23 @@ public:
     if (!is_eatt_supported) {
       BtaGattQueue::ReadCharacteristic(leAudioDevice->conn_id_,
                                        leAudioDevice->audio_avail_hdls_.val_hdl,
-                                       OnGattReadRspStatic, NULL);
+                                       OnGattReadRspStatic, nullptr);
       BtaGattQueue::ReadCharacteristic(leAudioDevice->conn_id_, leAudioDevice->ctp_hdls_.ccc_hdl,
-                                       OnGattReadRspStatic, NULL);
+                                       OnGattReadRspStatic, nullptr);
     } else {
       tBTA_GATTC_MULTI multi_read = {.num_attr = 2,
                                      .handles = {leAudioDevice->audio_avail_hdls_.val_hdl,
                                                  leAudioDevice->ctp_hdls_.ccc_hdl}};
 
       BtaGattQueue::ReadMultiCharacteristic(leAudioDevice->conn_id_, multi_read,
-                                            OnGattReadMultiRspStatic, NULL);
+                                            OnGattReadMultiRspStatic, nullptr);
     }
   }
 
   void OnEncryptionComplete(const RawAddress& address, tBTM_STATUS status) {
     log::info("{} status {}", address, btm_status_text(status));
     LeAudioDevice* leAudioDevice = leAudioDevices_.FindByAddress(address);
-    if (leAudioDevice == NULL || (leAudioDevice->conn_id_ == GATT_INVALID_CONN_ID)) {
+    if (leAudioDevice == nullptr || (leAudioDevice->conn_id_ == GATT_INVALID_CONN_ID)) {
       log::warn("Skipping device which is {}",
                 leAudioDevice ? " not connected by service." : " null");
       return;
@@ -3752,7 +3752,7 @@ public:
         }
 
         /* Obtain initial state of sink PACs */
-        BtaGattQueue::ReadCharacteristic(conn_id, hdl_pair.val_hdl, OnGattReadRspStatic, NULL);
+        BtaGattQueue::ReadCharacteristic(conn_id, hdl_pair.val_hdl, OnGattReadRspStatic, nullptr);
 
         leAudioDevice->snk_pacs_.push_back(std::make_tuple(
                 hdl_pair, std::vector<struct bluetooth::le_audio::types::acs_ac_record>()));
@@ -3777,7 +3777,7 @@ public:
         }
 
         /* Obtain initial state of source PACs */
-        BtaGattQueue::ReadCharacteristic(conn_id, hdl_pair.val_hdl, OnGattReadRspStatic, NULL);
+        BtaGattQueue::ReadCharacteristic(conn_id, hdl_pair.val_hdl, OnGattReadRspStatic, nullptr);
 
         leAudioDevice->src_pacs_.push_back(std::make_tuple(
                 hdl_pair, std::vector<struct bluetooth::le_audio::types::acs_ac_record>()));
@@ -3804,7 +3804,7 @@ public:
         /* Obtain initial state of sink audio locations */
         BtaGattQueue::ReadCharacteristic(conn_id,
                                          leAudioDevice->audio_locations_.sink->handles.val_hdl,
-                                         OnGattReadRspStatic, NULL);
+                                         OnGattReadRspStatic, nullptr);
 
         log::info(
                 "Found Sink audio locations characteristic, handle: 0x{:04x}, ccc handle: "
@@ -3829,7 +3829,7 @@ public:
         /* Obtain initial state of source audio locations */
         BtaGattQueue::ReadCharacteristic(conn_id,
                                          leAudioDevice->audio_locations_.source->handles.val_hdl,
-                                         OnGattReadRspStatic, NULL);
+                                         OnGattReadRspStatic, nullptr);
 
         log::info(
                 "Found Source audio locations characteristic, handle: 0x{:04x}, ccc handle: "
@@ -3855,7 +3855,7 @@ public:
 
         /* Obtain initial state */
         BtaGattQueue::ReadCharacteristic(conn_id, leAudioDevice->audio_avail_hdls_.val_hdl,
-                                         OnGattReadRspStatic, NULL);
+                                         OnGattReadRspStatic, nullptr);
 
         log::info(
                 "Found Available Audio Contexts characteristic, handle: "
@@ -3882,7 +3882,7 @@ public:
 
         /* Obtain initial state */
         BtaGattQueue::ReadCharacteristic(conn_id, leAudioDevice->audio_supp_cont_hdls_.val_hdl,
-                                         OnGattReadRspStatic, NULL);
+                                         OnGattReadRspStatic, nullptr);
 
         log::info(
                 "Found Supported Audio Contexts characteristic, handle: 0x{:04x}, "
@@ -3954,7 +3954,7 @@ public:
                 leAudioDevice->ascs_feature_hdls_.val_hdl,
                 leAudioDevice->ascs_feature_hdls_.ccc_hdl, leAudioDevice->address_);
         BtaGattQueue::ReadCharacteristic(conn_id, leAudioDevice->ascs_feature_hdls_.val_hdl,
-                                         OnGattReadRspStatic, NULL);
+                                         OnGattReadRspStatic, nullptr);
         if (leAudioDevice->ascs_feature_hdls_.ccc_hdl != 0) {
           subscribe_for_notification(conn_id, leAudioDevice->address_,
                                      leAudioDevice->ascs_feature_hdls_);
@@ -3970,7 +3970,7 @@ public:
 
           /* Obtain initial state of TMAP role */
           BtaGattQueue::ReadCharacteristic(conn_id, leAudioDevice->tmap_role_hdl_,
-                                           OnGattReadRspStatic, NULL);
+                                           OnGattReadRspStatic, nullptr);
 
           log::info(
                   "Found Telephony and Media Profile Role characteristic, handle: 0x{:04x}, "
@@ -3987,14 +3987,14 @@ public:
         if (charac.uuid == bluetooth::le_audio::uuid::kRoleCharacteristicUuid) {
           uint16_t handle = charac.value_handle;
           leAudioDevice->gmap_client_->setRoleHandle(handle);
-          BtaGattQueue::ReadCharacteristic(conn_id, handle, OnGattReadRspStatic, NULL);
+          BtaGattQueue::ReadCharacteristic(conn_id, handle, OnGattReadRspStatic, nullptr);
           log::info("Found Gmap Role characteristic, handle: 0x{:04x}, device: {}",
                     leAudioDevice->gmap_client_->getRoleHandle(), leAudioDevice->address_);
         }
         if (charac.uuid == bluetooth::le_audio::uuid::kUnicastGameTerminalCharacteristicUuid) {
           uint16_t handle = charac.value_handle;
           leAudioDevice->gmap_client_->setUGTFeatureHandle(handle);
-          BtaGattQueue::ReadCharacteristic(conn_id, handle, OnGattReadRspStatic, NULL);
+          BtaGattQueue::ReadCharacteristic(conn_id, handle, OnGattReadRspStatic, nullptr);
           log::info("Found Gmap UGT Feature characteristic, handle: 0x{:04x}, device: {}",
                     leAudioDevice->gmap_client_->getUGTFeatureHandle(), leAudioDevice->address_);
         }

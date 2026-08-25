@@ -580,8 +580,8 @@ static void uhid_fd_close(btif_hh_uhid_t* p_uhid) {
     p_uhid->internal_recv_fd = -1;
     /* Clear the queues */
     fixed_queue_flush(p_uhid->get_rpt_id_queue, osi_free);
-    fixed_queue_free(p_uhid->get_rpt_id_queue, NULL);
-    p_uhid->get_rpt_id_queue = NULL;
+    fixed_queue_free(p_uhid->get_rpt_id_queue, nullptr);
+    p_uhid->get_rpt_id_queue = nullptr;
 #if ENABLE_UHID_SET_REPORT
     fixed_queue_flush(p_uhid->set_rpt_id_queue, osi_free);
     fixed_queue_free(p_uhid->set_rpt_id_queue, nullptr);
@@ -714,7 +714,7 @@ static void* btif_hh_poll_event_thread(void* arg) {
     log::error("Failed to open uhid, err:{}", strerror(errno));
     close(p_uhid->internal_recv_fd);
     p_uhid->internal_recv_fd = -1;
-    return 0;
+    return nullptr;
   }
   p_uhid->ready_for_data = false;
   p_uhid->delayed_ready_timer = alarm_new("uhid_delayed_ready_timer");
@@ -738,7 +738,7 @@ static void* btif_hh_poll_event_thread(void* arg) {
   /* Todo: Disconnect if loop exited due to a failure */
   log::info("Polling thread stopped for device {}", p_uhid->link_spec);
   uhid_fd_close(p_uhid);
-  return 0;
+  return nullptr;
 }
 
 /* Pass messages to be handled by uhid_read_inbound_event in the UHID thread */
@@ -859,7 +859,7 @@ void bta_hh_co_close(btif_hh_device_t* p_dev) {
     tBTA_HH_TO_UHID_EVT to_uhid = {};
     to_uhid.type = BTA_HH_UHID_INBOUND_CLOSE_EVT;
     to_uhid_thread(p_dev->internal_send_fd, &to_uhid, 0);
-    pthread_join(p_dev->hh_poll_thread_id, NULL);
+    pthread_join(p_dev->hh_poll_thread_id, nullptr);
     p_dev->hh_poll_thread_id = -1;
 
     close(p_dev->internal_send_fd);
@@ -886,7 +886,7 @@ void bta_hh_co_data(uint8_t dev_handle, uint8_t* p_rpt, uint16_t len) {
   log::verbose("dev_handle = {}", dev_handle);
 
   p_dev = btif_hh_find_connected_dev_by_handle(dev_handle);
-  if (p_dev == NULL) {
+  if (p_dev == nullptr) {
     log::warn("Error: unknown HID device handle {}", dev_handle);
     return;
   }
@@ -1095,7 +1095,7 @@ tBTA_HH_RPT_CACHE_ENTRY* bta_hh_le_co_cache_load(const AclLinkSpec& link_spec, u
 
   size_t len = btif_config_get_bin_length(bdstr, BTIF_STORAGE_KEY_HOGP_REPORT);
   if (!p_num_rpt || len < sizeof(tBTA_HH_RPT_CACHE_ENTRY)) {
-    return NULL;
+    return nullptr;
   }
 
   if (len > sizeof(sReportCache)) {
@@ -1108,7 +1108,7 @@ tBTA_HH_RPT_CACHE_ENTRY* bta_hh_le_co_cache_load(const AclLinkSpec& link_spec, u
 
   if (cache_version != BTA_HH_CACHE_REPORT_VERSION) {
     bta_hh_le_co_reset_rpt_cache(link_spec, app_id);
-    return NULL;
+    return nullptr;
   }
 
   *p_num_rpt = len / sizeof(tBTA_HH_RPT_CACHE_ENTRY);

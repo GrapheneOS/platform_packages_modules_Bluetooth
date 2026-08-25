@@ -84,7 +84,7 @@ static sco_socket_t* listen_sco_socket;  // Not owned, do not free.
 static thread_t* thread;                 // Not owned, do not free.
 
 BtStatus btsock_sco_init(thread_t* thread_) {
-  log::assert_that(thread_ != NULL, "assert failed: thread_ != NULL");
+  log::assert_that(thread_ != nullptr, "assert failed: thread_ != NULL");
 
   sco_sockets = list_new((list_free_cb)sco_socket_free_locked);
   if (!sco_sockets) {
@@ -102,16 +102,16 @@ BtStatus btsock_sco_init(thread_t* thread_) {
 
 BtStatus btsock_sco_cleanup(void) {
   list_free(sco_sockets);
-  sco_sockets = NULL;
+  sco_sockets = nullptr;
   return BtifStatus();
 }
 
 BtStatus btsock_sco_listen(int* sock_fd, int /* flags */) {
-  log::assert_that(sock_fd != NULL, "assert failed: sock_fd != NULL");
+  log::assert_that(sock_fd != nullptr, "assert failed: sock_fd != NULL");
 
   std::unique_lock<std::mutex> lock(sco_lock);
 
-  sco_socket_t* sco_socket = sco_socket_establish_locked(true, NULL, sock_fd);
+  sco_socket_t* sco_socket = sco_socket_establish_locked(true, nullptr, sock_fd);
   if (!sco_socket) {
     return BtifStatus(SOCKET_ERROR);
   }
@@ -126,20 +126,20 @@ BtStatus btsock_sco_listen(int* sock_fd, int /* flags */) {
 }
 
 BtStatus btsock_sco_connect(RawAddress bd_addr, int* sock_fd, int /* flags */) {
-  log::assert_that(sock_fd != NULL, "assert failed: sock_fd != NULL");
+  log::assert_that(sock_fd != nullptr, "assert failed: sock_fd != NULL");
 
   std::unique_lock<std::mutex> lock(sco_lock);
   sco_socket_t* sco_socket = sco_socket_establish_locked(false, &bd_addr, sock_fd);
 
-  return (sco_socket != NULL) ? BtifStatus() : BtifStatus(SOCKET_ERROR);
+  return (sco_socket != nullptr) ? BtifStatus() : BtifStatus(SOCKET_ERROR);
 }
 
 // Must be called with |lock| held.
 static sco_socket_t* sco_socket_establish_locked(bool is_listening, const RawAddress* bd_addr,
                                                  int* sock_fd) {
   int pair[2] = {INVALID_FD, INVALID_FD};
-  sco_socket_t* sco_socket = NULL;
-  socket_t* socket = NULL;
+  sco_socket_t* sco_socket = nullptr;
+  socket_t* socket = nullptr;
   tBTM_STATUS status;
   enh_esco_params_t params;
   if (socketpair(AF_LOCAL, SOCK_STREAM, 0, pair) == -1) {
@@ -172,7 +172,7 @@ static sco_socket_t* sco_socket_establish_locked(bool is_listening, const RawAdd
   sco_socket->socket = socket;  // Hang on to the other end.
   list_append(sco_sockets, sco_socket);
 
-  socket_register(socket, thread_get_reactor(thread), sco_socket, socket_read_ready_cb, NULL);
+  socket_register(socket, thread_get_reactor(thread), sco_socket, socket_read_ready_cb, nullptr);
   return sco_socket;
 
 error:
@@ -184,7 +184,7 @@ error:
   }
 
   sco_socket_free_locked(sco_socket);
-  return NULL;
+  return nullptr;
 }
 
 static sco_socket_t* sco_socket_new(void) {
@@ -220,11 +220,11 @@ static sco_socket_t* sco_socket_find_locked(uint16_t sco_handle) {
       return sco_socket;
     }
   }
-  return NULL;
+  return nullptr;
 }
 
 static void connection_request_cb(tBTM_ESCO_EVT event, tBTM_ESCO_EVT_DATA* data) {
-  log::assert_that(data != NULL, "assert failed: data != NULL");
+  log::assert_that(data != nullptr, "assert failed: data != NULL");
 
   // Don't care about change of link parameters, only connection requests.
   if (event != BTM_ESCO_CONN_REQ_EVT) {
@@ -251,7 +251,7 @@ static void connection_request_cb(tBTM_ESCO_EVT event, tBTM_ESCO_EVT_DATA* data)
     goto error;
   }
 
-  new_sco_socket = sco_socket_establish_locked(true, NULL, &client_fd);
+  new_sco_socket = sco_socket_establish_locked(true, nullptr, &client_fd);
   if (!new_sco_socket) {
     log::error("unable to allocate new sco_socket.");
     goto error;
@@ -288,7 +288,7 @@ static void connection_request_cb(tBTM_ESCO_EVT event, tBTM_ESCO_EVT_DATA* data)
               listen_sco_socket->sco_handle, connection_request_cb) != tBTM_STATUS::BTM_SUCCESS) {
     log::warn("Unable to register for ESCO events handle:{}", listen_sco_socket->sco_handle);
   }
-  get_btm_client_interface().sco.BTM_EScoConnRsp(conn_data->sco_inx, HCI_SUCCESS, NULL);
+  get_btm_client_interface().sco.BTM_EScoConnRsp(conn_data->sco_inx, HCI_SUCCESS, nullptr);
 
   return;
 
@@ -297,7 +297,7 @@ error:
     close(client_fd);
   }
   get_btm_client_interface().sco.BTM_EScoConnRsp(conn_data->sco_inx, HCI_ERR_HOST_REJECT_RESOURCES,
-                                                 NULL);
+                                                 nullptr);
 }
 
 static void connect_completed_cb(uint16_t sco_handle) {
@@ -342,7 +342,7 @@ static void socket_read_ready_cb(socket_t* /* socket */, void* context) {
 
   sco_socket_t* sco_socket = (sco_socket_t*)context;
   socket_free(sco_socket->socket);
-  sco_socket->socket = NULL;
+  sco_socket->socket = nullptr;
 
   // Defer the underlying disconnect until the connection completes
   // since the BTM code doesn't behave correctly when a disconnect
@@ -356,7 +356,7 @@ static void socket_read_ready_cb(socket_t* /* socket */, void* context) {
       list_remove(sco_sockets, sco_socket);
     }
     if (sco_socket == listen_sco_socket) {
-      listen_sco_socket = NULL;
+      listen_sco_socket = nullptr;
     }
   }
 }

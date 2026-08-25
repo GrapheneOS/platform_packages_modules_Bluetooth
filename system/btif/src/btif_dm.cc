@@ -268,7 +268,7 @@ static bt_discovery_state_t btif_dm_discovery_state = BT_DISCOVERY_STOPPED;
 /*******************************************************************************
  *  Static variables
  ******************************************************************************/
-static uid_set_t* uid_set = NULL;
+static uid_set_t* uid_set = nullptr;
 
 /* A circular array to keep track of the most recent bond events */
 static btif_bond_event_t btif_dm_bond_events[MAX_BTIF_BOND_EVENT_ENTRIES + 1];
@@ -352,7 +352,7 @@ void btif_dm_init(uid_set_t* set) { uid_set = set; }
 void btif_dm_cleanup(void) {
   if (uid_set) {
     uid_set_destroy(uid_set);
-    uid_set = NULL;
+    uid_set = nullptr;
   }
 }
 
@@ -478,7 +478,7 @@ static bool check_eir_remote_name(tBTA_DM_SEARCH* p_search_data, uint8_t* p_remo
         return true;
       }
     } else {
-      const uint8_t* p_eir_remote_name = NULL;
+      const uint8_t* p_eir_remote_name = nullptr;
       uint8_t remote_name_len = 0;
       p_eir_remote_name = AdvertiseDataParser::GetFieldByType(
               p_search_data->inq_res.p_eir, p_search_data->inq_res.eir_len,
@@ -531,7 +531,7 @@ static bool check_eir_appearance(tBTA_DM_SEARCH* p_search_data, LeAppearance* p_
         return true;
       }
     } else {
-      const uint8_t* p_eir_appearance = NULL;
+      const uint8_t* p_eir_appearance = nullptr;
       uint8_t appearance_len = 0;
       p_eir_appearance = AdvertiseDataParser::GetFieldByType(
               p_search_data->inq_res.p_eir, p_search_data->inq_res.eir_len, HCI_EIR_APPEARANCE_TYPE,
@@ -1697,7 +1697,7 @@ static void btif_dm_search_devices_evt(tBTA_DM_SEARCH_EVT event, tBTA_DM_SEARCH*
 
       if (p_search_data->inq_res.inq_result_type != BT_DEVICE_TYPE_BLE) {
         p_search_data->inq_res.remt_name_not_required =
-                check_eir_remote_name(p_search_data, NULL, NULL);
+                check_eir_remote_name(p_search_data, nullptr, nullptr);
       }
 
       log::verbose("addr:{}[{}] device_type=0x{:x}", bdaddr, AddressTypeText(addr_type),
@@ -3468,7 +3468,7 @@ void btif_dm_cancel_bond(const RawAddress bd_addr) {
       if (pairing_cb.transport == BT_TRANSPORT_LE) {
         BTA_DmBondCancel(bd_addr);
       } else {
-        BTA_DmPinReply(bd_addr, false, 0, NULL);
+        BTA_DmPinReply(bd_addr, false, 0, nullptr);
       }
       /* Cancel bonding, in case it is in ACL connection setup state */
       BTA_DmBondCancel(bd_addr);
@@ -4057,35 +4057,35 @@ bool btif_dm_get_smp_config(tBTE_APPL_CFG* p_cfg) {
   conf[63] = 0;  // null terminate
 
   pch = strtok_r(conf, ",", &saveptr);
-  if (pch != NULL) {
+  if (pch != nullptr) {
     p_cfg->ble_auth_req = (uint8_t)strtoul(pch, &endptr, 16);
   } else {
     return false;
   }
 
-  pch = strtok_r(NULL, ",", &saveptr);
-  if (pch != NULL) {
+  pch = strtok_r(nullptr, ",", &saveptr);
+  if (pch != nullptr) {
     p_cfg->ble_io_cap = (uint8_t)strtoul(pch, &endptr, 16);
   } else {
     return false;
   }
 
-  pch = strtok_r(NULL, ",", &saveptr);
-  if (pch != NULL) {
+  pch = strtok_r(nullptr, ",", &saveptr);
+  if (pch != nullptr) {
     p_cfg->ble_init_key = (uint8_t)strtoul(pch, &endptr, 16);
   } else {
     return false;
   }
 
-  pch = strtok_r(NULL, ",", &saveptr);
-  if (pch != NULL) {
+  pch = strtok_r(nullptr, ",", &saveptr);
+  if (pch != nullptr) {
     p_cfg->ble_resp_key = (uint8_t)strtoul(pch, &endptr, 16);
   } else {
     return false;
   }
 
-  pch = strtok_r(NULL, ",", &saveptr);
-  if (pch != NULL) {
+  pch = strtok_r(nullptr, ",", &saveptr);
+  if (pch != nullptr) {
     p_cfg->ble_max_key_size = (uint8_t)strtoul(pch, &endptr, 16);
   } else {
     return false;
@@ -4098,7 +4098,7 @@ bool btif_dm_proc_rmt_oob(const RawAddress& bd_addr, Octet16* p_c, Octet16* p_r,
                           PairingAlgorithm pairing_algorithm) {
   const char* path_a = "/data/misc/bluedroid/LOCAL/a.key";
   const char* path_b = "/data/misc/bluedroid/LOCAL/b.key";
-  const char* path = NULL;
+  const char* path = nullptr;
   std::string prop_oob = bluetooth::os::GetSystemProperty("service.brcm.bt.oob").value_or("3");
   log::debug("prop_oob = {}", prop_oob);
   if (prop_oob == "1") {
@@ -4112,7 +4112,7 @@ bool btif_dm_proc_rmt_oob(const RawAddress& bd_addr, Octet16* p_c, Octet16* p_r,
   }
 
   FILE* fp = fopen(path, "rb");
-  if (fp == NULL) {
+  if (fp == nullptr) {
     log::debug("failed to read OOB keys from {}", path);
     return false;
   }
@@ -4911,7 +4911,7 @@ void btif_debug_bond_event_dump(int fd) {
 }
 
 bool btif_get_device_type(const RawAddress& bda, int* p_device_type) {
-  if (p_device_type == NULL) {
+  if (p_device_type == nullptr) {
     return false;
   }
 
@@ -4928,7 +4928,7 @@ bool btif_get_device_type(const RawAddress& bda, int* p_device_type) {
 }
 
 bool btif_get_address_type(const RawAddress& bda, tBLE_ADDR_TYPE* p_addr_type) {
-  if (p_addr_type == NULL) {
+  if (p_addr_type == nullptr) {
     return false;
   }
 

@@ -134,6 +134,7 @@ bluetooth_tidy_checks = [
 
     // Modernize
     "modernize-avoid-bind",
+    "modernize-use-nullptr",
     "modernize-use-override",
 
     // Checks for unused and missing includes.

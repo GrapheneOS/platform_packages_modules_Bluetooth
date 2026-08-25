@@ -1125,7 +1125,7 @@ static uint32_t in_get_input_frames_lost(struct audio_stream_in* stream) {
 
 static int in_get_capture_position(const struct audio_stream_in* stream, int64_t* frames,
                                    int64_t* time) {
-  if (stream == NULL || frames == NULL || time == NULL) {
+  if (stream == nullptr || frames == nullptr || time == nullptr) {
     return -EINVAL;
   }
   const auto* in = reinterpret_cast<const BluetoothStreamIn*>(stream);

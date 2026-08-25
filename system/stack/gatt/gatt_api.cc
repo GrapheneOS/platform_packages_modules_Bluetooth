@@ -341,7 +341,7 @@ bool GATTS_DeleteService(AppId app_id, uint16_t svc_inst, bool is_teardown) {
   log::verbose("");
 
   tGATT_REG* p_reg = gatt_get_regcb(app_id);
-  if (p_reg == NULL) {
+  if (p_reg == nullptr) {
     log::error("Application not found");
     return false;
   }
@@ -458,7 +458,7 @@ static bool check_notification_perm(const tGATT_TCB* p_tcb, uint16_t attr_handle
                                                ? BTM_BLE_SEC_ENCRYPT_MITM
                                                : BTM_BLE_SEC_ENCRYPT;
     tBTM_STATUS btm_status = get_security_client_interface().BTM_SetEncryption(
-            p_tcb->peer_bda, p_tcb->transport, nullptr, NULL, btm_ble_sec_act);
+            p_tcb->peer_bda, p_tcb->transport, nullptr, nullptr, btm_ble_sec_act);
     if (btm_status != tBTM_STATUS::BTM_SUCCESS && btm_status != tBTM_STATUS::BTM_CMD_STARTED) {
       log::error("BTM_SetEncryption failed btm_status={}", btm_status);
       return true;
@@ -478,7 +478,7 @@ tGATT_STATUS GATTS_HandleValueIndication(tCONN_ID conn_id, uint16_t attr_handle,
   tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(tcb_idx);
 
   log::verbose("");
-  if ((p_reg == NULL) || (p_tcb == NULL)) {
+  if ((p_reg == nullptr) || (p_tcb == nullptr)) {
     log::error("Unknown  conn_id=0x{:x}", conn_id);
     return GATT_ERROR;
   }
@@ -505,7 +505,7 @@ tGATT_STATUS GATTS_HandleValueIndication(tCONN_ID conn_id, uint16_t attr_handle,
     return GATT_PENDING;
   }
 
-  uint16_t* indicate_handle_p = NULL;
+  uint16_t* indicate_handle_p = nullptr;
   uint16_t cid;
 
   if (!gatt_tcb_get_cid_available_for_indication(p_tcb, p_reg->eatt_support, &indicate_handle_p,
@@ -540,7 +540,7 @@ tGATT_STATUS GATTS_HandleMultipleValueNotification(tCONN_ID conn_id,
   tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(tcb_idx);
 
   log::verbose("");
-  if ((p_reg == NULL) || (p_tcb == NULL)) {
+  if ((p_reg == nullptr) || (p_tcb == nullptr)) {
     log::error("Unknown  conn_id=0x{:x}", conn_id);
     return GATT_ERROR;
   }
@@ -604,7 +604,7 @@ tGATT_STATUS GATTS_HandleValueNotification(tCONN_ID conn_id, uint16_t attr_handl
 
   log::verbose("");
 
-  if ((p_reg == NULL) || (p_tcb == NULL)) {
+  if ((p_reg == nullptr) || (p_tcb == nullptr)) {
     log::error("Unknown  conn_id: {}", conn_id);
     return GATT_ERROR;
   }
@@ -675,7 +675,7 @@ tGATT_STATUS GATTS_HandleValueNotification(tCONN_ID conn_id, uint16_t attr_handl
   uint16_t payload_size = gatt_tcb_get_payload_size(*p_tcb, cid);
   BT_HDR* p_buf = attp_build_sr_msg(*p_tcb, GATT_HANDLE_VALUE_NOTIF, &gatt_sr_msg, payload_size);
 
-  if (p_buf != NULL) {
+  if (p_buf != nullptr) {
     cmd_sent = attp_send_sr_msg(*p_tcb, cid, p_buf);
   } else {
     cmd_sent = GATT_NO_RESOURCES;
@@ -693,7 +693,7 @@ tGATT_STATUS GATTS_SendRsp(tCONN_ID conn_id, uint32_t trans_id, tGATT_STATUS sta
   log::verbose("conn_id=0x{:x}, trans_id=0x{:x}, status=0x{:x}", conn_id, trans_id,
                static_cast<uint8_t>(status));
 
-  if ((p_reg == NULL) || (p_tcb == NULL)) {
+  if ((p_reg == nullptr) || (p_tcb == nullptr)) {
     log::error("Unknown  conn_id=0x{:x}", conn_id);
     return GATT_ILLEGAL_PARAMETER;
   }
@@ -772,14 +772,14 @@ void GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
   tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(tcb_idx);
   tGATT_REG* p_reg = gatt_get_regcb(app_id);
 
-  if (p_tcb == NULL) {
+  if (p_tcb == nullptr) {
     if (p_reg && p_reg->app_cb.p_mtu_changed_cb) {
       (*p_reg->app_cb.p_mtu_changed_cb)(conn_id, 0, GATT_NO_RESOURCES);
     }
     return;
   }
 
-  if (p_reg == NULL || mtu < GATT_DEF_BLE_MTU_SIZE || mtu > GATT_MAX_MTU_SIZE) {
+  if (p_reg == nullptr || mtu < GATT_DEF_BLE_MTU_SIZE || mtu > GATT_MAX_MTU_SIZE) {
     log::warn("Unable to configure ATT mtu size illegal parameter conn_id:{} mtu:{} reg:{}",
               conn_id, mtu, (p_reg == nullptr) ? "BAD" : "ok");
     if (p_reg && p_reg->app_cb.p_mtu_changed_cb) {
@@ -872,7 +872,7 @@ tGATT_STATUS GATTC_Discover(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, uint16_
   tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(tcb_idx);
   tGATT_REG* p_reg = gatt_get_regcb(app_id);
 
-  if ((p_tcb == NULL) || (p_reg == NULL) || (disc_type >= GATT_DISC_MAX)) {
+  if ((p_tcb == nullptr) || (p_reg == nullptr) || (disc_type >= GATT_DISC_MAX)) {
     log::error("Illegal param: disc_type={} conn_id=0x{:x}", disc_type, conn_id);
     return GATT_ILLEGAL_PARAMETER;
   }
@@ -916,7 +916,7 @@ tGATT_STATUS GATTC_Read(tCONN_ID conn_id, tGATT_READ_TYPE type, tGATT_READ_PARAM
 
   log::verbose("conn_id=0x{:x}, type=0x{:x}", conn_id, type);
 
-  if ((p_tcb == NULL) || (p_reg == NULL) || (p_read == NULL) ||
+  if ((p_tcb == nullptr) || (p_reg == nullptr) || (p_read == nullptr) ||
       ((type >= GATT_READ_MAX) || (type == 0))) {
     log::error("illegal param: conn_id=0x{:x}, type=0x{:x}", conn_id, type);
     return GATT_ILLEGAL_PARAMETER;
@@ -1003,7 +1003,7 @@ tGATT_STATUS GATTC_Write(tCONN_ID conn_id, tGATT_WRITE_TYPE type, tGATT_VALUE* p
   tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(tcb_idx);
   tGATT_REG* p_reg = gatt_get_regcb(app_id);
 
-  if ((p_tcb == NULL) || (p_reg == NULL) || (p_write == NULL) ||
+  if ((p_tcb == nullptr) || (p_reg == nullptr) || (p_write == nullptr) ||
       ((type != GATT_WRITE) && (type != GATT_WRITE_PREPARE) && (type != GATT_WRITE_NO_RSP))) {
     log::error("Illegal param: conn_id=0x{:x}, type=0x{:x}", conn_id, type);
     return GATT_ILLEGAL_PARAMETER;
@@ -1037,7 +1037,7 @@ tGATT_STATUS GATTC_ExecuteWrite(tCONN_ID conn_id, bool is_execute) {
 
   log::verbose("conn_id=0x{:x}, is_execute={}", conn_id, is_execute);
 
-  if ((p_tcb == NULL) || (p_reg == NULL)) {
+  if ((p_tcb == nullptr) || (p_reg == nullptr)) {
     log::error("Illegal param: conn_id=0x{:x}", conn_id);
     return GATT_ILLEGAL_PARAMETER;
   }
@@ -1147,7 +1147,7 @@ bool GATT_BR_Connect(AppId app_id, const RawAddress& bd_addr) {
   }
 
   tGATT_TCB* p_tcb = gatt_find_tcb_by_addr(bd_addr, BT_TRANSPORT_BR_EDR);
-  if (p_tcb != NULL) {
+  if (p_tcb != nullptr) {
     uint8_t st = gatt_get_ch_state(p_tcb);
     if (st == GATT_CH_CLOSING) {
       log::info("Must finish disconnection before new connection");

@@ -156,7 +156,7 @@ void gatt_dequeue_sr_cmd(tGATT_TCB& tcb, uint16_t cid) {
   while (!fixed_queue_is_empty(p_cmd->multi_rsp_q)) {
     osi_free(fixed_queue_try_dequeue(p_cmd->multi_rsp_q));
   }
-  fixed_queue_free(p_cmd->multi_rsp_q, NULL);
+  fixed_queue_free(p_cmd->multi_rsp_q, nullptr);
   *p_cmd = tGATT_SR_CMD{};
 }
 
@@ -188,15 +188,15 @@ static void build_read_multi_rsp(tGATT_SR_CMD* p_cmd, uint16_t mtu) {
   p_buf->len = 1;
 
   // Now walk through the buffers putting the data into the response in order
-  list_t* list = NULL;
-  const list_node_t* node = NULL;
+  list_t* list = nullptr;
+  const list_node_t* node = nullptr;
   if (!fixed_queue_is_empty(p_cmd->multi_rsp_q)) {
     list = fixed_queue_get_list(p_cmd->multi_rsp_q);
   }
   for (ii = 0; ii < p_cmd->multi_req.num_handles; ii++) {
-    tGATTS_RSP* p_rsp = NULL;
+    tGATTS_RSP* p_rsp = nullptr;
 
-    if (list != NULL) {
+    if (list != nullptr) {
       if (ii == 0) {
         node = list_begin(list);
       } else {
@@ -207,7 +207,7 @@ static void build_read_multi_rsp(tGATT_SR_CMD* p_cmd, uint16_t mtu) {
       }
     }
 
-    if (p_rsp != NULL) {
+    if (p_rsp != nullptr) {
       total_len = p_buf->len;
       if (p_cmd->multi_req.variable_len) {
         total_len += 2;
@@ -259,7 +259,7 @@ static void build_read_multi_rsp(tGATT_SR_CMD* p_cmd, uint16_t mtu) {
     p_cmd->status = GATT_NOT_FOUND;
     osi_free(p_buf);
     log::verbose("osi_free(p_buf)");
-  } else if (p_cmd->p_rsp_msg != NULL) {
+  } else if (p_cmd->p_rsp_msg != nullptr) {
     osi_free(p_buf);
   } else {
     p_cmd->p_rsp_msg = p_buf;
@@ -279,7 +279,7 @@ static bool process_read_multi_rsp(tGATT_SR_CMD* p_cmd, tGATT_STATUS status, tGA
                                    uint16_t mtu) {
   log::verbose("status={} mtu={}", status, mtu);
 
-  if (p_cmd->multi_rsp_q == NULL) {
+  if (p_cmd->multi_rsp_q == nullptr) {
     p_cmd->multi_rsp_q = fixed_queue_new(SIZE_MAX);
   }
 
@@ -343,7 +343,7 @@ tGATT_STATUS gatt_sr_process_app_rsp(tGATT_TCB& tcb, AppId app_id, uint32_t /* t
     sr_res_p->status = status;
 
     if (gatt_sr_is_cback_cnt_zero(tcb, sr_res_p->cid) && status == GATT_SUCCESS) {
-      if (sr_res_p->p_rsp_msg == NULL) {
+      if (sr_res_p->p_rsp_msg == nullptr) {
         sr_res_p->p_rsp_msg =
                 attp_build_sr_msg(tcb, (uint8_t)(op_code + 1), (tGATT_SR_MSG*)p_msg, payload_size);
       } else {
@@ -354,7 +354,7 @@ tGATT_STATUS gatt_sr_process_app_rsp(tGATT_TCB& tcb, AppId app_id, uint32_t /* t
   if (gatt_sr_is_cback_cnt_zero(tcb, sr_res_p->cid)) {
     if ((sr_res_p->status == GATT_SUCCESS) && (sr_res_p->p_rsp_msg)) {
       ret_code = attp_send_sr_msg(tcb, sr_res_p->cid, sr_res_p->p_rsp_msg);
-      sr_res_p->p_rsp_msg = NULL;
+      sr_res_p->p_rsp_msg = nullptr;
     } else {
       ret_code = gatt_send_error_rsp(tcb, sr_res_p->cid, status, op_code, sr_res_p->handle, false);
     }
@@ -427,8 +427,9 @@ static void gatt_process_exec_write_req(tGATT_TCB& tcb, uint16_t cid, uint8_t op
   } else { /* nothing needs to be executed , send response now */
     log::warn("gatt_process_exec_write_req: no prepare write pending");
     uint16_t payload_size = gatt_tcb_get_payload_size(tcb, cid);
-    BT_HDR* p_buf = attp_build_sr_msg(tcb, GATT_RSP_EXEC_WRITE, (tGATT_SR_MSG*)NULL, payload_size);
-    if (p_buf != NULL) {
+    BT_HDR* p_buf =
+            attp_build_sr_msg(tcb, GATT_RSP_EXEC_WRITE, (tGATT_SR_MSG*)nullptr, payload_size);
+    if (p_buf != nullptr) {
       attp_send_sr_msg(tcb, cid, p_buf);
     } else {
       gatt_send_error_rsp(tcb, cid, GATT_ERROR, GATT_REQ_EXEC_WRITE, 0, false);
@@ -1260,18 +1261,18 @@ static void gatts_process_attribute_req(tGATT_TCB& tcb, uint16_t cid, uint8_t op
  ******************************************************************************/
 void gatts_proc_srv_chg_ind_ack(const RawAddress& bda) {
   tGATTS_SRV_CHG_REQ req;
-  tGATTS_SRV_CHG* p_buf = NULL;
+  tGATTS_SRV_CHG* p_buf = nullptr;
 
   log::verbose("");
 
   p_buf = gatt_is_bda_in_the_srv_chg_clt_list(bda);
-  if (p_buf != NULL) {
+  if (p_buf != nullptr) {
     log::verbose("NV update set srv chg = false");
     p_buf->srv_changed = false;
     p_buf->start_handle = 0xFFFF;
     memcpy(&req.srv_chg, p_buf, sizeof(tGATTS_SRV_CHG));
     if (gatt_cb.cb_info.p_srv_chg_callback) {
-      (*gatt_cb.cb_info.p_srv_chg_callback)(GATTS_SRV_CHG_CMD_UPDATE_CLIENT, &req, NULL);
+      (*gatt_cb.cb_info.p_srv_chg_callback)(GATTS_SRV_CHG_CMD_UPDATE_CLIENT, &req, nullptr);
     }
   }
 }

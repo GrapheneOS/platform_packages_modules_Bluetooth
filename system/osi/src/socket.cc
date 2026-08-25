@@ -65,8 +65,8 @@ void socket_free(socket_t* socket) {
 }
 
 ssize_t socket_read(const socket_t* socket, void* buf, size_t count) {
-  log::assert_that(socket != NULL, "assert failed: socket != NULL");
-  log::assert_that(buf != NULL, "assert failed: buf != NULL");
+  log::assert_that(socket != nullptr, "assert failed: socket != NULL");
+  log::assert_that(buf != nullptr, "assert failed: buf != NULL");
 
   ssize_t ret;
   OSI_NO_INTR(ret = recv(socket->fd, buf, count, MSG_DONTWAIT));
@@ -75,8 +75,8 @@ ssize_t socket_read(const socket_t* socket, void* buf, size_t count) {
 }
 
 ssize_t socket_write(const socket_t* socket, const void* buf, size_t count) {
-  log::assert_that(socket != NULL, "assert failed: socket != NULL");
-  log::assert_that(buf != NULL, "assert failed: buf != NULL");
+  log::assert_that(socket != nullptr, "assert failed: socket != NULL");
+  log::assert_that(buf != nullptr, "assert failed: buf != NULL");
 
   ssize_t ret;
   OSI_NO_INTR(ret = send(socket->fd, buf, count, MSG_DONTWAIT));
@@ -86,8 +86,8 @@ ssize_t socket_write(const socket_t* socket, const void* buf, size_t count) {
 
 ssize_t socket_write_and_transfer_fd(const socket_t* socket, const void* buf, size_t count,
                                      int fd) {
-  log::assert_that(socket != NULL, "assert failed: socket != NULL");
-  log::assert_that(buf != NULL, "assert failed: buf != NULL");
+  log::assert_that(socket != nullptr, "assert failed: socket != NULL");
+  log::assert_that(buf != nullptr, "assert failed: buf != NULL");
 
   if (fd == INVALID_FD) {
     return socket_write(socket, buf, count);
@@ -104,7 +104,7 @@ ssize_t socket_write_and_transfer_fd(const socket_t* socket, const void* buf, si
   msg.msg_iovlen = 1;
   msg.msg_control = control_buf;
   msg.msg_controllen = sizeof(control_buf);
-  msg.msg_name = NULL;
+  msg.msg_name = nullptr;
   msg.msg_namelen = 0;
 
   struct cmsghdr* header = CMSG_FIRSTHDR(&msg);
@@ -122,7 +122,7 @@ ssize_t socket_write_and_transfer_fd(const socket_t* socket, const void* buf, si
 
 void socket_register(socket_t* socket, reactor_t* reactor, void* context, socket_cb read_cb,
                      socket_cb write_cb) {
-  log::assert_that(socket != NULL, "assert failed: socket != NULL");
+  log::assert_that(socket != nullptr, "assert failed: socket != NULL");
 
   // Make sure the socket isn't currently registered.
   socket_unregister(socket);
@@ -131,30 +131,30 @@ void socket_register(socket_t* socket, reactor_t* reactor, void* context, socket
   socket->write_ready = write_cb;
   socket->context = context;
 
-  void (*read_fn)(void*) = (read_cb != NULL) ? internal_read_ready : NULL;
-  void (*write_fn)(void*) = (write_cb != NULL) ? internal_write_ready : NULL;
+  void (*read_fn)(void*) = (read_cb != nullptr) ? internal_read_ready : nullptr;
+  void (*write_fn)(void*) = (write_cb != nullptr) ? internal_write_ready : nullptr;
 
   socket->reactor_object = reactor_register(reactor, socket->fd, socket, read_fn, write_fn);
 }
 
 void socket_unregister(socket_t* socket) {
-  log::assert_that(socket != NULL, "assert failed: socket != NULL");
+  log::assert_that(socket != nullptr, "assert failed: socket != NULL");
 
   if (socket->reactor_object) {
     reactor_unregister(socket->reactor_object);
   }
-  socket->reactor_object = NULL;
+  socket->reactor_object = nullptr;
 }
 
 static void internal_read_ready(void* context) {
-  log::assert_that(context != NULL, "assert failed: context != NULL");
+  log::assert_that(context != nullptr, "assert failed: context != NULL");
 
   socket_t* socket = static_cast<socket_t*>(context);
   socket->read_ready(socket, socket->context);
 }
 
 static void internal_write_ready(void* context) {
-  log::assert_that(context != NULL, "assert failed: context != NULL");
+  log::assert_that(context != nullptr, "assert failed: context != NULL");
 
   socket_t* socket = static_cast<socket_t*>(context);
   socket->write_ready(socket, socket->context);

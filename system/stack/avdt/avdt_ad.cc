@@ -141,7 +141,7 @@ AvdtpTransportChannel* avdt_ad_tc_tbl_by_st(uint8_t type, AvdtpCcb* p_ccb, uint8
   AvdtpTransportChannel* p_tbl = avdtp_cb.ad.tc_tbl;
   uint8_t ccb_idx;
 
-  if (p_ccb == NULL) {
+  if (p_ccb == nullptr) {
     /* resending security req */
     for (i = 0; i < AVDT_NUM_TC_TBL; i++, p_tbl++) {
       /* must be AVDT_CHAN_SIG - tcid always zero */
@@ -169,7 +169,7 @@ AvdtpTransportChannel* avdt_ad_tc_tbl_by_st(uint8_t type, AvdtpCcb* p_ccb, uint8
 
   /* if nothing found return null */
   if (i == AVDT_NUM_TC_TBL) {
-    p_tbl = NULL;
+    p_tbl = nullptr;
   }
 
   return p_tbl;
@@ -304,7 +304,7 @@ void avdt_ad_tc_close_ind(AvdtpTransportChannel* p_tbl) {
   /* if signaling channel, notify ccb that channel close */
   if (p_tbl->tcid == 0) {
     p_ccb = avdt_ccb_by_idx(p_tbl->ccb_idx);
-    avdt_ccb_event(p_ccb, AVDT_CCB_LL_CLOSE_EVT, NULL);
+    avdt_ccb_event(p_ccb, AVDT_CCB_LL_CLOSE_EVT, nullptr);
     return;
   }
   /* if media or other channel, notify scb that channel close */
@@ -505,7 +505,7 @@ void avdt_ad_open_req(uint8_t type, AvdtpCcb* p_ccb, AvdtpScb* p_scb, tAVDT_ROLE
   uint16_t lcid;
 
   p_tbl = avdt_ad_tc_tbl_alloc(p_ccb);
-  if (p_tbl == NULL) {
+  if (p_tbl == nullptr) {
     log::error("Cannot allocate p_tbl");
     return;
   }

@@ -166,8 +166,7 @@ void LeAudioTransport::SetLatencyMode(LatencyMode latency_mode) {
       return;
   }
 
-  if (dsa_mode_ != prev_dsa_mode && cached_source_metadata_.tracks != nullptr &&
-      cached_source_metadata_.tracks != 0) {
+  if (dsa_mode_ != prev_dsa_mode && cached_source_metadata_.tracks != nullptr) {
     log::info(", latency mode changed, update source metadata");
     if (stream_cb_.on_metadata_update_) {
       stream_cb_.on_metadata_update_(cached_source_metadata_, dsa_mode_);

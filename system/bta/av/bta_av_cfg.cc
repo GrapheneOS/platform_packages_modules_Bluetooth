@@ -194,7 +194,7 @@ const tBTA_AV_CFG* get_bta_av_cfg_compatibility() {
   return &bta_av_cfg_compatibility;
 }
 
-const tBTA_AV_CFG* p_bta_av_cfg = NULL;
+const tBTA_AV_CFG* p_bta_av_cfg = nullptr;
 
 const uint16_t bta_av_rc_id[] = {
         // bit mask: 0=SELECT, 1=UP, 2=DOWN, 3=LEFT,
@@ -283,7 +283,7 @@ const uint16_t bta_av_rc_id_ac[] = {
         0x0000};
 uint16_t* p_bta_av_rc_id_ac = (uint16_t*)bta_av_rc_id_ac;
 #else
-uint16_t* p_bta_av_rc_id_ac = NULL;
+uint16_t* p_bta_av_rc_id_ac = nullptr;
 #endif
 
 uint16_t* p_bta_av_rc_id = (uint16_t*)bta_av_rc_id;

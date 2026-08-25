@@ -85,7 +85,7 @@ reactor_t* reactor_new(void) {
   }
 
   ret->list_mutex = new std::mutex;
-  ret->invalidation_list = list_new(NULL);
+  ret->invalidation_list = list_new(nullptr);
   if (!ret->invalidation_list) {
     log::error("unable to allocate object invalidation list.");
     goto error;
@@ -94,7 +94,7 @@ reactor_t* reactor_new(void) {
   struct epoll_event event;
   memset(&event, 0, sizeof(event));
   event.events = EPOLLIN;
-  event.data.ptr = NULL;
+  event.data.ptr = nullptr;
   if (epoll_ctl(ret->epoll_fd, EPOLL_CTL_ADD, ret->event_fd, &event) == -1) {
     log::error("unable to register eventfd with epoll set: {}", strerror(errno));
     goto error;
@@ -104,7 +104,7 @@ reactor_t* reactor_new(void) {
 
 error:;
   reactor_free(ret);
-  return NULL;
+  return nullptr;
 }
 
 void reactor_free(reactor_t* reactor) {
@@ -120,17 +120,17 @@ void reactor_free(reactor_t* reactor) {
 }
 
 reactor_status_t reactor_start(reactor_t* reactor) {
-  log::assert_that(reactor != NULL, "assert failed: reactor != NULL");
+  log::assert_that(reactor != nullptr, "assert failed: reactor != NULL");
   return run_reactor(reactor, 0);
 }
 
 reactor_status_t reactor_run_once(reactor_t* reactor) {
-  log::assert_that(reactor != NULL, "assert failed: reactor != NULL");
+  log::assert_that(reactor != nullptr, "assert failed: reactor != NULL");
   return run_reactor(reactor, 1);
 }
 
 void reactor_stop(reactor_t* reactor) {
-  log::assert_that(reactor != NULL, "assert failed: reactor != NULL");
+  log::assert_that(reactor != nullptr, "assert failed: reactor != NULL");
 
   eventfd_write(reactor->event_fd, EVENT_REACTOR_STOP);
 }
@@ -138,7 +138,7 @@ void reactor_stop(reactor_t* reactor) {
 reactor_object_t* reactor_register(reactor_t* reactor, int fd, void* context,
                                    void (*read_ready)(void* context),
                                    void (*write_ready)(void* context)) {
-  log::assert_that(reactor != NULL, "assert failed: reactor != NULL");
+  log::assert_that(reactor != nullptr, "assert failed: reactor != NULL");
   log::assert_that(fd != INVALID_FD, "assert failed: fd != INVALID_FD");
 
   reactor_object_t* object = (reactor_object_t*)osi_calloc(sizeof(reactor_object_t));
@@ -164,7 +164,7 @@ reactor_object_t* reactor_register(reactor_t* reactor, int fd, void* context,
     log::error("unable to register fd {} to epoll set: {}", fd, strerror(errno));
     delete object->mutex;
     osi_free(object);
-    return NULL;
+    return nullptr;
   }
 
   return object;
@@ -172,7 +172,7 @@ reactor_object_t* reactor_register(reactor_t* reactor, int fd, void* context,
 
 bool reactor_change_registration(reactor_object_t* object, void (*read_ready)(void* context),
                                  void (*write_ready)(void* context)) {
-  log::assert_that(object != NULL, "assert failed: object != NULL");
+  log::assert_that(object != nullptr, "assert failed: object != NULL");
 
   struct epoll_event event;
   memset(&event, 0, sizeof(event));
@@ -197,11 +197,11 @@ bool reactor_change_registration(reactor_object_t* object, void (*read_ready)(vo
 }
 
 void reactor_unregister(reactor_object_t* obj) {
-  log::assert_that(obj != NULL, "assert failed: obj != NULL");
+  log::assert_that(obj != nullptr, "assert failed: obj != NULL");
 
   reactor_t* reactor = obj->reactor;
 
-  if (epoll_ctl(reactor->epoll_fd, EPOLL_CTL_DEL, obj->fd, NULL) == -1) {
+  if (epoll_ctl(reactor->epoll_fd, EPOLL_CTL_DEL, obj->fd, nullptr) == -1) {
     log::error("unable to unregister fd {} from epoll set: {}", obj->fd, strerror(errno));
   }
 
@@ -233,7 +233,7 @@ void reactor_unregister(reactor_object_t* obj) {
 // 0 |iterations| means loop forever.
 // |reactor| may not be NULL.
 static reactor_status_t run_reactor(reactor_t* reactor, int iterations) {
-  log::assert_that(reactor != NULL, "assert failed: reactor != NULL");
+  log::assert_that(reactor != nullptr, "assert failed: reactor != NULL");
 
   reactor->run_thread = pthread_self();
   reactor->is_running = true;
@@ -257,7 +257,7 @@ static reactor_status_t run_reactor(reactor_t* reactor, int iterations) {
       // The event file descriptor is the only one that registers with
       // a NULL data pointer. We use the NULL to identify it and break
       // out of the reactor loop.
-      if (events[j].data.ptr == NULL) {
+      if (events[j].data.ptr == nullptr) {
         eventfd_t value;
         eventfd_read(reactor->event_fd, &value);
         reactor->is_running = false;

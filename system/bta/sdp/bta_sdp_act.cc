@@ -48,7 +48,7 @@ static void bta_create_mns_sdp_record(bluetooth_sdp_record* record, tSDP_DISC_RE
   uint16_t pversion = 0;
   record->mns.hdr.type = SDP_TYPE_MAP_MNS;
   record->mns.hdr.service_name_length = 0;
-  record->mns.hdr.service_name = NULL;
+  record->mns.hdr.service_name = nullptr;
   record->mns.hdr.rfcomm_channel_number = 0;
   record->mns.hdr.l2cap_psm = -1;
   record->mns.hdr.profile_version = 0;
@@ -56,7 +56,7 @@ static void bta_create_mns_sdp_record(bluetooth_sdp_record* record, tSDP_DISC_RE
 
   p_attr =
           get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(p_rec, ATTR_ID_MAP_SUPPORTED_FEATURES);
-  if (p_attr != NULL) {
+  if (p_attr != nullptr) {
     if (SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == UINT_DESC_TYPE &&
         SDP_DISC_ATTR_LEN(p_attr->attr_len_type) >= 4) {
       record->mns.supported_features = p_attr->attr_value.v.u32;
@@ -68,7 +68,7 @@ static void bta_create_mns_sdp_record(bluetooth_sdp_record* record, tSDP_DISC_RE
   }
 
   p_attr = get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(p_rec, ATTR_ID_SERVICE_NAME);
-  if (p_attr != NULL) {
+  if (p_attr != nullptr) {
     if (SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == TEXT_STR_DESC_TYPE) {
       record->mns.hdr.service_name_length = SDP_DISC_ATTR_LEN(p_attr->attr_len_type);
       record->mns.hdr.service_name = (char*)p_attr->attr_value.v.array;
@@ -89,7 +89,7 @@ static void bta_create_mns_sdp_record(bluetooth_sdp_record* record, tSDP_DISC_RE
   }
 
   p_attr = get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(p_rec, ATTR_ID_GOEP_L2CAP_PSM);
-  if (p_attr != NULL) {
+  if (p_attr != nullptr) {
     if (SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == UINT_DESC_TYPE &&
         SDP_DISC_ATTR_LEN(p_attr->attr_len_type) >= 2) {
       record->mns.hdr.l2cap_psm = p_attr->attr_value.v.u16;
@@ -108,7 +108,7 @@ static void bta_create_mas_sdp_record(bluetooth_sdp_record* record, tSDP_DISC_RE
 
   record->mas.hdr.type = SDP_TYPE_MAP_MAS;
   record->mas.hdr.service_name_length = 0;
-  record->mas.hdr.service_name = NULL;
+  record->mas.hdr.service_name = nullptr;
   record->mas.hdr.rfcomm_channel_number = 0;
   record->mas.hdr.l2cap_psm = -1;
   record->mas.hdr.profile_version = 0;
@@ -117,7 +117,7 @@ static void bta_create_mas_sdp_record(bluetooth_sdp_record* record, tSDP_DISC_RE
   record->mas.supported_message_types = 0;
 
   p_attr = get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(p_rec, ATTR_ID_MAS_INSTANCE_ID);
-  if (p_attr != NULL) {
+  if (p_attr != nullptr) {
     if (SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == UINT_DESC_TYPE &&
         SDP_DISC_ATTR_LEN(p_attr->attr_len_type) >= 1) {
       record->mas.mas_instance_id = p_attr->attr_value.v.u8;
@@ -129,7 +129,7 @@ static void bta_create_mas_sdp_record(bluetooth_sdp_record* record, tSDP_DISC_RE
   }
 
   p_attr = get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(p_rec, ATTR_ID_SUPPORTED_MSG_TYPE);
-  if (p_attr != NULL) {
+  if (p_attr != nullptr) {
     if (SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == UINT_DESC_TYPE &&
         SDP_DISC_ATTR_LEN(p_attr->attr_len_type) >= 1) {
       record->mas.supported_message_types = p_attr->attr_value.v.u8;
@@ -142,7 +142,7 @@ static void bta_create_mas_sdp_record(bluetooth_sdp_record* record, tSDP_DISC_RE
 
   p_attr =
           get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(p_rec, ATTR_ID_MAP_SUPPORTED_FEATURES);
-  if (p_attr != NULL) {
+  if (p_attr != nullptr) {
     if (SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == UINT_DESC_TYPE &&
         SDP_DISC_ATTR_LEN(p_attr->attr_len_type) >= 4) {
       record->mas.supported_features = p_attr->attr_value.v.u32;
@@ -154,7 +154,7 @@ static void bta_create_mas_sdp_record(bluetooth_sdp_record* record, tSDP_DISC_RE
   }
 
   p_attr = get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(p_rec, ATTR_ID_SERVICE_NAME);
-  if (p_attr != NULL) {
+  if (p_attr != nullptr) {
     if (SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == TEXT_STR_DESC_TYPE) {
       record->mas.hdr.service_name_length = SDP_DISC_ATTR_LEN(p_attr->attr_len_type);
       record->mas.hdr.service_name = (char*)p_attr->attr_value.v.array;
@@ -175,7 +175,7 @@ static void bta_create_mas_sdp_record(bluetooth_sdp_record* record, tSDP_DISC_RE
   }
 
   p_attr = get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(p_rec, ATTR_ID_GOEP_L2CAP_PSM);
-  if (p_attr != NULL) {
+  if (p_attr != nullptr) {
     if (SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == UINT_DESC_TYPE &&
         SDP_DISC_ATTR_LEN(p_attr->attr_len_type) >= 2) {
       record->mas.hdr.l2cap_psm = p_attr->attr_value.v.u16;
@@ -194,7 +194,7 @@ static void bta_create_pse_sdp_record(bluetooth_sdp_record* record, tSDP_DISC_RE
 
   record->pse.hdr.type = SDP_TYPE_PBAP_PSE;
   record->pse.hdr.service_name_length = 0;
-  record->pse.hdr.service_name = NULL;
+  record->pse.hdr.service_name = nullptr;
   record->pse.hdr.rfcomm_channel_number = 0;
   record->pse.hdr.l2cap_psm = -1;
   record->pse.hdr.profile_version = 0;
@@ -203,7 +203,7 @@ static void bta_create_pse_sdp_record(bluetooth_sdp_record* record, tSDP_DISC_RE
 
   p_attr =
           get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(p_rec, ATTR_ID_SUPPORTED_REPOSITORIES);
-  if (p_attr != NULL) {
+  if (p_attr != nullptr) {
     if (SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == UINT_DESC_TYPE &&
         SDP_DISC_ATTR_LEN(p_attr->attr_len_type) >= 1) {
       record->pse.supported_repositories = p_attr->attr_value.v.u8;
@@ -215,7 +215,7 @@ static void bta_create_pse_sdp_record(bluetooth_sdp_record* record, tSDP_DISC_RE
   }
   p_attr = get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(p_rec,
                                                               ATTR_ID_PBAP_SUPPORTED_FEATURES);
-  if (p_attr != NULL) {
+  if (p_attr != nullptr) {
     if (SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == UINT_DESC_TYPE &&
         SDP_DISC_ATTR_LEN(p_attr->attr_len_type) >= 4) {
       record->pse.supported_features = p_attr->attr_value.v.u32;
@@ -227,7 +227,7 @@ static void bta_create_pse_sdp_record(bluetooth_sdp_record* record, tSDP_DISC_RE
   }
 
   p_attr = get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(p_rec, ATTR_ID_SERVICE_NAME);
-  if (p_attr != NULL) {
+  if (p_attr != nullptr) {
     if (SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == TEXT_STR_DESC_TYPE) {
       record->pse.hdr.service_name_length = SDP_DISC_ATTR_LEN(p_attr->attr_len_type);
       // TODO: validate the lifetime of this value
@@ -249,7 +249,7 @@ static void bta_create_pse_sdp_record(bluetooth_sdp_record* record, tSDP_DISC_RE
   }
 
   p_attr = get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(p_rec, ATTR_ID_GOEP_L2CAP_PSM);
-  if (p_attr != NULL) {
+  if (p_attr != nullptr) {
     if (SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == UINT_DESC_TYPE &&
         SDP_DISC_ATTR_LEN(p_attr->attr_len_type) >= 2) {
       record->pse.hdr.l2cap_psm = p_attr->attr_value.v.u16;
@@ -268,14 +268,14 @@ static void bta_create_ops_sdp_record(bluetooth_sdp_record* record, tSDP_DISC_RE
 
   record->ops.hdr.type = SDP_TYPE_OPP_SERVER;
   record->ops.hdr.service_name_length = 0;
-  record->ops.hdr.service_name = NULL;
+  record->ops.hdr.service_name = nullptr;
   record->ops.hdr.rfcomm_channel_number = 0;
   record->ops.hdr.l2cap_psm = -1;
   record->ops.hdr.profile_version = 0;
   record->ops.supported_formats_list_len = 0;
 
   p_attr = get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(p_rec, ATTR_ID_SERVICE_NAME);
-  if (p_attr != NULL) {
+  if (p_attr != nullptr) {
     if (SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == TEXT_STR_DESC_TYPE) {
       record->ops.hdr.service_name_length = SDP_DISC_ATTR_LEN(p_attr->attr_len_type);
       record->ops.hdr.service_name = (char*)p_attr->attr_value.v.array;
@@ -296,7 +296,7 @@ static void bta_create_ops_sdp_record(bluetooth_sdp_record* record, tSDP_DISC_RE
   }
 
   p_attr = get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(p_rec, ATTR_ID_GOEP_L2CAP_PSM);
-  if (p_attr != NULL) {
+  if (p_attr != nullptr) {
     if (SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == UINT_DESC_TYPE &&
         SDP_DISC_ATTR_LEN(p_attr->attr_len_type) >= 2) {
       record->ops.hdr.l2cap_psm = p_attr->attr_value.v.u16;
@@ -309,7 +309,7 @@ static void bta_create_ops_sdp_record(bluetooth_sdp_record* record, tSDP_DISC_RE
 
   p_attr =
           get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(p_rec, ATTR_ID_SUPPORTED_FORMATS_LIST);
-  if (p_attr != NULL) {
+  if (p_attr != nullptr) {
     /* Safety check - each entry should itself be a sequence */
     if (SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) != DATA_ELE_SEQ_DESC_TYPE) {
       record->ops.supported_formats_list_len = 0;
@@ -321,7 +321,7 @@ static void bta_create_ops_sdp_record(bluetooth_sdp_record* record, tSDP_DISC_RE
       record->ops.supported_formats_list_len = SDP_DISC_ATTR_LEN(p_attr->attr_len_type) / 2;
 
       /* Extract each value into */
-      for (p_sattr = p_attr->attr_value.v.p_sub_attr; p_sattr != NULL;
+      for (p_sattr = p_attr->attr_value.v.p_sub_attr; p_sattr != nullptr;
            p_sattr = p_sattr->p_next_attr) {
         if ((SDP_DISC_ATTR_TYPE(p_sattr->attr_len_type) == UINT_DESC_TYPE) &&
             (SDP_DISC_ATTR_LEN(p_sattr->attr_len_type) >= 1)) {
@@ -360,13 +360,13 @@ static void bta_create_sap_sdp_record(bluetooth_sdp_record* record, tSDP_DISC_RE
 
   record->sap.hdr.type = SDP_TYPE_MAP_MAS;
   record->sap.hdr.service_name_length = 0;
-  record->sap.hdr.service_name = NULL;
+  record->sap.hdr.service_name = nullptr;
   record->sap.hdr.rfcomm_channel_number = 0;
   record->sap.hdr.l2cap_psm = -1;
   record->sap.hdr.profile_version = 0;
 
   p_attr = get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(p_rec, ATTR_ID_SERVICE_NAME);
-  if (p_attr != NULL) {
+  if (p_attr != nullptr) {
     if (SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == TEXT_STR_DESC_TYPE) {
       record->sap.hdr.service_name_length = SDP_DISC_ATTR_LEN(p_attr->attr_len_type);
       record->sap.hdr.service_name = (char*)p_attr->attr_value.v.array;
@@ -479,14 +479,14 @@ static void bta_create_raw_sdp_record(bluetooth_sdp_record* record, tSDP_DISC_RE
 
   record->hdr.type = SDP_TYPE_RAW;
   record->hdr.service_name_length = 0;
-  record->hdr.service_name = NULL;
+  record->hdr.service_name = nullptr;
   record->hdr.rfcomm_channel_number = -1;
   record->hdr.l2cap_psm = -1;
   record->hdr.profile_version = -1;
 
   /* Try to extract a service name */
   p_attr = get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(p_rec, ATTR_ID_SERVICE_NAME);
-  if (p_attr != NULL) {
+  if (p_attr != nullptr) {
     if (SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == TEXT_STR_DESC_TYPE) {
       record->pse.hdr.service_name_length = SDP_DISC_ATTR_LEN(p_attr->attr_len_type);
       record->pse.hdr.service_name = (char*)p_attr->attr_value.v.array;
@@ -513,7 +513,7 @@ static void bta_sdp_search_cback(Uuid uuid, const RawAddress& /* bd_addr */, tSD
 
   bta_sdp_cb.sdp_active = false;
 
-  if (bta_sdp_cb.p_dm_cback == NULL) {
+  if (bta_sdp_cb.p_dm_cback == nullptr) {
     return;
   }
 
@@ -523,7 +523,7 @@ static void bta_sdp_search_cback(Uuid uuid, const RawAddress& /* bd_addr */, tSD
   evt_data.uuid = uuid;
 
   if (result == tSDP_STATUS::SDP_SUCCESS || result == tSDP_STATUS::SDP_DB_FULL) {
-    tSDP_DISC_REC* p_rec = NULL;
+    tSDP_DISC_REC* p_rec = nullptr;
     do {
       p_rec = get_legacy_stack_sdp_api()->SDP_FindServiceUUIDInDb(p_bta_sdp_cfg->p_sdp_db, uuid,
                                                                   p_rec);
@@ -551,7 +551,7 @@ static void bta_sdp_search_cback(Uuid uuid, const RawAddress& /* bd_addr */, tSD
         bta_create_sap_sdp_record(&evt_data.records[count], p_rec);
       } else if (uuid == UUID_PBAP_PCE) {
         log::verbose("found PBAP (PCE) uuid");
-        if (p_rec != NULL) {
+        if (p_rec != nullptr) {
           uint16_t peer_pce_version = 0;
 
           if (!get_legacy_stack_sdp_api()->SDP_FindProfileVersionInRec(
@@ -571,7 +571,7 @@ static void bta_sdp_search_cback(Uuid uuid, const RawAddress& /* bd_addr */, tSD
         /* we do not have specific structure for this */
         log::verbose("profile not identified. using raw data");
         bta_create_raw_sdp_record(&evt_data.records[count], p_rec);
-        p_rec = NULL;  // Terminate loop
+        p_rec = nullptr;  // Terminate loop
         /* For raw, we only extract the first entry, and then return the
            entire raw data chunk.
            TODO: Find a way to split the raw data into record chunks, and
@@ -579,7 +579,7 @@ static void bta_sdp_search_cback(Uuid uuid, const RawAddress& /* bd_addr */, tSD
            channel and service name. */
       }
       count++;
-    } while (p_rec != NULL && count < BTA_SDP_MAX_RECORDS);
+    } while (p_rec != nullptr && count < BTA_SDP_MAX_RECORDS);
 
     evt_data.record_count = count;
   }
@@ -606,7 +606,7 @@ void bta_sdp_enable(tBTA_SDP_DM_CBACK* p_cback) {
   bta_sdp_cb.p_dm_cback = p_cback;
   tBTA_SDP bta_sdp;
   bta_sdp.status = status;
-  bta_sdp_cb.p_dm_cback(BTA_SDP_ENABLE_EVT, &bta_sdp, NULL);
+  bta_sdp_cb.p_dm_cback(BTA_SDP_ENABLE_EVT, &bta_sdp, nullptr);
 }
 
 /*******************************************************************************
@@ -634,7 +634,7 @@ void bta_sdp_search(const RawAddress bd_addr, const bluetooth::Uuid uuid) {
       result.status = status;
       tBTA_SDP bta_sdp;
       bta_sdp.sdp_search_comp = result;
-      bta_sdp_cb.p_dm_cback(BTA_SDP_SEARCH_COMP_EVT, &bta_sdp, NULL);
+      bta_sdp_cb.p_dm_cback(BTA_SDP_SEARCH_COMP_EVT, &bta_sdp, nullptr);
     }
     return;
   }
@@ -645,7 +645,7 @@ void bta_sdp_search(const RawAddress bd_addr, const bluetooth::Uuid uuid) {
   /* initialize the search for the uuid */
   log::verbose("init discovery with UUID: {}", uuid.ToString());
   if (!get_legacy_stack_sdp_api()->SDP_InitDiscoveryDb(
-              p_bta_sdp_cfg->p_sdp_db, p_bta_sdp_cfg->sdp_db_size, 1, &uuid, 0, NULL)) {
+              p_bta_sdp_cfg->p_sdp_db, p_bta_sdp_cfg->sdp_db_size, 1, &uuid, 0, nullptr)) {
     log::warn("Unable to initialize SDP service search db peer:{}", bd_addr);
   }
 
@@ -663,7 +663,7 @@ void bta_sdp_search(const RawAddress bd_addr, const bluetooth::Uuid uuid) {
       result.status = status;
       tBTA_SDP bta_sdp;
       bta_sdp.sdp_search_comp = result;
-      bta_sdp_cb.p_dm_cback(BTA_SDP_SEARCH_COMP_EVT, &bta_sdp, NULL);
+      bta_sdp_cb.p_dm_cback(BTA_SDP_SEARCH_COMP_EVT, &bta_sdp, nullptr);
       bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::SDP_FAILURE);
     }
   }
@@ -683,7 +683,7 @@ void bta_sdp_search(const RawAddress bd_addr, const bluetooth::Uuid uuid) {
  ******************************************************************************/
 void bta_sdp_create_record(void* user_data) {
   if (bta_sdp_cb.p_dm_cback) {
-    bta_sdp_cb.p_dm_cback(BTA_SDP_CREATE_RECORD_USER_EVT, NULL, user_data);
+    bta_sdp_cb.p_dm_cback(BTA_SDP_CREATE_RECORD_USER_EVT, nullptr, user_data);
   }
 }
 
@@ -698,7 +698,7 @@ void bta_sdp_create_record(void* user_data) {
  ******************************************************************************/
 void bta_sdp_remove_record(void* user_data) {
   if (bta_sdp_cb.p_dm_cback) {
-    bta_sdp_cb.p_dm_cback(BTA_SDP_REMOVE_RECORD_USER_EVT, NULL, user_data);
+    bta_sdp_cb.p_dm_cback(BTA_SDP_REMOVE_RECORD_USER_EVT, nullptr, user_data);
   }
 }
 

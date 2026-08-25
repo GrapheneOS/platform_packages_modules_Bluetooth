@@ -182,8 +182,8 @@ static void sendCommandNative(JNIEnv* env, jobject /* obj */, jint ocf, jbyteArr
     return;
   }
 
-  jbyte* pParameters = env->GetByteArrayElements(parametersArray, NULL);
-  jbyte* pUuid = env->GetByteArrayElements(uuidArray, NULL);
+  jbyte* pParameters = env->GetByteArrayElements(parametersArray, nullptr);
+  jbyte* pUuid = env->GetByteArrayElements(uuidArray, nullptr);
   if (pParameters && pUuid && env->GetArrayLength(uuidArray) == 16) {
     std::vector<uint8_t> parameters(
             reinterpret_cast<uint8_t*>(pParameters),

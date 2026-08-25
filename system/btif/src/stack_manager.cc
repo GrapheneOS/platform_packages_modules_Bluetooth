@@ -114,7 +114,7 @@ const struct module_lookup module_table[] = {
         {INTEROP_MODULE, &interop_module},
         {OSI_MODULE, &osi_module},
         {DEVICE_IOT_CONFIG_MODULE, &device_iot_config_module},
-        {NULL, NULL},
+        {nullptr, nullptr},
 };
 
 static const module_t* get_local_module(const char* name) {

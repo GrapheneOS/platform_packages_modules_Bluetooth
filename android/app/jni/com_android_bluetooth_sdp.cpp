@@ -50,7 +50,7 @@ static jmethodID method_sdpOppOpsRecordFoundCallback;
 static jmethodID method_sdpSapsRecordFoundCallback;
 static jmethodID method_sdpDipRecordFoundCallback;
 
-static const btsdp_interface_t* sBluetoothSdpInterface = NULL;
+static const btsdp_interface_t* sBluetoothSdpInterface = nullptr;
 
 static void sdp_search_callback(BtStatus status, const RawAddress& bd_addr, const Uuid& uuid_in,
                                 int record_size, bluetooth_sdp_record* record);
@@ -58,24 +58,24 @@ static void sdp_search_callback(BtStatus status, const RawAddress& bd_addr, cons
 static btsdp_callbacks_t sBluetoothSdpCallbacks = {sizeof(sBluetoothSdpCallbacks),
                                                    sdp_search_callback};
 
-static jobject sCallbacksObj = NULL;
+static jobject sCallbacksObj = nullptr;
 
 static void initializeNative(JNIEnv* env, jobject object) {
   const bt_interface_t* btInf = getBluetoothInterface();
 
-  if (btInf == NULL) {
+  if (btInf == nullptr) {
     log::error("Bluetooth module is not loaded");
     return;
   }
-  if (sBluetoothSdpInterface != NULL) {
+  if (sBluetoothSdpInterface != nullptr) {
     log::warn("Cleaning up Bluetooth SDP Interface before initializing...");
     sBluetoothSdpInterface->deinit();
-    sBluetoothSdpInterface = NULL;
+    sBluetoothSdpInterface = nullptr;
   }
 
   sBluetoothSdpInterface =
           (btsdp_interface_t*)btInf->get_profile_interface(BT_PROFILE_SDP_CLIENT_ID);
-  if (sBluetoothSdpInterface == NULL) {
+  if (sBluetoothSdpInterface == nullptr) {
     log::error("Error getting SDP client interface");
   } else {
     sBluetoothSdpInterface->init(&sBluetoothSdpCallbacks);
@@ -92,7 +92,7 @@ static jboolean sdpSearchNative(JNIEnv* env, jobject /* obj */, jbyteArray addre
     return JNI_FALSE;
   }
 
-  jbyte* raw_uuid = env->GetByteArrayElements(uuidObj, NULL);
+  jbyte* raw_uuid = env->GetByteArrayElements(uuidObj, nullptr);
   if (!raw_uuid) {
     log::error("failed to get uuid");
     return JNI_FALSE;
@@ -136,7 +136,7 @@ static void sdp_search_callback(BtStatus status, const RawAddress& bd_addr, cons
   for (int i = 0; i < count || i == 0; i++) {
     bool more_results = (i < (count - 1)) ? true : false;
     bluetooth_sdp_record* record = &records[i];
-    ScopedLocalRef<jstring> service_name(sCallbackEnv.get(), NULL);
+    ScopedLocalRef<jstring> service_name(sCallbackEnv.get(), nullptr);
     if (record->hdr.service_name_length > 0) {
       log::debug("ServiceName:  {}", record->mas.hdr.service_name);
       service_name.reset((jstring)sCallbackEnv->NewStringUTF(record->mas.hdr.service_name));
@@ -221,13 +221,13 @@ static jint sdpCreateMapMasRecordNative(JNIEnv* env, jobject /* obj */, jstring 
   bluetooth_sdp_record record = {};  // Must be zero initialized
   record.mas.hdr.type = SDP_TYPE_MAP_MAS;
 
-  const char* service_name = NULL;
-  if (name_str != NULL) {
-    service_name = env->GetStringUTFChars(name_str, NULL);
+  const char* service_name = nullptr;
+  if (name_str != nullptr) {
+    service_name = env->GetStringUTFChars(name_str, nullptr);
     record.mas.hdr.service_name = (char*)service_name;
     record.mas.hdr.service_name_length = strlen(service_name);
   } else {
-    record.mas.hdr.service_name = NULL;
+    record.mas.hdr.service_name = nullptr;
     record.mas.hdr.service_name_length = 0;
   }
   record.mas.hdr.rfcomm_channel_number = scn;
@@ -262,13 +262,13 @@ static jint sdpCreateMapMnsRecordNative(JNIEnv* env, jobject /* obj */, jstring 
   bluetooth_sdp_record record = {};  // Must be zero initialized
   record.mns.hdr.type = SDP_TYPE_MAP_MNS;
 
-  const char* service_name = NULL;
-  if (name_str != NULL) {
-    service_name = env->GetStringUTFChars(name_str, NULL);
+  const char* service_name = nullptr;
+  if (name_str != nullptr) {
+    service_name = env->GetStringUTFChars(name_str, nullptr);
     record.mns.hdr.service_name = (char*)service_name;
     record.mns.hdr.service_name_length = strlen(service_name);
   } else {
-    record.mns.hdr.service_name = NULL;
+    record.mns.hdr.service_name = nullptr;
     record.mns.hdr.service_name_length = 0;
   }
   record.mns.hdr.rfcomm_channel_number = scn;
@@ -301,13 +301,13 @@ static jint sdpCreatePbapPceRecordNative(JNIEnv* env, jobject /* obj */, jstring
   bluetooth_sdp_record record = {};  // Must be zero initialized
   record.pce.hdr.type = SDP_TYPE_PBAP_PCE;
 
-  const char* service_name = NULL;
-  if (name_str != NULL) {
-    service_name = env->GetStringUTFChars(name_str, NULL);
+  const char* service_name = nullptr;
+  if (name_str != nullptr) {
+    service_name = env->GetStringUTFChars(name_str, nullptr);
     record.pce.hdr.service_name = (char*)service_name;
     record.pce.hdr.service_name_length = strlen(service_name);
   } else {
-    record.pce.hdr.service_name = NULL;
+    record.pce.hdr.service_name = nullptr;
     record.pce.hdr.service_name_length = 0;
   }
   record.pce.hdr.profile_version = version;
@@ -337,13 +337,13 @@ static jint sdpCreatePbapPseRecordNative(JNIEnv* env, jobject /* obj */, jstring
   bluetooth_sdp_record record = {};  // Must be zero initialized
   record.pse.hdr.type = SDP_TYPE_PBAP_PSE;
 
-  const char* service_name = NULL;
-  if (name_str != NULL) {
-    service_name = env->GetStringUTFChars(name_str, NULL);
+  const char* service_name = nullptr;
+  if (name_str != nullptr) {
+    service_name = env->GetStringUTFChars(name_str, nullptr);
     record.pse.hdr.service_name = (char*)service_name;
     record.pse.hdr.service_name_length = strlen(service_name);
   } else {
-    record.pse.hdr.service_name = NULL;
+    record.pse.hdr.service_name = nullptr;
     record.pse.hdr.service_name_length = 0;
   }
   record.pse.hdr.rfcomm_channel_number = scn;
@@ -378,13 +378,13 @@ static jint sdpCreateOppOpsRecordNative(JNIEnv* env, jobject /* obj */, jstring 
   bluetooth_sdp_record record = {};  // Must be zero initialized
   record.ops.hdr.type = SDP_TYPE_OPP_SERVER;
 
-  const char* service_name = NULL;
-  if (name_str != NULL) {
-    service_name = env->GetStringUTFChars(name_str, NULL);
+  const char* service_name = nullptr;
+  if (name_str != nullptr) {
+    service_name = env->GetStringUTFChars(name_str, nullptr);
     record.ops.hdr.service_name = (char*)service_name;
     record.ops.hdr.service_name_length = strlen(service_name);
   } else {
-    record.ops.hdr.service_name = NULL;
+    record.ops.hdr.service_name = nullptr;
     record.ops.hdr.service_name_length = 0;
   }
   record.ops.hdr.rfcomm_channel_number = scn;
@@ -392,8 +392,8 @@ static jint sdpCreateOppOpsRecordNative(JNIEnv* env, jobject /* obj */, jstring 
   record.ops.hdr.profile_version = version;
 
   int formats_list_len = 0;
-  jbyte* formats_list = env->GetByteArrayElements(supported_formats_list, NULL);
-  if (formats_list != NULL) {
+  jbyte* formats_list = env->GetByteArrayElements(supported_formats_list, nullptr);
+  if (formats_list != nullptr) {
     formats_list_len = env->GetArrayLength(supported_formats_list);
     if (formats_list_len > SDP_OPP_SUPPORTED_FORMATS_MAX_LENGTH) {
       formats_list_len = SDP_OPP_SUPPORTED_FORMATS_MAX_LENGTH;
@@ -430,13 +430,13 @@ static jint sdpCreateSapsRecordNative(JNIEnv* env, jobject /* obj */, jstring na
   bluetooth_sdp_record record = {};  // Must be zero initialized
   record.sap.hdr.type = SDP_TYPE_SAP_SERVER;
 
-  const char* service_name = NULL;
-  if (name_str != NULL) {
-    service_name = env->GetStringUTFChars(name_str, NULL);
+  const char* service_name = nullptr;
+  if (name_str != nullptr) {
+    service_name = env->GetStringUTFChars(name_str, nullptr);
     record.mas.hdr.service_name = (char*)service_name;
     record.mas.hdr.service_name_length = strlen(service_name);
   } else {
-    record.mas.hdr.service_name = NULL;
+    record.mas.hdr.service_name = nullptr;
     record.mas.hdr.service_name_length = 0;
   }
   record.mas.hdr.rfcomm_channel_number = scn;
@@ -475,21 +475,21 @@ static jboolean sdpRemoveSdpRecordNative(JNIEnv* /* env */, jobject /* obj */, j
 static void cleanupNative(JNIEnv* env, jobject /* object */) {
   const bt_interface_t* btInf = getBluetoothInterface();
 
-  if (btInf == NULL) {
+  if (btInf == nullptr) {
     log::error("Bluetooth module is not loaded");
     return;
   }
 
-  if (sBluetoothSdpInterface != NULL) {
+  if (sBluetoothSdpInterface != nullptr) {
     log::warn("Cleaning up Bluetooth SDP Interface...");
     sBluetoothSdpInterface->deinit();
-    sBluetoothSdpInterface = NULL;
+    sBluetoothSdpInterface = nullptr;
   }
 
-  if (sCallbacksObj != NULL) {
+  if (sCallbacksObj != nullptr) {
     log::warn("Cleaning up Bluetooth SDP object");
     env->DeleteGlobalRef(sCallbacksObj);
-    sCallbacksObj = NULL;
+    sCallbacksObj = nullptr;
   }
 }
 

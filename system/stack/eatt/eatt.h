@@ -67,18 +67,18 @@ public:
         rx_mtu_(rx_mtu),
         state_(EattChannelState::EATT_CHANNEL_PENDING),
         indicate_handle_(0),
-        ind_ack_timer_(NULL),
-        ind_confirmation_timer_(NULL) {
+        ind_ack_timer_(nullptr),
+        ind_confirmation_timer_(nullptr) {
     cl_cmd_q_ = std::deque<tGATT_CMD_Q>();
     EattChannelSetTxMTU(tx_mtu);
   }
 
   ~EattChannel() {
-    if (ind_ack_timer_ != NULL) {
+    if (ind_ack_timer_ != nullptr) {
       alarm_free(ind_ack_timer_);
     }
 
-    if (ind_confirmation_timer_ != NULL) {
+    if (ind_confirmation_timer_ != nullptr) {
       alarm_free(ind_confirmation_timer_);
     }
 

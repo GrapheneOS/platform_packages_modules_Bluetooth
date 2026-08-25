@@ -50,7 +50,7 @@ using namespace bluetooth;
  *  Static variables
  *****************************************************************************/
 
-static btsdp_callbacks_t* bt_sdp_callbacks = NULL;
+static btsdp_callbacks_t* bt_sdp_callbacks = nullptr;
 
 static void btif_sdp_search_comp_evt(uint16_t event, char* p_param) {
   tBTA_SDP_SEARCH_COMP* evt_data = (tBTA_SDP_SEARCH_COMP*)p_param;
@@ -121,7 +121,7 @@ static BtStatus init(btsdp_callbacks_t* callbacks) {
 static BtStatus deinit() {
   log::verbose("Sdp Search Deinit");
 
-  bt_sdp_callbacks = NULL;
+  bt_sdp_callbacks = nullptr;
   sdp_server_cleanup();
   btif_disable_service(BTA_SDP_SERVICE_ID);
 

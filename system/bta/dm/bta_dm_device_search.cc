@@ -198,7 +198,7 @@ static void bta_dm_inq_results_cb(tBTM_INQ_RESULTS* p_inq, const uint8_t* p_eir,
   result.inq_res.ble_evt_type = p_inq->ble_evt_type;
 
   p_inq_info = get_btm_client_interface().db.BTM_InqDbRead(p_inq->remote_bd_addr);
-  if (p_inq_info != NULL) {
+  if (p_inq_info != nullptr) {
     /* initialize remt_name_not_required to false so that we get the name by
      * default */
     result.inq_res.remt_name_not_required = false;
@@ -323,7 +323,7 @@ static void bta_dm_inq_cmpl() {
   log::verbose("bta_dm_inq_cmpl");
 
   bta_dm_search_cb.p_btm_inq_info = get_btm_client_interface().db.BTM_InqDbFirst();
-  if (bta_dm_search_cb.p_btm_inq_info != NULL) {
+  if (bta_dm_search_cb.p_btm_inq_info != nullptr) {
     /* start name discovery from the first device on inquiry result
      */
     bta_dm_search_cb.name_discover_done = false;
@@ -414,7 +414,7 @@ static void bta_dm_search_clear_queue() { bta_dm_search_cb.p_pending_search.rese
  ******************************************************************************/
 static void bta_dm_search_cancel_notify() {
   if (bta_dm_search_cb.p_device_search_cback) {
-    bta_dm_search_cb.p_device_search_cback(BTA_DM_SEARCH_CANCEL_CMPL_EVT, NULL);
+    bta_dm_search_cb.p_device_search_cback(BTA_DM_SEARCH_CANCEL_CMPL_EVT, nullptr);
   }
   switch (bta_dm_search_get_state()) {
     case BTA_DM_SEARCH_ACTIVE:
@@ -447,7 +447,7 @@ static void bta_dm_discover_next_device(void) {
   /* searching next device on inquiry result */
   bta_dm_search_cb.p_btm_inq_info =
           get_btm_client_interface().db.BTM_InqDbNext(bta_dm_search_cb.p_btm_inq_info);
-  if (bta_dm_search_cb.p_btm_inq_info != NULL) {
+  if (bta_dm_search_cb.p_btm_inq_info != nullptr) {
     bta_dm_search_cb.name_discover_done = false;
     bta_dm_search_cb.peer_name[0] = 0;
     bta_dm_discover_name(bta_dm_search_cb.p_btm_inq_info->results.remote_bd_addr);
@@ -504,7 +504,7 @@ static void bta_dm_discover_name(const RawAddress& remote_bd_addr) {
 
   /* if name discovery is not done and application needs remote name */
   if ((!bta_dm_search_cb.name_discover_done) &&
-      ((bta_dm_search_cb.p_btm_inq_info == NULL) ||
+      ((bta_dm_search_cb.p_btm_inq_info == nullptr) ||
        (bta_dm_search_cb.p_btm_inq_info &&
         (!bta_dm_search_cb.p_btm_inq_info->appl_knows_rem_name)))) {
     if (bta_dm_read_remote_device_name(bta_dm_search_cb.peer_bdaddr, transport)) {
@@ -543,7 +543,7 @@ static void bta_dm_discover_name(const RawAddress& remote_bd_addr) {
  * Returns          bool
  *
  ******************************************************************************/
-bool bta_dm_is_search_request_queued() { return bta_dm_search_cb.p_pending_search != NULL; }
+bool bta_dm_is_search_request_queued() { return bta_dm_search_cb.p_pending_search != nullptr; }
 
 /*******************************************************************************
  *
@@ -598,7 +598,7 @@ static void bta_dm_observe_results_cb(tBTM_INQ_RESULTS* p_inq, const uint8_t* p_
   result.inq_res.eir_len = eir_len;
 
   p_inq_info = get_btm_client_interface().db.BTM_InqDbRead(p_inq->remote_bd_addr);
-  if (p_inq_info != NULL) {
+  if (p_inq_info != nullptr) {
     /* initialize remt_name_not_required to false so that we get the name by
      * default */
     result.inq_res.remt_name_not_required = false;
@@ -647,7 +647,7 @@ static void bta_dm_opportunistic_observe_results_cb(tBTM_INQ_RESULTS* p_inq, con
   result.inq_res.eir_len = eir_len;
 
   p_inq_info = get_btm_client_interface().db.BTM_InqDbRead(p_inq->remote_bd_addr);
-  if (p_inq_info != NULL) {
+  if (p_inq_info != nullptr) {
     /* initialize remt_name_not_required to false so that we get the name by
      * default */
     result.inq_res.remt_name_not_required = false;
@@ -701,7 +701,7 @@ static void bta_dm_start_scan(uint8_t duration_sec) {
 
 void bta_dm_ble_scan(bool start, uint8_t duration_sec) {
   if (!start) {
-    if (get_btm_client_interface().ble.BTM_BleObserve(false, 0, NULL, NULL) !=
+    if (get_btm_client_interface().ble.BTM_BleObserve(false, 0, nullptr, nullptr) !=
         tBTM_STATUS::BTM_CMD_STARTED) {
       log::warn("Unable to start ble observe");
     }
@@ -713,8 +713,8 @@ void bta_dm_ble_scan(bool start, uint8_t duration_sec) {
 
 void bta_dm_ble_csis_observe(bool observe, tBTA_DM_SEARCH_CBACK* p_cback) {
   if (!observe) {
-    bta_dm_search_cb.p_csis_scan_cback = NULL;
-    BTM_BleOpportunisticObserve(false, NULL);
+    bta_dm_search_cb.p_csis_scan_cback = nullptr;
+    BTM_BleOpportunisticObserve(false, nullptr);
     return;
   }
 

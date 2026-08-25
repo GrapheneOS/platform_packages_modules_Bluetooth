@@ -400,7 +400,7 @@ void BleScannerInterfaceImpl::TransferSync(RawAddress address, uint16_t service_
   }
 
   tACL_CONN* p_acl = btm_acl_for_bda(address, BT_TRANSPORT_LE);
-  if (p_acl == NULL || !p_acl->peer_le_features ||
+  if (p_acl == nullptr || !p_acl->peer_le_features ||
       !HCI_LE_PERIODIC_ADVERTISING_SYNC_TRANSFER_RECIPIENT(*p_acl->peer_le_features)) {
     log::error("[PAST] Remote doesn't support PAST");
     OnPeriodicSyncTransferred(pa_source, static_cast<uint8_t>(tBTM_STATUS::BTM_MODE_UNSUPPORTED),
@@ -418,7 +418,7 @@ void BleScannerInterfaceImpl::TransferSetInfo(RawAddress address, uint16_t servi
   }
 
   tACL_CONN* p_acl = btm_acl_for_bda(address, BT_TRANSPORT_LE);
-  if (p_acl == NULL || !p_acl->peer_le_features ||
+  if (p_acl == nullptr || !p_acl->peer_le_features ||
       !HCI_LE_PERIODIC_ADVERTISING_SYNC_TRANSFER_RECIPIENT(*p_acl->peer_le_features)) {
     log::error("[PAST] Remote doesn't support PAST");
     OnPeriodicSyncTransferred(pa_source, static_cast<uint8_t>(tBTM_STATUS::BTM_MODE_UNSUPPORTED),
@@ -770,7 +770,7 @@ void BleScannerInterfaceImpl::handle_remote_properties(
     const uint8_t* p_flag =
             AdvertiseDataParser::GetFieldByType(advertising_data, BTM_BLE_AD_TYPE_FLAG, &flag_len);
 
-    if (p_flag != NULL && flag_len != 0) {
+    if (p_flag != nullptr && flag_len != 0) {
       if ((BTM_BLE_BREDR_NOT_SPT & *p_flag) == 0) {
         device_type = bluetooth::hci::DeviceType::DUAL;
       }
@@ -780,7 +780,7 @@ void BleScannerInterfaceImpl::handle_remote_properties(
     const uint8_t* p_eir_remote_name = AdvertiseDataParser::GetFieldByType(
             advertising_data, HCI_EIR_COMPLETE_LOCAL_NAME_TYPE, &remote_name_len);
 
-    if (p_eir_remote_name == NULL) {
+    if (p_eir_remote_name == nullptr) {
       p_eir_remote_name = AdvertiseDataParser::GetFieldByType(
               advertising_data, HCI_EIR_SHORTENED_LOCAL_NAME_TYPE, &remote_name_len);
     }

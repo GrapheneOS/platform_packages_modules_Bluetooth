@@ -406,7 +406,7 @@ static bluetooth::core::CoreInterface* CreateInterfaceToProfiles() {
  *  Functions
  ******************************************************************************/
 
-static bool interface_ready(void) { return bt_hal_cbacks != NULL; }
+static bool interface_ready(void) { return bt_hal_cbacks != nullptr; }
 static void set_hal_cbacks(bt_callbacks_t* callbacks) { bt_hal_cbacks = callbacks; }
 
 static bool is_profile(const char* p1, const char* p2) {
@@ -852,7 +852,7 @@ static const void* get_profile_interface(const char* profile_id) {
 
   /* sanity check */
   if (!interface_ready()) {
-    return NULL;
+    return nullptr;
   }
 
   /* check for supported profile interfaces */
@@ -936,7 +936,7 @@ static const void* get_profile_interface(const char* profile_id) {
     return bluetooth::bqr::getBluetoothQualityReportInterface();
   }
 
-  return NULL;
+  return nullptr;
 }
 
 static int le_test_mode(uint16_t opcode, uint8_t* buf, uint8_t len) {
@@ -1008,7 +1008,7 @@ static void metadata_changed(RawAddress remote_bd_addr, int key, std::vector<uin
 }
 
 static bool interop_match_addr(const char* feature_name, RawAddress addr) {
-  if (feature_name == NULL) {
+  if (feature_name == nullptr) {
     return false;
   }
 
@@ -1022,7 +1022,7 @@ static bool interop_match_addr(const char* feature_name, RawAddress addr) {
 }
 
 static bool interop_match_name(const char* feature_name, const char* name) {
-  if (feature_name == NULL || name == NULL) {
+  if (feature_name == nullptr || name == nullptr) {
     return false;
   }
 
@@ -1036,7 +1036,7 @@ static bool interop_match_name(const char* feature_name, const char* name) {
 }
 
 static bool interop_match_addr_or_name(const char* feature_name, RawAddress addr) {
-  if (feature_name == NULL) {
+  if (feature_name == nullptr) {
     return false;
   }
 
@@ -1052,7 +1052,7 @@ static bool interop_match_addr_or_name(const char* feature_name, RawAddress addr
 
 static void interop_database_add_remove_addr(bool do_add, const char* feature_name, RawAddress addr,
                                              int length) {
-  if (feature_name == NULL) {
+  if (feature_name == nullptr) {
     return;
   }
 
@@ -1071,7 +1071,7 @@ static void interop_database_add_remove_addr(bool do_add, const char* feature_na
 
 static void interop_database_add_remove_name(bool do_add, const char* feature_name,
                                              const char* name) {
-  if (feature_name == NULL || name == NULL) {
+  if (feature_name == nullptr || name == nullptr) {
     return;
   }
 
@@ -1344,7 +1344,7 @@ void invoke_thread_evt_cb(bt_cb_thread_evt event) {
           [](bt_cb_thread_evt event) {
             HAL_CBACK(bt_hal_cbacks, thread_evt_cb, event);
             if (event == DISASSOCIATE_JVM) {
-              bt_hal_cbacks = NULL;
+              bt_hal_cbacks = nullptr;
             }
           },
           event));

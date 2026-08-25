@@ -159,7 +159,7 @@ tRFC_MCB* rfc_alloc_multiplexer_channel(const RawAddress& bd_addr, bool is_initi
     if (rfc_cb.port.rfc_mcb[j].state == RFC_MX_STATE_IDLE) {
       /* New multiplexer control block */
       alarm_free(p_mcb->mcb_timer);
-      fixed_queue_free(p_mcb->cmd_q, NULL);
+      fixed_queue_free(p_mcb->cmd_q, nullptr);
       memset(p_mcb, 0, sizeof(tRFC_MCB));
       p_mcb->bd_addr = bd_addr;
       log::verbose("rfc_alloc_multiplexer_channel:is_initiator:{}, create new p_mcb:{}, index:{}",

@@ -66,7 +66,7 @@ static std::string l2c_csm_get_event_name(const tL2CEVT& event);
 
 // Send a connect response with result OK and adjust the state machine
 static void l2c_csm_send_connect_rsp(tL2C_CCB* p_ccb) {
-  l2c_csm_execute(p_ccb, L2CEVT_L2CA_CONNECT_RSP, NULL);
+  l2c_csm_execute(p_ccb, L2CEVT_L2CA_CONNECT_RSP, nullptr);
 }
 
 #if (L2CAP_CONFORMANCE_TESTING == TRUE)
@@ -194,7 +194,7 @@ static void l2c_csm_send_config_rsp_ok(tL2C_CCB* p_ccb, bool cbit) {
 }
 
 static void l2c_csm_send_disconnect_rsp(tL2C_CCB* p_ccb) {
-  l2c_csm_execute(p_ccb, L2CEVT_L2CA_DISCONNECT_RSP, NULL);
+  l2c_csm_execute(p_ccb, L2CEVT_L2CA_DISCONNECT_RSP, nullptr);
 }
 
 static void l2c_csm_indicate_connection_open(tL2C_CCB* p_ccb) {
@@ -301,7 +301,7 @@ static void l2c_csm_closed(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
   uint16_t local_cid = p_ccb->local_cid;
   tL2CA_DISCONNECT_IND_CB* disconnect_ind;
 
-  if (p_ccb->p_rcb == NULL) {
+  if (p_ccb->p_rcb == nullptr) {
     log::error("LCID: 0x{:04x}  st: CLOSED  evt: {} p_rcb == NULL", p_ccb->local_cid,
                l2c_csm_get_event_name(event));
     return;
@@ -846,7 +846,7 @@ static void l2c_csm_w4_l2cap_connect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void* p
         l2c_csm_indicate_connection_open(p_ccb);
         p_ccb->local_conn_cfg = p_ccb->p_rcb->coc_cfg;
         p_ccb->remote_credit_count = p_ccb->p_rcb->coc_cfg.credits;
-        l2c_csm_execute(p_ccb, L2CEVT_L2CA_CONNECT_RSP, NULL);
+        l2c_csm_execute(p_ccb, L2CEVT_L2CA_CONNECT_RSP, nullptr);
       } else {
         p_ccb->chnl_state = CST_CONFIG;
         alarm_set_on_mloop(p_ccb->l2c_ccb_timer, L2CAP_CHNL_CFG_TIMEOUT_MS, l2c_ccb_timer_timeout,
@@ -1283,7 +1283,7 @@ static void l2c_csm_config(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
 
         /* See if we can forward anything on the hold queue */
         if (!fixed_queue_is_empty(p_ccb->xmit_hold_q)) {
-          l2c_link_check_send_pkts(p_ccb->p_lcb, 0, NULL);
+          l2c_link_check_send_pkts(p_ccb->p_lcb, 0, nullptr);
         }
       }
 
@@ -1376,7 +1376,7 @@ static void l2c_csm_config(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
 
       /* See if we can forward anything on the hold queue */
       if ((p_ccb->chnl_state == CST_OPEN) && (!fixed_queue_is_empty(p_ccb->xmit_hold_q))) {
-        l2c_link_check_send_pkts(p_ccb->p_lcb, 0, NULL);
+        l2c_link_check_send_pkts(p_ccb->p_lcb, 0, nullptr);
       }
       break;
 
@@ -1581,7 +1581,7 @@ static void l2c_csm_open(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
     case L2CEVT_L2CA_DATA_WRITE: /* Upper layer data to send */
       if (p_data) {
         l2c_enqueue_peer_data(p_ccb, (BT_HDR*)p_data);
-        l2c_link_check_send_pkts(p_ccb->p_lcb, 0, NULL);
+        l2c_link_check_send_pkts(p_ccb->p_lcb, 0, nullptr);
       }
       break;
 
@@ -1634,7 +1634,7 @@ static void l2c_csm_open(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
           l2cble_send_peer_disc_req(p_ccb);
         } else {
           p_ccb->peer_conn_cfg.credits += credit;
-          l2c_link_check_send_pkts(p_ccb->p_lcb, 0, NULL);
+          l2c_link_check_send_pkts(p_ccb->p_lcb, 0, nullptr);
         }
       }
       break;
@@ -1851,7 +1851,7 @@ void l2c_enqueue_peer_data(tL2C_CCB* p_ccb, BT_HDR* p_buf) {
     UINT16_TO_STREAM(p, p_ccb->remote_cid);
   }
 
-  if (p_ccb->xmit_hold_q == NULL) {
+  if (p_ccb->xmit_hold_q == nullptr) {
     log::error(
             "empty queue: p_ccb = {} p_ccb->in_use = {} p_ccb->chnl_state = {} "
             "p_ccb->local_cid = {} p_ccb->remote_cid = {}",

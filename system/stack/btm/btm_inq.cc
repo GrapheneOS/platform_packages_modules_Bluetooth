@@ -543,8 +543,8 @@ void BTM_CancelInquiry(void) {
   if ((btm_cb.btm_inq_vars.inq_active & BTM_INQUIRY_ACTIVE_MASK) != 0) {
     btm_cb.btm_inq_vars.inq_active = BTM_INQUIRY_INACTIVE;
     btm_cb.btm_inq_vars.state = BTM_INQ_INACTIVE_STATE;
-    btm_cb.btm_inq_vars.p_inq_results_cb = NULL; /* Do not notify caller anymore */
-    btm_cb.btm_inq_vars.p_inq_cmpl_cb = NULL;    /* Do not notify caller anymore */
+    btm_cb.btm_inq_vars.p_inq_results_cb = nullptr; /* Do not notify caller anymore */
+    btm_cb.btm_inq_vars.p_inq_cmpl_cb = nullptr;    /* Do not notify caller anymore */
 
     if ((btm_cb.btm_inq_vars.inqparms.mode & BTM_GENERAL_INQUIRY) != 0) {
       bluetooth::shim::GetHciLayer()->EnqueueCommand(
@@ -929,13 +929,13 @@ void btm_inq_db_reset(void) {
       rem_name.hci_status = HCI_SUCCESS;
 
       (*btm_cb.rnr.p_remname_cmpl_cb)(&rem_name);
-      btm_cb.rnr.p_remname_cmpl_cb = NULL;
+      btm_cb.rnr.p_remname_cmpl_cb = nullptr;
     }
   }
 
   btm_cb.btm_inq_vars.state = BTM_INQ_INACTIVE_STATE;
-  btm_cb.btm_inq_vars.p_inq_results_cb = NULL;
-  btm_clr_inq_db(NULL); /* Clear out all the entries in the database */
+  btm_cb.btm_inq_vars.p_inq_results_cb = nullptr;
+  btm_clr_inq_db(nullptr); /* Clear out all the entries in the database */
   btm_clr_inq_result_flt();
 
   btm_cb.btm_inq_vars.discoverable_mode = BTM_NON_DISCOVERABLE;
@@ -970,7 +970,7 @@ static void btm_clr_inq_db(const RawAddress* p_bda) {
   for (xx = 0; xx < BTM_INQ_DB_SIZE; xx++, p_ent++) {
     if (p_ent->in_use) {
       /* If this is the specified BD_ADDR or clearing all devices */
-      if (p_bda == NULL || (p_ent->inq_info.results.remote_bd_addr == *p_bda)) {
+      if (p_bda == nullptr || (p_ent->inq_info.results.remote_bd_addr == *p_bda)) {
         p_ent->in_use = false;
       }
     }
@@ -1151,7 +1151,7 @@ tINQ_DB_ENT* btm_inq_db_new(const RawAddress& bda, bool is_ble) {
 static void btm_process_inq_results_standard(EventView event) {
   RawAddress bda;
   tINQ_DB_ENT* p_i;
-  tBTM_INQ_RESULTS* p_cur = NULL;
+  tBTM_INQ_RESULTS* p_cur = nullptr;
   bool is_new = true;
   tBTM_INQ_RESULTS_CB* p_inq_results_cb = btm_cb.btm_inq_vars.p_inq_results_cb;
   uint8_t page_scan_rep_mode = 0;
@@ -1159,7 +1159,7 @@ static void btm_process_inq_results_standard(EventView event) {
   uint8_t page_scan_mode = 0;
   DEV_CLASS dc;
   uint16_t clock_offset;
-  const uint8_t* p_eir_data = NULL;
+  const uint8_t* p_eir_data = nullptr;
 
   log::verbose("Received inquiry result inq_active:0x{:x} state:{}", btm_cb.btm_inq_vars.inq_active,
                btm_cb.btm_inq_vars.state);
@@ -1192,7 +1192,7 @@ static void btm_process_inq_results_standard(EventView event) {
 
     /* If existing entry, use that, else get a new one (possibly reusing the
      * oldest) */
-    if (p_i == NULL) {
+    if (p_i == nullptr) {
       p_i = btm_inq_db_new(bda, false);
       is_new = true;
     } else {
@@ -1247,7 +1247,7 @@ static void btm_process_inq_results_standard(EventView event) {
     }
 
     if (is_new) {
-      p_eir_data = NULL;
+      p_eir_data = nullptr;
 
       /* If a callback is registered, call it with the results */
       if (p_inq_results_cb) {
@@ -1273,7 +1273,7 @@ static void btm_process_inq_results_standard(EventView event) {
 static void btm_process_inq_results_rssi(EventView event) {
   RawAddress bda;
   tINQ_DB_ENT* p_i;
-  tBTM_INQ_RESULTS* p_cur = NULL;
+  tBTM_INQ_RESULTS* p_cur = nullptr;
   bool is_new = true;
   bool update = false;
   tBTM_INQ_RESULTS_CB* p_inq_results_cb = btm_cb.btm_inq_vars.p_inq_results_cb;
@@ -1283,7 +1283,7 @@ static void btm_process_inq_results_rssi(EventView event) {
   int8_t rssi = 0;
   DEV_CLASS dc;
   uint16_t clock_offset;
-  const uint8_t* p_eir_data = NULL;
+  const uint8_t* p_eir_data = nullptr;
 
   log::verbose("Received inquiry result inq_active:0x{:x} state:{}", btm_cb.btm_inq_vars.inq_active,
                btm_cb.btm_inq_vars.state);
@@ -1334,7 +1334,7 @@ static void btm_process_inq_results_rssi(EventView event) {
 
     /* If existing entry, use that, else get a new one (possibly reusing the
      * oldest) */
-    if (p_i == NULL) {
+    if (p_i == nullptr) {
       p_i = btm_inq_db_new(bda, false);
       is_new = true;
     } else {
@@ -1389,7 +1389,7 @@ static void btm_process_inq_results_rssi(EventView event) {
     }
 
     if (is_new || update) {
-      p_eir_data = NULL;
+      p_eir_data = nullptr;
 
       /* If a callback is registered, call it with the results */
       if (p_inq_results_cb) {
@@ -1415,7 +1415,7 @@ static void btm_process_inq_results_rssi(EventView event) {
 static void btm_process_inq_results_extended(EventView event) {
   RawAddress bda;
   tINQ_DB_ENT* p_i;
-  tBTM_INQ_RESULTS* p_cur = NULL;
+  tBTM_INQ_RESULTS* p_cur = nullptr;
   bool is_new = true;
   bool update = false;
   tBTM_INQ_RESULTS_CB* p_inq_results_cb = btm_cb.btm_inq_vars.p_inq_results_cb;
@@ -1480,7 +1480,7 @@ static void btm_process_inq_results_extended(EventView event) {
 
     /* If existing entry, use that, else get a new one (possibly reusing the
      * oldest) */
-    if (p_i == NULL) {
+    if (p_i == nullptr) {
       p_i = btm_inq_db_new(bda, false);
       is_new = true;
     } else {
@@ -1684,9 +1684,9 @@ void btm_process_inq_complete(tHCI_STATUS status, uint8_t mode) {
 
       btm_cb.neighbor.classic_inquiry.start_time_ms = 0;
       /* Clear the results callback if set */
-      btm_cb.btm_inq_vars.p_inq_results_cb = NULL;
+      btm_cb.btm_inq_vars.p_inq_results_cb = nullptr;
       btm_cb.btm_inq_vars.inq_active = BTM_INQUIRY_INACTIVE;
-      btm_cb.btm_inq_vars.p_inq_cmpl_cb = NULL;
+      btm_cb.btm_inq_vars.p_inq_cmpl_cb = nullptr;
 
     } else {
       log::debug("Inquiry params is not clear so not sending callback inq_parms:{}",
@@ -1898,7 +1898,7 @@ uint8_t BTM_GetEirUuidList(const uint8_t* p_eir, size_t eir_len, uint8_t uuid_si
   char buff[Uuid::kNumBytes128 * 2 + 1];
 
   p_uuid_data = btm_eir_get_uuid_list(p_eir, eir_len, uuid_size, p_num_uuid, &type);
-  if (p_uuid_data == NULL) {
+  if (p_uuid_data == nullptr) {
     return 0x00;
   }
 
@@ -1968,13 +1968,13 @@ static const uint8_t* btm_eir_get_uuid_list(const uint8_t* p_eir, size_t eir_len
       break;
     default:
       *p_num_uuid = 0;
-      return NULL;
+      return nullptr;
       break;
   }
 
   if (p_eir == nullptr) {
     *p_num_uuid = 0;
-    return NULL;
+    return nullptr;
   }
 
   if (com_android_bluetooth_flags_improve_advertise_data_parser_api()) {
@@ -1994,12 +1994,12 @@ static const uint8_t* btm_eir_get_uuid_list(const uint8_t* p_eir, size_t eir_len
       return field->data();
     }
     *p_num_uuid = 0;
-    return NULL;
+    return nullptr;
   } else {
     const uint8_t* p_uuid_data;
     uint8_t uuid_len;
     p_uuid_data = AdvertiseDataParser::GetFieldByType(p_eir, eir_len, complete_type, &uuid_len);
-    if (p_uuid_data == NULL) {
+    if (p_uuid_data == nullptr) {
       p_uuid_data = AdvertiseDataParser::GetFieldByType(p_eir, eir_len, more_type, &uuid_len);
       *p_uuid_list_type = more_type;
     } else {

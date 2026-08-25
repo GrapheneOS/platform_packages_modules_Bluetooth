@@ -276,7 +276,7 @@ static void bta_av_rc_ctrl_cback(uint8_t handle, tAVRC_EVENT event, AvctResult /
                                  const RawAddress* peer_addr) {
   uint16_t msg_event = 0;
 
-  if (btif_av_both_enable() && peer_addr != NULL && btif_av_peer_is_connected_sink(*peer_addr)) {
+  if (btif_av_both_enable() && peer_addr != nullptr && btif_av_peer_is_connected_sink(*peer_addr)) {
     log::warn("not cback legacy cback, and close the handle");
 
     if (event == AVRC_CLOSE_IND_EVT || event == AVRC_OPEN_IND_EVT) {
@@ -431,7 +431,7 @@ uint8_t bta_av_rc_create(tBTA_AV_CB* p_cb, tAVCT_ROLE role, uint8_t shdl, uint8_
 
   } else {
     p_rcb = bta_av_get_rcb_by_shdl(shdl);
-    if (p_rcb != NULL) {
+    if (p_rcb != nullptr) {
       log::error("ACP handle exist for shdl:{}", shdl);
       p_rcb->lidx = lidx;
       return p_rcb->handle;
@@ -573,7 +573,7 @@ tBTA_AV_LCB* bta_av_find_lcb(const RawAddress& addr, uint8_t op) {
   tBTA_AV_CB* p_cb = &bta_av_cb;
   int xx;
   uint8_t mask;
-  tBTA_AV_LCB* p_lcb = NULL;
+  tBTA_AV_LCB* p_lcb = nullptr;
 
   log::debug("address: {} op:{}", addr, op);
   for (xx = 0; xx < BTA_AV_NUM_LINKS; xx++) {
@@ -601,7 +601,7 @@ tBTA_AV_LCB* bta_av_find_lcb(const RawAddress& addr, uint8_t op) {
  ******************************************************************************/
 void bta_av_rc_opened(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
   tBTA_AV_RC_OPEN rc_open;
-  tBTA_AV_SCB* p_scb = NULL;
+  tBTA_AV_SCB* p_scb = nullptr;
   uint8_t shdl = 0;
   tBTA_AV_LCB* p_lcb;
   tBTA_AV_RCB* p_rcb;
@@ -1081,7 +1081,7 @@ static bool bta_av_proc_meta_cmd(const tAVRC_MSG_VENDOR& vendor, tAVRC_RESPONSE&
 void bta_av_rc_msg(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
   tBTA_AV_EVT evt = tBTA_AV_EVT::INVALID;
   tBTA_AV av{};
-  BT_HDR* p_pkt = NULL;
+  BT_HDR* p_pkt = nullptr;
   tAVRC_MSG_VENDOR* p_vendor = &p_data->rc_msg.msg.vendor;
   bool is_inquiry = ((p_data->rc_msg.msg.hdr.ctype == AVRC_CMD_SPEC_INQ) ||
                      p_data->rc_msg.msg.hdr.ctype == AVRC_CMD_GEN_INQ);
@@ -1093,7 +1093,7 @@ void bta_av_rc_msg(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
                   },
   };
 
-  if (NULL == p_data) {
+  if (nullptr == p_data) {
     log::error("Message from peer with no data");
     return;
   }
@@ -1154,7 +1154,7 @@ void bta_av_rc_msg(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
               .rc_id = p_data->rc_msg.msg.pass_thru.op_id,
               .key_state = p_data->rc_msg.msg.pass_thru.state,
               .len = p_data->rc_msg.msg.pass_thru.len,
-              .p_data = NULL,
+              .p_data = nullptr,
               .rsp_code = p_data->rc_msg.msg.hdr.ctype,
               .label = p_data->rc_msg.label,
       };
@@ -1270,7 +1270,8 @@ void bta_av_rc_msg(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
   log::verbose("Send the callback with the event state");
   (*p_cb->p_cback)(evt, &av);
 
-  if (p_data->rc_msg.opcode == tAVRC_OP::BROWSE && p_data->rc_msg.msg.browse.p_browse_pkt != NULL) {
+  if (p_data->rc_msg.opcode == tAVRC_OP::BROWSE &&
+      p_data->rc_msg.msg.browse.p_browse_pkt != nullptr) {
     log::verbose("Browse message event received so free the message buffer");
     bta_av_rc_free_browse_msg(p_cb, p_data);
   }
@@ -1369,7 +1370,7 @@ void bta_av_stream_chg(tBTA_AV_SCB* p_scb, bool started) {
  ******************************************************************************/
 void bta_av_conn_chg(tBTA_AV_DATA* p_data) {
   tBTA_AV_CB* p_cb = &bta_av_cb;
-  tBTA_AV_SCB* p_scb = NULL;
+  tBTA_AV_SCB* p_scb = nullptr;
   tBTA_AV_SCB* p_scbi;
   uint8_t mask;
   uint8_t conn_msk;
@@ -1546,14 +1547,14 @@ void bta_av_disable(tBTA_AV_CB* p_cb, tBTA_AV_DATA* /* p_data */) {
   /* disable audio/video - de-register all channels,
    * expect BTA_AV_DEREG_COMP_EVT when deregister is complete */
   for (xx = 0; xx < BTA_AV_NUM_STRS; xx++) {
-    if (p_cb->p_scb[xx] != NULL) {
+    if (p_cb->p_scb[xx] != nullptr) {
       // Free signalling timers
       alarm_free(p_cb->p_scb[xx]->link_signalling_timer);
-      p_cb->p_scb[xx]->link_signalling_timer = NULL;
+      p_cb->p_scb[xx]->link_signalling_timer = nullptr;
       alarm_free(p_cb->p_scb[xx]->accept_signalling_timer);
-      p_cb->p_scb[xx]->accept_signalling_timer = NULL;
+      p_cb->p_scb[xx]->accept_signalling_timer = nullptr;
       alarm_free(p_cb->p_scb[xx]->accept_open_timer);
-      p_cb->p_scb[xx]->accept_open_timer = NULL;
+      p_cb->p_scb[xx]->accept_open_timer = nullptr;
       hdr.layer_specific = xx + 1;
       bta_av_api_deregister((tBTA_AV_DATA*)&hdr);
       disabling_in_progress = true;
@@ -1683,7 +1684,7 @@ void bta_av_sig_chg(tBTA_AV_DATA* p_data) {
   tBTA_AV_CB* p_cb = &bta_av_cb;
   uint32_t xx;
   uint8_t mask;
-  tBTA_AV_LCB* p_lcb = NULL;
+  tBTA_AV_LCB* p_lcb = nullptr;
 
   log::debug("event: {}", event);
   if (event == AVDT_CONNECT_IND_EVT) {
@@ -1699,7 +1700,7 @@ void bta_av_sig_chg(tBTA_AV_DATA* p_data) {
         /* We do not have scb for this avdt connection.     */
         /* Silently close the connection.                   */
         log::error("av scb not available for avdt connection for {}", p_data->str_msg.bd_addr);
-        AVDT_DisconnectReq(p_data->str_msg.bd_addr, NULL);
+        AVDT_DisconnectReq(p_data->str_msg.bd_addr, nullptr);
         return;
       }
       log::info("AVDT_CONNECT_IND_EVT: peer {} selected lcb_index {}", p_data->str_msg.bd_addr, xx);
@@ -1780,7 +1781,7 @@ void bta_av_sig_chg(tBTA_AV_DATA* p_data) {
         mask = 1 << (xx + 1);
         if (p_cb->p_scb[xx] && p_cb->p_scb[xx]->PeerAddress() == p_data->str_msg.bd_addr) {
           log::warn("Sending AVDT_DISCONNECT_EVT peer_addr={}", p_cb->p_scb[xx]->PeerAddress());
-          bta_av_ssm_execute(p_cb->p_scb[xx], BTA_AV_AVDT_DISCONNECT_EVT, NULL);
+          bta_av_ssm_execute(p_cb->p_scb[xx], BTA_AV_AVDT_DISCONNECT_EVT, nullptr);
         }
       }
     }
@@ -1807,7 +1808,7 @@ void bta_av_signalling_timer(tBTA_AV_DATA* p_data) {
   tBTA_AV_CB* p_cb = &bta_av_cb;
   int xx;
   uint8_t mask;
-  tBTA_AV_LCB* p_lcb = NULL;
+  tBTA_AV_LCB* p_lcb = nullptr;
 
   log::debug("conn_lcb=0x{:x}", p_cb->conn_lcb);
   for (xx = 0; xx < BTA_AV_NUM_LINKS; xx++) {
@@ -1837,13 +1838,13 @@ void bta_av_signalling_timer(tBTA_AV_DATA* p_data) {
 
 static void bta_av_store_peer_rc_version() {
   tBTA_AV_CB* p_cb = &bta_av_cb;
-  tSDP_DISC_REC* p_rec = NULL;
+  tSDP_DISC_REC* p_rec = nullptr;
   uint16_t peer_rc_version = 0; /*Assuming Default peer version as 1.3*/
 
   if ((p_rec = get_legacy_stack_sdp_api()->SDP_FindServiceInDb(
-               p_cb->p_disc_db, UUID_SERVCLASS_AV_REMOTE_CONTROL, NULL)) != NULL) {
+               p_cb->p_disc_db, UUID_SERVCLASS_AV_REMOTE_CONTROL, nullptr)) != nullptr) {
     if ((get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(p_rec, ATTR_ID_BT_PROFILE_DESC_LIST)) !=
-        NULL) {
+        nullptr) {
       /* get profile version (if failure, version parameter is not updated) */
       if (!get_legacy_stack_sdp_api()->SDP_FindProfileVersionInRec(
                   p_rec, UUID_SERVCLASS_AV_REMOTE_CONTROL, &peer_rc_version)) {
@@ -1859,9 +1860,9 @@ static void bta_av_store_peer_rc_version() {
 
   peer_rc_version = 0;
   if ((p_rec = get_legacy_stack_sdp_api()->SDP_FindServiceInDb(
-               p_cb->p_disc_db, UUID_SERVCLASS_AV_REM_CTRL_TARGET, NULL)) != NULL) {
+               p_cb->p_disc_db, UUID_SERVCLASS_AV_REM_CTRL_TARGET, nullptr)) != nullptr) {
     if ((get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(p_rec, ATTR_ID_BT_PROFILE_DESC_LIST)) !=
-        NULL) {
+        nullptr) {
       /* get profile version (if failure, version parameter is not updated) */
       if (!get_legacy_stack_sdp_api()->SDP_FindProfileVersionInRec(
                   p_rec, UUID_SERVCLASS_AV_REMOTE_CONTROL, &peer_rc_version)) {
@@ -1889,7 +1890,7 @@ static void bta_av_store_peer_rc_version() {
 static tBTA_AV_FEAT bta_av_check_peer_features(uint16_t service_uuid) {
   tBTA_AV_FEAT peer_features = BTA_AV_FEAT_NONE;
   tBTA_AV_CB* p_cb = &bta_av_cb;
-  tSDP_DISC_REC* p_rec = NULL;
+  tSDP_DISC_REC* p_rec = nullptr;
   tSDP_DISC_ATTR* p_attr;
   uint16_t peer_rc_version = 0;
   uint16_t categories = 0;
@@ -1899,25 +1900,25 @@ static tBTA_AV_FEAT bta_av_check_peer_features(uint16_t service_uuid) {
   while (true) {
     /* get next record; if none found, we're done */
     p_rec = get_legacy_stack_sdp_api()->SDP_FindServiceInDb(p_cb->p_disc_db, service_uuid, p_rec);
-    if (p_rec == NULL) {
+    if (p_rec == nullptr) {
       break;
     }
 
     if ((get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(
-                p_rec, ATTR_ID_SERVICE_CLASS_ID_LIST)) != NULL) {
+                p_rec, ATTR_ID_SERVICE_CLASS_ID_LIST)) != nullptr) {
       /* find peer features */
-      if (get_legacy_stack_sdp_api()->SDP_FindServiceInDb(p_cb->p_disc_db,
-                                                          UUID_SERVCLASS_AV_REMOTE_CONTROL, NULL)) {
+      if (get_legacy_stack_sdp_api()->SDP_FindServiceInDb(
+                  p_cb->p_disc_db, UUID_SERVCLASS_AV_REMOTE_CONTROL, nullptr)) {
         peer_features |= BTA_AV_FEAT_RCCT;
       }
       if (get_legacy_stack_sdp_api()->SDP_FindServiceInDb(
-                  p_cb->p_disc_db, UUID_SERVCLASS_AV_REM_CTRL_TARGET, NULL)) {
+                  p_cb->p_disc_db, UUID_SERVCLASS_AV_REM_CTRL_TARGET, nullptr)) {
         peer_features |= BTA_AV_FEAT_RCTG;
       }
     }
 
     if ((get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(p_rec, ATTR_ID_BT_PROFILE_DESC_LIST)) !=
-        NULL) {
+        nullptr) {
       /* get profile version (if failure, version parameter is not updated) */
       if (!get_legacy_stack_sdp_api()->SDP_FindProfileVersionInRec(
                   p_rec, UUID_SERVCLASS_AV_REMOTE_CONTROL, &peer_rc_version)) {
@@ -1933,7 +1934,7 @@ static tBTA_AV_FEAT bta_av_check_peer_features(uint16_t service_uuid) {
         /* get supported categories */
         p_attr = get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(p_rec,
                                                                     ATTR_ID_SUPPORTED_FEATURES);
-        if (p_attr != NULL && SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == UINT_DESC_TYPE &&
+        if (p_attr != nullptr && SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == UINT_DESC_TYPE &&
             SDP_DISC_ATTR_LEN(p_attr->attr_len_type) >= 2) {
           categories = p_attr->attr_value.v.u16;
           if (categories & AVRC_SUPF_CT_CAT2) {
@@ -1968,25 +1969,25 @@ static tBTA_AV_FEAT bta_avk_check_peer_features(uint16_t service_uuid) {
 
   /* loop through all records we found */
   tSDP_DISC_REC* p_rec =
-          get_legacy_stack_sdp_api()->SDP_FindServiceInDb(p_cb->p_disc_db, service_uuid, NULL);
+          get_legacy_stack_sdp_api()->SDP_FindServiceInDb(p_cb->p_disc_db, service_uuid, nullptr);
   while (p_rec) {
     log::debug("found Service record for x{:x}", service_uuid);
 
     if ((get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(
-                p_rec, ATTR_ID_SERVICE_CLASS_ID_LIST)) != NULL) {
+                p_rec, ATTR_ID_SERVICE_CLASS_ID_LIST)) != nullptr) {
       /* find peer features */
-      if (get_legacy_stack_sdp_api()->SDP_FindServiceInDb(p_cb->p_disc_db,
-                                                          UUID_SERVCLASS_AV_REMOTE_CONTROL, NULL)) {
+      if (get_legacy_stack_sdp_api()->SDP_FindServiceInDb(
+                  p_cb->p_disc_db, UUID_SERVCLASS_AV_REMOTE_CONTROL, nullptr)) {
         peer_features |= BTA_AV_FEAT_RCCT;
       }
       if (get_legacy_stack_sdp_api()->SDP_FindServiceInDb(
-                  p_cb->p_disc_db, UUID_SERVCLASS_AV_REM_CTRL_TARGET, NULL)) {
+                  p_cb->p_disc_db, UUID_SERVCLASS_AV_REM_CTRL_TARGET, nullptr)) {
         peer_features |= BTA_AV_FEAT_RCTG;
       }
     }
 
     if ((get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(p_rec, ATTR_ID_BT_PROFILE_DESC_LIST)) !=
-        NULL) {
+        nullptr) {
       /* get profile version (if failure, version parameter is not updated) */
       uint16_t peer_rc_version = 0;
       bool val = get_legacy_stack_sdp_api()->SDP_FindProfileVersionInRec(
@@ -2000,7 +2001,7 @@ static tBTA_AV_FEAT bta_avk_check_peer_features(uint16_t service_uuid) {
       /* Get supported features */
       tSDP_DISC_ATTR* p_attr =
               get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(p_rec, ATTR_ID_SUPPORTED_FEATURES);
-      if (p_attr != NULL && SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == UINT_DESC_TYPE &&
+      if (p_attr != nullptr && SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == UINT_DESC_TYPE &&
           SDP_DISC_ATTR_LEN(p_attr->attr_len_type) >= 2) {
         uint16_t categories = p_attr->attr_value.v.u16;
         /*
@@ -2053,7 +2054,7 @@ static uint16_t bta_avk_get_cover_art_psm() {
   /* Cover Art L2CAP PSM is only available on a target device */
   tBTA_AV_CB* p_cb = &bta_av_cb;
   tSDP_DISC_REC* p_rec = get_legacy_stack_sdp_api()->SDP_FindServiceInDb(
-          p_cb->p_disc_db, UUID_SERVCLASS_AV_REM_CTRL_TARGET, NULL);
+          p_cb->p_disc_db, UUID_SERVCLASS_AV_REM_CTRL_TARGET, nullptr);
   while (p_rec) {
     tSDP_DISC_ATTR* p_attr = (get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(
             p_rec, ATTR_ID_ADDITION_PROTO_DESC_LISTS));
@@ -2068,11 +2069,11 @@ static uint16_t bta_avk_get_cover_art_psm() {
      * list parameter, if the parameter is L2CAP then find the PSM associated
      * with it, then make sure we see OBEX in that same protocol"
      */
-    if (p_attr != NULL && SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == DATA_ELE_SEQ_DESC_TYPE) {
+    if (p_attr != nullptr && SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == DATA_ELE_SEQ_DESC_TYPE) {
       // Point to first in List of protocols (i.e [(L2CAP -> AVCTP),
       // (L2CAP -> OBEX)])
       tSDP_DISC_ATTR* p_protocol_list = p_attr->attr_value.v.p_sub_attr;
-      while (p_protocol_list != NULL) {
+      while (p_protocol_list != nullptr) {
         if (SDP_DISC_ATTR_TYPE(p_protocol_list->attr_len_type) == DATA_ELE_SEQ_DESC_TYPE) {
           // Point to fist in list of protocol elements (i.e. [L2CAP, AVCTP])
           tSDP_DISC_ATTR* p_protocol = p_protocol_list->attr_value.v.p_sub_attr;
@@ -2132,7 +2133,7 @@ static uint16_t bta_avk_get_cover_art_psm() {
 
 static void bta_av_rc_disc_done_all(tBTA_AV_DATA* /* p_data */) {
   tBTA_AV_CB* p_cb = &bta_av_cb;
-  tBTA_AV_SCB* p_scb = NULL;
+  tBTA_AV_SCB* p_scb = nullptr;
   tBTA_AV_LCB* p_lcb;
   uint8_t rc_handle = BTA_AV_RC_HANDLE_NONE;
   tBTA_AV_FEAT peer_tg_features = BTA_AV_FEAT_NONE;
@@ -2196,8 +2197,8 @@ static void bta_av_rc_disc_done_all(tBTA_AV_DATA* /* p_data */) {
     tSDP_DISC_REC* p_rec = nullptr;
     p_rec = get_legacy_stack_sdp_api()->SDP_FindServiceInDb(
             p_cb->p_disc_db, UUID_SERVCLASS_AV_REMOTE_CONTROL, p_rec);
-    if (p_rec != NULL && get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(
-                                 p_rec, ATTR_ID_BT_PROFILE_DESC_LIST) != NULL) {
+    if (p_rec != nullptr && get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(
+                                    p_rec, ATTR_ID_BT_PROFILE_DESC_LIST) != nullptr) {
       /* get profile version (if failure, version parameter is not updated) */
       uint16_t peer_rc_version = 0xFFFF;  // Don't change the AVRCP version
       if (!get_legacy_stack_sdp_api()->SDP_FindProfileVersionInRec(
@@ -2285,7 +2286,7 @@ static void bta_av_rc_disc_done_all(tBTA_AV_DATA* /* p_data */) {
       log::warn("Found a lidx of zero");
       lidx++;
     }
-    RawAddress peer_addr = (p_scb == NULL) ? p_cb->lcb[lidx - 1].addr : p_scb->PeerAddress();
+    RawAddress peer_addr = (p_scb == nullptr) ? p_cb->lcb[lidx - 1].addr : p_scb->PeerAddress();
 
     tBTA_AV bta_av_feat = {.rc_feat = {
                                    .rc_handle = rc_handle,
@@ -2322,7 +2323,7 @@ static void bta_av_rc_disc_done_all(tBTA_AV_DATA* /* p_data */) {
  ******************************************************************************/
 void bta_av_rc_disc_done(tBTA_AV_DATA* p_data) {
   tBTA_AV_CB* p_cb = &bta_av_cb;
-  tBTA_AV_SCB* p_scb = NULL;
+  tBTA_AV_SCB* p_scb = nullptr;
   tBTA_AV_LCB* p_lcb;
   uint8_t rc_handle;
   uint16_t cover_art_psm = 0x0000;
@@ -2382,8 +2383,8 @@ void bta_av_rc_disc_done(tBTA_AV_DATA* p_data) {
     tSDP_DISC_REC* p_rec = nullptr;
     p_rec = get_legacy_stack_sdp_api()->SDP_FindServiceInDb(
             p_cb->p_disc_db, UUID_SERVCLASS_AV_REMOTE_CONTROL, p_rec);
-    if (p_rec != NULL && get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(
-                                 p_rec, ATTR_ID_BT_PROFILE_DESC_LIST) != NULL) {
+    if (p_rec != nullptr && get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(
+                                    p_rec, ATTR_ID_BT_PROFILE_DESC_LIST) != nullptr) {
       /* get profile version (if failure, version parameter is not updated) */
       uint16_t peer_rc_version = 0xFFFF;  // Don't change the AVRCP version
       if (!get_legacy_stack_sdp_api()->SDP_FindProfileVersionInRec(
@@ -2477,7 +2478,7 @@ void bta_av_rc_disc_done(tBTA_AV_DATA* p_data) {
       log::warn("Found a lidx of zero");
       lidx++;
     }
-    RawAddress peer_addr = (p_scb == NULL) ? p_cb->lcb[lidx - 1].addr : p_scb->PeerAddress();
+    RawAddress peer_addr = (p_scb == nullptr) ? p_cb->lcb[lidx - 1].addr : p_scb->PeerAddress();
     if (peer_features != BTA_AV_FEAT_NONE) {
       DEVICE_IOT_CONFIG_ADDR_SET_HEX(peer_addr, IOT_CONF_KEY_AVRCP_FEATURES, peer_features,
                                      IOT_CONF_BYTE_NUM_2);
@@ -2526,7 +2527,7 @@ void bta_av_rc_closed(tBTA_AV_DATA* p_data) {
 
   rc_close.rc_handle = BTA_AV_RC_HANDLE_NONE;
   rc_close.peer_addr = RawAddress::kEmpty;
-  p_scb = NULL;
+  p_scb = nullptr;
   log::debug("rc_handle:{}, address:{}", p_msg->handle, p_msg->peer_addr);
   for (i = 0; i < BTA_AV_NUM_RCB; i++) {
     p_rcb = &p_cb->rcb[i];
@@ -2588,7 +2589,7 @@ void bta_av_rc_closed(tBTA_AV_DATA* p_data) {
 
   if (!conn) {
     /* no AVRC channels are connected, go back to INIT state */
-    bta_av_sm_execute(p_cb, BTA_AV_AVRC_NONE_EVT, NULL);
+    bta_av_sm_execute(p_cb, BTA_AV_AVRC_NONE_EVT, nullptr);
   }
 
   if (rc_close.rc_handle == BTA_AV_RC_HANDLE_NONE) {
@@ -2698,7 +2699,7 @@ void bta_av_rc_disc(uint8_t disc) {
 
   if (!peer_addr.IsEmpty()) {
     /* allocate discovery database */
-    if (p_cb->p_disc_db == NULL) {
+    if (p_cb->p_disc_db == nullptr) {
       p_cb->p_disc_db = (tSDP_DISCOVERY_DB*)osi_malloc(BTA_AV_DISC_BUF_SIZE);
     }
 

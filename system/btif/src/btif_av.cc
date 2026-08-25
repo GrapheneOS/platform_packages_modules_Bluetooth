@@ -3290,7 +3290,7 @@ static BtifAvPeer* btif_av_handle_both_peer(tAVDT_TSEP peer_sep, const RawAddres
         peer = btif_av_sink.FindOrCreatePeer(peer_address, bta_handle);
       }
     }
-    if (peer == NULL && bta_handle != 0) {
+    if (peer == nullptr && bta_handle != 0) {
       if (peer_sep == AVDT_TSEP_SNK) {
         peer = btif_av_source.FindPeerByHandle(bta_handle);
       } else if (peer_sep == AVDT_TSEP_SRC) {

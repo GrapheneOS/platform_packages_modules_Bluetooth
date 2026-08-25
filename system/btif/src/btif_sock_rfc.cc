@@ -116,7 +116,7 @@ static rfc_slot_t rfc_slots[MAX_RFC_CHANNEL];
 static uint32_t rfc_slot_id;
 static volatile int pth = -1;  // poll thread handle
 static std::recursive_mutex slot_lock;
-static uid_set_t* uid_set = NULL;
+static uid_set_t* uid_set = nullptr;
 
 static rfc_slot_t* find_free_slot(void);
 static void cleanup_rfc_slot(rfc_slot_t* rs, btsock_error_code_t error_code);
@@ -139,7 +139,7 @@ BtStatus btsock_rfc_init(int poll_thread_handle, uid_set_t* set) {
     rfc_slots[i].fd = INVALID_FD;
     rfc_slots[i].app_fd = INVALID_FD;
     rfc_slots[i].incoming_queue = list_new(osi_free);
-    log::assert_that(rfc_slots[i].incoming_queue != NULL,
+    log::assert_that(rfc_slots[i].incoming_queue != nullptr,
                      "assert failed: rfc_slots[i].incoming_queue != NULL");
   }
 
@@ -159,10 +159,10 @@ void btsock_rfc_cleanup(void) {
       cleanup_rfc_slot(&rfc_slots[i], BTSOCK_ERROR_NONE);
     }
     list_free(rfc_slots[i].incoming_queue);
-    rfc_slots[i].incoming_queue = NULL;
+    rfc_slots[i].incoming_queue = nullptr;
   }
 
-  uid_set = NULL;
+  uid_set = nullptr;
 
   log::debug("cleanup finished");
 }
@@ -173,7 +173,7 @@ static rfc_slot_t* find_free_slot(void) {
       return &rfc_slots[i];
     }
   }
-  return NULL;
+  return nullptr;
 }
 
 static rfc_slot_t* find_rfc_slot_by_id(uint32_t id) {
@@ -185,7 +185,7 @@ static rfc_slot_t* find_rfc_slot_by_id(uint32_t id) {
     }
   }
 
-  return NULL;
+  return nullptr;
 }
 
 static rfc_slot_t* find_rfc_slot_by_pending_sdp(void) {
@@ -198,7 +198,7 @@ static rfc_slot_t* find_rfc_slot_by_pending_sdp(void) {
     }
   }
 
-  return (slot == -1) ? NULL : &rfc_slots[slot];
+  return (slot == -1) ? nullptr : &rfc_slots[slot];
 }
 
 static bool is_requesting_sdp(void) {
@@ -230,13 +230,13 @@ static rfc_slot_t* alloc_rfc_slot(const RawAddress* addr, const char* name, cons
   rfc_slot_t* slot = find_free_slot();
   if (!slot) {
     log::error("unable to find free RFCOMM slot.");
-    return NULL;
+    return nullptr;
   }
 
   int fds[2] = {INVALID_FD, INVALID_FD};
   if (socketpair(AF_LOCAL, SOCK_STREAM, 0, fds) == -1) {
     log::error("error creating socketpair: {}", strerror(errno));
-    return NULL;
+    return nullptr;
   }
 
   // Increment slot id and make sure we don't use id=0.
@@ -284,7 +284,7 @@ static rfc_slot_t* create_srv_accept_rfc_slot(rfc_slot_t* srv_rs, const RawAddre
           alloc_rfc_slot(addr, srv_rs->service_name, srv_rs->service_uuid, srv_rs->scn, 0, false);
   if (!accept_rs) {
     log::error("unable to allocate RFCOMM slot.");
-    return NULL;
+    return nullptr;
   }
 
   accept_rs->f.server = false;
@@ -359,8 +359,8 @@ BtStatus btsock_rfc_listen(const char* service_name, const Uuid* service_uuid, i
                            int* sock_fd, int flags, int app_uid, btsock_data_path_t data_path,
                            const char* socket_name, uint64_t hub_id, uint64_t endpoint_id,
                            int max_rx_packet_size) {
-  log::assert_that(sock_fd != NULL, "assert failed: sock_fd != NULL");
-  log::assert_that((service_uuid != NULL) || (channel >= 1 && channel <= MAX_RFC_CHANNEL) ||
+  log::assert_that(sock_fd != nullptr, "assert failed: sock_fd != NULL");
+  log::assert_that((service_uuid != nullptr) || (channel >= 1 && channel <= MAX_RFC_CHANNEL) ||
                            ((flags & BTSOCK_FLAG_NO_SDP) != 0),
                    "assert failed: (service_uuid != NULL) || (channel >= 1 && channel <= "
                    "MAX_RFC_CHANNEL) || ((flags & BTSOCK_FLAG_NO_SDP) != 0)");
@@ -391,7 +391,7 @@ BtStatus btsock_rfc_listen(const char* service_name, const Uuid* service_uuid, i
 
   std::unique_lock<std::recursive_mutex> lock(slot_lock);
 
-  rfc_slot_t* slot = alloc_rfc_slot(NULL, service_name, *service_uuid, channel, flags, true);
+  rfc_slot_t* slot = alloc_rfc_slot(nullptr, service_name, *service_uuid, channel, flags, true);
   if (!slot) {
     log::error("unable to allocate RFCOMM slot");
     return BtifStatus(NOMEM);
@@ -432,8 +432,8 @@ BtStatus btsock_rfc_connect(RawAddress bd_addr, const Uuid* service_uuid, int ch
                             int flags, int app_uid, btsock_data_path_t data_path,
                             const char* socket_name, uint64_t hub_id, uint64_t endpoint_id,
                             int max_rx_packet_size) {
-  log::assert_that(sock_fd != NULL, "assert failed: sock_fd != NULL");
-  log::assert_that((service_uuid != NULL) || (channel >= 1 && channel <= MAX_RFC_CHANNEL),
+  log::assert_that(sock_fd != nullptr, "assert failed: sock_fd != NULL");
+  log::assert_that((service_uuid != nullptr) || (channel >= 1 && channel <= MAX_RFC_CHANNEL),
                    "assert failed: (service_uuid != NULL) || (channel >= 1 && channel <= "
                    "MAX_RFC_CHANNEL)");
 
@@ -450,7 +450,7 @@ BtStatus btsock_rfc_connect(RawAddress bd_addr, const Uuid* service_uuid, int ch
 
   std::unique_lock<std::recursive_mutex> lock(slot_lock);
 
-  rfc_slot_t* slot = alloc_rfc_slot(&bd_addr, NULL, *service_uuid, channel, flags, false);
+  rfc_slot_t* slot = alloc_rfc_slot(&bd_addr, nullptr, *service_uuid, channel, flags, false);
   if (!slot) {
     log::error("unable to allocate RFCOMM slot. bd_addr:{}", bd_addr);
     return BtifStatus(NOMEM);

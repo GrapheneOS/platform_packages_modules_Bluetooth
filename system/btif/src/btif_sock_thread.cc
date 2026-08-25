@@ -151,8 +151,8 @@ void btsock_thread_init() {
       ts[h].used = 0;
       ts[h].thread_id = std::nullopt;
       ts[h].poll_count = 0;
-      ts[h].callback = NULL;
-      ts[h].cmd_callback = NULL;
+      ts[h].callback = nullptr;
+      ts[h].cmd_callback = nullptr;
     }
   }
 }
@@ -261,7 +261,7 @@ int btsock_thread_exit(int h) {
 
   if (ret == sizeof(cmd)) {
     if (ts[h].thread_id != std::nullopt) {
-      pthread_join(ts[h].thread_id.value(), 0);
+      pthread_join(ts[h].thread_id.value(), nullptr);
       ts[h].thread_id = std::nullopt;
     }
     free_thread_slot(h);
@@ -273,8 +273,8 @@ static void init_poll(int h) {
   int i;
   ts[h].poll_count = 0;
   ts[h].thread_id = std::nullopt;
-  ts[h].callback = NULL;
-  ts[h].cmd_callback = NULL;
+  ts[h].callback = nullptr;
+  ts[h].cmd_callback = nullptr;
   for (i = 0; i < MAX_POLL; i++) {
     ts[h].ps[i].pfd.fd = -1;
     ts[h].psi[i] = -1;
@@ -475,5 +475,5 @@ static void* sock_poll_thread(void* arg) {
     };
   }
   log::info("socket poll thread exiting, h:{}", h);
-  return 0;
+  return nullptr;
 }

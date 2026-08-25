@@ -1390,9 +1390,9 @@ tAVRC_STS AVRC_BldResponse(uint8_t handle, tAVRC_RESPONSE* p_rsp, BT_HDR** pp_pk
     return AVRC_STS_BAD_PARAM;
   }
 
-  if (*pp_pkt == NULL) {
+  if (*pp_pkt == nullptr) {
     *pp_pkt = avrc_bld_init_rsp_buffer(p_rsp);
-    if (*pp_pkt == NULL) {
+    if (*pp_pkt == nullptr) {
       log::verbose("Failed to initialize response buffer");
       return AVRC_STS_INTERNAL_ERR;
     }
@@ -1518,7 +1518,7 @@ tAVRC_STS AVRC_BldResponse(uint8_t handle, tAVRC_RESPONSE* p_rsp, BT_HDR** pp_pk
 
   if (alloc && (status != AVRC_STS_NO_ERROR)) {
     osi_free(p_pkt);
-    *pp_pkt = NULL;
+    *pp_pkt = nullptr;
   }
   log::verbose("returning {}", status);
   return status;

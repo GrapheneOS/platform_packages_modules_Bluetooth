@@ -72,7 +72,7 @@ static void avdt_ccb_clear_ccb(AvdtpCcb* p_ccb) {
   osi_free_and_reset((void**)&p_ccb->p_rx_msg);
 
   /* clear out response queue */
-  while ((p_buf = (BT_HDR*)fixed_queue_try_dequeue(p_ccb->rsp_q)) != NULL) {
+  while ((p_buf = (BT_HDR*)fixed_queue_try_dequeue(p_ccb->rsp_q)) != nullptr) {
     osi_free(p_buf);
   }
 }
@@ -89,7 +89,7 @@ static void avdt_ccb_clear_ccb(AvdtpCcb* p_ccb) {
  *
  ******************************************************************************/
 void avdt_ccb_chan_open(AvdtpCcb* p_ccb, tAVDT_CCB_EVT* /* p_data */) {
-  avdt_ad_open_req(AVDT_CHAN_SIG, p_ccb, NULL, tAVDT_ROLE::AVDT_INT);
+  avdt_ad_open_req(AVDT_CHAN_SIG, p_ccb, nullptr, tAVDT_ROLE::AVDT_INT);
 }
 
 /*******************************************************************************
@@ -105,7 +105,7 @@ void avdt_ccb_chan_open(AvdtpCcb* p_ccb, tAVDT_CCB_EVT* /* p_data */) {
  ******************************************************************************/
 void avdt_ccb_chan_close(AvdtpCcb* p_ccb, tAVDT_CCB_EVT* /* p_data */) {
   /* close the transport channel used by this CCB */
-  avdt_ad_close_req(AVDT_CHAN_SIG, p_ccb, NULL);
+  avdt_ad_close_req(AVDT_CHAN_SIG, p_ccb, nullptr);
 }
 
 /*******************************************************************************
@@ -316,7 +316,7 @@ void avdt_ccb_hdl_start_rsp(AvdtpCcb* p_ccb, tAVDT_CCB_EVT* p_data) {
   /* little trick here; length of current command equals number of streams */
   for (i = 0; i < p_ccb->p_curr_cmd->len; i++) {
     p_scb = avdt_scb_by_hdl(p[i]);
-    if (p_scb != NULL) {
+    if (p_scb != nullptr) {
       avdt_scb_event(p_scb, event, (tAVDT_SCB_EVT*)&p_data->msg);
     }
   }
@@ -389,7 +389,7 @@ void avdt_ccb_hdl_suspend_rsp(AvdtpCcb* p_ccb, tAVDT_CCB_EVT* p_data) {
   /* little trick here; length of current command equals number of streams */
   for (i = 0; i < p_ccb->p_curr_cmd->len; i++) {
     p_scb = avdt_scb_by_hdl(p[i]);
-    if (p_scb != NULL) {
+    if (p_scb != nullptr) {
       avdt_scb_event(p_scb, event, (tAVDT_SCB_EVT*)&p_data->msg);
     }
   }
@@ -422,7 +422,7 @@ void avdt_ccb_snd_discover_cmd(AvdtpCcb* p_ccb, tAVDT_CCB_EVT* p_data) {
   p_ccb->proc_busy = true;
 
   /* build and queue discover req */
-  avdt_msg_send_cmd(p_ccb, NULL, AVDT_SIG_DISCOVER, NULL);
+  avdt_msg_send_cmd(p_ccb, nullptr, AVDT_SIG_DISCOVER, nullptr);
 }
 
 /*******************************************************************************
@@ -470,7 +470,7 @@ void avdt_ccb_snd_getcap_cmd(AvdtpCcb* p_ccb, tAVDT_CCB_EVT* p_data) {
     sig_id = AVDT_SIG_GET_ALLCAP;
   }
 
-  avdt_msg_send_cmd(p_ccb, NULL, sig_id, (tAVDT_MSG*)&p_data->getcap.single);
+  avdt_msg_send_cmd(p_ccb, nullptr, sig_id, (tAVDT_MSG*)&p_data->getcap.single);
 }
 
 /*******************************************************************************
@@ -535,7 +535,7 @@ void avdt_ccb_snd_start_cmd(AvdtpCcb* p_ccb, tAVDT_CCB_EVT* p_data) {
     /* failed; send ourselves a reject for each stream */
     for (i = 0; i < p_data->msg.multi.num_seps; i++) {
       p_scb = avdt_scb_by_hdl(seid_list[i]);
-      if (p_scb != NULL) {
+      if (p_scb != nullptr) {
         log::verbose("AVDT_SCB_MSG_START_REJ_EVT: i={}", i);
         tAVDT_SCB_EVT avdt_scb_evt;
         avdt_scb_evt.msg.hdr = avdt_msg.hdr;
@@ -568,8 +568,8 @@ void avdt_ccb_snd_start_rsp(AvdtpCcb* p_ccb, tAVDT_CCB_EVT* p_data) {
   /* send start event to each scb */
   for (i = 0; i < p_data->msg.multi.num_seps; i++) {
     p_scb = avdt_scb_by_hdl(p_data->msg.multi.seid_list[i]);
-    if (p_scb != NULL) {
-      avdt_scb_event(p_scb, AVDT_SCB_MSG_START_CMD_EVT, NULL);
+    if (p_scb != nullptr) {
+      avdt_scb_event(p_scb, AVDT_SCB_MSG_START_CMD_EVT, nullptr);
     }
   }
 }
@@ -611,7 +611,7 @@ void avdt_ccb_snd_suspend_cmd(AvdtpCcb* p_ccb, tAVDT_CCB_EVT* p_data) {
     /* failed; send ourselves a reject for each stream */
     for (i = 0; i < p_data->msg.multi.num_seps; i++) {
       p_scb = avdt_scb_by_hdl(seid_list[i]);
-      if (p_scb != NULL) {
+      if (p_scb != nullptr) {
         tAVDT_SCB_EVT avdt_scb_evt;
         avdt_scb_evt.msg.hdr = avdt_msg.hdr;
         avdt_scb_event(p_scb, AVDT_SCB_MSG_SUSPEND_REJ_EVT, &avdt_scb_evt);
@@ -643,8 +643,8 @@ void avdt_ccb_snd_suspend_rsp(AvdtpCcb* p_ccb, tAVDT_CCB_EVT* p_data) {
   /* send start event to each scb */
   for (i = 0; i < p_data->msg.multi.num_seps; i++) {
     p_scb = avdt_scb_by_hdl(p_data->msg.multi.seid_list[i]);
-    if (p_scb != NULL) {
-      avdt_scb_event(p_scb, AVDT_SCB_MSG_SUSPEND_CMD_EVT, NULL);
+    if (p_scb != nullptr) {
+      avdt_scb_event(p_scb, AVDT_SCB_MSG_SUSPEND_CMD_EVT, nullptr);
     }
   }
 }
@@ -683,12 +683,12 @@ void avdt_ccb_clear_cmds(AvdtpCcb* p_ccb, tAVDT_CCB_EVT* /* p_data */) {
 
     /* set up next message */
     p_ccb->p_curr_cmd = (BT_HDR*)fixed_queue_try_dequeue(p_ccb->cmd_q);
-  } while (p_ccb->p_curr_cmd != NULL);
+  } while (p_ccb->p_curr_cmd != nullptr);
 
   /* send a CC_CLOSE_EVT any active scbs associated with this ccb */
   for (i = 0; i < AVDT_NUM_SEPS; i++, p_scb++) {
     if ((p_scb->allocated) && (p_scb->p_ccb == p_ccb)) {
-      avdt_scb_event(p_scb, AVDT_SCB_CC_CLOSE_EVT, NULL);
+      avdt_scb_event(p_scb, AVDT_SCB_CC_CLOSE_EVT, nullptr);
     }
   }
 }
@@ -710,7 +710,7 @@ void avdt_ccb_cmd_fail(AvdtpCcb* p_ccb, tAVDT_CCB_EVT* p_data) {
   uint8_t evt;
   AvdtpScb* p_scb;
 
-  if (p_ccb->p_curr_cmd != NULL) {
+  if (p_ccb->p_curr_cmd != nullptr) {
     /* set up data */
     msg.hdr.err_code = p_data->err_code;
     msg.hdr.err_param = 0;
@@ -726,7 +726,7 @@ void avdt_ccb_cmd_fail(AvdtpCcb* p_ccb, tAVDT_CCB_EVT* p_data) {
     } else {
       /* we get the scb out of the current cmd */
       p_scb = avdt_scb_by_hdl(*((uint8_t*)(p_ccb->p_curr_cmd + 1)));
-      if (p_scb != NULL) {
+      if (p_scb != nullptr) {
         tAVDT_SCB_EVT avdt_scb_evt;
         avdt_scb_evt.msg = msg;
         avdt_scb_event(p_scb, evt, &avdt_scb_evt);
@@ -790,7 +790,7 @@ void avdt_ccb_ret_cmd(AvdtpCcb* p_ccb, tAVDT_CCB_EVT* p_data) {
     avdt_ccb_do_disconn(p_ccb, p_data);
   } else {
     /* if command pending and we're not congested and not sending a fragment */
-    if ((!p_ccb->cong) && (p_ccb->p_curr_msg == NULL) && (p_ccb->p_curr_cmd != NULL)) {
+    if ((!p_ccb->cong) && (p_ccb->p_curr_msg == nullptr) && (p_ccb->p_curr_cmd != nullptr)) {
       /* make copy of message in p_curr_cmd and send it */
       BT_HDR* p_msg = (BT_HDR*)osi_malloc(AVDT_CMD_BUF_SIZE);
       memcpy(p_msg, p_ccb->p_curr_cmd,
@@ -823,9 +823,9 @@ void avdt_ccb_snd_cmd(AvdtpCcb* p_ccb, tAVDT_CCB_EVT* /* p_data */) {
   /* do we have commands to send?  send next command;  make sure we're clear;
   ** not congested, not sending fragment, not waiting for response
   */
-  if ((!p_ccb->cong) && (p_ccb->p_curr_msg == NULL) && (p_ccb->p_curr_cmd == NULL)) {
+  if ((!p_ccb->cong) && (p_ccb->p_curr_msg == nullptr) && (p_ccb->p_curr_cmd == nullptr)) {
     p_msg = (BT_HDR*)fixed_queue_try_dequeue(p_ccb->cmd_q);
-    if (p_msg != NULL) {
+    if (p_msg != nullptr) {
       /* make a copy of buffer in p_curr_cmd */
       p_ccb->p_curr_cmd = (BT_HDR*)osi_malloc(AVDT_CMD_BUF_SIZE);
       memcpy(p_ccb->p_curr_cmd, p_msg, (sizeof(BT_HDR) + p_msg->offset + p_msg->len));
@@ -850,11 +850,11 @@ void avdt_ccb_snd_msg(AvdtpCcb* p_ccb, tAVDT_CCB_EVT* /* p_data */) {
   /* if not congested */
   if (!p_ccb->cong) {
     /* are we sending a fragmented message? continue sending fragment */
-    if (p_ccb->p_curr_msg != NULL) {
-      avdt_msg_send(p_ccb, NULL);
+    if (p_ccb->p_curr_msg != nullptr) {
+      avdt_msg_send(p_ccb, nullptr);
     } else if (!fixed_queue_is_empty(p_ccb->rsp_q)) {
       /* do we have responses to send?  send them */
-      while ((p_msg = (BT_HDR*)fixed_queue_try_dequeue(p_ccb->rsp_q)) != NULL) {
+      while ((p_msg = (BT_HDR*)fixed_queue_try_dequeue(p_ccb->rsp_q)) != nullptr) {
         if (avdt_msg_send(p_ccb, p_msg)) {
           /* break out if congested */
           break;
@@ -863,7 +863,7 @@ void avdt_ccb_snd_msg(AvdtpCcb* p_ccb, tAVDT_CCB_EVT* /* p_data */) {
     }
 
     /* do we have commands to send?  send next command */
-    avdt_ccb_snd_cmd(p_ccb, NULL);
+    avdt_ccb_snd_cmd(p_ccb, nullptr);
   }
 }
 
@@ -919,9 +919,9 @@ void avdt_ccb_chk_reconn(AvdtpCcb* p_ccb, tAVDT_CCB_EVT* /* p_data */) {
     avdt_ccb_cmd_fail(p_ccb, &avdt_ccb_evt);
 
     /* reopen the signaling channel */
-    avdt_ccb_event(p_ccb, AVDT_CCB_UL_OPEN_EVT, NULL);
+    avdt_ccb_event(p_ccb, AVDT_CCB_UL_OPEN_EVT, nullptr);
   } else {
-    avdt_ccb_ll_closed(p_ccb, NULL);
+    avdt_ccb_ll_closed(p_ccb, nullptr);
   }
 }
 
@@ -988,10 +988,10 @@ void avdt_ccb_set_disconn(AvdtpCcb* p_ccb, tAVDT_CCB_EVT* p_data) {
  ******************************************************************************/
 void avdt_ccb_do_disconn(AvdtpCcb* p_ccb, tAVDT_CCB_EVT* /* p_data */) {
   /* clear any pending commands */
-  avdt_ccb_clear_cmds(p_ccb, NULL);
+  avdt_ccb_clear_cmds(p_ccb, nullptr);
 
   /* close channel */
-  avdt_ccb_chan_close(p_ccb, NULL);
+  avdt_ccb_chan_close(p_ccb, nullptr);
 }
 
 /*******************************************************************************
@@ -1011,7 +1011,7 @@ void avdt_ccb_ll_closed(AvdtpCcb* p_ccb, tAVDT_CCB_EVT* /* p_data */) {
   log::verbose("peer {}", p_ccb->peer_addr);
 
   /* clear any pending commands */
-  avdt_ccb_clear_cmds(p_ccb, NULL);
+  avdt_ccb_clear_cmds(p_ccb, nullptr);
 
   /* save callback pointer, bd addr */
   p_cback = p_ccb->p_conn_cback;
@@ -1022,7 +1022,7 @@ void avdt_ccb_ll_closed(AvdtpCcb* p_ccb, tAVDT_CCB_EVT* /* p_data */) {
   uint8_t bta_av_scb_index = p_ccb->BtaAvScbIndex();
 
   /* dealloc ccb */
-  avdt_ccb_dealloc(p_ccb, NULL);
+  avdt_ccb_dealloc(p_ccb, nullptr);
 
   /* call callback */
   if (p_cback) {

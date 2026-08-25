@@ -323,7 +323,7 @@ tCONN_CB* sdpu_find_ccb_by_cid(uint16_t cid) {
   }
 
   /* If here, not found */
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -348,7 +348,7 @@ tCONN_CB* sdpu_find_ccb_by_db(const tSDP_DISCOVERY_DB* p_db) {
     }
   }
   /* If here, not found */
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -374,7 +374,7 @@ tCONN_CB* sdpu_allocate_ccb(void) {
   }
 
   /* If here, no free CCB found */
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -684,7 +684,7 @@ uint8_t* sdpu_build_attrib_entry(uint8_t* p_out, const tSDP_ATTRIBUTE* p_attr) {
         UINT8_TO_BE_STREAM(p_out, p_attr->len);
       }
 
-      if (p_attr->value_ptr != NULL) {
+      if (p_attr->value_ptr != nullptr) {
         ARRAY_TO_BE_STREAM(p_out, p_attr->value_ptr, (int)p_attr->len);
       }
 
@@ -714,7 +714,7 @@ uint8_t* sdpu_build_attrib_entry(uint8_t* p_out, const tSDP_ATTRIBUTE* p_attr) {
       break;
   }
 
-  if (p_attr->value_ptr != NULL) {
+  if (p_attr->value_ptr != nullptr) {
     ARRAY_TO_BE_STREAM(p_out, p_attr->value_ptr, (int)p_attr->len);
   }
 
@@ -792,7 +792,7 @@ uint8_t* sdpu_extract_uid_seq(uint8_t* p, uint16_t param_len, tSDP_UUID_SEQ* p_s
 
   /* A UID sequence is composed of a bunch of UIDs. */
   if (sizeof(descr) > param_len) {
-    return NULL;
+    return nullptr;
   }
   param_len -= sizeof(descr);
 
@@ -801,7 +801,7 @@ uint8_t* sdpu_extract_uid_seq(uint8_t* p, uint16_t param_len, tSDP_UUID_SEQ* p_s
   size = descr & 7;
 
   if (type != DATA_ELE_SEQ_DESC_TYPE) {
-    return NULL;
+    return nullptr;
   }
 
   switch (size) {
@@ -816,31 +816,31 @@ uint8_t* sdpu_extract_uid_seq(uint8_t* p, uint16_t param_len, tSDP_UUID_SEQ* p_s
       break;
     case SIZE_IN_NEXT_BYTE:
       if (sizeof(uint8_t) > param_len) {
-        return NULL;
+        return nullptr;
       }
       param_len -= sizeof(uint8_t);
       BE_STREAM_TO_UINT8(seq_len, p);
       break;
     case SIZE_IN_NEXT_WORD:
       if (sizeof(uint16_t) > param_len) {
-        return NULL;
+        return nullptr;
       }
       param_len -= sizeof(uint16_t);
       BE_STREAM_TO_UINT16(seq_len, p);
       break;
     case SIZE_IN_NEXT_LONG:
       if (sizeof(uint32_t) > param_len) {
-        return NULL;
+        return nullptr;
       }
       param_len -= sizeof(uint32_t);
       BE_STREAM_TO_UINT32(seq_len, p);
       break;
     default:
-      return NULL;
+      return nullptr;
   }
 
   if (seq_len > param_len) {
-    return NULL;
+    return nullptr;
   }
 
   p_seq_end = p + seq_len;
@@ -852,7 +852,7 @@ uint8_t* sdpu_extract_uid_seq(uint8_t* p, uint16_t param_len, tSDP_UUID_SEQ* p_s
     size = descr & 7;
 
     if (type != UUID_DESC_TYPE) {
-      return NULL;
+      return nullptr;
     }
 
     switch (size) {
@@ -867,24 +867,24 @@ uint8_t* sdpu_extract_uid_seq(uint8_t* p, uint16_t param_len, tSDP_UUID_SEQ* p_s
         break;
       case SIZE_IN_NEXT_BYTE:
         if (p + sizeof(uint8_t) > p_seq_end) {
-          return NULL;
+          return nullptr;
         }
         BE_STREAM_TO_UINT8(uuid_len, p);
         break;
       case SIZE_IN_NEXT_WORD:
         if (p + sizeof(uint16_t) > p_seq_end) {
-          return NULL;
+          return nullptr;
         }
         BE_STREAM_TO_UINT16(uuid_len, p);
         break;
       case SIZE_IN_NEXT_LONG:
         if (p + sizeof(uint32_t) > p_seq_end) {
-          return NULL;
+          return nullptr;
         }
         BE_STREAM_TO_UINT32(uuid_len, p);
         break;
       default:
-        return NULL;
+        return nullptr;
     }
 
     /* If UUID length is valid, copy it across */
@@ -893,17 +893,17 @@ uint8_t* sdpu_extract_uid_seq(uint8_t* p, uint16_t param_len, tSDP_UUID_SEQ* p_s
       BE_STREAM_TO_ARRAY(p, p_seq->uuid_entry[p_seq->num_uids].value, (int)uuid_len);
       p_seq->num_uids++;
     } else {
-      return NULL;
+      return nullptr;
     }
 
     /* We can only do so many */
     if (p_seq->num_uids >= MAX_UUIDS_PER_SEQ) {
-      return NULL;
+      return nullptr;
     }
   }
 
   if (p != p_seq_end) {
-    return NULL;
+    return nullptr;
   }
 
   return p;
@@ -929,7 +929,7 @@ uint8_t* sdpu_extract_attr_seq(uint8_t* p, uint16_t param_len, tSDP_ATTR_SEQ* p_
 
   /* Get attribute sequence info */
   if (param_len < sizeof(descr)) {
-    return NULL;
+    return nullptr;
   }
   param_len -= sizeof(descr);
   BE_STREAM_TO_UINT8(descr, p);
@@ -937,13 +937,13 @@ uint8_t* sdpu_extract_attr_seq(uint8_t* p, uint16_t param_len, tSDP_ATTR_SEQ* p_
   size = descr & 7;
 
   if (type != DATA_ELE_SEQ_DESC_TYPE) {
-    return NULL;
+    return nullptr;
   }
 
   switch (size) {
     case SIZE_IN_NEXT_BYTE:
       if (param_len < sizeof(uint8_t)) {
-        return NULL;
+        return nullptr;
       }
       param_len -= sizeof(uint8_t);
       BE_STREAM_TO_UINT8(list_len, p);
@@ -951,7 +951,7 @@ uint8_t* sdpu_extract_attr_seq(uint8_t* p, uint16_t param_len, tSDP_ATTR_SEQ* p_
 
     case SIZE_IN_NEXT_WORD:
       if (param_len < sizeof(uint16_t)) {
-        return NULL;
+        return nullptr;
       }
       param_len -= sizeof(uint16_t);
       BE_STREAM_TO_UINT16(list_len, p);
@@ -959,18 +959,18 @@ uint8_t* sdpu_extract_attr_seq(uint8_t* p, uint16_t param_len, tSDP_ATTR_SEQ* p_
 
     case SIZE_IN_NEXT_LONG:
       if (param_len < sizeof(uint32_t)) {
-        return NULL;
+        return nullptr;
       }
       param_len -= sizeof(uint32_t);
       BE_STREAM_TO_UINT32(list_len, p);
       break;
 
     default:
-      return NULL;
+      return nullptr;
   }
 
   if (list_len > param_len) {
-    return NULL;
+    return nullptr;
   }
 
   p_end_list = p + list_len;
@@ -982,7 +982,7 @@ uint8_t* sdpu_extract_attr_seq(uint8_t* p, uint16_t param_len, tSDP_ATTR_SEQ* p_
     size = descr & 7;
 
     if (type != UINT_DESC_TYPE) {
-      return NULL;
+      return nullptr;
     }
 
     switch (size) {
@@ -994,30 +994,30 @@ uint8_t* sdpu_extract_attr_seq(uint8_t* p, uint16_t param_len, tSDP_ATTR_SEQ* p_
         break;
       case SIZE_IN_NEXT_BYTE:
         if (p + sizeof(uint8_t) > p_end_list) {
-          return NULL;
+          return nullptr;
         }
         BE_STREAM_TO_UINT8(attr_len, p);
         break;
       case SIZE_IN_NEXT_WORD:
         if (p + sizeof(uint16_t) > p_end_list) {
-          return NULL;
+          return nullptr;
         }
         BE_STREAM_TO_UINT16(attr_len, p);
         break;
       case SIZE_IN_NEXT_LONG:
         if (p + sizeof(uint32_t) > p_end_list) {
-          return NULL;
+          return nullptr;
         }
         BE_STREAM_TO_UINT32(attr_len, p);
         break;
       default:
-        return NULL;
+        return nullptr;
         break;
     }
 
     /* Attribute length must be 2-bytes or 4-bytes for a paired entry. */
     if (p + attr_len > p_end_list) {
-      return NULL;
+      return nullptr;
     }
     if (attr_len == 2) {
       BE_STREAM_TO_UINT16(p_seq->attr_entry[p_seq->num_attr].start, p);
@@ -1026,12 +1026,12 @@ uint8_t* sdpu_extract_attr_seq(uint8_t* p, uint16_t param_len, tSDP_ATTR_SEQ* p_
       BE_STREAM_TO_UINT16(p_seq->attr_entry[p_seq->num_attr].start, p);
       BE_STREAM_TO_UINT16(p_seq->attr_entry[p_seq->num_attr].end, p);
     } else {
-      return NULL;
+      return nullptr;
     }
 
     /* We can only do so many */
     if (++p_seq->num_attr >= MAX_ATTR_PER_SEQ) {
-      return NULL;
+      return nullptr;
     }
   }
 
@@ -1301,7 +1301,7 @@ uint16_t sdpu_get_list_len(tSDP_UUID_SEQ* uid_seq, tSDP_ATTR_SEQ* attr_seq) {
   uint16_t len = 0;
   uint16_t len1;
 
-  for (p_rec = sdp_db_service_search(NULL, uid_seq); p_rec;
+  for (p_rec = sdp_db_service_search(nullptr, uid_seq); p_rec;
        p_rec = sdp_db_service_search(p_rec, uid_seq)) {
     len += 3;
 

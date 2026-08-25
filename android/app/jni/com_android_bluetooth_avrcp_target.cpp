@@ -361,7 +361,7 @@ jboolean connectDeviceNative(JNIEnv* env, jobject /* object */, jstring address)
     return JNI_FALSE;
   }
 
-  const char* tmp_addr = env->GetStringUTFChars(address, 0);
+  const char* tmp_addr = env->GetStringUTFChars(address, nullptr);
   auto bdaddr = RawAddress::FromString(tmp_addr);
   env->ReleaseStringUTFChars(address, tmp_addr);
 
@@ -380,7 +380,7 @@ jboolean disconnectDeviceNative(JNIEnv* env, jobject /* object */, jstring addre
     return JNI_FALSE;
   }
 
-  const char* tmp_addr = env->GetStringUTFChars(address, 0);
+  const char* tmp_addr = env->GetStringUTFChars(address, nullptr);
   auto bdaddr = RawAddress::FromString(tmp_addr);
   env->ReleaseStringUTFChars(address, tmp_addr);
 
@@ -975,7 +975,7 @@ void volumeDeviceDisconnected(const RawAddress& address) {
 }
 
 void sendVolumeChangedNative(JNIEnv* env, jobject /* object */, jstring address, jint volume) {
-  const char* tmp_addr = env->GetStringUTFChars(address, 0);
+  const char* tmp_addr = env->GetStringUTFChars(address, nullptr);
   auto bdaddr = RawAddress::FromString(tmp_addr);
   env->ReleaseStringUTFChars(address, tmp_addr);
 
@@ -1009,7 +1009,7 @@ void setBipClientStatusNative(JNIEnv* env, jobject /* object */, jstring address
     return;
   }
 
-  const char* tmp_addr = env->GetStringUTFChars(address, 0);
+  const char* tmp_addr = env->GetStringUTFChars(address, nullptr);
   auto bdaddr = RawAddress::FromString(tmp_addr);
   env->ReleaseStringUTFChars(address, tmp_addr);
 

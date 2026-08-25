@@ -600,8 +600,8 @@ void btu_hcif_send_cmd(uint8_t /* controller_id */, const BT_HDR* p_buf) {
   stream++;
   btu_hcif_log_command_metrics(opcode, stream, android::bluetooth::hci::STATUS_UNKNOWN, false);
 
-  bluetooth::shim::hci_layer_get_interface()->transmit_command(p_buf, btu_hcif_command_complete_evt,
-                                                               btu_hcif_command_status_evt, NULL);
+  bluetooth::shim::hci_layer_get_interface()->transmit_command(
+          p_buf, btu_hcif_command_complete_evt, btu_hcif_command_status_evt, nullptr);
 }
 
 using hci_cmd_cb = base::OnceCallback<void(const bluetooth::hci::CommandCompleteView&)>;

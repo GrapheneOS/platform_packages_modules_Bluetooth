@@ -167,7 +167,7 @@ uint16_t GAP_ConnOpen(const char* /* p_serv_name */, bool is_server, const RawAd
                       tBT_TRANSPORT transport) {
   /* Allocate a new CCB. Return if none available. */
   tGAP_CCB* p_ccb = gap_allocate_ccb();
-  if (p_ccb == NULL) {
+  if (p_ccb == nullptr) {
     return GAP_INVALID_HANDLE;
   }
 
@@ -224,14 +224,14 @@ uint16_t GAP_ConnOpen(const char* /* p_serv_name */, bool is_server, const RawAd
 
   /* If originator, use a dynamic PSM */
   if (!is_server) {
-    conn.reg_info.pL2CA_ConnectInd_Cb = NULL;
+    conn.reg_info.pL2CA_ConnectInd_Cb = nullptr;
   } else {
     conn.reg_info.pL2CA_ConnectInd_Cb = gap_connect_ind;
   }
 
   /* Fill in eL2CAP parameter data */
   if (p_ccb->cfg.fcr_present) {
-    if (ertm_info == NULL) {
+    if (ertm_info == nullptr) {
       p_ccb->ertm_info.preferred_mode = p_ccb->cfg.fcr.mode;
     } else {
       p_ccb->ertm_info = *ertm_info;
@@ -382,7 +382,7 @@ uint16_t GAP_ConnReadData(uint16_t gap_handle, uint8_t* p_data, uint16_t max_len
 
   while (max_len) {
     BT_HDR* p_buf = static_cast<BT_HDR*>(fixed_queue_try_peek_first(p_ccb->rx_queue));
-    if (p_buf == NULL) {
+    if (p_buf == nullptr) {
       break;
     }
 
@@ -449,7 +449,7 @@ static bool gap_try_write_queued_data(tGAP_CCB* p_ccb) {
 
   /* Send the buffer through L2CAP */
   BT_HDR* p_buf;
-  while ((p_buf = (BT_HDR*)fixed_queue_try_dequeue(p_ccb->tx_queue)) != NULL) {
+  while ((p_buf = (BT_HDR*)fixed_queue_try_dequeue(p_ccb->tx_queue)) != nullptr) {
     tL2CAP_DW_RESULT status;
     if (p_ccb->transport == BT_TRANSPORT_LE) {
       status = stack::l2cap::get_interface().L2CA_LECocDataWrite(p_ccb->local_cid, p_buf);
@@ -550,7 +550,7 @@ uint16_t GAP_ConnGetRemMtuSize(uint16_t gap_handle) {
   tGAP_CCB* p_ccb;
 
   p_ccb = gap_find_ccb_by_handle(gap_handle);
-  if (p_ccb == NULL) {
+  if (p_ccb == nullptr) {
     return 0;
   }
 
@@ -573,7 +573,7 @@ uint16_t GAP_ConnGetL2CAPCid(uint16_t gap_handle) {
   tGAP_CCB* p_ccb;
 
   p_ccb = gap_find_ccb_by_handle(gap_handle);
-  if (p_ccb == NULL) {
+  if (p_ccb == nullptr) {
     return 0;
   }
 
@@ -604,7 +604,7 @@ bool GAP_GetLeChannelInfo(uint16_t gap_handle, uint16_t* remote_mtu, uint16_t* l
                           uint16_t* remote_mps, uint16_t* local_credit, uint16_t* remote_credit,
                           uint16_t* local_cid, uint16_t* remote_cid, uint16_t* acl_handle) {
   tGAP_CCB* p_ccb = gap_find_ccb_by_handle(gap_handle);
-  if (p_ccb == NULL || p_ccb->transport != BT_TRANSPORT_LE ||
+  if (p_ccb == nullptr || p_ccb->transport != BT_TRANSPORT_LE ||
       p_ccb->con_state != GAP_CCB_STATE_CONNECTED) {
     return false;
   }
@@ -633,7 +633,7 @@ bool GAP_GetLeChannelInfo(uint16_t gap_handle, uint16_t* remote_mtu, uint16_t* l
  ******************************************************************************/
 bool GAP_IsTransportLe(uint16_t gap_handle) {
   tGAP_CCB* p_ccb = gap_find_ccb_by_handle(gap_handle);
-  if (p_ccb == NULL || p_ccb->transport != BT_TRANSPORT_LE ||
+  if (p_ccb == nullptr || p_ccb->transport != BT_TRANSPORT_LE ||
       p_ccb->con_state != GAP_CCB_STATE_CONNECTED) {
     return false;
   }
@@ -652,7 +652,7 @@ bool GAP_IsTransportLe(uint16_t gap_handle) {
  ******************************************************************************/
 void gap_tx_complete_ind(uint16_t l2cap_cid, uint16_t sdu_sent) {
   tGAP_CCB* p_ccb = gap_find_ccb_by_cid(l2cap_cid);
-  if (p_ccb == NULL) {
+  if (p_ccb == nullptr) {
     return;
   }
 
@@ -819,7 +819,7 @@ static void gap_connect_cfm(uint16_t l2cap_cid, tL2CAP_CONN result) {
 
   /* Find CCB based on CID */
   p_ccb = gap_find_ccb_by_cid(l2cap_cid);
-  if (p_ccb == NULL) {
+  if (p_ccb == nullptr) {
     return;
   }
 
@@ -862,7 +862,7 @@ static void gap_config_ind(uint16_t l2cap_cid, tL2CAP_CFG_INFO* p_cfg) {
 
   /* Find CCB based on CID */
   p_ccb = gap_find_ccb_by_cid(l2cap_cid);
-  if (p_ccb == NULL) {
+  if (p_ccb == nullptr) {
     return;
   }
 
@@ -900,7 +900,7 @@ static void gap_config_cfm(uint16_t l2cap_cid, uint16_t /* initiator */, tL2CAP_
 
   /* Find CCB based on CID */
   p_ccb = gap_find_ccb_by_cid(l2cap_cid);
-  if (p_ccb == NULL) {
+  if (p_ccb == nullptr) {
     return;
   }
 
@@ -924,7 +924,7 @@ static void gap_disconnect_ind(uint16_t l2cap_cid, bool /* ack_needed */) {
 
   /* Find CCB based on CID */
   p_ccb = gap_find_ccb_by_cid(l2cap_cid);
-  if (p_ccb == NULL) {
+  if (p_ccb == nullptr) {
     return;
   }
 
@@ -946,7 +946,7 @@ static void gap_data_ind(uint16_t l2cap_cid, BT_HDR* p_msg) {
 
   /* Find CCB based on CID */
   p_ccb = gap_find_ccb_by_cid(l2cap_cid);
-  if (p_ccb == NULL) {
+  if (p_ccb == nullptr) {
     osi_free(p_msg);
     return;
   }
@@ -1008,7 +1008,7 @@ static tGAP_CCB* gap_find_ccb_by_cid(uint16_t cid) {
   }
 
   /* If here, not found */
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -1034,7 +1034,7 @@ static tGAP_CCB* gap_find_ccb_by_handle(uint16_t handle) {
   }
 
   /* If here, handle points to invalid connection */
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -1065,7 +1065,7 @@ static tGAP_CCB* gap_allocate_ccb(void) {
   }
 
   /* If here, no free CCB found */
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -1084,14 +1084,14 @@ static void gap_release_ccb(tGAP_CCB* p_ccb) {
   while (!fixed_queue_is_empty(p_ccb->rx_queue)) {
     osi_free(fixed_queue_try_dequeue(p_ccb->rx_queue));
   }
-  fixed_queue_free(p_ccb->rx_queue, NULL);
-  p_ccb->rx_queue = NULL;
+  fixed_queue_free(p_ccb->rx_queue, nullptr);
+  p_ccb->rx_queue = nullptr;
 
   while (!fixed_queue_is_empty(p_ccb->tx_queue)) {
     osi_free(fixed_queue_try_dequeue(p_ccb->tx_queue));
   }
-  fixed_queue_free(p_ccb->tx_queue, NULL);
-  p_ccb->tx_queue = NULL;
+  fixed_queue_free(p_ccb->tx_queue, nullptr);
+  p_ccb->tx_queue = nullptr;
 
   p_ccb->con_state = GAP_CCB_STATE_IDLE;
 

@@ -108,9 +108,9 @@ static void on_srv_l2cap_psm_connect_offload_l(tBTA_JV_L2CAP_OPEN* p_open, l2cap
 
 static std::mutex state_lock;
 
-static l2cap_socket* socks = NULL;
+static l2cap_socket* socks = nullptr;
 static uint32_t last_sock_id = 0;
-static uid_set_t* uid_set = NULL;
+static uid_set_t* uid_set = nullptr;
 static int pth = -1;
 
 static void btsock_l2cap_cbk(tBTA_JV_EVT event, tBTA_JV* p_data, uint32_t l2cap_socket_id);
@@ -140,9 +140,9 @@ static char packet_get_head_l(l2cap_socket* sock, uint8_t** data, uint32_t* len)
   }
   sock->first_packet = p->next;
   if (sock->first_packet) {
-    sock->first_packet->prev = NULL;
+    sock->first_packet->prev = nullptr;
   } else {
-    sock->last_packet = NULL;
+    sock->last_packet = nullptr;
   }
 
   if (len) {
@@ -179,7 +179,7 @@ static char packet_put_head_l(l2cap_socket* sock, const void* data, uint32_t len
     return false;
   }
 
-  p->prev = NULL;
+  p->prev = nullptr;
   p->next = sock->first_packet;
   sock->first_packet = p;
   if (p->next) {
@@ -201,7 +201,7 @@ static char packet_put_tail_l(l2cap_socket* sock, const void* data, uint32_t len
   }
 
   struct packet* p = packet_alloc((const uint8_t*)data, len);
-  p->next = NULL;
+  p->next = nullptr;
   p->prev = sock->last_packet;
   sock->last_packet = p;
   if (p->prev) {
@@ -276,7 +276,7 @@ static void btsock_l2cap_free_l(l2cap_socket* sock, btsock_error_code_t error_co
     log::info("Application has already closed l2cap socket socket_id:{}", sock->id);
   }
 
-  while (packet_get_head_l(sock, &buf, NULL)) {
+  while (packet_get_head_l(sock, &buf, nullptr)) {
     osi_free(buf);
   }
 
@@ -360,13 +360,13 @@ static l2cap_socket* btsock_l2cap_alloc_l(const char* name, const RawAddress* ad
     sock->addr = *addr;
   }
 
-  sock->first_packet = NULL;
-  sock->last_packet = NULL;
+  sock->first_packet = nullptr;
+  sock->last_packet = nullptr;
 
   sock->tx_mtu = L2CAP_LE_MIN_MTU;
 
   sock->next = socks;
-  sock->prev = NULL;
+  sock->prev = nullptr;
   if (socks) {
     socks->prev = sock;
   }
@@ -396,13 +396,13 @@ static l2cap_socket* btsock_l2cap_alloc_l(const char* name, const RawAddress* ad
 
 fail_sockpair:
   osi_free(sock);
-  return NULL;
+  return nullptr;
 }
 
 BtStatus btsock_l2cap_init(int handle, uid_set_t* set) {
   std::unique_lock<std::mutex> lock(state_lock);
   pth = handle;
-  socks = NULL;
+  socks = nullptr;
   last_sock_id = 0;
   uid_set = set;
   return BtifStatus();
@@ -1057,14 +1057,15 @@ static BtStatus btsock_l2cap_listen_or_connect(const char* name, const RawAddres
 BtStatus btsock_l2cap_listen(const char* name, int channel, int* sock_fd, int flags, int app_uid,
                              btsock_data_path_t data_path, const char* socket_name, uint64_t hub_id,
                              uint64_t endpoint_id, int max_rx_packet_size) {
-  return btsock_l2cap_listen_or_connect(name, NULL, channel, sock_fd, flags, 1, app_uid, data_path,
-                                        socket_name, hub_id, endpoint_id, max_rx_packet_size);
+  return btsock_l2cap_listen_or_connect(name, nullptr, channel, sock_fd, flags, 1, app_uid,
+                                        data_path, socket_name, hub_id, endpoint_id,
+                                        max_rx_packet_size);
 }
 
 BtStatus btsock_l2cap_connect(RawAddress bd_addr, int channel, int* sock_fd, int flags, int app_uid,
                               btsock_data_path_t data_path, const char* socket_name,
                               uint64_t hub_id, uint64_t endpoint_id, int max_rx_packet_size) {
-  return btsock_l2cap_listen_or_connect(NULL, &bd_addr, channel, sock_fd, flags, 0, app_uid,
+  return btsock_l2cap_listen_or_connect(nullptr, &bd_addr, channel, sock_fd, flags, 0, app_uid,
                                         data_path, socket_name, hub_id, endpoint_id,
                                         max_rx_packet_size);
 }

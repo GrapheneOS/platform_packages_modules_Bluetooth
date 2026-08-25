@@ -950,7 +950,7 @@ AvdtpScb* avdt_scb_by_hdl(uint8_t hdl) {
 AvdtpScb* avdt_connected_scb_by_hdl(uint8_t hdl) {
   AvdtpScb* p_scb = avdt_scb_by_hdl(hdl);
 
-  if (p_scb == NULL) {
+  if (p_scb == nullptr) {
     log::warn("SCB for handle: {} is null", hdl);
     return nullptr;
   }
@@ -986,7 +986,7 @@ uint8_t avdt_scb_verify(AvdtpCcb* p_ccb, uint8_t state, uint8_t* p_seid, uint16_
   *p_err_code = 0;
   for (int i = 0; (i < num_seid) && (i < AVDT_NUM_SEPS); i++) {
     AvdtpScb* p_scb = avdt_scb_by_hdl(p_seid[i]);
-    if (p_scb == NULL) {
+    if (p_scb == nullptr) {
       *p_err_code = AVDT_ERR_SEID;
       return p_seid[i];
     }
@@ -1040,7 +1040,7 @@ void avdt_scb_peer_seid_list(tAVDT_MULTI* p_multi) {
 
   for (i = 0; i < p_multi->num_seps; i++) {
     p_scb = avdt_scb_by_hdl(p_multi->seid_list[i]);
-    if (p_scb != NULL) {
+    if (p_scb != nullptr) {
       p_multi->seid_list[i] = p_scb->peer_seid;
     }
   }

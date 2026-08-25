@@ -75,7 +75,7 @@ static void BtifAvrcpAudioErrorHandle() {
 
   trackHolder->stream = stream;
 
-  if (trackHolder != nullptr && trackHolder->stream != NULL) {
+  if (trackHolder != nullptr && trackHolder->stream != nullptr) {
     log::debug("AAudio Error handle: restart A2dp Sink AudioTrack");
     AAudioStream_requestStart(trackHolder->stream);
   }
@@ -109,7 +109,7 @@ void* BtifAvrcpAudioTrackCreate(int trackFreq, int bitsPerSample, int channelCou
   AAudioStreamBuilder_delete(builder);
 
   BtifAvrcpAudioTrack* trackHolder = new BtifAvrcpAudioTrack;
-  log::assert_that(trackHolder != NULL, "assert failed: trackHolder != NULL");
+  log::assert_that(trackHolder != nullptr, "assert failed: trackHolder != NULL");
   trackHolder->stream = stream;
   trackHolder->bitsPerSample = bitsPerSample;
   trackHolder->channelCount = channelCount;
@@ -126,36 +126,36 @@ void* BtifAvrcpAudioTrackCreate(int trackFreq, int bitsPerSample, int channelCou
 }
 
 void BtifAvrcpAudioTrackStart(void* handle) {
-  if (handle == NULL) {
+  if (handle == nullptr) {
     log::error("handle is null!");
     return;
   }
   BtifAvrcpAudioTrack* trackHolder = static_cast<BtifAvrcpAudioTrack*>(handle);
-  log::assert_that(trackHolder != NULL, "assert failed: trackHolder != NULL");
-  log::assert_that(trackHolder->stream != NULL, "assert failed: trackHolder->stream != NULL");
+  log::assert_that(trackHolder != nullptr, "assert failed: trackHolder != NULL");
+  log::assert_that(trackHolder->stream != nullptr, "assert failed: trackHolder->stream != NULL");
   log::verbose("Track.cpp: btStartTrack");
   AAudioStream_requestStart(trackHolder->stream);
 }
 
 void BtifAvrcpAudioTrackStop(void* handle) {
-  if (handle == NULL) {
+  if (handle == nullptr) {
     log::info("handle is null.");
     return;
   }
   BtifAvrcpAudioTrack* trackHolder = static_cast<BtifAvrcpAudioTrack*>(handle);
-  if (trackHolder != NULL && trackHolder->stream != NULL) {
+  if (trackHolder != nullptr && trackHolder->stream != nullptr) {
     log::verbose("Track.cpp: btStopTrack");
     AAudioStream_requestStop(trackHolder->stream);
   }
 }
 
 void BtifAvrcpAudioTrackDelete(void* handle) {
-  if (handle == NULL) {
+  if (handle == nullptr) {
     log::info("handle is null.");
     return;
   }
   BtifAvrcpAudioTrack* trackHolder = static_cast<BtifAvrcpAudioTrack*>(handle);
-  if (trackHolder != NULL && trackHolder->stream != NULL) {
+  if (trackHolder != nullptr && trackHolder->stream != nullptr) {
     log::verbose("Track.cpp: btStartTrack");
     AAudioStream_close(trackHolder->stream);
     delete trackHolder->buffer;
@@ -164,12 +164,12 @@ void BtifAvrcpAudioTrackDelete(void* handle) {
 }
 
 void BtifAvrcpAudioTrackPause(void* handle) {
-  if (handle == NULL) {
+  if (handle == nullptr) {
     log::info("handle is null.");
     return;
   }
   BtifAvrcpAudioTrack* trackHolder = static_cast<BtifAvrcpAudioTrack*>(handle);
-  if (trackHolder != NULL && trackHolder->stream != NULL) {
+  if (trackHolder != nullptr && trackHolder->stream != nullptr) {
     log::verbose("Track.cpp: btPauseTrack");
     AAudioStream_requestPause(trackHolder->stream);
     AAudioStream_requestFlush(trackHolder->stream);
@@ -177,12 +177,12 @@ void BtifAvrcpAudioTrackPause(void* handle) {
 }
 
 void BtifAvrcpSetAudioTrackGain(void* handle, float gain) {
-  if (handle == NULL) {
+  if (handle == nullptr) {
     log::info("handle is null.");
     return;
   }
   BtifAvrcpAudioTrack* trackHolder = static_cast<BtifAvrcpAudioTrack*>(handle);
-  if (trackHolder != NULL) {
+  if (trackHolder != nullptr) {
     const float clampedGain = std::clamp(gain, kMinTrackGain, kMaxTrackGain);
     if (clampedGain != gain) {
       log::warn("Out of bounds gain set. Clamping the gain from :{:f} to {:f}", gain, clampedGain);
@@ -252,8 +252,8 @@ constexpr int64_t kTimeoutNanos = 100 * 1000 * 1000;  // 100 ms
 
 int BtifAvrcpAudioTrackWriteData(void* handle, void* audioBuffer, int bufferLength) {
   BtifAvrcpAudioTrack* trackHolder = static_cast<BtifAvrcpAudioTrack*>(handle);
-  log::assert_that(trackHolder != NULL, "assert failed: trackHolder != NULL");
-  log::assert_that(trackHolder->stream != NULL, "assert failed: trackHolder->stream != NULL");
+  log::assert_that(trackHolder != nullptr, "assert failed: trackHolder != NULL");
+  log::assert_that(trackHolder->stream != nullptr, "assert failed: trackHolder->stream != NULL");
   aaudio_result_t retval = -1;
 
   size_t sampleSize = sampleSizeFor(trackHolder);

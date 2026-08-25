@@ -351,7 +351,7 @@ static void hidh_try_repage(uint8_t dhandle) {
   device = &hh_cb.devices[dhandle];
   device->conn_tries++;
 
-  hh_cb.callback(dhandle, device->addr, HID_HDEV_EVT_RETRYING, device->conn_tries, NULL);
+  hh_cb.callback(dhandle, device->addr, HID_HDEV_EVT_RETRYING, device->conn_tries, nullptr);
 }
 
 static void hidh_on_l2cap_error(uint16_t l2cap_cid, tL2CAP_CONN result) {
@@ -378,11 +378,11 @@ static void hidh_on_l2cap_error(uint16_t l2cap_cid, tL2CAP_CONN result) {
 #endif
     {
       uint32_t reason = HID_L2CAP_CONN_FAIL | (uint32_t)hci_result;
-      hh_cb.callback(dhandle, hh_cb.devices[dhandle].addr, HID_HDEV_EVT_CLOSE, reason, NULL);
+      hh_cb.callback(dhandle, hh_cb.devices[dhandle].addr, HID_HDEV_EVT_CLOSE, reason, nullptr);
     }
   } else {
     uint32_t reason = HID_L2CAP_CFG_FAIL | (uint32_t)hci_result;
-    hh_cb.callback(dhandle, hh_cb.devices[dhandle].addr, HID_HDEV_EVT_CLOSE, reason, NULL);
+    hh_cb.callback(dhandle, hh_cb.devices[dhandle].addr, HID_HDEV_EVT_CLOSE, reason, nullptr);
   }
 }
 
@@ -399,7 +399,7 @@ static void hidh_on_l2cap_error(uint16_t l2cap_cid, tL2CAP_CONN result) {
  ******************************************************************************/
 static void hidh_l2cif_connect_cfm(uint16_t l2cap_cid, tL2CAP_CONN result) {
   uint8_t dhandle;
-  tHID_CONN* p_hcon = NULL;
+  tHID_CONN* p_hcon = nullptr;
 
   /* Find CCB based on CID, and verify we are in a state to accept this message
    */
@@ -408,7 +408,7 @@ static void hidh_l2cif_connect_cfm(uint16_t l2cap_cid, tL2CAP_CONN result) {
     p_hcon = &hh_cb.devices[dhandle].conn;
   }
 
-  if ((p_hcon == NULL) || (!(p_hcon->conn_flags & HID_CONN_FLAGS_IS_ORIG)) ||
+  if ((p_hcon == nullptr) || (!(p_hcon->conn_flags & HID_CONN_FLAGS_IS_ORIG)) ||
       ((l2cap_cid == p_hcon->ctrl_cid) && (p_hcon->conn_state != HID_CONN_STATE_CONNECTING_CTRL)) ||
       ((l2cap_cid == p_hcon->intr_cid) && (p_hcon->conn_state != HID_CONN_STATE_CONNECTING_INTR) &&
        (p_hcon->conn_state != HID_CONN_STATE_DISCONNECTING))) {
@@ -465,7 +465,7 @@ static void hidh_set_remote_mtu(tL2CAP_CFG_INFO* p_cfg, tHID_CONN* p_hcon) {
  ******************************************************************************/
 static void hidh_l2cif_config_ind(uint16_t l2cap_cid, tL2CAP_CFG_INFO* p_cfg) {
   uint8_t dhandle;
-  tHID_CONN* p_hcon = NULL;
+  tHID_CONN* p_hcon = nullptr;
 
   /* Find CCB based on CID */
   dhandle = find_conn_by_cid(l2cap_cid);
@@ -473,7 +473,7 @@ static void hidh_l2cif_config_ind(uint16_t l2cap_cid, tL2CAP_CFG_INFO* p_cfg) {
     p_hcon = &hh_cb.devices[dhandle].conn;
   }
 
-  if (p_hcon == NULL) {
+  if (p_hcon == nullptr) {
     log::warn("HID-Host Rcvd L2CAP cfg ind, unknown CID: 0x{:x}", l2cap_cid);
     return;
   }
@@ -495,7 +495,7 @@ static void hidh_l2cif_config_ind(uint16_t l2cap_cid, tL2CAP_CFG_INFO* p_cfg) {
 static void hidh_l2cif_config_cfm(uint16_t l2cap_cid, uint16_t /* initiator */,
                                   tL2CAP_CFG_INFO* p_cfg) {
   uint8_t dhandle;
-  tHID_CONN* p_hcon = NULL;
+  tHID_CONN* p_hcon = nullptr;
   uint32_t reason;
 
   /* Find CCB based on CID */
@@ -504,7 +504,7 @@ static void hidh_l2cif_config_cfm(uint16_t l2cap_cid, uint16_t /* initiator */,
     p_hcon = &hh_cb.devices[dhandle].conn;
   }
 
-  if (p_hcon == NULL) {
+  if (p_hcon == nullptr) {
     log::warn("HID-Host Rcvd L2CAP cfg cfm, unknown CID: 0x{:x}", l2cap_cid);
     return;
   }
@@ -528,7 +528,7 @@ static void hidh_l2cif_config_cfm(uint16_t l2cap_cid, uint16_t /* initiator */,
         hidh_update_conn_state(dhandle, HID_CONN_STATE_UNUSED);
         BTM_LogHistory(kBtmLogTag, hh_cb.devices[dhandle].addr, "Failed");
         hidh_conn_disconnect(dhandle);
-        hh_cb.callback(dhandle, hh_cb.devices[dhandle].addr, HID_HDEV_EVT_CLOSE, reason, NULL);
+        hh_cb.callback(dhandle, hh_cb.devices[dhandle].addr, HID_HDEV_EVT_CLOSE, reason, nullptr);
         return;
       } else {
         /* Transition to the next appropriate state, waiting for connection
@@ -547,7 +547,7 @@ static void hidh_l2cif_config_cfm(uint16_t l2cap_cid, uint16_t /* initiator */,
     p_hcon->disc_reason = HID_SUCCESS;
 
     hidh_update_dev_state(dhandle, HIDH_DEV_CONNECTED);
-    hh_cb.callback(dhandle, hh_cb.devices[dhandle].addr, HID_HDEV_EVT_OPEN, 0, NULL);
+    hh_cb.callback(dhandle, hh_cb.devices[dhandle].addr, HID_HDEV_EVT_OPEN, 0, nullptr);
     BTM_LogHistory(kBtmLogTag, hh_cb.devices[dhandle].addr, "Connected",
                    std::format("control:0x{:04x} interrupt:0x{:04x} state:{}", p_hcon->ctrl_cid,
                                p_hcon->intr_cid, hid_conn::state_text(p_hcon->conn_state)));
@@ -566,7 +566,7 @@ static void hidh_l2cif_config_cfm(uint16_t l2cap_cid, uint16_t /* initiator */,
  ******************************************************************************/
 static void hidh_l2cif_disconnect_ind(uint16_t l2cap_cid, bool ack_needed) {
   uint8_t dhandle;
-  tHID_CONN* p_hcon = NULL;
+  tHID_CONN* p_hcon = nullptr;
   tHCI_REASON disc_res = HCI_SUCCESS;
   uint16_t hid_close_evt_reason;
 
@@ -576,7 +576,7 @@ static void hidh_l2cif_disconnect_ind(uint16_t l2cap_cid, bool ack_needed) {
     p_hcon = &hh_cb.devices[dhandle].conn;
   }
 
-  if (p_hcon == NULL) {
+  if (p_hcon == nullptr) {
     log::warn("HID-Host Rcvd L2CAP disc, unknown CID: 0x{:x}", l2cap_cid);
     return;
   }
@@ -614,7 +614,7 @@ static void hidh_l2cif_disconnect_ind(uint16_t l2cap_cid, bool ack_needed) {
       uint64_t interval_ms = HID_HOST_REPAGE_WIN * 1000;
       alarm_set_on_mloop(hh_cb.devices[dhandle].conn.process_repage_timer, interval_ms,
                          hidh_process_repage_timer_timeout, UINT_TO_PTR(dhandle));
-      hh_cb.callback(dhandle, hh_cb.devices[dhandle].addr, HID_HDEV_EVT_CLOSE, disc_res, NULL);
+      hh_cb.callback(dhandle, hh_cb.devices[dhandle].addr, HID_HDEV_EVT_CLOSE, disc_res, nullptr);
     } else
 #endif
     {
@@ -634,7 +634,7 @@ static void hidh_l2cif_disconnect_ind(uint16_t l2cap_cid, bool ack_needed) {
       }
 
       hh_cb.callback(dhandle, hh_cb.devices[dhandle].addr, HID_HDEV_EVT_CLOSE, hid_close_evt_reason,
-                     NULL);
+                     nullptr);
     }
   }
 }
@@ -681,7 +681,7 @@ static void hidh_l2cif_disconnect_cfm(uint16_t l2cap_cid, tL2CAP_CONN /* result 
     hidh_update_conn_state(dhandle, HID_CONN_STATE_UNUSED);
     BTM_LogHistory(kBtmLogTag, hh_cb.devices[dhandle].addr, "Disconnected");
     hh_cb.callback(dhandle, hh_cb.devices[dhandle].addr, HID_HDEV_EVT_CLOSE, p_hcon->disc_reason,
-                   NULL);
+                   nullptr);
   }
 }
 
@@ -696,7 +696,7 @@ static void hidh_l2cif_disconnect_cfm(uint16_t l2cap_cid, tL2CAP_CONN /* result 
  ******************************************************************************/
 static void hidh_l2cif_cong_ind(uint16_t l2cap_cid, bool congested) {
   uint8_t dhandle;
-  tHID_CONN* p_hcon = NULL;
+  tHID_CONN* p_hcon = nullptr;
 
   /* Find CCB based on CID */
   dhandle = find_conn_by_cid(l2cap_cid);
@@ -704,7 +704,7 @@ static void hidh_l2cif_cong_ind(uint16_t l2cap_cid, bool congested) {
     p_hcon = &hh_cb.devices[dhandle].conn;
   }
 
-  if (p_hcon == NULL) {
+  if (p_hcon == nullptr) {
     log::warn("HID-Host Rcvd L2CAP congestion status, unknown CID: 0x{:x}", l2cap_cid);
     return;
   }
@@ -739,7 +739,7 @@ static void hidh_l2cif_data_ind(uint16_t l2cap_cid, BT_HDR* p_msg) {
   uint8_t* p_data = (uint8_t*)(p_msg + 1) + p_msg->offset;
   uint8_t ttype, param, rep_type, evt;
   uint8_t dhandle;
-  tHID_CONN* p_hcon = NULL;
+  tHID_CONN* p_hcon = nullptr;
 
   log::verbose("HID-Host hidh_l2cif_data_ind [l2cap_cid=0x{:04x}]", l2cap_cid);
 
@@ -749,7 +749,7 @@ static void hidh_l2cif_data_ind(uint16_t l2cap_cid, BT_HDR* p_msg) {
     p_hcon = &hh_cb.devices[dhandle].conn;
   }
 
-  if (p_hcon == NULL) {
+  if (p_hcon == nullptr) {
     log::warn("HID-Host Rcvd L2CAP data, unknown CID: 0x{:x}", l2cap_cid);
     osi_free(p_msg);
     return;
@@ -772,7 +772,7 @@ static void hidh_l2cif_data_ind(uint16_t l2cap_cid, BT_HDR* p_msg) {
 
   switch (ttype) {
     case HID_TRANS_HANDSHAKE:
-      hh_cb.callback(dhandle, hh_cb.devices[dhandle].addr, HID_HDEV_EVT_HANDSHAKE, param, NULL);
+      hh_cb.callback(dhandle, hh_cb.devices[dhandle].addr, HID_HDEV_EVT_HANDSHAKE, param, nullptr);
       osi_free(p_msg);
       break;
 
@@ -781,7 +781,7 @@ static void hidh_l2cif_data_ind(uint16_t l2cap_cid, BT_HDR* p_msg) {
         case HID_PAR_CONTROL_VIRTUAL_CABLE_UNPLUG:
           hidh_conn_disconnect(dhandle);
           /* Device is unplugging from us. Tell USB */
-          hh_cb.callback(dhandle, hh_cb.devices[dhandle].addr, HID_HDEV_EVT_VC_UNPLUG, 0, NULL);
+          hh_cb.callback(dhandle, hh_cb.devices[dhandle].addr, HID_HDEV_EVT_VC_UNPLUG, 0, nullptr);
           break;
 
         default:
@@ -875,7 +875,7 @@ tHID_STATUS hidh_conn_snd_data(uint8_t dhandle, uint8_t trans_type, uint8_t para
   }
 
   do {
-    if (buf == NULL || blank_datc) {
+    if (buf == nullptr || blank_datc) {
       p_buf = (BT_HDR*)osi_malloc(buf_size);
 
       p_buf->offset = L2CAP_MIN_OFFSET;
@@ -973,7 +973,7 @@ tHID_STATUS hidh_conn_initiate(uint8_t dhandle) {
   if (p_dev->conn.ctrl_cid == 0) {
     log::error("Control channel L2CAP connection failed {}", p_dev->addr);
     hh_cb.callback(dhandle, hh_cb.devices[dhandle].addr, HID_HDEV_EVT_CLOSE, HID_ERR_L2CAP_FAILED,
-                   NULL);
+                   nullptr);
     bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::HIDH_ERR_L2CAP_FAILED_AT_INITIATE);
   } else {
     /* Transition to the next appropriate state, waiting for connection confirm

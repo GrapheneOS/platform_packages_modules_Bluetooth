@@ -157,7 +157,7 @@ void l2c_link_hci_conn_comp(tHCI_STATUS status, uint16_t handle, const RawAddres
               hci_error_code_text(status));
     p_lcb->SetDisconnectReason(status);
     /* Release the LCB */
-    if (p_lcb->ccb_queue.p_first_ccb == NULL) {
+    if (p_lcb->ccb_queue.p_first_ccb == nullptr) {
       l2cu_release_lcb(p_lcb);
     } else /* there are any CCBs remaining */
     {
@@ -419,14 +419,14 @@ void l2c_link_timeout(tL2C_LCB* p_lcb) {
    * LCB */
   if ((p_lcb->link_state == LST_CONNECTING_WAIT_SWITCH) || (p_lcb->link_state == LST_CONNECTING) ||
       (p_lcb->link_state == LST_CONNECT_HOLDING) || (p_lcb->link_state == LST_DISCONNECTING)) {
-    p_lcb->p_pending_ccb = NULL;
+    p_lcb->p_pending_ccb = nullptr;
 
     /* For all channels, send a disconnect indication event through */
     /* their FSMs. The CCBs should remove themselves from the LCB   */
     for (p_ccb = p_lcb->ccb_queue.p_first_ccb; p_ccb;) {
       tL2C_CCB* pn = p_ccb->p_next_ccb;
 
-      l2c_csm_execute(p_ccb, L2CEVT_LP_DISCONNECT_IND, NULL);
+      l2c_csm_execute(p_ccb, L2CEVT_LP_DISCONNECT_IND, nullptr);
 
       p_ccb = pn;
     }
@@ -479,7 +479,7 @@ void l2c_link_timeout(tL2C_LCB* p_lcb) {
       }
     } else {
       /* Check in case we were flow controlled */
-      l2c_link_check_send_pkts(p_lcb, 0, NULL);
+      l2c_link_check_send_pkts(p_lcb, 0, nullptr);
     }
   }
 }
@@ -787,7 +787,7 @@ void l2c_link_check_send_pkts(tL2C_LCB* p_lcb, uint16_t local_cid, BT_HDR* p_buf
     }
 
     p_buf->layer_specific = 0;
-    if (p_lcb->link_xmit_data_q != NULL) {
+    if (p_lcb->link_xmit_data_q != nullptr) {
       list_append(p_lcb->link_xmit_data_q, p_buf);
     } else {
       log::warn("Unable to queue packet as L2cap module transmit data queue is null");
@@ -814,9 +814,9 @@ void l2c_link_check_send_pkts(tL2C_LCB* p_lcb, uint16_t local_cid, BT_HDR* p_buf
   /* If we are in a scenario where there are not enough buffers for each link to
   ** have at least 1, then do a round-robin for all the LCBs
   */
-  if ((p_lcb == NULL) || (p_lcb->link_xmit_quota == 0)) {
+  if ((p_lcb == nullptr) || (p_lcb->link_xmit_quota == 0)) {
     log::verbose("Round robin");
-    if (p_lcb == NULL) {
+    if (p_lcb == nullptr) {
       p_lcb = l2cb.lcb_pool;
     } else if (!single_write) {
       p_lcb++;
@@ -846,11 +846,11 @@ void l2c_link_check_send_pkts(tL2C_LCB* p_lcb, uint16_t local_cid, BT_HDR* p_buf
       }
 
       /* See if we can send anything from the Link Queue */
-      if (p_lcb->link_xmit_data_q != NULL && !list_is_empty(p_lcb->link_xmit_data_q)) {
+      if (p_lcb->link_xmit_data_q != nullptr && !list_is_empty(p_lcb->link_xmit_data_q)) {
         log::verbose("Sending to lower layer");
         p_buf = (BT_HDR*)list_front(p_lcb->link_xmit_data_q);
         list_remove(p_lcb->link_xmit_data_q, p_buf);
-        l2c_link_send_to_lower(p_lcb, p_buf, NULL);
+        l2c_link_send_to_lower(p_lcb, p_buf, nullptr);
       } else if (single_write) {
         /* If only doing one write, break out */
         log::verbose("single_write is true, skipping");
@@ -860,7 +860,7 @@ void l2c_link_check_send_pkts(tL2C_LCB* p_lcb, uint16_t local_cid, BT_HDR* p_buf
         tL2C_TX_COMPLETE_CB_INFO cbi = {};
         log::verbose("Check next buffer");
         p_buf = l2cu_get_next_buffer_to_send(p_lcb, &cbi);
-        if (p_buf != NULL) {
+        if (p_buf != nullptr) {
           log::verbose("Sending next buffer");
           l2c_link_send_to_lower(p_lcb, p_buf, &cbi);
         }
@@ -896,14 +896,14 @@ void l2c_link_check_send_pkts(tL2C_LCB* p_lcb, uint16_t local_cid, BT_HDR* p_buf
     while (((l2cb.controller_xmit_window > 0 && (p_lcb->transport == BT_TRANSPORT_BR_EDR)) ||
             (l2cb.controller_le_xmit_window > 0 && (p_lcb->transport == BT_TRANSPORT_LE))) &&
            (p_lcb->sent_not_acked < p_lcb->link_xmit_quota)) {
-      if ((p_lcb->link_xmit_data_q == NULL) || list_is_empty(p_lcb->link_xmit_data_q)) {
+      if ((p_lcb->link_xmit_data_q == nullptr) || list_is_empty(p_lcb->link_xmit_data_q)) {
         log::verbose("No transmit data, skipping");
         break;
       }
       log::verbose("Sending to lower layer");
       p_buf = (BT_HDR*)list_front(p_lcb->link_xmit_data_q);
       list_remove(p_lcb->link_xmit_data_q, p_buf);
-      l2c_link_send_to_lower(p_lcb, p_buf, NULL);
+      l2c_link_send_to_lower(p_lcb, p_buf, nullptr);
     }
 
     if (!single_write) {
@@ -914,7 +914,7 @@ void l2c_link_check_send_pkts(tL2C_LCB* p_lcb, uint16_t local_cid, BT_HDR* p_buf
              (p_lcb->sent_not_acked < p_lcb->link_xmit_quota)) {
         tL2C_TX_COMPLETE_CB_INFO cbi = {};
         p_buf = l2cu_get_next_buffer_to_send(p_lcb, &cbi);
-        if (p_buf == NULL) {
+        if (p_buf == nullptr) {
           log::verbose("No next buffer, skipping");
           break;
         }
@@ -926,7 +926,7 @@ void l2c_link_check_send_pkts(tL2C_LCB* p_lcb, uint16_t local_cid, BT_HDR* p_buf
     /* There is a special case where we have readjusted the link quotas and  */
     /* this link may have sent anything but some other link sent packets so  */
     /* so we may need a timer to kick off this link's transmissions.         */
-    if ((p_lcb->link_xmit_data_q != NULL) && (!list_is_empty(p_lcb->link_xmit_data_q)) &&
+    if ((p_lcb->link_xmit_data_q != nullptr) && (!list_is_empty(p_lcb->link_xmit_data_q)) &&
         (p_lcb->sent_not_acked < p_lcb->link_xmit_quota)) {
       alarm_set_on_mloop(p_lcb->l2c_lcb_timer, L2CAP_LINK_FLOW_CONTROL_TIMEOUT_MS,
                          l2c_lcb_timer_timeout, p_lcb);
@@ -936,11 +936,11 @@ void l2c_link_check_send_pkts(tL2C_LCB* p_lcb, uint16_t local_cid, BT_HDR* p_buf
 
 void l2c_OnHciModeChangeSendPendingPackets(RawAddress remote) {
   tL2C_LCB* p_lcb = l2cu_find_lcb_by_bd_addr(remote, BT_TRANSPORT_BR_EDR);
-  if (p_lcb != NULL) {
+  if (p_lcb != nullptr) {
     /* There might be any pending packets due to SNIFF or PENDING state */
     /* Trigger L2C to start transmission of the pending packets. */
     log::verbose("btm mode change to active; check l2c_link for outgoing packets");
-    l2c_link_check_send_pkts(p_lcb, 0, NULL);
+    l2c_link_check_send_pkts(p_lcb, 0, nullptr);
   }
 }
 
@@ -1082,18 +1082,18 @@ void l2c_packets_completed(uint16_t handle, uint16_t num_sent) {
       return;
   }
 
-  l2c_link_check_send_pkts(p_lcb, 0, NULL);
+  l2c_link_check_send_pkts(p_lcb, 0, nullptr);
 
   if (p_lcb->is_high_priority()) {
     switch (p_lcb->transport) {
       case BT_TRANSPORT_LE:
         if (l2cb.ble_check_round_robin && l2cb.is_ble_round_robin_quota_available()) {
-          l2c_link_check_send_pkts(NULL, 0, NULL);
+          l2c_link_check_send_pkts(nullptr, 0, nullptr);
         }
         break;
       case BT_TRANSPORT_BR_EDR:
         if (l2cb.check_round_robin && l2cb.is_classic_round_robin_quota_available()) {
-          l2c_link_check_send_pkts(NULL, 0, NULL);
+          l2c_link_check_send_pkts(nullptr, 0, nullptr);
         }
         break;
       default:
@@ -1110,7 +1110,7 @@ tBTM_STATUS l2cu_ConnectAclForSecurity(const RawAddress& bd_addr) {
   }
 
   /* Make sure an L2cap link control block is available */
-  if (!p_lcb && (p_lcb = l2cu_allocate_lcb(bd_addr, true, BT_TRANSPORT_BR_EDR)) == NULL) {
+  if (!p_lcb && (p_lcb = l2cu_allocate_lcb(bd_addr, true, BT_TRANSPORT_BR_EDR)) == nullptr) {
     log::warn("failed allocate LCB for {}", bd_addr);
     return tBTM_STATUS::BTM_NO_RESOURCES;
   }
@@ -1135,7 +1135,7 @@ void l2cble_update_sec_act(const RawAddress& bd_addr, tBTM_SEC_ACTION sec_act) {
  *
  ******************************************************************************/
 static tL2C_CCB* l2cu_get_next_channel_in_rr(tL2C_LCB* p_lcb) {
-  tL2C_CCB* p_serve_ccb = NULL;
+  tL2C_CCB* p_serve_ccb = nullptr;
   tL2C_CCB* p_ccb;
 
   int i, j;
@@ -1150,12 +1150,13 @@ static tL2C_CCB* l2cu_get_next_channel_in_rr(tL2C_LCB* p_lcb) {
 
       if (!p_ccb) {
         log::error("p_serve_ccb is NULL, rr_pri={}", p_lcb->rr_pri);
-        return NULL;
+        return nullptr;
       }
 
       /* store the next serving channel */
       /* this channel is the last channel of its priority group */
-      if ((p_ccb->p_next_ccb == NULL) || (p_ccb->p_next_ccb->ccb_priority != p_ccb->ccb_priority)) {
+      if ((p_ccb->p_next_ccb == nullptr) ||
+          (p_ccb->p_next_ccb->ccb_priority != p_ccb->ccb_priority)) {
         /* next serving channel is set to the first channel in the group */
         p_lcb->rr_serv[p_lcb->rr_pri].p_serve_ccb = p_lcb->rr_serv[p_lcb->rr_pri].p_first_ccb;
       } else {
@@ -1239,11 +1240,11 @@ static BT_HDR* l2cu_get_next_buffer_to_send(tL2C_LCB* p_lcb, tL2C_TX_COMPLETE_CB
   /* Highest priority are fixed channels */
   int xx;
 
-  p_cbi->cb = NULL;
+  p_cbi->cb = nullptr;
 
   for (xx = 0; xx < L2CAP_NUM_FIXED_CHNLS; xx++) {
     p_ccb = p_lcb->p_fixed_ccbs[xx];
-    if (p_ccb == NULL) {
+    if (p_ccb == nullptr) {
       continue;
     }
 
@@ -1267,7 +1268,7 @@ static BT_HDR* l2cu_get_next_buffer_to_send(tL2C_LCB* p_lcb, tL2C_TX_COMPLETE_CB
       }
 
       p_buf = l2c_fcr_get_next_xmit_sdu_seg(p_ccb, 0);
-      if (p_buf != NULL) {
+      if (p_buf != nullptr) {
         l2cu_check_channel_congestion(p_ccb);
         l2cu_set_acl_hci_header(p_buf, p_ccb);
         return p_buf;
@@ -1275,9 +1276,9 @@ static BT_HDR* l2cu_get_next_buffer_to_send(tL2C_LCB* p_lcb, tL2C_TX_COMPLETE_CB
     } else {
       if (!fixed_queue_is_empty(p_ccb->xmit_hold_q)) {
         p_buf = (BT_HDR*)fixed_queue_try_dequeue(p_ccb->xmit_hold_q);
-        if (NULL == p_buf) {
+        if (nullptr == p_buf) {
           log::error("No data to be sent");
-          return NULL;
+          return nullptr;
         }
 
         /* Prepare callback info for TX completion */
@@ -1296,15 +1297,15 @@ static BT_HDR* l2cu_get_next_buffer_to_send(tL2C_LCB* p_lcb, tL2C_TX_COMPLETE_CB
   p_ccb = l2cu_get_next_channel_in_rr(p_lcb);
 
   /* Return if no buffer */
-  if (p_ccb == NULL) {
-    return NULL;
+  if (p_ccb == nullptr) {
+    return nullptr;
   }
 
   if (p_ccb->p_lcb->transport == BT_TRANSPORT_LE) {
     /* Check credits */
     if (p_ccb->peer_conn_cfg.credits == 0) {
       log::debug("No credits to send packets");
-      return NULL;
+      return nullptr;
     }
 
     bool last_piece_of_sdu = false;
@@ -1319,14 +1320,14 @@ static BT_HDR* l2cu_get_next_buffer_to_send(tL2C_LCB* p_lcb, tL2C_TX_COMPLETE_CB
   } else {
     if (p_ccb->peer_cfg.fcr.mode != L2CAP_FCR_BASIC_MODE) {
       p_buf = l2c_fcr_get_next_xmit_sdu_seg(p_ccb, 0);
-      if (p_buf == NULL) {
-        return NULL;
+      if (p_buf == nullptr) {
+        return nullptr;
       }
     } else {
       p_buf = (BT_HDR*)fixed_queue_try_dequeue(p_ccb->xmit_hold_q);
-      if (NULL == p_buf) {
+      if (nullptr == p_buf) {
         log::error("#2: No data to be sent");
-        return NULL;
+        return nullptr;
       }
     }
   }

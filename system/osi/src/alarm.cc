@@ -163,7 +163,7 @@ static alarm_t* alarm_new_internal(const char* name, bool is_periodic) {
   if (!alarms && !lazy_initialize()) {
     log::fatal("initialization failed");  // if initialization failed, we
                                           // should not continue
-    return NULL;
+    return nullptr;
   }
 
   alarm_t* ret = static_cast<alarm_t*>(osi_calloc(sizeof(alarm_t)));
@@ -199,7 +199,7 @@ void alarm_free(alarm_t* alarm) {
 }
 
 uint64_t alarm_get_remaining_ms(const alarm_t* alarm) {
-  log::assert_that(alarm != NULL, "assert failed: alarm != NULL");
+  log::assert_that(alarm != nullptr, "assert failed: alarm != NULL");
   uint64_t remaining_ms = 0;
   uint64_t just_now_ms = now_ms();
 
@@ -216,15 +216,15 @@ void alarm_set(alarm_t* alarm, uint64_t interval_ms, alarm_callback_t cb, void* 
 }
 
 void alarm_set_on_mloop(alarm_t* alarm, uint64_t interval_ms, alarm_callback_t cb, void* data) {
-  alarm_set_internal(alarm, interval_ms, cb, data, NULL, true);
+  alarm_set_internal(alarm, interval_ms, cb, data, nullptr, true);
 }
 
 // Runs in exclusion with alarm_cancel and timer_callback.
 static void alarm_set_internal(alarm_t* alarm, uint64_t period_ms, alarm_callback_t cb, void* data,
                                fixed_queue_t* queue, bool for_msg_loop) {
-  log::assert_that(alarms != NULL, "assert failed: alarms != NULL");
-  log::assert_that(alarm != NULL, "assert failed: alarm != NULL");
-  log::assert_that(cb != NULL, "assert failed: cb != NULL");
+  log::assert_that(alarms != nullptr, "assert failed: alarms != NULL");
+  log::assert_that(alarm != nullptr, "assert failed: alarm != NULL");
+  log::assert_that(cb != nullptr, "assert failed: cb != NULL");
 
   std::lock_guard<std::mutex> lock(alarms_mutex);
 
@@ -240,7 +240,7 @@ static void alarm_set_internal(alarm_t* alarm, uint64_t period_ms, alarm_callbac
 }
 
 void alarm_cancel(alarm_t* alarm) {
-  log::assert_that(alarms != NULL, "assert failed: alarms != NULL");
+  log::assert_that(alarms != nullptr, "assert failed: alarms != NULL");
   if (!alarm) {
     log::warn("alarm is null");
     return;
@@ -267,10 +267,10 @@ static void alarm_cancel_internal(alarm_t* alarm) {
 
   alarm->deadline_ms = 0;
   alarm->prev_deadline_ms = 0;
-  alarm->callback = NULL;
-  alarm->data = NULL;
+  alarm->callback = nullptr;
+  alarm->data = nullptr;
   alarm->stats.canceled_count++;
-  alarm->queue = NULL;
+  alarm->queue = nullptr;
 
   if (needs_reschedule) {
     reschedule_root_alarm();
@@ -278,10 +278,10 @@ static void alarm_cancel_internal(alarm_t* alarm) {
 }
 
 bool alarm_is_scheduled(const alarm_t* alarm) {
-  if ((alarms == NULL) || (alarm == NULL)) {
+  if ((alarms == nullptr) || (alarm == nullptr)) {
     return false;
   }
-  return alarm->callback != NULL;
+  return alarm->callback != nullptr;
 }
 
 void alarm_cleanup(void) {
@@ -293,26 +293,26 @@ void alarm_cleanup(void) {
   dispatcher_thread_active = false;
   semaphore_post(alarm_expired);
   thread_free(dispatcher_thread);
-  dispatcher_thread = NULL;
+  dispatcher_thread = nullptr;
 
   std::lock_guard<std::mutex> lock(alarms_mutex);
 
-  fixed_queue_free(default_callback_queue, NULL);
-  default_callback_queue = NULL;
+  fixed_queue_free(default_callback_queue, nullptr);
+  default_callback_queue = nullptr;
   thread_free(default_callback_thread);
-  default_callback_thread = NULL;
+  default_callback_thread = nullptr;
 
   timer_delete(wakeup_timer);
   timer_delete(timer);
   semaphore_free(alarm_expired);
-  alarm_expired = NULL;
+  alarm_expired = nullptr;
 
   list_free(alarms);
-  alarms = NULL;
+  alarms = nullptr;
 }
 
 static bool lazy_initialize(void) {
-  log::assert_that(alarms == NULL, "assert failed: alarms == NULL");
+  log::assert_that(alarms == nullptr, "assert failed: alarms == NULL");
 
   // timer_t doesn't have an invalid value so we must track whether
   // the |timer| variable is valid ourselves.
@@ -328,7 +328,7 @@ static bool lazy_initialize(void) {
 
   std::lock_guard<std::mutex> lock(alarms_mutex);
 
-  alarms = list_new(NULL);
+  alarms = list_new(nullptr);
   if (!alarms) {
     log::error("unable to allocate alarm list.");
     goto error;
@@ -353,13 +353,13 @@ static bool lazy_initialize(void) {
   }
 
   default_callback_thread = thread_new_sized("alarm_default_callbacks", SIZE_MAX);
-  if (default_callback_thread == NULL) {
+  if (default_callback_thread == nullptr) {
     log::error("unable to create default alarm callbacks thread.");
     goto error;
   }
   thread_set_rt_priority(default_callback_thread, THREAD_RT_PRIORITY);
   default_callback_queue = fixed_queue_new(SIZE_MAX);
-  if (default_callback_queue == NULL) {
+  if (default_callback_queue == nullptr) {
     log::error("unable to create default alarm callbacks queue.");
     goto error;
   }
@@ -372,22 +372,22 @@ static bool lazy_initialize(void) {
     goto error;
   }
   thread_set_rt_priority(dispatcher_thread, THREAD_RT_PRIORITY);
-  thread_post(dispatcher_thread, callback_dispatch, NULL);
+  thread_post(dispatcher_thread, callback_dispatch, nullptr);
   return true;
 
 error:
-  fixed_queue_free(default_callback_queue, NULL);
-  default_callback_queue = NULL;
+  fixed_queue_free(default_callback_queue, nullptr);
+  default_callback_queue = nullptr;
   thread_free(default_callback_thread);
-  default_callback_thread = NULL;
+  default_callback_thread = nullptr;
 
   thread_free(dispatcher_thread);
-  dispatcher_thread = NULL;
+  dispatcher_thread = nullptr;
 
   dispatcher_thread_active = false;
 
   semaphore_free(alarm_expired);
-  alarm_expired = NULL;
+  alarm_expired = nullptr;
 
   if (wakeup_timer_initialized) {
     timer_delete(wakeup_timer);
@@ -398,13 +398,13 @@ error:
   }
 
   list_free(alarms);
-  alarms = NULL;
+  alarms = nullptr;
 
   return false;
 }
 
 static uint64_t now_ms(void) {
-  log::assert_that(alarms != NULL, "assert failed: alarms != NULL");
+  log::assert_that(alarms != nullptr, "assert failed: alarms != NULL");
 
   struct timespec ts;
   if (clock_gettime(CLOCK_ID, &ts) == -1) {
@@ -423,7 +423,7 @@ static void remove_pending_alarm(alarm_t* alarm) {
   if (alarm->for_msg_loop) {
     alarm->closure.i.Cancel();
   } else {
-    while (fixed_queue_try_remove_from_queue(alarm->queue, alarm) != NULL) {
+    while (fixed_queue_try_remove_from_queue(alarm->queue, alarm) != nullptr) {
       // Remove all repeated alarm instances from the queue.
       // NOTE: We are defensive here - we shouldn't have repeated alarm
       // instances
@@ -471,7 +471,7 @@ static void schedule_next_instance(alarm_t* alarm) {
 
 // NOTE: must be called with |alarms_mutex| held
 static void reschedule_root_alarm(void) {
-  log::assert_that(alarms != NULL, "assert failed: alarms != NULL");
+  log::assert_that(alarms != nullptr, "assert failed: alarms != NULL");
 
   const bool timer_was_set = timer_set;
   alarm_t* next;
@@ -512,7 +512,7 @@ static void reschedule_root_alarm(void) {
     struct itimerspec end_of_time;
     memset(&end_of_time, 0, sizeof(end_of_time));
     end_of_time.it_value.tv_sec = (time_t)(1LL << (sizeof(time_t) * 8 - 2));
-    timer_settime(wakeup_timer, TIMER_ABSTIME, &end_of_time, NULL);
+    timer_settime(wakeup_timer, TIMER_ABSTIME, &end_of_time, nullptr);
   } else {
     // WARNING: do not attempt to use relative timers with *_ALARM clock IDs
     // in kernels before 3.17 unless you have the following patch:
@@ -522,7 +522,7 @@ static void reschedule_root_alarm(void) {
 
     wakeup_time.it_value.tv_sec = (next->deadline_ms / 1000);
     wakeup_time.it_value.tv_nsec = (next->deadline_ms % 1000) * 1000000LL;
-    if (timer_settime(wakeup_timer, TIMER_ABSTIME, &wakeup_time, NULL) == -1) {
+    if (timer_settime(wakeup_timer, TIMER_ABSTIME, &wakeup_time, nullptr) == -1) {
       log::error("unable to set wakeup timer: {}", strerror(errno));
     }
   }
@@ -533,7 +533,7 @@ done:
     wakelock_release();
   }
 
-  if (timer_settime(timer, TIMER_ABSTIME, &timer_time, NULL) == -1) {
+  if (timer_settime(timer, TIMER_ABSTIME, &timer_time, nullptr) == -1) {
     log::error("unable to set timer: {}", strerror(errno));
   }
 
@@ -558,14 +558,14 @@ done:
 }
 
 static void alarm_register_processing_queue(fixed_queue_t* queue, thread_t* thread) {
-  log::assert_that(queue != NULL, "assert failed: queue != NULL");
-  log::assert_that(thread != NULL, "assert failed: thread != NULL");
+  log::assert_that(queue != nullptr, "assert failed: queue != NULL");
+  log::assert_that(thread != nullptr, "assert failed: thread != NULL");
 
-  fixed_queue_register_dequeue(queue, thread_get_reactor(thread), alarm_queue_ready, NULL);
+  fixed_queue_register_dequeue(queue, thread_get_reactor(thread), alarm_queue_ready, nullptr);
 }
 
 static void alarm_ready_generic(alarm_t* alarm, std::unique_lock<std::mutex>& lock) {
-  if (alarm == NULL) {
+  if (alarm == nullptr) {
     return;  // The alarm was probably canceled
   }
 
@@ -586,9 +586,9 @@ static void alarm_ready_generic(alarm_t* alarm, std::unique_lock<std::mutex>& lo
     deadline_ms = alarm->prev_deadline_ms;
   } else {
     alarm->deadline_ms = 0;
-    alarm->callback = NULL;
-    alarm->data = NULL;
-    alarm->queue = NULL;
+    alarm->callback = nullptr;
+    alarm->data = nullptr;
+    alarm->queue = nullptr;
   }
 
   // Increment the reference count of the mutex so it doesn't get freed
@@ -611,7 +611,7 @@ static void alarm_ready_mloop(alarm_t* alarm) {
 }
 
 static void alarm_queue_ready(fixed_queue_t* queue, void* /* context */) {
-  log::assert_that(queue != NULL, "assert failed: queue != NULL");
+  log::assert_that(queue != nullptr, "assert failed: queue != NULL");
 
   std::unique_lock<std::mutex> lock(alarms_mutex);
   alarm_t* alarm = (alarm_t*)fixed_queue_try_dequeue(queue);
@@ -671,7 +671,7 @@ static void callback_dispatch(void* /* context */) {
 }
 
 static bool timer_create_internal(const clockid_t clock_id, timer_t* timer) {
-  log::assert_that(timer != NULL, "assert failed: timer != NULL");
+  log::assert_that(timer != nullptr, "assert failed: timer != NULL");
 
   struct sigevent sigevent;
   // create timer with RT priority thread
@@ -733,7 +733,7 @@ void alarm_debug_dump(int fd) {
 
   std::lock_guard<std::mutex> lock(alarms_mutex);
 
-  if (alarms == NULL) {
+  if (alarms == nullptr) {
     dprintf(fd, "  None\n");
     return;
   }

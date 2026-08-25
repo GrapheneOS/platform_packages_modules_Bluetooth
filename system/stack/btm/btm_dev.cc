@@ -320,11 +320,11 @@ void btm_sec_clear_security_flags(const RawAddress& bd_addr) {
  *
  ******************************************************************************/
 const char* btm_sec_read_dev_name(const RawAddress& bd_addr) {
-  const char* p_name = NULL;
+  const char* p_name = nullptr;
   const BtmDevice* p_srec;
 
   p_srec = btm_find_dev(bd_addr);
-  if (p_srec != NULL) {
+  if (p_srec != nullptr) {
     p_name = (const char*)p_srec->sec_bd_name;
   }
 

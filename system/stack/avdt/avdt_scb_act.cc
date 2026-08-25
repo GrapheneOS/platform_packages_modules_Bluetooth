@@ -93,7 +93,7 @@ uint32_t avdt_scb_gen_ssrc(AvdtpScb* p_scb) {
  ******************************************************************************/
 void avdt_scb_hdl_abort_cmd(AvdtpScb* p_scb, tAVDT_SCB_EVT* p_data) {
   p_scb->role = AVDT_CLOSE_ACP;
-  if (p_scb->p_ccb != NULL) {
+  if (p_scb->p_ccb != nullptr) {
     bluetooth::metrics::LogAvdtpAbortResponseSendEvent(p_scb->p_ccb->peer_addr);
   }
   avdt_scb_event(p_scb, AVDT_SCB_API_ABORT_RSP_EVT, p_data);
@@ -123,7 +123,7 @@ void avdt_scb_hdl_abort_rsp(AvdtpScb* /* p_scb */, tAVDT_SCB_EVT* /* p_data */) 
  ******************************************************************************/
 void avdt_scb_hdl_close_cmd(AvdtpScb* p_scb, tAVDT_SCB_EVT* p_data) {
   p_scb->role = AVDT_CLOSE_ACP;
-  if (p_scb->p_ccb != NULL) {
+  if (p_scb->p_ccb != nullptr) {
     bluetooth::metrics::LogAvdtpCloseResponseSendEvent(p_scb->p_ccb->peer_addr);
   }
   avdt_scb_event(p_scb, AVDT_SCB_API_CLOSE_RSP_EVT, p_data);
@@ -202,7 +202,7 @@ void avdt_scb_hdl_open_rej(AvdtpScb* p_scb, tAVDT_SCB_EVT* p_data) {
   /* do exactly same as setconfig reject */
   avdt_scb_hdl_setconfig_rej(p_scb, p_data);
 
-  if (p_scb != NULL && p_scb->p_ccb != NULL) {
+  if (p_scb != nullptr && p_scb->p_ccb != nullptr) {
     bluetooth::metrics::LogAvdtpOpenRejectedEvent(p_scb->p_ccb->peer_addr);
   }
 }
@@ -298,7 +298,7 @@ void avdt_scb_hdl_pkt_no_frag(AvdtpScb* p_scb, tAVDT_SCB_EVT* p_data) {
     p_data->p_pkt->len -= (offset + pad_len);
     p_data->p_pkt->offset += offset;
 
-    if (p_scb->stream_config.p_sink_data_cback != NULL) {
+    if (p_scb->stream_config.p_sink_data_cback != nullptr) {
       /* report sequence number */
       p_data->p_pkt->layer_specific = seq;
       (*p_scb->stream_config.p_sink_data_cback)(avdt_scb_to_hdl(p_scb), p_data->p_pkt, time_stamp,
@@ -643,13 +643,13 @@ void avdt_scb_hdl_setconfig_rej(AvdtpScb* p_scb, tAVDT_SCB_EVT* p_data) {
   avdt_scb_clr_vars(p_scb, p_data);
 
   /* tell ccb we're done with signaling channel */
-  avdt_ccb_event(avdt_ccb_by_idx(p_data->msg.hdr.ccb_idx), AVDT_CCB_UL_CLOSE_EVT, NULL);
+  avdt_ccb_event(avdt_ccb_by_idx(p_data->msg.hdr.ccb_idx), AVDT_CCB_UL_CLOSE_EVT, nullptr);
 
   /* call application callback */
   (*p_scb->stream_config.p_avdt_ctrl_cback)(avdt_scb_to_hdl(p_scb), RawAddress::kEmpty,
                                             AVDT_OPEN_CFM_EVT, (tAVDT_CTRL*)&p_data->msg.hdr,
                                             p_scb->stream_config.scb_index);
-  if (p_scb->p_ccb != NULL) {
+  if (p_scb->p_ccb != nullptr) {
     bluetooth::metrics::LogAvdtpSetConfigRejectedEvent(p_scb->p_ccb->peer_addr);
   }
 }
@@ -664,7 +664,7 @@ void avdt_scb_hdl_setconfig_rej(AvdtpScb* p_scb, tAVDT_SCB_EVT* p_data) {
  *
  ******************************************************************************/
 void avdt_scb_snd_snk_delay_rpt_req(AvdtpScb* p_scb, tAVDT_SCB_EVT* /* p_data */) {
-  if (p_scb->p_ccb == NULL) {
+  if (p_scb->p_ccb == nullptr) {
     return;
   }
 
@@ -704,7 +704,7 @@ void avdt_scb_snd_snk_delay_rpt_req(AvdtpScb* p_scb, tAVDT_SCB_EVT* /* p_data */
 void avdt_scb_hdl_setconfig_rsp(AvdtpScb* p_scb, tAVDT_SCB_EVT* p_data) {
   tAVDT_EVT_HDR single;
 
-  if (p_scb->p_ccb != NULL) {
+  if (p_scb->p_ccb != nullptr) {
     /* save configuration */
     p_scb->curr_cfg = p_scb->req_cfg;
 
@@ -739,7 +739,7 @@ void avdt_scb_hdl_setconfig_rsp(AvdtpScb* p_scb, tAVDT_SCB_EVT* p_data) {
 void avdt_scb_hdl_start_cmd(AvdtpScb* p_scb, tAVDT_SCB_EVT* /* p_data */) {
   (*p_scb->stream_config.p_avdt_ctrl_cback)(
           avdt_scb_to_hdl(p_scb), p_scb->p_ccb ? p_scb->p_ccb->peer_addr : RawAddress::kEmpty,
-          AVDT_START_IND_EVT, NULL, p_scb->stream_config.scb_index);
+          AVDT_START_IND_EVT, nullptr, p_scb->stream_config.scb_index);
 }
 
 /*******************************************************************************
@@ -771,7 +771,7 @@ void avdt_scb_hdl_start_rsp(AvdtpScb* p_scb, tAVDT_SCB_EVT* p_data) {
 void avdt_scb_hdl_suspend_cmd(AvdtpScb* p_scb, tAVDT_SCB_EVT* /* p_data */) {
   (*p_scb->stream_config.p_avdt_ctrl_cback)(
           avdt_scb_to_hdl(p_scb), p_scb->p_ccb ? p_scb->p_ccb->peer_addr : RawAddress::kEmpty,
-          AVDT_SUSPEND_IND_EVT, NULL, p_scb->stream_config.scb_index);
+          AVDT_SUSPEND_IND_EVT, nullptr, p_scb->stream_config.scb_index);
 }
 
 /*******************************************************************************
@@ -830,13 +830,13 @@ void avdt_scb_hdl_tc_close(AvdtpScb* p_scb, tAVDT_SCB_EVT* p_data) {
 
   if ((p_scb->role == AVDT_CLOSE_INT) || (p_scb->role == AVDT_OPEN_INT)) {
     /* tell ccb we're done with signaling channel */
-    avdt_ccb_event(p_ccb, AVDT_CCB_UL_CLOSE_EVT, NULL);
+    avdt_ccb_event(p_ccb, AVDT_CCB_UL_CLOSE_EVT, nullptr);
   }
   event = (p_scb->role == AVDT_CLOSE_INT) ? AVDT_CLOSE_CFM_EVT : AVDT_CLOSE_IND_EVT;
   p_scb->role = AVDT_CLOSE_ACP;
 
   if (p_scb->remove) {
-    avdt_scb_dealloc(p_scb, NULL);
+    avdt_scb_dealloc(p_scb, nullptr);
   }
 
   /* call app callback */
@@ -946,7 +946,7 @@ void avdt_scb_hdl_tc_close_sto(AvdtpScb* p_scb, tAVDT_SCB_EVT* p_data) {
     }
   } else {
     /* must be in OPEN state. need to go back to idle */
-    avdt_scb_event(p_scb, AVDT_SCB_MSG_ABORT_RSP_EVT, NULL);
+    avdt_scb_event(p_scb, AVDT_SCB_MSG_ABORT_RSP_EVT, nullptr);
     avdt_scb_hdl_tc_close(p_scb, p_data);
   }
 }
@@ -1029,7 +1029,7 @@ void avdt_scb_hdl_write_req(AvdtpScb* p_scb, tAVDT_SCB_EVT* p_data) {
   bool add_rtp_header = !(p_data->apiwrite.opt & AVDT_DATA_OPT_NO_RTP);
 
   /* free packet we're holding, if any; to be replaced with new */
-  if (p_scb->p_pkt != NULL) {
+  if (p_scb->p_pkt != nullptr) {
     /* this shouldn't be happening */
     log::warn("Dropped media packet; congested");
   }
@@ -1079,7 +1079,7 @@ void avdt_scb_snd_abort_req(AvdtpScb* p_scb, tAVDT_SCB_EVT* /* p_data */) {
 
   log::verbose("p_scb->p_ccb={}", std::format_ptr(p_scb->p_ccb));
 
-  if (p_scb->p_ccb != NULL) {
+  if (p_scb->p_ccb != nullptr) {
     p_scb->role = AVDT_CLOSE_INT;
 
     hdr.seid = p_scb->peer_seid;
@@ -1317,7 +1317,7 @@ void avdt_scb_snd_security_rsp(AvdtpScb* p_scb, tAVDT_SCB_EVT* p_data) {
  *
  ******************************************************************************/
 void avdt_scb_snd_setconfig_rej(AvdtpScb* p_scb, tAVDT_SCB_EVT* p_data) {
-  if (p_scb->p_ccb != NULL) {
+  if (p_scb->p_ccb != nullptr) {
     avdt_msg_send_rej(p_scb->p_ccb, AVDT_SIG_SETCONFIG, &p_data->msg);
 
     /* clear scb variables */
@@ -1359,7 +1359,7 @@ void avdt_scb_snd_setconfig_req(AvdtpScb* p_scb, tAVDT_SCB_EVT* p_data) {
   avdt_msg_send_cmd(p_scb->p_ccb, p_scb, AVDT_SIG_SETCONFIG, &p_data->msg);
 
   /* tell ccb to open channel */
-  avdt_ccb_event(p_scb->p_ccb, AVDT_CCB_UL_OPEN_EVT, NULL);
+  avdt_ccb_event(p_scb->p_ccb, AVDT_CCB_UL_OPEN_EVT, nullptr);
 }
 
 /*******************************************************************************
@@ -1374,7 +1374,7 @@ void avdt_scb_snd_setconfig_req(AvdtpScb* p_scb, tAVDT_SCB_EVT* p_data) {
  *
  ******************************************************************************/
 void avdt_scb_snd_setconfig_rsp(AvdtpScb* p_scb, tAVDT_SCB_EVT* p_data) {
-  if (p_scb->p_ccb != NULL) {
+  if (p_scb->p_ccb != nullptr) {
     p_scb->curr_cfg = p_scb->req_cfg;
 
     avdt_msg_send_rsp(p_scb->p_ccb, AVDT_SIG_SETCONFIG, &p_data->msg);
@@ -1538,7 +1538,7 @@ void avdt_scb_clr_pkt(AvdtpScb* p_scb, tAVDT_SCB_EVT* /* p_data */) {
   avdt_ctrl.hdr.err_param = 0;
   /* flush the media data queued at L2CAP */
   p_ccb = p_scb->p_ccb;
-  if (p_ccb != NULL) {
+  if (p_ccb != nullptr) {
     /* get tcid from type, scb */
     tcid = avdt_ad_type_to_tcid(AVDT_CHAN_MEDIA, p_scb);
 
@@ -1551,7 +1551,7 @@ void avdt_scb_clr_pkt(AvdtpScb* p_scb, tAVDT_SCB_EVT* /* p_data */) {
     }
   }
 
-  if (p_scb->p_pkt != NULL) {
+  if (p_scb->p_pkt != nullptr) {
     osi_free_and_reset((void**)&p_scb->p_pkt);
 
     log::verbose("Dropped stored media packet");
@@ -1582,9 +1582,9 @@ void avdt_scb_chk_snd_pkt(AvdtpScb* p_scb, tAVDT_SCB_EVT* /* p_data */) {
   avdt_ctrl.hdr.err_code = 0;
 
   if (!p_scb->cong) {
-    if (p_scb->p_pkt != NULL) {
+    if (p_scb->p_pkt != nullptr) {
       p_pkt = p_scb->p_pkt;
-      p_scb->p_pkt = NULL;
+      p_scb->p_pkt = nullptr;
       avdt_ad_write_req(AVDT_CHAN_MEDIA, p_scb->p_ccb, p_scb, p_pkt);
 
       (*p_scb->stream_config.p_avdt_ctrl_cback)(avdt_scb_to_hdl(p_scb), RawAddress::kEmpty,

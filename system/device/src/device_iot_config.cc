@@ -40,21 +40,21 @@ using namespace bluetooth;
 
 bool device_iot_config_has_section(const std::string& section) {
   std::unique_lock<std::mutex> lock(config_lock);
-  log::assert_that(config != NULL, "assert failed: config != NULL");
+  log::assert_that(config != nullptr, "assert failed: config != NULL");
 
   return config_has_section(*config, section);
 }
 
 bool device_iot_config_exist(const std::string& section, const std::string& key) {
   std::unique_lock<std::mutex> lock(config_lock);
-  log::assert_that(config != NULL, "assert failed: config != NULL");
+  log::assert_that(config != nullptr, "assert failed: config != NULL");
 
   return config_has_key(*config, section, key);
 }
 
 bool device_iot_config_get_int(const std::string& section, const std::string& key, int& value) {
   std::unique_lock<std::mutex> lock(config_lock);
-  log::assert_that(config != NULL, "assert failed: config != NULL");
+  log::assert_that(config != nullptr, "assert failed: config != NULL");
 
   bool ret = config_has_key(*config, section, key);
   if (ret) {
@@ -66,7 +66,7 @@ bool device_iot_config_get_int(const std::string& section, const std::string& ke
 
 bool device_iot_config_set_int(const std::string& section, const std::string& key, int value) {
   std::unique_lock<std::mutex> lock(config_lock);
-  log::assert_that(config != NULL, "assert failed: config != NULL");
+  log::assert_that(config != nullptr, "assert failed: config != NULL");
 
   char value_str[32] = {0};
   snprintf(value_str, sizeof(value_str), "%d", value);
@@ -82,7 +82,7 @@ bool device_iot_config_set_int(const std::string& section, const std::string& ke
 
 bool device_iot_config_int_add_one(const std::string& section, const std::string& key) {
   std::unique_lock<std::mutex> lock(config_lock);
-  log::assert_that(config != NULL, "assert failed: config != NULL");
+  log::assert_that(config != nullptr, "assert failed: config != NULL");
 
   int result = 0;
   result = config_get_int(*config, section, key, result);
@@ -99,9 +99,9 @@ bool device_iot_config_int_add_one(const std::string& section, const std::string
 
 bool device_iot_config_get_hex(const std::string& section, const std::string& key, int& value) {
   std::unique_lock<std::mutex> lock(config_lock);
-  log::assert_that(config != NULL, "assert failed: config != NULL");
+  log::assert_that(config != nullptr, "assert failed: config != NULL");
 
-  const std::string* stored_value = config_get_string(*config, section, key, NULL);
+  const std::string* stored_value = config_get_string(*config, section, key, nullptr);
   if (!stored_value) {
     return false;
   }
@@ -137,7 +137,7 @@ bool device_iot_config_set_hex(const std::string& section, const std::string& ke
   }
 
   std::unique_lock<std::mutex> lock(config_lock);
-  log::assert_that(config != NULL, "assert failed: config != NULL");
+  log::assert_that(config != nullptr, "assert failed: config != NULL");
   if (device_iot_config_has_key_value(section, key, value_str)) {
     return true;
   }
@@ -162,11 +162,11 @@ bool device_iot_config_set_hex_if_greater(const std::string& section, const std:
 bool device_iot_config_get_str(const std::string& section, const std::string& key, char* value,
                                int* size_bytes) {
   std::unique_lock<std::mutex> lock(config_lock);
-  log::assert_that(config != NULL, "assert failed: config != NULL");
-  log::assert_that(value != NULL, "assert failed: value != NULL");
-  log::assert_that(size_bytes != NULL, "assert failed: size_bytes != NULL");
+  log::assert_that(config != nullptr, "assert failed: config != NULL");
+  log::assert_that(value != nullptr, "assert failed: value != NULL");
+  log::assert_that(size_bytes != nullptr, "assert failed: size_bytes != NULL");
 
-  const std::string* stored_value = config_get_string(*config, section, key, NULL);
+  const std::string* stored_value = config_get_string(*config, section, key, nullptr);
 
   if (!stored_value) {
     return false;
@@ -181,7 +181,7 @@ bool device_iot_config_get_str(const std::string& section, const std::string& ke
 bool device_iot_config_set_str(const std::string& section, const std::string& key,
                                const std::string& value) {
   std::unique_lock<std::mutex> lock(config_lock);
-  log::assert_that(config != NULL, "assert failed: config != NULL");
+  log::assert_that(config != nullptr, "assert failed: config != NULL");
 
   if (device_iot_config_has_key_value(section, key, value)) {
     return true;
@@ -196,11 +196,11 @@ bool device_iot_config_set_str(const std::string& section, const std::string& ke
 bool device_iot_config_get_bin(const std::string& section, const std::string& key, uint8_t* value,
                                size_t* length) {
   std::unique_lock<std::mutex> lock(config_lock);
-  log::assert_that(config != NULL, "assert failed: config != NULL");
-  log::assert_that(value != NULL, "assert failed: value != NULL");
-  log::assert_that(length != NULL, "assert failed: length != NULL");
+  log::assert_that(config != nullptr, "assert failed: config != NULL");
+  log::assert_that(value != nullptr, "assert failed: value != NULL");
+  log::assert_that(length != nullptr, "assert failed: length != NULL");
 
-  const std::string* value_string = config_get_string(*config, section, key, NULL);
+  const std::string* value_string = config_get_string(*config, section, key, nullptr);
 
   if (!value_string) {
     return false;
@@ -239,9 +239,9 @@ bool device_iot_config_get_bin(const std::string& section, const std::string& ke
 
 size_t device_iot_config_get_bin_length(const std::string& section, const std::string& key) {
   std::unique_lock<std::mutex> lock(config_lock);
-  log::assert_that(config != NULL, "assert failed: config != NULL");
+  log::assert_that(config != nullptr, "assert failed: config != NULL");
 
-  const std::string* value_str = config_get_string(*config, section, key, NULL);
+  const std::string* value_str = config_get_string(*config, section, key, nullptr);
 
   if (!value_str) {
     return 0;
@@ -257,11 +257,11 @@ bool device_iot_config_set_bin(const std::string& section, const std::string& ke
 
   log::verbose("Key = {}", key);
   if (length > 0) {
-    log::assert_that(value != NULL, "assert failed: value != NULL");
+    log::assert_that(value != nullptr, "assert failed: value != NULL");
   }
 
   char* str = (char*)osi_calloc(length * 2 + 1);
-  if (str == NULL) {
+  if (str == nullptr) {
     log::error("Unable to allocate a str.");
     return false;
   }
@@ -272,7 +272,7 @@ bool device_iot_config_set_bin(const std::string& section, const std::string& ke
   }
 
   std::unique_lock<std::mutex> lock(config_lock);
-  log::assert_that(config != NULL, "assert failed: config != NULL");
+  log::assert_that(config != nullptr, "assert failed: config != NULL");
   if (device_iot_config_has_key_value(section, key, str)) {
     osi_free(str);
     return true;
@@ -287,20 +287,20 @@ bool device_iot_config_set_bin(const std::string& section, const std::string& ke
 
 bool device_iot_config_remove(const std::string& section, const std::string& key) {
   std::unique_lock<std::mutex> lock(config_lock);
-  log::assert_that(config != NULL, "assert failed: config != NULL");
+  log::assert_that(config != nullptr, "assert failed: config != NULL");
 
   return config_remove_key(config.get(), section, key);
 }
 
 void device_iot_config_flush(void) {
-  log::assert_that(config != NULL, "assert failed: config != NULL");
-  log::assert_that(config_timer != NULL, "assert failed: config_timer != NULL");
+  log::assert_that(config != nullptr, "assert failed: config != NULL");
+  log::assert_that(config_timer != nullptr, "assert failed: config_timer != NULL");
 
   int event =
           alarm_is_scheduled(config_timer) ? IOT_CONFIG_SAVE_TIMER_FIRED_EVT : IOT_CONFIG_FLUSH_EVT;
   log::verbose("evt={}", event);
   alarm_cancel(config_timer);
-  device_iot_config_write(event, NULL);
+  device_iot_config_write(event, nullptr);
 }
 
 void device_debug_iot_config_dump(int fd) {

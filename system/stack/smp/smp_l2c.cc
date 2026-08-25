@@ -65,7 +65,7 @@ void smp_l2cap_if_init(void) {
   fixed_reg.pL2CA_FixedData_Cb = smp_data_received;
   fixed_reg.pL2CA_FixedTxComplete_Cb = smp_tx_complete_callback;
 
-  fixed_reg.pL2CA_FixedCong_Cb = NULL; /* do not handle congestion on this channel */
+  fixed_reg.pL2CA_FixedCong_Cb = nullptr; /* do not handle congestion on this channel */
   fixed_reg.default_idle_tout = 60;    /* set 60 seconds timeout, 0xffff default idle timeout */
 
   if (!stack::l2cap::get_interface().L2CA_RegisterFixedChannel(L2CAP_SMP_CID, &fixed_reg)) {
@@ -124,7 +124,7 @@ static void smp_connect_callback(uint16_t /* channel */, const RawAddress& bd_ad
         p_cb->local_r_key = p_cb->local_i_key = SMP_SEC_DEFAULT_KEY;
         p_cb->loc_auth_req = p_cb->peer_auth_req = SMP_DEFAULT_AUTH_REQ;
         p_cb->cb_evt = SMP_IO_CAP_REQ_EVT;
-        smp_sm_event(p_cb, SMP_L2CAP_CONN_EVT, NULL);
+        smp_sm_event(p_cb, SMP_L2CAP_CONN_EVT, nullptr);
       }
     } else {
       /* Disconnected while doing security */
@@ -182,7 +182,8 @@ static void smp_data_received(uint16_t channel, const RawAddress& bd_addr, BT_HD
   }
 
   if (bd_addr == p_cb->pairing_bda) {
-    alarm_set_on_mloop(p_cb->smp_rsp_timer_ent, SMP_WAIT_FOR_RSP_TIMEOUT_MS, smp_rsp_timeout, NULL);
+    alarm_set_on_mloop(p_cb->smp_rsp_timer_ent, SMP_WAIT_FOR_RSP_TIMEOUT_MS, smp_rsp_timeout,
+                       nullptr);
 
     smp_log_metrics(p_cb->pairing_bda, false /* incoming */, p_buf->data + p_buf->offset,
                     p_buf->len, false /* is_over_br */);
@@ -277,7 +278,7 @@ static void smp_br_connect_callback(uint16_t /* channel */, const RawAddress& bd
       p_cb->local_r_key = p_cb->local_i_key = SMP_BR_SEC_DEFAULT_KEY;
       p_cb->loc_auth_req = p_cb->peer_auth_req = 0;
       p_cb->cb_evt = SMP_BR_KEYS_REQ_EVT;
-      smp_br_state_machine_event(p_cb, SMP_BR_L2CAP_CONN_EVT, NULL);
+      smp_br_state_machine_event(p_cb, SMP_BR_L2CAP_CONN_EVT, nullptr);
     }
   } else {
     /* Disconnected while doing security */
@@ -337,7 +338,8 @@ static void smp_br_data_received(uint16_t /* channel */, const RawAddress& bd_ad
   }
 
   if (bd_addr == p_cb->pairing_bda) {
-    alarm_set_on_mloop(p_cb->smp_rsp_timer_ent, SMP_WAIT_FOR_RSP_TIMEOUT_MS, smp_rsp_timeout, NULL);
+    alarm_set_on_mloop(p_cb->smp_rsp_timer_ent, SMP_WAIT_FOR_RSP_TIMEOUT_MS, smp_rsp_timeout,
+                       nullptr);
 
     smp_log_metrics(p_cb->pairing_bda, false /* incoming */, p_buf->data + p_buf->offset,
                     p_buf->len, true /* is_over_br */);

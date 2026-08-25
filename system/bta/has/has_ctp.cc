@@ -196,7 +196,7 @@ std::vector<uint8_t> HasCtpOp::ToCharacteristicValue() const {
     break;
 
 std::ostream& operator<<(std::ostream& out, const PresetCtpChangeId value) {
-  const char* ch = 0;
+  const char* ch = nullptr;
   switch (value) {
     CASE_SET_PTR_TO_TOKEN_STR(PresetCtpChangeId::PRESET_GENERIC_UPDATE);
     CASE_SET_PTR_TO_TOKEN_STR(PresetCtpChangeId::PRESET_DELETED);
@@ -210,7 +210,7 @@ std::ostream& operator<<(std::ostream& out, const PresetCtpChangeId value) {
 }
 
 std::ostream& operator<<(std::ostream& out, const PresetCtpOpcode value) {
-  const char* ch = 0;
+  const char* ch = nullptr;
   switch (value) {
     CASE_SET_PTR_TO_TOKEN_STR(PresetCtpOpcode::READ_PRESETS);
     CASE_SET_PTR_TO_TOKEN_STR(PresetCtpOpcode::READ_PRESET_RESPONSE);

@@ -250,7 +250,7 @@ bool btm_random_pseudo_to_identity_addr(RawAddress* random_pseudo,
                                         tBLE_ADDR_TYPE* p_identity_addr_type) {
   const BtmDevice* p_device = btm_find_dev(*random_pseudo);
 
-  if (p_device != NULL) {
+  if (p_device != nullptr) {
     if (p_device->ble.in_controller_list & BTM_RESOLVING_LIST_BIT) {
       *p_identity_addr_type = p_device->ble.identity_address_with_type.type;
       *random_pseudo = p_device->ble.identity_address_with_type.bda;

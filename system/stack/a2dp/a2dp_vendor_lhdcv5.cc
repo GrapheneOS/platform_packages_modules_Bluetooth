@@ -937,11 +937,11 @@ std::string A2DP_VendorCodecInfoStringLhdcV5(const uint8_t* p_codec_info) {
 const tA2DP_ENCODER_INTERFACE* A2DP_VendorGetEncoderInterfaceLhdcV5(const uint8_t* p_codec_info) {
   if (p_codec_info == nullptr) {
     log::error("nullptr input");
-    return NULL;
+    return nullptr;
   }
 
   if (!A2DP_IsCodecValidLhdcV5(p_codec_info)) {
-    return NULL;
+    return nullptr;
   }
 
   return &a2dp_encoder_interface_lhdcv5;

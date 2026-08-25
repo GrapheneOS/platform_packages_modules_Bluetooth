@@ -175,7 +175,7 @@ static bool a2dp_vendor_opus_encoder_update(uint16_t peer_mtu, A2dpCodecConfig* 
   *p_restart_output = false;
   *p_config_updated = false;
 
-  if (!a2dp_opus_encoder_cb.has_opus_handle || a2dp_opus_encoder_cb.opus_handle == NULL) {
+  if (!a2dp_opus_encoder_cb.has_opus_handle || a2dp_opus_encoder_cb.opus_handle == nullptr) {
     log::error("Cannot get Opus encoder handle");
     return false;
   }
@@ -354,7 +354,7 @@ static void a2dp_opus_encode_frames(uint8_t nb_frame) {
         bytes_read += temp_bytes_read;
         packet = (unsigned char*)(p_buf + 1) + p_buf->offset + p_buf->len;
 
-        if (a2dp_opus_encoder_cb.opus_handle == NULL) {
+        if (a2dp_opus_encoder_cb.opus_handle == nullptr) {
           log::error("invalid OPUS handle");
           a2dp_opus_encoder_cb.stats.media_read_total_dropped_packets++;
           osi_free(p_buf);

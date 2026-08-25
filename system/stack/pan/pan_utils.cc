@@ -179,13 +179,13 @@ tPAN_CONN* pan_allocate_pcb(const RawAddress& p_bda, uint16_t handle) {
 
   for (i = 0; i < MAX_PAN_CONNS; i++) {
     if (pan_cb.pcb[i].con_state != PAN_STATE_IDLE && pan_cb.pcb[i].handle == handle) {
-      return NULL;
+      return nullptr;
     }
   }
 
   for (i = 0; i < MAX_PAN_CONNS; i++) {
     if (pan_cb.pcb[i].con_state != PAN_STATE_IDLE && pan_cb.pcb[i].rem_bda == p_bda) {
-      return NULL;
+      return nullptr;
     }
   }
 
@@ -197,7 +197,7 @@ tPAN_CONN* pan_allocate_pcb(const RawAddress& p_bda, uint16_t handle) {
       return &(pan_cb.pcb[i]);
     }
   }
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -218,7 +218,7 @@ tPAN_CONN* pan_get_pcb_by_handle(uint16_t handle) {
     }
   }
 
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -249,7 +249,7 @@ tPAN_CONN* pan_get_pcb_by_addr(const RawAddress& p_bda) {
     */
   }
 
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************

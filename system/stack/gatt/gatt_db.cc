@@ -64,7 +64,7 @@ void gatts_init_service_db(tGATT_SVC_DB& db, const Uuid& service_uuid, bool is_p
 Uuid* gatts_get_service_uuid(tGATT_SVC_DB* p_db) {
   if (!p_db || p_db->attr_list.empty()) {
     log::error("service DB empty");
-    return NULL;
+    return nullptr;
   } else {
     return &p_db->attr_list[0].p_value->uuid;
   }
@@ -693,7 +693,7 @@ tGATT_STATUS gatts_write_attr_perm_check(tGATT_SVC_DB* p_db, uint8_t op_code, ui
       status = GATT_SUCCESS;
     }
 
-    if (p_data == NULL && len > 0) {
+    if (p_data == nullptr && len > 0) {
       return GATT_INVALID_PDU;
     }
 

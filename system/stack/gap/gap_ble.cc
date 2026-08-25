@@ -162,7 +162,7 @@ static void clcb_dealloc(tGAP_CLCB& clcb) {
 static tGATT_STATUS read_attr_value(uint16_t handle, tGATT_VALUE* p_value, bool is_long) {
   uint8_t* p = p_value->value;
   uint16_t offset = p_value->offset;
-  uint8_t* p_dev_name = NULL;
+  uint8_t* p_dev_name = nullptr;
 
   for (const tGAP_ATTR& db_attr : gatt_attr) {
     const tGAP_BLE_ATTR_VALUE& attr_value = db_attr.attr_value;
@@ -299,7 +299,7 @@ static void cl_op_cmpl(tGAP_CLCB& clcb, bool status, uint16_t len, uint8_t* p_na
   uint16_t op = clcb.cl_op_uuid;
 
   clcb.cl_op_uuid = 0;
-  clcb.p_cback = NULL;
+  clcb.p_cback = nullptr;
 
   if (p_cback && op) {
     (*p_cback)(status, clcb.bda, len, (char*)p_name);
@@ -320,7 +320,7 @@ static void cl_op_cmpl(tGAP_CLCB& clcb, bool status, uint16_t len, uint8_t* p_na
 static void client_connect_cback(AppId, const RawAddress& bda, tCONN_ID conn_id, bool connected,
                                  tGATT_DISCONN_REASON /* reason */, tBT_TRANSPORT) {
   tGAP_CLCB* p_clcb = find_clcb_by_bd_addr(bda);
-  if (p_clcb == NULL) {
+  if (p_clcb == nullptr) {
     log::info("No active GAP service found for peer:{} callback:{}", bda,
               (connected) ? "Connected" : "Disconnected");
     return;
@@ -335,7 +335,7 @@ static void client_connect_cback(AppId, const RawAddress& bda, tCONN_ID conn_id,
   } else {
     log::warn("Disconnected GAP from remote device");
     p_clcb->connected = false;
-    cl_op_cmpl(*p_clcb, false, 0, NULL);
+    cl_op_cmpl(*p_clcb, false, 0, nullptr);
     /* clean up clcb */
     clcb_dealloc(*p_clcb);
   }
@@ -350,7 +350,7 @@ static void client_cmpl_cback(tCONN_ID conn_id, tGATTC_OPTYPE op, tGATT_STATUS s
   uint16_t len;
   uint8_t* pp;
 
-  if (p_clcb == NULL) {
+  if (p_clcb == nullptr) {
     return;
   }
 
@@ -362,7 +362,7 @@ static void client_cmpl_cback(tCONN_ID conn_id, tGATTC_OPTYPE op, tGATT_STATUS s
   }
 
   if (status != GATT_SUCCESS) {
-    cl_op_cmpl(*p_clcb, false, 0, NULL);
+    cl_op_cmpl(*p_clcb, false, 0, nullptr);
     return;
   }
 
@@ -377,7 +377,7 @@ static void client_cmpl_cback(tCONN_ID conn_id, tGATTC_OPTYPE op, tGATT_STATUS s
 
       get_btm_client_interface().ble.BTM_BleSetPpcp(p_clcb->bda, min, max, latency, tout);
       /* release the connection here */
-      cl_op_cmpl(*p_clcb, true, 0, NULL);
+      cl_op_cmpl(*p_clcb, true, 0, nullptr);
       break;
 
     case GATT_UUID_GAP_DEVICE_NAME:
@@ -404,12 +404,12 @@ static void client_cmpl_cback(tCONN_ID conn_id, tGATTC_OPTYPE op, tGATT_STATUS s
 
 static bool accept_client_operation(const RawAddress& peer_bda, uint16_t uuid,
                                     tGAP_BLE_CMPL_CBACK* p_cback) {
-  if (p_cback == NULL && uuid != GATT_UUID_GAP_PREF_CONN_PARAM) {
+  if (p_cback == nullptr && uuid != GATT_UUID_GAP_PREF_CONN_PARAM) {
     return false;
   }
 
   tGAP_CLCB* p_clcb = find_clcb_by_bd_addr(peer_bda);
-  if (p_clcb == NULL) {
+  if (p_clcb == nullptr) {
     p_clcb = clcb_alloc(peer_bda);
   }
 
@@ -571,7 +571,7 @@ void GAP_BleAttrDBUpdate(uint16_t attr_uuid, tGAP_BLE_ATTR_VALUE* p_value) {
  *
  ******************************************************************************/
 bool GAP_BleReadPeerPrefConnParams(const RawAddress& peer_bda) {
-  return accept_client_operation(peer_bda, GATT_UUID_GAP_PREF_CONN_PARAM, NULL);
+  return accept_client_operation(peer_bda, GATT_UUID_GAP_PREF_CONN_PARAM, nullptr);
 }
 
 /*******************************************************************************
@@ -613,7 +613,7 @@ bool GAP_BleReadPeerAppearance(const RawAddress& peer_bda, tGAP_BLE_CMPL_CBACK* 
 bool GAP_BleCancelReadPeerDevName(const RawAddress& peer_bda) {
   tGAP_CLCB* p_clcb = find_clcb_by_bd_addr(peer_bda);
 
-  if (p_clcb == NULL) {
+  if (p_clcb == nullptr) {
     log::error("Cannot cancel current op is not get dev name");
     return false;
   }
@@ -625,7 +625,7 @@ bool GAP_BleCancelReadPeerDevName(const RawAddress& peer_bda) {
     }
   }
 
-  cl_op_cmpl(*p_clcb, false, 0, NULL);
+  cl_op_cmpl(*p_clcb, false, 0, nullptr);
 
   return true;
 }

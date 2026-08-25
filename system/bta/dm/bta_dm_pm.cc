@@ -123,7 +123,7 @@ void bta_dm_disable_pm(void) {
    * Deregister the PM callback from the system handling to prevent
    * re-enabling the PM timers after this call if the callback is invoked.
    */
-  bta_sys_pm_register(NULL);
+  bta_sys_pm_register(nullptr);
 
   /* Need to stop all active timers. */
   for (int i = 0; i < BTA_DM_NUM_PM_TIMER; i++) {
@@ -310,7 +310,7 @@ void bta_dm_pm_start_timer(tBTA_PM_TIMER* p_timer, uint8_t timer_idx, uint64_t t
  *
  ******************************************************************************/
 static void bta_dm_pm_stop_timer_by_index(tBTA_PM_TIMER* p_timer, uint8_t timer_idx) {
-  if ((p_timer == NULL) || (timer_idx >= BTA_DM_PM_MODE_TIMER_MAX)) {
+  if ((p_timer == nullptr) || (timer_idx >= BTA_DM_PM_MODE_TIMER_MAX)) {
     return;
   }
 
@@ -351,7 +351,7 @@ void bta_dm_sniff_cback(uint8_t id, uint8_t app_id, const RawAddress& peer_addr)
   uint64_t timeout_ms = 0;
 
   BtaDmLink* p_link = bta_dm_find_link(peer_addr);
-  if (p_link == NULL) {
+  if (p_link == nullptr) {
     log::info("No peer device found: {}", peer_addr);
     return;
   }
@@ -531,9 +531,9 @@ static void bta_dm_pm_cback(tBTA_SYS_CONN_STATUS status, const tBTA_SYS_ID id, u
       log::debug("Do not perform SSR when AVDTP start");
     }
   } else {
-    uint8_t* p = NULL;
+    uint8_t* p = nullptr;
     if (bluetooth::shim::GetController()->SupportsSniffSubrating() &&
-        ((NULL != (p = get_btm_client_interface().peer.BTM_ReadRemoteFeatures(peer_addr))) &&
+        ((nullptr != (p = get_btm_client_interface().peer.BTM_ReadRemoteFeatures(peer_addr))) &&
          HCI_SNIFF_SUB_RATE_SUPPORTED(p)) &&
         (index == BTA_DM_PM_SSR0)) {
       if (status == BTA_SYS_SCO_OPEN) {
@@ -575,7 +575,7 @@ static void bta_dm_pm_set_mode(const RawAddress& peer_addr, tBTA_DM_PM_ACTION pm
   const tBTA_DM_PM_SPEC* p_pm_spec;
   const tBTA_DM_PM_ACTN* p_act0;
   const tBTA_DM_PM_ACTN* p_act1;
-  tBTA_DM_SRVCS* p_srvcs = NULL;
+  tBTA_DM_SRVCS* p_srvcs = nullptr;
   bool timer_started = false;
   uint8_t timer_idx, available_timer = BTA_DM_PM_MODE_TIMER_MAX;
   uint64_t remaining_ms = 0;

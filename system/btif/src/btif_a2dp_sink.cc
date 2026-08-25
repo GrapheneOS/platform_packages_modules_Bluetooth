@@ -546,7 +546,7 @@ static void btif_a2dp_sink_avk_handle_timer() {
   log::debug("process frames begin");
   while (true) {
     p_msg = (BT_HDR*)fixed_queue_try_dequeue(btif_a2dp_sink_cb.rx_audio_queue);
-    if (p_msg == NULL) {
+    if (p_msg == nullptr) {
       break;
     }
 

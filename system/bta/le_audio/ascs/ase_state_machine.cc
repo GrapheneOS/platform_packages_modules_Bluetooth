@@ -665,7 +665,7 @@ void AscsAseStateMachine::Dump(std::stringstream& stream) const {
 }
 
 std::ostream& operator<<(std::ostream& out, const AscsAseStateMachine::StateId& value) {
-  const char* ch = 0;
+  const char* ch = nullptr;
   switch (value) {
     CASE_SET_PTR_TO_TOKEN_STR(AscsAseStateMachine::StateId, IDLE);
     CASE_SET_PTR_TO_TOKEN_STR(AscsAseStateMachine::StateId, CODEC_CONFIGURED);
@@ -682,7 +682,7 @@ std::ostream& operator<<(std::ostream& out, const AscsAseStateMachine::StateId& 
 }
 
 std::ostream& operator<<(std::ostream& out, const AscsAseStateMachine::Events& value) {
-  const char* ch = 0;
+  const char* ch = nullptr;
   switch (value) {
     CASE_SET_PTR_TO_TOKEN_STR(AscsAseStateMachine::Events, CONFIG_CODEC);
     CASE_SET_PTR_TO_TOKEN_STR(AscsAseStateMachine::Events, CONFIG_QOS);

@@ -132,7 +132,7 @@ struct eatt_impl {
     eatt_dev->eatt_channels.erase(lcid);
 
     if (eatt_dev->eatt_channels.size() == 0) {
-      eatt_dev->eatt_tcb_ = NULL;
+      eatt_dev->eatt_tcb_ = nullptr;
     }
   }
 
@@ -679,8 +679,8 @@ struct eatt_impl {
     while (iter != eatt_dev->eatt_channels.end()) {
       EattChannel* channel = iter->second.get();
 
-      fixed_queue_free(channel->server_outstanding_cmd_.multi_rsp_q, NULL);
-      channel->server_outstanding_cmd_.multi_rsp_q = NULL;
+      fixed_queue_free(channel->server_outstanding_cmd_.multi_rsp_q, nullptr);
+      channel->server_outstanding_cmd_.multi_rsp_q = nullptr;
       iter++;
     }
   }

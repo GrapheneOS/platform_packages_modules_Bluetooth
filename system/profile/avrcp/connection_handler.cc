@@ -379,7 +379,7 @@ void ConnectionHandler::AcceptorControlCb(uint8_t handle, tAVRC_EVENT event, Avc
   switch (event) {
     case AVRC_OPEN_IND_EVT: {
       log::info("Connection Opened Event");
-      if (peer_addr == NULL) {
+      if (peer_addr == nullptr) {
         return;
       }
       if (btif_av_src_sink_coexist_enabled() && btif_av_peer_is_connected_source(*peer_addr)) {
@@ -545,7 +545,7 @@ void ConnectionHandler::SdpCb(RawAddress bdaddr, const SdpCallback& cb, tSDP_DIS
     log::info("Device {} supports remote control", bdaddr);
     peer_features |= BTA_AV_FEAT_RCCT;
 
-    if ((sdp_->FindAttributeInRec(sdp_record, ATTR_ID_BT_PROFILE_DESC_LIST)) != NULL) {
+    if ((sdp_->FindAttributeInRec(sdp_record, ATTR_ID_BT_PROFILE_DESC_LIST)) != nullptr) {
       /* get profile version (if failure, version parameter is not updated) */
       sdp_->FindProfileVersionInRec(sdp_record, UUID_SERVCLASS_AV_REMOTE_CONTROL,
                                     &peer_avrcp_version);
@@ -562,7 +562,7 @@ void ConnectionHandler::SdpCb(RawAddress bdaddr, const SdpCallback& cb, tSDP_DIS
         log::verbose("Get Supported categories");
         tSDP_DISC_ATTR* sdp_attribute =
                 sdp_->FindAttributeInRec(sdp_record, ATTR_ID_SUPPORTED_FEATURES);
-        if (sdp_attribute != NULL &&
+        if (sdp_attribute != nullptr &&
             SDP_DISC_ATTR_TYPE(sdp_attribute->attr_len_type) == UINT_DESC_TYPE &&
             SDP_DISC_ATTR_LEN(sdp_attribute->attr_len_type) >= 2) {
           log::verbose("Get Supported categories SDP ATTRIBUTES != null");
@@ -602,13 +602,13 @@ void ConnectionHandler::SdpCb(RawAddress bdaddr, const SdpCallback& cb, tSDP_DIS
                                   &peer_avrcp_target_version);
     log::verbose("Device {} peer avrcp target version=0x{:x}", bdaddr, peer_avrcp_target_version);
 
-    if ((sdp_->FindAttributeInRec(sdp_record, ATTR_ID_BT_PROFILE_DESC_LIST)) != NULL) {
+    if ((sdp_->FindAttributeInRec(sdp_record, ATTR_ID_BT_PROFILE_DESC_LIST)) != nullptr) {
       if (peer_avrcp_target_version >= AVRC_REV_1_4) {
         /* get supported categories */
         log::verbose("Get Supported categories");
         tSDP_DISC_ATTR* sdp_attribute =
                 sdp_->FindAttributeInRec(sdp_record, ATTR_ID_SUPPORTED_FEATURES);
-        if (sdp_attribute != NULL &&
+        if (sdp_attribute != nullptr &&
             SDP_DISC_ATTR_TYPE(sdp_attribute->attr_len_type) == UINT_DESC_TYPE &&
             SDP_DISC_ATTR_LEN(sdp_attribute->attr_len_type) >= 2) {
           log::verbose("Get Supported categories SDP ATTRIBUTES != null");

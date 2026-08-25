@@ -51,7 +51,7 @@ fixed_queue_t* fixed_queue_new(size_t capacity) {
   ret->mutex = new std::mutex;
   ret->capacity = capacity;
 
-  ret->list = list_new(NULL);
+  ret->list = list_new(nullptr);
   if (!ret->list) {
     goto error;
   }
@@ -69,8 +69,8 @@ fixed_queue_t* fixed_queue_new(size_t capacity) {
   return ret;
 
 error:
-  fixed_queue_free(ret, NULL);
-  return NULL;
+  fixed_queue_free(ret, nullptr);
+  return nullptr;
 }
 
 void fixed_queue_free(fixed_queue_t* queue, fixed_queue_free_cb free_cb) {
@@ -101,14 +101,14 @@ void fixed_queue_flush(fixed_queue_t* queue, fixed_queue_free_cb free_cb) {
 
   while (!fixed_queue_is_empty(queue)) {
     void* data = fixed_queue_try_dequeue(queue);
-    if (free_cb != NULL) {
+    if (free_cb != nullptr) {
       free_cb(data);
     }
   }
 }
 
 bool fixed_queue_is_empty(fixed_queue_t* queue) {
-  if (queue == NULL) {
+  if (queue == nullptr) {
     return true;
   }
 
@@ -117,7 +117,7 @@ bool fixed_queue_is_empty(fixed_queue_t* queue) {
 }
 
 size_t fixed_queue_length(fixed_queue_t* queue) {
-  if (queue == NULL) {
+  if (queue == nullptr) {
     return 0;
   }
 
@@ -126,14 +126,14 @@ size_t fixed_queue_length(fixed_queue_t* queue) {
 }
 
 size_t fixed_queue_capacity(fixed_queue_t* queue) {
-  log::assert_that(queue != NULL, "assert failed: queue != NULL");
+  log::assert_that(queue != nullptr, "assert failed: queue != NULL");
 
   return queue->capacity;
 }
 
 void fixed_queue_enqueue(fixed_queue_t* queue, void* data) {
-  log::assert_that(queue != NULL, "assert failed: queue != NULL");
-  log::assert_that(data != NULL, "assert failed: data != NULL");
+  log::assert_that(queue != nullptr, "assert failed: queue != NULL");
+  log::assert_that(data != nullptr, "assert failed: data != NULL");
 
   semaphore_wait(queue->enqueue_sem);
 
@@ -146,11 +146,11 @@ void fixed_queue_enqueue(fixed_queue_t* queue, void* data) {
 }
 
 void* fixed_queue_dequeue(fixed_queue_t* queue) {
-  log::assert_that(queue != NULL, "assert failed: queue != NULL");
+  log::assert_that(queue != nullptr, "assert failed: queue != NULL");
 
   semaphore_wait(queue->dequeue_sem);
 
-  void* ret = NULL;
+  void* ret = nullptr;
   {
     std::lock_guard<std::mutex> lock(*queue->mutex);
     ret = list_front(queue->list);
@@ -163,8 +163,8 @@ void* fixed_queue_dequeue(fixed_queue_t* queue) {
 }
 
 bool fixed_queue_try_enqueue(fixed_queue_t* queue, void* data) {
-  log::assert_that(queue != NULL, "assert failed: queue != NULL");
-  log::assert_that(data != NULL, "assert failed: data != NULL");
+  log::assert_that(queue != nullptr, "assert failed: queue != NULL");
+  log::assert_that(data != nullptr, "assert failed: data != NULL");
 
   if (!semaphore_try_wait(queue->enqueue_sem)) {
     return false;
@@ -180,15 +180,15 @@ bool fixed_queue_try_enqueue(fixed_queue_t* queue, void* data) {
 }
 
 void* fixed_queue_try_dequeue(fixed_queue_t* queue) {
-  if (queue == NULL) {
-    return NULL;
+  if (queue == nullptr) {
+    return nullptr;
   }
 
   if (!semaphore_try_wait(queue->dequeue_sem)) {
-    return NULL;
+    return nullptr;
   }
 
-  void* ret = NULL;
+  void* ret = nullptr;
   {
     std::lock_guard<std::mutex> lock(*queue->mutex);
     ret = list_front(queue->list);
@@ -201,26 +201,26 @@ void* fixed_queue_try_dequeue(fixed_queue_t* queue) {
 }
 
 void* fixed_queue_try_peek_first(fixed_queue_t* queue) {
-  if (queue == NULL) {
-    return NULL;
+  if (queue == nullptr) {
+    return nullptr;
   }
 
   std::lock_guard<std::mutex> lock(*queue->mutex);
-  return list_is_empty(queue->list) ? NULL : list_front(queue->list);
+  return list_is_empty(queue->list) ? nullptr : list_front(queue->list);
 }
 
 void* fixed_queue_try_peek_last(fixed_queue_t* queue) {
-  if (queue == NULL) {
-    return NULL;
+  if (queue == nullptr) {
+    return nullptr;
   }
 
   std::lock_guard<std::mutex> lock(*queue->mutex);
-  return list_is_empty(queue->list) ? NULL : list_back(queue->list);
+  return list_is_empty(queue->list) ? nullptr : list_back(queue->list);
 }
 
 void* fixed_queue_try_remove_from_queue(fixed_queue_t* queue, void* data) {
-  if (queue == NULL) {
-    return NULL;
+  if (queue == nullptr) {
+    return nullptr;
   }
 
   bool removed = false;
@@ -236,11 +236,11 @@ void* fixed_queue_try_remove_from_queue(fixed_queue_t* queue, void* data) {
     semaphore_post(queue->enqueue_sem);
     return data;
   }
-  return NULL;
+  return nullptr;
 }
 
 list_t* fixed_queue_get_list(fixed_queue_t* queue) {
-  log::assert_that(queue != NULL, "assert failed: queue != NULL");
+  log::assert_that(queue != nullptr, "assert failed: queue != NULL");
 
   // NOTE: Using the list in this way is not thread-safe.
   // Using this list in any context where threads can call other functions
@@ -249,20 +249,20 @@ list_t* fixed_queue_get_list(fixed_queue_t* queue) {
 }
 
 int fixed_queue_get_dequeue_fd(const fixed_queue_t* queue) {
-  log::assert_that(queue != NULL, "assert failed: queue != NULL");
+  log::assert_that(queue != nullptr, "assert failed: queue != NULL");
   return semaphore_get_fd(queue->dequeue_sem);
 }
 
 int fixed_queue_get_enqueue_fd(const fixed_queue_t* queue) {
-  log::assert_that(queue != NULL, "assert failed: queue != NULL");
+  log::assert_that(queue != nullptr, "assert failed: queue != NULL");
   return semaphore_get_fd(queue->enqueue_sem);
 }
 
 void fixed_queue_register_dequeue(fixed_queue_t* queue, reactor_t* reactor, fixed_queue_cb ready_cb,
                                   void* context) {
-  log::assert_that(queue != NULL, "assert failed: queue != NULL");
-  log::assert_that(reactor != NULL, "assert failed: reactor != NULL");
-  log::assert_that(ready_cb != NULL, "assert failed: ready_cb != NULL");
+  log::assert_that(queue != nullptr, "assert failed: queue != NULL");
+  log::assert_that(reactor != nullptr, "assert failed: reactor != NULL");
+  log::assert_that(ready_cb != nullptr, "assert failed: ready_cb != NULL");
 
   // Make sure we're not already registered
   fixed_queue_unregister_dequeue(queue);
@@ -270,20 +270,20 @@ void fixed_queue_register_dequeue(fixed_queue_t* queue, reactor_t* reactor, fixe
   queue->dequeue_ready = ready_cb;
   queue->dequeue_context = context;
   queue->dequeue_object = reactor_register(reactor, fixed_queue_get_dequeue_fd(queue), queue,
-                                           internal_dequeue_ready, NULL);
+                                           internal_dequeue_ready, nullptr);
 }
 
 void fixed_queue_unregister_dequeue(fixed_queue_t* queue) {
-  log::assert_that(queue != NULL, "assert failed: queue != NULL");
+  log::assert_that(queue != nullptr, "assert failed: queue != NULL");
 
   if (queue->dequeue_object) {
     reactor_unregister(queue->dequeue_object);
-    queue->dequeue_object = NULL;
+    queue->dequeue_object = nullptr;
   }
 }
 
 static void internal_dequeue_ready(void* context) {
-  log::assert_that(context != NULL, "assert failed: context != NULL");
+  log::assert_that(context != nullptr, "assert failed: context != NULL");
 
   fixed_queue_t* queue = static_cast<fixed_queue_t*>(context);
   queue->dequeue_ready(queue, queue->dequeue_context);

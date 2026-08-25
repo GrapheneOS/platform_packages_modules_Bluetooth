@@ -76,7 +76,7 @@ static uint16_t a2dp_attr_list[] = {
  *
  *****************************************************************************/
 static void a2dp_sdp_cback(const RawAddress& /* bd_addr */, tSDP_STATUS status) {
-  tSDP_DISC_REC* p_rec = NULL;
+  tSDP_DISC_REC* p_rec = nullptr;
   tSDP_DISC_ATTR* p_attr;
   bool found = false;
   tA2DP_Service a2dp_svc;
@@ -90,7 +90,7 @@ static void a2dp_sdp_cback(const RawAddress& /* bd_addr */, tSDP_STATUS status) 
     do {
       /* get next record; if none found, we're done */
       if ((p_rec = get_legacy_stack_sdp_api()->SDP_FindServiceInDb(
-                   a2dp_cb.find.p_db, a2dp_cb.find.service_uuid, p_rec)) == NULL) {
+                   a2dp_cb.find.p_db, a2dp_cb.find.service_uuid, p_rec)) == nullptr) {
         break;
       }
       memset(&a2dp_svc, 0, sizeof(tA2DP_Service));
@@ -98,7 +98,7 @@ static void a2dp_sdp_cback(const RawAddress& /* bd_addr */, tSDP_STATUS status) 
 
       /* get service name */
       if ((p_attr = get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(
-                   p_rec, ATTR_ID_SERVICE_NAME)) != NULL) {
+                   p_rec, ATTR_ID_SERVICE_NAME)) != nullptr) {
         if (SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == TEXT_STR_DESC_TYPE) {
           a2dp_svc.p_service_name = (char*)p_attr->attr_value.v.array;
           a2dp_svc.service_len = SDP_DISC_ATTR_LEN(p_attr->attr_len_type);
@@ -111,7 +111,7 @@ static void a2dp_sdp_cback(const RawAddress& /* bd_addr */, tSDP_STATUS status) 
 
       /* get provider name */
       if ((p_attr = get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(
-                   p_rec, ATTR_ID_PROVIDER_NAME)) != NULL) {
+                   p_rec, ATTR_ID_PROVIDER_NAME)) != nullptr) {
         if (SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == TEXT_STR_DESC_TYPE) {
           a2dp_svc.p_provider_name = (char*)p_attr->attr_value.v.array;
           a2dp_svc.provider_len = SDP_DISC_ATTR_LEN(p_attr->attr_len_type);
@@ -124,7 +124,7 @@ static void a2dp_sdp_cback(const RawAddress& /* bd_addr */, tSDP_STATUS status) 
 
       /* get supported features */
       if ((p_attr = get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(
-                   p_rec, ATTR_ID_SUPPORTED_FEATURES)) != NULL) {
+                   p_rec, ATTR_ID_SUPPORTED_FEATURES)) != nullptr) {
         if (SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == UINT_DESC_TYPE &&
             SDP_DISC_ATTR_LEN(p_attr->attr_len_type) >= 2) {
           a2dp_svc.features = p_attr->attr_value.v.u16;
@@ -231,14 +231,14 @@ bool A2DP_AddRecord(uint16_t service_uuid, char* p_service_name, char* p_provide
   }
 
   /* add provider name */
-  if (p_provider_name != NULL) {
+  if (p_provider_name != nullptr) {
     result &= get_legacy_stack_sdp_api()->SDP_AddAttribute(
             sdp_handle, ATTR_ID_PROVIDER_NAME, TEXT_STR_DESC_TYPE,
             (uint32_t)(strlen(p_provider_name) + 1), (uint8_t*)p_provider_name);
   }
 
   /* add service name */
-  if (p_service_name != NULL) {
+  if (p_service_name != nullptr) {
     result &= get_legacy_stack_sdp_api()->SDP_AddAttribute(
             sdp_handle, ATTR_ID_SERVICE_NAME, TEXT_STR_DESC_TYPE,
             (uint32_t)(strlen(p_service_name) + 1), (uint8_t*)p_service_name);
@@ -289,19 +289,19 @@ bool A2DP_AddRecord(uint16_t service_uuid, char* p_service_name, char* p_provide
 tA2DP_STATUS A2DP_FindService(uint16_t service_uuid, const RawAddress& bd_addr,
                               tA2DP_SDP_DB_PARAMS* p_db, const tA2DP_FIND_CBACK& p_cback) {
   if ((service_uuid != UUID_SERVCLASS_AUDIO_SOURCE && service_uuid != UUID_SERVCLASS_AUDIO_SINK) ||
-      p_db == NULL || p_cback.is_null()) {
+      p_db == nullptr || p_cback.is_null()) {
     log::error("Cannot find service for peer {} UUID 0x{:04x}: invalid parameters", bd_addr,
                service_uuid);
     return A2DP_FAIL;
   }
 
   if (a2dp_cb.find.service_uuid == UUID_SERVCLASS_AUDIO_SOURCE ||
-      a2dp_cb.find.service_uuid == UUID_SERVCLASS_AUDIO_SINK || a2dp_cb.find.p_db != NULL) {
+      a2dp_cb.find.service_uuid == UUID_SERVCLASS_AUDIO_SINK || a2dp_cb.find.p_db != nullptr) {
     log::error("Cannot find service for peer {} UUID 0x{:04x}: busy", bd_addr, service_uuid);
     return A2DP_BUSY;
   }
 
-  if (p_db->p_attrs == NULL || p_db->num_attr == 0) {
+  if (p_db->p_attrs == nullptr || p_db->num_attr == 0) {
     p_db->p_attrs = a2dp_attr_list;
     p_db->num_attr = A2DP_NUM_ATTR;
   }

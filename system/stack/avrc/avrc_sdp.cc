@@ -134,7 +134,7 @@ tSDP_STATUS AVRC_FindService(uint16_t service_uuid, const RawAddress& bd_addr,
   log::verbose("uuid: {:x}", service_uuid);
   if ((service_uuid != UUID_SERVCLASS_AV_REM_CTRL_TARGET &&
        service_uuid != UUID_SERVCLASS_AV_REMOTE_CONTROL) ||
-      p_db == NULL || p_db->p_db == NULL || find_cback.is_null()) {
+      p_db == nullptr || p_db->p_db == nullptr || find_cback.is_null()) {
     log::error("Failed to find service for {}, bad parameters", bd_addr);
     return tSDP_STATUS::SDP_ILLEGAL_PARAMETER;
   }
@@ -146,7 +146,7 @@ tSDP_STATUS AVRC_FindService(uint16_t service_uuid, const RawAddress& bd_addr,
     return tSDP_STATUS::SDP_NO_RESOURCES;
   }
 
-  if (p_db->p_attrs == NULL || p_db->num_attr == 0) {
+  if (p_db->p_attrs == nullptr || p_db->num_attr == 0) {
     p_db->p_attrs = a2dp_attr_list_sdp;
     p_db->num_attr = AVRC_NUM_ATTR;
   }
@@ -329,14 +329,14 @@ tSDP_STATUS AVRC_AddRecord(uint16_t service_uuid, const char* p_service_name,
           sdp_handle, ATTR_ID_SUPPORTED_FEATURES, UINT_DESC_TYPE, (uint32_t)2, (uint8_t*)temp);
 
   /* add provider name */
-  if (p_provider_name != NULL) {
+  if (p_provider_name != nullptr) {
     result &= get_legacy_stack_sdp_api()->SDP_AddAttribute(
             sdp_handle, ATTR_ID_PROVIDER_NAME, TEXT_STR_DESC_TYPE,
             (uint32_t)(strlen(p_provider_name) + 1), (uint8_t*)p_provider_name);
   }
 
   /* add service name */
-  if (p_service_name != NULL) {
+  if (p_service_name != nullptr) {
     result &= get_legacy_stack_sdp_api()->SDP_AddAttribute(
             sdp_handle, ATTR_ID_SERVICE_NAME, TEXT_STR_DESC_TYPE,
             (uint32_t)(strlen(p_service_name) + 1), (uint8_t*)p_service_name);

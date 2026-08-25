@@ -61,7 +61,7 @@ static void btm_ble_cont_energy_cmpl_cback(tBTM_VSC_CMPL* p_params) {
   log::verbose("energy_info status={},tx_t={}, rx_t={}, ener_used={}, idle_t={}", status,
                total_tx_time, total_rx_time, total_energy_used, total_idle_time);
 
-  if (NULL != ble_energy_info_cb.p_ener_cback) {
+  if (nullptr != ble_energy_info_cb.p_ener_cback) {
     ble_energy_info_cb.p_ener_cback(total_tx_time, total_rx_time, total_idle_time,
                                     total_energy_used, static_cast<tHCI_STATUS>(status));
   }
@@ -93,7 +93,7 @@ tBTM_STATUS BTM_BleGetEnergyInfo(tBTM_BLE_ENERGY_INFO_CBACK* p_ener_cback) {
   }
 
   ble_energy_info_cb.p_ener_cback = p_ener_cback;
-  get_btm_client_interface().vendor.BTM_VendorSpecificCommand(HCI_BLE_ENERGY_INFO, 0, NULL,
+  get_btm_client_interface().vendor.BTM_VendorSpecificCommand(HCI_BLE_ENERGY_INFO, 0, nullptr,
                                                               btm_ble_cont_energy_cmpl_cback);
   return tBTM_STATUS::BTM_CMD_STARTED;
 }

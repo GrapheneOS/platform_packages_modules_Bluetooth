@@ -40,7 +40,7 @@ static jmethodID method_onConnectionStateChanged;
 static jmethodID method_onAudioStateChanged;
 static jmethodID method_onAudioConfigChanged;
 
-static jobject mCallbacksObj = NULL;
+static jobject mCallbacksObj = nullptr;
 static jfieldID sCallbacksField;
 static std::shared_timed_mutex callbacks_mutex;
 
@@ -108,15 +108,15 @@ static void initNative(JNIEnv* env, jobject object, jint maxConnectedAudioDevice
   std::unique_lock<std::shared_timed_mutex> lock(callbacks_mutex);
 
   const bt_interface_t* btInf = getBluetoothInterface();
-  if (btInf == NULL) {
+  if (btInf == nullptr) {
     log::error("Bluetooth module is not loaded");
     return;
   }
 
-  if (mCallbacksObj != NULL) {
+  if (mCallbacksObj != nullptr) {
     log::warn("Cleaning up A2DP callback object");
     env->DeleteGlobalRef(mCallbacksObj);
-    mCallbacksObj = NULL;
+    mCallbacksObj = nullptr;
   }
 
   BtStatus status = btif_av_sink_init(&sBluetoothA2dpCallbacks, maxConnectedAudioDevices);
@@ -135,16 +135,16 @@ static void cleanupNative(JNIEnv* env, jobject /* object */) {
   std::unique_lock<std::shared_timed_mutex> lock(callbacks_mutex);
   const bt_interface_t* btInf = getBluetoothInterface();
 
-  if (btInf == NULL) {
+  if (btInf == nullptr) {
     log::error("Bluetooth module is not loaded");
     return;
   }
 
   btif_av_sink_cleanup();
 
-  if (mCallbacksObj != NULL) {
+  if (mCallbacksObj != nullptr) {
     env->DeleteGlobalRef(mCallbacksObj);
-    mCallbacksObj = NULL;
+    mCallbacksObj = nullptr;
   }
 }
 

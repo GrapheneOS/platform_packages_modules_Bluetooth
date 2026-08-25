@@ -296,7 +296,7 @@ void BTM_BleOpportunisticObserve(bool enable, tBTM_INQ_RESULTS_CB* p_results_cb)
   if (enable) {
     btm_cb.ble_ctr_cb.p_opportunistic_obs_results_cb = p_results_cb;
   } else {
-    btm_cb.ble_ctr_cb.p_opportunistic_obs_results_cb = NULL;
+    btm_cb.ble_ctr_cb.p_opportunistic_obs_results_cb = nullptr;
   }
 }
 
@@ -304,7 +304,7 @@ void BTM_BleTargetAnnouncementObserve(bool enable, tBTM_INQ_RESULTS_CB* p_result
   if (enable) {
     btm_cb.ble_ctr_cb.p_target_announcement_obs_results_cb = p_results_cb;
   } else {
-    btm_cb.ble_ctr_cb.p_target_announcement_obs_results_cb = NULL;
+    btm_cb.ble_ctr_cb.p_target_announcement_obs_results_cb = nullptr;
   }
 }
 
@@ -354,8 +354,8 @@ tBTM_STATUS BTM_BleObserve(bool start, uint8_t duration, tBTM_INQ_RESULTS_CB* p_
       btm_cb.ble_ctr_cb.p_obs_cmpl_cb = p_cmpl_cb;
       bluetooth::shim::GetScanning()->StartCsisScan(duration);
     } else {
-      btm_cb.ble_ctr_cb.p_obs_results_cb = NULL;
-      btm_cb.ble_ctr_cb.p_obs_cmpl_cb = NULL;
+      btm_cb.ble_ctr_cb.p_obs_results_cb = nullptr;
+      btm_cb.ble_ctr_cb.p_obs_cmpl_cb = nullptr;
       bluetooth::shim::GetScanning()->StopCsisScan();
     }
     return tBTM_STATUS::BTM_CMD_STARTED;
@@ -426,7 +426,7 @@ tBTM_STATUS BTM_BleObserve(bool start, uint8_t duration, tBTM_INQ_RESULTS_CB* p_
           /* start observer timer */
           uint64_t duration_ms = duration * 1000;
           alarm_set_on_mloop(btm_cb.ble_ctr_cb.observer_timer, duration_ms,
-                             btm_ble_observer_timer_timeout, NULL);
+                             btm_ble_observer_timer_timeout, nullptr);
         }
       }
     } else if (btm_cb.ble_ctr_cb.is_ble_observe_active()) {
@@ -458,7 +458,7 @@ tBTM_STATUS BTM_BleObserve(bool start, uint8_t duration, tBTM_INQ_RESULTS_CB* p_
  *
  ******************************************************************************/
 void BTM_BleGetVendorCapabilities(tBTM_BLE_VSC_CB* p_cmn_vsc_cb) {
-  if (NULL != p_cmn_vsc_cb) {
+  if (nullptr != p_cmn_vsc_cb) {
     *p_cmn_vsc_cb = btm_cb.cmn_ble_vsc_cb;
   }
 }
@@ -466,7 +466,7 @@ void BTM_BleGetVendorCapabilities(tBTM_BLE_VSC_CB* p_cmn_vsc_cb) {
 void BTM_BleGetDynamicAudioBuffer(tBTM_BT_DYNAMIC_AUDIO_BUFFER_CB p_dynamic_audio_buffer_cb[]) {
   log::verbose("BTM_BleGetDynamicAudioBuffer");
 
-  if (NULL != p_dynamic_audio_buffer_cb) {
+  if (nullptr != p_dynamic_audio_buffer_cb) {
     for (int i = 0; i < 32; i++) {
       p_dynamic_audio_buffer_cb[i] = btm_cb.dynamic_audio_buffer_cb[i];
     }
@@ -561,7 +561,7 @@ void BTM_BleReadControllerFeatures(tBTM_BLE_CTRL_FEATURES_CBACK* p_vsc_cback) {
     btm_ble_resolving_list_init(btm_cb.cmn_ble_vsc_cb.max_irk_list_sz);
   }
 
-  if (p_vsc_cback != NULL) {
+  if (p_vsc_cback != nullptr) {
     p_vsc_cback(tHCI_STATUS::HCI_SUCCESS);
   }
 }
@@ -810,7 +810,7 @@ tBTM_STATUS btm_ble_start_inquiry(uint8_t duration) {
     /* start inquiry timer */
     uint64_t duration_ms = duration * 1280;
     alarm_set_on_mloop(btm_cb.ble_ctr_cb.inq_var.inquiry_timer, duration_ms,
-                       btm_ble_inquiry_timer_timeout, NULL);
+                       btm_ble_inquiry_timer_timeout, nullptr);
   }
 
   btm_cb.neighbor.le_inquiry = {
@@ -894,7 +894,7 @@ tBTM_STATUS btm_ble_read_remote_name(const RawAddress& remote_bda, tBTM_NAME_CMP
   btm_cb.rnr.remname_dev_type = BT_DEVICE_TYPE_BLE;
 
   alarm_set_on_mloop(btm_cb.rnr.remote_name_timer, BTM_EXT_BLE_RMT_NAME_TIMEOUT_MS,
-                     btm_inq_remote_name_timer_timeout, NULL);
+                     btm_inq_remote_name_timer_timeout, nullptr);
 
   return tBTM_STATUS::BTM_CMD_STARTED;
 }
@@ -1006,7 +1006,7 @@ static uint8_t btm_ble_is_discoverable(const RawAddress& /* bda */,
       uint8_t data_len;
       const uint8_t* p_flag =
               AdvertiseDataParser::GetFieldByType(adv_data, BTM_BLE_AD_TYPE_FLAG, &data_len);
-      if (p_flag != NULL && data_len != 0) {
+      if (p_flag != nullptr && data_len != 0) {
         flag = *p_flag;
       }
     }
@@ -1085,7 +1085,7 @@ DEV_CLASS btm_ble_get_appearance_as_cod(std::vector<uint8_t> const& data) {
     }
 
     p_uuid16 = AdvertiseDataParser::GetFieldByType(data, BTM_BLE_AD_TYPE_16SRV_CMPL, &len);
-    if (p_uuid16 == NULL) {
+    if (p_uuid16 == nullptr) {
       return kDevClassUnclassified;
     }
 
@@ -1192,7 +1192,7 @@ static void btm_ble_update_inq_result(tINQ_DB_ENT* p_i, uint8_t addr_type,
 
   } else {
     const uint8_t* p_flag = AdvertiseDataParser::GetFieldByType(data, BTM_BLE_AD_TYPE_FLAG, &len);
-    if (p_flag != NULL && len != 0) {
+    if (p_flag != nullptr && len != 0) {
       has_advertising_flags = true;
       p_cur->flag = *p_flag;
       local_flag = *p_flag;
@@ -1366,9 +1366,9 @@ void btm_ble_process_adv_pkt_cont(uint16_t evt_type, tBLE_ADDR_TYPE addr_type,
   }
   /* If existing entry, use that, else get  a new one (possibly reusing the
    * oldest) */
-  if (p_i == NULL) {
+  if (p_i == nullptr) {
     p_i = btm_inq_db_new(bda, true);
-    if (p_i != NULL) {
+    if (p_i != nullptr) {
       btm_cb.btm_inq_vars.inq_cmpl_info.num_resp++;
       p_i->time_of_resp = bluetooth::common::time_get_os_boottime_ms();
     } else {
@@ -1504,9 +1504,9 @@ void btm_ble_process_adv_pkt_cont_for_inquiry(uint16_t evt_type, tBLE_ADDR_TYPE 
 
   /* If existing entry, use that, else get a new one (possibly reusing the
    * oldest) */
-  if (p_i == NULL) {
+  if (p_i == nullptr) {
     p_i = btm_inq_db_new(bda, true);
-    if (p_i != NULL) {
+    if (p_i != nullptr) {
       btm_cb.btm_inq_vars.inq_cmpl_info.num_resp++;
       p_i->time_of_resp = bluetooth::common::time_get_os_boottime_ms();
       btm_cb.neighbor.le_inquiry.results++;
@@ -1722,8 +1722,8 @@ static void btm_ble_stop_observe(void) {
 
   btm_cb.ble_ctr_cb.reset_ble_observe();
 
-  btm_cb.ble_ctr_cb.p_obs_results_cb = NULL;
-  btm_cb.ble_ctr_cb.p_obs_cmpl_cb = NULL;
+  btm_cb.ble_ctr_cb.p_obs_results_cb = nullptr;
+  btm_cb.ble_ctr_cb.p_obs_cmpl_cb = nullptr;
 
   if (!btm_cb.ble_ctr_cb.is_ble_scan_active()) {
     btm_ble_stop_scan();

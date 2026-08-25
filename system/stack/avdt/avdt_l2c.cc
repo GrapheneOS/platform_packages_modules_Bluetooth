@@ -63,15 +63,15 @@ const tL2CAP_APPL_INFO avdt_l2c_appl = {avdt_l2c_connect_ind_cback,
                                         avdt_l2c_config_ind_cback,
                                         avdt_l2c_config_cfm_cback,
                                         avdt_l2c_disconnect_ind_cback,
-                                        NULL,
+                                        nullptr,
                                         avdt_l2c_data_ind_cback,
                                         avdt_l2c_congestion_ind_cback,
-                                        NULL,
+                                        nullptr,
                                         avdt_on_l2cap_error,
-                                        NULL,
-                                        NULL,
-                                        NULL,
-                                        NULL};
+                                        nullptr,
+                                        nullptr,
+                                        nullptr,
+                                        nullptr};
 
 /*******************************************************************************
  *
@@ -86,22 +86,22 @@ const tL2CAP_APPL_INFO avdt_l2c_appl = {avdt_l2c_connect_ind_cback,
 static void avdt_l2c_connect_ind_cback(const RawAddress& bd_addr, uint16_t lcid, uint16_t /* psm */,
                                        uint8_t /* id */) {
   AvdtpCcb* p_ccb;
-  AvdtpTransportChannel* p_tbl = NULL;
+  AvdtpTransportChannel* p_tbl = nullptr;
   tL2CAP_CONN result;
 
   log::verbose("lcid: 0x{:04x}, bd_addr: {}", lcid, bd_addr);
   /* do we already have a control channel for this peer? */
   p_ccb = avdt_ccb_by_bd(bd_addr);
-  if (p_ccb == NULL) {
+  if (p_ccb == nullptr) {
     /* no, allocate ccb */
     int channel_index = BTA_AvObtainPeerChannelIndex(bd_addr);
     if (channel_index >= 0) {
       p_ccb = avdt_ccb_alloc_by_channel_index(bd_addr, channel_index);
     }
-    if (p_ccb == NULL) {
+    if (p_ccb == nullptr) {
       p_ccb = avdt_ccb_alloc(bd_addr);
     }
-    if (p_ccb == NULL) {
+    if (p_ccb == nullptr) {
       /* no ccb available, reject L2CAP connection */
       log::warn("no ccb available, reject imcoming L2CAP connection for {}", bd_addr);
       result = tL2CAP_CONN::NO_RESOURCES;
@@ -114,7 +114,7 @@ static void avdt_l2c_connect_ind_cback(const RawAddress& bd_addr, uint16_t lcid,
   } else {
     /* deal with simultaneous control channel connect case */
     p_tbl = avdt_ad_tc_tbl_by_st(AVDT_CHAN_SIG, p_ccb, AVDT_AD_ST_CONN);
-    if (p_tbl != NULL) {
+    if (p_tbl != nullptr) {
       if (com_android_bluetooth_flags_a2dp_l2cap_collision_coverage()) {
         /* Collision detected. Per AVDTP specification, the device that receives
          * the L2CAP_CONNECT_IND while it is in a connecting state shall accept
@@ -131,17 +131,17 @@ static void avdt_l2c_connect_ind_cback(const RawAddress& bd_addr, uint16_t lcid,
 
         /* Reallocate the CCB and TC table entries for the incoming connection. */
         p_ccb = avdt_ccb_by_bd(bd_addr);
-        if (p_ccb == NULL) {
+        if (p_ccb == nullptr) {
           int channel_index = BTA_AvObtainPeerChannelIndex(bd_addr);
           if (channel_index >= 0) {
             p_ccb = avdt_ccb_alloc_by_channel_index(bd_addr, channel_index);
           }
-          if (p_ccb == NULL) {
+          if (p_ccb == nullptr) {
             p_ccb = avdt_ccb_alloc(bd_addr);
           }
         }
 
-        if (p_ccb == NULL) {
+        if (p_ccb == nullptr) {
           /* still no ccb available after aborting the outgoing connection,
            * reject the incoming L2CAP connection. */
           log::warn("still no ccb available, reject imcoming L2CAP connection for {}", bd_addr);
@@ -160,7 +160,7 @@ static void avdt_l2c_connect_ind_cback(const RawAddress& bd_addr, uint16_t lcid,
        * for this ccb?
        */
       p_tbl = avdt_ad_tc_tbl_by_st(AVDT_CHAN_MEDIA, p_ccb, AVDT_AD_ST_ACP);
-      if (p_tbl != NULL) {
+      if (p_tbl != nullptr) {
         log::verbose("lcid: 0x{:04x} AVDT_CHAN_MEDIA", lcid);
         /* yes; proceed with connection */
         result = tL2CAP_CONN::OK;
@@ -169,7 +169,7 @@ static void avdt_l2c_connect_ind_cback(const RawAddress& bd_addr, uint16_t lcid,
          * channel for this ccb?
          */
         p_tbl = avdt_ad_tc_tbl_by_st(AVDT_CHAN_REPORT, p_ccb, AVDT_AD_ST_ACP);
-        if (p_tbl != NULL) {
+        if (p_tbl != nullptr) {
           log::verbose("lcid: 0x{:04x} AVDT_CHAN_REPORT", lcid);
           /* yes; proceed with connection */
           result = tL2CAP_CONN::OK;
@@ -213,13 +213,13 @@ static void avdt_on_l2cap_error(uint16_t lcid, tL2CAP_CONN result) {
 
   /* look up info for this channel */
   p_tbl = avdt_ad_tc_tbl_by_lcid(lcid);
-  if (p_tbl == NULL) {
+  if (p_tbl == nullptr) {
     log::warn("Adaptation layer transport channel table is NULL");
     return;
   }
 
   p_ccb = avdt_ccb_by_idx(p_tbl->ccb_idx);
-  if (p_ccb != NULL) {
+  if (p_ccb != nullptr) {
     bluetooth::metrics::LogAvdtpL2capErrorEvent(p_ccb->peer_addr, result);
   }
   avdt_ad_tc_close_ind(p_tbl);
@@ -241,13 +241,13 @@ static void avdt_l2c_connect_cfm_cback(uint16_t lcid, tL2CAP_CONN result) {
 
   log::verbose("lcid: 0x{:04x}, result: {}", lcid, result);
   p_tbl = avdt_ad_tc_tbl_by_lcid(lcid);
-  if (p_tbl == NULL) {
+  if (p_tbl == nullptr) {
     log::warn("Adaptation layer transport channel table is NULL");
     return;
   }
 
   p_ccb = avdt_ccb_by_idx(p_tbl->ccb_idx);
-  if (p_ccb != NULL) {
+  if (p_ccb != nullptr) {
     bluetooth::metrics::LogAvdtpL2capEvent(
             p_ccb->peer_addr,
             bluetooth::metrics::EventType::AVDTP_L2CAP_CONNECTION_RESPONSE_RECEIVED, result);
@@ -268,7 +268,7 @@ static void avdt_l2c_connect_cfm_cback(uint16_t lcid, tL2CAP_CONN result) {
     return;
   }
 
-  if (p_ccb == NULL) {
+  if (p_ccb == nullptr) {
     log::warn("p_ccb is NULL");
     return;
   }
@@ -300,7 +300,7 @@ static void avdt_l2c_config_cfm_cback(uint16_t lcid, uint16_t initiator, tL2CAP_
 
   /* look up info for this channel */
   p_tbl = avdt_ad_tc_tbl_by_lcid(lcid);
-  if (p_tbl == NULL) {
+  if (p_tbl == nullptr) {
     log::warn("Adaptation layer transport channel table is NULL");
     return;
   }
@@ -334,7 +334,7 @@ static void avdt_l2c_config_ind_cback(uint16_t lcid, tL2CAP_CFG_INFO* p_cfg) {
 
   /* look up info for this channel */
   p_tbl = avdt_ad_tc_tbl_by_lcid(lcid);
-  if (p_tbl == NULL) {
+  if (p_tbl == nullptr) {
     log::warn("Adaptation layer transport channel table is NULL");
     return;
   }
@@ -365,13 +365,13 @@ static void avdt_l2c_disconnect_ind_cback(uint16_t lcid, bool ack_needed) {
   log::verbose("lcid: 0x{:04x}, ack_needed: {}", lcid, ack_needed);
   /* look up info for this channel */
   p_tbl = avdt_ad_tc_tbl_by_lcid(lcid);
-  if (p_tbl == NULL) {
+  if (p_tbl == nullptr) {
     log::warn("Adaptation layer transport channel table is NULL");
     return;
   }
 
   p_ccb = avdt_ccb_by_idx(p_tbl->ccb_idx);
-  if (p_ccb != NULL) {
+  if (p_ccb != nullptr) {
     bluetooth::metrics::LogAvdtpL2capEvent(
             p_ccb->peer_addr,
             bluetooth::metrics::EventType::AVDTP_L2CAP_DISCONNECTION_REQUEST_RECEIVED,
@@ -397,7 +397,7 @@ static void avdt_l2c_congestion_ind_cback(uint16_t lcid, bool is_congested) {
   log::verbose("lcid: 0x{:04x}, is_congested: {}", lcid, is_congested);
   /* look up info for this channel */
   p_tbl = avdt_ad_tc_tbl_by_lcid(lcid);
-  if (p_tbl == NULL) {
+  if (p_tbl == nullptr) {
     log::warn("Adaptation layer transport channel table is NULL");
     return;
   }
@@ -419,7 +419,7 @@ static void avdt_l2c_data_ind_cback(uint16_t lcid, BT_HDR* p_buf) {
 
   /* look up info for this channel */
   p_tbl = avdt_ad_tc_tbl_by_lcid(lcid);
-  if (p_tbl == NULL) {
+  if (p_tbl == nullptr) {
     log::warn("Adaptation layer transport channel table is NULL");
     osi_free(p_buf);
     return;

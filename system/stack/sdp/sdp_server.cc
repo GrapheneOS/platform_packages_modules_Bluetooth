@@ -168,7 +168,7 @@ static void process_service_search(tCONN_CB* p_ccb, uint16_t trans_num, uint16_t
   uint8_t *p_rsp, *p_rsp_start, *p_rsp_param_len;
   uint16_t rsp_param_len, num_rsp_handles, xx;
   uint32_t rsp_handles[SDP_MAX_RECORDS] = {0};
-  const tSDP_RECORD* p_rec = NULL;
+  const tSDP_RECORD* p_rec = nullptr;
   bool is_cont = false;
 
   p_req = sdpu_extract_uid_seq(p_req, param_len, &uid_seq);
@@ -348,7 +348,7 @@ static void process_service_attr_req(tCONN_CB* p_ccb, uint16_t trans_num, uint16
   }
 
   if (max_list_len < 4) {
-    sdpu_build_n_send_error(p_ccb, trans_num, tSDP_STATUS::SDP_ILLEGAL_PARAMETER, NULL);
+    sdpu_build_n_send_error(p_ccb, trans_num, tSDP_STATUS::SDP_ILLEGAL_PARAMETER, nullptr);
     return;
   }
 
@@ -386,7 +386,7 @@ static void process_service_attr_req(tCONN_CB* p_ccb, uint16_t trans_num, uint16
     p_rsp = &p_ccb->rsp_list[3];  // Leave space for data elem descr
 
     // Reset continuation parameters in p_ccb
-    p_ccb->cont_info.prev_sdp_rec = NULL;
+    p_ccb->cont_info.prev_sdp_rec = nullptr;
     p_ccb->cont_info.next_attr_index = 0;
     p_ccb->cont_info.attr_offset = 0;
   }
@@ -438,7 +438,7 @@ static void process_service_attr_req(tCONN_CB* p_ccb, uint16_t trans_num, uint16
     if (p_attr->len > SDP_MAX_ATTR_LEN) {
       log::error("SDP attr too big: SDP_MAX_ATTR_LEN={},attr_len={},val_len={}", SDP_MAX_ATTR_LEN,
                  attr_len, p_attr->len);
-      sdpu_build_n_send_error(p_ccb, trans_num, tSDP_STATUS::SDP_NO_RESOURCES, NULL);
+      sdpu_build_n_send_error(p_ccb, trans_num, tSDP_STATUS::SDP_NO_RESOURCES, nullptr);
       return;
     }
 
@@ -613,7 +613,7 @@ static void process_service_search_attr_req(tCONN_CB* p_ccb, uint16_t trans_num,
   memcpy(&attr_seq_sav, &attr_seq, sizeof(tSDP_ATTR_SEQ));
 
   if (max_list_len < 4) {
-    sdpu_build_n_send_error(p_ccb, trans_num, tSDP_STATUS::SDP_ILLEGAL_PARAMETER, NULL);
+    sdpu_build_n_send_error(p_ccb, trans_num, tSDP_STATUS::SDP_ILLEGAL_PARAMETER, nullptr);
     return;
   }
 
@@ -651,7 +651,7 @@ static void process_service_search_attr_req(tCONN_CB* p_ccb, uint16_t trans_num,
     p_rsp = &p_ccb->rsp_list[3];  // Leave space for data elem descr
 
     // Reset continuation parameters in p_ccb
-    p_ccb->cont_info.prev_sdp_rec = NULL;
+    p_ccb->cont_info.prev_sdp_rec = nullptr;
     p_ccb->cont_info.next_attr_index = 0;
     p_ccb->cont_info.last_attr_seq_desc_sent = false;
     p_ccb->cont_info.attr_offset = 0;
@@ -719,7 +719,7 @@ static void process_service_search_attr_req(tCONN_CB* p_ccb, uint16_t trans_num,
       if (p_attr->len > SDP_MAX_ATTR_LEN) {
         log::error("SDP attr too big: SDP_MAX_ATTR_LEN={},attr_len={},val_len={}", SDP_MAX_ATTR_LEN,
                    attr_len, p_attr->len);
-        sdpu_build_n_send_error(p_ccb, trans_num, tSDP_STATUS::SDP_NO_RESOURCES, NULL);
+        sdpu_build_n_send_error(p_ccb, trans_num, tSDP_STATUS::SDP_NO_RESOURCES, nullptr);
         return;
       }
 
@@ -822,7 +822,7 @@ static void process_service_search_attr_req(tCONN_CB* p_ccb, uint16_t trans_num,
   //
   // TODO(sharvil): rewrite SDP server.
   if (is_cont && len_to_send == 0) {
-    sdpu_build_n_send_error(p_ccb, trans_num, tSDP_STATUS::SDP_INVALID_CONT_STATE, NULL);
+    sdpu_build_n_send_error(p_ccb, trans_num, tSDP_STATUS::SDP_INVALID_CONT_STATE, nullptr);
     return;
   }
 

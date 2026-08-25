@@ -602,7 +602,7 @@ static void bta_gattc_process_indicate(tCONN_ID conn_id, tGATTC_OPTYPE op,
   }
 
   tBTA_GATTC_RCB* p_clrcb = bta_gattc_cl_get_regcb(app_id);
-  if (p_clrcb == NULL) {
+  if (p_clrcb == nullptr) {
     log::error("indication/notif for unregistered app");
     if (op == GATTC_OPTYPE_INDICATION) {
       if (GATTC_SendHandleValueConfirm(conn_id, p_data->cid) != GATT_SUCCESS) {
@@ -614,7 +614,7 @@ static void bta_gattc_process_indicate(tCONN_ID conn_id, tGATTC_OPTYPE op,
   }
 
   tBTA_GATTC_SERV* p_srcb = bta_gattc_find_srcb(remote_bda);
-  if (p_srcb == NULL) {
+  if (p_srcb == nullptr) {
     log::error("indication/notif for unknown device, ignore");
     if (op == GATTC_OPTYPE_INDICATION) {
       if (GATTC_SendHandleValueConfirm(conn_id, p_data->cid) != GATT_SUCCESS) {
@@ -638,10 +638,10 @@ static void bta_gattc_process_indicate(tCONN_ID conn_id, tGATTC_OPTYPE op,
   if (bta_gattc_check_notif_registry(p_clrcb, p_srcb, &notify)) {
     tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_conn_id(conn_id);
     /* connection not open yet */
-    if (p_clcb == NULL) {
+    if (p_clcb == nullptr) {
       p_clcb = bta_gattc_clcb_alloc(app_id, remote_bda, transport);
 
-      if (p_clcb == NULL) {
+      if (p_clcb == nullptr) {
         log::error("No resources");
         return;
       }
@@ -651,7 +651,7 @@ static void bta_gattc_process_indicate(tCONN_ID conn_id, tGATTC_OPTYPE op,
       bta_gattc_conn(p_clcb);
     }
 
-    if (p_clcb != NULL) {
+    if (p_clcb != nullptr) {
       bta_gattc_proc_other_indication(p_clcb, op, p_data, &notify);
     }
   } else if (op == GATTC_OPTYPE_INDICATION) {

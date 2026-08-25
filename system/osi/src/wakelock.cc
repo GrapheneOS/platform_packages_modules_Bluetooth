@@ -37,7 +37,7 @@
 
 using namespace bluetooth;
 
-static bt_os_callouts_t* wakelock_os_callouts = NULL;
+static bt_os_callouts_t* wakelock_os_callouts = nullptr;
 static bool is_native = true;
 
 static const clockid_t CLOCK_ID = CLOCK_BOOTTIME;
@@ -87,7 +87,7 @@ static void update_wakelock_released_stats(bt_status_t released_status);
 
 void wakelock_set_os_callouts(bt_os_callouts_t* callouts) {
   wakelock_os_callouts = callouts;
-  is_native = (wakelock_os_callouts == NULL);
+  is_native = (wakelock_os_callouts == nullptr);
   log::info("set to {}", (is_native) ? "native" : "non-native");
 }
 

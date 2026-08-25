@@ -339,8 +339,8 @@ void BTA_AvProtectReq(tBTA_AV_HNDL hndl, uint8_t* p_data, uint16_t len) {
   p_buf->hdr.layer_specific = hndl;
   p_buf->hdr.event = BTA_AV_API_PROTECT_REQ_EVT;
   p_buf->len = len;
-  if (p_data == NULL) {
-    p_buf->p_data = NULL;
+  if (p_data == nullptr) {
+    p_buf->p_data = nullptr;
   } else {
     p_buf->p_data = (uint8_t*)(p_buf + 1);
     memcpy(p_buf->p_data, p_data, len);
@@ -369,8 +369,8 @@ void BTA_AvProtectRsp(tBTA_AV_HNDL hndl, uint8_t error_code, uint8_t* p_data, ui
   p_buf->hdr.event = BTA_AV_API_PROTECT_RSP_EVT;
   p_buf->len = len;
   p_buf->error_code = error_code;
-  if (p_data == NULL) {
-    p_buf->p_data = NULL;
+  if (p_data == nullptr) {
+    p_buf->p_data = nullptr;
   } else {
     p_buf->p_data = (uint8_t*)(p_buf + 1);
     memcpy(p_buf->p_data, p_data, len);
@@ -456,8 +456,8 @@ void BTA_AvVendorCmd(uint8_t rc_handle, uint8_t label, tBTA_AV_CODE cmd_code, ui
   p_buf->msg.company_id = p_bta_av_cfg->company_id;
   p_buf->label = label;
   p_buf->msg.vendor_len = len;
-  if (p_data == NULL) {
-    p_buf->msg.p_vendor_data = NULL;
+  if (p_data == nullptr) {
+    p_buf->msg.p_vendor_data = nullptr;
   } else {
     p_buf->msg.p_vendor_data = (uint8_t*)(p_buf + 1);
     memcpy(p_buf->msg.p_vendor_data, p_data, len);
@@ -494,8 +494,8 @@ void BTA_AvVendorRsp(uint8_t rc_handle, uint8_t label, tBTA_AV_CODE rsp_code, ui
   }
   p_buf->label = label;
   p_buf->msg.vendor_len = len;
-  if (p_data == NULL) {
-    p_buf->msg.p_vendor_data = NULL;
+  if (p_data == nullptr) {
+    p_buf->msg.p_vendor_data = nullptr;
   } else {
     p_buf->msg.p_vendor_data = (uint8_t*)(p_buf + 1);
     memcpy(p_buf->msg.p_vendor_data, p_data, len);

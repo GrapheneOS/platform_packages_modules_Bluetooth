@@ -56,7 +56,7 @@ public:
     if (!sCallbackEnv.valid()) {
       return;
     }
-    if (method_bqrDeliver == NULL) {
+    if (method_bqrDeliver == nullptr) {
       return;
     }
     if (mCallbacksObj == nullptr) {

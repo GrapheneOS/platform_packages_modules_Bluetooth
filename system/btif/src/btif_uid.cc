@@ -52,7 +52,7 @@ void uid_set_destroy(uid_set_t* set) {
     node = node->next;
     osi_free(temp);
   }
-  set->head = NULL;
+  set->head = nullptr;
   osi_free(set);
 }
 

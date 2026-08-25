@@ -918,7 +918,7 @@ void bta_dm_set_encryption(const RawAddress& bd_addr, tBT_TRANSPORT transport,
   }
 
   if (get_security_client_interface().BTM_SetEncryption(bd_addr, transport, bta_dm_encrypt_cback,
-                                                        NULL,
+                                                        nullptr,
                                                         sec_act) == tBTM_STATUS::BTM_CMD_STARTED) {
     p_link->p_encrypt_cback = p_callback;
     log::debug("Started encryption peer:{} transport:{}", bd_addr, bt_transport_text(transport));

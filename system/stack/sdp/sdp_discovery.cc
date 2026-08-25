@@ -206,7 +206,7 @@ static bool sdp_copy_raw_data(tCONN_CB* p_ccb, bool offset) {
   uint8_t* p_end;
   uint8_t type;
 
-  if (p_ccb->p_db == NULL || p_ccb->p_db->raw_data == NULL) {
+  if (p_ccb->p_db == nullptr || p_ccb->p_db->raw_data == nullptr) {
     return true;
   }
 
@@ -227,7 +227,7 @@ static bool sdp_copy_raw_data(tCONN_CB* p_ccb, bool offset) {
     type = *p++;
     uint8_t* old_p = p;
     p = sdpu_get_len_from_type(p, p_end, type, &list_len);
-    if (p == NULL || (p + list_len) > p_end) {
+    if (p == nullptr || (p + list_len) > p_end) {
       log::warn("bad length");
       return false;
     }
@@ -265,15 +265,15 @@ static tSDP_DISC_REC* add_record(tSDP_DISCOVERY_DB* p_db, const RawAddress& bd_a
 
   /* See if there is enough space in the database */
   if (p_db->mem_free < sizeof(tSDP_DISC_REC)) {
-    return NULL;
+    return nullptr;
   }
 
   p_rec = (tSDP_DISC_REC*)p_db->p_free_mem;
   p_db->p_free_mem += sizeof(tSDP_DISC_REC);
   p_db->mem_free -= sizeof(tSDP_DISC_REC);
 
-  p_rec->p_first_attr = NULL;
-  p_rec->p_next_rec = NULL;
+  p_rec->p_first_attr = nullptr;
+  p_rec->p_next_rec = nullptr;
 
   p_rec->remote_bd_addr = bd_addr;
 
@@ -319,14 +319,14 @@ static uint8_t* add_attr(uint8_t* p, uint8_t* p_end, tSDP_DISCOVERY_DB* p_db, tS
 
   if (p + sizeof(uint8_t) > p_end) {
     log::warn("bad arguments to add_addr");
-    return NULL;
+    return nullptr;
   }
 
   type = *p++;
   p = sdpu_get_len_from_type(p, p_end, type, &attr_len);
-  if (p == NULL || (p + attr_len) > p_end) {
+  if (p == nullptr || (p + attr_len) > p_end) {
     log::warn("bad length in attr_rsp");
-    return NULL;
+    return nullptr;
   }
   attr_len &= SDP_DISC_ATTR_LEN_MASK;
   attr_type = (type >> 3) & 0x0f;
@@ -341,7 +341,7 @@ static uint8_t* add_attr(uint8_t* p, uint8_t* p_end, tSDP_DISCOVERY_DB* p_db, tS
   p_attr_end = p + attr_len;
   if (p_attr_end > p_end) {
     log::warn("SDP - Attribute length beyond p_end");
-    return NULL;
+    return nullptr;
   }
 
   /* Ensure it is a multiple of 4 */
@@ -349,13 +349,13 @@ static uint8_t* add_attr(uint8_t* p, uint8_t* p_end, tSDP_DISCOVERY_DB* p_db, tS
 
   /* See if there is enough space in the database */
   if (p_db->mem_free < total_len) {
-    return NULL;
+    return nullptr;
   }
 
   p_attr = (tSDP_DISC_ATTR*)p_db->p_free_mem;
   p_attr->attr_id = attr_id;
   p_attr->attr_len_type = (uint16_t)attr_len | (attr_type << 12);
-  p_attr->p_next_attr = NULL;
+  p_attr->p_next_attr = nullptr;
 
   /* Store the attribute value */
   switch (attr_type) {
@@ -462,7 +462,7 @@ static uint8_t* add_attr(uint8_t* p, uint8_t* p_end, tSDP_DISCOVERY_DB* p_db, tS
         p = add_attr(p, p_end, p_db, p_rec, 0, p_attr, (uint8_t)(nest_level + 1));
 
         if (!p) {
-          return NULL;
+          return nullptr;
         }
       }
       break;
@@ -545,19 +545,19 @@ static uint8_t* save_attr_seq(tCONN_CB* p_ccb, uint8_t* p, uint8_t* p_msg_end) {
 
   if ((type >> 3) != DATA_ELE_SEQ_DESC_TYPE) {
     log::warn("SDP - Wrong type: 0x{:02x} in attr_rsp", type);
-    return NULL;
+    return nullptr;
   }
   p = sdpu_get_len_from_type(p, p_msg_end, type, &seq_len);
-  if (p == NULL || (p + seq_len) > p_msg_end) {
+  if (p == nullptr || (p + seq_len) > p_msg_end) {
     log::warn("SDP - Bad len in attr_rsp {}", seq_len);
-    return NULL;
+    return nullptr;
   }
 
   /* Create a record */
   p_rec = add_record(p_ccb->p_db, p_ccb->device_address);
   if (!p_rec) {
     log::warn("SDP - DB full add_record");
-    return NULL;
+    return nullptr;
   }
 
   p_seq_end = p + seq_len;
@@ -566,22 +566,22 @@ static uint8_t* save_attr_seq(tCONN_CB* p_ccb, uint8_t* p, uint8_t* p_msg_end) {
     /* First get the attribute ID */
     type = *p++;
     p = sdpu_get_len_from_type(p, p_msg_end, type, &attr_len);
-    if (p == NULL || (p + attr_len) > p_seq_end) {
+    if (p == nullptr || (p + attr_len) > p_seq_end) {
       log::warn("Bad len in attr_rsp {}", attr_len);
-      return NULL;
+      return nullptr;
     }
     if (((type >> 3) != UINT_DESC_TYPE) || (attr_len != 2)) {
       log::warn("SDP - Bad type: 0x{:02x} or len: {} in attr_rsp", type, attr_len);
-      return NULL;
+      return nullptr;
     }
     BE_STREAM_TO_UINT16(attr_id, p);
 
     /* Now, add the attribute value */
-    p = add_attr(p, p_seq_end, p_ccb->p_db, p_rec, attr_id, NULL, 0);
+    p = add_attr(p, p_seq_end, p_ccb->p_db, p_rec, attr_id, nullptr, 0);
 
     if (!p) {
       log::warn("SDP - DB full add_attr");
-      return NULL;
+      return nullptr;
     }
   }
 
@@ -630,7 +630,7 @@ static void process_service_search_attr_rsp(tCONN_CB* p_ccb, uint8_t* p_reply,
       return;
     }
 
-    if (p_ccb->rsp_list == NULL) {
+    if (p_ccb->rsp_list == nullptr) {
       p_ccb->rsp_list = (uint8_t*)osi_malloc(SDP_MAX_LIST_BYTE_COUNT);
     }
     memcpy(&p_ccb->rsp_list[p_ccb->list_len], p_reply, lists_byte_count);
@@ -653,7 +653,7 @@ static void process_service_search_attr_rsp(tCONN_CB* p_ccb, uint8_t* p_reply,
     uint16_t bytes_left = SDP_DATA_BUF_SIZE;
 
     /* If we don't have a valid discovery database, we can't do anything. */
-    if (p_ccb->p_db == NULL) {
+    if (p_ccb->p_db == nullptr) {
       log::warn("Attempted continuation or first time request with invalid discovery database");
       sdp_disconnect(p_ccb, tSDP_STATUS::SDP_INVALID_CONT_STATE);
       osi_free(p_msg);
@@ -698,7 +698,7 @@ static void process_service_search_attr_rsp(tCONN_CB* p_ccb, uint8_t* p_reply,
       p = sdpu_build_attrib_seq(p, p_ccb->p_db->attr_filters, p_ccb->p_db->num_attr_filters,
                                 bytes_left);
     } else {
-      p = sdpu_build_attrib_seq(p, NULL, 0, bytes_left);
+      p = sdpu_build_attrib_seq(p, nullptr, 0, bytes_left);
     }
 
     /* No continuation for first request */
@@ -749,7 +749,7 @@ static void process_service_search_attr_rsp(tCONN_CB* p_ccb, uint8_t* p_reply,
     return;
   }
   p = sdpu_get_len_from_type(p, p + p_ccb->list_len, type, &seq_len);
-  if (p == NULL || (p + seq_len) > (p + p_ccb->list_len)) {
+  if (p == nullptr || (p + seq_len) > (p + p_ccb->list_len)) {
     sdp_disconnect(p_ccb, tSDP_STATUS::SDP_ILLEGAL_PARAMETER);
     return;
   }
@@ -812,7 +812,7 @@ static void process_service_attr_rsp(tCONN_CB* p_ccb, uint8_t* p_reply, uint8_t*
       return;
     }
 
-    if (p_ccb->rsp_list == NULL) {
+    if (p_ccb->rsp_list == nullptr) {
       p_ccb->rsp_list = (uint8_t*)osi_malloc(SDP_MAX_LIST_BYTE_COUNT);
     }
     memcpy(&p_ccb->rsp_list[p_ccb->list_len], p_reply, list_byte_count);
@@ -882,7 +882,7 @@ static void process_service_attr_rsp(tCONN_CB* p_ccb, uint8_t* p_reply, uint8_t*
       p = sdpu_build_attrib_seq(p, p_ccb->p_db->attr_filters, p_ccb->p_db->num_attr_filters,
                                 bytes_left);
     } else {
-      p = sdpu_build_attrib_seq(p, NULL, 0, bytes_left);
+      p = sdpu_build_attrib_seq(p, nullptr, 0, bytes_left);
     }
 
     /* Was this a continuation request ? */
@@ -983,7 +983,7 @@ static void process_service_search_rsp(tCONN_CB* p_ccb, uint8_t* p_reply, uint8_
     p_ccb->disc_state = SDP_DISC_WAIT_ATTR;
 
     /* Kick off the first attribute request */
-    process_service_attr_rsp(p_ccb, NULL, NULL);
+    process_service_attr_rsp(p_ccb, nullptr, nullptr);
   }
 }
 
@@ -1001,14 +1001,14 @@ void sdp_disc_connected(tCONN_CB* p_ccb) {
   if (p_ccb->is_attr_search) {
     p_ccb->disc_state = SDP_DISC_WAIT_SEARCH_ATTR;
 
-    process_service_search_attr_rsp(p_ccb, NULL, NULL);
+    process_service_search_attr_rsp(p_ccb, nullptr, nullptr);
   } else {
     /* First step is to get a list of the handles from the server. */
     /* We are not searching for a specific attribute, so we will   */
     /* first search for the service, then get all attributes of it */
 
     p_ccb->num_handles = 0;
-    sdp_snd_service_search_req(p_ccb, 0, NULL);
+    sdp_snd_service_search_req(p_ccb, 0, nullptr);
   }
 }
 

@@ -27,7 +27,7 @@ static list_node_t* list_free_node_(list_t* list, list_node_t* node);
 static list_t* list_new_internal(list_free_cb callback, const allocator_t* zeroed_allocator) {
   list_t* list = (list_t*)zeroed_allocator->alloc(sizeof(list_t));
   if (!list) {
-    return NULL;
+    return nullptr;
   }
 
   list->free_cb = callback;
@@ -47,13 +47,13 @@ void list_free(list_t* list) {
 }
 
 bool list_is_empty(const list_t* list) {
-  log::assert_that(list != NULL, "assert failed: list != NULL");
+  log::assert_that(list != nullptr, "assert failed: list != NULL");
   return list->length == 0;
 }
 
 bool list_contains(const list_t* list, const void* data) {
-  log::assert_that(list != NULL, "assert failed: list != NULL");
-  log::assert_that(data != NULL, "assert failed: data != NULL");
+  log::assert_that(list != nullptr, "assert failed: list != NULL");
+  log::assert_that(data != nullptr, "assert failed: data != NULL");
 
   for (const list_node_t* node = list_begin(list); node != list_end(list); node = list_next(node)) {
     if (list_node(node) == data) {
@@ -65,35 +65,35 @@ bool list_contains(const list_t* list, const void* data) {
 }
 
 size_t list_length(const list_t* list) {
-  log::assert_that(list != NULL, "assert failed: list != NULL");
+  log::assert_that(list != nullptr, "assert failed: list != NULL");
   return list->length;
 }
 
 void* list_front(const list_t* list) {
-  log::assert_that(list != NULL, "assert failed: list != NULL");
+  log::assert_that(list != nullptr, "assert failed: list != NULL");
   log::assert_that(!list_is_empty(list), "assert failed: !list_is_empty(list)");
 
   return list->head->data;
 }
 
 void* list_back(const list_t* list) {
-  log::assert_that(list != NULL, "assert failed: list != NULL");
+  log::assert_that(list != nullptr, "assert failed: list != NULL");
   log::assert_that(!list_is_empty(list), "assert failed: !list_is_empty(list)");
 
   return list->tail->data;
 }
 
 list_node_t* list_back_node(const list_t* list) {
-  log::assert_that(list != NULL, "assert failed: list != NULL");
+  log::assert_that(list != nullptr, "assert failed: list != NULL");
   log::assert_that(!list_is_empty(list), "assert failed: !list_is_empty(list)");
 
   return list->tail;
 }
 
 bool list_insert_after(list_t* list, list_node_t* prev_node, void* data) {
-  log::assert_that(list != NULL, "assert failed: list != NULL");
-  log::assert_that(prev_node != NULL, "assert failed: prev_node != NULL");
-  log::assert_that(data != NULL, "assert failed: data != NULL");
+  log::assert_that(list != nullptr, "assert failed: list != NULL");
+  log::assert_that(prev_node != nullptr, "assert failed: prev_node != NULL");
+  log::assert_that(data != nullptr, "assert failed: data != NULL");
 
   list_node_t* node = (list_node_t*)list->allocator->alloc(sizeof(list_node_t));
   if (!node) {
@@ -111,8 +111,8 @@ bool list_insert_after(list_t* list, list_node_t* prev_node, void* data) {
 }
 
 bool list_prepend(list_t* list, void* data) {
-  log::assert_that(list != NULL, "assert failed: list != NULL");
-  log::assert_that(data != NULL, "assert failed: data != NULL");
+  log::assert_that(list != nullptr, "assert failed: list != NULL");
+  log::assert_that(data != nullptr, "assert failed: data != NULL");
 
   list_node_t* node = (list_node_t*)list->allocator->alloc(sizeof(list_node_t));
   if (!node) {
@@ -121,7 +121,7 @@ bool list_prepend(list_t* list, void* data) {
   node->next = list->head;
   node->data = data;
   list->head = node;
-  if (list->tail == NULL) {
+  if (list->tail == nullptr) {
     list->tail = list->head;
   }
   ++list->length;
@@ -129,16 +129,16 @@ bool list_prepend(list_t* list, void* data) {
 }
 
 bool list_append(list_t* list, void* data) {
-  log::assert_that(list != NULL, "assert failed: list != NULL");
-  log::assert_that(data != NULL, "assert failed: data != NULL");
+  log::assert_that(list != nullptr, "assert failed: list != NULL");
+  log::assert_that(data != nullptr, "assert failed: data != NULL");
 
   list_node_t* node = (list_node_t*)list->allocator->alloc(sizeof(list_node_t));
   if (!node) {
     return false;
   }
-  node->next = NULL;
+  node->next = nullptr;
   node->data = data;
-  if (list->tail == NULL) {
+  if (list->tail == nullptr) {
     list->head = node;
     list->tail = node;
   } else {
@@ -150,8 +150,8 @@ bool list_append(list_t* list, void* data) {
 }
 
 bool list_remove(list_t* list, void* data) {
-  log::assert_that(list != NULL, "assert failed: list != NULL");
-  log::assert_that(data != NULL, "assert failed: data != NULL");
+  log::assert_that(list != nullptr, "assert failed: list != NULL");
+  log::assert_that(data != nullptr, "assert failed: data != NULL");
 
   if (list_is_empty(list)) {
     return false;
@@ -181,18 +181,18 @@ bool list_remove(list_t* list, void* data) {
 }
 
 void list_clear(list_t* list) {
-  log::assert_that(list != NULL, "assert failed: list != NULL");
+  log::assert_that(list != nullptr, "assert failed: list != NULL");
   for (list_node_t* node = list->head; node;) {
     node = list_free_node_(list, node);
   }
-  list->head = NULL;
-  list->tail = NULL;
+  list->head = nullptr;
+  list->tail = nullptr;
   list->length = 0;
 }
 
 list_node_t* list_foreach(const list_t* list, list_iter_cb callback, void* context) {
-  log::assert_that(list != NULL, "assert failed: list != NULL");
-  log::assert_that(callback != NULL, "assert failed: callback != NULL");
+  log::assert_that(list != nullptr, "assert failed: list != NULL");
+  log::assert_that(callback != nullptr, "assert failed: callback != NULL");
 
   for (list_node_t* node = list->head; node;) {
     list_node_t* next = node->next;
@@ -201,32 +201,32 @@ list_node_t* list_foreach(const list_t* list, list_iter_cb callback, void* conte
     }
     node = next;
   }
-  return NULL;
+  return nullptr;
 }
 
 list_node_t* list_begin(const list_t* list) {
-  log::assert_that(list != NULL, "assert failed: list != NULL");
+  log::assert_that(list != nullptr, "assert failed: list != NULL");
   return list->head;
 }
 
 list_node_t* list_end(const list_t* list) {
-  log::assert_that(list != NULL, "assert failed: list != NULL");
-  return NULL;
+  log::assert_that(list != nullptr, "assert failed: list != NULL");
+  return nullptr;
 }
 
 list_node_t* list_next(const list_node_t* node) {
-  log::assert_that(node != NULL, "assert failed: node != NULL");
+  log::assert_that(node != nullptr, "assert failed: node != NULL");
   return node->next;
 }
 
 void* list_node(const list_node_t* node) {
-  log::assert_that(node != NULL, "assert failed: node != NULL");
+  log::assert_that(node != nullptr, "assert failed: node != NULL");
   return node->data;
 }
 
 static list_node_t* list_free_node_(list_t* list, list_node_t* node) {
-  log::assert_that(list != NULL, "assert failed: list != NULL");
-  log::assert_that(node != NULL, "assert failed: node != NULL");
+  log::assert_that(list != nullptr, "assert failed: list != NULL");
+  log::assert_that(node != nullptr, "assert failed: node != NULL");
 
   list_node_t* next = node->next;
 

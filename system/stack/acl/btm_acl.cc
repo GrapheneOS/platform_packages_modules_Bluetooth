@@ -371,7 +371,7 @@ tACL_CONN* StackAclBtmAcl::acl_allocate_connection() {
 void btm_acl_created(const AclLinkSpec& link_spec, uint16_t hci_handle, tHCI_ROLE link_role,
                      bool locally_initiated) {
   tACL_CONN* p_acl = internal_.btm_bda_to_acl(link_spec.addrt.bda, link_spec.transport);
-  if (p_acl != (tACL_CONN*)NULL) {
+  if (p_acl != (tACL_CONN*)nullptr) {
     p_acl->hci_handle = hci_handle;
     p_acl->link_role = link_role;
     p_acl->link_spec = link_spec;
@@ -1009,7 +1009,7 @@ tHCI_REASON btm_get_acl_disc_reason_code(void) { return btm_cb.acl_cb_.get_disco
 uint16_t BTM_GetHCIConnHandle(const RawAddress& remote_bda, tBT_TRANSPORT transport) {
   tACL_CONN* p;
   p = internal_.btm_bda_to_acl(remote_bda, transport);
-  if (p != (tACL_CONN*)NULL) {
+  if (p != (tACL_CONN*)nullptr) {
     return p->hci_handle;
   }
 
@@ -1030,7 +1030,7 @@ bool BTM_IsPhy2mSupported(const RawAddress& remote_bda, tBT_TRANSPORT transport)
   tACL_CONN* p;
   log::verbose("BTM_IsPhy2mSupported");
   p = internal_.btm_bda_to_acl(remote_bda, transport);
-  if (p == (tACL_CONN*)NULL) {
+  if (p == (tACL_CONN*)nullptr) {
     log::verbose("BTM_IsPhy2mSupported: no connection");
     return false;
   }
@@ -1055,7 +1055,7 @@ bool BTM_IsPhyHDTSupported(const RawAddress& remote_bda, tBT_TRANSPORT transport
   tACL_CONN* p;
   log::verbose("BTM_IsPhyHDTSupported");
   p = internal_.btm_bda_to_acl(remote_bda, transport);
-  if (p == (tACL_CONN*)NULL) {
+  if (p == (tACL_CONN*)nullptr) {
     log::verbose("BTM_IsPhyHDTSupported: no connection");
     return false;
   }
@@ -1078,7 +1078,7 @@ bool BTM_IsPhyHDTSupported(const RawAddress& remote_bda, tBT_TRANSPORT transport
 void BTM_RequestPeerSCA(const RawAddress& remote_bda, tBT_TRANSPORT transport) {
   tACL_CONN* p;
   p = internal_.btm_bda_to_acl(remote_bda, transport);
-  if (p == (tACL_CONN*)NULL) {
+  if (p == (tACL_CONN*)nullptr) {
     log::warn("Unable to find active acl");
     return;
   }
@@ -1099,7 +1099,7 @@ void BTM_RequestPeerSCA(const RawAddress& remote_bda, tBT_TRANSPORT transport) {
 uint8_t BTM_GetPeerSCA(const RawAddress& remote_bda, tBT_TRANSPORT transport) {
   tACL_CONN* p;
   p = internal_.btm_bda_to_acl(remote_bda, transport);
-  if (p != (tACL_CONN*)NULL) {
+  if (p != (tACL_CONN*)nullptr) {
     return p->sca;
   }
   log::warn("Unable to find active acl");
@@ -1311,7 +1311,7 @@ uint16_t BTM_GetMaxPacketSize(const RawAddress& addr) {
   tACL_CONN* p = internal_.btm_bda_to_acl(addr, BT_TRANSPORT_BR_EDR);
   uint16_t pkt_types = 0;
   uint16_t pkt_size = 0;
-  if (p != NULL) {
+  if (p != nullptr) {
     pkt_types = p->pkt_types_mask;
   } else {
     /* Special case for when info for the local device is requested */
@@ -1415,9 +1415,9 @@ bool BTM_ReadRemoteVersion(const RawAddress& addr, uint8_t* lmp_version, uint16_
  ******************************************************************************/
 uint8_t* BTM_ReadRemoteFeatures(const RawAddress& addr) {
   tACL_CONN* p = internal_.btm_bda_to_acl(addr, BT_TRANSPORT_BR_EDR);
-  if (p == NULL) {
+  if (p == nullptr) {
     log::warn("Unable to find active acl");
-    return NULL;
+    return nullptr;
   }
 
   return p->peer_lmp_feature_pages[0].data();
@@ -1436,7 +1436,7 @@ uint8_t* BTM_ReadRemoteFeatures(const RawAddress& addr) {
  *
  ******************************************************************************/
 tBTM_STATUS BTM_ReadRSSI(const RawAddress& remote_bda, tBTM_READ_RSSI_CB* p_cb) {
-  tACL_CONN* p = NULL;
+  tACL_CONN* p = nullptr;
 
   /* If someone already waiting on the version, do not allow another */
   if (btm_cb.devcb.p_rssi_cmpl_cb) {
@@ -1448,14 +1448,14 @@ tBTM_STATUS BTM_ReadRSSI(const RawAddress& remote_bda, tBTM_READ_RSSI_CB* p_cb) 
     p = internal_.btm_bda_to_acl(remote_bda, BT_TRANSPORT_LE);
   }
 
-  if (p == NULL && dev_info.device_type & BT_DEVICE_TYPE_BREDR) {
+  if (p == nullptr && dev_info.device_type & BT_DEVICE_TYPE_BREDR) {
     p = internal_.btm_bda_to_acl(remote_bda, BT_TRANSPORT_BR_EDR);
   }
 
   if (p) {
     btm_cb.devcb.p_rssi_cmpl_cb = p_cb;
     alarm_set_on_mloop(btm_cb.devcb.read_rssi_timer, BTM_DEV_REPLY_TIMEOUT_MS,
-                       btm_read_rssi_timeout, NULL);
+                       btm_read_rssi_timeout, nullptr);
 
     btsnd_hcic_read_rssi(p->hci_handle);
     return tBTM_STATUS::BTM_CMD_STARTED;
@@ -1477,7 +1477,7 @@ tBTM_STATUS BTM_ReadRSSI(const RawAddress& remote_bda, tBTM_READ_RSSI_CB* p_cb) 
  ******************************************************************************/
 void btm_read_rssi_timeout(void* /* data */) {
   tBTM_READ_RSSI_CB* p_cb = btm_cb.devcb.p_rssi_cmpl_cb;
-  btm_cb.devcb.p_rssi_cmpl_cb = NULL;
+  btm_cb.devcb.p_rssi_cmpl_cb = nullptr;
   log::warn("Read RSSI timed out");
   if (p_cb) {
     (*p_cb)(tBTM_STATUS::BTM_DEVICE_TIMEOUT, 0, RawAddress::kEmpty);
@@ -1498,7 +1498,7 @@ void btm_read_rssi_complete(bluetooth::hci::CommandCompleteView view) {
   tBTM_READ_RSSI_CB* p_cb = btm_cb.devcb.p_rssi_cmpl_cb;
 
   alarm_cancel(btm_cb.devcb.read_rssi_timer);
-  btm_cb.devcb.p_rssi_cmpl_cb = NULL;
+  btm_cb.devcb.p_rssi_cmpl_cb = nullptr;
 
   /* If there was a registered callback, call it */
   if (p_cb) {

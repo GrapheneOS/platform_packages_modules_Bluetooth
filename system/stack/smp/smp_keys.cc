@@ -184,7 +184,7 @@ static void smp_compute_csrk(uint16_t div, tSMP_CB* p_cb) {
   UINT16_TO_STREAM(p, r);
 
   p_cb->csrk = aes_128(er, buffer);
-  smp_send_csrk_info(p_cb, NULL);
+  smp_send_csrk_info(p_cb, nullptr);
 }
 
 /**
@@ -535,7 +535,7 @@ void smp_generate_ltk(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
   log::verbose("addr:{}", p_cb->pairing_bda);
 
   if (smp_get_br_state() == SMP_BR_STATE_BOND_PENDING) {
-    smp_br_process_link_key(p_cb, NULL);
+    smp_br_process_link_key(p_cb, nullptr);
     return;
   } else if (p_cb->sc_mode_required_by_peer) {
     smp_process_secure_connection_long_term_key();
@@ -689,7 +689,7 @@ void smp_use_oob_private_key(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
     default:
       log::info("create secret key anew");
       smp_set_state(SMP_STATE_PAIR_REQ_RSP);
-      smp_decide_association_model(p_cb, NULL);
+      smp_decide_association_model(p_cb, nullptr);
       break;
   }
 }
@@ -723,7 +723,7 @@ void smp_process_private_key(tSMP_CB* p_cb) {
   smp_debug_print_nbyte_little_endian(p_cb->loc_publ_key.y.data(), "local public(y)",
                                       p_cb->loc_publ_key.y.size());
   p_cb->flags |= SMP_PAIR_FLAG_HAVE_LOCAL_PUBL_KEY;
-  smp_sm_event(p_cb, SMP_LOC_PUBL_KEY_CRTD_EVT, NULL);
+  smp_sm_event(p_cb, SMP_LOC_PUBL_KEY_CRTD_EVT, nullptr);
 }
 
 /*******************************************************************************
@@ -973,7 +973,7 @@ bool smp_calculate_link_key_from_long_term_key(tSMP_CB* p_cb) {
   }
 
   p_device = btm_find_dev(p_cb->pairing_bda);
-  if (p_device == NULL) {
+  if (p_device == nullptr) {
     log::error("failed to find Security Record");
     return false;
   }
@@ -1019,7 +1019,7 @@ bool smp_calculate_long_term_key_from_link_key(tSMP_CB* p_cb) {
   log::verbose("addr:{}", p_cb->pairing_bda);
 
   p_device = btm_find_dev(p_cb->pairing_bda);
-  if (p_device == NULL) {
+  if (p_device == nullptr) {
     log::error("ailed to find Security Record");
     return false;
   }
@@ -1061,7 +1061,7 @@ void smp_start_nonce_generation(tSMP_CB* p_cb) {
                              sizeof(uint64_t));
                       log::verbose("round {}, done", p_cb->round);
                       /* notifies SM that it has new nonce. */
-                      smp_sm_event(p_cb, SMP_HAVE_LOC_NONCE_EVT, NULL);
+                      smp_sm_event(p_cb, SMP_HAVE_LOC_NONCE_EVT, nullptr);
                     },
                     p_cb));
           },

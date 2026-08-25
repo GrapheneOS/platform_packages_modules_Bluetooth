@@ -2042,7 +2042,7 @@ void bta_ag_send_qcs(tBTA_AG_SCB* p_scb) {
   }
 
   log::verbose("send +QCS codec is {}", bta_ag_uuid_codec_text(codec_uuid));
-  bta_ag_send_result(p_scb, BTA_AG_LOCAL_RES_QCS, NULL, static_cast<int16_t>(codec_uuid));
+  bta_ag_send_result(p_scb, BTA_AG_LOCAL_RES_QCS, nullptr, static_cast<int16_t>(codec_uuid));
 }
 
 /*******************************************************************************

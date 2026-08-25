@@ -177,8 +177,8 @@ void copy_sdp_records(bluetooth_sdp_record* in_records, bluetooth_sdp_record* ou
     out_record = &out_records[i];
     *out_record = *in_record;
 
-    if (in_record->hdr.service_name == NULL || in_record->hdr.service_name_length == 0) {
-      out_record->hdr.service_name = NULL;
+    if (in_record->hdr.service_name == nullptr || in_record->hdr.service_name_length == 0) {
+      out_record->hdr.service_name = nullptr;
       out_record->hdr.service_name_length = 0;
     } else {
       out_record->hdr.service_name = free_ptr;  // Update service_name pointer
@@ -188,13 +188,13 @@ void copy_sdp_records(bluetooth_sdp_record* in_records, bluetooth_sdp_record* ou
       *(free_ptr) = '\0';  // Set '\0' termination of string
       free_ptr++;
     }
-    if (in_record->hdr.user1_ptr != NULL) {
+    if (in_record->hdr.user1_ptr != nullptr) {
       out_record->hdr.user1_ptr = (uint8_t*)free_ptr;  // Update pointer
       memcpy(free_ptr, in_record->hdr.user1_ptr,
              in_record->hdr.user1_ptr_len);  // Copy content
       free_ptr += in_record->hdr.user1_ptr_len;
     }
-    if (in_record->hdr.user2_ptr != NULL) {
+    if (in_record->hdr.user2_ptr != nullptr) {
       out_record->hdr.user2_ptr = (uint8_t*)free_ptr;  // Update pointer
       memcpy(free_ptr, in_record->hdr.user2_ptr,
              in_record->hdr.user2_ptr_len);  // Copy content
@@ -243,7 +243,7 @@ static int alloc_sdp_slot(bluetooth_sdp_record* in_record) {
 
 static int free_sdp_slot(int id) {
   int handle = -1;
-  bluetooth_sdp_record* record = NULL;
+  bluetooth_sdp_record* record = nullptr;
   if (id < 0 || id >= MAX_SDP_SLOTS) {
     log::error("failed - id {} is invalid", id);
     return handle;
@@ -257,7 +257,7 @@ static int free_sdp_slot(int id) {
   }
   sdp_slots[id].state = SDP_RECORD_FREE;
 
-  if (record != NULL) {
+  if (record != nullptr) {
     osi_free(record);
   } else {
     // Record have already been freed
@@ -269,14 +269,14 @@ static int free_sdp_slot(int id) {
 static const sdp_slot_t* start_create_sdp_in_main_thread(int id) {
   if (id >= MAX_SDP_SLOTS) {
     log::error("failed - id {} is invalid", id);
-    return NULL;
+    return nullptr;
   }
 
   if (sdp_slots[id].state != SDP_RECORD_ALLOCED) {
     /* The record have been removed before this event occurred - e.g. deinit */
     log::error("failed - state for id {} is sdp_slots[id].state = {} expected {}", id,
                sdp_slots[id].state, SDP_RECORD_ALLOCED);
-    return NULL;
+    return nullptr;
   }
 
   return &(sdp_slots[id]);
@@ -329,7 +329,7 @@ static BtStatus remove_sdp_record_in_main_thread(int record_id) {
   bluetooth_sdp_types sdp_type = SDP_TYPE_RAW;
 
   record = sdp_slots[record_id].record_data;
-  if (record != NULL) {
+  if (record != nullptr) {
     sdp_type = record->hdr.type;
   }
 

@@ -117,7 +117,7 @@ void l2c_rcv_acl_data(BT_HDR* p_msg) {
   }
 
   /* Find the CCB for this CID */
-  tL2C_CCB* p_ccb = NULL;
+  tL2C_CCB* p_ccb = nullptr;
   if (rcv_cid >= L2CAP_BASE_APPL_CID) {
     p_ccb = l2cu_find_ccb_by_cid(p_lcb, rcv_cid);
     if (!p_ccb) {
@@ -156,7 +156,7 @@ void l2c_rcv_acl_data(BT_HDR* p_msg) {
   }
 
   if ((rcv_cid >= L2CAP_FIRST_FIXED_CHNL) && (rcv_cid <= L2CAP_LAST_FIXED_CHNL) &&
-      (l2cb.fixed_reg[rcv_cid - L2CAP_FIRST_FIXED_CHNL].pL2CA_FixedData_Cb != NULL)) {
+      (l2cb.fixed_reg[rcv_cid - L2CAP_FIRST_FIXED_CHNL].pL2CA_FixedData_Cb != nullptr)) {
     /* only process fixed channel data when link is open or wait for data
      * indication */
     if (!p_lcb || p_lcb->link_state == LST_DISCONNECTING ||
@@ -344,10 +344,10 @@ static void process_l2cap_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
 
           /* Remote CID invalid. Treat as a disconnect */
           tL2C_CCB* p_ccb = l2cu_find_ccb_by_cid(p_lcb, lcid);
-          if ((p_ccb != NULL) && (p_ccb->remote_cid == rcid)) {
+          if ((p_ccb != nullptr) && (p_ccb->remote_cid == rcid)) {
             /* Fake link disconnect - no reply is generated */
             log::warn("Remote CID is invalid, treat as disconnected");
-            l2c_csm_execute(p_ccb, L2CEVT_LP_DISCONNECT_IND, NULL);
+            l2c_csm_execute(p_ccb, L2CEVT_LP_DISCONNECT_IND, nullptr);
           }
         } else if (rej_reason == L2CAP_CMD_REJ_NOT_UNDERSTOOD && p_lcb->w4_info_rsp) {
           /* SonyEricsson Info request Bug workaround (Continue connection) */
@@ -936,13 +936,13 @@ void l2c_free(void) { is_l2c_cleanup_inprogress = true; }
 void l2c_ccb_timer_timeout(void* data) {
   tL2C_CCB* p_ccb = (tL2C_CCB*)data;
 
-  l2c_csm_execute(p_ccb, L2CEVT_TIMEOUT, NULL);
+  l2c_csm_execute(p_ccb, L2CEVT_TIMEOUT, nullptr);
 }
 
 void l2c_fcrb_ack_timer_timeout(void* data) {
   tL2C_CCB* p_ccb = (tL2C_CCB*)data;
 
-  l2c_csm_execute(p_ccb, L2CEVT_ACK_TIMEOUT, NULL);
+  l2c_csm_execute(p_ccb, L2CEVT_ACK_TIMEOUT, nullptr);
 }
 
 void l2c_lcb_timer_timeout(void* data) {
@@ -966,7 +966,7 @@ void l2c_lcb_timer_timeout(void* data) {
  ******************************************************************************/
 tL2CAP_DW_RESULT l2c_data_write(uint16_t cid, BT_HDR* p_data, uint16_t flags) {
   /* Find the channel control block. We don't know the link it is on. */
-  tL2C_CCB* p_ccb = l2cu_find_ccb_by_cid(NULL, cid);
+  tL2C_CCB* p_ccb = l2cu_find_ccb_by_cid(nullptr, cid);
   if (!p_ccb) {
     log::warn("L2CAP - no CCB for L2CA_DataWrite, CID: {}", cid);
     osi_free(p_data);

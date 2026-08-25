@@ -116,7 +116,7 @@ typedef struct hid_kb_list {
  ******************************************************************************/
 btif_hh_cb_t btif_hh_cb;
 
-static bthh_callbacks_t* bt_hh_callbacks = NULL;
+static bthh_callbacks_t* bt_hh_callbacks = nullptr;
 static bthh_profile_enable_t bt_hh_enable_type = {.hidp_enabled = true, .hogp_enabled = true};
 
 /* List of HID keyboards for which the NUMLOCK state needs to be
@@ -266,7 +266,7 @@ static void update_keyboard_lockstates(btif_hh_device_t* p_dev) {
 
   /* Get SetReport buffer */
   p_buf = create_pbuf(len, data);
-  if (p_buf != NULL) {
+  if (p_buf != nullptr) {
     p_buf->layer_specific = BTA_HH_RPTT_OUTPUT;
     BTA_HhSendData(p_dev->dev_handle, p_dev->link_spec, p_buf);
   }
@@ -319,7 +319,7 @@ static btif_hh_added_device_t* btif_hh_find_added_dev(const AclLinkSpec& link_sp
       return added_dev;
     }
   }
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -339,7 +339,7 @@ btif_hh_device_t* btif_hh_find_connected_dev_by_handle(uint8_t handle) {
       return &btif_hh_cb.devices[i];
     }
   }
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -395,7 +395,7 @@ static btif_hh_device_t* btif_hh_find_dev_by_link_spec(const AclLinkSpec& link_s
       return &btif_hh_cb.devices[i];
     }
   }
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -415,7 +415,7 @@ static btif_hh_device_t* btif_hh_find_connected_dev_by_link_spec(const AclLinkSp
       return &btif_hh_cb.devices[i];
     }
   }
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -429,10 +429,10 @@ static btif_hh_device_t* btif_hh_find_connected_dev_by_link_spec(const AclLinkSp
 static void btif_hh_stop_vup_timer(const AclLinkSpec& link_spec) {
   btif_hh_device_t* p_dev = btif_hh_find_connected_dev_by_link_spec(link_spec);
 
-  if (p_dev != NULL) {
+  if (p_dev != nullptr) {
     log::verbose("stop VUP timer");
     alarm_free(p_dev->vup_timer);
-    p_dev->vup_timer = NULL;
+    p_dev->vup_timer = nullptr;
   }
 }
 /*******************************************************************************
@@ -447,7 +447,7 @@ static void btif_hh_start_vup_timer(const AclLinkSpec& link_spec) {
   log::verbose("");
 
   btif_hh_device_t* p_dev = btif_hh_find_connected_dev_by_link_spec(link_spec);
-  log::assert_that(p_dev != NULL, "assert failed: p_dev != NULL");
+  log::assert_that(p_dev != nullptr, "assert failed: p_dev != NULL");
 
   alarm_free(p_dev->vup_timer);
   p_dev->vup_timer = alarm_new("btif_hh.vup_timer");
@@ -620,7 +620,7 @@ static void hh_enable_handler(const bthh_status_t& status) {
 
 static void hh_disable_handler(const bthh_status_t& status) {
   if (btif_hh_cb.status == BTIF_HH_DISABLING) {
-    bt_hh_callbacks = NULL;
+    bt_hh_callbacks = nullptr;
   }
 
   btif_hh_cb.status = BTIF_HH_DISABLED;
@@ -740,7 +740,7 @@ static void hh_get_rpt_handler(tBTA_HH_HSDATA& hs_data) {
   } else { /* Handshake */
     HAL_CBACK(bt_hh_callbacks, handshake_cb, p_dev->link_spec.addrt.bda,
               p_dev->link_spec.addrt.type, p_dev->link_spec.transport, hs_data.status);
-    bta_hh_co_get_rpt_rsp(p_dev->dev_handle, hs_data.status, NULL, 0);
+    bta_hh_co_get_rpt_rsp(p_dev->dev_handle, hs_data.status, nullptr, 0);
   }
 }
 
@@ -1266,7 +1266,7 @@ static bool btif_hh_disconnect(const AclLinkSpec& link_spec) {
 void btif_hh_setreport(btif_hh_uhid_t* p_uhid, bthh_report_type_t r_type, uint16_t size,
                        uint8_t* report) {
   BT_HDR* p_buf = create_pbuf(size, report);
-  if (p_buf == NULL) {
+  if (p_buf == nullptr) {
     log::error("Error, failed to allocate RPT buffer, size = {}", size);
     return;
   }
@@ -1284,7 +1284,7 @@ void btif_hh_setreport(btif_hh_uhid_t* p_uhid, bthh_report_type_t r_type, uint16
  ******************************************************************************/
 void btif_hh_senddata(btif_hh_uhid_t* p_uhid, uint16_t size, uint8_t* report) {
   BT_HDR* p_buf = create_pbuf(size, report);
-  if (p_buf == NULL) {
+  if (p_buf == nullptr) {
     log::error("Error, failed to allocate RPT buffer, size = {}", size);
     return;
   }
@@ -1303,7 +1303,7 @@ void btif_hh_senddata(btif_hh_uhid_t* p_uhid, uint16_t size, uint8_t* report) {
  ******************************************************************************/
 void btif_hh_service_registration(bool enable) {
   log::verbose("enable = {}", enable);
-  if (bt_hh_callbacks == NULL) {
+  if (bt_hh_callbacks == nullptr) {
     // The HID Host service was never initialized (it is either disabled or not
     // available in this build). We should proceed directly to changing the HID
     // Device service state (if needed).
@@ -1434,7 +1434,7 @@ static void btif_hh_hsdata_rpt_copy_cb(uint16_t /*event*/, char* p_dest, const c
   memcpy(p_dst_data, p_src_data, sizeof(tBTA_HH_HSDATA));
 
   hdr = p_src_data->rsp_data.p_rpt_data;
-  if (hdr != NULL) {
+  if (hdr != nullptr) {
     uint8_t* p_data = ((uint8_t*)p_dst_data) + sizeof(tBTA_HH_HSDATA);
     memcpy(p_data, hdr, BT_HDR_SIZE + hdr->offset + hdr->len);
 
@@ -1455,7 +1455,7 @@ static void btif_hh_hsdata_rpt_copy_cb(uint16_t /*event*/, char* p_dest, const c
 static void bte_hh_evt(tBTA_HH_EVT event, tBTA_HH* p_data) {
   BtStatus status = BtifStatus();
   int param_len = 0;
-  tBTIF_COPY_CBACK* p_copy_cback = NULL;
+  tBTIF_COPY_CBACK* p_copy_cback = nullptr;
 
   if (BTA_HH_ENABLE_EVT == event) {
     param_len = sizeof(bthh_status_t);
@@ -1473,7 +1473,7 @@ static void bte_hh_evt(tBTA_HH_EVT event, tBTA_HH* p_data) {
     BT_HDR* hdr = p_data->hs_data.rsp_data.p_rpt_data;
     param_len = sizeof(tBTA_HH_HSDATA);
 
-    if (hdr != NULL) {
+    if (hdr != nullptr) {
       p_copy_cback = btif_hh_hsdata_rpt_copy_cb;
       param_len += BT_HDR_SIZE + hdr->offset + hdr->len;
     }
@@ -1558,7 +1558,7 @@ static void btif_hh_timer_timeout(void* data) {
   p_data.dev_status.handle = p_dev->dev_handle;
 
   /* switch context to btif task context */
-  btif_transfer_context(btif_hh_upstreams_evt, (uint16_t)event, (char*)&p_data, param_len, NULL);
+  btif_transfer_context(btif_hh_upstreams_evt, (uint16_t)event, (char*)&p_data, param_len, nullptr);
 }
 
 /*******************************************************************************
@@ -1688,7 +1688,7 @@ static BtStatus connect(RawAddress bd_addr, tBLE_ADDR_TYPE addr_type, tBT_TRANSP
 
   btif_hh_req_evt_t event = direct ? BTIF_HH_CONNECT_REQ_EVT : BTIF_HH_BG_CONNECT_REQ_EVT;
   return btif_transfer_context(btif_hh_handle_evt, event, (char*)&link_spec, sizeof(AclLinkSpec),
-                               NULL);
+                               nullptr);
 }
 
 /*******************************************************************************
@@ -1756,7 +1756,7 @@ static BtStatus disconnect(RawAddress bd_addr, tBLE_ADDR_TYPE addr_type, tBT_TRA
   }
 
   return btif_transfer_context(btif_hh_handle_evt, BTIF_HH_DISCONNECT_REQ_EVT,
-                               (char*)&p_dev->link_spec, sizeof(AclLinkSpec), NULL);
+                               (char*)&p_dev->link_spec, sizeof(AclLinkSpec), nullptr);
 }
 
 /*******************************************************************************
@@ -1781,7 +1781,7 @@ static BtStatus get_idle_time(RawAddress bd_addr, tBLE_ADDR_TYPE addr_type,
   BTHH_CHECK_NOT_DISABLED();
 
   btif_hh_device_t* p_dev = btif_hh_find_connected_dev_by_link_spec(link_spec);
-  if (p_dev == NULL) {
+  if (p_dev == nullptr) {
     BTHH_LOG_UNKNOWN_LINK(link_spec);
     return BtifStatus(DEVICE_NOT_FOUND);
   }
@@ -1813,7 +1813,7 @@ static BtStatus set_idle_time(RawAddress bd_addr, tBLE_ADDR_TYPE addr_type, tBT_
   BTHH_CHECK_NOT_DISABLED();
 
   btif_hh_device_t* p_dev = btif_hh_find_connected_dev_by_link_spec(link_spec);
-  if (p_dev == NULL) {
+  if (p_dev == nullptr) {
     BTHH_LOG_UNKNOWN_LINK(link_spec);
     return BtifStatus(DEVICE_NOT_FOUND);
   }
@@ -1927,7 +1927,7 @@ static BtStatus set_protocol(RawAddress bd_addr, tBLE_ADDR_TYPE addr_type, tBT_T
   BTHH_CHECK_NOT_DISABLED();
 
   p_dev = btif_hh_find_connected_dev_by_link_spec(link_spec);
-  if (p_dev == NULL) {
+  if (p_dev == nullptr) {
     BTHH_LOG_UNKNOWN_LINK(link_spec);
     return BtifStatus(DEVICE_NOT_FOUND);
   } else if (protocolMode != BTA_HH_PROTO_RPT_MODE && protocolMode != BTA_HH_PROTO_BOOT_MODE) {
@@ -1964,7 +1964,7 @@ static BtStatus get_report(RawAddress bd_addr, tBLE_ADDR_TYPE addr_type, tBT_TRA
   BTHH_CHECK_NOT_DISABLED();
 
   p_dev = btif_hh_find_connected_dev_by_link_spec(link_spec);
-  if (p_dev == NULL) {
+  if (p_dev == nullptr) {
     BTHH_LOG_UNKNOWN_LINK(link_spec);
     return BtifStatus(DEVICE_NOT_FOUND);
   } else if (((int)reportType) <= BTA_HH_RPTT_RESRV || ((int)reportType) > BTA_HH_RPTT_FEATURE) {
@@ -2001,7 +2001,7 @@ static BtStatus get_report_reply(RawAddress bd_addr, tBLE_ADDR_TYPE addr_type,
   BTHH_CHECK_NOT_DISABLED();
 
   btif_hh_device_t* p_dev = btif_hh_find_connected_dev_by_link_spec(link_spec);
-  if (p_dev == NULL) {
+  if (p_dev == nullptr) {
     BTHH_LOG_UNKNOWN_LINK(link_spec);
     return BtifStatus(DEVICE_NOT_FOUND);
   }
@@ -2034,7 +2034,7 @@ static BtStatus set_report(RawAddress bd_addr, tBLE_ADDR_TYPE addr_type, tBT_TRA
   BTHH_CHECK_NOT_DISABLED();
 
   p_dev = btif_hh_find_connected_dev_by_link_spec(link_spec);
-  if (p_dev == NULL) {
+  if (p_dev == nullptr) {
     BTHH_LOG_UNKNOWN_LINK(link_spec);
     return BtifStatus(DEVICE_NOT_FOUND);
   } else if (((int)reportType) <= BTA_HH_RPTT_RESRV || ((int)reportType) > BTA_HH_RPTT_FEATURE) {
@@ -2052,7 +2052,7 @@ static BtStatus set_report(RawAddress bd_addr, tBLE_ADDR_TYPE addr_type, tBT_TRA
     log::info("Hex bytes filled, hex value: {}", hex_bytes_filled);
     if (hex_bytes_filled) {
       BT_HDR* p_buf = create_pbuf(hex_bytes_filled, hexbuf);
-      if (p_buf == NULL) {
+      if (p_buf == nullptr) {
         log::error("failed to allocate RPT buffer, len = {}", hex_bytes_filled);
         osi_free(hexbuf);
         return BtifStatus(NOMEM);
@@ -2088,7 +2088,7 @@ static BtStatus send_data(RawAddress bd_addr, tBLE_ADDR_TYPE addr_type, tBT_TRAN
   BTHH_CHECK_NOT_DISABLED();
 
   btif_hh_device_t* p_dev = btif_hh_find_connected_dev_by_link_spec(link_spec);
-  if (p_dev == NULL) {
+  if (p_dev == nullptr) {
     BTHH_LOG_UNKNOWN_LINK(link_spec);
     return BtifStatus(DEVICE_NOT_FOUND);
   } else {
@@ -2102,7 +2102,7 @@ static BtStatus send_data(RawAddress bd_addr, tBLE_ADDR_TYPE addr_type, tBT_TRAN
 
     if (hex_bytes_filled) {
       BT_HDR* p_buf = create_pbuf(hex_bytes_filled, hexbuf);
-      if (p_buf == NULL) {
+      if (p_buf == nullptr) {
         log::error("failed to allocate RPT buffer, len = {}", hex_bytes_filled);
         osi_free(hexbuf);
         return BtifStatus(NOMEM);

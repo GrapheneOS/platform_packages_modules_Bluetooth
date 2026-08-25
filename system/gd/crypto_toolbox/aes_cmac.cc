@@ -191,7 +191,7 @@ Octet16 aes_cmac(const Octet16& key, const uint8_t* input, uint16_t length) {
   cmac_cb.round = n;
   diff = len - length;
 
-  if (input != NULL && length > 0) {
+  if (input != nullptr && length > 0) {
     memcpy(&cmac_cb.text[diff], input, (int)length);
     cmac_cb.len = length;
   } else {

@@ -79,7 +79,7 @@ tBNEP_CONN* bnepu_find_bcb_by_cid(uint16_t cid) {
   }
 
   /* If here, not found */
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -106,7 +106,7 @@ tBNEP_CONN* bnepu_find_bcb_by_bd_addr(const RawAddress& p_bda) {
   }
 
   /* If here, not found */
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -138,7 +138,7 @@ tBNEP_CONN* bnepu_allocate_bcb(const RawAddress& p_rem_bda) {
   }
 
   /* If here, no free BCB found */
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -153,7 +153,7 @@ tBNEP_CONN* bnepu_allocate_bcb(const RawAddress& p_rem_bda) {
 void bnepu_release_bcb(tBNEP_CONN* p_bcb) {
   /* Ensure timer is stopped */
   alarm_free(p_bcb->conn_timer);
-  p_bcb->conn_timer = NULL;
+  p_bcb->conn_timer = nullptr;
 
   /* Drop any response pointer we may be holding */
   p_bcb->con_state = BNEP_STATE_IDLE;
@@ -163,8 +163,8 @@ void bnepu_release_bcb(tBNEP_CONN* p_bcb) {
   while (!fixed_queue_is_empty(p_bcb->xmit_q)) {
     osi_free(fixed_queue_try_dequeue(p_bcb->xmit_q));
   }
-  fixed_queue_free(p_bcb->xmit_q, NULL);
-  p_bcb->xmit_q = NULL;
+  fixed_queue_free(p_bcb->xmit_q, nullptr);
+  p_bcb->xmit_q = nullptr;
 }
 
 /*******************************************************************************
@@ -356,7 +356,7 @@ void bnepu_check_send_packet(tBNEP_CONN* p_bcb, BT_HDR* p_buf) {
 void bnepu_build_bnep_hdr(tBNEP_CONN* p_bcb, BT_HDR* p_buf, uint16_t protocol,
                           const RawAddress& src_addr, const RawAddress& dest_addr,
                           bool fw_ext_present) {
-  uint8_t ext_bit, *p = (uint8_t*)NULL;
+  uint8_t ext_bit, *p = (uint8_t*)nullptr;
   uint8_t type = BNEP_FRAME_COMPRESSED_ETHERNET;
   RawAddress source_addr = src_addr;
 
@@ -635,13 +635,13 @@ uint8_t* bnep_process_control_packet(tBNEP_CONN* p_bcb, uint8_t* p, uint16_t* re
   uint8_t control_type;
   uint16_t len, ext_len = 0;
 
-  if (p == NULL || rem_len == NULL) {
-    if (rem_len != NULL) {
+  if (p == nullptr || rem_len == nullptr) {
+    if (rem_len != nullptr) {
       *rem_len = 0;
     }
     log::verbose("invalid packet: p = {} rem_len = {}", std::format_ptr(p),
                  std::format_ptr(rem_len));
-    return NULL;
+    return nullptr;
   }
   uint16_t rem_len_orig = *rem_len;
 
@@ -769,7 +769,7 @@ uint8_t* bnep_process_control_packet(tBNEP_CONN* p_bcb, uint8_t* p, uint16_t* re
 bad_packet_length:
   log::error("bad control packet length: original={} remaining={}", rem_len_orig, *rem_len);
   *rem_len = 0;
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -885,7 +885,7 @@ void bnepu_process_peer_filter_rsp(tBNEP_CONN* p_bcb, uint8_t* p_data) {
   }
 
   if (bnep_cb.p_filter_ind_cb) {
-    (*bnep_cb.p_filter_ind_cb)(p_bcb->handle, false, result, 0, NULL);
+    (*bnep_cb.p_filter_ind_cb)(p_bcb->handle, false, result, 0, nullptr);
   }
 }
 
@@ -930,7 +930,7 @@ void bnepu_process_multicast_filter_rsp(tBNEP_CONN* p_bcb, uint8_t* p_data) {
   }
 
   if (bnep_cb.p_mfilter_ind_cb) {
-    (*bnep_cb.p_mfilter_ind_cb)(p_bcb->handle, false, result, 0, NULL);
+    (*bnep_cb.p_mfilter_ind_cb)(p_bcb->handle, false, result, 0, nullptr);
   }
 }
 

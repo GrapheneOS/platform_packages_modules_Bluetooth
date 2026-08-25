@@ -105,10 +105,10 @@ static struct {
   jmethodID constructor;
 } android_bluetooth_UidTraffic;
 
-static const bt_interface_t* sBluetoothInterface = NULL;
-static const btsock_interface_t* sBluetoothSocketInterface = NULL;
-static JavaVM* vm = NULL;
-static JNIEnv* callbackEnv = NULL;
+static const bt_interface_t* sBluetoothInterface = nullptr;
+static const btsock_interface_t* sBluetoothSocketInterface = nullptr;
+static JavaVM* vm = nullptr;
+static JNIEnv* callbackEnv = nullptr;
 static pthread_t sCallbackThread;
 static bool sHaveCallbackThread;
 
@@ -181,7 +181,7 @@ static void adapter_properties_callback(bt_status_t status, int num_properties,
    initialized array pointers alone to get_properties */
 
   ScopedLocalRef<jobjectArray> props(
-          sCallbackEnv.get(), sCallbackEnv->NewObjectArray(num_properties, mclass.get(), NULL));
+          sCallbackEnv.get(), sCallbackEnv->NewObjectArray(num_properties, mclass.get(), nullptr));
   if (!props.get()) {
     log::error("Error allocating object Array for properties");
     return;
@@ -239,7 +239,7 @@ static void remote_device_properties_callback(bt_status_t status, RawAddress bd_
    initialized array pointers alone to get_properties */
 
   ScopedLocalRef<jobjectArray> props(
-          sCallbackEnv.get(), sCallbackEnv->NewObjectArray(num_properties, mclass.get(), NULL));
+          sCallbackEnv.get(), sCallbackEnv->NewObjectArray(num_properties, mclass.get(), nullptr));
   if (!props.get()) {
     log::error("Error allocating object Array for properties");
     return;
@@ -670,7 +670,7 @@ static void callback_thread_event(bt_cb_thread_evt event) {
     char name[] = "BT Service Callback Thread";
     args.version = JNI_VERSION_1_6;
     args.name = name;
-    args.group = NULL;
+    args.group = nullptr;
     vm->AttachCurrentThread(&callbackEnv, &args);
     sHaveCallbackThread = true;
     sCallbackThread = pthread_self();
@@ -682,7 +682,7 @@ static void callback_thread_event(bt_cb_thread_evt event) {
     }
     vm->DetachCurrentThread();
     sHaveCallbackThread = false;
-    callbackEnv = NULL;
+    callbackEnv = nullptr;
   }
 }
 
@@ -712,7 +712,7 @@ static void energy_info_recv_callback(bt_activity_energy_info* p_energy_info,
 
   ScopedLocalRef<jobjectArray> array(
           sCallbackEnv.get(),
-          sCallbackEnv->NewObjectArray(len, android_bluetooth_UidTraffic.clazz, NULL));
+          sCallbackEnv->NewObjectArray(len, android_bluetooth_UidTraffic.clazz, nullptr));
   jsize i = 0;
   for (bt_uid_traffic_t* data = uid_data; data->app_uid != -1; data++) {
     ScopedLocalRef<jobject> uidObj(
@@ -893,7 +893,7 @@ static bool initNative(JNIEnv* env, jobject obj, jboolean isGuest, jboolean isCo
 
   sBluetoothSocketInterface = reinterpret_cast<const btsock_interface_t*>(
           sBluetoothInterface->get_profile_interface(BT_PROFILE_SOCKETS_ID));
-  if (sBluetoothSocketInterface == NULL) {
+  if (sBluetoothSocketInterface == nullptr) {
     log::error("Error getting socket interface");
   }
 
@@ -909,17 +909,17 @@ static bool cleanupNative(JNIEnv* env, jobject /* obj */) {
 
   if (sJniCallbacksObj) {
     env->DeleteGlobalRef(sJniCallbacksObj);
-    sJniCallbacksObj = NULL;
+    sJniCallbacksObj = nullptr;
   }
 
   if (sJniAdapterServiceObj) {
     env->DeleteGlobalRef(sJniAdapterServiceObj);
-    sJniAdapterServiceObj = NULL;
+    sJniAdapterServiceObj = nullptr;
   }
 
   if (android_bluetooth_UidTraffic.clazz) {
     env->DeleteGlobalRef(android_bluetooth_UidTraffic.clazz);
-    android_bluetooth_UidTraffic.clazz = NULL;
+    android_bluetooth_UidTraffic.clazz = nullptr;
   }
   return JNI_TRUE;
 }
@@ -1002,7 +1002,7 @@ static jint callIntGetter(JNIEnv* env, jobject object, const char* className,
 
 static jboolean set_data(JNIEnv* env, jobject oobData, jint transport, bt_oob_data_t* oob_data) {
   // Need both arguments to be non NULL
-  if (oobData == NULL) {
+  if (oobData == nullptr) {
     log::error("oobData is null! Nothing to do.");
     return JNI_FALSE;
   }
@@ -1022,8 +1022,8 @@ static jboolean set_data(JNIEnv* env, jobject oobData, jint transport, bt_oob_da
 
   // Convert the address from byte[]
   {
-    jbyte* addressBytes = env->GetByteArrayElements(address, NULL);
-    if (addressBytes == NULL) {
+    jbyte* addressBytes = env->GetByteArrayElements(address, nullptr);
+    if (addressBytes == nullptr) {
       log::error("addressBytes cannot be null!");
       jniThrowIOException(env, EINVAL);
       return JNI_FALSE;
@@ -1038,8 +1038,8 @@ static jboolean set_data(JNIEnv* env, jobject oobData, jint transport, bt_oob_da
 
   // Optional
   // Convert it to a jbyte* and copy it to the struct
-  if (deviceName != NULL) {
-    jbyte* deviceNameBytes = env->GetByteArrayElements(deviceName, NULL);
+  if (deviceName != nullptr) {
+    jbyte* deviceNameBytes = env->GetByteArrayElements(deviceName, nullptr);
     int len = env->GetArrayLength(deviceName);
     if (len > OOB_NAME_MAX_SIZE) {
       log::info("wrong length of deviceName, should be empty or less than or equal to {} bytes.",
@@ -1054,16 +1054,16 @@ static jboolean set_data(JNIEnv* env, jobject oobData, jint transport, bt_oob_da
   // Used by both classic and LE
   jbyteArray confirmation =
           callByteArrayGetter(env, oobData, "android/bluetooth/OobData", "getConfirmationHash");
-  if (confirmation == NULL) {
+  if (confirmation == nullptr) {
     log::error("confirmation cannot be null!");
     jniThrowIOException(env, EINVAL);
     return JNI_FALSE;
   }
 
   // Confirmation is mandatory
-  jbyte* confirmationBytes = env->GetByteArrayElements(confirmation, NULL);
+  jbyte* confirmationBytes = env->GetByteArrayElements(confirmation, nullptr);
   len = env->GetArrayLength(confirmation);
-  if (confirmationBytes == NULL || len != OOB_C_SIZE) {
+  if (confirmationBytes == nullptr || len != OOB_C_SIZE) {
     log::info("wrong length of Confirmation, should be empty or {} bytes.", OOB_C_SIZE);
     jniThrowIOException(env, EINVAL);
     env->ReleaseByteArrayElements(confirmation, confirmationBytes, 0);
@@ -1075,10 +1075,10 @@ static jboolean set_data(JNIEnv* env, jobject oobData, jint transport, bt_oob_da
   // Random is supposedly optional according to the specification
   jbyteArray randomizer =
           callByteArrayGetter(env, oobData, "android/bluetooth/OobData", "getRandomizerHash");
-  if (randomizer != NULL) {
-    jbyte* randomizerBytes = env->GetByteArrayElements(randomizer, NULL);
+  if (randomizer != nullptr) {
+    jbyte* randomizerBytes = env->GetByteArrayElements(randomizer, nullptr);
     int len = env->GetArrayLength(randomizer);
-    if (randomizerBytes == NULL || len != OOB_R_SIZE) {
+    if (randomizerBytes == nullptr || len != OOB_R_SIZE) {
       log::info("wrong length of Random, should be empty or {} bytes.", OOB_R_SIZE);
       jniThrowIOException(env, EINVAL);
       env->ReleaseByteArrayElements(randomizer, randomizerBytes, 0);
@@ -1094,21 +1094,21 @@ static jboolean set_data(JNIEnv* env, jobject oobData, jint transport, bt_oob_da
     // Not optional
     jbyteArray oobDataLength =
             callByteArrayGetter(env, oobData, "android/bluetooth/OobData", "getClassicLength");
-    if (oobDataLength == NULL || env->GetArrayLength(oobDataLength) != OOB_DATA_LEN_SIZE) {
+    if (oobDataLength == nullptr || env->GetArrayLength(oobDataLength) != OOB_DATA_LEN_SIZE) {
       log::info("wrong length of oobDataLength, should be empty or {} bytes.", OOB_DATA_LEN_SIZE);
       jniThrowIOException(env, EINVAL);
       return JNI_FALSE;
     }
 
-    jbyte* oobDataLengthBytes = env->GetByteArrayElements(oobDataLength, NULL);
+    jbyte* oobDataLengthBytes = env->GetByteArrayElements(oobDataLength, nullptr);
     memcpy(oob_data->oob_data_length, oobDataLengthBytes, OOB_DATA_LEN_SIZE);
     env->ReleaseByteArrayElements(oobDataLength, oobDataLengthBytes, 0);
 
     // Optional
     jbyteArray classOfDevice =
             callByteArrayGetter(env, oobData, "android/bluetooth/OobData", "getClassOfDevice");
-    if (classOfDevice != NULL) {
-      jbyte* classOfDeviceBytes = env->GetByteArrayElements(classOfDevice, NULL);
+    if (classOfDevice != nullptr) {
+      jbyte* classOfDeviceBytes = env->GetByteArrayElements(classOfDevice, nullptr);
       int len = env->GetArrayLength(classOfDevice);
       if (len != OOB_COD_SIZE) {
         log::info("wrong length of classOfDevice, should be empty or {} bytes.", OOB_COD_SIZE);
@@ -1123,8 +1123,8 @@ static jboolean set_data(JNIEnv* env, jobject oobData, jint transport, bt_oob_da
     // LE
     jbyteArray temporaryKey =
             callByteArrayGetter(env, oobData, "android/bluetooth/OobData", "getLeTemporaryKey");
-    if (temporaryKey != NULL) {
-      jbyte* temporaryKeyBytes = env->GetByteArrayElements(temporaryKey, NULL);
+    if (temporaryKey != nullptr) {
+      jbyte* temporaryKeyBytes = env->GetByteArrayElements(temporaryKey, nullptr);
       int len = env->GetArrayLength(temporaryKey);
       if (len != OOB_TK_SIZE) {
         log::info("wrong length of temporaryKey, should be empty or {} bytes.", OOB_TK_SIZE);
@@ -1138,8 +1138,8 @@ static jboolean set_data(JNIEnv* env, jobject oobData, jint transport, bt_oob_da
 
     jbyteArray leAppearance =
             callByteArrayGetter(env, oobData, "android/bluetooth/OobData", "getLeAppearance");
-    if (leAppearance != NULL) {
-      jbyte* leAppearanceBytes = env->GetByteArrayElements(leAppearance, NULL);
+    if (leAppearance != nullptr) {
+      jbyte* leAppearanceBytes = env->GetByteArrayElements(leAppearance, nullptr);
       int len = env->GetArrayLength(leAppearance);
       if (len != OOB_LE_APPEARANCE_SIZE) {
         log::info("wrong length of leAppearance, should be empty or {} bytes.",
@@ -1186,7 +1186,7 @@ static jboolean createBondOutOfBandNative(JNIEnv* env, jobject /* obj */, jbyteA
   }
 
   // No data? Can't do anything
-  if (p192Data == NULL && p256Data == NULL) {
+  if (p192Data == nullptr && p256Data == nullptr) {
     log::error("All OOB Data are null! Nothing to do.");
     jniThrowIOException(env, EINVAL);
     return JNI_FALSE;
@@ -1196,7 +1196,7 @@ static jboolean createBondOutOfBandNative(JNIEnv* env, jobject /* obj */, jbyteA
 
   // Convert P192 data from Java POJO to C Struct
   bt_oob_data_t p192_data = {};
-  if (p192Data != NULL) {
+  if (p192Data != nullptr) {
     if (set_data(env, p192Data, transport, &p192_data) == JNI_FALSE) {
       jniThrowIOException(env, EINVAL);
       return JNI_FALSE;
@@ -1205,7 +1205,7 @@ static jboolean createBondOutOfBandNative(JNIEnv* env, jobject /* obj */, jbyteA
 
   // Convert P256 data from Java POJO to C Struct
   bt_oob_data_t p256_data = {};
-  if (p256Data != NULL) {
+  if (p256Data != nullptr) {
     if (set_data(env, p256Data, transport, &p256_data) == JNI_FALSE) {
       jniThrowIOException(env, EINVAL);
       return JNI_FALSE;
@@ -1259,10 +1259,10 @@ static jboolean pinReplyNative(JNIEnv* env, jobject /* obj */, jbyteArray addres
     return JNI_FALSE;
   }
 
-  jbyte* pinPtr = NULL;
+  jbyte* pinPtr = nullptr;
   if (accept) {
-    pinPtr = env->GetByteArrayElements(pinArray, NULL);
-    if (pinPtr == NULL) {
+    pinPtr = env->GetByteArrayElements(pinArray, nullptr);
+    if (pinPtr == nullptr) {
       jniThrowIOException(env, EINVAL);
       return JNI_FALSE;
     }
@@ -1321,7 +1321,7 @@ static jboolean setAdapterPropertyNative(JNIEnv* env, jobject /* obj */, jint ty
     return JNI_FALSE;
   }
 
-  jbyte* val = env->GetByteArrayElements(value, NULL);
+  jbyte* val = env->GetByteArrayElements(value, nullptr);
   bt_property_t prop;
   prop.type = (bt_property_type_t)type;
   prop.len = env->GetArrayLength(value);
@@ -1365,8 +1365,8 @@ static jboolean setDevicePropertyNative(JNIEnv* env, jobject /* obj */, jbyteArr
     return JNI_FALSE;
   }
 
-  jbyte* val = env->GetByteArrayElements(value, NULL);
-  if (val == NULL) {
+  jbyte* val = env->GetByteArrayElements(value, nullptr);
+  if (val == nullptr) {
     jniThrowIOException(env, EINVAL);
     return JNI_FALSE;
   }
@@ -1428,7 +1428,7 @@ static void dumpNative(JNIEnv* env, jobject /* obj */, jobject fdObj, jobjectArr
 
   for (int i = 0; i < numArgs; i++) {
     argObjs[i] = (jstring)env->GetObjectArrayElement(argArray, i);
-    args[i] = env->GetStringUTFChars(argObjs[i], NULL);
+    args[i] = env->GetStringUTFChars(argObjs[i], nullptr);
   }
 
   sBluetoothInterface->dump(fd, args);
@@ -1594,8 +1594,8 @@ static void metadataChangedNative(JNIEnv* env, jobject /* obj */, jbyteArray add
   }
 
   uint16_t len = (uint16_t)env->GetArrayLength(value);
-  jbyte* p_value = env->GetByteArrayElements(value, NULL);
-  if (p_value == NULL) {
+  jbyte* p_value = env->GetByteArrayElements(value, nullptr);
+  if (p_value == nullptr) {
     return;
   }
 
@@ -1617,7 +1617,7 @@ static jboolean interopMatchAddrOrNameNative(JNIEnv* env, jclass /* clazz */, js
     return JNI_FALSE;
   }
 
-  const char* tmp_addr = env->GetStringUTFChars(address, NULL);
+  const char* tmp_addr = env->GetStringUTFChars(address, nullptr);
   if (!tmp_addr) {
     log::warn("address is null.");
     return JNI_FALSE;
@@ -1632,7 +1632,7 @@ static jboolean interopMatchAddrOrNameNative(JNIEnv* env, jclass /* clazz */, js
     return JNI_FALSE;
   }
 
-  const char* feature_name_str = env->GetStringUTFChars(feature_name, NULL);
+  const char* feature_name_str = env->GetStringUTFChars(feature_name, nullptr);
   if (!feature_name_str) {
     log::warn("feature name is null.");
     return JNI_FALSE;
@@ -1658,7 +1658,7 @@ static void interopDatabaseAddRemoveAddrNative(JNIEnv* env, jclass /* clazz */, 
     return;
   }
 
-  const char* tmp_addr = env->GetStringUTFChars(address, NULL);
+  const char* tmp_addr = env->GetStringUTFChars(address, nullptr);
   if (!tmp_addr) {
     log::warn("address is null.");
     return;
@@ -1673,7 +1673,7 @@ static void interopDatabaseAddRemoveAddrNative(JNIEnv* env, jclass /* clazz */, 
     return;
   }
 
-  const char* feature_name_str = env->GetStringUTFChars(feature_name, NULL);
+  const char* feature_name_str = env->GetStringUTFChars(feature_name, nullptr);
   if (!feature_name_str) {
     log::warn("feature name is null.");
     return;
@@ -1694,13 +1694,13 @@ static void interopDatabaseAddRemoveNameNative(JNIEnv* env, jclass /* clazz */, 
     return;
   }
 
-  const char* feature_name_str = env->GetStringUTFChars(feature_name, NULL);
+  const char* feature_name_str = env->GetStringUTFChars(feature_name, nullptr);
   if (!feature_name_str) {
     log::warn("feature name is null.");
     return;
   }
 
-  const char* name_str = env->GetStringUTFChars(name, NULL);
+  const char* name_str = env->GetStringUTFChars(name, nullptr);
   if (!name_str) {
     log::warn("name is null.");
     env->ReleaseStringUTFChars(feature_name, feature_name_str);
@@ -1721,7 +1721,7 @@ static int getRemotePbapPceVersionNative(JNIEnv* env, jobject /* obj */, jstring
     return JNI_FALSE;
   }
 
-  const char* tmp_addr = env->GetStringUTFChars(address, NULL);
+  const char* tmp_addr = env->GetStringUTFChars(address, nullptr);
   if (!tmp_addr) {
     log::warn("address is null.");
     return JNI_FALSE;

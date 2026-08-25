@@ -107,12 +107,12 @@ void PAN_Register(tPAN_REGISTER* p_register) {
  *
  ******************************************************************************/
 void PAN_Deregister(void) {
-  pan_cb.pan_bridge_req_cb = NULL;
-  pan_cb.pan_data_buf_ind_cb = NULL;
-  pan_cb.pan_data_ind_cb = NULL;
-  pan_cb.pan_conn_state_cb = NULL;
-  pan_cb.pan_pfilt_ind_cb = NULL;
-  pan_cb.pan_mfilt_ind_cb = NULL;
+  pan_cb.pan_bridge_req_cb = nullptr;
+  pan_cb.pan_data_buf_ind_cb = nullptr;
+  pan_cb.pan_data_ind_cb = nullptr;
+  pan_cb.pan_conn_state_cb = nullptr;
+  pan_cb.pan_pfilt_ind_cb = nullptr;
+  pan_cb.pan_mfilt_ind_cb = nullptr;
 
   PAN_SetRole(PAN_ROLE_INACTIVE, std::string(), std::string());
   BNEP_Deregister();

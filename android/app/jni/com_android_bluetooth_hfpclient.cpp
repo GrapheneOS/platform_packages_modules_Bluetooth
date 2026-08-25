@@ -35,10 +35,10 @@
 
 namespace android {
 
-static bthf_client_interface_t* sBluetoothHfpClientInterface = NULL;
+static bthf_client_interface_t* sBluetoothHfpClientInterface = nullptr;
 static std::shared_mutex interface_mutex;
 
-static jobject mCallbacksObj = NULL;
+static jobject mCallbacksObj = nullptr;
 static std::shared_mutex callbacks_mutex;
 
 static jmethodID method_onConnectionStateChanged;
@@ -68,7 +68,7 @@ static void connection_state_cb(RawAddress bd_addr, bthf_client_connection_state
                                 unsigned int peer_feat, unsigned int chld_feat) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || mCallbacksObj == NULL) {
+  if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
     return;
   }
 
@@ -82,7 +82,7 @@ static void connection_state_cb(RawAddress bd_addr, bthf_client_connection_state
 static void audio_state_cb(RawAddress bd_addr, bthf_client_audio_state_t state) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || mCallbacksObj == NULL) {
+  if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
     return;
   }
 
@@ -93,7 +93,7 @@ static void audio_state_cb(RawAddress bd_addr, bthf_client_audio_state_t state) 
 static void vr_cmd_cb(RawAddress bd_addr, bthf_client_vr_state_t state) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || mCallbacksObj == NULL) {
+  if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
     return;
   }
 
@@ -104,7 +104,7 @@ static void vr_cmd_cb(RawAddress bd_addr, bthf_client_vr_state_t state) {
 static void network_state_cb(RawAddress bd_addr, bthf_client_network_state_t state) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || mCallbacksObj == NULL) {
+  if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
     return;
   }
 
@@ -115,7 +115,7 @@ static void network_state_cb(RawAddress bd_addr, bthf_client_network_state_t sta
 static void network_roaming_cb(RawAddress bd_addr, bthf_client_service_type_t type) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || mCallbacksObj == NULL) {
+  if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
     return;
   }
 
@@ -126,7 +126,7 @@ static void network_roaming_cb(RawAddress bd_addr, bthf_client_service_type_t ty
 static void network_signal_cb(RawAddress bd_addr, int signal) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || mCallbacksObj == NULL) {
+  if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
     return;
   }
 
@@ -137,7 +137,7 @@ static void network_signal_cb(RawAddress bd_addr, int signal) {
 static void battery_level_cb(RawAddress bd_addr, int level) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || mCallbacksObj == NULL) {
+  if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
     return;
   }
 
@@ -148,7 +148,7 @@ static void battery_level_cb(RawAddress bd_addr, int level) {
 static void current_operator_cb(RawAddress bd_addr, const char* name) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || mCallbacksObj == NULL) {
+  if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
     return;
   }
 
@@ -167,7 +167,7 @@ static void current_operator_cb(RawAddress bd_addr, const char* name) {
 static void call_cb(RawAddress bd_addr, bthf_client_call_t call) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || mCallbacksObj == NULL) {
+  if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
     return;
   }
 
@@ -178,7 +178,7 @@ static void call_cb(RawAddress bd_addr, bthf_client_call_t call) {
 static void callsetup_cb(RawAddress bd_addr, bthf_client_callsetup_t callsetup) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || mCallbacksObj == NULL) {
+  if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
     return;
   }
 
@@ -191,7 +191,7 @@ static void callsetup_cb(RawAddress bd_addr, bthf_client_callsetup_t callsetup) 
 static void callheld_cb(RawAddress bd_addr, bthf_client_callheld_t callheld) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || mCallbacksObj == NULL) {
+  if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
     return;
   }
 
@@ -202,7 +202,7 @@ static void callheld_cb(RawAddress bd_addr, bthf_client_callheld_t callheld) {
 static void resp_and_hold_cb(RawAddress bd_addr, bthf_client_resp_and_hold_t resp_and_hold) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || mCallbacksObj == NULL) {
+  if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
     return;
   }
 
@@ -214,7 +214,7 @@ static void resp_and_hold_cb(RawAddress bd_addr, bthf_client_resp_and_hold_t res
 static void clip_cb(RawAddress bd_addr, const char* number) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || mCallbacksObj == NULL) {
+  if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
     return;
   }
 
@@ -233,7 +233,7 @@ static void clip_cb(RawAddress bd_addr, const char* number) {
 static void call_waiting_cb(RawAddress bd_addr, const char* number) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || mCallbacksObj == NULL) {
+  if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
     return;
   }
 
@@ -254,7 +254,7 @@ static void current_calls_cb(RawAddress bd_addr, int index, bthf_client_call_dir
                              const char* number) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || mCallbacksObj == NULL) {
+  if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
     return;
   }
 
@@ -274,7 +274,7 @@ static void current_calls_cb(RawAddress bd_addr, int index, bthf_client_call_dir
 static void volume_change_cb(RawAddress bd_addr, bthf_client_volume_type_t type, int volume) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || mCallbacksObj == NULL) {
+  if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
     return;
   }
 
@@ -286,7 +286,7 @@ static void volume_change_cb(RawAddress bd_addr, bthf_client_volume_type_t type,
 static void cmd_complete_cb(RawAddress bd_addr, bthf_client_cmd_complete_t type, int cme) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || mCallbacksObj == NULL) {
+  if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
     return;
   }
 
@@ -299,7 +299,7 @@ static void subscriber_info_cb(RawAddress bd_addr, const char* name,
                                bthf_client_subscriber_service_type_t type) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || mCallbacksObj == NULL) {
+  if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
     return;
   }
 
@@ -319,7 +319,7 @@ static void subscriber_info_cb(RawAddress bd_addr, const char* name,
 static void in_band_ring_cb(RawAddress bd_addr, bthf_client_in_band_ring_state_t in_band) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || mCallbacksObj == NULL) {
+  if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
     return;
   }
 
@@ -330,7 +330,7 @@ static void in_band_ring_cb(RawAddress bd_addr, bthf_client_in_band_ring_state_t
 static void last_voice_tag_number_cb(RawAddress bd_addr, const char* number) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || mCallbacksObj == NULL) {
+  if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
     return;
   }
 
@@ -350,7 +350,7 @@ static void last_voice_tag_number_cb(RawAddress bd_addr, const char* number) {
 static void ring_indication_cb(RawAddress bd_addr) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || mCallbacksObj == NULL) {
+  if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
     return;
   }
 
@@ -361,7 +361,7 @@ static void ring_indication_cb(RawAddress bd_addr) {
 static void unknown_event_cb(RawAddress bd_addr, const char* eventString) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || mCallbacksObj == NULL) {
+  if (!sCallbackEnv.valid() || mCallbacksObj == nullptr) {
     return;
   }
 
@@ -402,26 +402,26 @@ static void initializeNative(JNIEnv* env, jobject object) {
   std::unique_lock<std::shared_mutex> callbacks_lock(callbacks_mutex);
 
   const bt_interface_t* btInf = getBluetoothInterface();
-  if (btInf == NULL) {
+  if (btInf == nullptr) {
     log::error("Bluetooth module is not loaded");
     return;
   }
 
-  if (sBluetoothHfpClientInterface != NULL) {
+  if (sBluetoothHfpClientInterface != nullptr) {
     log::warn("Cleaning up Bluetooth HFP Client Interface before initializing");
     sBluetoothHfpClientInterface->cleanup();
-    sBluetoothHfpClientInterface = NULL;
+    sBluetoothHfpClientInterface = nullptr;
   }
 
-  if (mCallbacksObj != NULL) {
+  if (mCallbacksObj != nullptr) {
     log::warn("Cleaning up Bluetooth HFP Client callback object");
     env->DeleteGlobalRef(mCallbacksObj);
-    mCallbacksObj = NULL;
+    mCallbacksObj = nullptr;
   }
 
   sBluetoothHfpClientInterface =
           (bthf_client_interface_t*)btInf->get_profile_interface(BT_PROFILE_HANDSFREE_CLIENT_ID);
-  if (sBluetoothHfpClientInterface == NULL) {
+  if (sBluetoothHfpClientInterface == nullptr) {
     log::error("Failed to get Bluetooth HFP Client Interface");
     return;
   }
@@ -429,7 +429,7 @@ static void initializeNative(JNIEnv* env, jobject object) {
   BtStatus status = sBluetoothHfpClientInterface->init(&sBluetoothHfpClientCallbacks);
   if (!status) {
     log::error("Failed to initialize Bluetooth HFP Client, status: {}", status);
-    sBluetoothHfpClientInterface = NULL;
+    sBluetoothHfpClientInterface = nullptr;
     return;
   }
 
@@ -441,21 +441,21 @@ static void cleanupNative(JNIEnv* env, jobject /* object */) {
   std::unique_lock<std::shared_mutex> callbacks_lock(callbacks_mutex);
 
   const bt_interface_t* btInf = getBluetoothInterface();
-  if (btInf == NULL) {
+  if (btInf == nullptr) {
     log::error("Bluetooth module is not loaded");
     return;
   }
 
-  if (sBluetoothHfpClientInterface != NULL) {
+  if (sBluetoothHfpClientInterface != nullptr) {
     log::warn("Cleaning up Bluetooth HFP Client Interface...");
     sBluetoothHfpClientInterface->cleanup();
-    sBluetoothHfpClientInterface = NULL;
+    sBluetoothHfpClientInterface = nullptr;
   }
 
-  if (mCallbacksObj != NULL) {
+  if (mCallbacksObj != nullptr) {
     log::warn("Cleaning up Bluetooth HFP Client callback object");
     env->DeleteGlobalRef(mCallbacksObj);
-    mCallbacksObj = NULL;
+    mCallbacksObj = nullptr;
   }
 }
 
@@ -702,9 +702,9 @@ static jboolean sendATCmdNative(JNIEnv* env, jobject /* object */, jbyteArray ad
     return JNI_FALSE;
   }
 
-  const char* arg = NULL;
-  if (arg_str != NULL) {
-    arg = env->GetStringUTFChars(arg_str, NULL);
+  const char* arg = nullptr;
+  if (arg_str != nullptr) {
+    arg = env->GetStringUTFChars(arg_str, nullptr);
   }
 
   RawAddress bd_addr = addressFromJByteArray(env, address);
@@ -714,7 +714,7 @@ static jboolean sendATCmdNative(JNIEnv* env, jobject /* object */, jbyteArray ad
     log::error("Failed to send cmd, status: {}", status);
   }
 
-  if (arg != NULL) {
+  if (arg != nullptr) {
     env->ReleaseStringUTFChars(arg_str, arg);
   }
 
@@ -728,9 +728,9 @@ static jboolean sendAndroidAtNative(JNIEnv* env, jobject /* object */, jbyteArra
     return JNI_FALSE;
   }
 
-  const char* arg = NULL;
-  if (arg_str != NULL) {
-    arg = env->GetStringUTFChars(arg_str, NULL);
+  const char* arg = nullptr;
+  if (arg_str != nullptr) {
+    arg = env->GetStringUTFChars(arg_str, nullptr);
   }
 
   RawAddress bd_addr = addressFromJByteArray(env, address);
@@ -740,7 +740,7 @@ static jboolean sendAndroidAtNative(JNIEnv* env, jobject /* object */, jbyteArra
     log::error("FAILED to control volume, status: {}", status);
   }
 
-  if (arg != NULL) {
+  if (arg != nullptr) {
     env->ReleaseStringUTFChars(arg_str, arg);
   }
 

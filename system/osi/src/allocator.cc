@@ -29,7 +29,7 @@ char* osi_strdup(const char* str) {
   log::assert_that(new_string != nullptr, "assert failed: new_string != nullptr");
 
   if (!new_string) {
-    return NULL;
+    return nullptr;
   }
 
   memcpy(new_string, str, size);
@@ -46,7 +46,7 @@ char* osi_strndup(const char* str, size_t len) {
   log::assert_that(new_string != nullptr, "assert failed: new_string != nullptr");
 
   if (!new_string) {
-    return NULL;
+    return nullptr;
   }
 
   memcpy(new_string, str, size);
@@ -73,9 +73,9 @@ void* osi_calloc(size_t size) {
 void osi_free(void* ptr) { free(ptr); }
 
 void osi_free_and_reset(void** p_ptr) {
-  log::assert_that(p_ptr != NULL, "assert failed: p_ptr != NULL");
+  log::assert_that(p_ptr != nullptr, "assert failed: p_ptr != NULL");
   osi_free(*p_ptr);
-  *p_ptr = NULL;
+  *p_ptr = nullptr;
 }
 
 const allocator_t allocator_calloc = {osi_calloc, osi_free};
