@@ -147,18 +147,6 @@ constructor(
     private var testModeHandler: Handler? = null
     private lateinit var permissionListener: PermissionListener
 
-    fun onPermissionChanged(uid: Int) = enforceThread {
-        val hasScanPermission = adapterService.hasScanPermission(uid)
-        if (!hasScanPermission) {
-            for (client in scanManager.regularScanQueue) {
-                if (client.appUid == uid && client.isPendingIntentScan) {
-                    val intent = (client.app.type as ScannerApp.Type.PendingIntent).intent
-                    stopScanForIntent(intent)
-                }
-            }
-        }
-    }
-
     init {
         Log.d(TAG, "Created")
         isScreenOn = adapterService.displayListener.isScreenOn()
@@ -198,7 +186,6 @@ constructor(
         return scannerMap
     }
 
-    /** onDisplayChanged notifies ScanManager when the screen status changes. */
     fun onDisplayChanged(screenOn: Boolean) = enforceThread {
         isScreenOn = screenOn
         Log.d(TAG, "onDisplayChanged(): Screen on=$screenOn")
@@ -211,7 +198,18 @@ constructor(
         }
     }
 
-    /** onSystemSuspendChanged notifies ScanSuspendManager when the system suspends and resumes. */
+    fun onPermissionChanged(uid: Int) = enforceThread {
+        val hasScanPermission = adapterService.hasScanPermission(uid)
+        if (!hasScanPermission) {
+            for (client in scanManager.regularScanQueue) {
+                if (client.appUid == uid && client.isPendingIntentScan) {
+                    val intent = (client.app.type as ScannerApp.Type.PendingIntent).intent
+                    stopScanForIntent(intent)
+                }
+            }
+        }
+    }
+
     fun onSystemSuspendChanged(suspended: Boolean) = enforceThread {
         Log.d(TAG, "onSystemSuspendChanged(): Suspended=$suspended")
         scanSuspendManager.onSystemSuspendChanged(suspended)
