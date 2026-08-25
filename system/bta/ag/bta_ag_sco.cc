@@ -836,9 +836,14 @@ static void bta_ag_sco_event(tBTA_AG_SCB* p_scb, uint8_t event) {
 
         case BTA_AG_SCO_CLOSE_E:
           /* remove listening connection */
-          /* Ignore the event. Keep listening SCO for the active SLC */
-          log::warn("BTA_AG_SCO_LISTEN_ST: Ignoring event {}[{}]", bta_ag_sco_evt_str(event),
-                    event);
+          if (com_android_bluetooth_flags_hfp_aidl_suspend_pending_ack()) {
+            /* Acknowledge pending Audio HAL suspend request while in listen state */
+            bta_ag_stream_suspended();
+          } else {
+            /* Ignore the event. Keep listening SCO for the active SLC */
+            log::warn("BTA_AG_SCO_LISTEN_ST: Ignoring event {}[{}]", bta_ag_sco_evt_str(event),
+                      event);
+          }
           break;
 
         case BTA_AG_SCO_CONN_CLOSE_E:
@@ -893,10 +898,16 @@ static void bta_ag_sco_event(tBTA_AG_SCB* p_scb, uint8_t event) {
           break;
 
         case BTA_AG_SCO_CLOSE_E:
-          if (p_scb == p_sco->p_curr_scb) {
+          if (p_scb == p_sco->p_curr_scb ||
+              (com_android_bluetooth_flags_hfp_aidl_suspend_pending_ack() &&
+               p_sco->p_curr_scb == nullptr)) {
             /* sco open is not started yet. just go back to listening */
             p_sco->state = BTA_AG_SCO_LISTEN_ST;
             p_sco->p_curr_scb = nullptr;
+            if (com_android_bluetooth_flags_hfp_aidl_suspend_pending_ack()) {
+              bta_ag_create_sco(p_scb, false);
+              bta_ag_stream_suspended();
+            }
           }
           break;
 
@@ -1434,7 +1445,9 @@ void bta_ag_sco_close(tBTA_AG_SCB* p_scb, const tBTA_AG_DATA& /* data */) {
   /* if scb is in use */
   /* sco_idx is not allocated in SCO_CODEC_ST, still need to move to listen
    * state. */
-  if ((p_scb->sco_idx != BTM_INVALID_SCO_INDEX) || (bta_ag_cb.sco.state == BTA_AG_SCO_CODEC_ST)) {
+  if ((p_scb->sco_idx != BTM_INVALID_SCO_INDEX) || (bta_ag_cb.sco.state == BTA_AG_SCO_CODEC_ST) ||
+      (com_android_bluetooth_flags_hfp_aidl_suspend_pending_ack() &&
+       bta_ag_cb.sco.state == BTA_AG_SCO_LISTEN_ST)) {
     log::verbose("bta_ag_sco_close: sco_inx = {}", p_scb->sco_idx);
     if (bta_ag_cb.sco.state == BTA_AG_SCO_CODEC_ST) {
       alarm_cancel(p_scb->codec_negotiation_timer);

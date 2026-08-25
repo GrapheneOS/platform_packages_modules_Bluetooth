@@ -660,3 +660,193 @@ TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, codec_negotiation_canc
   bta_ag_cb.sco.state = BTA_AG_SCO_SHUTDOWN_ST;
   alarm_free(scb.codec_negotiation_timer);
 }
+
+TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, sco_close_in_listen_state_offload_path) {
+  set_com_android_bluetooth_flags_hfp_aidl_suspend_pending_ack(true);
+
+  EXPECT_CALL(*mock_offload_, GetHfpScoConfig())
+          .WillOnce(Return(std::unordered_map<tBTA_AG_UUID_CODEC, ::hfp::sco_config>{
+                  {tBTA_AG_UUID_CODEC::UUID_CODEC_CVSD,
+                   {
+                           .inputDataPath = ESCO_DATA_PATH_PCM,
+                           .outputDataPath = ESCO_DATA_PATH_PCM,
+                           .useControllerCodec = true,
+                   }},
+          }));
+
+  bluetooth::os::SetSystemProperty(kPropHfpSoftwarePathEnabled, "false");
+  bta_ag_set_is_sco_managed_by_audio(true);
+  bta_ag_api_set_active_device(kRawAddress);
+
+  tBTA_AG_SCB scb{
+          .peer_addr = kRawAddress,
+          .sco_idx = BTM_INVALID_SCO_INDEX,
+  };
+
+  bta_ag_cb.sco.state = BTA_AG_SCO_LISTEN_ST;
+  bta_ag_cb.sco.p_curr_scb = &scb;
+
+  // Verify that CancelStreamingRequest is called on the offload interface
+  EXPECT_CALL(*mock_encode_, CancelStreamingRequest()).Times(0);
+  EXPECT_CALL(*mock_decode_, CancelStreamingRequest()).Times(0);
+  EXPECT_CALL(*mock_offload_, CancelStreamingRequest()).Times(1);
+
+  bta_ag_sco_close(&scb, tBTA_AG_DATA::kEmpty);
+
+  bta_clear_active_device();
+}
+
+TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, sco_close_in_listen_state_software_path) {
+  set_com_android_bluetooth_flags_hfp_aidl_suspend_pending_ack(true);
+
+  bluetooth::os::SetSystemProperty(kPropHfpSoftwarePathEnabled, "true");
+  bta_ag_set_is_sco_managed_by_audio(true);
+  bta_ag_api_set_active_device(kRawAddress);
+
+  tBTA_AG_SCB scb{
+          .peer_addr = kRawAddress,
+          .sco_idx = BTM_INVALID_SCO_INDEX,
+  };
+
+  bta_ag_cb.sco.state = BTA_AG_SCO_LISTEN_ST;
+  bta_ag_cb.sco.p_curr_scb = &scb;
+
+  // Verify that CancelStreamingRequest is called on the software interfaces
+  EXPECT_CALL(*mock_encode_, CancelStreamingRequest()).Times(1);
+  EXPECT_CALL(*mock_decode_, CancelStreamingRequest()).Times(1);
+  EXPECT_CALL(*mock_offload_, CancelStreamingRequest()).Times(0);
+
+  bta_ag_sco_close(&scb, tBTA_AG_DATA::kEmpty);
+
+  bta_clear_active_device();
+}
+
+TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, sco_close_in_listen_state_flag_disabled) {
+  set_com_android_bluetooth_flags_hfp_aidl_suspend_pending_ack(false);
+
+  bluetooth::os::SetSystemProperty(kPropHfpSoftwarePathEnabled, "false");
+  bta_ag_set_is_sco_managed_by_audio(true);
+  bta_ag_api_set_active_device(kRawAddress);
+
+  tBTA_AG_SCB scb{
+          .peer_addr = kRawAddress,
+          .sco_idx = BTM_INVALID_SCO_INDEX,
+  };
+
+  bta_ag_cb.sco.state = BTA_AG_SCO_LISTEN_ST;
+  bta_ag_cb.sco.p_curr_scb = &scb;
+
+  // When flag is disabled, CancelStreamingRequest is not called in LISTEN_ST
+  EXPECT_CALL(*mock_encode_, CancelStreamingRequest()).Times(0);
+  EXPECT_CALL(*mock_decode_, CancelStreamingRequest()).Times(0);
+  EXPECT_CALL(*mock_offload_, CancelStreamingRequest()).Times(0);
+
+  bta_ag_sco_close(&scb, tBTA_AG_DATA::kEmpty);
+
+  bta_clear_active_device();
+}
+
+TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, sco_close_in_codec_state) {
+  set_com_android_bluetooth_flags_hfp_aidl_suspend_pending_ack(true);
+
+  EXPECT_CALL(*mock_offload_, GetHfpScoConfig())
+          .WillOnce(Return(std::unordered_map<tBTA_AG_UUID_CODEC, ::hfp::sco_config>{
+                  {tBTA_AG_UUID_CODEC::UUID_CODEC_CVSD,
+                   {
+                           .inputDataPath = ESCO_DATA_PATH_PCM,
+                           .outputDataPath = ESCO_DATA_PATH_PCM,
+                           .useControllerCodec = true,
+                   }},
+          }));
+
+  bluetooth::os::SetSystemProperty(kPropHfpSoftwarePathEnabled, "false");
+  bta_ag_set_is_sco_managed_by_audio(true);
+  bta_ag_api_set_active_device(kRawAddress);
+
+  tBTA_AG_SCB scb{
+          .peer_addr = kRawAddress,
+          .sco_idx = BTM_INVALID_SCO_INDEX,
+  };
+
+  bta_ag_cb.sco.state = BTA_AG_SCO_CODEC_ST;
+  bta_ag_cb.sco.p_curr_scb = &scb;
+
+  // Verify that CancelStreamingRequest is called on the offload interface
+  EXPECT_CALL(*mock_encode_, CancelStreamingRequest()).Times(0);
+  EXPECT_CALL(*mock_decode_, CancelStreamingRequest()).Times(0);
+  EXPECT_CALL(*mock_offload_, CancelStreamingRequest()).Times(1);
+
+  bta_ag_sco_close(&scb, tBTA_AG_DATA::kEmpty);
+
+  ASSERT_EQ(bta_ag_cb.sco.state, BTA_AG_SCO_LISTEN_ST);
+  ASSERT_EQ(bta_ag_cb.sco.p_curr_scb, nullptr);
+
+  bta_clear_active_device();
+}
+
+TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, sco_close_in_codec_state_flag_disabled) {
+  set_com_android_bluetooth_flags_hfp_aidl_suspend_pending_ack(false);
+
+  bluetooth::os::SetSystemProperty(kPropHfpSoftwarePathEnabled, "false");
+  bta_ag_set_is_sco_managed_by_audio(true);
+  bta_ag_api_set_active_device(kRawAddress);
+
+  tBTA_AG_SCB scb{
+          .peer_addr = kRawAddress,
+          .sco_idx = BTM_INVALID_SCO_INDEX,
+  };
+
+  bta_ag_cb.sco.state = BTA_AG_SCO_CODEC_ST;
+  bta_ag_cb.sco.p_curr_scb = &scb;
+
+  // When flag is disabled, CancelStreamingRequest is not called in CODEC_ST
+  EXPECT_CALL(*mock_encode_, CancelStreamingRequest()).Times(0);
+  EXPECT_CALL(*mock_decode_, CancelStreamingRequest()).Times(0);
+  EXPECT_CALL(*mock_offload_, CancelStreamingRequest()).Times(0);
+
+  bta_ag_sco_close(&scb, tBTA_AG_DATA::kEmpty);
+
+  ASSERT_EQ(bta_ag_cb.sco.state, BTA_AG_SCO_LISTEN_ST);
+  ASSERT_EQ(bta_ag_cb.sco.p_curr_scb, nullptr);
+
+  bta_clear_active_device();
+}
+
+TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, sco_close_in_codec_state_null_curr_scb) {
+  set_com_android_bluetooth_flags_hfp_aidl_suspend_pending_ack(true);
+
+  EXPECT_CALL(*mock_offload_, GetHfpScoConfig())
+          .WillOnce(Return(std::unordered_map<tBTA_AG_UUID_CODEC, ::hfp::sco_config>{
+                  {tBTA_AG_UUID_CODEC::UUID_CODEC_CVSD,
+                   {
+                           .inputDataPath = ESCO_DATA_PATH_PCM,
+                           .outputDataPath = ESCO_DATA_PATH_PCM,
+                           .useControllerCodec = true,
+                   }},
+          }));
+
+  bluetooth::os::SetSystemProperty(kPropHfpSoftwarePathEnabled, "false");
+  bta_ag_set_is_sco_managed_by_audio(true);
+  bta_ag_api_set_active_device(kRawAddress);
+
+  tBTA_AG_SCB scb{
+          .peer_addr = kRawAddress,
+          .sco_idx = BTM_INVALID_SCO_INDEX,
+  };
+
+  bta_ag_cb.sco.state = BTA_AG_SCO_CODEC_ST;
+  bta_ag_cb.sco.p_curr_scb = nullptr;
+
+  // Verify that CancelStreamingRequest is called on the offload interface even when p_curr_scb was
+  // nullptr
+  EXPECT_CALL(*mock_encode_, CancelStreamingRequest()).Times(0);
+  EXPECT_CALL(*mock_decode_, CancelStreamingRequest()).Times(0);
+  EXPECT_CALL(*mock_offload_, CancelStreamingRequest()).Times(1);
+
+  bta_ag_sco_close(&scb, tBTA_AG_DATA::kEmpty);
+
+  ASSERT_EQ(bta_ag_cb.sco.state, BTA_AG_SCO_LISTEN_ST);
+  ASSERT_EQ(bta_ag_cb.sco.p_curr_scb, nullptr);
+
+  bta_clear_active_device();
+}
