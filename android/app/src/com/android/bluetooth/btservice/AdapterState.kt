@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2012 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,17 +14,18 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth.btservice;
+package com.android.bluetooth.btservice
 
-import android.bluetooth.State;
-import android.os.Build;
-import android.os.Looper;
-import android.os.Message;
-import android.os.SystemProperties;
-import android.util.Log;
+import android.bluetooth.State
+import android.os.Build
+import android.os.Looper
+import android.os.Message
+import android.os.SystemProperties
+import android.util.Log
+import com.android.bluetooth.Util
+import com.android.internal.util.StateMachine
 
-import com.android.bluetooth.Util;
-import com.android.internal.util.StateMachine;
+private const val TAG = Util.BT_PREFIX + "AdapterState"
 
 // This state machine handles Bluetooth Adapter states.
 // Stable States:
@@ -52,392 +53,344 @@ import com.android.internal.util.StateMachine;
 //             │                   │
 //            ON ➤─────────────────╯
 //
-final class AdapterState extends StateMachine {
-    private static final String TAG = Util.BT_PREFIX + AdapterState.class.getSimpleName();
+class AdapterState(private var adapterService: AdapterService?, looper: Looper) :
+    StateMachine(TAG, looper) {
 
-    static final int USER_TURN_ON = 1;
-    static final int USER_TURN_OFF = 2;
-    static final int BLE_TURN_ON = 3;
-    static final int BLE_TURN_OFF = 4;
-    static final int BREDR_STARTED = 5;
-    static final int BREDR_STOPPED = 6;
-    static final int BLE_STARTED = 7;
-    static final int BLE_STOPPED = 8;
-    static final int BREDR_START_TIMEOUT = 9;
-    static final int BREDR_STOP_TIMEOUT = 10;
-    static final int BLE_STOP_TIMEOUT = 11;
-    static final int BLE_START_TIMEOUT = 12;
+    companion object {
+        const val USER_TURN_ON = 1
+        const val USER_TURN_OFF = 2
+        const val BLE_TURN_ON = 3
+        const val BLE_TURN_OFF = 4
+        const val BREDR_STARTED = 5
+        const val BREDR_STOPPED = 6
+        const val BLE_STARTED = 7
+        const val BLE_STOPPED = 8
+        const val BREDR_START_TIMEOUT = 9
+        const val BREDR_STOP_TIMEOUT = 10
+        const val BLE_STOP_TIMEOUT = 11
+        const val BLE_START_TIMEOUT = 12
+    }
 
-    private static final boolean DEGRADED_PERFORMANCE =
-            SystemProperties.getBoolean(
-                    "bluetooth.hardware.degraded_performance_mode.enabled", false);
+    private val DEGRADED_PERFORMANCE =
+        SystemProperties.getBoolean("bluetooth.hardware.degraded_performance_mode.enabled", false)
     // See android.os.Build.HW_TIMEOUT_MULTIPLIER. This should not be set on real hw
-    private static final int HW_MULTIPLIER = SystemProperties.getInt("ro.hw_timeout_multiplier", 1);
+    private val HW_MULTIPLIER = SystemProperties.getInt("ro.hw_timeout_multiplier", 1)
 
-    private static final int BLE_START_TIMEOUT_DELAY;
-    private static final int BLE_STOP_TIMEOUT_DELAY;
-    private static final int BREDR_START_TIMEOUT_DELAY;
-    private static final int BREDR_STOP_TIMEOUT_DELAY;
-    private static final boolean isAtMost25Q4 =
-            Build.VERSION.SDK_INT_FULL <= Build.VERSION_CODES_FULL.BAKLAVA_1;
+    private val BLE_START_TIMEOUT_DELAY: Int
+    private val BLE_STOP_TIMEOUT_DELAY: Int
+    private val BREDR_START_TIMEOUT_DELAY: Int
+    private val BREDR_STOP_TIMEOUT_DELAY: Int
+    private val isAtMost25Q4 = Build.VERSION.SDK_INT_FULL <= Build.VERSION_CODES_FULL.BAKLAVA_1
 
-    static {
+    init {
         // Values must not be lower than the one in stack.cc
-        int defaultDelay = 4_000 * HW_MULTIPLIER;
+        var defaultDelay = 4_000 * HW_MULTIPLIER
         // Validate the configuration when property is enabled or for new devices after 25Q4.
-        if ((DEGRADED_PERFORMANCE)
-                && (!SystemProperties.get("ro.bluetooth.ble_start_timeout_delay").isEmpty()
-                        || !SystemProperties.get("ro.bluetooth.ble_stop_timeout_delay").isEmpty()
-                        || !SystemProperties.get("bluetooth.gd.start_timeout").isEmpty()
-                        || !SystemProperties.get("bluetooth.gd.stop_timeout").isEmpty())) {
-            throw new IllegalStateException("Bluetooth timeout properties are incorrect");
+        if (
+            DEGRADED_PERFORMANCE &&
+                (!SystemProperties.get("ro.bluetooth.ble_start_timeout_delay").isEmpty() ||
+                    !SystemProperties.get("ro.bluetooth.ble_stop_timeout_delay").isEmpty() ||
+                    !SystemProperties.get("bluetooth.gd.start_timeout").isEmpty() ||
+                    !SystemProperties.get("bluetooth.gd.stop_timeout").isEmpty())
+        ) {
+            throw IllegalStateException("Bluetooth timeout properties are incorrect")
         }
         if (DEGRADED_PERFORMANCE || HW_MULTIPLIER != 1) {
-            defaultDelay = 8_000 * HW_MULTIPLIER;
-            BLE_START_TIMEOUT_DELAY = defaultDelay;
-            BLE_STOP_TIMEOUT_DELAY = defaultDelay;
+            defaultDelay = 8_000 * HW_MULTIPLIER
+            BLE_START_TIMEOUT_DELAY = defaultDelay
+            BLE_STOP_TIMEOUT_DELAY = defaultDelay
         } else {
-            defaultDelay = 4_000;
+            defaultDelay = 4_000
             // Tolerate property usage on older devices
             if (isAtMost25Q4) {
                 BLE_START_TIMEOUT_DELAY =
-                        SystemProperties.getInt(
-                                "ro.bluetooth.ble_start_timeout_delay", defaultDelay);
+                    SystemProperties.getInt("ro.bluetooth.ble_start_timeout_delay", defaultDelay)
                 BLE_STOP_TIMEOUT_DELAY =
-                        SystemProperties.getInt(
-                                "ro.bluetooth.ble_stop_timeout_delay", defaultDelay);
+                    SystemProperties.getInt("ro.bluetooth.ble_stop_timeout_delay", defaultDelay)
             } else {
-                BLE_START_TIMEOUT_DELAY = defaultDelay;
-                BLE_STOP_TIMEOUT_DELAY = defaultDelay;
+                BLE_START_TIMEOUT_DELAY = defaultDelay
+                BLE_STOP_TIMEOUT_DELAY = defaultDelay
             }
         }
-        BREDR_START_TIMEOUT_DELAY = defaultDelay;
-        BREDR_STOP_TIMEOUT_DELAY = defaultDelay;
+        BREDR_START_TIMEOUT_DELAY = defaultDelay
+        BREDR_STOP_TIMEOUT_DELAY = defaultDelay
     }
 
-    private AdapterService mAdapterService;
-    private final TurningOn mTurningOn = new TurningOn(State.TURNING_ON);
-    private final TurningBleOn mTurningBleOn = new TurningBleOn(State.BLE_TURNING_ON);
-    private final TurningOff mTurningOff = new TurningOff(State.TURNING_OFF);
-    private final TurningBleOff mTurningBleOff = new TurningBleOff(State.BLE_TURNING_OFF);
-    private final On mOn = new On(State.ON);
-    private final Off mOff = new Off(State.OFF);
-    private final BleOn mBleOn = new BleOn(State.BLE_ON);
+    private val turningOn = TurningOn(State.TURNING_ON)
+    private val turningBleOn = TurningBleOn(State.BLE_TURNING_ON)
+    private val turningOff = TurningOff(State.TURNING_OFF)
+    private val turningBleOff = TurningBleOff(State.BLE_TURNING_OFF)
+    private val on = On(State.ON)
+    private val off = Off(State.OFF)
+    private val bleOn = BleOn(State.BLE_ON)
 
-    private int mState = State.OFF;
-    private int mPrevState = State.OFF;
+    var state = State.OFF
+        internal set
 
-    AdapterState(AdapterService service, Looper looper) {
-        super(TAG, looper);
-        addState(mOn);
-        addState(mBleOn);
-        addState(mOff);
-        addState(mTurningOn);
-        addState(mTurningOff);
-        addState(mTurningBleOn);
-        addState(mTurningBleOff);
-        mAdapterService = service;
-        setInitialState(mOff);
-        start();
+    private var prevState = State.OFF
+
+    init {
+        addState(on)
+        addState(bleOn)
+        addState(off)
+        addState(turningOn)
+        addState(turningOff)
+        addState(turningBleOn)
+        addState(turningBleOff)
+        setInitialState(off)
+        start()
     }
 
-    int getState() {
-        return mState;
-    }
-
-    private static String messageString(int message) {
-        return switch (message) {
-            case BLE_TURN_ON -> "BLE_TURN_ON";
-            case USER_TURN_ON -> "USER_TURN_ON";
-            case BREDR_STARTED -> "BREDR_STARTED";
-            case BLE_STARTED -> "BLE_STARTED";
-            case USER_TURN_OFF -> "USER_TURN_OFF";
-            case BLE_TURN_OFF -> "BLE_TURN_OFF";
-            case BLE_STOPPED -> "BLE_STOPPED";
-            case BREDR_STOPPED -> "BREDR_STOPPED";
-            case BLE_START_TIMEOUT -> "BLE_START_TIMEOUT";
-            case BLE_STOP_TIMEOUT -> "BLE_STOP_TIMEOUT";
-            case BREDR_START_TIMEOUT -> "BREDR_START_TIMEOUT";
-            case BREDR_STOP_TIMEOUT -> "BREDR_STOP_TIMEOUT";
-            default -> "Unknown message (" + message + ")";
-        };
-    }
-
-    public void doQuit() {
-        quitNow();
-    }
-
-    private void cleanup() {
-        if (mAdapterService != null) {
-            mAdapterService = null;
-        }
-    }
-
-    @Override
-    protected void onQuitting() {
-        cleanup();
-    }
-
-    @Override
-    protected String getLogRecString(Message msg) {
-        return messageString(msg.what);
-    }
-
-    private abstract class BaseAdapterState extends com.android.internal.util.State {
-        private static boolean isStableState(int state) {
-            return switch (state) {
-                case State.ON, State.OFF, State.BLE_ON -> true;
-                default -> false;
-            };
+    private fun messageString(message: Int) =
+        when (message) {
+            BLE_TURN_ON -> "BLE_TURN_ON"
+            USER_TURN_ON -> "USER_TURN_ON"
+            BREDR_STARTED -> "BREDR_STARTED"
+            BLE_STARTED -> "BLE_STARTED"
+            USER_TURN_OFF -> "USER_TURN_OFF"
+            BLE_TURN_OFF -> "BLE_TURN_OFF"
+            BLE_STOPPED -> "BLE_STOPPED"
+            BREDR_STOPPED -> "BREDR_STOPPED"
+            BLE_START_TIMEOUT -> "BLE_START_TIMEOUT"
+            BLE_STOP_TIMEOUT -> "BLE_STOP_TIMEOUT"
+            BREDR_START_TIMEOUT -> "BREDR_START_TIMEOUT"
+            BREDR_STOP_TIMEOUT -> "BREDR_STOP_TIMEOUT"
+            else -> "Unknown message ($message)"
         }
 
-        private final int mStateValue;
+    fun doQuit() {
+        quitNow()
+    }
 
-        BaseAdapterState(int state) {
-            mStateValue = state;
-        }
+    private fun cleanup() {
+        adapterService = null
+    }
 
-        @Override
-        public void enter() {
-            infoLog("State entered");
-            mState = mStateValue;
-            if (isStableState(mPrevState)) {
+    override fun onQuitting() {
+        cleanup()
+    }
+
+    override fun getLogRecString(msg: Message) = messageString(msg.what)
+
+    private abstract inner class BaseAdapterState(private val stateValue: Int) :
+        com.android.internal.util.State() {
+
+        private fun isStableState(state: Int) =
+            when (state) {
+                State.ON,
+                State.OFF,
+                State.BLE_ON -> true
+                else -> false
+            }
+
+        override fun enter() {
+            infoLog("State entered")
+            state = stateValue
+            if (isStableState(prevState)) {
                 // The SystemServer initiates transitions *only* from stable states.
                 // AdapterStates notifies only when a transition originates from a non-stable state.
                 // The destination state may not be stable (ex: TURNING_OFF -> BLE_TURNING_OFF).
-                return;
+                return
             }
-            mAdapterService.updateAdapterState(mPrevState, mState);
+            adapterService?.updateAdapterState(prevState, state)
         }
 
-        @Override
-        public void exit() {
-            mPrevState = mState;
+        override fun exit() {
+            prevState = state
         }
 
-        void infoLog(String msg) {
-            Log.i(TAG, State.$.toString(mStateValue) + " : " + msg);
+        fun infoLog(msg: String) {
+            Log.i(TAG, "${State.`$`.toString(stateValue)} : $msg")
         }
 
-        void errorLog(String msg) {
-            Log.e(TAG, State.$.toString(mStateValue) + " : " + msg);
+        fun errorLog(msg: String) {
+            Log.e(TAG, "${State.`$`.toString(stateValue)} : $msg")
         }
     }
 
-    private class Off extends BaseAdapterState {
-        Off(int state) {
-            super(state);
-        }
-
-        @Override
-        public void enter() {
-            super.enter();
-            if (mPrevState == State.BLE_TURNING_OFF) {
-                mAdapterService.cleanup();
+    private inner class Off(state: Int) : BaseAdapterState(state) {
+        override fun enter() {
+            super.enter()
+            if (prevState == State.BLE_TURNING_OFF) {
+                adapterService?.cleanup()
             }
         }
 
-        @Override
-        public boolean processMessage(Message msg) {
-            switch (msg.what) {
-                case BLE_TURN_ON -> transitionTo(mTurningBleOn);
-                default -> {
-                    infoLog("Unhandled message - " + messageString(msg.what));
-                    return false;
+        override fun processMessage(msg: Message): Boolean {
+            return when (msg.what) {
+                BLE_TURN_ON -> {
+                    transitionTo(turningBleOn)
+                    true
+                }
+                else -> {
+                    infoLog("Unhandled message - ${messageString(msg.what)}")
+                    false
                 }
             }
-            return true;
         }
     }
 
-    private class BleOn extends BaseAdapterState {
-        BleOn(int state) {
-            super(state);
-        }
-
-        @Override
-        public boolean processMessage(Message msg) {
-            switch (msg.what) {
-                case USER_TURN_ON -> transitionTo(mTurningOn);
-                case BLE_TURN_OFF -> transitionTo(mTurningBleOff);
-                default -> {
-                    infoLog("Unhandled message - " + messageString(msg.what));
-                    return false;
+    private inner class BleOn(state: Int) : BaseAdapterState(state) {
+        override fun processMessage(msg: Message): Boolean {
+            return when (msg.what) {
+                USER_TURN_ON -> {
+                    transitionTo(turningOn)
+                    true
+                }
+                BLE_TURN_OFF -> {
+                    transitionTo(turningBleOff)
+                    true
+                }
+                else -> {
+                    infoLog("Unhandled message - ${messageString(msg.what)}")
+                    false
                 }
             }
-            return true;
         }
     }
 
-    private class On extends BaseAdapterState {
-        On(int state) {
-            super(state);
-        }
-
-        @Override
-        public boolean processMessage(Message msg) {
-            switch (msg.what) {
-                case USER_TURN_OFF -> transitionTo(mTurningOff);
-                default -> {
-                    infoLog("Unhandled message - " + messageString(msg.what));
-                    return false;
+    private inner class On(state: Int) : BaseAdapterState(state) {
+        override fun processMessage(msg: Message): Boolean {
+            return when (msg.what) {
+                USER_TURN_OFF -> {
+                    transitionTo(turningOff)
+                    true
+                }
+                else -> {
+                    infoLog("Unhandled message - ${messageString(msg.what)}")
+                    false
                 }
             }
-            return true;
         }
     }
 
-    private class TurningBleOn extends BaseAdapterState {
-        TurningBleOn(int state) {
-            super(state);
+    private inner class TurningBleOn(state: Int) : BaseAdapterState(state) {
+        override fun enter() {
+            super.enter()
+            Log.d(TAG, "Start Timeout Delay: ${BLE_START_TIMEOUT_DELAY}ms")
+            sendMessageDelayed(BLE_START_TIMEOUT, BLE_START_TIMEOUT_DELAY.toLong())
+            adapterService?.bringUpBle()
         }
 
-        @Override
-        public void enter() {
-            super.enter();
-            Log.d(TAG, "Start Timeout Delay: " + BLE_START_TIMEOUT_DELAY + "ms");
-            sendMessageDelayed(BLE_START_TIMEOUT, BLE_START_TIMEOUT_DELAY);
-            mAdapterService.bringUpBle();
+        override fun exit() {
+            removeMessages(BLE_START_TIMEOUT)
+            super.exit()
         }
 
-        @Override
-        public void exit() {
-            removeMessages(BLE_START_TIMEOUT);
-            super.exit();
-        }
-
-        @Override
-        public boolean processMessage(Message msg) {
-            switch (msg.what) {
-                case BLE_STARTED -> transitionTo(mBleOn);
-
-                case BLE_START_TIMEOUT -> {
-                    errorLog(messageString(msg.what));
-                    transitionTo(mTurningBleOff);
+        override fun processMessage(msg: Message): Boolean {
+            return when (msg.what) {
+                BLE_STARTED -> {
+                    transitionTo(bleOn)
+                    true
                 }
-                default -> {
-                    infoLog("Unhandled message - " + messageString(msg.what));
-                    return false;
+                BLE_START_TIMEOUT -> {
+                    errorLog(messageString(msg.what))
+                    transitionTo(turningBleOff)
+                    true
+                }
+                else -> {
+                    infoLog("Unhandled message - ${messageString(msg.what)}")
+                    false
                 }
             }
-            return true;
         }
     }
 
-    private class TurningOn extends BaseAdapterState {
-        TurningOn(int state) {
-            super(state);
+    private inner class TurningOn(state: Int) : BaseAdapterState(state) {
+        override fun enter() {
+            super.enter()
+            sendMessageDelayed(BREDR_START_TIMEOUT, BREDR_START_TIMEOUT_DELAY.toLong())
+            adapterService?.startProfileServices()
         }
 
-        @Override
-        public void enter() {
-            super.enter();
-            sendMessageDelayed(BREDR_START_TIMEOUT, BREDR_START_TIMEOUT_DELAY);
-            mAdapterService.startProfileServices();
+        override fun exit() {
+            removeMessages(BREDR_START_TIMEOUT)
+            super.exit()
         }
 
-        @Override
-        public void exit() {
-            removeMessages(BREDR_START_TIMEOUT);
-            super.exit();
-        }
-
-        @Override
-        public boolean processMessage(Message msg) {
-            switch (msg.what) {
-                case BREDR_STARTED -> transitionTo(mOn);
-
-                case BREDR_START_TIMEOUT -> {
-                    errorLog(messageString(msg.what));
-                    transitionTo(mTurningOff);
+        override fun processMessage(msg: Message): Boolean {
+            return when (msg.what) {
+                BREDR_STARTED -> {
+                    transitionTo(on)
+                    true
                 }
-
-                default -> {
-                    infoLog("Unhandled message - " + messageString(msg.what));
-                    return false;
+                BREDR_START_TIMEOUT -> {
+                    errorLog(messageString(msg.what))
+                    transitionTo(turningOff)
+                    true
+                }
+                else -> {
+                    infoLog("Unhandled message - ${messageString(msg.what)}")
+                    false
                 }
             }
-            return true;
         }
     }
 
-    private class TurningOff extends BaseAdapterState {
-        TurningOff(int state) {
-            super(state);
+    private inner class TurningOff(state: Int) : BaseAdapterState(state) {
+        override fun enter() {
+            super.enter()
+            sendMessageDelayed(BREDR_STOP_TIMEOUT, BREDR_STOP_TIMEOUT_DELAY.toLong())
+            adapterService?.stopProfileServices()
         }
 
-        @Override
-        public void enter() {
-            super.enter();
-            sendMessageDelayed(BREDR_STOP_TIMEOUT, BREDR_STOP_TIMEOUT_DELAY);
-            mAdapterService.stopProfileServices();
-        }
-
-        @Override
-        public void exit() {
-            removeMessages(BREDR_STOP_TIMEOUT);
-            if (mAdapterService != null) {
-                Log.i(TAG, "Disconnecting all ACLs with BREDR Stopped");
-                mAdapterService.disconnectAllAcls();
+        override fun exit() {
+            removeMessages(BREDR_STOP_TIMEOUT)
+            adapterService?.let {
+                Log.i(TAG, "Disconnecting all ACLs with BREDR Stopped")
+                it.disconnectAllAcls()
             }
-
-            super.exit();
+            super.exit()
         }
 
-        @Override
-        public boolean processMessage(Message msg) {
-            switch (msg.what) {
-                case BREDR_STOPPED -> transitionTo(mTurningBleOff);
-
-                case BREDR_STOP_TIMEOUT -> {
-                    errorLog(messageString(msg.what));
-                    transitionTo(mTurningBleOff);
+        override fun processMessage(msg: Message): Boolean {
+            return when (msg.what) {
+                BREDR_STOPPED -> {
+                    transitionTo(turningBleOff)
+                    true
                 }
-
-                default -> {
-                    infoLog("Unhandled message - " + messageString(msg.what));
-                    return false;
+                BREDR_STOP_TIMEOUT -> {
+                    errorLog(messageString(msg.what))
+                    transitionTo(turningBleOff)
+                    true
+                }
+                else -> {
+                    infoLog("Unhandled message - ${messageString(msg.what)}")
+                    false
                 }
             }
-            return true;
         }
     }
 
-    private class TurningBleOff extends BaseAdapterState {
-        TurningBleOff(int state) {
-            super(state);
+    private inner class TurningBleOff(state: Int) : BaseAdapterState(state) {
+        override fun enter() {
+            super.enter()
+            Log.d(TAG, "Stop Timeout Delay: ${BLE_STOP_TIMEOUT_DELAY}ms")
+            sendMessageDelayed(BLE_STOP_TIMEOUT, BLE_STOP_TIMEOUT_DELAY.toLong())
+            adapterService?.bringDownBle()
         }
 
-        @Override
-        public void enter() {
-            super.enter();
-            Log.d(TAG, "Stop Timeout Delay: " + BLE_STOP_TIMEOUT_DELAY + "ms");
-            sendMessageDelayed(BLE_STOP_TIMEOUT, BLE_STOP_TIMEOUT_DELAY);
-            mAdapterService.bringDownBle();
+        override fun exit() {
+            removeMessages(BLE_STOP_TIMEOUT)
+            super.exit()
         }
 
-        @Override
-        public void exit() {
-            removeMessages(BLE_STOP_TIMEOUT);
-            super.exit();
-        }
-
-        @Override
-        public boolean processMessage(Message msg) {
-            switch (msg.what) {
-                case BLE_STOPPED -> transitionTo(mOff);
-
-                case BLE_STOP_TIMEOUT -> {
-                    errorLog(messageString(msg.what));
-                    transitionTo(mOff);
+        override fun processMessage(msg: Message): Boolean {
+            return when (msg.what) {
+                BLE_STOPPED -> {
+                    transitionTo(off)
+                    true
                 }
-
-                default -> {
-                    infoLog("Unhandled message - " + messageString(msg.what));
-                    return false;
+                BLE_STOP_TIMEOUT -> {
+                    errorLog(messageString(msg.what))
+                    transitionTo(off)
+                    true
+                }
+                else -> {
+                    infoLog("Unhandled message - ${messageString(msg.what)}")
+                    false
                 }
             }
-            return true;
         }
     }
 }
