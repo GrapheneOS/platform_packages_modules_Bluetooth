@@ -4435,7 +4435,7 @@ public class AdapterService extends Service {
         return true;
     }
 
-    void energyInfoCallbackInternal(
+    void energyInfoCallback(
             int status,
             int ctrlState,
             long txTime,
@@ -4443,6 +4443,14 @@ public class AdapterService extends Service {
             long idleTime,
             long energyUsed,
             UidTraffic[] data) {
+        Log.v(
+                TAG,
+                ("energyInfoCallback(): status = " + status + " txTime = " + txTime)
+                        + (" rxTime = " + rxTime + " idleTime = " + idleTime)
+                        + (" energyUsed = " + energyUsed)
+                        + (" ctrlState = " + Util.formatSimple("0x%08x", ctrlState))
+                        + (" traffic = " + Arrays.toString(data)));
+
         // Energy is product of mA, V and ms. If the chipset doesn't
         // report it, we have to compute it from time
         if (energyUsed == 0) {
@@ -4498,27 +4506,6 @@ public class AdapterService extends Service {
             mLastActivityReport = Instant.now();
             mEnergyInfoLock.notifyAll();
         }
-    }
-
-    void energyInfoCallback(
-            int status,
-            int ctrlState,
-            long txTime,
-            long rxTime,
-            long idleTime,
-            long energyUsed,
-            UidTraffic[] data) {
-        energyInfoCallbackInternal(status, ctrlState, txTime, rxTime, idleTime, energyUsed, data);
-        Log.v(
-                TAG,
-                "energyInfoCallback()"
-                        + (" status = " + status)
-                        + (" txTime = " + txTime)
-                        + (" rxTime = " + rxTime)
-                        + (" idleTime = " + idleTime)
-                        + (" energyUsed = " + energyUsed)
-                        + (" ctrlState = " + Util.formatSimple("0x%08x", ctrlState))
-                        + (" traffic = " + Arrays.toString(data)));
     }
 
     /** Update metadata change to registered listeners */
