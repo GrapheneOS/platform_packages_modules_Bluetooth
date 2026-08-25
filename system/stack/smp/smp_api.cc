@@ -200,7 +200,13 @@ bool SMP_PairCancel(const RawAddress& bd_addr) {
   tSMP_CB* p_cb = &smp_cb;
 
   log::verbose("state={} flag=0x{:x}", p_cb->state, p_cb->flags);
-  if (p_cb->state != SMP_STATE_IDLE && p_cb->pairing_bda == bd_addr) {
+  bool can_cancel = p_cb->state != SMP_STATE_IDLE;
+  if (com_android_bluetooth_flags_cancel_le_pairing_during_connection()) {
+    // Allow pairing cancellation during connection establishment phase (state is SMP_STATE_IDLE)
+    // if dedicated bonding was locally initiated.
+    can_cancel = can_cancel || (p_cb->flags & SMP_PAIR_FLAGS_WE_STARTED_DD);
+  }
+  if (can_cancel && p_cb->pairing_bda == bd_addr) {
     p_cb->is_pair_cancel = true;
     log::verbose("set fail reason Unknown");
     tSMP_INT_DATA smp_int_data = {};

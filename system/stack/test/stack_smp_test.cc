@@ -33,6 +33,7 @@
 #include "stack/btm/internal/btm_api.h"
 #include "stack/include/acl_api.h"
 #include "stack/include/btm_ble_api.h"
+#include "stack/include/smp_api.h"
 #include "stack/include/smp_status.h"
 #include "stack/mock/mock_stack_acl.h"
 #include "stack/mock/mock_stack_btm_dev.h"
@@ -697,6 +698,77 @@ TEST_F(SmpProcPairingCmplTest, test_regular_pairing_complete) {
           .Times(0);
 
   smp_proc_pairing_cmpl(&cb_);
+}
+
+class SmpPairCancelTest : public testing::Test {
+protected:
+  MockSmpCallback mock_smp_callback_;
+  const RawAddress kTestAddress = RawAddress("11:22:33:44:55:66");
+
+  void SetUp() override {
+    com_android_bluetooth_flags_reset_flags();
+    smp_cb = {};
+    smp_cb.pairing_bda = kTestAddress;
+    p_mock_smp_callback = &mock_smp_callback_;
+    smp_cb.p_callback = StaticSmpCallback;
+    smp_cb.smp_rsp_timer_ent = alarm_new("smp_rsp_timer");
+  }
+
+  void TearDown() override {
+    test::mock::stack_acl::SetInstance(nullptr);
+    if (smp_cb.smp_rsp_timer_ent) {
+      alarm_free(smp_cb.smp_rsp_timer_ent);
+      smp_cb.smp_rsp_timer_ent = nullptr;
+    }
+    p_mock_smp_callback = nullptr;
+    com_android_bluetooth_flags_reset_flags();
+  }
+};
+
+TEST_F(SmpPairCancelTest, test_pair_cancel_during_connection_flag_enabled) {
+  set_com_android_bluetooth_flags_cancel_le_pairing_during_connection(true);
+
+  smp_cb.state = SMP_STATE_IDLE;
+  smp_cb.flags = SMP_PAIR_FLAGS_WE_STARTED_DD;
+
+  EXPECT_CALL(mock_smp_callback_, Callback(static_cast<tSMP_EVT>(SMP_COMPLT_EVT), kTestAddress, _))
+          .WillOnce(testing::Return(tBTM_STATUS::BTM_SUCCESS));
+
+  EXPECT_TRUE(SMP_PairCancel(kTestAddress));
+}
+
+TEST_F(SmpPairCancelTest, test_pair_cancel_during_connection_flag_disabled) {
+  set_com_android_bluetooth_flags_cancel_le_pairing_during_connection(false);
+
+  smp_cb.state = SMP_STATE_IDLE;
+  smp_cb.flags = SMP_PAIR_FLAGS_WE_STARTED_DD;
+
+  EXPECT_CALL(mock_smp_callback_, Callback(_, _, _)).Times(0);
+
+  EXPECT_FALSE(SMP_PairCancel(kTestAddress));
+}
+
+TEST_F(SmpPairCancelTest, test_pair_cancel_in_idle_state_without_started_dd) {
+  set_com_android_bluetooth_flags_cancel_le_pairing_during_connection(true);
+
+  smp_cb.state = SMP_STATE_IDLE;
+  smp_cb.flags = 0;
+
+  EXPECT_CALL(mock_smp_callback_, Callback(_, _, _)).Times(0);
+
+  EXPECT_FALSE(SMP_PairCancel(kTestAddress));
+}
+
+TEST_F(SmpPairCancelTest, test_pair_cancel_wrong_address) {
+  set_com_android_bluetooth_flags_cancel_le_pairing_during_connection(true);
+
+  smp_cb.state = SMP_STATE_IDLE;
+  smp_cb.flags = SMP_PAIR_FLAGS_WE_STARTED_DD;
+
+  const RawAddress kWrongAddress = RawAddress("AA:BB:CC:DD:EE:FF");
+  EXPECT_CALL(mock_smp_callback_, Callback(_, _, _)).Times(0);
+
+  EXPECT_FALSE(SMP_PairCancel(kWrongAddress));
 }
 
 TEST(SmpEccMulOverflowTest, test_ecc_naf_overflow) {
