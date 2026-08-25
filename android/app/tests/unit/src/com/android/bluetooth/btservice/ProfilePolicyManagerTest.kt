@@ -50,6 +50,7 @@ import com.android.bluetooth.storage.BaseRealStorageManagerTest
 import com.android.bluetooth.vc.VolumeControlService
 import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.staticMockitoRule
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -97,8 +98,12 @@ class ProfilePolicyManagerTest : BaseRealStorageManagerTest() {
 
     private lateinit var profilePolicyManager: ProfilePolicyManager
 
+    private var originalDualModeAudioState = false
+
     @Before
     fun setUp() {
+        originalDualModeAudioState = Util.isDualModeAudioEnabled()
+
         doReturn(State.ON).whenever(adapterService).state
         doReturn(resources).whenever(adapterService).resources
 
@@ -147,6 +152,11 @@ class ProfilePolicyManagerTest : BaseRealStorageManagerTest() {
             .getConnectionPolicy(any())
 
         profilePolicyManager = ProfilePolicyManager(adapterService)
+    }
+
+    @After
+    fun tearDown() {
+        Util.setDualModeAudioStateForTesting(originalDualModeAudioState)
     }
 
     // *********************************************************************************************
