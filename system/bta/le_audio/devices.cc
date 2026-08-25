@@ -1516,7 +1516,7 @@ void LeAudioDevice::DeactivateAllAses(void) {
     ase.cis_state = CisState::IDLE;
     ase.data_path_state = DataPathState::IDLE;
     ase.active = false;
-    ase.reconfigure = 0;
+    ase.reconfigure = false;
     ase.cis_id = bluetooth::le_audio::kInvalidCisId;
     ase.cis_conn_hdl = bluetooth::le_audio::kInvalidCisConnHandle;
   }

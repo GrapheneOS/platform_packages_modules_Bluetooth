@@ -3236,7 +3236,11 @@ private:
         }
 
         /* This may be a notification from a re-configured ASE */
-        ase->reconfigure = false;
+        if (ase->reconfigure) {
+          log::debug("Group id: {}, ASE {} reconfigure flag is set, clearing it.", group->group_id_,
+                     ase->id);
+          ase->reconfigure = false;
+        }
         if (!UpdateAseQosConfiguration(leAudioDevice, rsp, ase->qos_preferences, ase->qos_config)) {
           state_machine_callbacks_->OnStateMachineInvalidStatusCb(
                   group->group_id_, StateMachineInvalidStatus::INVALID_DEVICE_CONFIGURATION);
@@ -4411,6 +4415,17 @@ private:
       log::error("leAudioDevice doesn't belong to any group");
 
       return;
+    }
+
+    /* For an ASE transitioning to the Releasing state, clear the reconfigure flag regardless of its
+     * current state. Note: the reconfigure flag is only valid when the ASE is in either the Codec
+     * Configured state or the QoS Configured state. After release, a new configuration will have to
+     * be applied.
+     */
+    if (ase->reconfigure) {
+      log::debug("Group id: {}, ASE {} reconfigure flag is set, clearing it.", group->group_id_,
+                 ase->id);
+      ase->reconfigure = false;
     }
 
     switch (ase->state) {
