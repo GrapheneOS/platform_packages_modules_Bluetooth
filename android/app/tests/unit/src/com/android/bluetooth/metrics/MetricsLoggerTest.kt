@@ -41,11 +41,14 @@ import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.btservice.RemoteDevices
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.getTestDevice
+import com.android.bluetooth.storage.BluetoothStorageManager
+import com.android.bluetooth.storage.CarKitInfo
 import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.hash.BloomFilter
 import com.google.common.hash.Funnels
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import com.google.protobuf.InvalidProtocolBufferException
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -74,6 +77,7 @@ class MetricsLoggerTest {
 
     @Mock private lateinit var adapterService: AdapterService
     @Mock private lateinit var remoteDevices: RemoteDevices
+    @Mock private lateinit var storageManager: BluetoothStorageManager
 
     private val device = getTestDevice(0)
 
@@ -126,6 +130,7 @@ class MetricsLoggerTest {
     fun setUp() {
         val targetContext = InstrumentationRegistry.getInstrumentation().targetContext
         doReturn(targetContext.resources).whenever(adapterService).resources
+        doReturn(storageManager).whenever(adapterService).storage
 
         testableMetricsLogger = TestableMetricsLogger()
         testableMetricsLogger.init(adapterService, remoteDevices)
@@ -342,6 +347,136 @@ class MetricsLoggerTest {
                 .isEqualTo(expectedModelHash)
         } catch (e: InvalidProtocolBufferException) {
             assertThat(e.message).isNull() // test failure here
+        }
+    }
+
+    @Test
+    fun testCarkitInformationFromBluetoothDevice() {
+        val bluetoothDevice = TestUtils.getTestDevice(0)
+
+        val carKitInfo =
+            CarKitInfo.newBuilder()
+                .setManufacturerName("Google Companion Test")
+                .setModelName("Grizzly Headset 2026")
+                .setModelYear("2026")
+                .setHeadUnitManufacturerName("Pixel Auto HU")
+                .setHeadUnitModelName("HeadUnit-Companion")
+                .setHeadUnitBuild("Build-999")
+                .setHeadUnitSoftwareVersion("v1.0.0")
+                .build()
+        doReturn(carKitInfo).whenever(storageManager).getCarKitInfo(bluetoothDevice)
+
+        val remoteDeviceInformationBytes =
+            testableMetricsLogger.getRemoteDeviceInfoProto(bluetoothDevice)
+
+        val bluetoothRemoteDeviceInformation =
+            BluetoothMetricsProto.BluetoothRemoteDeviceInformation.parseFrom(
+                remoteDeviceInformationBytes
+            )
+
+        assertThat(bluetoothRemoteDeviceInformation.hasCarkitInformation()).isTrue()
+        val carkitInfoProto = bluetoothRemoteDeviceInformation.carkitInformation
+        assertThat(carkitInfoProto.carManufacturerName).isEqualTo("Google Companion Test")
+        assertThat(carkitInfoProto.carModelName).isEqualTo("Grizzly Headset 2026")
+        assertThat(carkitInfoProto.carModelYear).isEqualTo("2026")
+        assertThat(carkitInfoProto.headUnitManufacturerName).isEqualTo("Pixel Auto HU")
+        assertThat(carkitInfoProto.headUnitModelName).isEqualTo("HeadUnit-Companion")
+        assertThat(carkitInfoProto.headUnitBuild).isEqualTo("Build-999")
+        assertThat(carkitInfoProto.headUnitSoftwareVersion).isEqualTo("v1.0.0")
+    }
+
+    @Test
+    fun testNullCarkitInformationNotLogged() {
+        val bluetoothDevice = TestUtils.getTestDevice(0)
+
+        doReturn(null).whenever(storageManager).getCarKitInfo(bluetoothDevice)
+
+        val remoteDeviceInformationBytes =
+            testableMetricsLogger.getRemoteDeviceInfoProto(bluetoothDevice)
+
+        val bluetoothRemoteDeviceInformation =
+            BluetoothMetricsProto.BluetoothRemoteDeviceInformation.parseFrom(
+                remoteDeviceInformationBytes
+            )
+
+        assertThat(bluetoothRemoteDeviceInformation.hasCarkitInformation()).isFalse()
+    }
+
+    @Test
+    fun testEmptyCarkitInformationNotLogged() {
+        val bluetoothDevice = TestUtils.getTestDevice(0)
+
+        val emptyCarKitInfo = CarKitInfo.getDefaultInstance()
+        doReturn(emptyCarKitInfo).whenever(storageManager).getCarKitInfo(bluetoothDevice)
+
+        val remoteDeviceInformationBytes =
+            testableMetricsLogger.getRemoteDeviceInfoProto(bluetoothDevice)
+
+        val bluetoothRemoteDeviceInformation =
+            BluetoothMetricsProto.BluetoothRemoteDeviceInformation.parseFrom(
+                remoteDeviceInformationBytes
+            )
+
+        assertThat(bluetoothRemoteDeviceInformation.hasCarkitInformation()).isFalse()
+    }
+
+    @Test
+    fun testPartialCarkitInformationLogged() {
+        val bluetoothDevice = TestUtils.getTestDevice(0)
+
+        val partialCarKitInfo =
+            CarKitInfo.newBuilder().setManufacturerName("Honda").setModelYear("2025").build()
+        doReturn(partialCarKitInfo).whenever(storageManager).getCarKitInfo(bluetoothDevice)
+
+        val remoteDeviceInformationBytes =
+            testableMetricsLogger.getRemoteDeviceInfoProto(bluetoothDevice)
+
+        val bluetoothRemoteDeviceInformation =
+            BluetoothMetricsProto.BluetoothRemoteDeviceInformation.parseFrom(
+                remoteDeviceInformationBytes
+            )
+
+        assertThat(bluetoothRemoteDeviceInformation.hasCarkitInformation()).isTrue()
+        val carkitInfoProto = bluetoothRemoteDeviceInformation.carkitInformation
+        assertThat(carkitInfoProto.carManufacturerName).isEqualTo("Honda")
+        assertThat(carkitInfoProto.carModelYear).isEqualTo("2025")
+        assertThat(carkitInfoProto.carModelName).isEmpty()
+        assertThat(carkitInfoProto.headUnitManufacturerName).isEmpty()
+        assertThat(carkitInfoProto.headUnitModelName).isEmpty()
+        assertThat(carkitInfoProto.headUnitBuild).isEmpty()
+        assertThat(carkitInfoProto.headUnitSoftwareVersion).isEmpty()
+    }
+
+    @Test
+    fun testEachIndividualCarkitFieldTriggersLogging() {
+        val bluetoothDevice = TestUtils.getTestDevice(0)
+
+        val fieldSetters: List<Pair<String, (CarKitInfo.Builder) -> CarKitInfo.Builder>> =
+            listOf(
+                "carManufacturerName" to { b -> b.setManufacturerName("TestMfg") },
+                "carModelName" to { b -> b.setModelName("TestModel") },
+                "carModelYear" to { b -> b.setModelYear("2026") },
+                "headUnitManufacturerName" to { b -> b.setHeadUnitManufacturerName("TestHuMfg") },
+                "headUnitModelName" to { b -> b.setHeadUnitModelName("TestHuModel") },
+                "headUnitBuild" to { b -> b.setHeadUnitBuild("TestBuild") },
+                "headUnitSoftwareVersion" to { b -> b.setHeadUnitSoftwareVersion("TestSwVer") },
+            )
+
+        for ((fieldName, setter) in fieldSetters) {
+            val singleFieldInfo = setter(CarKitInfo.newBuilder()).build()
+            doReturn(singleFieldInfo).whenever(storageManager).getCarKitInfo(bluetoothDevice)
+
+            val remoteDeviceInformationBytes =
+                testableMetricsLogger.getRemoteDeviceInfoProto(bluetoothDevice)
+
+            val proto =
+                BluetoothMetricsProto.BluetoothRemoteDeviceInformation.parseFrom(
+                    remoteDeviceInformationBytes
+                )
+
+            assertWithMessage("hasCarkitInformation for field $fieldName")
+                .that(proto.hasCarkitInformation())
+                .isTrue()
         }
     }
 

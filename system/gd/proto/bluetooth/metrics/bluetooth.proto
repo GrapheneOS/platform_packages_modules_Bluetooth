@@ -22,6 +22,29 @@ package bluetooth.metrics.BluetoothMetricsProto;
 option java_package = "com.android.bluetooth";
 option java_outer_classname = "BluetoothMetricsProto";
 
+message BluetoothCarKitInformation {
+  // Car information - Manufacturer name
+  optional string car_manufacturer_name = 1;
+
+  // Car information - Model name
+  optional string car_model_name = 2;
+
+  // Car information - Model year
+  optional string car_model_year = 3;
+
+  // Head unit information - Manufacturer name
+  optional string head_unit_manufacturer_name = 4;
+
+  // Head unit information - Model name
+  optional string head_unit_model_name = 5;
+
+  // Head unit information - Build
+  optional string head_unit_build = 6;
+
+  // Head unit information - Software version
+  optional string head_unit_software_version = 7;
+}
+
 /**
  * Encapsulates Remote Device Information. Needs to be kept consistent with
  * BluetoothRemoteDeviceInformation
@@ -55,4 +78,7 @@ message BluetoothRemoteDeviceInformation {
 
   // SHA256 hashed model string from the Device Information Service
   optional string allowlisted_dis_model_hash = 6;
+
+  // Car kit information
+  optional BluetoothCarKitInformation carkit_information = 7;
 }
