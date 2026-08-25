@@ -883,4 +883,31 @@ void LogA2dpRoleSwitchFailed(const RawAddress& address) {
 void LogTakSessionFailEvent(hci::Address address, tBTM_STATUS status) {
   LogBluetoothEvent(address, EventType::TAK_SESSION_FAIL, MapBtmStatusToState(status));
 }
+
+// ErrorType enum values corresponding to BluetoothControllerErrorReported in
+// frameworks/proto_logging/stats/atoms/bluetooth/bluetooth_extension_atoms.proto
+constexpr int32_t kErrorTypeUnknown = 0;
+constexpr int32_t kErrorTypeHardwareError = 3;
+constexpr int32_t kErrorTypeCommandDisallowed = 4;
+constexpr int32_t kErrorTypeUnknownHciCommand = 5;
+constexpr int32_t kErrorTypeInvalidHciCommandParameters = 6;
+constexpr int32_t kErrorTypeOther = 7;
+
+int32_t GetControllerErrorTypeFromStatus(uint8_t status) {
+  switch (static_cast<hci::ErrorCode>(status)) {
+    case hci::ErrorCode::COMMAND_DISALLOWED:
+      return kErrorTypeCommandDisallowed;
+    case hci::ErrorCode::UNKNOWN_HCI_COMMAND:
+      return kErrorTypeUnknownHciCommand;
+    case hci::ErrorCode::HARDWARE_FAILURE:
+      return kErrorTypeHardwareError;
+    case hci::ErrorCode::INVALID_HCI_COMMAND_PARAMETERS:
+      return kErrorTypeInvalidHciCommandParameters;
+    case hci::ErrorCode::SUCCESS:
+      return kErrorTypeUnknown;
+    default:
+      return kErrorTypeOther;
+  }
+}
+
 }  // namespace bluetooth::metrics

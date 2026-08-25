@@ -242,4 +242,7 @@ void LogGattOffloadSessionStateChanged(
         android::bluetooth::gatt::GattOffloadErrorEnum /* error_code */, int32_t /* uid */,
         const std::string& /* attribution_tag */) {}
 
+void LogBluetoothControllerError(uint16_t /*opcode*/, uint8_t /*status*/,
+                                 uint16_t /*manufacturer_id*/, uint16_t /*firmware_version*/) {}
+
 }  // namespace bluetooth::metrics

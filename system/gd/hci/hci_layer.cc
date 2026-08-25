@@ -16,16 +16,16 @@
 
 #include "hci/hci_layer.h"
 
-#include <cstdint>
-
 #ifdef TARGET_FLOSS
 #include <signal.h>
 #endif
+
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/os_metrics.h>
 #include <bluetooth/storage/storage_module.h>
 #include <bluetooth/sysprop.h>
 
+#include <cstdint>
 #include <map>
 #include <utility>
 #include <vector>
@@ -35,6 +35,7 @@
 #include "common/stop_watch.h"
 #include "hal/hci_hal.h"
 #include "hci/class_of_device.h"
+#include "hci/controller.h"
 #include "hci/hci_data_router.h"
 #include "hci/hci_metrics_logging.h"
 #include "hci/inquiry_interface.h"
@@ -155,6 +156,16 @@ public:
 };
 
 struct HciLayer::impl {
+  void LogHciCommandError(OpCode op_code, ErrorCode status) {
+    if (status == ErrorCode::SUCCESS || op_code == OpCode::NONE) {
+      return;
+    }
+
+    bluetooth::metrics::LogBluetoothControllerError(static_cast<uint16_t>(op_code),
+                                                    static_cast<uint8_t>(status), manufacturer_id_,
+                                                    firmware_version_);
+  }
+
   impl(os::Handler* handler, hal::HciHal* hal, storage::StorageModule* storage, HciLayer& module)
       : hal_(hal), storage_(storage), module_(module), router_(handler, acl_queue_.GetUpEnd()) {
     handler_ = handler;
@@ -237,11 +248,31 @@ struct HciLayer::impl {
     if (status != ErrorCode::SUCCESS) {
       log::warn("Received UNEXPECTED command status:{} opcode:{}", ErrorCodeText(status),
                 OpCodeText(op_code));
+      LogHciCommandError(op_code, status);
     }
     handle_command_response<CommandStatusView>(event, "status");
   }
 
   void on_command_complete(const EventView& event) {
+    CommandCompleteView response_view = CommandCompleteView::Create(event);
+    if (response_view.IsValid()) {
+      OpCode op_code = response_view.GetCommandOpCode();
+      // Cache local controller manufacturer ID and firmware version so that subsequent
+      // controller errors can be tagged with hardware context in telemetry without
+      // introducing a dependency on higher stack layers.
+      if (op_code == OpCode::READ_LOCAL_VERSION_INFORMATION) {
+        auto view = ReadLocalVersionInformationCompleteView::Create(response_view);
+        if (view.IsValid() && view.GetStatus() == ErrorCode::SUCCESS) {
+          auto version_info = view.GetLocalVersionInformation();
+          manufacturer_id_ = version_info.manufacturer_name_;
+          firmware_version_ = version_info.lmp_subversion_;
+        }
+      }
+      bool is_vendor_specific = (static_cast<int>(op_code) >> 10) == 0x3f;
+      if (!is_vendor_specific && response_view.GetPayload().size() > 0) {
+        LogHciCommandError(op_code, static_cast<ErrorCode>(response_view.GetPayload()[0]));
+      }
+    }
     handle_command_response<CommandCompleteView>(event, "complete");
   }
 
@@ -671,6 +702,8 @@ struct HciLayer::impl {
   uint16_t vendor_connection_handle_min_{0};
   uint16_t vendor_connection_handle_max_{0};
   ContextualCallback<void(uint16_t, std::vector<uint8_t>)> vendor_specific_acl_handler_{};
+  uint16_t manufacturer_id_{0};
+  uint16_t firmware_version_{0};
 };
 
 // All functions here are running on the HAL thread

@@ -121,6 +121,7 @@ public:
                int32_t gatt_characteristic_properties_bitmask, int64_t session_duration_ms,
                android::bluetooth::gatt::GattOffloadErrorEnum error_code, int32_t uid,
                const std::string& attribution_tag));
+  MOCK_METHOD(void, LogBluetoothControllerError, (uint16_t, uint8_t, uint16_t, uint16_t));
 };
 
 }  // namespace bluetooth::metrics

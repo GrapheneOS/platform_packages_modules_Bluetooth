@@ -16,6 +16,7 @@
 
 #include "metrics_mock.h"
 
+#include <bluetooth/log.h>
 #include <bluetooth/metrics/os_metrics.h>
 #include <gmock/gmock.h>
 
@@ -363,6 +364,13 @@ void LogGattOffloadSessionStateChanged(const hci::Address& address, int32_t sess
     metricsInstance->LogGattOffloadSessionStateChanged(
             address, session_id, gatt_role, state, gatt_characteristic_properties_bitmask,
             session_duration_ms, error_code, uid, attribution_tag);
+  }
+}
+
+void LogBluetoothControllerError(uint16_t opcode, uint8_t status, uint16_t manufacturer_id,
+                                 uint16_t firmware_version) {
+  if (metricsInstance) {
+    metricsInstance->LogBluetoothControllerError(opcode, status, manufacturer_id, firmware_version);
   }
 }
 

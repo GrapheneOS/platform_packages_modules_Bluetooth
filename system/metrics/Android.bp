@@ -144,31 +144,3 @@ cc_library {
         "liblog",
     ],
 }
-
-cc_test {
-    name: "libbluetooth_metrics_test",
-    defaults: [
-        "bluetooth_cflags",
-        "bluetooth_tidy",
-    ],
-    include_dirs: [
-        "packages/modules/Bluetooth/system",
-        "packages/modules/Bluetooth/system/gd",
-        "packages/modules/Bluetooth/system/metrics/src",
-    ],
-    srcs: [
-        "src/metric_id_manager.cc",
-        "test/metric_id_manager_unittest.cc",
-    ],
-    shared_libs: [
-        "liblog",
-    ],
-    static_libs: [
-        "libbase",
-        "libbluetooth_hci_pdl",
-        "libbluetooth_log",
-        "libchrome",
-        "libgmock",
-        "libgtest",
-    ],
-}

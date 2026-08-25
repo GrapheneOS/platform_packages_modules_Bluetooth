@@ -406,4 +406,24 @@ void LogMetricBluetoothPairingTypeEvent(const hci::Address& address, int transpo
                                         const PairingType& pairing_type, bool is_ctkd, bool success,
                                         uint8_t fail_reason);
 
+/**
+ * Log Bluetooth controller error event
+ *
+ * @param opcode 16-bit HCI command opcode
+ * @param status 8-bit HCI error status code
+ * @param manufacturer_id Bluetooth SIG manufacturer ID
+ * @param firmware_version LMP subversion / firmware version
+ */
+void LogBluetoothControllerError(uint16_t opcode, uint8_t status, uint16_t manufacturer_id,
+                                 uint16_t firmware_version);
+
+/**
+ * Maps an 8-bit HCI error status code to the BluetoothControllerErrorReported ErrorType atom enum
+ * value.
+ *
+ * @param status 8-bit HCI error status code
+ * @return integer value corresponding to BluetoothControllerErrorReported.ErrorType
+ */
+int32_t GetControllerErrorTypeFromStatus(uint8_t status);
+
 }  // namespace bluetooth::metrics

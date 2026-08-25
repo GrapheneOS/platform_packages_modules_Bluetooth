@@ -27,8 +27,6 @@
 #include "common/audit_log.h"
 #include "hardware/bt_av.h"
 #include "hci/hci_packets.h"
-#include "hci/hci_status.h"
-#include "main/shim/helpers.h"
 #include "stack/include/a2dp_constants.h"
 
 namespace std {
@@ -682,6 +680,22 @@ void LogGattOffloadSessionStateChanged(const Address& address, int32_t session_i
                         session_duration_ms, error_code, uid, attribution_tag.c_str());
   if (ret < 0) {
     log::warn("failed to log gatt offload session state changed to statsd, error {}", ret);
+  }
+}
+
+void LogBluetoothControllerError(uint16_t opcode, uint8_t status, uint16_t manufacturer_id,
+                                 uint16_t firmware_version) {
+  int ret =
+          stats_write(BLUETOOTH_CONTROLLER_ERROR_REPORTED, GetControllerErrorTypeFromStatus(status),
+                      static_cast<int32_t>(status),            // error_code
+                      0,                                       // vendor_specific_error_code
+                      static_cast<int32_t>(manufacturer_id),   // manufacturer_id
+                      static_cast<int32_t>(firmware_version),  // firmware_version
+                      static_cast<int32_t>(opcode),            // command_opcode
+                      0                                        // metric_id
+          );
+  if (ret < 0) {
+    log::warn("Failed to log Bluetooth controller error, error {}", ret);
   }
 }
 
