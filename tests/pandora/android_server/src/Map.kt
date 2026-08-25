@@ -27,14 +27,13 @@ import kotlinx.coroutines.Dispatchers
 import pandora.MapGrpc.MapImplBase
 import pandora.MapProto.*
 
-private const val TAG = "PandoraMap"
-
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class Map(context: Context) : MapImplBase() {
-    private val DEFAULT_MESSAGE_LEN = 130
-
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
-    private var telephonyManager = context.getSystemService(TelephonyManager::class.java)!!
+    private var telephonyManager =
+        requireNotNull(context.getSystemService(TelephonyManager::class.java)) {
+            "TelephonyManager service not available"
+        }
 
     override fun sendSMS(request: Empty, responseObserver: StreamObserver<Empty>) {
         grpcUnary<Empty>(scope, responseObserver) {
@@ -52,5 +51,10 @@ class Map(context: Context) : MapImplBase() {
             )
             Empty.getDefaultInstance()
         }
+    }
+
+    private companion object {
+        const val TAG = "PandoraMap"
+        const val DEFAULT_MESSAGE_LEN = 130
     }
 }

@@ -1593,11 +1593,6 @@ static void metadataChangedNative(JNIEnv* env, jobject /* obj */, jbyteArray add
     return;
   }
 
-  if (value == NULL) {
-    log::error("metadataChangedNative() ignoring NULL array");
-    return;
-  }
-
   uint16_t len = (uint16_t)env->GetArrayLength(value);
   jbyte* p_value = env->GetByteArrayElements(value, NULL);
   if (p_value == NULL) {

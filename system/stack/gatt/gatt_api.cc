@@ -758,8 +758,9 @@ static void GATTC_UpdateUserAttMtuIfNeeded(tGATT_TCB* p_tcb, uint16_t user_mtu) 
   }
 
   p_tcb->max_user_mtu = user_mtu;
-  if (get_btm_client_interface().ble.BTM_SetBleDataLength(
-              p_tcb->peer_bda, user_mtu, /*is_privileged_client*/ false) != tBTM_STATUS::BTM_SUCCESS) {
+  if (get_btm_client_interface().ble.BTM_SetBleDataLength(p_tcb->peer_bda, user_mtu,
+                                                          /*is_privileged_client*/ false) !=
+      tBTM_STATUS::BTM_SUCCESS) {
     log::warn("Unable to set ble data length peer:{} mtu:{}", p_tcb->peer_bda, user_mtu);
   }
 }

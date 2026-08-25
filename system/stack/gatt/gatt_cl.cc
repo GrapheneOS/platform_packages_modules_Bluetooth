@@ -923,9 +923,9 @@ static void gatt_process_read_by_type_rsp(tGATT_TCB& tcb, tGATT_CLCB* p_clcb, ui
        * 255 octets. Since each pair includes a 2-octet handle, the maximum
        * attribute value is 255 - 2 = 253 octets.
        */
-      bool is_truncated = (p_clcb->counter == (payload_size - 4)) ||
-                          (com_android_bluetooth_flags_fix_gatt_read_by_type_cont() &&
-                           p_clcb->counter == 253);
+      bool is_truncated =
+              (p_clcb->counter == (payload_size - 4)) ||
+              (com_android_bluetooth_flags_fix_gatt_read_by_type_cont() && p_clcb->counter == 253);
       if (is_truncated) {
         /* Continue reading rest of value */
         p_clcb->op_subtype = GATT_READ_BY_HANDLE;

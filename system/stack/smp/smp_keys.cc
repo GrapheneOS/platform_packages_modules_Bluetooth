@@ -542,8 +542,7 @@ void smp_generate_ltk(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
     return;
   }
 
-  bool div_status =
-          get_security_client_interface().BTM_GetLocalDiv(p_cb->pairing_bda, &p_cb->div);
+  bool div_status = get_security_client_interface().BTM_GetLocalDiv(p_cb->pairing_bda, &p_cb->div);
 
   if (div_status) {
     smp_generate_ltk_cont(p_cb->div, p_cb);
@@ -1026,8 +1025,7 @@ bool smp_calculate_long_term_key_from_link_key(tSMP_CB* p_cb) {
   }
 
   uint8_t br_link_key_type;
-  br_link_key_type =
-          get_security_client_interface().BTM_SecGetDeviceLinkKeyType(p_cb->pairing_bda);
+  br_link_key_type = get_security_client_interface().BTM_SecGetDeviceLinkKeyType(p_cb->pairing_bda);
   if (br_link_key_type == BTM_LKEY_TYPE_IGNORE) {
     log::error("failed to retrieve BR link type");
     return false;

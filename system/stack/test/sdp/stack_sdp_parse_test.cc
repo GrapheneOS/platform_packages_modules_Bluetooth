@@ -164,9 +164,7 @@ protected:
 
 TEST_F(StackSdpAsClientParseTest, nop) {}
 
-TEST_F_WITH_FLAGS(StackSdpAsClientParseTest, sdp_disc_server_rsp_packets00,
-                  REQUIRES_FLAGS_DISABLED(ACONFIG_FLAG(TEST_BT,
-                                                       stack_sdp_detect_nil_property_type_v2))) {
+TEST_F(StackSdpAsClientParseTest, sdp_disc_server_rsp_packets00) {
   EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_DisconnectReq(_)).Times(1);
 
   parse_sdp_responses(bluetooth::testing::stack::sdp::packets00::rx_pkts,
@@ -223,17 +221,4 @@ TEST_F_WITH_FLAGS(StackSdpAsClientParseTest, sdp_disc_server_rsp_packets00,
   // Service Name
   ASSERT_EQ(nullptr, (const char*)get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(
                              p_sdp_rec, ATTR_ID_SERVICE_NAME));
-}
-
-TEST_F_WITH_FLAGS(StackSdpAsClientParseTest, sdp_disc_server_rsp_packets00b,
-                  REQUIRES_FLAGS_ENABLED(ACONFIG_FLAG(TEST_BT,
-                                                      stack_sdp_detect_nil_property_type_v2))) {
-  parse_sdp_responses(bluetooth::testing::stack::sdp::packets00::rx_pkts,
-                      bluetooth::testing::stack::sdp::packets00::kNumRxPkts);
-
-  ASSERT_EQ(1U, sdp_get_num_records(*p_db_));
-
-  tSDP_DISC_REC* p_sdp_rec = p_db_->p_first_rec;
-  ASSERT_NE(nullptr, p_sdp_rec);
-  ASSERT_EQ(7U, sdp_get_num_attributes(*p_sdp_rec));
 }

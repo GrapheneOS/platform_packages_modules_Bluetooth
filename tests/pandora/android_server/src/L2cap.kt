@@ -36,14 +36,13 @@ import pandora.l2cap.L2CAPProto.*
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class L2cap(val context: Context) : L2CAPImplBase(), Closeable {
-    private val TAG = "PandoraL2cap"
     private val scope: CoroutineScope
-    private val BLUETOOTH_SERVER_SOCKET_TIMEOUT: Int = 10000
     private val channelIdCounter = AtomicLong(1)
-    private val BUFFER_SIZE = 512
 
     private val bluetoothManager =
-        context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+        requireNotNull(context.getSystemService(BluetoothManager::class.java)) {
+            "BluetoothManager service not available"
+        }
     private val bluetoothAdapter = bluetoothManager.adapter
     private val channels: HashMap<Long, BluetoothSocket> = hashMapOf()
 
@@ -122,7 +121,8 @@ class L2cap(val context: Context) : L2CAPImplBase(), Closeable {
             }
 
             val channelId = getNewChannelId()
-            channels.put(channelId, bluetoothSocket!!)
+            val socket = checkNotNull(bluetoothSocket) { "Accepted BluetoothSocket is null" }
+            channels[channelId] = socket
 
             Log.d(TAG, "waitConnection: channelId=$channelId")
             WaitConnectionResponse.newBuilder().setChannel(craftChannel(channelId)).build()
@@ -209,5 +209,13 @@ class L2cap(val context: Context) : L2CAPImplBase(), Closeable {
     fun Channel.id(): Long = this.cookie.value.toStringUtf8().toLong()
 
     fun Channel.toBluetoothSocket(channels: HashMap<Long, BluetoothSocket>): BluetoothSocket =
-        channels.get(this.id())!!
+        checkNotNull(channels.get(this.id())) {
+            "BluetoothSocket for channel ${this.id()} not found"
+        }
+
+    private companion object {
+        const val TAG = "PandoraL2cap"
+        const val BLUETOOTH_SERVER_SOCKET_TIMEOUT: Int = 10000
+        const val BUFFER_SIZE = 512
+    }
 }

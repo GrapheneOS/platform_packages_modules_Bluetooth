@@ -407,12 +407,12 @@ uint16_t L2CA_RegisterLECoc(uint16_t psm, const tL2CAP_APPL_INFO& p_cb_info, uin
   tL2C_RCB* p_rcb;
   uint16_t vpsm = psm;
   log::verbose("psm: 0x{:04x}", psm);
-  log::verbose("fixed_psm_slots: 0x{:04x}, lecoc_assigned_psm: 0x{:04x}",
-                cfg.lecoc_fixed_psm_slots, cfg.lecoc_assigned_psm);
+  log::verbose("fixed_psm_slots: 0x{:04x}, lecoc_assigned_psm: 0x{:04x}", cfg.lecoc_fixed_psm_slots,
+               cfg.lecoc_assigned_psm);
   /*
-    * If the input PSM is not internally assigned one, Then Ensure same Fixed PSM
-    * is already not allocated
-    */
+   * If the input PSM is not internally assigned one, Then Ensure same Fixed PSM
+   * is already not allocated
+   */
   if (!cfg.lecoc_assigned_psm && psm >= (LE_DYNAMIC_PSM_END - cfg.lecoc_fixed_psm_slots) &&
       psm < LE_DYNAMIC_PSM_END) {
     if (!l2cb.le_dyn_psm_assigned[psm - LE_DYNAMIC_PSM_START]) {

@@ -16,13 +16,13 @@
  */
 
 #include "le_audio_types.h"
-#include "le_audio_set_configuration_provider.h"
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <vector>
 
+#include "le_audio_set_configuration_provider.h"
 #include "le_audio_utils.h"
 
 namespace bluetooth::le_audio {

@@ -539,15 +539,15 @@ void AvrcpService::SendMediaUpdate(bool track_changed, bool play_state, bool que
   // This function may be called on any thread, we need to make sure that the
   // device update happens on the main thread.
   do_in_main_thread(base::BindOnce(
-      [](bool t, bool p, bool q) {
-        if (instance_ == nullptr || instance_->connection_handler_ == nullptr) {
-          return;
-        }
-        for (const auto& device : instance_->connection_handler_->GetListOfDevices()) {
-          device->SendMediaUpdate(t, p, q);
-        }
-      },
-      track_changed, play_state, queue));
+          [](bool t, bool p, bool q) {
+            if (instance_ == nullptr || instance_->connection_handler_ == nullptr) {
+              return;
+            }
+            for (const auto& device : instance_->connection_handler_->GetListOfDevices()) {
+              device->SendMediaUpdate(t, p, q);
+            }
+          },
+          track_changed, play_state, queue));
 }
 
 void AvrcpService::SendFolderUpdate(bool available_players, bool addressed_players, bool uids) {
@@ -556,15 +556,15 @@ void AvrcpService::SendFolderUpdate(bool available_players, bool addressed_playe
 
   // Ensure that the update is posted to the correct thread
   do_in_main_thread(base::BindOnce(
-      [](bool a_p, bool a_d_p, bool u) {
-        if (instance_ == nullptr || instance_->connection_handler_ == nullptr) {
-          return;
-        }
-        for (const auto& device : instance_->connection_handler_->GetListOfDevices()) {
-          device->SendFolderUpdate(a_p, a_d_p, u);
-        }
-      },
-      available_players, addressed_players, uids));
+          [](bool a_p, bool a_d_p, bool u) {
+            if (instance_ == nullptr || instance_->connection_handler_ == nullptr) {
+              return;
+            }
+            for (const auto& device : instance_->connection_handler_->GetListOfDevices()) {
+              device->SendFolderUpdate(a_p, a_d_p, u);
+            }
+          },
+          available_players, addressed_players, uids));
 }
 
 void AvrcpService::SendPlayerSettingsChanged(std::vector<PlayerAttribute> attributes,

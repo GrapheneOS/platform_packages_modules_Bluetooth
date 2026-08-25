@@ -40,14 +40,15 @@ import kotlinx.coroutines.withTimeoutOrNull
 import pandora.HFPGrpc.HFPImplBase
 import pandora.HfpProto.*
 
-private const val TAG = "PandoraHfp"
-
 @RequiresApi(34)
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class Hfp(val context: Context) : HFPImplBase(), Closeable {
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
 
-    private val bluetoothManager = context.getSystemService(BluetoothManager::class.java)!!
+    private val bluetoothManager =
+        requireNotNull(context.getSystemService(BluetoothManager::class.java)) {
+            "BluetoothManager service not available"
+        }
     private val bluetoothAdapter = bluetoothManager.adapter
 
     private val bluetoothHfp = getProfileProxy<BluetoothHeadset>(context, BluetoothProfile.HEADSET)
@@ -185,6 +186,7 @@ class Hfp(val context: Context) : HFPImplBase(), Closeable {
     }
 
     private companion object {
+        const val TAG = "PandoraHfp"
         const val SCO_TIMEOUT_MS = 10000L
 
         fun Int.toScoAudioState(): ScoAudioState =

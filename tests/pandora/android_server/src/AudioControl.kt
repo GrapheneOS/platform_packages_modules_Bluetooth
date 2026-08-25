@@ -302,7 +302,9 @@ class AudioControl(val context: Context) : AudioControlImplBase(), Closeable {
             if (audioManager.communicationDevice != null) {
                 audioManager.clearCommunicationDevice()
                 if (audioManager.communicationDevice != null) {
-                    withTimeoutOrNull(5000) { communicationDeviceChangedFlow.first { it == null } }
+                    withTimeoutOrNull(TIMEOUT_MS) {
+                        communicationDeviceChangedFlow.first { it == null }
+                    }
                 }
             }
             Empty.getDefaultInstance()
@@ -377,7 +379,7 @@ class AudioControl(val context: Context) : AudioControlImplBase(), Closeable {
                 } ?: findMatchingInputDevice(targetAddress)
 
             if (preferredDevice == null && targetAddress != null) {
-                withTimeoutOrNull(5000) {
+                withTimeoutOrNull(TIMEOUT_MS) {
                     audioDevicesAddedFlow.first { findMatchingInputDevice(targetAddress) != null }
                 }
                 preferredDevice = findMatchingInputDevice(targetAddress)
@@ -459,7 +461,8 @@ class AudioControl(val context: Context) : AudioControlImplBase(), Closeable {
         scope.cancel()
     }
 
-    companion object {
-        private const val TAG = "PandoraAudioControl"
+    private companion object {
+        const val TAG = "PandoraAudioControl"
+        const val TIMEOUT_MS = 5000L
     }
 }

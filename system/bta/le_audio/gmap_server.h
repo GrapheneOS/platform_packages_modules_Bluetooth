@@ -66,7 +66,7 @@ public:
    * This function is used only for testing
    * @return an unordered_map whose key is attribute_handle_ and value is GmapCharacteristic
    */
-  static std::unordered_map<uint16_t, GmapCharacteristic> &GetCharacteristics();
+  static std::unordered_map<uint16_t, GmapCharacteristic>& GetCharacteristics();
 
   constexpr static uint16_t kGmapRoleLen = 1;
   constexpr static uint16_t kGmapUGGFeatureLen = 1;

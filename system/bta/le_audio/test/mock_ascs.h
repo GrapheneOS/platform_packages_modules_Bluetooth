@@ -28,7 +28,7 @@ public:
   MockAscs(const MockAscs&) = delete;
   MockAscs& operator=(const MockAscs&) = delete;
 
-  MOCK_METHOD(void, Dump, (std::stringstream& stream), (const, override));
+  MOCK_METHOD(void, Dump, (std::stringstream & stream), (const, override));
   MOCK_METHOD(void, RegisterGattService,
               (const ServiceDescriptor& service_descriptor, Callbacks* callbacks), (override));
   MOCK_METHOD(void, UpdateAseState,

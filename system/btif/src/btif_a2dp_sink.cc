@@ -498,7 +498,7 @@ static void btif_a2dp_sink_clear_track_event() {
   BtifAvrcpAudioTrackStop(audio_track);
   BtifAvrcpAudioTrackDelete(audio_track);
 #else
-    btif_a2dp_sink_cb.audio_track = nullptr;
+  btif_a2dp_sink_cb.audio_track = nullptr;
 #endif
 }
 

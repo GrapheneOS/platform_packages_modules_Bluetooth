@@ -498,17 +498,15 @@ TEST_F(StateMachineTest, RequestOwnAddressWithCallback) {
   std::promise<std::pair<uint8_t, RawAddress>> promise;
   auto future = promise.get_future();
 
-  auto cb = base::BindOnce(
-          [](std::promise<std::pair<uint8_t, RawAddress>> p, uint8_t address_type,
-             RawAddress address) { p.set_value({address_type, address}); },
-          std::move(promise));
+  auto cb = base::BindOnce([](std::promise<std::pair<uint8_t, RawAddress>> p, uint8_t address_type,
+                              RawAddress address) { p.set_value({address_type, address}); },
+                           std::move(promise));
 
   EXPECT_CALL(*mock_ble_advertising_manager_, GetOwnAddress)
-          .WillOnce(
-                  [](uint8_t /*inst_id*/, ::BleAdvertiserInterface::GetAddressCallback cb) {
-                    uint8_t address_type = 0x02;
-                    std::move(cb).Run(address_type, "11:22:33:44:55:66");
-                  });
+          .WillOnce([](uint8_t /*inst_id*/, ::BleAdvertiserInterface::GetAddressCallback cb) {
+            uint8_t address_type = 0x02;
+            std::move(cb).Run(address_type, "11:22:33:44:55:66");
+          });
 
   broadcasts_[broadcast_id]->RequestOwnAddress(std::move(cb));
 
@@ -1126,6 +1124,67 @@ TEST_F(StateMachineTest, ProcessMessageStopWhenEnablingLateBigCreateCompleteEven
 
   // There shall be no change in state
   ASSERT_EQ(broadcasts_[broadcast_id]->GetState(), BroadcastStateMachine::State::STOPPING);
+}
+
+TEST_F(StateMachineTest, ProcessMessageStartWhenConfiguredBigCreateFailed) {
+  EXPECT_CALL(*(sm_callbacks_.get()), OnStateMachineCreateStatus(_, true)).Times(1);
+
+  auto broadcast_id =
+          InstantiateStateMachine(bluetooth::le_audio::types::LeAudioContextType::MEDIA);
+  ASSERT_EQ(broadcasts_[broadcast_id]->GetState(), BroadcastStateMachine::State::CONFIGURED);
+
+  /* Hold start process on BIG create */
+  EXPECT_CALL(*mock_iso_manager_, CreateBig(_, _, _)).WillOnce(Return());
+  broadcasts_[broadcast_id]->ProcessMessage(BroadcastStateMachine::Message::START);
+
+  ASSERT_EQ(broadcasts_[broadcast_id]->GetState(), BroadcastStateMachine::State::ENABLING);
+
+  /* Inject failed BIG create complete event */
+  big_create_cmpl_evt evt;
+  evt.status = 0x07;  // Memory Capacity Exceeded
+  evt.big_handle = broadcasts_[broadcast_id]->GetAdvertisingSid();
+
+  EXPECT_CALL(*mock_iso_manager_, SetupIsoDataPath).Times(0);
+  EXPECT_CALL(*mock_iso_manager_, RemoveIsoDataPath).Times(0);
+  EXPECT_CALL(*(sm_callbacks_.get()),
+              OnStateMachineEvent(broadcast_id, BroadcastStateMachine::State::CONFIGURED, &evt))
+          .Times(1);
+  broadcasts_[broadcast_id]->HandleHciEvent(HCI_BLE_CREATE_BIG_CPL_EVT, &evt);
+
+  ASSERT_EQ(broadcasts_[broadcast_id]->GetState(), BroadcastStateMachine::State::CONFIGURED);
+  ASSERT_EQ(broadcasts_[broadcast_id]->GetBigConfig(), std::nullopt);
+}
+
+TEST_F(StateMachineTest, ProcessMessageStopWhenEnablingBigCreateFailed) {
+  EXPECT_CALL(*(sm_callbacks_.get()), OnStateMachineCreateStatus(_, true)).Times(1);
+
+  auto broadcast_id =
+          InstantiateStateMachine(bluetooth::le_audio::types::LeAudioContextType::MEDIA);
+  ASSERT_EQ(broadcasts_[broadcast_id]->GetState(), BroadcastStateMachine::State::CONFIGURED);
+
+  /* Hold start process on BIG create */
+  EXPECT_CALL(*mock_iso_manager_, CreateBig(_, _, _)).WillOnce(Return());
+  broadcasts_[broadcast_id]->ProcessMessage(BroadcastStateMachine::Message::START);
+
+  ASSERT_EQ(broadcasts_[broadcast_id]->GetState(), BroadcastStateMachine::State::ENABLING);
+  EXPECT_CALL(*(sm_callbacks_.get()),
+              OnStateMachineEvent(broadcast_id, BroadcastStateMachine::State::STOPPING, _))
+          .Times(1);
+  broadcasts_[broadcast_id]->ProcessMessage(BroadcastStateMachine::Message::STOP);
+  ASSERT_EQ(broadcasts_[broadcast_id]->GetState(), BroadcastStateMachine::State::STOPPING);
+
+  /* Inject failed BIG create complete event */
+  big_create_cmpl_evt evt;
+  evt.status = 0x07;  // Memory Capacity Exceeded
+  evt.big_handle = broadcasts_[broadcast_id]->GetAdvertisingSid();
+
+  EXPECT_CALL(*mock_iso_manager_, TerminateBig(_, _)).Times(0);
+  EXPECT_CALL(*(sm_callbacks_.get()),
+              OnStateMachineEvent(broadcast_id, BroadcastStateMachine::State::STOPPED, _))
+          .Times(1);
+  broadcasts_[broadcast_id]->HandleHciEvent(HCI_BLE_CREATE_BIG_CPL_EVT, &evt);
+
+  ASSERT_EQ(broadcasts_[broadcast_id]->GetState(), BroadcastStateMachine::State::STOPPED);
 }
 
 TEST_F(StateMachineTest, ProcessMessageStopWhenEnablingLateIsoSetupEvent) {

@@ -87,7 +87,7 @@ class MediaControl(val context: Context) : MediaControlImplBase(), Closeable {
         scope.cancel()
     }
 
-    companion object {
-        private const val TAG = "PandoraMediaControl"
+    private companion object {
+        const val TAG = "PandoraMediaControl"
     }
 }

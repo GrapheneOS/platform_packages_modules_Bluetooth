@@ -723,9 +723,8 @@ void bta_av_rc_opened(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
      * support
      * browsing channel, open the browsing channel now
      * Some TG would not broadcast browse feature hence check inter-op. */
-    if (browse_supported &&
-        ((rc_open.peer_ct_features & BTA_AV_FEAT_BROWSE) ||
-         (rc_open.peer_tg_features & BTA_AV_FEAT_BROWSE))) {
+    if (browse_supported && ((rc_open.peer_ct_features & BTA_AV_FEAT_BROWSE) ||
+                             (rc_open.peer_tg_features & BTA_AV_FEAT_BROWSE))) {
       if ((p_cb->rcb[rc_handle].status & BTA_AV_RC_ROLE_MASK) == BTA_AV_RC_ROLE_INT) {
         log::debug("opening AVRC Browse channel");
         AVRC_OpenBrowse(rc_handle, AVCT_ROLE_INITIATOR);
@@ -1465,7 +1464,9 @@ void bta_av_conn_chg(tBTA_AV_DATA* p_data) {
         }
         /* audio channel is down. make sure the INT channel is down */
         /* just in case the RC timer is active */
-        { alarm_cancel(p_scb->avrc_ct_timer); }
+        {
+          alarm_cancel(p_scb->avrc_ct_timer);
+        }
         /* one audio channel goes down. check if we need to restore high
          * priority */
         chk_restore = true;

@@ -65,9 +65,9 @@ static __inline int16_t __ssat16(int32_t val) {
 
 /*- End of function --------------------------------------------------------*/
 
-static void block4(g722_band_t *band, int d);
+static void block4(g722_band_t* band, int d);
 
-static void block4(g722_band_t *band, int d) {
+static void block4(g722_band_t* band, int d) {
   int wd1;
   int wd2;
   int wd3;
@@ -162,10 +162,10 @@ static void block4(g722_band_t *band, int d) {
 }
 /*- End of function --------------------------------------------------------*/
 
-g722_decode_state_t *g722_decode_init(g722_decode_state_t *s, unsigned int rate, int options) {
+g722_decode_state_t* g722_decode_init(g722_decode_state_t* s, unsigned int rate, int options) {
   if (s == NULL) {
 #ifdef G722_SUPPORT_MALLOC
-    if ((s = (g722_decode_state_t *)malloc(sizeof(*s))) == NULL)
+    if ((s = (g722_decode_state_t*)malloc(sizeof(*s))) == NULL)
 #endif
       return NULL;
   }
@@ -184,7 +184,7 @@ g722_decode_state_t *g722_decode_init(g722_decode_state_t *s, unsigned int rate,
 }
 /*- End of function --------------------------------------------------------*/
 
-int g722_decode_release(g722_decode_state_t *s) {
+int g722_decode_release(g722_decode_state_t* s) {
   free(s);
   return 0;
 }
@@ -226,7 +226,7 @@ static int16_t qmf_coeffs_even[12] = {
 };
 static int16_t qmf_coeffs_odd[12] = {-11, 53, -156, 362, -805, 3876, 951, -210, 32, 12, -11, 3};
 
-uint32_t g722_decode(g722_decode_state_t *s, int16_t amp[], const uint8_t g722_data[], int len,
+uint32_t g722_decode(g722_decode_state_t* s, int16_t amp[], const uint8_t g722_data[], int len,
                      uint16_t gain) {
   int dlowt;
   int rlow;

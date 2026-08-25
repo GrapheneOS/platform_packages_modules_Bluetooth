@@ -28,6 +28,7 @@
 #include "hal/hci_hal_fake.h"
 #include "hci/address.h"
 #include "hci/class_of_device.h"
+#include "metrics/mock/metrics_mock.h"
 #include "os/fake_timer/fake_timerfd.h"
 #include "os/handler.h"
 #include "os/thread.h"
@@ -89,6 +90,8 @@ protected:
 
     hal_ = std::make_unique<hal::TestHciHal>();
     hci_ = std::make_unique<HciLayer>(client_handler_, hal_.get(), nullptr /* storage */);
+    metrics_ = std::make_shared<metrics::MockMetrics>();
+    metrics::MockMetrics::SetInstance(metrics_);
     ::testing::FLAGS_gtest_death_test_style = "threadsafe";
     sync_handler();
   }
@@ -103,6 +106,8 @@ protected:
 
     delete client_handler_;
     delete thread_;
+    metrics::MockMetrics::SetInstance(nullptr);
+    metrics_ = nullptr;
   }
 
   void FakeTimerAdvance(uint64_t ms) {
@@ -130,6 +135,7 @@ protected:
   os::Handler* client_handler_ = nullptr;
   std::unique_ptr<hal::TestHciHal> hal_ = nullptr;
   std::unique_ptr<HciLayer> hci_ = nullptr;
+  std::shared_ptr<metrics::MockMetrics> metrics_;
 };
 
 class HciLayerDeathTest : public HciLayerTest {};
@@ -506,6 +512,225 @@ TEST_F(HciLayerTest, command_status_callback_is_invoked_with_failure_status) {
                        client_handler_->BindOnce([](const CommandStatusView& /* view */) {}));
   hal_->InjectEvent(ReadClockOffsetStatusBuilder::Create(ErrorCode::HARDWARE_FAILURE, 1));
   sync_handler();
+}
+
+TEST_F(HciLayerTest, InterceptsCommandDisallowedStatus) {
+  FailIfResetNotSent();
+  hal_->InjectEvent(ResetCompleteBuilder::Create(1, ErrorCode::SUCCESS));
+
+  EXPECT_CALL(*metrics_, LogBluetoothControllerError(
+                                 static_cast<uint16_t>(OpCode::READ_CLOCK_OFFSET),
+                                 static_cast<uint8_t>(ErrorCode::COMMAND_DISALLOWED), 0, 0))
+          .Times(1);
+
+  hci_->EnqueueCommand(ReadClockOffsetBuilder::Create(0x001),
+                       client_handler_->BindOnce([](const CommandStatusView& /* view */) {}));
+  hal_->InjectEvent(ReadClockOffsetStatusBuilder::Create(ErrorCode::COMMAND_DISALLOWED, 1));
+  sync_handler();
+}
+
+TEST_F(HciLayerTest, IgnoresSuccessCommandComplete) {
+  FailIfResetNotSent();
+  hal_->InjectEvent(ResetCompleteBuilder::Create(1, ErrorCode::SUCCESS));
+
+  EXPECT_CALL(*metrics_,
+              LogBluetoothControllerError(testing::_, testing::_, testing::_, testing::_))
+          .Times(0);
+
+  hci_->EnqueueCommand(ResetBuilder::Create(),
+                       client_handler_->BindOnce([](const CommandCompleteView& /* view */) {}));
+  hal_->InjectEvent(ResetCompleteBuilder::Create(1, ErrorCode::SUCCESS));
+  sync_handler();
+}
+
+TEST_F(HciLayerTest, InterceptsCommandErrorOnCommandComplete) {
+  FailIfResetNotSent();
+  hal_->InjectEvent(ResetCompleteBuilder::Create(1, ErrorCode::SUCCESS));
+
+  EXPECT_CALL(*metrics_, LogBluetoothControllerError(
+                                 static_cast<uint16_t>(OpCode::RESET),
+                                 static_cast<uint8_t>(ErrorCode::COMMAND_DISALLOWED), 0, 0))
+          .Times(1);
+
+  hci_->EnqueueCommand(ResetBuilder::Create(),
+                       client_handler_->BindOnce([](const CommandCompleteView& /* view */) {}));
+  hal_->InjectEvent(ResetCompleteBuilder::Create(1, ErrorCode::COMMAND_DISALLOWED));
+  sync_handler();
+}
+
+TEST_F(HciLayerTest, InterceptsOtherCommandStatusErrors) {
+  FailIfResetNotSent();
+  hal_->InjectEvent(ResetCompleteBuilder::Create(1, ErrorCode::SUCCESS));
+
+  EXPECT_CALL(*metrics_,
+              LogBluetoothControllerError(static_cast<uint16_t>(OpCode::READ_CLOCK_OFFSET),
+                                          static_cast<uint8_t>(ErrorCode::PAGE_TIMEOUT), 0, 0))
+          .Times(1);
+
+  hci_->EnqueueCommand(ReadClockOffsetBuilder::Create(0x001),
+                       client_handler_->BindOnce([](const CommandStatusView& /* view */) {}));
+  hal_->InjectEvent(ReadClockOffsetStatusBuilder::Create(ErrorCode::PAGE_TIMEOUT, 1));
+  sync_handler();
+}
+
+TEST_F(HciLayerTest, CachesVersionInfoAndPassesToMetrics) {
+  FailIfResetNotSent();
+  hal_->InjectEvent(ResetCompleteBuilder::Create(1, ErrorCode::SUCCESS));
+
+  hci_->EnqueueCommand(ReadLocalVersionInformationBuilder::Create(),
+                       client_handler_->BindOnce([](const CommandCompleteView& /* view */) {}));
+
+  LocalVersionInformation local_version_information;
+  local_version_information.hci_version_ = HciVersion::V_5_0;
+  local_version_information.hci_revision_ = 0x1111;
+  local_version_information.lmp_version_ = LmpVersion::V_5_0;
+  local_version_information.manufacturer_name_ = 0x1234;
+  local_version_information.lmp_subversion_ = 0x5678;
+
+  hal_->InjectEvent(ReadLocalVersionInformationCompleteBuilder::Create(1, ErrorCode::SUCCESS,
+                                                                       local_version_information));
+  sync_handler();
+
+  EXPECT_CALL(*metrics_,
+              LogBluetoothControllerError(static_cast<uint16_t>(OpCode::READ_CLOCK_OFFSET),
+                                          static_cast<uint8_t>(ErrorCode::COMMAND_DISALLOWED),
+                                          0x1234, 0x5678))
+          .Times(1);
+
+  hci_->EnqueueCommand(ReadClockOffsetBuilder::Create(0x001),
+                       client_handler_->BindOnce([](const CommandStatusView& /* view */) {}));
+  hal_->InjectEvent(ReadClockOffsetStatusBuilder::Create(ErrorCode::COMMAND_DISALLOWED, 1));
+  sync_handler();
+}
+
+TEST_F(HciLayerTest, IgnoresVendorSpecificCommandCompleteError) {
+  FailIfResetNotSent();
+  hal_->InjectEvent(ResetCompleteBuilder::Create(1, ErrorCode::SUCCESS));
+
+  EXPECT_CALL(*metrics_,
+              LogBluetoothControllerError(testing::_, testing::_, testing::_, testing::_))
+          .Times(0);
+
+  OpCode vendor_opcode = static_cast<OpCode>(0xFC01);
+  auto payload = std::make_unique<packet::RawBuilder>();
+  hci_->EnqueueCommand(CommandBuilder::Create(vendor_opcode, std::move(payload)),
+                       client_handler_->BindOnce([](const CommandCompleteView& /* view */) {}));
+
+  auto return_parameters = std::make_unique<packet::RawBuilder>(std::vector<uint8_t>{0x01});
+  hal_->InjectEvent(CommandCompleteBuilder::Create(1, vendor_opcode, std::move(return_parameters)));
+  sync_handler();
+}
+
+TEST_F(HciLayerTest, InterceptsAllCriticalCommandStatuses) {
+  FailIfResetNotSent();
+  hal_->InjectEvent(ResetCompleteBuilder::Create(1, ErrorCode::SUCCESS));
+
+  const std::vector<ErrorCode> critical_errors = {
+          ErrorCode::UNKNOWN_HCI_COMMAND,
+          ErrorCode::HARDWARE_FAILURE,
+          ErrorCode::INVALID_HCI_COMMAND_PARAMETERS,
+  };
+
+  for (ErrorCode error : critical_errors) {
+    EXPECT_CALL(*metrics_,
+                LogBluetoothControllerError(static_cast<uint16_t>(OpCode::READ_CLOCK_OFFSET),
+                                            static_cast<uint8_t>(error), 0, 0))
+            .Times(1);
+
+    hci_->EnqueueCommand(ReadClockOffsetBuilder::Create(0x001),
+                         client_handler_->BindOnce([](const CommandStatusView& /* view */) {}));
+    hal_->InjectEvent(ReadClockOffsetStatusBuilder::Create(error, 1));
+    sync_handler();
+  }
+}
+
+TEST_F(HciLayerTest, DoesNotCacheVersionInfoOnReadLocalVersionInformationFailure) {
+  FailIfResetNotSent();
+  hal_->InjectEvent(ResetCompleteBuilder::Create(1, ErrorCode::SUCCESS));
+
+  hci_->EnqueueCommand(ReadLocalVersionInformationBuilder::Create(),
+                       client_handler_->BindOnce([](const CommandCompleteView& /* view */) {}));
+
+  LocalVersionInformation local_version_information;
+  local_version_information.hci_version_ = HciVersion::V_5_0;
+  local_version_information.hci_revision_ = 0x1111;
+  local_version_information.lmp_version_ = LmpVersion::V_5_0;
+  local_version_information.manufacturer_name_ = 0x1234;
+  local_version_information.lmp_subversion_ = 0x5678;
+
+  hal_->InjectEvent(ReadLocalVersionInformationCompleteBuilder::Create(
+          1, ErrorCode::HARDWARE_FAILURE, local_version_information));
+  sync_handler();
+
+  EXPECT_CALL(*metrics_, LogBluetoothControllerError(
+                                 static_cast<uint16_t>(OpCode::READ_CLOCK_OFFSET),
+                                 static_cast<uint8_t>(ErrorCode::COMMAND_DISALLOWED), 0, 0))
+          .Times(1);
+
+  hci_->EnqueueCommand(ReadClockOffsetBuilder::Create(0x001),
+                       client_handler_->BindOnce([](const CommandStatusView& /* view */) {}));
+  hal_->InjectEvent(ReadClockOffsetStatusBuilder::Create(ErrorCode::COMMAND_DISALLOWED, 1));
+  sync_handler();
+}
+
+TEST_F(HciLayerTest, IgnoresEmptyPayloadCommandComplete) {
+  FailIfResetNotSent();
+  hal_->InjectEvent(ResetCompleteBuilder::Create(1, ErrorCode::SUCCESS));
+
+  EXPECT_CALL(*metrics_,
+              LogBluetoothControllerError(testing::_, testing::_, testing::_, testing::_))
+          .Times(0);
+
+  hci_->EnqueueCommand(ResetBuilder::Create(),
+                       client_handler_->BindOnce([](const CommandCompleteView& /* view */) {}));
+  hal_->InjectEvent(
+          CommandCompleteBuilder::Create(1, OpCode::RESET, std::make_unique<packet::RawBuilder>()));
+  sync_handler();
+}
+
+TEST_F(HciLayerTest, TestGetControllerErrorTypeFromStatus) {
+  // Critical errors mapped to specific statsd types
+  EXPECT_EQ(bluetooth::metrics::GetControllerErrorTypeFromStatus(
+                    static_cast<uint8_t>(ErrorCode::COMMAND_DISALLOWED)),
+            4);
+  EXPECT_EQ(bluetooth::metrics::GetControllerErrorTypeFromStatus(
+                    static_cast<uint8_t>(ErrorCode::UNKNOWN_HCI_COMMAND)),
+            5);
+  EXPECT_EQ(bluetooth::metrics::GetControllerErrorTypeFromStatus(
+                    static_cast<uint8_t>(ErrorCode::HARDWARE_FAILURE)),
+            3);
+  EXPECT_EQ(bluetooth::metrics::GetControllerErrorTypeFromStatus(
+                    static_cast<uint8_t>(ErrorCode::INVALID_HCI_COMMAND_PARAMETERS)),
+            6);
+
+  // Success mapped to 0 (UNKNOWN)
+  EXPECT_EQ(bluetooth::metrics::GetControllerErrorTypeFromStatus(
+                    static_cast<uint8_t>(ErrorCode::SUCCESS)),
+            0);
+  EXPECT_EQ(bluetooth::metrics::GetControllerErrorTypeFromStatus(0x00), 0);
+
+  // Other error statuses mapped to 7 (ERROR_TYPE_OTHER)
+  EXPECT_EQ(bluetooth::metrics::GetControllerErrorTypeFromStatus(
+                    static_cast<uint8_t>(ErrorCode::PAGE_TIMEOUT)),
+            7);
+  EXPECT_EQ(bluetooth::metrics::GetControllerErrorTypeFromStatus(
+                    static_cast<uint8_t>(ErrorCode::CONNECTION_TIMEOUT)),
+            7);
+  EXPECT_EQ(bluetooth::metrics::GetControllerErrorTypeFromStatus(
+                    static_cast<uint8_t>(ErrorCode::AUTHENTICATION_FAILURE)),
+            7);
+  EXPECT_EQ(bluetooth::metrics::GetControllerErrorTypeFromStatus(
+                    static_cast<uint8_t>(ErrorCode::MEMORY_CAPACITY_EXCEEDED)),
+            7);
+  EXPECT_EQ(bluetooth::metrics::GetControllerErrorTypeFromStatus(
+                    static_cast<uint8_t>(ErrorCode::UNSUPPORTED_FEATURE_OR_PARAMETER_VALUE)),
+            7);
+  EXPECT_EQ(bluetooth::metrics::GetControllerErrorTypeFromStatus(
+                    static_cast<uint8_t>(ErrorCode::UNSPECIFIED_ERROR)),
+            7);
+
+  // Raw boundary values
+  EXPECT_EQ(bluetooth::metrics::GetControllerErrorTypeFromStatus(0xFF), 7);
 }
 
 }  // namespace hci

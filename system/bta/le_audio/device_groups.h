@@ -553,8 +553,7 @@ public:
 
 private:
   bool is_enabled_;
-  uint16_t target_update_packet_sequence_number_ =
-          kUpdatePacketSequenceNumberUninitialized;
+  uint16_t target_update_packet_sequence_number_ = kUpdatePacketSequenceNumberUninitialized;
   std::vector<uint16_t> pending_update_packet_sequence_numbers_;
   std::optional<uint8_t> pending_update_config_id_ = std::nullopt;
   uint32_t transport_latency_c_to_p_us_;

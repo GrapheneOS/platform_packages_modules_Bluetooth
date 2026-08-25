@@ -16,6 +16,7 @@
 
 #include "metrics_mock.h"
 
+#include <bluetooth/log.h>
 #include <bluetooth/metrics/os_metrics.h>
 #include <gmock/gmock.h>
 
@@ -287,13 +288,11 @@ void LogMetricLeAudioConnectionSessionReported(
         const std::vector<int64_t>& streaming_offset_nanos,
         const std::vector<int64_t>& streaming_duration_nanos,
         const std::vector<int32_t>& streaming_context_type,
-        const std::vector<int32_t>& codec_format,
-        const std::vector<int32_t>& vendor_company_id,
+        const std::vector<int32_t>& codec_format, const std::vector<int32_t>& vendor_company_id,
         const std::vector<int32_t>& vendor_codec_id,
         const std::vector<int32_t>& sink_sampling_frequency_hz,
         const std::vector<int32_t>& source_sampling_frequency_hz,
-        const std::vector<bool>& is_dsa_active,
-        const std::vector<bool>& is_gmap_active) {
+        const std::vector<bool>& is_dsa_active, const std::vector<bool>& is_gmap_active) {
   if (metricsInstance) {
     LeAudioMetricsCodecInfoVector codec_info = {
             .codec_format = codec_format,
@@ -308,8 +307,7 @@ void LogMetricLeAudioConnectionSessionReported(
             group_size, group_metric_id, connection_duration_nanos, device_connecting_offset_nanos,
             device_connected_offset_nanos, device_connection_duration_nanos,
             device_connection_status, device_disconnection_status, device_address,
-            streaming_offset_nanos, streaming_duration_nanos, streaming_context_type,
-            codec_info);
+            streaming_offset_nanos, streaming_duration_nanos, streaming_context_type, codec_info);
   }
 }
 
@@ -342,8 +340,8 @@ void LogMetricsChannelSoundingRequesterSessionReported(
   }
 }
 
-void LogMetricBluetoothEnergyMonitorReported(
-        uint16_t bqr_version, const bqr::BqrEnergyMonitoringEventV7& event) {
+void LogMetricBluetoothEnergyMonitorReported(uint16_t bqr_version,
+                                             const bqr::BqrEnergyMonitoringEventV7& event) {
   if (metricsInstance) {
     metricsInstance->LogMetricBluetoothEnergyMonitorReported(bqr_version, event);
   }
@@ -366,6 +364,13 @@ void LogGattOffloadSessionStateChanged(const hci::Address& address, int32_t sess
     metricsInstance->LogGattOffloadSessionStateChanged(
             address, session_id, gatt_role, state, gatt_characteristic_properties_bitmask,
             session_duration_ms, error_code, uid, attribution_tag);
+  }
+}
+
+void LogBluetoothControllerError(uint16_t opcode, uint8_t status, uint16_t manufacturer_id,
+                                 uint16_t firmware_version) {
+  if (metricsInstance) {
+    metricsInstance->LogBluetoothControllerError(opcode, status, manufacturer_id, firmware_version);
   }
 }
 

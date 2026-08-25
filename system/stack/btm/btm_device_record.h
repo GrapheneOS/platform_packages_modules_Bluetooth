@@ -125,7 +125,7 @@ public:
   DEV_CLASS dev_class; /* DEV_CLASS of the device */
   tBT_DEVICE_TYPE device_type;
 
-  uint32_t timestamp;      /* Timestamp of the last connection */
+  uint32_t timestamp;                           /* Timestamp of the last connection */
   uint16_t hci_handle = HCI_INVALID_HANDLE;     /* Handle to BR/EDR ACL connection when exists */
   uint16_t ble_hci_handle = HCI_INVALID_HANDLE; /* use in DUMO connection */
 

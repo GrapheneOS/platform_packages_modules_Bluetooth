@@ -193,13 +193,13 @@ protected:
     uint16_t latency = 0x0000;
     uint16_t timeout = 0x0100;
 
-    bool success = connection_->LeConnectionUpdate(min_interval, max_interval,
-                                                   latency, timeout, 0, 0);
+    bool success =
+            connection_->LeConnectionUpdate(min_interval, max_interval, latency, timeout, 0, 0);
     ASSERT_TRUE(success);
     ASSERT_FALSE(le_acl_connection_interface_.IsPacketQueueEmpty());
 
     auto acl_command_view = CreateCommandView<hci::AclCommandView>(
-        le_acl_connection_interface_.DequeueCommandBytes());
+            le_acl_connection_interface_.DequeueCommandBytes());
     auto mgmt_command_view = hci::LeConnectionManagementCommandView::Create(acl_command_view);
     auto command = hci::LeConnectionUpdateView::Create(mgmt_command_view);
     ASSERT_TRUE(command.IsValid());

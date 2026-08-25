@@ -31,4 +31,3 @@ void btif_to_bta_response(tGATTS_RSP* p_dest, btgatt_response_t* p_src) {
   p_dest->attr_value.offset = p_src->attr_value.offset;
   memcpy(p_dest->attr_value.value, p_src->attr_value.value, p_dest->attr_value.len);
 }
-

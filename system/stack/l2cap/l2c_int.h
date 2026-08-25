@@ -290,10 +290,10 @@ struct tL2C_CCB {
 #define OB_CFG_DONE 0x02
 #define RECONFIG_FLAG 0x04 /* True after initial configuration */
 
-  uint8_t config_done;               /* Configuration flag word */
+  uint8_t config_done;                        /* Configuration flag word */
   tL2CAP_CFG_RESULT remote_config_rsp_result; /* The config rsp result from remote */
-  uint8_t local_id;                  /* Transaction ID for local trans */
-  uint8_t remote_id;                 /* Transaction ID for local */
+  uint8_t local_id;                           /* Transaction ID for local trans */
+  uint8_t remote_id;                          /* Transaction ID for local */
 
 #define CCB_FLAG_NO_RETRY 0x01     /* no more retry */
 #define CCB_FLAG_SENT_PENDING 0x02 /* already sent pending response */
@@ -539,7 +539,7 @@ public:
   bool is_transport_br_edr() const { return transport == BT_TRANSPORT_BR_EDR; }
   bool is_transport_ble() const { return transport == BT_TRANSPORT_LE; }
 
-  uint16_t tx_data_len;            /* tx data length used in data length extension */
+  uint16_t tx_data_len;             /* tx data length used in data length extension */
   fixed_queue_t* le_sec_pending_q;  // LE coc channels waiting for security check
                                     //   completion
   tBTM_SEC_ACTION sec_act;

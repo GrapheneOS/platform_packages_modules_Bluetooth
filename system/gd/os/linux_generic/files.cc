@@ -171,7 +171,7 @@ bool WriteToFile(const std::string& path, const std::string& data) {
   if (chmod(temp_path.c_str(), S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP) != 0) {
     log::error("unable to change file permissions '{}', error: {}", temp_path, strerror(errno));
 
-    struct stat dirstat {};
+    struct stat dirstat{};
     if (fstat(dir_fd, &dirstat) == 0) {
       log::error("dir st_mode = 0x{:02x}", dirstat.st_mode);
       log::error("dir uid = {}", dirstat.st_uid);
@@ -180,7 +180,7 @@ bool WriteToFile(const std::string& path, const std::string& data) {
       log::error("unable to call fstat on the directory, error: {}", strerror(errno));
     }
 
-    struct stat filestat {};
+    struct stat filestat{};
     if (stat(temp_path.c_str(), &filestat) == 0) {
       log::error("file st_mode = 0x{:02x}", filestat.st_mode);
       log::error("file uid = {}", filestat.st_uid);

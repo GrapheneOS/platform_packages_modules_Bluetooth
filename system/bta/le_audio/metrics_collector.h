@@ -156,9 +156,8 @@ public:
                                     bluetooth::le_audio::ConnectionState state,
                                     ConnectionStatus status) = 0;
 
-  virtual void AddStreamStartedEvent(
-          bluetooth::le_audio::types::LeAudioContextType context_type,
-          const LeAudioMetricsCodecInfo& info) = 0;
+  virtual void AddStreamStartedEvent(bluetooth::le_audio::types::LeAudioContextType context_type,
+                                     const LeAudioMetricsCodecInfo& info) = 0;
 
   virtual void AddStreamEndedEvent() = 0;
 

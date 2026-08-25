@@ -185,8 +185,8 @@ TEST(AdvertiseDataParserTest, GetFieldByTypeInLoop) {
   size_t pos = 0;
 
   int match_no = 0;
-  while ((p_service_data = AdvertiseDataParser::GetFieldByType(
-                  data0, AD_TYPE_SVC_DATA, &service_data_len, &pos))) {
+  while ((p_service_data = AdvertiseDataParser::GetFieldByType(data0, AD_TYPE_SVC_DATA,
+                                                               &service_data_len, &pos))) {
     auto position = (p_service_data - data0.data());
     if (match_no == 0) {
       EXPECT_EQ(position, 13);

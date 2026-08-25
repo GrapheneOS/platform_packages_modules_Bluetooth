@@ -22,13 +22,13 @@ namespace fuzzer_validation_test {
 
 class TestEnvironment : public testing::Environment {
 public:
-  TestEnvironment(const char *name) : corpus_name(name) {}
+  TestEnvironment(const char* name) : corpus_name(name) {}
 
   void SetUp() override;
   void TearDown() override;
 
 private:
-  const char *corpus_name;
+  const char* corpus_name;
 };
 
 void runValidationTest();

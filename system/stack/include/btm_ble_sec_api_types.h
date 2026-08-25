@@ -115,8 +115,8 @@ typedef struct {
   union {
     tBTM_LE_IO_REQ io_req; /* BTM_LE_IO_REQ_EVT */
     uint32_t key_notif;    /* BTM_LE_KEY_NOTIF_EVT */
-                          /* BTM_LE_NC_REQ_EVT */
-                          /* no callback data for BTM_LE_KEY_REQ_EVT and BTM_LE_OOB_REQ_EVT */
+                           /* BTM_LE_NC_REQ_EVT */
+                           /* no callback data for BTM_LE_KEY_REQ_EVT and BTM_LE_OOB_REQ_EVT */
     tBTM_LE_COMPLT complt; /* BTM_LE_COMPLT_EVT */
     tBTM_LE_ENCRYPT_REQ_CMPLT encrypt_req_cmplt; /* SMP_ENCRYPT_REQ_CMPLT_EVT */
     tSMP_OOB_DATA_TYPE req_oob_type;

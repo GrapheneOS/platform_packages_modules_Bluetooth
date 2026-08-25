@@ -479,13 +479,13 @@ enum class tGATT_AUTH_REQ : uint8_t {
  */
 typedef struct {
   tCONN_ID conn_id;
-  uint16_t handle;                  /* attribute handle */
-  uint16_t offset;                  /* attribute value offset, if no offset is needed for the
-                                       command, ignore it */
-  uint16_t len;                     /* length of attribute value */
-  tGATT_AUTH_REQ auth_req;          /*  authentication request */
-  bool maybe_truncated; /* true if notification/indication value filled packet, and maybe
-                           truncated */
+  uint16_t handle;         /* attribute handle */
+  uint16_t offset;         /* attribute value offset, if no offset is needed for the
+                              command, ignore it */
+  uint16_t len;            /* length of attribute value */
+  tGATT_AUTH_REQ auth_req; /*  authentication request */
+  bool maybe_truncated;    /* true if notification/indication value filled packet, and maybe
+                              truncated */
   uint8_t value[GATT_MAX_ATTR_LEN]; /* the actual attribute value */
 } tGATT_VALUE;
 

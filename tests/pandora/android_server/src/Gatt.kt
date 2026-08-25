@@ -45,14 +45,15 @@ import pandora.GattProto.*
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class Gatt(private val context: Context) : GATTImplBase(), Closeable {
-    private val TAG = "PandoraGatt"
+    private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
 
-    private val mScope: CoroutineScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
+    private val bluetoothManager =
+        requireNotNull(context.getSystemService(BluetoothManager::class.java)) {
+            "BluetoothManager service not available"
+        }
+    private val bluetoothAdapter = bluetoothManager.adapter
 
-    private val mBluetoothManager = context.getSystemService(BluetoothManager::class.java)!!
-    private val mBluetoothAdapter = mBluetoothManager.adapter
-
-    private val _serverManager = lazy { GattServerManager(mBluetoothManager, context, mScope) }
+    private val _serverManager = lazy { GattServerManager(bluetoothManager, context, scope) }
     private val serverManager: GattServerManager by _serverManager
 
     private val flow: Flow<Intent>
@@ -61,14 +62,14 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         val intentFilter = IntentFilter()
         intentFilter.addAction(BluetoothDevice.ACTION_UUID)
 
-        flow = intentFlow(context, intentFilter, mScope).shareIn(mScope, SharingStarted.Eagerly)
+        flow = intentFlow(context, intentFilter, scope).shareIn(scope, SharingStarted.Eagerly)
     }
 
     override fun close() {
         if (_serverManager.isInitialized()) {
             serverManager.server.close()
         }
-        mScope.cancel()
+        scope.cancel()
         // Clear existing Gatt instances to fix flakiness: b/279599889
         GattInstance.clearAllInstances()
     }
@@ -77,7 +78,7 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         request: ExchangeMTURequest,
         responseObserver: StreamObserver<ExchangeMTUResponse>,
     ) {
-        grpcUnary<ExchangeMTUResponse>(mScope, responseObserver) {
+        grpcUnary<ExchangeMTUResponse>(scope, responseObserver) {
             val mtu = request.mtu
             Log.i(TAG, "exchangeMTU MTU=$mtu")
             if (!GattInstance.get(request.connection.address).mGatt.requestMtu(mtu)) {
@@ -91,7 +92,7 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         request: WriteRequest,
         responseObserver: StreamObserver<WriteResponse>,
     ) {
-        grpcUnary<WriteResponse>(mScope, responseObserver) {
+        grpcUnary<WriteResponse>(scope, responseObserver) {
             Log.i(TAG, "writeAttFromHandle handle=${request.handle}")
             val gattInstance = GattInstance.get(request.connection.address)
             var characteristic: BluetoothGattCharacteristic? =
@@ -126,7 +127,7 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         request: WriteWithoutResponseRequest,
         responseObserver: StreamObserver<Empty>,
     ) {
-        grpcUnary<Empty>(mScope, responseObserver) {
+        grpcUnary<Empty>(scope, responseObserver) {
             Log.i(TAG, "writeAttFromHandleWithoutResponse handle=${request.handle}")
             val gattInstance = GattInstance.get(request.connection.address)
             val characteristic: BluetoothGattCharacteristic? =
@@ -161,7 +162,7 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         request: DiscoverServiceByUuidRequest,
         responseObserver: StreamObserver<DiscoverServicesResponse>,
     ) {
-        grpcUnary<DiscoverServicesResponse>(mScope, responseObserver) {
+        grpcUnary<DiscoverServicesResponse>(scope, responseObserver) {
             val gattInstance = GattInstance.get(request.connection.address)
             Log.i(TAG, "discoverServiceByUuid uuid=${request.uuid}")
             // In some cases, GATT starts a discovery immediately after being connected, so
@@ -178,7 +179,7 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         request: DiscoverServicesRequest,
         responseObserver: StreamObserver<DiscoverServicesResponse>,
     ) {
-        grpcUnary<DiscoverServicesResponse>(mScope, responseObserver) {
+        grpcUnary<DiscoverServicesResponse>(scope, responseObserver) {
             Log.i(TAG, "discoverServices")
             val gattInstance = GattInstance.get(request.connection.address)
 
@@ -199,9 +200,9 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         request: DiscoverServicesSdpRequest,
         responseObserver: StreamObserver<DiscoverServicesSdpResponse>,
     ) {
-        grpcUnary<DiscoverServicesSdpResponse>(mScope, responseObserver) {
+        grpcUnary<DiscoverServicesSdpResponse>(scope, responseObserver) {
             Log.i(TAG, "discoverServicesSdp")
-            val bluetoothDevice = request.address.toBluetoothDevice(mBluetoothAdapter)
+            val bluetoothDevice = request.address.toBluetoothDevice(bluetoothAdapter)
             check(bluetoothDevice.fetchUuidsWithSdp())
             // Several ACTION_UUID could be sent and some of them are empty (null)
             flow
@@ -222,7 +223,7 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         request: ClearCacheRequest,
         responseObserver: StreamObserver<ClearCacheResponse>,
     ) {
-        grpcUnary<ClearCacheResponse>(mScope, responseObserver) {
+        grpcUnary<ClearCacheResponse>(scope, responseObserver) {
             Log.i(TAG, "clearCache")
             val gattInstance = GattInstance.get(request.connection.address)
             check(gattInstance.mGatt.refresh())
@@ -234,7 +235,7 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         request: ReadCharacteristicRequest,
         responseObserver: StreamObserver<ReadCharacteristicResponse>,
     ) {
-        grpcUnary<ReadCharacteristicResponse>(mScope, responseObserver) {
+        grpcUnary<ReadCharacteristicResponse>(scope, responseObserver) {
             Log.i(TAG, "readCharacteristicFromHandle handle=${request.handle}")
             val gattInstance = GattInstance.get(request.connection.address)
             val characteristic: BluetoothGattCharacteristic? =
@@ -254,7 +255,7 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         request: ReadCharacteristicsFromUuidRequest,
         responseObserver: StreamObserver<ReadCharacteristicsFromUuidResponse>,
     ) {
-        grpcUnary<ReadCharacteristicsFromUuidResponse>(mScope, responseObserver) {
+        grpcUnary<ReadCharacteristicsFromUuidResponse>(scope, responseObserver) {
             Log.i(TAG, "readCharacteristicsFromUuid uuid=${request.uuid}")
             val gattInstance = GattInstance.get(request.connection.address)
             tryDiscoverServices(gattInstance)
@@ -274,7 +275,7 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         request: ReadCharacteristicDescriptorRequest,
         responseObserver: StreamObserver<ReadCharacteristicDescriptorResponse>,
     ) {
-        grpcUnary<ReadCharacteristicDescriptorResponse>(mScope, responseObserver) {
+        grpcUnary<ReadCharacteristicDescriptorResponse>(scope, responseObserver) {
             Log.i(TAG, "readCharacteristicDescriptorFromHandle handle=${request.handle}")
             val gattInstance = GattInstance.get(request.connection.address)
             val descriptor: BluetoothGattDescriptor? =
@@ -294,7 +295,7 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         request: RegisterServiceRequest,
         responseObserver: StreamObserver<RegisterServiceResponse>,
     ) {
-        grpcUnary(mScope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             Log.i(TAG, "registerService")
             val service =
                 BluetoothGattService(UUID.fromString(request.service.uuid), SERVICE_TYPE_PRIMARY)
@@ -338,7 +339,7 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         request: SetCharacteristicNotificationFromHandleRequest,
         responseObserver: StreamObserver<SetCharacteristicNotificationFromHandleResponse>,
     ) {
-        grpcUnary<SetCharacteristicNotificationFromHandleResponse>(mScope, responseObserver) {
+        grpcUnary<SetCharacteristicNotificationFromHandleResponse>(scope, responseObserver) {
             Log.i(TAG, "SetCharcteristicNotificationFromHandle")
             val gattInstance = GattInstance.get(request.connection.address)
             val descriptor: BluetoothGattDescriptor? =
@@ -374,7 +375,7 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         request: WaitCharacteristicNotificationRequest,
         responseObserver: StreamObserver<WaitCharacteristicNotificationResponse>,
     ) {
-        grpcUnary<WaitCharacteristicNotificationResponse>(mScope, responseObserver) {
+        grpcUnary<WaitCharacteristicNotificationResponse>(scope, responseObserver) {
             val gattInstance = GattInstance.get(request.connection.address)
             val descriptor: BluetoothGattDescriptor? =
                 getDescriptorWithHandle(request.handle, gattInstance)
@@ -506,5 +507,9 @@ class Gatt(private val context: Context) : GATTImplBase(), Closeable {
         } else {
             gattInstance.waitForDiscoveryEnd()
         }
+    }
+
+    private companion object {
+        const val TAG = "PandoraGatt"
     }
 }

@@ -210,9 +210,9 @@ typedef struct {
   uint16_t rx_buf_critical; /* port receive queue critical watermark level */
   bool keep_port_handle;    /* true if port is not deallocated when closing */
   /* it is set to true for server when allocating port */
-  uint16_t keep_mtu; /* Max MTU that port can receive by server */
-  uint16_t sec_mask; /* Bitmask of security requirements for this port */
-                     /* see the BTM_SEC_* values in btm_api_types.h */
+  uint16_t keep_mtu;          /* Max MTU that port can receive by server */
+  uint16_t sec_mask;          /* Bitmask of security requirements for this port */
+                              /* see the BTM_SEC_* values in btm_api_types.h */
   RfcommCfgInfo rfc_cfg_info; /* store optional rfc configure info for incoming */
                               /* connection while connecting */
 } tPORT;

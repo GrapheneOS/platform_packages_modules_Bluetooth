@@ -92,6 +92,7 @@ void BtaGattServerQueue::Clean(tCONN_ID conn_id) {
 
   gatts_op_queue.erase(conn_id);
   gatts_op_queue_executing.erase(conn_id);
+  congestion_queue.erase(conn_id);
 }
 
 void BtaGattServerQueue::SendIndication(tCONN_ID conn_id, uint16_t handle,

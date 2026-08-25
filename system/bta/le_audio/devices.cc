@@ -620,7 +620,7 @@ bool LeAudioDevice::ConfigureAses(const types::AudioSetConfiguration* audio_set_
 /* LeAudioDevice Class methods implementation */
 void LeAudioDevice::SetConnectionState(DeviceConnectState state) {
   log::info("{}, {} --> {}", address_, bluetooth::common::ToString(connection_state_),
-             bluetooth::common::ToString(state));
+            bluetooth::common::ToString(state));
   LeAudioLogHistory::Get()->AddLogHistory(kLogConnectionTag, group_id_, address_,
                                           bluetooth::common::ToString(connection_state_) + " -> ",
                                           "->" + bluetooth::common::ToString(state));
@@ -633,7 +633,7 @@ SubrateState LeAudioDevice::GetSubrateState(void) { return subrate_state_; }
 
 void LeAudioDevice::SetSubrateState(SubrateState state) {
   log::info("{}, {} --> {}", address_, bluetooth::common::ToString(subrate_state_),
-             bluetooth::common::ToString(state));
+            bluetooth::common::ToString(state));
   subrate_state_ = state;
 }
 

@@ -54,6 +54,7 @@ PTS_TEST_TIMEOUT = 300.0
 WINE_PREFIX = "pts-bot-wine-prefix"
 FILE_KEY_PTS_SETUP_PATH = "pts_setup_path"
 FILE_KEY_VCREDIST = "vcredist"
+FILE_KEY_WINE_PATH = "wine_path"
 
 
 def get_file_from_user_params(user_params: dict[str, Any] | None, key: str) -> pathlib.Path | None:
@@ -116,8 +117,12 @@ class _PtsBotTestBase(base_test.BaseTestClass):
             raise FileNotFoundError(
                 "PTS setup file not found. Please specify 'pts_setup' in user_params['files'] or check host path."
             )
-        self.wine = setup_pts(pts_setup,
-                              get_file_from_user_params(self.user_params, FILE_KEY_VCREDIST))
+        wine_path = get_file_from_user_params(self.user_params, FILE_KEY_WINE_PATH)
+        self.wine = setup_pts(
+            pts_setup,
+            get_file_from_user_params(self.user_params, FILE_KEY_VCREDIST),
+            wine_path=wine_path,
+        )
 
         assert self.wine is not None
         self.pts_inst = runner.PTS(self.wine)
@@ -469,10 +474,14 @@ class _PtsBotTestBase(base_test.BaseTestClass):
                 asserts.fail(f"Test {test_name} timed out after {test_timeout}s")
 
 
-def setup_pts(pts_setup: pathlib.Path, vcredist_path: pathlib.Path | None = None) -> wine_lib.Wine:
+def setup_pts(
+    pts_setup: pathlib.Path,
+    vcredist_path: pathlib.Path | None = None,
+    wine_path: pathlib.Path | None = None,
+) -> wine_lib.Wine:
     wine_prefix = pathlib.Path(
         tempfile.gettempdir()) / WINE_PREFIX / installer.get_pts_setup_version(pts_setup)
-    wine = wine_lib.Wine(wine_prefix)
+    wine = wine_lib.Wine(wine_prefix, wine_path=wine_path)
 
     if installer.is_pts_installation_needed(wine):
         logger.info("Installing PTS to bootstrap prefix from %s...", pts_setup)
@@ -490,7 +499,12 @@ def bootstrap_and_make_test_classes(user_params: dict[str, Any]) -> list[type[_P
         logger.error("Bootstrap failed: no pts_setup provided")
         return []
 
-    wine = setup_pts(pts_setup, get_file_from_user_params(user_params, FILE_KEY_VCREDIST))
+    wine_path = get_file_from_user_params(user_params, FILE_KEY_WINE_PATH)
+    wine = setup_pts(
+        pts_setup,
+        get_file_from_user_params(user_params, FILE_KEY_VCREDIST),
+        wine_path=wine_path,
+    )
 
     drive_c = wine.drive_c
     pts_dir = drive_c / installer.PTS_PATH

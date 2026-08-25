@@ -670,8 +670,8 @@ void btif_storage_set_leaudio_supported_context_types(const RawAddress& addr,
 
 /** Gets VAP Server CCC and values binary from NVRAM */
 bool btif_storage_get_vap_server_data(const RawAddress& address, std::vector<uint8_t>& data) {
-  size_t val_size = btif_config_get_bin_length(
-      address.ToString(), BTIF_STORAGE_KEY_VAP_SERVER_CCC_AND_VALUES_BIN);
+  size_t val_size = btif_config_get_bin_length(address.ToString(),
+                                               BTIF_STORAGE_KEY_VAP_SERVER_CCC_AND_VALUES_BIN);
   if (val_size == 0) {
     return false;
   }

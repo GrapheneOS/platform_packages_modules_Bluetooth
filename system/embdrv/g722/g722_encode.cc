@@ -64,7 +64,7 @@ static __inline int16_t saturate(int32_t val) {
 #endif
 /*- End of function --------------------------------------------------------*/
 
-static void block4(g722_band_t *band, int d) {
+static void block4(g722_band_t* band, int d) {
   int wd1;
   int wd2;
   int wd3;
@@ -158,10 +158,10 @@ static void block4(g722_band_t *band, int d) {
 }
 /*- End of function --------------------------------------------------------*/
 
-g722_encode_state_t *g722_encode_init(g722_encode_state_t *s, unsigned int rate, int options) {
+g722_encode_state_t* g722_encode_init(g722_encode_state_t* s, unsigned int rate, int options) {
   if (s == NULL) {
 #ifdef G722_SUPPORT_MALLOC
-    if ((s = (g722_encode_state_t *)malloc(sizeof(*s))) == NULL)
+    if ((s = (g722_encode_state_t*)malloc(sizeof(*s))) == NULL)
 #endif
       return NULL;
   }
@@ -179,7 +179,7 @@ g722_encode_state_t *g722_encode_init(g722_encode_state_t *s, unsigned int rate,
 }
 /*- End of function --------------------------------------------------------*/
 
-int g722_encode_release(g722_encode_state_t *s) {
+int g722_encode_release(g722_encode_state_t* s) {
   free(s);
   return 0;
 }
@@ -224,7 +224,7 @@ static int16_t ihp[3] = {0, 3, 2};
 static int16_t wh[3] = {0, -214, 798};
 static int16_t rh2[4] = {2, 1, 2, 1};
 
-int g722_encode(g722_encode_state_t *s, uint8_t g722_data[], const int16_t amp[], int len) {
+int g722_encode(g722_encode_state_t* s, uint8_t g722_data[], const int16_t amp[], int len) {
   int dlow;
   int dhigh;
   int el;

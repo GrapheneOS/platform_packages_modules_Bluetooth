@@ -54,8 +54,10 @@ void OI_AssertFail(char* file, int line, char* reason);
       OI_AssertFail(__FILE__, __LINE__, #condition); \
   }
 
-#define OI_ASSERT_FAIL(msg) \
-  { OI_AssertFail(__FILE__, __LINE__, msg); }
+#define OI_ASSERT_FAIL(msg)                 \
+  {                                         \
+    OI_AssertFail(__FILE__, __LINE__, msg); \
+  }
 
 #else
 

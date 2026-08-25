@@ -132,8 +132,8 @@ public:
   std::recursive_mutex codec_lock_;                         // Protect access to the codec state
   std::vector<btav_a2dp_codec_config_t> codec_priorities_;  // Configured
   std::vector<RawAddress>
-          optional_codecs_disabled_devices_;                // Devices with optional codecs disabled
-  BtaAvCoPeer peers_[BTA_AV_NUM_STRS];                      // Connected peer information
+          optional_codecs_disabled_devices_;  // Devices with optional codecs disabled
+  BtaAvCoPeer peers_[BTA_AV_NUM_STRS];        // Connected peer information
 
   /**
    * Inits the cache with the appropriate data.

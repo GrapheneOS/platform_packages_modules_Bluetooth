@@ -16,8 +16,9 @@
 
 #include "vendor_packet.h"
 
-#include <bit>
 #include <bluetooth/log.h>
+
+#include <bit>
 
 #include "internal_include/bt_trace.h"
 

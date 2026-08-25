@@ -50,7 +50,7 @@ typedef struct {
 } tA2DP_FIND_CB;
 
 typedef struct {
-  tA2DP_FIND_CB find;    /* find service control block */
+  tA2DP_FIND_CB find; /* find service control block */
 } tA2DP_CB;
 
 /******************************************************************************

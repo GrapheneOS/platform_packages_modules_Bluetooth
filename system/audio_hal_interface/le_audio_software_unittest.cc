@@ -537,9 +537,7 @@ static void init_message_loop_thread() {
   }
 }
 
-static void cleanup_message_loop_thread() {
-  message_loop_thread.ShutDown();
-}
+static void cleanup_message_loop_thread() { message_loop_thread.ShutDown(); }
 
 class LeAudioSoftwareUnicastTest : public Test {
 protected:
@@ -734,8 +732,8 @@ TEST_F(LeAudioSoftwareUnicastTestAidl, TrackListUpdate) {
           sink_metadata_v7_t({.track_count = 0, .tracks = nullptr}));
 
   // Playback tracks updates twice - with a valid track and with an empty track list
-  auto& source_transport = ::bluetooth::audio::aidl::le_audio::LeAudioSourceTransport::
-      interface_unicast_;
+  auto& source_transport =
+          ::bluetooth::audio::aidl::le_audio::LeAudioSourceTransport::interface_unicast_;
   ASSERT_NE(source_transport, nullptr);
   playback_track_metadata_v7 playback_tracks[] = {
           {

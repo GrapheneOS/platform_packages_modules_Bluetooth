@@ -18,10 +18,10 @@
 
 #include <cstdint>
 
+#include "bluetooth/types/address.h"
 #include "bta/sys/bta_sys.h"
 #include "sniff_offload_structs.h"
 #include "stack/include/hci_error_code.h"
-#include "bluetooth/types/address.h"
 
 namespace bluetooth {
 namespace sniff_offload {

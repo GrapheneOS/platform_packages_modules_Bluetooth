@@ -84,8 +84,10 @@ struct Advertiser {
   std::unique_ptr<os::Alarm> address_rotation_non_wake_alarm_;
 
   // Only used for logging error in address rotation time.
-  std::optional<std::chrono::time_point<std::chrono::system_clock>> address_rotation_interval_min;
-  std::optional<std::chrono::time_point<std::chrono::system_clock>> address_rotation_interval_max;
+  std::optional<std::chrono::time_point<std::chrono::system_clock>>
+          expected_address_rotation_interval_min;
+  std::optional<std::chrono::time_point<std::chrono::system_clock>>
+          expected_address_rotation_interval_max;
 };
 
 struct RemovedAdvertiser {
@@ -325,11 +327,11 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
       advertising_sets_[advertiser_id].address_rotation_non_wake_alarm_->Cancel();
       advertising_sets_[advertiser_id].address_rotation_non_wake_alarm_.reset();
     }
-    if (advertising_sets_[advertiser_id].address_rotation_interval_min.has_value()) {
-      advertising_sets_[advertiser_id].address_rotation_interval_min.reset();
+    if (advertising_sets_[advertiser_id].expected_address_rotation_interval_min.has_value()) {
+      advertising_sets_[advertiser_id].expected_address_rotation_interval_min.reset();
     }
-    if (advertising_sets_[advertiser_id].address_rotation_interval_max.has_value()) {
-      advertising_sets_[advertiser_id].address_rotation_interval_max.reset();
+    if (advertising_sets_[advertiser_id].expected_address_rotation_interval_max.has_value()) {
+      advertising_sets_[advertiser_id].expected_address_rotation_interval_max.reset();
     }
 
     enabled_sets_[advertiser_id].advertising_handle_ = kInvalidHandle;
@@ -366,30 +368,7 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
           advertising_sets_[advertiser_id].max_extended_advertising_events == 0) {
         log::info("Reenable advertising");
         if (was_rotating_address) {
-          log::info("Scheduling address rotation for advertiser_id={}", advertiser_id);
-          advertising_sets_[advertiser_id].address_rotation_wake_alarm_ =
-                  std::make_unique<os::Alarm>(&handler_->thread(), true);
-          advertising_sets_[advertiser_id].address_rotation_non_wake_alarm_ =
-                  std::make_unique<os::Alarm>(&handler_->thread(), false);
-
-          std::string client_name = "advertising_set_" + std::to_string(advertiser_id);
-          auto privateAddressIntervalRange =
-                  le_address_manager_->GetNextPrivateAddressIntervalRange(client_name);
-
-          advertising_sets_[advertiser_id].address_rotation_wake_alarm_->Schedule(
-                  common::BindOnce([]() { log::info("deadline wakeup in handle_set_terminated"); }),
-                  privateAddressIntervalRange.max);
-          advertising_sets_[advertiser_id].address_rotation_non_wake_alarm_->Schedule(
-                  common::BindOnce(&impl::set_advertising_set_random_address_on_timer,
-                                   common::Unretained(this), advertiser_id),
-                  privateAddressIntervalRange.min);
-
-          // Update the expected range here.
-          auto now = std::chrono::system_clock::now();
-          advertising_sets_[advertiser_id].address_rotation_interval_min.emplace(
-                  now + privateAddressIntervalRange.min);
-          advertising_sets_[advertiser_id].address_rotation_interval_max.emplace(
-                  now + privateAddressIntervalRange.max);
+          schedule_advertising_address_rotation(advertiser_id, __func__);
         }
         enable_advertiser(advertiser_id, true, 0, 0);
       }
@@ -442,11 +421,11 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
         advertising_sets_[advertiser_id].address_rotation_non_wake_alarm_->Cancel();
         advertising_sets_[advertiser_id].address_rotation_non_wake_alarm_.reset();
       }
-      if (advertising_sets_[advertiser_id].address_rotation_interval_min.has_value()) {
-        advertising_sets_[advertiser_id].address_rotation_interval_min.reset();
+      if (advertising_sets_[advertiser_id].expected_address_rotation_interval_min.has_value()) {
+        advertising_sets_[advertiser_id].expected_address_rotation_interval_min.reset();
       }
-      if (advertising_sets_[advertiser_id].address_rotation_interval_max.has_value()) {
-        advertising_sets_[advertiser_id].address_rotation_interval_max.reset();
+      if (advertising_sets_[advertiser_id].expected_address_rotation_interval_max.has_value()) {
+        advertising_sets_[advertiser_id].expected_address_rotation_interval_max.reset();
       }
     }
 
@@ -486,6 +465,35 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
       default:
         log::fatal("unreachable");
     }
+  }
+
+  void schedule_advertising_address_rotation(AdvertiserId id, const std::string& caller_name) {
+    log::info("Scheduling address rotation for advertiser_id={}", id);
+    auto& adv_set = advertising_sets_[id];
+    if (adv_set.address_rotation_wake_alarm_ == nullptr) {
+      adv_set.address_rotation_wake_alarm_ = std::make_unique<os::Alarm>(&handler_->thread(), true);
+    }
+    if (adv_set.address_rotation_non_wake_alarm_ == nullptr) {
+      adv_set.address_rotation_non_wake_alarm_ =
+              std::make_unique<os::Alarm>(&handler_->thread(), false);
+    }
+
+    std::string client_name = "advertising_set_" + std::to_string(id);
+    auto range = le_address_manager_->GetNextPrivateAddressIntervalRange(client_name);
+
+    adv_set.address_rotation_non_wake_alarm_->Schedule(
+            common::BindOnce(&impl::set_advertising_set_random_address_on_timer,
+                             common::Unretained(this), id),
+            range.min);
+    adv_set.address_rotation_wake_alarm_->Schedule(
+            common::BindOnce(
+                    [](const std::string& caller) { log::info("deadline wakeup in {}", caller); },
+                    caller_name),
+            range.max);
+
+    auto now = std::chrono::system_clock::now();
+    adv_set.expected_address_rotation_interval_min.emplace(now + range.min);
+    adv_set.expected_address_rotation_interval_max.emplace(now + range.max);
   }
 
   void create_advertiser(int reg_id, const AdvertisingConfig& config, os::Handler* handler) {
@@ -652,32 +660,7 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
       if (advertising_sets_[id].address_type != AdvertiserAddressType::PUBLIC &&
           !leaudio_requested_nrpa && (!controller_->IsRpaGenerationSupported())) {
         // start timer for random address
-        log::info("Scheduling address rotation for advertiser_id={}", id);
-        advertising_sets_[id].address_rotation_wake_alarm_ =
-                std::make_unique<os::Alarm>(&handler_->thread(), true);
-        advertising_sets_[id].address_rotation_non_wake_alarm_ =
-                std::make_unique<os::Alarm>(&handler_->thread(), false);
-
-        std::string client_name = "advertising_set_" + std::to_string(id);
-        auto privateAddressIntervalRange =
-                le_address_manager_->GetNextPrivateAddressIntervalRange(client_name);
-
-        advertising_sets_[id].address_rotation_wake_alarm_->Schedule(
-                common::BindOnce([]() {
-                  log::info("deadline wakeup in create_extended_advertiser_with_id");
-                }),
-                privateAddressIntervalRange.max);
-        advertising_sets_[id].address_rotation_non_wake_alarm_->Schedule(
-                common::BindOnce(&impl::set_advertising_set_random_address_on_timer,
-                                 common::Unretained(this), id),
-                privateAddressIntervalRange.min);
-
-        // Update the expected range here.
-        auto now = std::chrono::system_clock::now();
-        advertising_sets_[id].address_rotation_interval_min.emplace(
-                now + privateAddressIntervalRange.min);
-        advertising_sets_[id].address_rotation_interval_max.emplace(
-                now + privateAddressIntervalRange.max);
+        schedule_advertising_address_rotation(id, __func__);
       }
     }
     if (config.scannable) {
@@ -783,11 +766,11 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
         advertising_sets_[advertiser_id].address_rotation_non_wake_alarm_->Cancel();
         advertising_sets_[advertiser_id].address_rotation_non_wake_alarm_.reset();
       }
-      if (advertising_sets_[advertiser_id].address_rotation_interval_min.has_value()) {
-        advertising_sets_[advertiser_id].address_rotation_interval_min.reset();
+      if (advertising_sets_[advertiser_id].expected_address_rotation_interval_min.has_value()) {
+        advertising_sets_[advertiser_id].expected_address_rotation_interval_min.reset();
       }
-      if (advertising_sets_[advertiser_id].address_rotation_interval_max.has_value()) {
-        advertising_sets_[advertiser_id].address_rotation_interval_max.reset();
+      if (advertising_sets_[advertiser_id].expected_address_rotation_interval_max.has_value()) {
+        advertising_sets_[advertiser_id].expected_address_rotation_interval_max.reset();
       }
       return;
     }
@@ -819,32 +802,17 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
               handler_->BindOnce(check_complete<LeSetExtendedAdvertisingEnableCompleteView>));
     }
 
-    log::info("Scheduling address rotation for advertiser_id={}", advertiser_id);
-    std::string client_name = "advertising_set_" + std::to_string(advertiser_id);
-    auto privateAddressIntervalRange =
-            le_address_manager_->GetNextPrivateAddressIntervalRange(client_name);
-    advertising_sets_[advertiser_id].address_rotation_wake_alarm_->Schedule(
-            common::BindOnce([]() {
-              log::info("deadline wakeup in set_advertising_set_random_address_on_timer");
-            }),
-            privateAddressIntervalRange.max);
-    advertising_sets_[advertiser_id].address_rotation_non_wake_alarm_->Schedule(
-            common::BindOnce(&impl::set_advertising_set_random_address_on_timer,
-                             common::Unretained(this), advertiser_id),
-            privateAddressIntervalRange.min);
-
     auto now = std::chrono::system_clock::now();
-    if (advertising_sets_[advertiser_id].address_rotation_interval_min.has_value()) {
+    if (advertising_sets_[advertiser_id].expected_address_rotation_interval_min.has_value() &&
+        advertising_sets_[advertiser_id].expected_address_rotation_interval_max.has_value()) {
+      std::string client_name = "advertising_set_" + std::to_string(advertiser_id);
       le_address_manager_->CheckAddressRotationHappenedInExpectedTimeInterval(
-              *(advertising_sets_[advertiser_id].address_rotation_interval_min),
-              *(advertising_sets_[advertiser_id].address_rotation_interval_max), now, client_name);
+              *(advertising_sets_[advertiser_id].expected_address_rotation_interval_min),
+              *(advertising_sets_[advertiser_id].expected_address_rotation_interval_max), now,
+              client_name);
     }
 
-    // Update the expected range here.
-    advertising_sets_[advertiser_id].address_rotation_interval_min.emplace(
-            now + privateAddressIntervalRange.min);
-    advertising_sets_[advertiser_id].address_rotation_interval_max.emplace(
-            now + privateAddressIntervalRange.max);
+    schedule_advertising_address_rotation(advertiser_id, __func__);
   }
 
   void register_advertiser(
@@ -894,7 +862,7 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
     if (controller_->IsRpaGenerationSupported() &&
         own_address_type != OwnAddressType::PUBLIC_DEVICE_ADDRESS &&
         advertising_sets_[advertiser_id].address_type !=
-            AdvertiserAddressType::NONRESOLVABLE_RANDOM) {
+                AdvertiserAddressType::NONRESOLVABLE_RANDOM) {
       log::info("Support RPA offload, set own address type RESOLVABLE_OR_RANDOM_ADDRESS");
       own_address_type = OwnAddressType::RESOLVABLE_OR_RANDOM_ADDRESS;
     }
@@ -1289,11 +1257,11 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
         advertising_sets_[advertiser_id].address_rotation_non_wake_alarm_->Cancel();
         advertising_sets_[advertiser_id].address_rotation_non_wake_alarm_.reset();
       }
-      if (advertising_sets_[advertiser_id].address_rotation_interval_min.has_value()) {
-        advertising_sets_[advertiser_id].address_rotation_interval_min.reset();
+      if (advertising_sets_[advertiser_id].expected_address_rotation_interval_min.has_value()) {
+        advertising_sets_[advertiser_id].expected_address_rotation_interval_min.reset();
       }
-      if (advertising_sets_[advertiser_id].address_rotation_interval_max.has_value()) {
-        advertising_sets_[advertiser_id].address_rotation_interval_max.reset();
+      if (advertising_sets_[advertiser_id].expected_address_rotation_interval_max.has_value()) {
+        advertising_sets_[advertiser_id].expected_address_rotation_interval_max.reset();
       }
     }
   }
@@ -1851,7 +1819,7 @@ LeAdvertisingManagerImpl::LeAdvertisingManagerImpl(
 
 LeAdvertisingManagerImpl::~LeAdvertisingManagerImpl() {
   log::verbose("LeAdvertisingManager module stopped !!");
-};
+}
 
 size_t LeAdvertisingManagerImpl::GetNumberOfAdvertisingInstancesInUse() const {
   return pimpl_->GetNumberOfAdvertisingInstancesInUse();

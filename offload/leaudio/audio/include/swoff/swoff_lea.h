@@ -103,21 +103,21 @@ struct LeAudioCCallbacks {
   /**
    * Passed as the first parameter of all functions.
    */
-  void *handle;
+  void* handle;
 
   /**
    * Called when an ISO stream of a group has started; the input PCM FIFO
    * is open, and should be fed with `swoff_leaudio_write()`.
    * This function MUST not be NULL.
    */
-  void (*start)(void *handle);
+  void (*start)(void* handle);
 
   /**
    * Called when all the ISO streams of a group have stopped; the PCM FIFO
    * is closed, calling `swoff_leaudio_write()` will fail.
    * This function MUST not be NULL.
    */
-  void (*stop)(void *handle);
+  void (*stop)(void* handle);
 };
 
 /**
@@ -147,7 +147,7 @@ void* swoff_leaudio_setup(const IsoStream iso_streams[], size_t num_iso_streams,
  * At the call of this function, the `handle` must no more by used by any other
  * interface functions.
  */
-void swoff_leaudio_drop(void *handle);
+void swoff_leaudio_drop(void* handle);
 
 /**
  * Write a chunk of input PCM stream. The stream must be PCM Stereo, channels
@@ -160,7 +160,7 @@ void swoff_leaudio_drop(void *handle);
  * This function returns the number of bytes written, expected to be `len` unless
  * `callbacks.stop()` is called during the write procedure.
  */
-size_t swoff_leaudio_write(void *handle, const void *data, size_t len);
+size_t swoff_leaudio_write(void* handle, const void* data, size_t len);
 
 /**
  * Read a chunk of output PCM stream (decoded from ISO).
@@ -202,12 +202,12 @@ public:
     handle_ = nullptr;
   }
 
-  size_t write(const void *data, size_t len) { return swoff_leaudio_write(handle_, data, len); }
+  size_t write(const void* data, size_t len) { return swoff_leaudio_write(handle_, data, len); }
 
   size_t read(void* data, size_t len) { return swoff_leaudio_read(handle_, data, len); }
 
 private:
-  void *handle_;
+  void* handle_;
   std::shared_ptr<LeAudioCallbacks> callbacks_ref_;
 };
 

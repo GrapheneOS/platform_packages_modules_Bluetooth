@@ -14,7 +14,9 @@
  * limitations under the License.
  */
 
+#include <com_android_bluetooth_flags.h>
 #include <fcntl.h>
+#include <flag_macros.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <unistd.h>
@@ -22,19 +24,16 @@
 #include <atomic>
 #include <thread>
 
-#include <com_android_bluetooth_flags.h>
-#include <flag_macros.h>
-
 #include "bta/include/bta_vap_server_api.h"
 #include "bta/mock/bta_gatt_api_mock.h"
 #include "bta/test/common/mock_csis_client.h"
-#include "test/common/btif_storage_mock.h"
 #include "bta/vap/vap_server_types.h"
 #include "bta_csis_api.h"
 #include "btm_api_mock.h"
 #include "common/message_loop_thread.h"
 #include "hardware/bt_vap_server.h"
 #include "stack/include/bt_types.h"
+#include "test/common/btif_storage_mock.h"
 
 using namespace ::testing;
 using namespace bluetooth::vap;
@@ -301,7 +300,7 @@ TEST_F(VapServerTest, on_gatt_connect_inherits_group_state) {
   ON_CALL(mock_csis_client_, GetGroupId(test_address_, _)).WillByDefault(Return(1));
   ON_CALL(mock_csis_client_, GetGroupId(address2, _)).WillByDefault(Return(1));
   ON_CALL(mock_csis_client_, GetDeviceList(1))
-      .WillByDefault(Return(std::vector<RawAddress>{test_address_, address2}));
+          .WillByDefault(Return(std::vector<RawAddress>{test_address_, address2}));
 
   GetVapServer()->SetVaName("MyVa");
   SyncOnMainLoop();
@@ -319,9 +318,8 @@ TEST_F(VapServerTest, on_gatt_connect_inherits_group_state) {
 
   std::unique_ptr<tGATTS_RSP> captured_rsp = nullptr;
   EXPECT_CALL(mock_gatt_server_interface_, SendRsp(2, 1, GATT_SUCCESS, _))
-      .WillOnce(Invoke([&](tCONN_ID, uint32_t, tGATT_STATUS, std::unique_ptr<tGATTS_RSP> p_msg) {
-        captured_rsp.swap(p_msg);
-      }));
+          .WillOnce(Invoke([&](tCONN_ID, uint32_t, tGATT_STATUS,
+                               std::unique_ptr<tGATTS_RSP> p_msg) { captured_rsp.swap(p_msg); }));
 
   captured_gatt_callback_->p_req_cb->read_characteristic_cb(2, 1, address2, ss_handle, 0, false);
   SyncOnMainLoop();
@@ -339,7 +337,7 @@ TEST_F(VapServerTest, on_gatt_disconnect_handovers_active_session_to_group_membe
   ON_CALL(mock_csis_client_, GetGroupId(test_address_, _)).WillByDefault(Return(1));
   ON_CALL(mock_csis_client_, GetGroupId(address2, _)).WillByDefault(Return(1));
   ON_CALL(mock_csis_client_, GetDeviceList(1))
-      .WillByDefault(Return(std::vector<RawAddress>{test_address_, address2}));
+          .WillByDefault(Return(std::vector<RawAddress>{test_address_, address2}));
 
   GetVapServer()->SetVaName("MyVa");
   SyncOnMainLoop();
@@ -387,7 +385,7 @@ TEST_F(VapServerTest, handle_control_point_start_from_other_group_supersedes_ses
   EXPECT_CALL(mock_gatt_server_interface_, HandleValueNotification(2, cp_handle, _)).Times(1);
   uint8_t init_req_value[] = {(uint8_t)::vap::CtpOpcode::INITIALIZE_VA_SESSION};
   captured_gatt_callback_->p_req_cb->write_characteristic_cb(
-      2, 2, other_address, cp_handle, 0, false, false, init_req_value, sizeof(init_req_value));
+          2, 2, other_address, cp_handle, 0, false, false, init_req_value, sizeof(init_req_value));
   SyncOnMainLoop();
 
   // Set test_address_ to active
@@ -401,13 +399,14 @@ TEST_F(VapServerTest, handle_control_point_start_from_other_group_supersedes_ses
   EXPECT_CALL(mock_callbacks_, OnStopVaSession(test_address_)).Times(1);
   // It should send OPERATION_FALIED back to other_address to reject its START
   EXPECT_CALL(mock_gatt_server_interface_, HandleValueNotification(2, cp_handle, _))
-      .WillOnce([](tCONN_ID, uint16_t, std::vector<uint8_t> value) -> tGATT_STATUS {
-        EXPECT_EQ(value[1], (uint8_t)::vap::ResponseCodeValue::OPERATION_FALIED);
-        return GATT_SUCCESS;
-      });
+          .WillOnce([](tCONN_ID, uint16_t, std::vector<uint8_t> value) -> tGATT_STATUS {
+            EXPECT_EQ(value[1], (uint8_t)::vap::ResponseCodeValue::OPERATION_FALIED);
+            return GATT_SUCCESS;
+          });
 
-  captured_gatt_callback_->p_req_cb->write_characteristic_cb(
-      2, 2, other_address, cp_handle, 0, false, false, start_req_value, sizeof(start_req_value));
+  captured_gatt_callback_->p_req_cb->write_characteristic_cb(2, 2, other_address, cp_handle, 0,
+                                                             false, false, start_req_value,
+                                                             sizeof(start_req_value));
   SyncOnMainLoop();
 }
 
@@ -441,13 +440,13 @@ TEST_F(VapServerTest, handle_control_point_stop_from_other_group_rejected) {
   EXPECT_CALL(mock_callbacks_, OnStopVaSession(_)).Times(0);
   // It should send INVALID_SESSION_STATE back to other_address to reject its STOP
   EXPECT_CALL(mock_gatt_server_interface_, HandleValueNotification(2, cp_handle, _))
-      .WillOnce([](tCONN_ID, uint16_t, std::vector<uint8_t> value) -> tGATT_STATUS {
-        EXPECT_EQ(value[1], (uint8_t)::vap::ResponseCodeValue::INVALID_SESSION_STATE);
-        return GATT_SUCCESS;
-      });
+          .WillOnce([](tCONN_ID, uint16_t, std::vector<uint8_t> value) -> tGATT_STATUS {
+            EXPECT_EQ(value[1], (uint8_t)::vap::ResponseCodeValue::INVALID_SESSION_STATE);
+            return GATT_SUCCESS;
+          });
 
   captured_gatt_callback_->p_req_cb->write_characteristic_cb(
-      2, 2, other_address, cp_handle, 0, false, false, stop_req_value, sizeof(stop_req_value));
+          2, 2, other_address, cp_handle, 0, false, false, stop_req_value, sizeof(stop_req_value));
   SyncOnMainLoop();
 
   GetVapServer()->NotifyVaSessionStopped({test_address_}, true);
@@ -607,7 +606,7 @@ TEST_F(VapServerTest, on_gatt_connect_restores_data) {
   data[1] = 0x00;
 
   EXPECT_CALL(mock_btif_storage_, GetVapServerData(test_address_2, _))
-      .WillOnce(DoAll(SetArgReferee<1>(data), Return(true)));
+          .WillOnce(DoAll(SetArgReferee<1>(data), Return(true)));
 
   uint16_t name_handle = GetCharacteristicHandle(::vap::uuid::kVaNameCharacteristic);
   EXPECT_CALL(mock_gatt_server_interface_, HandleValueNotification(2, name_handle, _)).Times(1);
@@ -637,7 +636,7 @@ TEST_F(VapServerTest, on_read_descriptor_ccc_returns_restored_data) {
   data[9] = 0x00;
 
   EXPECT_CALL(mock_btif_storage_, GetVapServerData(test_address_2, _))
-      .WillOnce(DoAll(SetArgReferee<1>(data), Return(true)));
+          .WillOnce(DoAll(SetArgReferee<1>(data), Return(true)));
 
   // Allow any notifications triggered by the connection
   EXPECT_CALL(mock_gatt_server_interface_, HandleValueNotification(2, _, _)).Times(AnyNumber());

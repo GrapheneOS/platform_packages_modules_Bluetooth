@@ -14,31 +14,31 @@
  * limitations under the License.
  */
 
- #include "bta/include/bta_vap_server_api.h"
+#include "bta/include/bta_vap_server_api.h"
 
- using bluetooth::vap::VapServerCallbacks;
+using bluetooth::vap::VapServerCallbacks;
 
- class MockVapServer : public bluetooth::vap::VapServer {
-   void Initialize(VapServerCallbacks* /*callbacks*/) override {}
-   void SetCcid(int /*ccid*/) override {}
-   void SetVaName(std::string /*va_name*/) override {}
-   void RejectVaSession(const RawAddress& /*bd_addr*/) override {}
-   void NotifyVaSessionStarted(std::vector<RawAddress> /*devices*/, bool /*is_success*/) override {}
-   void NotifyVaSessionStopped(std::vector<RawAddress> /*devices*/, bool /*is_success*/) override {}
-   void DebugDump(int /*fd*/) override {}
-   void Cleanup() override {}
- };
+class MockVapServer : public bluetooth::vap::VapServer {
+  void Initialize(VapServerCallbacks* /*callbacks*/) override {}
+  void SetCcid(int /*ccid*/) override {}
+  void SetVaName(std::string /*va_name*/) override {}
+  void RejectVaSession(const RawAddress& /*bd_addr*/) override {}
+  void NotifyVaSessionStarted(std::vector<RawAddress> /*devices*/, bool /*is_success*/) override {}
+  void NotifyVaSessionStopped(std::vector<RawAddress> /*devices*/, bool /*is_success*/) override {}
+  void DebugDump(int /*fd*/) override {}
+  void Cleanup() override {}
+};
 
- namespace bluetooth {
- namespace vap {
+namespace bluetooth {
+namespace vap {
 
- VapServer* GetVapServer() {
-   static MockVapServer* instance = nullptr;
-   if (instance == nullptr) {
-     instance = new MockVapServer();
-   }
-   return instance;
- }
+VapServer* GetVapServer() {
+  static MockVapServer* instance = nullptr;
+  if (instance == nullptr) {
+    instance = new MockVapServer();
+  }
+  return instance;
+}
 
- }  // namespace vap
- }  // namespace bluetooth
+}  // namespace vap
+}  // namespace bluetooth

@@ -158,8 +158,8 @@ struct btm_client_interface_t btm_client_interface = {
                         },
                 .BTM_SwitchRole =
                         [](const RawAddress& remote_bd_addr, tHCI_ROLE new_role) {
-                          return btm_client_interface_mock->BTM_SwitchRole(
-                                  remote_bd_addr, new_role);
+                          return btm_client_interface_mock->BTM_SwitchRole(remote_bd_addr,
+                                                                           new_role);
                         },
                 .BTM_block_role_switch_for =
                         [](const RawAddress& peer_addr) {

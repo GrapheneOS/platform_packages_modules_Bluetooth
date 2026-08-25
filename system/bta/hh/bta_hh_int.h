@@ -256,8 +256,8 @@ typedef struct {
                                              handle */
   AppId app_id;
   tBTA_HH_CBACK* p_cback; /* Application callbacks */
-  uint8_t cnt_num; /* connected device number */
-  bool w4_disable; /* w4 disable flag */
+  uint8_t cnt_num;        /* connected device number */
+  bool w4_disable;        /* w4 disable flag */
 } tBTA_HH_CB;
 
 extern tBTA_HH_CB bta_hh_cb;

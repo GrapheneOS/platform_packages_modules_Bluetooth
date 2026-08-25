@@ -107,10 +107,10 @@ public:
   bool ResetLinkKeyRequestTimer();
 };
 
-#define BTM_BLE_SEC_CALLBACK(event_, bda_, data_)                                            \
-  do {                                                                                       \
-    tBTM_STATUS status_ = BtmSecurity::Get().app_->le_callback((event_), (bda_), (data_));   \
-    if (status_ != tBTM_STATUS::BTM_SUCCESS) {                                               \
-      log::warn("Security callback failed {} for {}", btm_status_text(status_), (bda_));     \
-    }                                                                                        \
+#define BTM_BLE_SEC_CALLBACK(event_, bda_, data_)                                          \
+  do {                                                                                     \
+    tBTM_STATUS status_ = BtmSecurity::Get().app_->le_callback((event_), (bda_), (data_)); \
+    if (status_ != tBTM_STATUS::BTM_SUCCESS) {                                             \
+      log::warn("Security callback failed {} for {}", btm_status_text(status_), (bda_));   \
+    }                                                                                      \
   } while (0)

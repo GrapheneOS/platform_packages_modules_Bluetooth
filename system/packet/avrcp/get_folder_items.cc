@@ -148,9 +148,9 @@ void GetFolderItemsResponseBuilder::PushMediaPlayerItem(
   uint16_t item_len = item.size() - 3;
   AddPayloadOctets2(pkt, std::byteswap(item_len));  // Item length
   AddPayloadOctets2(pkt, std::byteswap(item.id_));  // Player ID
-  AddPayloadOctets1(pkt, 0x01);                      // Player Type
-  AddPayloadOctets4(pkt, 0x00000000);                // Player Subtype
-  AddPayloadOctets1(pkt, item.state_);               // Player Play Status
+  AddPayloadOctets1(pkt, 0x01);                     // Player Type
+  AddPayloadOctets4(pkt, 0x00000000);               // Player Subtype
+  AddPayloadOctets1(pkt, item.state_);              // Player Play Status
 
   // Features
   AddPayloadOctets1(pkt, 0x00);

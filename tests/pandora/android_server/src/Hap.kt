@@ -65,11 +65,12 @@ import pandora.HapProto.WritePresetNameRequest
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class Hap(val context: Context) : HAPImplBase(), Closeable {
-    private val TAG = "PandoraHap"
-
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
 
-    private val bluetoothManager = context.getSystemService(BluetoothManager::class.java)!!
+    private val bluetoothManager =
+        requireNotNull(context.getSystemService(BluetoothManager::class.java)) {
+            "BluetoothManager service not available"
+        }
     private val bluetoothAdapter = bluetoothManager.adapter
 
     private val bluetoothHapClient =
@@ -385,7 +386,9 @@ class Hap(val context: Context) : HAPImplBase(), Closeable {
         }
     }
 
-    companion object {
+    private companion object {
+        const val TAG = "PandoraHap"
+
         private fun toProtoPresetRecord(presetInfo: BluetoothHapPresetInfo): PresetRecord {
             return PresetRecord.newBuilder()
                 .setIndex(presetInfo.getIndex())

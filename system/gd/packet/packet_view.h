@@ -56,9 +56,7 @@ public:
 
 protected:
   void Append(const PacketView& to_add);
-  void truncate_length(size_t max_length) const {
-    length_ = std::min(max_length, length_);
-  }
+  void truncate_length(size_t max_length) const { length_ = std::min(max_length, length_); }
 
 private:
   std::forward_list<View> fragments_;

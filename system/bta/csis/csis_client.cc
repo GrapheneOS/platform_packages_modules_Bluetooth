@@ -443,7 +443,7 @@ public:
     CsisLockState target_lock_state = csis_group->GetTargetLockState();
 
     log::verbose("Device {}, target lock: {}, status: 0x{:02x}", device->addr,
-               (int)target_lock_state, (int)status);
+                 (int)target_lock_state, (int)status);
     if (target_lock_state == CsisLockState::CSIS_STATE_UNSET) {
       return;
     }
@@ -582,9 +582,10 @@ public:
     if (csis_group->GetTargetLockState() != CsisLockState::CSIS_STATE_UNSET) {
       /* CSIS operation ongoing */
 
-      log::verbose("Lock operation ongoing: group id: {}, target state {}", group_id,
-                 (csis_group->GetTargetLockState() == CsisLockState::CSIS_STATE_LOCKED ? "lock"
-                                                                                       : "unlock"));
+      log::verbose(
+              "Lock operation ongoing: group id: {}, target state {}", group_id,
+              (csis_group->GetTargetLockState() == CsisLockState::CSIS_STATE_LOCKED ? "lock"
+                                                                                    : "unlock"));
       return;
     }
 
@@ -1037,7 +1038,7 @@ private:
         auto dev_waiting_for_bonding_cnt =
                 GetNumOfKnownExpectedDevicesWaitingForBonding(g->GetGroupId());
         log::verbose("Group size: {}, desired size: {}, waiting for bonding: {}",
-                   g->GetCurrentSize(), g->GetDesiredSize(), dev_waiting_for_bonding_cnt);
+                     g->GetCurrentSize(), g->GetDesiredSize(), dev_waiting_for_bonding_cnt);
 
         if (g->GetDesiredSize() > g->GetCurrentSize() + dev_waiting_for_bonding_cnt) {
           CsisActiveDiscovery(g);
@@ -1119,7 +1120,7 @@ private:
   void CsisLockCompleted(std::shared_ptr<CsisGroup>& csis_group, bool lock,
                          CsisGroupLockStatus status) {
     log::verbose("group id: {}, target state {}", csis_group->GetGroupId(),
-               lock ? "lock" : "unlock");
+                 lock ? "lock" : "unlock");
 
     NotifyGroupStatus(csis_group->GetGroupId(), lock, status, csis_group->GetLockCb());
     csis_group->SetTargetLockState(CsisLockState::CSIS_STATE_UNSET);
@@ -1430,9 +1431,9 @@ private:
       uint8_t service_data_len = 0;
       size_t position = 0;
 
-      while ((p_service_data = AdvertiseDataParser::GetFieldByType(
-                      result->p_eir, result->eir_len, BTM_BLE_AD_TYPE_RSI, &service_data_len,
-                      &position))) {
+      while ((p_service_data = AdvertiseDataParser::GetFieldByType(result->p_eir, result->eir_len,
+                                                                   BTM_BLE_AD_TYPE_RSI,
+                                                                   &service_data_len, &position))) {
         RawAddress bda;
         const uint8_t* p_bda = p_service_data;
         if (service_data_len < RawAddress::kLength) {
@@ -1634,7 +1635,7 @@ private:
     for (auto& group : csis_groups_) {
       if (group->GetDiscoveryState() == CsisDiscoveryState::CSIS_DISCOVERY_BLOCKED) {
         log::verbose("Group {} under destroying, set member should be blocked.",
-                   group->GetGroupId());
+                     group->GetGroupId());
         continue;
       }
       for (auto& rsi : all_rsi) {
@@ -1916,13 +1917,13 @@ private:
         SubscribeForNotifications(device->conn_id, device->addr, charac.value_handle, ccc_handle);
 
         log::verbose("Lock UUID found handle: 0x{:04x}, ccc handle: 0x{:04x}, device: {}",
-                   csis_inst->svc_data.lock_handle.val_hdl, csis_inst->svc_data.lock_handle.ccc_hdl,
-                   device->addr);
+                     csis_inst->svc_data.lock_handle.val_hdl,
+                     csis_inst->svc_data.lock_handle.ccc_hdl, device->addr);
       } else if (charac.uuid == kCsisRankUuid) {
         csis_inst->svc_data.rank_handle = charac.value_handle;
 
         log::verbose("Rank UUID found handle: 0x{:04x}, device: {}",
-                   csis_inst->svc_data.rank_handle, device->addr);
+                     csis_inst->svc_data.rank_handle, device->addr);
       } else if (charac.uuid == kCsisSirkUuid) {
         /* Find the optional CCC descriptor */
         uint16_t ccc_handle = FindCccHandle(device->conn_id, charac.value_handle);
@@ -1934,8 +1935,8 @@ private:
         }
 
         log::verbose("SIRK UUID found handle: 0x{:04x}, ccc handle: 0x{:04x}, device: {}",
-                   csis_inst->svc_data.sirk_handle.val_hdl, csis_inst->svc_data.sirk_handle.ccc_hdl,
-                   device->addr);
+                     csis_inst->svc_data.sirk_handle.val_hdl,
+                     csis_inst->svc_data.sirk_handle.ccc_hdl, device->addr);
       } else if (charac.uuid == kCsisSizeUuid) {
         /* Find the optional CCC descriptor */
         uint16_t ccc_handle = FindCccHandle(device->conn_id, charac.value_handle);
@@ -1947,8 +1948,8 @@ private:
         }
 
         log::verbose("Size UUID found handle: 0x{:04x}, ccc handle: 0x{:04x}, device: {}",
-                   csis_inst->svc_data.size_handle.val_hdl, csis_inst->svc_data.size_handle.ccc_hdl,
-                   device->addr);
+                     csis_inst->svc_data.size_handle.val_hdl,
+                     csis_inst->svc_data.size_handle.ccc_hdl, device->addr);
       }
     }
 
@@ -2208,7 +2209,7 @@ public:
        */
       if (all_csis_start_handles.size()) {
         log::verbose("there is {} primary services without a context",
-                   static_cast<int>(all_csis_start_handles.size()));
+                     static_cast<int>(all_csis_start_handles.size()));
         auto csis_svrc = BTA_GATTC_GetOwningService(device->conn_id, all_csis_start_handles[0]);
         instance->OnCsisServiceFound(device, csis_svrc, bluetooth::groups::kGenericContextUuid,
                                      true);
@@ -2356,7 +2357,7 @@ public:
       tGATT_STATUS register_status =
               BTA_GATTC_DeregisterForNotifications(app_id_, address, value_handle);
       log::verbose("DisableGattNotification, status=0x{:02x}, value_handle=0x{:04x}",
-                 register_status, value_handle);
+                   register_status, value_handle);
 
       if (register_status != GATT_SUCCESS) {
         return;

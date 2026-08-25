@@ -63,4 +63,3 @@ TEST(BtifStorageTest, test_uuid_split_zero_limit) {
   EXPECT_EQ(0, memcmp(uuids[0].To128BitBE().data(), fill, sizeof(fill)));
   EXPECT_EQ(0, memcmp(uuids[1].To128BitBE().data(), fill, sizeof(fill)));
 }
-

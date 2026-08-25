@@ -573,7 +573,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       /* For all channels, see whose identifier matches this id */
       for (temp_p_ccb = p_lcb->ccb_queue.p_first_ccb; temp_p_ccb;
            temp_p_ccb = temp_p_ccb->p_next_ccb) {
-        if (temp_p_ccb->local_id == id) {
+        if (temp_p_ccb->local_id == id && temp_p_ccb->chnl_state == CST_W4_L2CAP_CONNECT_RSP) {
           p_ccb = temp_p_ccb;
           break;
         }
@@ -885,7 +885,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       /* For all channels, see whose identifier matches this id */
       for (temp_p_ccb = p_lcb->ccb_queue.p_first_ccb; temp_p_ccb;
            temp_p_ccb = temp_p_ccb->p_next_ccb) {
-        if (temp_p_ccb->local_id == id) {
+        if (temp_p_ccb->local_id == id && temp_p_ccb->chnl_state == CST_W4_L2CAP_CONNECT_RSP) {
           p_ccb = temp_p_ccb;
           break;
         }
@@ -1079,8 +1079,7 @@ void l2c_ble_link_adjust_allocation(void) {
 
   /* now adjust high priority link quota */
   low_quota = num_lowpri_links ? 1 : 0;
-  if (controller_xmit_quota <= low_quota ||
-      num_hipri_links > (controller_xmit_quota - low_quota)) {
+  if (controller_xmit_quota <= low_quota || num_hipri_links > (controller_xmit_quota - low_quota)) {
     // Too many high priority links are open and the ACL
     // data buffers cannot be fairly distributed.
     log::warn("Unable to satisfy high priority link quotas. Degrading to round-robin allocation");
@@ -1088,9 +1087,8 @@ void l2c_ble_link_adjust_allocation(void) {
     num_lowpri_links += num_hipri_links;
   } else if (num_hipri_links > 0) {
     // Select the highest quota per link for high priority links.
-    high_pri_link_quota = std::min<uint16_t>(
-        L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A,
-        (controller_xmit_quota - low_quota) / num_hipri_links);
+    high_pri_link_quota = std::min<uint16_t>(L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A,
+                                             (controller_xmit_quota - low_quota) / num_hipri_links);
   }
 
   /* Work out the xmit quota and buffer quota high and low priorities */
@@ -1152,11 +1150,10 @@ void l2c_ble_link_adjust_allocation(void) {
       /* this link may have sent anything but some other link sent packets so */
       /* so we may need a timer to kick off this link's transmissions. */
       if (p_lcb->link_xmit_data_q != nullptr) {
-        if ((p_lcb->link_state == LST_CONNECTED) &&
-            !list_is_empty(p_lcb->link_xmit_data_q) &&
+        if ((p_lcb->link_state == LST_CONNECTED) && !list_is_empty(p_lcb->link_xmit_data_q) &&
             (p_lcb->sent_not_acked < p_lcb->link_xmit_quota)) {
-              alarm_set_on_mloop(p_lcb->l2c_lcb_timer, L2CAP_LINK_FLOW_CONTROL_TIMEOUT_MS,
-                           l2c_lcb_timer_timeout, p_lcb);
+          alarm_set_on_mloop(p_lcb->l2c_lcb_timer, L2CAP_LINK_FLOW_CONTROL_TIMEOUT_MS,
+                             l2c_lcb_timer_timeout, p_lcb);
         }
       } else {
         log::warn("link_xmit_data_q is null");

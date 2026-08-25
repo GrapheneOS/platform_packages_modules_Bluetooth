@@ -35,8 +35,6 @@ import androidx.media.MediaBrowserServiceCompat.BrowserRoot
 
 /* MediaBrowserService to handle MediaButton and Browsing */
 class MediaPlayerBrowserService : MediaBrowserServiceCompat() {
-    private val TAG = "PandoraMediaPlayerBrowserService"
-
     private lateinit var mediaSession: MediaSessionCompat
     private lateinit var playbackStateBuilder: PlaybackStateCompat.Builder
     private var mMediaPlayer: MediaPlayer? = null
@@ -421,6 +419,8 @@ class MediaPlayerBrowserService : MediaBrowserServiceCompat() {
     }
 
     companion object {
+        private const val TAG = "PandoraMediaPlayerBrowserService"
+
         lateinit var instance: MediaPlayerBrowserService
         const val ROOT = "__ROOT__"
         const val EMPTY_FOLDER = "@empty@"

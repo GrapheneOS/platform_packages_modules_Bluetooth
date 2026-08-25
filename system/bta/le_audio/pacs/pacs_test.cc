@@ -80,8 +80,10 @@ public:
 
     // Use peripheral role by default
     ON_CALL(mock_btm_interface_, BTM_GetRole(_, _, _))
-            .WillByDefault(DoAll(testing::SetArgPointee<2>(HCI_ROLE_PERIPHERAL),
-                                 Return(tBTM_STATUS::BTM_SUCCESS)));
+            .WillByDefault([](const RawAddress&, tBT_TRANSPORT, tHCI_ROLE* role) {
+              *role = HCI_ROLE_PERIPHERAL;
+              return tBTM_STATUS::BTM_SUCCESS;
+            });
 
     ON_CALL(gatt_server_interface_, HandleValueIndication(_, _, _))
             .WillByDefault(Return(GATT_SUCCESS));
@@ -128,7 +130,10 @@ TEST_F(PacsTestsBase, RegisterCallbacks) {
   Pacs::ServiceDescriptor service_descriptor;
   service_descriptor.pac_sets.sink.push_back({});
   EXPECT_CALL(gatt_server_interface_, AppRegister("PacsServer", _, _))
-          .WillOnce(DoAll(SaveArg<1>(&p_gatt_event_source_cb), Return(0xDE)));
+          .WillOnce([&](const std::string&, const stack::AppCallbacks* cb, bool) {
+            p_gatt_event_source_cb = cb;
+            return 0xDE;
+          });
   EXPECT_CALL(gatt_server_interface_, AddService(_, _)).WillOnce(Return(GATT_SERVICE_STARTED));
   pacs_->RegisterGattService(service_descriptor, &pac_callbacks_);
   ASSERT_NE(nullptr, p_gatt_event_source_cb);
@@ -248,21 +253,24 @@ protected:
   void RegisterService(const Pacs::ServiceDescriptor& desc) {
     // Mock GATT application registration success
     EXPECT_CALL(gatt_server_interface_, AppRegister("PacsServer", _, _))
-            .WillRepeatedly(DoAll(SaveArg<1>(&p_gatt_event_source_cb_), Return(0xDE)));
+            .WillRepeatedly([this](const std::string&, const stack::AppCallbacks* cb, bool) {
+              p_gatt_event_source_cb_ = cb;
+              return 0xDE;
+            });
 
     // Mock GATT service registration success
     EXPECT_CALL(gatt_server_interface_, AddService(0xDE, _))
-            .WillOnce(DoAll(SaveArg<0>(&server_if_),
-                            [this](AppId /*app_id*/, std::vector<btgatt_db_element_t>* service) {
-                              // Assign some ATT handles
-                              uint16_t handle_idx = 0x2000;
-                              for (auto& el : *service) {
-                                el.attribute_handle = handle_idx++;
-                              }
-                              service_db_ = *service;  // Store for using it by mock GATT layer
-                              return service->empty() ? tGATT_STATUS::GATT_ERROR
-                                                      : tGATT_STATUS::GATT_SERVICE_STARTED;
-                            }));
+            .WillOnce([this](AppId app_id, std::vector<btgatt_db_element_t>* service) {
+              server_if_ = app_id;
+              // Assign some ATT handles
+              uint16_t handle_idx = 0x2000;
+              for (auto& el : *service) {
+                el.attribute_handle = handle_idx++;
+              }
+              service_db_ = *service;  // Store for using it by mock GATT layer
+              return service->empty() ? tGATT_STATUS::GATT_ERROR
+                                      : tGATT_STATUS::GATT_SERVICE_STARTED;
+            });
 
     // Register GATT service instance providing the service descriptor
     EXPECT_CALL(pac_callbacks_, OnPacsRegistered());
@@ -1229,7 +1237,10 @@ TEST_F(PacsTests, UpdatePacSetWithEmptyRecords) {
   // Expect one notification for dev1
   std::vector<uint8_t> sent_value;
   EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, _))
-          .WillOnce(DoAll(SaveArg<2>(&sent_value), Return(GATT_SUCCESS)));
+          .WillOnce([&](uint16_t, uint16_t, std::vector<uint8_t> val) {
+            sent_value = std::move(val);
+            return GATT_SUCCESS;
+          });
 
   // Update sink PAC set with ID 0.
   pacs_->UpdatePacSet(0, empty_records);
@@ -1380,24 +1391,23 @@ TEST_F(PacsTests, UpdatePacSet) {
   // Expect one notification for dev1
   std::vector<uint8_t> sent_value;
   EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, _))
-          .WillOnce(DoAll(SaveArg<2>(&sent_value),
-                          [this, test_dev1](uint16_t conn_id, uint16_t handle,
-                                            const std::vector<uint8_t>& /*value*/) -> tGATT_STATUS {
-                            EXPECT_EQ(conn_id, conn_id_by_address_.at(test_dev1));
+          .WillOnce([this, test_dev1, &sent_value](uint16_t conn_id, uint16_t handle,
+                                                   std::vector<uint8_t> value) -> tGATT_STATUS {
+            sent_value = std::move(value);
+            EXPECT_EQ(conn_id, conn_id_by_address_.at(test_dev1));
 
-                            // Find the handle for the first sink PAC
-                            uint16_t expected_handle = 0;
-                            for (const auto& el : service_db_) {
-                              if (el.uuid ==
-                                  uuid::kSinkPublishedAudioCapabilityCharacteristicUuid) {
-                                expected_handle = el.attribute_handle;
-                                break;
-                              }
-                            }
-                            EXPECT_NE(expected_handle, 0);
-                            EXPECT_EQ(handle, expected_handle);
-                            return GATT_SUCCESS;
-                          }));
+            // Find the handle for the first sink PAC
+            uint16_t expected_handle = 0;
+            for (const auto& el : service_db_) {
+              if (el.uuid == uuid::kSinkPublishedAudioCapabilityCharacteristicUuid) {
+                expected_handle = el.attribute_handle;
+                break;
+              }
+            }
+            EXPECT_NE(expected_handle, 0);
+            EXPECT_EQ(handle, expected_handle);
+            return GATT_SUCCESS;
+          });
 
   // Update sink PAC set with ID 0. This corresponds to the first sink PAC set.
   pacs_->UpdatePacSet(0, new_records);
@@ -1453,7 +1463,10 @@ protected:
 
     // Mock GATT application registration success
     EXPECT_CALL(gatt_server_interface_, AppRegister("PacsServer", _, _))
-            .WillRepeatedly(DoAll(SaveArg<1>(&p_gatt_event_source_cb_), Return(server_if_)));
+            .WillRepeatedly([this](const std::string&, const stack::AppCallbacks* cb, bool) {
+              p_gatt_event_source_cb_ = cb;
+              return server_if_;
+            });
   }
 };
 

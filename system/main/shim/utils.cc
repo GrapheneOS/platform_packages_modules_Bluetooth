@@ -22,7 +22,7 @@
 
 namespace bluetooth {
 namespace shim {
-void parse_gap_data(const std::vector<uint8_t> &raw_data, std::vector<hci::GapData> &output) {
+void parse_gap_data(const std::vector<uint8_t>& raw_data, std::vector<hci::GapData>& output) {
   size_t offset = 0;
   while (offset < raw_data.size()) {
     hci::GapData gap_data;

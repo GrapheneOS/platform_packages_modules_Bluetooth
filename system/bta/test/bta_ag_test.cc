@@ -667,7 +667,7 @@ protected:
 
 TEST_F_WITH_FLAGS(BtaAgRfcTest, rfc_acp_open__setup_and_open_no_collision,
                   REQUIRES_FLAGS_ENABLED(ACONFIG_FLAG(TEST_BT,
-                                                        hfp_ag_rfc_race_condition_random_timer))) {
+                                                      hfp_ag_rfc_race_condition_random_timer))) {
   auto sdp_api = const_cast<bluetooth::legacy::stack::sdp::tSdpApi*>(
           bluetooth::legacy::stack::sdp::get_legacy_stack_sdp_api());
   original_SDP_InitDiscoveryDb = sdp_api->SDP_InitDiscoveryDb;
@@ -675,8 +675,8 @@ TEST_F_WITH_FLAGS(BtaAgRfcTest, rfc_acp_open__setup_and_open_no_collision,
 
   sdp_api->SDP_InitDiscoveryDb = [](tSDP_DISCOVERY_DB*, uint32_t, uint16_t, const bluetooth::Uuid*,
                                     uint16_t, const uint16_t*) -> bool { return true; };
-  sdp_api->SDP_ServiceSearchAttributeRequest =
-          [](const RawAddress&, tSDP_DISCOVERY_DB*, tSDP_DISC_CMPL_CB*) -> bool { return true; };
+  sdp_api->SDP_ServiceSearchAttributeRequest = [](const RawAddress&, tSDP_DISCOVERY_DB*,
+                                                  tSDP_DISC_CMPL_CB*) -> bool { return true; };
 
   tBTA_AG_SCB* p_scb = &bta_ag_cb.scb[0];
   p_scb->in_use = true;
@@ -693,10 +693,12 @@ TEST_F_WITH_FLAGS(BtaAgRfcTest, rfc_acp_open__setup_and_open_no_collision,
   PORT_CheckConnection_Fn = [&](uint8_t handle, RawAddress* bd_addr, uint16_t* p_lcid) {
     if (handle == 100) {
       *bd_addr = addr;
-      if (p_lcid) *p_lcid = 1;
-      return 0; // PORT_SUCCESS
+      if (p_lcid) {
+        *p_lcid = 1;
+      }
+      return 0;  // PORT_SUCCESS
     }
-    return 1; // PORT_ERR
+    return 1;  // PORT_ERR
   };
 
   bta_ag_rfc_acp_open(p_scb, data);
@@ -711,7 +713,7 @@ TEST_F_WITH_FLAGS(BtaAgRfcTest, rfc_acp_open__setup_and_open_no_collision,
 
 TEST_F_WITH_FLAGS(BtaAgRfcTest, rfc_acp_open__collision_timer,
                   REQUIRES_FLAGS_ENABLED(ACONFIG_FLAG(TEST_BT,
-                                                        hfp_ag_rfc_race_condition_random_timer))) {
+                                                      hfp_ag_rfc_race_condition_random_timer))) {
   // Setup Outgoing SCB
   tBTA_AG_SCB* p_scb_outgoing = &bta_ag_cb.scb[0];
   p_scb_outgoing->in_use = true;
@@ -724,7 +726,7 @@ TEST_F_WITH_FLAGS(BtaAgRfcTest, rfc_acp_open__collision_timer,
   p_scb_incoming->state = BTA_AG_OPENING_ST;
   p_scb_incoming->collision_timer = alarm_new("test_collision_timer");
   p_scb_incoming->ring_timer = alarm_new("test_ring_timer");
-  p_scb_incoming->serv_handle[1] = 30; // HFP
+  p_scb_incoming->serv_handle[1] = 30;  // HFP
   p_scb_incoming->reg_services = BTA_HFP_SERVICE_MASK;
 
   // Incoming data
@@ -734,8 +736,10 @@ TEST_F_WITH_FLAGS(BtaAgRfcTest, rfc_acp_open__collision_timer,
   // Mock PORT_CheckConnection
   PORT_CheckConnection_Fn = [&](uint8_t handle, RawAddress* bd_addr, uint16_t* p_lcid) {
     if (handle == 30) {
-      *bd_addr = addr; // Collision
-      if (p_lcid) *p_lcid = 2;
+      *bd_addr = addr;  // Collision
+      if (p_lcid) {
+        *p_lcid = 2;
+      }
       return 0;
     }
     return 1;
@@ -745,11 +749,10 @@ TEST_F_WITH_FLAGS(BtaAgRfcTest, rfc_acp_open__collision_timer,
   alarm_callback_t stored_cb = nullptr;
   void* stored_data = nullptr;
   test::mock::osi_alarm::alarm_set_on_mloop.body =
-      [&](alarm_t* /* alarm */, uint64_t /* interval */, alarm_callback_t cb,
-          void* data) {
-        stored_cb = cb;
-        stored_data = data;
-      };
+          [&](alarm_t* /* alarm */, uint64_t /* interval */, alarm_callback_t cb, void* data) {
+            stored_cb = cb;
+            stored_data = data;
+          };
 
   bta_ag_rfc_acp_open(p_scb_incoming, data);
 
@@ -760,16 +763,18 @@ TEST_F_WITH_FLAGS(BtaAgRfcTest, rfc_acp_open__collision_timer,
   // Mock RFCOMM_RemoveConnection
   bool remove_called = false;
   RFCOMM_RemoveConnection_Fn = [&](uint8_t handle) {
-    if (handle == 200) remove_called = true;
+    if (handle == 200) {
+      remove_called = true;
+    }
     return 0;
   };
 
   // Trigger Callback (Collision resolution)
   stored_cb(stored_data);
 
-  ASSERT_TRUE(remove_called); // Outgoing closed
-  ASSERT_EQ(p_scb_incoming->conn_handle, 30); // Incoming opened
-  ASSERT_EQ(p_scb_incoming->conn_service, 1); // BTA_AG_HFP
+  ASSERT_TRUE(remove_called);                  // Outgoing closed
+  ASSERT_EQ(p_scb_incoming->conn_handle, 30);  // Incoming opened
+  ASSERT_EQ(p_scb_incoming->conn_service, 1);  // BTA_AG_HFP
 
   alarm_free(p_scb_incoming->collision_timer);
   alarm_free(p_scb_incoming->ring_timer);

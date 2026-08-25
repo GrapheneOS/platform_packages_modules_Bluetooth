@@ -76,8 +76,7 @@ static void a2dp_sink_audio_state_callback(const RawAddress& bd_addr, btav_audio
   }
 
   ScopedLocalRef<jbyteArray> jaddr = addressToJByteArray(sCallbackEnv, bd_addr);
-  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onAudioStateChanged, jaddr.get(),
-                               (jint)state);
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onAudioStateChanged, jaddr.get(), (jint)state);
 }
 
 static void a2dp_sink_audio_config_callback(const RawAddress& bd_addr, uint32_t sample_rate,

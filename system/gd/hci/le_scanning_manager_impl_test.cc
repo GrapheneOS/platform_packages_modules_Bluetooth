@@ -1769,7 +1769,7 @@ TEST_F(LeScanningManagerTest, periodic_advertising_sync_transfer_received_test) 
   AddressType address_type = AddressType::PUBLIC_DEVICE_ADDRESS;
   SecondaryPhyType phy = SecondaryPhyType::LE_1M;
   uint16_t interval = 0x0100;
-  ClockAccuracy clock_accuracy = ClockAccuracy ::PPM_100;
+  ClockAccuracy clock_accuracy = ClockAccuracy::PPM_100;
 
   // The transfer event is dispatched internally, but this test verifies the event is processed.
   test_hci_layer_->IncomingLeMetaEvent(LePeriodicAdvertisingSyncTransferReceivedBuilder::Create(
@@ -1995,7 +1995,7 @@ TEST_F(LeScanningManagerAndroidHciTest, on_advertisement_tracking_unregistered) 
   // The filter index is not registered with TrackAdvertiser, so no callback is expected.
   EXPECT_CALL(mock_callbacks_, OnTrackAdvFoundLost(_)).Times(0);
 
-  VseSubeventCode subevent_code = VseSubeventCode ::BLE_THRESHOLD;
+  VseSubeventCode subevent_code = VseSubeventCode::BLE_THRESHOLD;
   std::unique_ptr<BasePacketBuilder> payload = std::make_unique<RawBuilder>();
   // Simulate an advertisement tracking event using the new helper method.
   auto event_builder =

@@ -23,6 +23,7 @@
 
 #include "bta/jv/bta_jv_int.h"
 #include "bta_jv_api.h"
+#include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
 #include "stack/include/port_api.h"
 #include "stack/include/sdp_status.h"
@@ -103,11 +104,13 @@ class BtaJvMockAndFakeTest : public ::testing::Test {
 protected:
   void SetUp() override {
     reset_mock_function_count_map();
+    fake_osi_ = std::make_unique<test::fake::FakeOsi>();
     fake_sdp_ = std::make_unique<FakeSdp>();
   }
 
   void TearDown() override {}
 
+  std::unique_ptr<test::fake::FakeOsi> fake_osi_;
   std::unique_ptr<FakeSdp> fake_sdp_;
 };
 
@@ -394,4 +397,3 @@ TEST_F(BtaJvTest, bta_jv_enable__scn_search_index_flag_disabled) {
   bta_jv_enable(nullptr);
   EXPECT_EQ(1, bta_jv_cb.scn_search_index);
 }
-

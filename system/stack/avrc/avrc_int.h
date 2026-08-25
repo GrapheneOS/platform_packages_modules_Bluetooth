@@ -99,8 +99,10 @@
 
 #define AVRC_MIN_BROWSE_SIZE (AVCT_BROWSE_OFFSET + BT_HDR_SIZE + AVRC_MIN_BROWSE_HDR_SIZE)
 
-#define AVRC_CTRL_PKT_LEN(pf, pk) \
-  { (pf) = (uint8_t*)((pk) + 1) + (pk)->offset + 2; }
+#define AVRC_CTRL_PKT_LEN(pf, pk)                   \
+  {                                                 \
+    (pf) = (uint8_t*)((pk) + 1) + (pk)->offset + 2; \
+  }
 
 #define AVRC_MAX_CTRL_DATA_LEN (AVRC_PACKET_LEN)
 

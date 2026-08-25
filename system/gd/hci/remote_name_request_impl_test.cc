@@ -15,6 +15,7 @@
  */
 
 #include "hci/remote_name_request_impl.h"
+
 #include <flag_macros.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>

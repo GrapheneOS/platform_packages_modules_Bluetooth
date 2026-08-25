@@ -18,8 +18,8 @@
 
 #include "bta_rfcomm_scn.h"
 
-#include <gtest/gtest.h>
 #include <com_android_bluetooth_flags.h>
+#include <gtest/gtest.h>
 
 #include "bta/jv/bta_jv_int.h"      // tBTA_JV_CB
 #include "stack/include/rfcdefs.h"  // RFCOMM_MAX_SCN
@@ -135,4 +135,3 @@ TEST_F(BtaRfcommScnTest, allocate_scn_wrap_around) {
   ASSERT_TRUE(BTA_FreeSCN(min_scn));
   ASSERT_EQ(BTA_AllocateSCN(), min_scn);
 }
-

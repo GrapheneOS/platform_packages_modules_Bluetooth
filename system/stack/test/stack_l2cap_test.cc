@@ -98,7 +98,9 @@ protected:
   }
 
   void TearDown() override {
-    for (auto lcb : configured_lcbs_) l2cu_release_lcb(lcb);
+    for (auto lcb : configured_lcbs_) {
+      l2cu_release_lcb(lcb);
+    }
     configured_lcbs_.clear();
 
     GetInterfaceToProfiles()->profileSpecific_HACK->GetHearingAidDeviceCount = nullptr;
@@ -363,7 +365,6 @@ TEST_F(StackL2capChannelTest, l2cu_send_peer_config_rej_malformed) {
 
   l2cu_release_lcb(p_lcb);
 }
-
 
 TEST_F(StackL2capTest, L2CA_Dumpsys) {
   int sv[2];
@@ -968,14 +969,20 @@ TEST_F(StackL2capTest, L2CAP_CMD_CREDIT_BASED_CONN_RES_NullCCB) {
   // - result: 0 (0x0000)
   // - rcid: 0x2000 (0x2000)
   uint8_t packet[] = {
-      L2CAP_CMD_CREDIT_BASED_CONN_RES,
-      1,            // id
-      10, 0,        // cmd_len
-      0x64, 0x00,   // mtu
-      0x64, 0x00,   // mps
-      0x0a, 0x00,   // initial_credits
-      0x00, 0x00,   // result
-      0x00, 0x20,   // rcid
+          L2CAP_CMD_CREDIT_BASED_CONN_RES,
+          1,  // id
+          10,
+          0,  // cmd_len
+          0x64,
+          0x00,  // mtu
+          0x64,
+          0x00,  // mps
+          0x0a,
+          0x00,  // initial_credits
+          0x00,
+          0x00,  // result
+          0x00,
+          0x20,  // rcid
   };
 
   // Call the function process_sig_cmd
@@ -1032,11 +1039,11 @@ TEST_F(StackL2capTest, l2cble_incoming_credit_based_conn_req_invalid_params_does
 
   uint16_t le_psm = 0x0099;
   tL2CAP_APPL_INFO cb_info = {
-      .pL2CA_ConnectInd_Cb = [](const RawAddress&, uint16_t, uint16_t, uint8_t) {},
-      .pL2CA_DisconnectInd_Cb = [](uint16_t, bool) {},
-      .pL2CA_DataInd_Cb = [](uint16_t, BT_HDR*) {},
-      .pL2CA_CreditBasedConnectInd_Cb = [](const RawAddress&, std::vector<uint16_t>&, uint16_t,
-                                           uint16_t, uint8_t) {},
+          .pL2CA_ConnectInd_Cb = [](const RawAddress&, uint16_t, uint16_t, uint8_t) {},
+          .pL2CA_DisconnectInd_Cb = [](uint16_t, bool) {},
+          .pL2CA_DataInd_Cb = [](uint16_t, BT_HDR*) {},
+          .pL2CA_CreditBasedConnectInd_Cb = [](const RawAddress&, std::vector<uint16_t>&, uint16_t,
+                                               uint16_t, uint8_t) {},
   };
   ASSERT_EQ(L2CA_RegisterLECoc(le_psm, cb_info, BTM_SEC_NONE, {}), le_psm);
 
@@ -1627,7 +1634,6 @@ TEST_F(StackL2capTest, signaling_channel_invalid_cmd_len) {
   com_android_bluetooth_flags_reset_flags();
 }
 
-
 struct QuotaAllocationTestParams {
   uint16_t num_high_pri;
   uint16_t num_low_pri;
@@ -1642,8 +1648,7 @@ class L2capBrEdrQuotaAllocation : public StackL2capTest,
 };
 
 class L2capLeQuotaAllocation : public StackL2capTest,
-                               public ::testing::WithParamInterface<QuotaAllocationTestParams> {
-};
+                               public ::testing::WithParamInterface<QuotaAllocationTestParams> {};
 
 TEST_P(L2capBrEdrQuotaAllocation, Allocate) {
   auto params = GetParam();
@@ -1733,34 +1738,33 @@ TEST_P(L2capLeQuotaAllocation, Allocate) {
   EXPECT_EQ(l2cb.ble_round_robin_quota, params.expected_round_robin_quota);
 }
 
-INSTANTIATE_TEST_SUITE_P(
-        QuotaAllocation, L2capLeQuotaAllocation,
-        ::testing::Values(
-                // Degraded
-                QuotaAllocationTestParams{
-                        .num_high_pri = 3,
-                        .num_low_pri = 1,
-                        .num_acl_bufs = 2,
-                        .expected_high_quota = 0,
-                        .expected_low_quota = 0,
-                        .expected_round_robin_quota = 2,
-                },
-                // ConstrainedFairShare
-                QuotaAllocationTestParams{
-                        .num_high_pri = 1,
-                        .num_low_pri = 1,
-                        .num_acl_bufs = L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A - 1,
-                        .expected_high_quota = L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A - 2,
-                        .expected_low_quota = 1,
-                        .expected_round_robin_quota = 0,
-                },
-                // BoundLimit
-                QuotaAllocationTestParams{
-                        .num_high_pri = 1,
-                        .num_low_pri = 1,
-                        .num_acl_bufs = L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A +
-                                        L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A,
-                        .expected_high_quota = L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A,
-                        .expected_low_quota = L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A,
-                        .expected_round_robin_quota = 0,
-                }));
+INSTANTIATE_TEST_SUITE_P(QuotaAllocation, L2capLeQuotaAllocation,
+                         ::testing::Values(
+                                 // Degraded
+                                 QuotaAllocationTestParams{
+                                         .num_high_pri = 3,
+                                         .num_low_pri = 1,
+                                         .num_acl_bufs = 2,
+                                         .expected_high_quota = 0,
+                                         .expected_low_quota = 0,
+                                         .expected_round_robin_quota = 2,
+                                 },
+                                 // ConstrainedFairShare
+                                 QuotaAllocationTestParams{
+                                         .num_high_pri = 1,
+                                         .num_low_pri = 1,
+                                         .num_acl_bufs = L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A - 1,
+                                         .expected_high_quota = L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A - 2,
+                                         .expected_low_quota = 1,
+                                         .expected_round_robin_quota = 0,
+                                 },
+                                 // BoundLimit
+                                 QuotaAllocationTestParams{
+                                         .num_high_pri = 1,
+                                         .num_low_pri = 1,
+                                         .num_acl_bufs = L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A +
+                                                         L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A,
+                                         .expected_high_quota = L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A,
+                                         .expected_low_quota = L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A,
+                                         .expected_round_robin_quota = 0,
+                                 }));

@@ -45,12 +45,13 @@ import pandora.A2DPProto.*
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class A2dpSink(val context: Context) : A2DPImplBase(), Closeable {
-    private val TAG = "PandoraA2dpSink"
-
     private val scope: CoroutineScope
     private val flow: Flow<Intent>
 
-    private val bluetoothManager = context.getSystemService(BluetoothManager::class.java)!!
+    private val bluetoothManager =
+        requireNotNull(context.getSystemService(BluetoothManager::class.java)) {
+            "BluetoothManager service not available"
+        }
     private val bluetoothAdapter = bluetoothManager.adapter
     private val bluetoothA2dpSink =
         getProfileProxy<BluetoothA2dpSink>(context, BluetoothProfile.A2DP_SINK)
@@ -119,5 +120,9 @@ class A2dpSink(val context: Context) : A2DPImplBase(), Closeable {
 
             CloseResponse.getDefaultInstance()
         }
+    }
+
+    private companion object {
+        const val TAG = "PandoraA2dpSink"
     }
 }

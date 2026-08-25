@@ -245,9 +245,8 @@ TEST_F(MetricsCollectorTest, MixGroups) {
 }
 
 TEST_F(MetricsCollectorTest, GroupSizeUpdated) {
-  EXPECT_CALL(*metrics,
-              LogMetricLeAudioConnectionSessionReported(2, group_id1, _, _, _, _, _, _, _, _, _, _,
-                                                        _))
+  EXPECT_CALL(*metrics, LogMetricLeAudioConnectionSessionReported(2, group_id1, _, _, _, _, _, _, _,
+                                                                  _, _, _, _))
           .Times(1);
 
   collector->OnGroupSizeUpdate(group_id2, 1);
@@ -292,13 +291,13 @@ TEST_F(MetricsCollectorTest, StreamingSessions) {
 
 TEST_F(MetricsCollectorTest, StreamingSessionsWithCodecInfo) {
   bluetooth::metrics::LeAudioMetricsCodecInfoVector info_vector = {
-      .codec_format = {0x06, 0xFF},
-      .vendor_company_id = {0, 0xE0},
-      .vendor_codec_id = {0, 0x01},
-      .sink_sampling_frequency_hz = {48000, 24000},
-      .source_sampling_frequency_hz = {48000, 24000},
-      .is_dsa_active = {true, false},
-      .is_gmap_active = {false, true},
+          .codec_format = {0x06, 0xFF},
+          .vendor_company_id = {0, 0xE0},
+          .vendor_codec_id = {0, 0x01},
+          .sink_sampling_frequency_hz = {48000, 24000},
+          .source_sampling_frequency_hz = {48000, 24000},
+          .is_dsa_active = {true, false},
+          .is_gmap_active = {false, true},
   };
   EXPECT_CALL(*metrics,
               LogMetricLeAudioConnectionSessionReported(
@@ -315,13 +314,13 @@ TEST_F(MetricsCollectorTest, StreamingSessionsWithCodecInfo) {
                                       bluetooth::le_audio::ConnectionState::CONNECTED,
                                       ConnectionStatus::SUCCESS);
   LeAudioMetricsCodecInfo info0 = {
-      .codec_format = 0x06,
-      .vendor_company_id = 0,
-      .vendor_codec_id = 0,
-      .sink_sampling_frequency_hz = 48000,
-      .source_sampling_frequency_hz = 48000,
-      .is_dsa_active = true,
-      .is_gmap_active = false,
+          .codec_format = 0x06,
+          .vendor_company_id = 0,
+          .vendor_codec_id = 0,
+          .sink_sampling_frequency_hz = 48000,
+          .source_sampling_frequency_hz = 48000,
+          .is_dsa_active = true,
+          .is_gmap_active = false,
   };
   collector->OnStreamStarted(group_id1, bluetooth::le_audio::types::LeAudioContextType::MEDIA,
                              info0);
@@ -330,13 +329,13 @@ TEST_F(MetricsCollectorTest, StreamingSessionsWithCodecInfo) {
   collector->OnStreamEnded(group_id1);
 
   LeAudioMetricsCodecInfo info1 = {
-      .codec_format = 0xFF,
-      .vendor_company_id = 0xE0,
-      .vendor_codec_id = 0x01,
-      .sink_sampling_frequency_hz = 24000,
-      .source_sampling_frequency_hz = 24000,
-      .is_dsa_active = false,
-      .is_gmap_active = true,
+          .codec_format = 0xFF,
+          .vendor_company_id = 0xE0,
+          .vendor_codec_id = 0x01,
+          .sink_sampling_frequency_hz = 24000,
+          .source_sampling_frequency_hz = 24000,
+          .is_dsa_active = false,
+          .is_gmap_active = true,
   };
   collector->OnStreamStarted(group_id1,
                              bluetooth::le_audio::types::LeAudioContextType::CONVERSATIONAL, info1);
@@ -348,21 +347,21 @@ TEST_F(MetricsCollectorTest, StreamingSessionsWithCodecInfo) {
 
 TEST_F(MetricsCollectorTest, StreamingSessionsParameterSwitch) {
   bluetooth::metrics::LeAudioMetricsCodecInfoVector info_vector = {
-      .codec_format = {0x06, 0xFF},
-      .vendor_company_id = {0, 0xE0},
-      .vendor_codec_id = {0, 0x01},
-      .sink_sampling_frequency_hz = {48000, 48000},
-      .source_sampling_frequency_hz = {48000, 48000},
-      .is_dsa_active = {false, true},
-      .is_gmap_active = {false, false},
+          .codec_format = {0x06, 0xFF},
+          .vendor_company_id = {0, 0xE0},
+          .vendor_codec_id = {0, 0x01},
+          .sink_sampling_frequency_hz = {48000, 48000},
+          .source_sampling_frequency_hz = {48000, 48000},
+          .is_dsa_active = {false, true},
+          .is_gmap_active = {false, false},
   };
   EXPECT_CALL(*metrics,
               LogMetricLeAudioConnectionSessionReported(
-                  _, group_id1, _, _, _, _, _, _, _, ElementsAre(_, _), ElementsAre(_, _),
-                  ElementsAre(static_cast<int32_t>(LeAudioMetricsContextType::MEDIA),
-                              static_cast<int32_t>(LeAudioMetricsContextType::MEDIA)),
-                  info_vector))
-      .Times(1);
+                      _, group_id1, _, _, _, _, _, _, _, ElementsAre(_, _), ElementsAre(_, _),
+                      ElementsAre(static_cast<int32_t>(LeAudioMetricsContextType::MEDIA),
+                                  static_cast<int32_t>(LeAudioMetricsContextType::MEDIA)),
+                      info_vector))
+          .Times(1);
 
   collector->OnConnectionStateChanged(group_id1, device1,
                                       bluetooth::le_audio::ConnectionState::CONNECTING,
@@ -372,25 +371,25 @@ TEST_F(MetricsCollectorTest, StreamingSessionsParameterSwitch) {
                                       ConnectionStatus::SUCCESS);
 
   LeAudioMetricsCodecInfo info0 = {
-      .codec_format = 0x06,
-      .vendor_company_id = 0,
-      .vendor_codec_id = 0,
-      .sink_sampling_frequency_hz = 48000,
-      .source_sampling_frequency_hz = 48000,
-      .is_dsa_active = false,
-      .is_gmap_active = false,
+          .codec_format = 0x06,
+          .vendor_company_id = 0,
+          .vendor_codec_id = 0,
+          .sink_sampling_frequency_hz = 48000,
+          .source_sampling_frequency_hz = 48000,
+          .is_dsa_active = false,
+          .is_gmap_active = false,
   };
   collector->OnStreamStarted(group_id1, bluetooth::le_audio::types::LeAudioContextType::MEDIA,
                              info0);
 
   LeAudioMetricsCodecInfo info1 = {
-      .codec_format = 0xFF,
-      .vendor_company_id = 0xE0,
-      .vendor_codec_id = 0x01,
-      .sink_sampling_frequency_hz = 48000,
-      .source_sampling_frequency_hz = 48000,
-      .is_dsa_active = true,
-      .is_gmap_active = false,
+          .codec_format = 0xFF,
+          .vendor_company_id = 0xE0,
+          .vendor_codec_id = 0x01,
+          .sink_sampling_frequency_hz = 48000,
+          .source_sampling_frequency_hz = 48000,
+          .is_dsa_active = true,
+          .is_gmap_active = false,
   };
   collector->OnStreamStarted(group_id1, bluetooth::le_audio::types::LeAudioContextType::MEDIA,
                              info1);
@@ -413,8 +412,7 @@ TEST_F(MetricsCollectorTest, BroadastSessions) {
 
 TEST_F(MetricsCollectorTest, GattStatusToConnectionStatus) {
   ASSERT_EQ(to_atom_gatt_status(GATT_SUCCESS), ConnectionStatus::SUCCESS);
-  ASSERT_EQ(to_atom_gatt_status(GATT_INVALID_HANDLE),
-            ConnectionStatus::FAILED_GATT_INVALID_HANDLE);
+  ASSERT_EQ(to_atom_gatt_status(GATT_INVALID_HANDLE), ConnectionStatus::FAILED_GATT_INVALID_HANDLE);
   ASSERT_EQ(to_atom_gatt_status(GATT_BUSY), ConnectionStatus::FAILED_GATT_BUSY);
   ASSERT_EQ(to_atom_gatt_status(GATT_CONNECTION_TIMEOUT),
             ConnectionStatus::FAILED_GATT_CONNECTION_TIMEOUT);

@@ -77,8 +77,8 @@ public:
 
   void SelectActivePreset(std::variant<RawAddress, int> addr_or_group_id,
                           uint8_t preset_index) override {
-    do_in_main_thread(BindOnce(&HasClient::SelectActivePreset, GetWeakPtr(), addr_or_group_id,
-                               preset_index));
+    do_in_main_thread(
+            BindOnce(&HasClient::SelectActivePreset, GetWeakPtr(), addr_or_group_id, preset_index));
   }
 
   void NextActivePreset(std::variant<RawAddress, int> addr_or_group_id) override {

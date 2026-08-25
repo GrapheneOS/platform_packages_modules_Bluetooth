@@ -237,7 +237,7 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_config_multi_device) {
   clcb1->in_use = true;
   clcb1->bta_conn_id = 1;  // Unique connection ID
   clcb1->p_rcb = &local_rcb;
-  clcb1->p_srcb = &srcb1;                       // Associated with device 1
+  clcb1->p_srcb = &srcb1;  // Associated with device 1
 
   auto clcb2 = std::make_unique<tBTA_GATTC_CLCB>();
   clcb2->in_use = true;

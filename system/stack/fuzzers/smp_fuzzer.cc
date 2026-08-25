@@ -21,11 +21,10 @@
 #include "common/message_loop_thread.h"
 #include "hci/controller_mock.h"
 #include "mock_btif_config.h"
-#include "osi/include/alarm.h"
+#include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/btm_status.h"
-#include "stack/include/main_thread.h"
 #include "stack/include/smp_api.h"
 #include "stack/mock/mock_stack_acl.h"
 #include "stack/mock/mock_stack_btm_dev.h"
@@ -38,6 +37,10 @@
 using ::testing::_;
 using ::testing::NiceMock;
 using ::testing::Unused;
+
+bluetooth::common::MessageLoopThread* main_thread_ptr = nullptr;
+
+bluetooth::common::MessageLoopThread* get_main_thread() { return main_thread_ptr; }
 
 namespace {
 
@@ -125,14 +128,21 @@ public:
     ON_CALL(*bluetooth::hci::testing::mock_controller_, LeRand)
             .WillByDefault([](bluetooth::hci::LeRandCallback cb) { cb(0x1234); });
 
-    main_thread_start_up();
+    main_thread_ptr = new bluetooth::common::MessageLoopThread("smp_fuzz_main_thread");
+    main_thread_ptr->StartUp();
   }
 
   test::mock::stack_acl::MockStackAcl mock_stack_acl_;
 
   ~FakeBtStack() {
     // Shut down before deallocations to clear out any work to avoid use after frees.
-    main_thread_shut_down();
+    main_thread_ptr->ShutDown();
+
+    alarm_free(smp_cb.smp_rsp_timer_ent);
+    smp_cb.smp_rsp_timer_ent = nullptr;
+
+    delete main_thread_ptr;
+    main_thread_ptr = nullptr;
 
     alarm_free(smp_cb.smp_rsp_timer_ent);
     smp_cb.smp_rsp_timer_ent = nullptr;
@@ -153,8 +163,8 @@ public:
 
 class Fakes {
 public:
+  test::fake::FakeOsi fake_osi;
   FakeBtStack fake_stack;
-  ~Fakes() { alarm_cleanup(); }
 };
 
 }  // namespace

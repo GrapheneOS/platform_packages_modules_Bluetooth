@@ -34,9 +34,8 @@
 #include "device/include/interop.h"
 #include "include/bt_status.h"
 #include "include/hardware/bt_rc.h"
-#include "osi/include/alarm.h"
-#include "osi/include/allocator.h"
-#include "osi/include/list.h"
+#include "osi/mock/mock_osi_alarm.h"
+#include "osi/mock/mock_osi_list.h"
 #include "stack/include/main_thread.h"
 #include "test/common/mock_functions.h"
 
@@ -90,8 +89,8 @@ bool btif_av_is_sink_enabled(void) { return true; }
 RawAddress btif_av_sink_active_peer(void) { return RawAddress(); }
 RawAddress btif_av_source_active_peer(void) { return RawAddress(); }
 bool btif_av_stream_started_ready(const A2dpType /*local_a2dp_type*/) { return false; }
-BtStatus btif_transfer_context(tBTIF_CBACK* p_cback, uint16_t event, char* p_params,
-                               int param_len, tBTIF_COPY_CBACK* p_copy_cback) {
+BtStatus btif_transfer_context(tBTIF_CBACK* p_cback, uint16_t event, char* p_params, int param_len,
+                               tBTIF_COPY_CBACK* p_copy_cback) {
   inc_func_call_count("btif_transfer_context");
   if (p_cback) {
     if (param_len > 0 && p_params != nullptr) {
@@ -154,10 +153,7 @@ protected:
     reset_mock_function_count_map();
     set_thread(&jni_thread);
   }
-  void TearDown() override {
-    release_thread();
-    alarm_cleanup();
-  }
+  void TearDown() override { release_thread(); }
 
   bluetooth::common::MessageLoopThread jni_thread;
 };
@@ -1665,7 +1661,6 @@ TEST_F(BtifRcHandlerTest, vendor_cmd_timeout_handler_register_notification) {
                                                                                      &context);
 
   list_free(p_dev->rc_supported_event_list);
-  p_dev->rc_supported_event_list = nullptr;
 }
 
 TEST_F(BtifRcHandlerTest, vendor_cmd_timeout_handler_list_app_attr) {

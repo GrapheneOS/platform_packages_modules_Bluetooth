@@ -36,28 +36,28 @@ namespace {
 const size_t kMaxCommandLength = 1000;
 
 // Allow referencing of fuzzer entrance function as-is.
-extern "C" int LLVMFuzzerTestOneInput(const uint8_t *Data, size_t Size);
+extern "C" int LLVMFuzzerTestOneInput(const uint8_t* Data, size_t Size);
 
 // TODO: b/280300628 for fixing memory leaks. Until it's fixed leak
 // detection needs to be turned off to unblock fuzzing.
 // NOLINTNEXTLINE(bugprone-reserved-identifier)
-extern "C" const char *__asan_default_options() { return "detect_leaks=0"; }
+extern "C" const char* __asan_default_options() { return "detect_leaks=0"; }
 
 void runFuzzerOnCorpusAndExitProcess() {
   int i = 0;
-  for (const auto &corpus_entry : fs::directory_iterator("./data/corpus")) {
+  for (const auto& corpus_entry : fs::directory_iterator("./data/corpus")) {
     if (!corpus_entry.is_regular_file()) {
       continue;
     }
-    const fs::path &path = corpus_entry.path();
+    const fs::path& path = corpus_entry.path();
     log::info("Running fuzzer with {}, i={}", path.string(), i);
     ifstream corpus(path, ios::in | ios::binary | ios::ate);
     std::streampos size = corpus.tellg();
-    char *data = new char[size];
+    char* data = new char[size];
     corpus.seekg(0, ios::beg);
     corpus.read(data, size);
     corpus.close();
-    LLVMFuzzerTestOneInput(reinterpret_cast<const uint8_t *>(data), size);
+    LLVMFuzzerTestOneInput(reinterpret_cast<const uint8_t*>(data), size);
     delete[] data;
   }
   exit(0);

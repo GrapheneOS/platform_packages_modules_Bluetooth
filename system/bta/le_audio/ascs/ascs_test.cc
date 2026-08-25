@@ -77,8 +77,10 @@ public:
 
     // Use peripheral role by default
     ON_CALL(mock_btm_interface_, BTM_GetRole(_, _, _))
-            .WillByDefault(DoAll(testing::SetArgPointee<2>(HCI_ROLE_PERIPHERAL),
-                                 Return(tBTM_STATUS::BTM_SUCCESS)));
+            .WillByDefault([](const RawAddress&, tBT_TRANSPORT, tHCI_ROLE* role) {
+              *role = HCI_ROLE_PERIPHERAL;
+              return tBTM_STATUS::BTM_SUCCESS;
+            });
 
     gatt::SetMockBtaGattServerInterface(&gatt_server_interface_);
     ON_CALL(gatt_server_interface_, HandleValueNotification(_, _, _))
@@ -120,7 +122,10 @@ TEST_F(AscsTestsBase, RegisterCallbacks) {
   // Check GATT server app registration
   Ascs::ServiceDescriptor service_descriptor;
   EXPECT_CALL(gatt_server_interface_, AppRegister("AscsServer", _, _))
-          .WillOnce(DoAll(SaveArg<1>(&p_gatt_event_source_cb), Return(0xDE)));
+          .WillOnce([&](const std::string&, const stack::AppCallbacks* cb, bool) {
+            p_gatt_event_source_cb = cb;
+            return 0xDE;
+          });
   EXPECT_CALL(gatt_server_interface_, AddService(_, _)).WillOnce(Return(GATT_SERVICE_STARTED));
   ascs_->RegisterGattService(service_descriptor, &asc_callbacks_);
   ASSERT_NE(nullptr, p_gatt_event_source_cb);
@@ -199,22 +204,26 @@ public:
 
     // Mock GATT application registration success
     EXPECT_CALL(gatt_server_interface_, AppRegister("AscsServer", _, _))
-            .WillRepeatedly(DoAll(SaveArg<1>(&p_gatt_event_source_cb_), Return(0xDE)));
+            .WillRepeatedly(
+                    [this](const std::string&, const bluetooth::stack::AppCallbacks* cb, bool) {
+                      p_gatt_event_source_cb_ = cb;
+                      return 0xDE;
+                    });
 
     // Mock GATT service registration success
     EXPECT_CALL(gatt_server_interface_, AddService(0xDE, _))
-            .WillOnce(DoAll(SaveArg<0>(&server_if_),
-                            [this](AppId /*app_id*/,
-                                   std::vector<btgatt_db_element_t>* service) -> tGATT_STATUS {
-                              // Assign some ATT handles
-                              uint16_t handle_idx = 0x2000;
-                              for (auto& el : *service) {
-                                el.attribute_handle = handle_idx++;
-                              }
-                              service_db_ = *service;  // Store for using it by mock GATT layer
-                              return service->empty() ? tGATT_STATUS::GATT_ERROR
-                                                      : tGATT_STATUS::GATT_SERVICE_STARTED;
-                            }));
+            .WillOnce([this](AppId app_id,
+                             std::vector<btgatt_db_element_t>* service) -> tGATT_STATUS {
+              server_if_ = app_id;
+              // Assign some ATT handles
+              uint16_t handle_idx = 0x2000;
+              for (auto& el : *service) {
+                el.attribute_handle = handle_idx++;
+              }
+              service_db_ = *service;  // Store for using it by mock GATT layer
+              return service->empty() ? tGATT_STATUS::GATT_ERROR
+                                      : tGATT_STATUS::GATT_SERVICE_STARTED;
+            });
 
     // Register GATT service instance providing the service descriptor
     ON_CALL(asc_callbacks_, OnAscsRegistered(_, _))
@@ -781,7 +790,10 @@ TEST_F(AscsTests, RemoteWriteAseCtpConfigCodec) {
   // Expect a notification on the control point
   std::vector<uint8_t> notified_value;
   EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, _))
-          .WillOnce(DoAll(SaveArg<2>(&notified_value), Return(GATT_SUCCESS)));
+          .WillOnce([&](uint16_t, uint16_t, std::vector<uint8_t> val) {
+            notified_value = std::move(val);
+            return GATT_SUCCESS;
+          });
   ascs_->AseCtpRequestResponse(test_dev, response);
 
   // Verify the notification
@@ -821,7 +833,10 @@ TEST_F(AscsTests, UpdateAseStateNotifies) {
   // Expect a notification on the ASE characteristic
   std::vector<uint8_t> notified_value;
   EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, _))
-          .WillOnce(DoAll(SaveArg<2>(&notified_value), Return(GATT_SUCCESS)));
+          .WillOnce([&](uint16_t, uint16_t, std::vector<uint8_t> val) {
+            notified_value = std::move(val);
+            return GATT_SUCCESS;
+          });
   ascs_->UpdateAseState(test_dev, sink_ase_id, new_state);
 
   // Verify the notification

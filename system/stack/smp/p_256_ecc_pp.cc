@@ -174,7 +174,9 @@ static void ECC_NAF(uint8_t* naf, uint32_t* NumNAF, uint32_t* k) {
         if (k[0] == 0)  // overflow
         {
           for (j = 1; j < KEY_LENGTH_DWORDS_P256; ++j) {
-            if (++k[j] != 0) break;
+            if (++k[j] != 0) {
+              break;
+            }
           }
           if (j == KEY_LENGTH_DWORDS_P256) {
             overflow = true;

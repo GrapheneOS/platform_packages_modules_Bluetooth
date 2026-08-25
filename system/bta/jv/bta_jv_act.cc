@@ -59,9 +59,8 @@ BtaJvCb bta_jv_cb;
 std::unordered_set<uint16_t> used_l2cap_classic_dynamic_psm;
 
 static uint16_t get_jv_idle_timeout_ms() {
-  static uint16_t jv_idle_timeout_ms = uint16_t(
-          bluetooth::os::GetSystemPropertyUint32("bluetooth.bta_jv_pm_idle_timeout_ms.config",
-                                                 (uint32_t)BTA_JV_PM_IDLE_TIMEOUT_MS));
+  static uint16_t jv_idle_timeout_ms = uint16_t(bluetooth::os::GetSystemPropertyUint32(
+          "bluetooth.bta_jv_pm_idle_timeout_ms.config", (uint32_t)BTA_JV_PM_IDLE_TIMEOUT_MS));
   return jv_idle_timeout_ms;
 }
 

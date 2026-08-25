@@ -24,6 +24,6 @@ namespace fuzz {
 
 bool uses_command_status(hci::OpCode code);
 bool uses_command_status_or_complete(hci::OpCode code);
-}
+}  // namespace fuzz
 }  // namespace hci
 }  // namespace bluetooth

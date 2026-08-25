@@ -368,8 +368,6 @@ struct btif_storage_load_bonded_devices {
 };
 extern struct btif_storage_load_bonded_devices btif_storage_load_bonded_devices;
 
-
-
 // Name: btif_storage_remove_ble_bonding_keys
 // Params: RawAddress remote_bd_addr
 // Return: bt_status_t

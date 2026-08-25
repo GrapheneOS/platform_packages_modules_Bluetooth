@@ -36,7 +36,6 @@ import pandora.GattProto.*
 /** GattInstance extends and simplifies Android GATT APIs without re-implementing them. */
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class GattInstance(val mDevice: BluetoothDevice, val mTransport: Int, val mContext: Context) {
-    private val TAG = "GattInstance"
     val mGatt: BluetoothGatt
 
     private var mServiceDiscovered = MutableStateFlow(false)
@@ -392,6 +391,8 @@ class GattInstance(val mDevice: BluetoothDevice, val mTransport: Int, val mConte
     }
 
     companion object {
+        private const val TAG = "GattInstance"
+
         val gattInstances: MutableMap<String, GattInstance> = mutableMapOf<String, GattInstance>()
 
         fun get(address: String): GattInstance {

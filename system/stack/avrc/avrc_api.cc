@@ -1086,8 +1086,7 @@ uint16_t AVRC_GetProfileVersion() {
   uint16_t profile_version = AVRC_REV_1_4;
   std::string avrcp_version;
 
-  avrcp_version =
-          bluetooth::os::GetSystemProperty(AVRC_VERSION_PROPERTY).value_or(AVRC_1_6_STRING);
+  avrcp_version = bluetooth::os::GetSystemProperty(AVRC_VERSION_PROPERTY).value_or(AVRC_1_6_STRING);
 
   if (avrcp_version == AVRC_1_6_STRING) {
     profile_version = AVRC_REV_1_6;
@@ -1284,8 +1283,8 @@ AvctResult AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_p
     *p_data++ = (ctype & AVRC_CTYPE_MASK);
     *p_data++ = (AVRC_SUB_PANEL << AVRC_SUBTYPE_SHIFT);
     *p_data++ = static_cast<uint8_t>(tAVRC_OP::PASS_THRU); /* opcode */
-    *p_data++ = AVRC_ID_VENDOR;    /* operation id */
-    *p_data++ = 5;                 /* operation data len */
+    *p_data++ = AVRC_ID_VENDOR;                            /* operation id */
+    *p_data++ = 5;                                         /* operation data len */
     AVRC_CO_ID_TO_BE_STREAM(p_data, AVRC_CO_METADATA);
   } else {
     chk_frag = false;

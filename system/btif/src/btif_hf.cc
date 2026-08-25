@@ -88,8 +88,7 @@ namespace bluetooth::headset {
 #endif
 
 #ifndef BTIF_HF_SERVICE_NAMES
-#define BTIF_HF_SERVICE_NAMES \
-  { BTIF_HSAG_SERVICE_NAME, BTIF_HFAG_SERVICE_NAME }
+#define BTIF_HF_SERVICE_NAMES {BTIF_HSAG_SERVICE_NAME, BTIF_HFAG_SERVICE_NAME}
 #endif
 
 static uint32_t get_hf_features();
@@ -527,8 +526,7 @@ static void btif_hf_upstreams_evt(uint16_t event, char* p_param) {
         bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::HFP_SLC_SETUP_FAILED);
         btif_queue_advance();
         bluetooth::metrics::LogMetricHfpSlcFail(connected_bda);
-        DEVICE_IOT_CONFIG_ADDR_INT_ADD_ONE(connected_bda,
-                                           IOT_CONF_KEY_HFP_SLC_CONN_FAIL_COUNT);
+        DEVICE_IOT_CONFIG_ADDR_INT_ADD_ONE(connected_bda, IOT_CONF_KEY_HFP_SLC_CONN_FAIL_COUNT);
       }
       break;
     }

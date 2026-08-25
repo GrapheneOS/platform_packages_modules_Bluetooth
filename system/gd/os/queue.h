@@ -175,7 +175,7 @@ private:
 };
 
 template <typename T>
-Queue<T>::Queue(size_t capacity) : enqueue_(capacity), dequeue_(0){};
+Queue<T>::Queue(size_t capacity) : enqueue_(capacity), dequeue_(0) {}
 
 template <typename T>
 Queue<T>::~Queue() {

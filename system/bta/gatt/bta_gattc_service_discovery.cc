@@ -414,8 +414,8 @@ static void bta_gattc_read_db_hash_cmpl(tBTA_GATTC_SERV* p_srcb, const tBTA_GATT
           found = true;
         }
         // If the device is trusted, link addr file to correct hash file
-        if (found && get_security_client_interface().BTM_IsBonded(p_srcb->server_bda,
-                                                                  BT_TRANSPORT_AUTO)) {
+        if (found &&
+            get_security_client_interface().BTM_IsBonded(p_srcb->server_bda, BT_TRANSPORT_AUTO)) {
           bta_gattc_cache_link(p_srcb->server_bda, remote_hash);
         }
       }
@@ -423,8 +423,8 @@ static void bta_gattc_read_db_hash_cmpl(tBTA_GATTC_SERV* p_srcb, const tBTA_GATT
   } else {
     // Only load cache for trusted device if no database hash on server side.
     // If is_svc_chg is true, do not read the existing cache.
-    bool is_a_bonded_dev = get_security_client_interface().BTM_IsBonded(p_srcb->server_bda,
-                                                                        BT_TRANSPORT_AUTO);
+    bool is_a_bonded_dev =
+            get_security_client_interface().BTM_IsBonded(p_srcb->server_bda, BT_TRANSPORT_AUTO);
     if (!is_svc_chg && is_a_bonded_dev) {
       gatt::Database db = bta_gattc_cache_load(p_srcb->server_bda);
       if (!db.IsEmpty()) {
@@ -726,11 +726,10 @@ void bta_gattc_process_api_refresh(AppId /*app_id*/, const RawAddress& bda) {
     return;
   }
 
-  //TODO: pass transport from Java through API down to here rather than guessing
+  // TODO: pass transport from Java through API down to here rather than guessing
   tCONN_ID central_conn_id = 0;
   tBT_TRANSPORT transport = BT_TRANSPORT_LE;
-  if (!GATT_GetConnIdIfConnected(central_client_app_id, bda, &central_conn_id,
-                                 BT_TRANSPORT_LE)) {
+  if (!GATT_GetConnIdIfConnected(central_client_app_id, bda, &central_conn_id, BT_TRANSPORT_LE)) {
     transport = BT_TRANSPORT_BR_EDR;
     if (!GATT_GetConnIdIfConnected(central_client_app_id, bda, &central_conn_id,
                                    BT_TRANSPORT_BR_EDR)) {

@@ -26,6 +26,7 @@
 #include <memory>
 #include <utility>
 
+#include "bluetooth/types/address.h"
 #include "internal_include/stack_config.h"
 #include "log/include/bluetooth/log.h"
 #include "sniff_offload_config_reader.h"
@@ -33,7 +34,6 @@
 #include "sniff_offload_vsc_sender.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/main_thread.h"
-#include "bluetooth/types/address.h"
 
 using namespace std::chrono_literals;
 
@@ -41,8 +41,8 @@ namespace bluetooth {
 namespace sniff_offload {
 namespace {
 
-using std::this_thread::sleep_for;
 using std::chrono::milliseconds;
+using std::this_thread::sleep_for;
 using ::testing::_;
 using ::testing::Eq;
 using ::testing::Invoke;
@@ -110,25 +110,25 @@ std::unordered_map<ProfileId, SniffOffloadConfig> CreateMultiProfileTestData() {
 // =================================================
 
 class MockSniffOffloadVscSender : public SniffOffloadVscSender {
- public:
-   MOCK_METHOD(void, WriteSniffOffloadEnable,
-               (uint16_t, uint16_t, uint16_t, bool, bool, WriteSniffOffloadEnableCompleteCallback),
-               (override));
-   MOCK_METHOD(void, WriteSniffOffloadParameters,
-               (uint16_t, SniffOffloadParameters, WriteSniffOffloadParametersCompleteCallback),
-               (override));
+public:
+  MOCK_METHOD(void, WriteSniffOffloadEnable,
+              (uint16_t, uint16_t, uint16_t, bool, bool, WriteSniffOffloadEnableCompleteCallback),
+              (override));
+  MOCK_METHOD(void, WriteSniffOffloadParameters,
+              (uint16_t, SniffOffloadParameters, WriteSniffOffloadParametersCompleteCallback),
+              (override));
 };
 
 class MockSniffConfigReader : public SniffConfigReader {
- public:
-   MOCK_METHOD(SniffOffloadConfig, ReadSniffConfig, (ProfileId, uint8_t, ProfileState), (override));
+public:
+  MOCK_METHOD(SniffOffloadConfig, ReadSniffConfig, (ProfileId, uint8_t, ProfileState), (override));
 };
 
 class MockSniffOffloadCallbacks : public SniffOffloadCallbacks {
- public:
-   MOCK_METHOD(void, OnSniffOffloadStarted, (tHCI_STATUS), (override));
-   MOCK_METHOD(void, OnLinkParamsUpdated, (uint16_t, SniffOffloadParameters, tHCI_STATUS),
-               (override));
+public:
+  MOCK_METHOD(void, OnSniffOffloadStarted, (tHCI_STATUS), (override));
+  MOCK_METHOD(void, OnLinkParamsUpdated, (uint16_t, SniffOffloadParameters, tHCI_STATUS),
+              (override));
 };
 
 // =================================================================
@@ -136,58 +136,58 @@ class MockSniffOffloadCallbacks : public SniffOffloadCallbacks {
 // =================================================================
 
 class SniffOffloadTest : public ::testing::Test {
- protected:
-   static void SetUpTestSuite() {
-     main_thread_start_up();
-     post_on_bt_main([]() { log::info("Main thread started up for test suite."); });
-   }
+protected:
+  static void SetUpTestSuite() {
+    main_thread_start_up();
+    post_on_bt_main([]() { log::info("Main thread started up for test suite."); });
+  }
 
-   static void TearDownTestSuite() {
-     post_on_bt_main([]() { log::info("Main thread shutting down for test suite."); });
-     main_thread_shut_down();
-   }
+  static void TearDownTestSuite() {
+    post_on_bt_main([]() { log::info("Main thread shutting down for test suite."); });
+    main_thread_shut_down();
+  }
 
-   void SetUp() override {
-     vsc_sender_ = std::make_unique<MockSniffOffloadVscSender>();
-     config_reader_ = std::make_unique<MockSniffConfigReader>();
-     mock_vsc_interface_ = vsc_sender_.get();
-     mock_config_reader_ = config_reader_.get();
-     mock_callbacks_ = std::make_shared<MockSniffOffloadCallbacks>();
+  void SetUp() override {
+    vsc_sender_ = std::make_unique<MockSniffOffloadVscSender>();
+    config_reader_ = std::make_unique<MockSniffConfigReader>();
+    mock_vsc_interface_ = vsc_sender_.get();
+    mock_config_reader_ = config_reader_.get();
+    mock_callbacks_ = std::make_shared<MockSniffOffloadCallbacks>();
 
-     sniff_offload_ =
-             GetSniffOffloadInstance(config_reader_.get(), vsc_sender_.get(), update_delay_);
-   }
+    sniff_offload_ =
+            GetSniffOffloadInstance(config_reader_.get(), vsc_sender_.get(), update_delay_);
+  }
 
-   void TearDown() override {}
+  void TearDown() override {}
 
-   /**
-    * @brief Helper function to start the sniff offload module successfully.
-    * This encapsulates the boilerplate for setting expectations and waiting for the
-    * asynchronous start operation to complete.
-    */
-   void StartOffloadSuccessfully(bool suppress_mode_change_event = true,
-                                 bool suppress_subrating_event = false) {
-     std::promise<void> start_promise;
-     auto start_future = start_promise.get_future();
-     uint16_t subrate_max_latency = kDefaultSubrateMaxLatency;
-     uint16_t subrate_min_remote_timeout = kDefaultSubrateMinRemoteTimeout;
-     uint16_t subrate_min_local_timeout = kDefaultSubrateMinLocalTimeout;
+  /**
+   * @brief Helper function to start the sniff offload module successfully.
+   * This encapsulates the boilerplate for setting expectations and waiting for the
+   * asynchronous start operation to complete.
+   */
+  void StartOffloadSuccessfully(bool suppress_mode_change_event = true,
+                                bool suppress_subrating_event = false) {
+    std::promise<void> start_promise;
+    auto start_future = start_promise.get_future();
+    uint16_t subrate_max_latency = kDefaultSubrateMaxLatency;
+    uint16_t subrate_min_remote_timeout = kDefaultSubrateMinRemoteTimeout;
+    uint16_t subrate_min_local_timeout = kDefaultSubrateMinLocalTimeout;
 
-     EXPECT_CALL(*mock_vsc_interface_,
-                 WriteSniffOffloadEnable(Eq(subrate_max_latency), Eq(subrate_min_remote_timeout),
-                                         Eq(subrate_min_local_timeout), suppress_mode_change_event,
-                                         suppress_subrating_event, _))
-             .WillOnce(InvokeArgument<5>(HCI_SUCCESS));
+    EXPECT_CALL(*mock_vsc_interface_,
+                WriteSniffOffloadEnable(Eq(subrate_max_latency), Eq(subrate_min_remote_timeout),
+                                        Eq(subrate_min_local_timeout), suppress_mode_change_event,
+                                        suppress_subrating_event, _))
+            .WillOnce(InvokeArgument<5>(HCI_SUCCESS));
 
-     EXPECT_CALL(*mock_callbacks_, OnSniffOffloadStarted(Eq(HCI_SUCCESS)))
-             .WillOnce(Invoke([&start_promise]() { start_promise.set_value(); }));
+    EXPECT_CALL(*mock_callbacks_, OnSniffOffloadStarted(Eq(HCI_SUCCESS)))
+            .WillOnce(Invoke([&start_promise]() { start_promise.set_value(); }));
 
-     sniff_offload_->Start(subrate_max_latency, subrate_min_remote_timeout,
-                           subrate_min_local_timeout, suppress_mode_change_event,
-                           suppress_subrating_event, mock_callbacks_);
-     log::info("Going to wait now for the start to complete!!");
-     start_future.wait_for(50ms);
-   }
+    sniff_offload_->Start(subrate_max_latency, subrate_min_remote_timeout,
+                          subrate_min_local_timeout, suppress_mode_change_event,
+                          suppress_subrating_event, mock_callbacks_);
+    log::info("Going to wait now for the start to complete!!");
+    start_future.wait_for(50ms);
+  }
 
   /**
    * @brief Helper to set expectations for a successful parameter update and

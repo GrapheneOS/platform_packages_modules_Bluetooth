@@ -736,33 +736,23 @@ struct LeAudioMetadata {
 std::ostream& operator<<(std::ostream& os, const LeAudioMetadata& config);
 
 #define LTV_ENTRY_SAMPLING_FREQUENCY(value) \
-  { le_audio::codec_spec_conf::kLeAudioLtvTypeSamplingFreq, std::vector<uint8_t>({(value) & 0xFF}) }
+  {le_audio::codec_spec_conf::kLeAudioLtvTypeSamplingFreq, std::vector<uint8_t>({(value) & 0xFF})}
 
-#define LTV_ENTRY_FRAME_DURATION(value)                      \
-  {                                                          \
-    le_audio::codec_spec_conf::kLeAudioLtvTypeFrameDuration, \
-            std::vector<uint8_t>({(value) & 0xFF})           \
-  }
+#define LTV_ENTRY_FRAME_DURATION(value) \
+  {le_audio::codec_spec_conf::kLeAudioLtvTypeFrameDuration, std::vector<uint8_t>({(value) & 0xFF})}
 
-#define LTV_ENTRY_AUDIO_CHANNEL_ALLOCATION(value)                                          \
-  {                                                                                        \
-    le_audio::codec_spec_conf::kLeAudioLtvTypeAudioChannelAllocation,                      \
-            std::vector<uint8_t>({(uint8_t)(value) & 0xFF, (uint8_t)((value) << 8) & 0xFF, \
-                                  (uint8_t)((value) << 16) & 0xFF,                         \
-                                  (uint8_t)((value) << 24) & 0xFF})                        \
-  }
+#define LTV_ENTRY_AUDIO_CHANNEL_ALLOCATION(value)                                 \
+  {le_audio::codec_spec_conf::kLeAudioLtvTypeAudioChannelAllocation,              \
+   std::vector<uint8_t>({(uint8_t)(value) & 0xFF, (uint8_t)((value) << 8) & 0xFF, \
+                         (uint8_t)((value) << 16) & 0xFF, (uint8_t)((value) << 24) & 0xFF})}
 
-#define LTV_ENTRY_OCTETS_PER_CODEC_FRAME(value)                                             \
-  {                                                                                         \
-    le_audio::codec_spec_conf::kLeAudioLtvTypeOctetsPerCodecFrame,                          \
-            std::vector<uint8_t>({(uint8_t)(value) & 0xFF, (uint8_t)((value) << 8) & 0xFF}) \
-  }
+#define LTV_ENTRY_OCTETS_PER_CODEC_FRAME(value)                   \
+  {le_audio::codec_spec_conf::kLeAudioLtvTypeOctetsPerCodecFrame, \
+   std::vector<uint8_t>({(uint8_t)(value) & 0xFF, (uint8_t)((value) << 8) & 0xFF})}
 
-#define LTV_ENTRY_FRAME_BLOCKS_PER_SDU(value)                         \
-  {                                                                   \
-    le_audio::codec_spec_conf::kLeAudioLtvTypeCodecFrameBlocksPerSdu, \
-            std::vector<uint8_t>({(value) & 0xFF})                    \
-  }
+#define LTV_ENTRY_FRAME_BLOCKS_PER_SDU(value)                        \
+  {le_audio::codec_spec_conf::kLeAudioLtvTypeCodecFrameBlocksPerSdu, \
+   std::vector<uint8_t>({(value) & 0xFF})}
 
 class LeAudioLtvMap {
 public:

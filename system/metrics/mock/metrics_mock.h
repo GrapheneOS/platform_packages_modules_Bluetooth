@@ -32,8 +32,7 @@ struct LeAudioMetricsCodecInfoVector {
   std::vector<bool> is_gmap_active;
 
   bool operator==(const LeAudioMetricsCodecInfoVector& other) const {
-    return codec_format == other.codec_format &&
-           vendor_company_id == other.vendor_company_id &&
+    return codec_format == other.codec_format && vendor_company_id == other.vendor_company_id &&
            vendor_codec_id == other.vendor_codec_id &&
            sink_sampling_frequency_hz == other.sink_sampling_frequency_hz &&
            source_sampling_frequency_hz == other.source_sampling_frequency_hz &&
@@ -104,8 +103,8 @@ public:
                const std::vector<int64_t>&, const std::vector<int64_t>&,
                const std::vector<int32_t>&, const LeAudioMetricsCodecInfoVector&));
   MOCK_METHOD(void, LogMetricLeAudioBroadcastSessionReported, (int64_t));
-  MOCK_METHOD(void, LogMetricBluetoothQualityReport, (const RawAddress&,
-                                                      const bqr::BqrLinkQualityEvent&));
+  MOCK_METHOD(void, LogMetricBluetoothQualityReport,
+              (const RawAddress&, const bqr::BqrLinkQualityEvent&));
   MOCK_METHOD(void, LogMetricsChannelSoundingRequesterSessionReported,
               (const hci::Address&, const std::vector<int32_t>&, const std::vector<int32_t>&,
                const std::vector<int32_t>&, android::bluetooth::ChannelSoundingStopReason, int32_t,
@@ -122,6 +121,7 @@ public:
                int32_t gatt_characteristic_properties_bitmask, int64_t session_duration_ms,
                android::bluetooth::gatt::GattOffloadErrorEnum error_code, int32_t uid,
                const std::string& attribution_tag));
+  MOCK_METHOD(void, LogBluetoothControllerError, (uint16_t, uint8_t, uint16_t, uint16_t));
 };
 
 }  // namespace bluetooth::metrics

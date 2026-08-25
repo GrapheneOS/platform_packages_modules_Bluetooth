@@ -17,7 +17,6 @@
 #include "avrcp_packet.h"
 
 #include <bit>
-
 #include <iomanip>
 #include <sstream>
 #include <type_traits>

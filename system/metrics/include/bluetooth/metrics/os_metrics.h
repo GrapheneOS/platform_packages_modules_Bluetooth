@@ -24,10 +24,10 @@
 #include <frameworks/proto_logging/stats/enums/bluetooth/hci/enums.pb.h>
 #include <frameworks/proto_logging/stats/enums/bluetooth/le/enums.pb.h>
 #include <frameworks/proto_logging/stats/enums/bluetooth/rfcomm/enums.pb.h>
+#include <hardware/bluetooth.h>
 
 #include <vector>
 
-#include <hardware/bluetooth.h>
 #include "btif/include/btif_bqr.h"
 #include "hci/address.h"
 
@@ -340,13 +340,11 @@ void LogMetricLeAudioConnectionSessionReported(
         const std::vector<int64_t>& streaming_offset_nanos,
         const std::vector<int64_t>& streaming_duration_nanos,
         const std::vector<int32_t>& streaming_context_type,
-        const std::vector<int32_t>& codec_format,
-        const std::vector<int32_t>& vendor_company_id,
+        const std::vector<int32_t>& codec_format, const std::vector<int32_t>& vendor_company_id,
         const std::vector<int32_t>& vendor_codec_id,
         const std::vector<int32_t>& sink_sampling_frequency_hz,
         const std::vector<int32_t>& source_sampling_frequency_hz,
-        const std::vector<bool>& is_dsa_active,
-        const std::vector<bool>& is_gmap_active);
+        const std::vector<bool>& is_dsa_active, const std::vector<bool>& is_gmap_active);
 
 void LogMetricLeAudioBroadcastSessionReported(int64_t duration_nanos);
 
@@ -407,5 +405,25 @@ void LogGattOffloadSessionStateChanged(const hci::Address& address, int32_t sess
 void LogMetricBluetoothPairingTypeEvent(const hci::Address& address, int transport,
                                         const PairingType& pairing_type, bool is_ctkd, bool success,
                                         uint8_t fail_reason);
+
+/**
+ * Log Bluetooth controller error event
+ *
+ * @param opcode 16-bit HCI command opcode
+ * @param status 8-bit HCI error status code
+ * @param manufacturer_id Bluetooth SIG manufacturer ID
+ * @param firmware_version LMP subversion / firmware version
+ */
+void LogBluetoothControllerError(uint16_t opcode, uint8_t status, uint16_t manufacturer_id,
+                                 uint16_t firmware_version);
+
+/**
+ * Maps an 8-bit HCI error status code to the BluetoothControllerErrorReported ErrorType atom enum
+ * value.
+ *
+ * @param status 8-bit HCI error status code
+ * @return integer value corresponding to BluetoothControllerErrorReported.ErrorType
+ */
+int32_t GetControllerErrorTypeFromStatus(uint8_t status);
 
 }  // namespace bluetooth::metrics

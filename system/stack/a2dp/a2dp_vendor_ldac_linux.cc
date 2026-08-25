@@ -20,18 +20,15 @@
 
 bool A2DP_IsCodecValidLdac(const uint8_t* p_codec_info) { return false; }
 
-bool A2DP_VendorUsesRtpHeaderLdac(bool content_protection_enabled,
-                                  const uint8_t* p_codec_info) {
+bool A2DP_VendorUsesRtpHeaderLdac(bool content_protection_enabled, const uint8_t* p_codec_info) {
   return false;
 }
 
-bool A2DP_VendorCodecTypeEqualsLdac(const uint8_t* p_codec_info_a,
-                                    const uint8_t* p_codec_info_b) {
+bool A2DP_VendorCodecTypeEqualsLdac(const uint8_t* p_codec_info_a, const uint8_t* p_codec_info_b) {
   return false;
 }
 
-bool A2DP_VendorCodecEqualsLdac(const uint8_t* p_codec_info_a,
-                                const uint8_t* p_codec_info_b) {
+bool A2DP_VendorCodecEqualsLdac(const uint8_t* p_codec_info_a, const uint8_t* p_codec_info_b) {
   return false;
 }
 

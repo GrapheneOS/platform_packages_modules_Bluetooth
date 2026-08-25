@@ -183,7 +183,9 @@ static int add_sdp_by_uuid(const char* name, const Uuid& uuid, const uint16_t ch
   // UUID array in the macro and serves no other purpose as the conversion
   // macros are not hygenic.
 
-  { ARRAY_TO_BE_STREAM(tmp, uuid.To128BitBE().data(), UUID_MAX_LENGTH); }
+  {
+    ARRAY_TO_BE_STREAM(tmp, uuid.To128BitBE().data(), UUID_MAX_LENGTH);
+  }
 
   stage = "service_class_sequence";
   if (!get_legacy_stack_sdp_api()->SDP_AddSequence(handle, (uint16_t)ATTR_ID_SERVICE_CLASS_ID_LIST,

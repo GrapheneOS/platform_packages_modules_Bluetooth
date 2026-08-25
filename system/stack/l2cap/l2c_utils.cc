@@ -1540,7 +1540,7 @@ bool l2cu_start_post_bond_timer(uint16_t handle) {
 
     default:
       log::warn("Will not start post bond timer with link state:{}",
-                 link_state_text(p_lcb->link_state));
+                link_state_text(p_lcb->link_state));
       break;
   }
   return false;
@@ -1572,8 +1572,8 @@ void l2cu_release_ccb(tL2C_CCB* p_ccb) {
 
   if (p_rcb && p_lcb && p_ccb->chnl_state >= CST_OPEN) {
     if (bluetooth::shim::GetSnoopLogger() != nullptr) {
-      bluetooth::shim::GetSnoopLogger()->SetL2capChannelClose(p_lcb->Handle(),
-                                                              p_ccb->local_cid, p_ccb->remote_cid);
+      bluetooth::shim::GetSnoopLogger()->SetL2capChannelClose(p_lcb->Handle(), p_ccb->local_cid,
+                                                              p_ccb->remote_cid);
     }
   }
 
@@ -1651,12 +1651,11 @@ void l2cu_release_ccb(tL2C_CCB* p_ccb) {
           log::warn("disconnecting the LE link");
           l2cu_no_dynamic_ccbs(p_lcb);
         }
-        log::verbose("l2cu_release_ccb: triggered_le_acl_conn: {}",
-                p_lcb->triggered_le_acl_conn);
+        log::verbose("l2cu_release_ccb: triggered_le_acl_conn: {}", p_lcb->triggered_le_acl_conn);
         if (p_lcb->triggered_le_acl_conn > 0) {
           p_lcb->triggered_le_acl_conn--;
           if (com_android_bluetooth_flags_cancel_pending_le_conn_on_socket_close() &&
-                p_lcb->triggered_le_acl_conn == 0) {
+              p_lcb->triggered_le_acl_conn == 0) {
             if (!connection_manager::direct_connect_remove(CONN_MGR_ID_L2CAP,
                                                            p_lcb->remote_bd_addr)) {
               log::warn("Error removing direct connect entry for {}", p_lcb->remote_bd_addr);
@@ -3752,7 +3751,7 @@ void l2cu_update_outstanding_packets_lcb(tL2C_LCB* p_lcb, uint16_t num_sent) {
   for (tL2C_CCB* p_ccb = p_lcb->ccb_queue.p_first_ccb; p_ccb; p_ccb = p_ccb->p_next_ccb) {
     if (p_ccb->tx_packet_complete_cb) {
       log::verbose("handle:0x{:04x}, num_sent:{}, CCB CID:0x{:04x}", p_lcb->Handle(), num_sent,
-                 p_ccb->local_cid);
+                   p_ccb->local_cid);
       p_ccb->tx_packet_complete_cb(p_ccb, num_sent);
     }
   }

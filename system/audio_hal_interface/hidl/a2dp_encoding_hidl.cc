@@ -448,8 +448,9 @@ btav_a2dp_codec_sample_rate_t get_supported_pcm_sample_rates() {
 
   btav_a2dp_codec_sample_rate_t sample_rates = BTAV_A2DP_CODEC_SAMPLE_RATE_NONE;
   for (auto const& capability : capabilities) {
-    if (capability.getDiscriminator() != AudioCapabilities::hidl_discriminator::pcmCapabilities)
+    if (capability.getDiscriminator() != AudioCapabilities::hidl_discriminator::pcmCapabilities) {
       continue;
+    }
     auto const& pcm_caps = capability.pcmCapabilities();
     if (pcm_caps.sampleRate & SampleRate::RATE_44100) {
       sample_rates |= BTAV_A2DP_CODEC_SAMPLE_RATE_44100;

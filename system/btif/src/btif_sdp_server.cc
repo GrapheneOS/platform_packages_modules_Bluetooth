@@ -143,9 +143,7 @@ static void cleanup_in_main_thread() {
   }
 }
 
-void sdp_server_cleanup() {
-  get_main_thread()->DoInThreadSynchronously(&cleanup_in_main_thread);
-}
+void sdp_server_cleanup() { get_main_thread()->DoInThreadSynchronously(&cleanup_in_main_thread); }
 
 int get_sdp_records_size(bluetooth_sdp_record* in_record, int count) {
   bluetooth_sdp_record* record = in_record;
@@ -225,7 +223,6 @@ static int alloc_sdp_slot_in_main_thread(bluetooth_sdp_record* in_record) {
                  record->ops.supported_formats_list_len);
   }
 
-
   for (int i = 0; i < MAX_SDP_SLOTS; i++) {
     if (sdp_slots[i].state == SDP_RECORD_FREE) {
       sdp_slots[i].state = SDP_RECORD_ALLOCED;
@@ -252,7 +249,6 @@ static int free_sdp_slot(int id) {
     return handle;
   }
 
-
   handle = sdp_slots[id].sdp_handle;
   sdp_slots[id].sdp_handle = 0;
   if (sdp_slots[id].state != SDP_RECORD_FREE) {
@@ -260,7 +256,6 @@ static int free_sdp_slot(int id) {
     record = sdp_slots[id].record_data;
   }
   sdp_slots[id].state = SDP_RECORD_FREE;
-
 
   if (record != NULL) {
     osi_free(record);
@@ -295,9 +290,7 @@ static const sdp_slot_t* start_create_sdp(int id) {
   return get_main_thread()->DoInThreadSynchronously(&start_create_sdp_in_main_thread, id);
 }
 
-static void set_sdp_handle_in_main_thread(int id, int handle) {
-  sdp_slots[id].sdp_handle = handle;
-}
+static void set_sdp_handle_in_main_thread(int id, int handle) { sdp_slots[id].sdp_handle = handle; }
 
 static void set_sdp_handle(int id, int handle) {
   return get_main_thread()->DoInThreadSynchronously(&set_sdp_handle_in_main_thread, id, handle);
@@ -321,8 +314,8 @@ static BtStatus create_sdp_record_in_main_thread(bluetooth_sdp_record* record, i
 }
 
 BtStatus create_sdp_record(bluetooth_sdp_record* record, int* record_handle) {
-  return get_main_thread()->DoInThreadSynchronously(&create_sdp_record_in_main_thread,
-                                                  record, record_handle);
+  return get_main_thread()->DoInThreadSynchronously(&create_sdp_record_in_main_thread, record,
+                                                    record_handle);
 }
 
 static BtStatus remove_sdp_record_in_main_thread(int record_id) {
@@ -377,8 +370,7 @@ static BtStatus remove_sdp_record_in_main_thread(int record_id) {
 }
 
 BtStatus remove_sdp_record(int record_id) {
-  return get_main_thread()->DoInThreadSynchronously(&remove_sdp_record_in_main_thread,
-                                                  record_id);
+  return get_main_thread()->DoInThreadSynchronously(&remove_sdp_record_in_main_thread, record_id);
 }
 
 /******************************************************************************
@@ -458,8 +450,7 @@ static void handle_create_record_event_in_main_thread(int id) {
 }
 
 void on_create_record_event(int id) {
-  get_main_thread()->DoInThreadSynchronously(&handle_create_record_event_in_main_thread,
-                                                  id);
+  get_main_thread()->DoInThreadSynchronously(&handle_create_record_event_in_main_thread, id);
 }
 
 static void handle_remove_record_event_in_main_thread(int handle) {
@@ -476,8 +467,7 @@ static void handle_remove_record_event_in_main_thread(int handle) {
 }
 
 void on_remove_record_event(int id) {
-  get_main_thread()->DoInThreadSynchronously(&handle_remove_record_event_in_main_thread,
-                                                  id);
+  get_main_thread()->DoInThreadSynchronously(&handle_remove_record_event_in_main_thread, id);
 }
 
 /****

@@ -44,8 +44,6 @@ import pandora.MediaPlayerProto.ShuffleMode
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class MediaPlayer(val context: Context) : MediaPlayerImplBase(), Closeable {
-    private val TAG = "PandoraMediaPlayer"
-
     private val scope: CoroutineScope
 
     init {
@@ -155,7 +153,7 @@ class MediaPlayer(val context: Context) : MediaPlayerImplBase(), Closeable {
         responseObserver: StreamObserver<Empty>,
     ) {
         grpcUnary(scope, responseObserver) {
-            when (request.mode!!) {
+            when (request.mode) {
                 ShuffleMode.NONE ->
                     MediaPlayerBrowserService.instance.setShuffleMode(SHUFFLE_MODE_NONE)
                 ShuffleMode.ALL ->
@@ -256,5 +254,9 @@ class MediaPlayer(val context: Context) : MediaPlayerImplBase(), Closeable {
     override fun close() {
         // Deinit the CoroutineScope
         scope.cancel()
+    }
+
+    private companion object {
+        const val TAG = "PandoraMediaPlayer"
     }
 }

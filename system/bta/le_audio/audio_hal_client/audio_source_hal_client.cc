@@ -337,7 +337,7 @@ bool SourceImpl::OnMetadataUpdateReq(const source_metadata_v7_t& source_metadata
                                      DsaMode dsa_mode) {
   std::lock_guard<std::mutex> guard(audioSourceCallbacksMutex_);
   if (audioSourceCallbacks_ == nullptr) {
-    log::error("audio receiver not started");
+    log::error("audioSourceCallbacks_ not set");
     return false;
   }
 
@@ -371,8 +371,8 @@ bool SourceImpl::Start(const LeAudioCodecConfiguration& codec_configuration,
   }
 
   log::debug("bit rate: {}, num channels: {}, sample rate: {}, data interval: {}",
-            codec_configuration.bits_per_sample, codec_configuration.num_channels,
-            codec_configuration.sample_rate, codec_configuration.data_interval_us);
+             codec_configuration.bits_per_sample, codec_configuration.num_channels,
+             codec_configuration.sample_rate, codec_configuration.data_interval_us);
 
   sStats.Reset();
 

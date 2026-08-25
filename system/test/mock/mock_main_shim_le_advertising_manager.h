@@ -83,6 +83,6 @@ public:
   MOCK_METHOD((void), GetOwnAddress,
               (uint8_t advertiser_id, ::BleAdvertiserInterface::GetAddressCallback cb), (override));
   MOCK_METHOD((void), RegisterCallbacks, (::AdvertisingCallbacks * callbacks), (override));
-  MOCK_METHOD((void), RegisterCallbacksNative,
-              (::AdvertisingCallbacks * callbacks, uint8_t app_id), (override));
+  MOCK_METHOD((void), RegisterCallbacksNative, (::AdvertisingCallbacks * callbacks, uint8_t app_id),
+              (override));
 };

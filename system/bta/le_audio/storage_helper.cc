@@ -265,7 +265,7 @@ bool SerializeAses(const bluetooth::le_audio::LeAudioDevice* leAudioDevice,
 
   auto num_of_ases = leAudioDevice->ases_.size();
   log::verbose("device: {}, number of ases {}", leAudioDevice->address_,
-             static_cast<int>(num_of_ases));
+               static_cast<int>(num_of_ases));
 
   if (num_of_ases == 0 || (num_of_ases > std::numeric_limits<uint8_t>::max())) {
     log::warn("No ases available for device {}", leAudioDevice->address_);

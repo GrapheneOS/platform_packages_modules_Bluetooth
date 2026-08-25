@@ -99,20 +99,20 @@ struct BtaJvPcb {
   BtaJvState state;      // the state of this control block
   uint8_t max_sess;      // max sessions
   uint32_t rfcomm_slot_id;
-  bool cong;               // true, if congested
-  BtaJvPmCb* p_pm_cb;      // ptr to pm control block, NULL: unused
+  bool cong;           // true, if congested
+  BtaJvPmCb* p_pm_cb;  // ptr to pm control block, NULL: unused
 };
 
 /* JV RFCOMM control block */
 struct BtaJvRfcommCb {
-  tBTA_JV_RFCOMM_CBACK* p_cback;                  // the callback function
-  uint8_t port_hdls[BTA_JV_MAX_RFC_SR_SESSION];   // array of port handles based on session index
-  tBTA_SERVICE_ID sec_id;                         // service id
-  uint8_t handle;                                 // index: the handle reported to java app
-  uint8_t scn;                                    // the scn of the server
-  uint8_t max_sess;                               // max sessions
-  int curr_sess;                                  // current sessions count
-  RfcommCfgInfo cfg;                              // stored config
+  tBTA_JV_RFCOMM_CBACK* p_cback;                 // the callback function
+  uint8_t port_hdls[BTA_JV_MAX_RFC_SR_SESSION];  // array of port handles based on session index
+  tBTA_SERVICE_ID sec_id;                        // service id
+  uint8_t handle;                                // index: the handle reported to java app
+  uint8_t scn;                                   // the scn of the server
+  uint8_t max_sess;                              // max sessions
+  int curr_sess;                                 // current sessions count
+  RfcommCfgInfo cfg;                             // stored config
 };
 
 /* JV control block */

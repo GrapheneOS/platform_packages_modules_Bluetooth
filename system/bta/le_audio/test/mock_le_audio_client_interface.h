@@ -28,9 +28,9 @@ namespace bluetooth::audio::le_audio {
  */
 class MockLeAudioClientInterface : public LeAudioClientInterface {
 public:
-  MOCK_METHOD(Sink *, GetSink, (StreamCallbacks, bluetooth::common::MessageLoopThread*, bool));
+  MOCK_METHOD(Sink*, GetSink, (StreamCallbacks, bluetooth::common::MessageLoopThread*, bool));
   MOCK_METHOD(bool, ReleaseSink, (Sink*));
-  MOCK_METHOD(Source *, GetSource, (StreamCallbacks, bluetooth::common::MessageLoopThread*));
+  MOCK_METHOD(Source*, GetSource, (StreamCallbacks, bluetooth::common::MessageLoopThread*));
   MOCK_METHOD(bool, ReleaseSource, (Source*));
 };
 

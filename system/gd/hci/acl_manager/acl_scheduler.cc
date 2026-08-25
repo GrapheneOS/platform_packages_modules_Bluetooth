@@ -171,9 +171,7 @@ struct AclScheduler::impl {
     }
   }
 
-  void Stop() {
-    stopped_ = true;
-  }
+  void Stop() { stopped_ = true; }
 
 private:
   bool ready_to_send_next_operation() const {
@@ -215,7 +213,6 @@ private:
             stopped_, pending_outgoing_operations_.empty(), outgoing_entry_.has_value(),
             incoming_connecting_address_set_.empty());
 
-
     // log the contents of the pending_outgoing_operations_
     if (!pending_outgoing_operations_.empty()) {
       std::stringstream log_message;
@@ -226,7 +223,6 @@ private:
       log::info("{}", log_message.str());
     }
 
-
     // Aggregate contents of the incoming_connecting_address_set_
     if (!incoming_connecting_address_set_.empty()) {
       std::stringstream log_message;
@@ -236,7 +232,6 @@ private:
       }
       log::info("{}", log_message.str());
     }
-
 
     // Aggregate contents of the outgoing_entry_
     if (outgoing_entry_.has_value()) {

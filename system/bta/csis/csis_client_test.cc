@@ -599,8 +599,7 @@ protected:
 
     // 2. Mock GetServices to return nullptr
     // This simulates the condition that causes the crash
-    EXPECT_CALL(gatt_interface, GetServices(conn_id))
-        .WillRepeatedly(Return(nullptr));
+    EXPECT_CALL(gatt_interface, GetServices(conn_id)).WillRepeatedly(Return(nullptr));
 
     // 3. Expectation: The client should close the connection safely
     EXPECT_CALL(gatt_interface, Close(conn_id)).Times(1);

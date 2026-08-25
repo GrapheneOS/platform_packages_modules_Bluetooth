@@ -20,7 +20,7 @@
 #include <gtest/gtest.h>
 
 #include "hci/hci_layer_fake.h"
-#include "osi/include/alarm.h"
+#include "osi/mock/mock_osi_thread.h"
 #include "stack/btm/btm_int_types.h"
 #include "stack/btm/internal/btm_api.h"
 #include "stack/include/hci_error_code.h"
@@ -43,15 +43,13 @@ class BtmRnrTest : public ::testing::Test {
 protected:
   void SetUp() override {
     reset_mock_function_count_map();
+    fake_osi_ = std::make_unique<test::fake::FakeOsi>();
     btm_cb = {};
-    btm_cb.rnr.remote_name_timer = alarm_new("btm_rnr_timer");
   }
 
-  void TearDown() override {
-    alarm_free(btm_cb.rnr.remote_name_timer);
-    btm_cb.rnr.remote_name_timer = nullptr;
-    alarm_cleanup();
-  }
+  void TearDown() override { fake_osi_.reset(); }
+
+  std::unique_ptr<test::fake::FakeOsi> fake_osi_;
 };
 
 class BtmRnrActiveTest : public BtmRnrTest {
@@ -68,7 +66,6 @@ protected:
       gBTM_REMOTE_DEV_NAME = *name;
       gBTM_REMOTE_DEV_NAME_sent = true;
     };
-    alarm_set_on_mloop(btm_cb.rnr.remote_name_timer, 10000, [](void*) {}, nullptr);
   }
 
   void TearDown() override { BtmRnrTest::TearDown(); }
@@ -80,7 +77,7 @@ TEST_F(BtmRnrActiveTest, btm_process_remote_name__typical) {
   ASSERT_FALSE(btm_cb.rnr.remname_active);
   ASSERT_EQ(btm_cb.rnr.remname_bda, RawAddress::kEmpty);
   ASSERT_EQ(btm_cb.rnr.remname_dev_type, BT_DEVICE_TYPE_UNKNOWN);
-  ASSERT_FALSE(alarm_is_scheduled(btm_cb.rnr.remote_name_timer));
+  ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
 
   ASSERT_TRUE(gBTM_REMOTE_DEV_NAME_sent);
   ASSERT_EQ(tBTM_STATUS::BTM_SUCCESS, gBTM_REMOTE_DEV_NAME.btm_status);
@@ -95,7 +92,7 @@ TEST_F(BtmRnrActiveTest, btm_process_remote_name__no_name) {
   ASSERT_FALSE(btm_cb.rnr.remname_active);
   ASSERT_EQ(btm_cb.rnr.remname_bda, RawAddress::kEmpty);
   ASSERT_EQ(btm_cb.rnr.remname_dev_type, BT_DEVICE_TYPE_UNKNOWN);
-  ASSERT_FALSE(alarm_is_scheduled(btm_cb.rnr.remote_name_timer));
+  ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
 
   ASSERT_TRUE(gBTM_REMOTE_DEV_NAME_sent);
   ASSERT_EQ(tBTM_STATUS::BTM_SUCCESS, gBTM_REMOTE_DEV_NAME.btm_status);
@@ -110,7 +107,7 @@ TEST_F(BtmRnrActiveTest, btm_process_remote_name__bad_status) {
   ASSERT_FALSE(btm_cb.rnr.remname_active);
   ASSERT_EQ(btm_cb.rnr.remname_bda, RawAddress::kEmpty);
   ASSERT_EQ(btm_cb.rnr.remname_dev_type, BT_DEVICE_TYPE_UNKNOWN);
-  ASSERT_FALSE(alarm_is_scheduled(btm_cb.rnr.remote_name_timer));
+  ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
 
   ASSERT_TRUE(gBTM_REMOTE_DEV_NAME_sent);
   ASSERT_EQ(tBTM_STATUS::BTM_BAD_VALUE_RET, gBTM_REMOTE_DEV_NAME.btm_status);
@@ -125,7 +122,7 @@ TEST_F(BtmRnrActiveTest, btm_process_remote_name__no_address) {
   ASSERT_FALSE(btm_cb.rnr.remname_active);
   ASSERT_EQ(btm_cb.rnr.remname_bda, RawAddress::kEmpty);
   ASSERT_EQ(btm_cb.rnr.remname_dev_type, BT_DEVICE_TYPE_UNKNOWN);
-  ASSERT_FALSE(alarm_is_scheduled(btm_cb.rnr.remote_name_timer));
+  ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
 
   ASSERT_TRUE(gBTM_REMOTE_DEV_NAME_sent);
   ASSERT_EQ(tBTM_STATUS::BTM_SUCCESS, gBTM_REMOTE_DEV_NAME.btm_status);
@@ -141,7 +138,7 @@ TEST_F(BtmRnrActiveTest, btm_process_remote_name__different_address) {
   ASSERT_TRUE(btm_cb.rnr.remname_active);
   ASSERT_NE(btm_cb.rnr.remname_bda, RawAddress::kEmpty);
   ASSERT_NE(btm_cb.rnr.remname_dev_type, BT_DEVICE_TYPE_UNKNOWN);
-  ASSERT_TRUE(alarm_is_scheduled(btm_cb.rnr.remote_name_timer));
+  ASSERT_EQ(0, get_func_call_count("alarm_cancel"));
 
   ASSERT_FALSE(gBTM_REMOTE_DEV_NAME_sent);
 }

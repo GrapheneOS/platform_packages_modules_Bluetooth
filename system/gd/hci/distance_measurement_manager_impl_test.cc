@@ -2455,8 +2455,8 @@ TEST_F(DistanceMeasurementManagerTest, audio_streaming_dynamic_recreation) {
   cs_requester_.test_hci_layer_->IncomingEvent(LeCsSecurityEnableStatusBuilder::Create(
           /*status=*/ErrorCode::SUCCESS,
           /*num_hci_command_packets=*/0xFF));
-  cs_requester_.test_hci_layer_->IncomingLeMetaEvent(LeCsSecurityEnableCompleteBuilder::Create(
-          ErrorCode::SUCCESS, params.connection_handle));
+  cs_requester_.test_hci_layer_->IncomingLeMetaEvent(
+          LeCsSecurityEnableCompleteBuilder::Create(ErrorCode::SUCCESS, params.connection_handle));
   cs_requester_.sync_client_handler();
 
   CommandView procedure_enable_command =

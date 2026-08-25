@@ -27,12 +27,12 @@ import pandora.AvrcpProto.*
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class Avrcp(val context: Context) : AVRCPImplBase(), Closeable {
-    private val TAG = "PandoraAvrcp"
-
     private val scope: CoroutineScope
 
     private val bluetoothManager =
-        context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+        requireNotNull(context.getSystemService(BluetoothManager::class.java)) {
+            "BluetoothManager service not available"
+        }
     private val bluetoothAdapter = bluetoothManager.adapter
 
     init {
@@ -43,5 +43,9 @@ class Avrcp(val context: Context) : AVRCPImplBase(), Closeable {
     override fun close() {
         // Deinit the CoroutineScope
         scope.cancel()
+    }
+
+    private companion object {
+        const val TAG = "PandoraAvrcp"
     }
 }

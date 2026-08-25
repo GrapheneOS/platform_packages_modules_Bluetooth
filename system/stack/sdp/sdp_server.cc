@@ -436,8 +436,8 @@ static void process_service_attr_req(tCONN_CB* p_ccb, uint16_t trans_num, uint16
 
     attr_len = sdpu_get_attrib_entry_len(p_attr);
     if (p_attr->len > SDP_MAX_ATTR_LEN) {
-      log::error("SDP attr too big: SDP_MAX_ATTR_LEN={},attr_len={},val_len={}",
-                 SDP_MAX_ATTR_LEN, attr_len, p_attr->len);
+      log::error("SDP attr too big: SDP_MAX_ATTR_LEN={},attr_len={},val_len={}", SDP_MAX_ATTR_LEN,
+                 attr_len, p_attr->len);
       sdpu_build_n_send_error(p_ccb, trans_num, tSDP_STATUS::SDP_NO_RESOURCES, NULL);
       return;
     }
@@ -717,8 +717,8 @@ static void process_service_search_attr_req(tCONN_CB* p_ccb, uint16_t trans_num,
 
       attr_len = sdpu_get_attrib_entry_len(p_attr);
       if (p_attr->len > SDP_MAX_ATTR_LEN) {
-        log::error("SDP attr too big: SDP_MAX_ATTR_LEN={},attr_len={},val_len={}",
-                   SDP_MAX_ATTR_LEN, attr_len, p_attr->len);
+        log::error("SDP attr too big: SDP_MAX_ATTR_LEN={},attr_len={},val_len={}", SDP_MAX_ATTR_LEN,
+                   attr_len, p_attr->len);
         sdpu_build_n_send_error(p_ccb, trans_num, tSDP_STATUS::SDP_NO_RESOURCES, NULL);
         return;
       }

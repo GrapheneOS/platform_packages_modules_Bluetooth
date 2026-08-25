@@ -60,9 +60,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import pandora.HostProto.Connection
 import pandora.OsProto.InternalConnectionRef
 
-private const val TAG = "PandoraUtils"
-private val alphanumeric = ('A'..'Z') + ('a'..'z') + ('0'..'9')
-
 val initiatedConnection = HashSet<BluetoothDevice>()
 val waitedAclConnection = HashSet<BluetoothDevice>()
 val waitedAclDisconnection = HashSet<BluetoothDevice>()
@@ -299,7 +296,10 @@ fun <T> grpcServerStream(
 fun <T> getProfileProxy(context: Context, profile: Int): T {
     var proxy: BluetoothProfile?
     runBlocking {
-        val bluetoothManager = context.getSystemService(BluetoothManager::class.java)!!
+        val bluetoothManager =
+            requireNotNull(context.getSystemService(BluetoothManager::class.java)) {
+                "BluetoothManager service not available"
+            }
         val bluetoothAdapter = bluetoothManager.adapter
 
         val flow = callbackFlow {
@@ -316,16 +316,20 @@ fun <T> getProfileProxy(context: Context, profile: Int): T {
 
             awaitClose {}
         }
-        proxy = withTimeoutOrNull(5_000) { flow.first() }
+        proxy = withTimeoutOrNull(PROXY_TIMEOUT_MS) { flow.first() }
     }
     if (proxy == null) {
         Log.w(TAG, "profile proxy $profile is null")
     }
-    return proxy!! as T
+    return checkNotNull(proxy as? T) { "Profile proxy $profile is null or invalid type" }
 }
 
 fun Intent.getBluetoothDeviceExtra(): BluetoothDevice =
-    this.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)!!
+    requireNotNull(
+        this.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+    ) {
+        "BluetoothDevice extra is missing from intent: $this"
+    }
 
 fun ByteString.decodeAsMacAddressToString(): String =
     MacAddress.fromBytes(this.toByteArray()).toString().uppercase()
@@ -342,8 +346,8 @@ val Connection.address: String
 val Connection.transport: Int
     get() = InternalConnectionRef.parseFrom(this.cookie.value).transport
 
-fun BluetoothDevice.toByteString() =
-    ByteString.copyFrom(MacAddress.fromString(this.address).toByteArray())!!
+fun BluetoothDevice.toByteString(): ByteString =
+    ByteString.copyFrom(MacAddress.fromString(this.address).toByteArray())
 
 fun BluetoothDevice.toConnection(transport: Int): Connection {
     val internal_connection_ref =
@@ -412,3 +416,7 @@ fun buildAudioTrack(
 fun generateAlphanumericString(length: Int): String {
     return buildString { repeat(length) { append(alphanumeric.random()) } }
 }
+
+private const val TAG = "PandoraUtils"
+private const val PROXY_TIMEOUT_MS = 5000L
+private val alphanumeric = ('A'..'Z') + ('a'..'z') + ('0'..'9')

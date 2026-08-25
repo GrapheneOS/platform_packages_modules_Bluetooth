@@ -42,4 +42,3 @@ public:
 
   static void SetInstance(MockBtaHfClientApi* ptr);
 };
-

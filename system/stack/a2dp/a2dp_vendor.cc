@@ -48,14 +48,12 @@ bool A2DP_IsVendorSourceCodecValid(const uint8_t* p_codec_info) {
   uint16_t codec_id = A2DP_VendorCodecGetCodecId(p_codec_info);
 
   // Check for aptX
-  if (vendor_id == A2DP_APTX_VENDOR_ID &&
-      codec_id == A2DP_APTX_CODEC_ID_BLUETOOTH) {
+  if (vendor_id == A2DP_APTX_VENDOR_ID && codec_id == A2DP_APTX_CODEC_ID_BLUETOOTH) {
     return A2DP_IsCodecValidAptx(p_codec_info);
   }
 
   // Check for aptX-HD
-  if (vendor_id == A2DP_APTX_HD_VENDOR_ID &&
-      codec_id == A2DP_APTX_HD_CODEC_ID_BLUETOOTH) {
+  if (vendor_id == A2DP_APTX_HD_VENDOR_ID && codec_id == A2DP_APTX_HD_CODEC_ID_BLUETOOTH) {
     return A2DP_IsCodecValidAptxHd(p_codec_info);
   }
 
@@ -118,14 +116,12 @@ bool A2DP_IsVendorPeerSinkCodecValid(const uint8_t* p_codec_info) {
   uint16_t codec_id = A2DP_VendorCodecGetCodecId(p_codec_info);
 
   // Check for aptX
-  if (vendor_id == A2DP_APTX_VENDOR_ID &&
-      codec_id == A2DP_APTX_CODEC_ID_BLUETOOTH) {
+  if (vendor_id == A2DP_APTX_VENDOR_ID && codec_id == A2DP_APTX_CODEC_ID_BLUETOOTH) {
     return A2DP_IsCodecValidAptx(p_codec_info);
   }
 
   // Check for aptX-HD
-  if (vendor_id == A2DP_APTX_HD_VENDOR_ID &&
-      codec_id == A2DP_APTX_HD_CODEC_ID_BLUETOOTH) {
+  if (vendor_id == A2DP_APTX_HD_VENDOR_ID && codec_id == A2DP_APTX_HD_CODEC_ID_BLUETOOTH) {
     return A2DP_IsCodecValidAptxHd(p_codec_info);
   }
 

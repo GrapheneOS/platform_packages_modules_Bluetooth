@@ -3073,8 +3073,7 @@ static void offload_vendor_callback(tBTM_VSC_CMPL* param) {
   if (param->param_len >= 2) {
     value.status = static_cast<tBTA_AV_STATUS>(param->p_param_buf[0]);
     sub_opcode = param->p_param_buf[1];
-    log::debug("param_len={} status={} sub_opcode={}", param->param_len, value.status,
-               sub_opcode);
+    log::debug("param_len={} status={} sub_opcode={}", param->param_len, value.status, sub_opcode);
   } else {
     log::warn("Invalid VSC param_len={}, defaulting to error status", param->param_len);
     value.status = BTA_AV_FAIL;

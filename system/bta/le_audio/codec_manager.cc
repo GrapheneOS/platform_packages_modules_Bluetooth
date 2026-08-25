@@ -122,7 +122,7 @@ public:
     }
 
     if (!LeAudioHalVerifier::SupportsLeAudioHardwareOffload()) {
-      log::warn("HAL not support hardware offload");
+      log::warn("HAL does not support hardware offload");
       return;
     }
 

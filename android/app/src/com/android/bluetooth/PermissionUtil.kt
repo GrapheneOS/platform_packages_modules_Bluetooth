@@ -514,7 +514,7 @@ object PermissionUtil {
             context.checkCallingOrSelfPermission(BLUETOOTH_PRIVILEGED) !=
                 PackageManager.PERMISSION_GRANTED
         ) {
-            enforceCdmAssociation(cdm, context, source.packageName!!, device)
+            enforceCdmAssociation(cdm, context, source.packageName!!, source.uid, device)
         }
     }
 
@@ -525,6 +525,7 @@ object PermissionUtil {
      * @param cdm the CompanionDeviceManager object
      * @param context the Bluetooth AdapterService context
      * @param callingPackage the calling package
+     * @param callingUid the calling uid
      * @param device the remote BluetoothDevice
      * @return `true` if there is a CDM association
      * @throws SecurityException if the package name does not match the uid or the association
@@ -534,9 +535,9 @@ object PermissionUtil {
         cdm: CompanionDeviceManager,
         context: Context,
         callingPackage: String,
+        callingUid: Int,
         device: BluetoothDevice,
     ): Boolean {
-        val callingUid = Binder.getCallingUid()
         if (!context.isPackageNameAccurate(callingPackage, callingUid)) {
             throw SecurityException(
                 "hasCdmAssociation: Package name $callingPackage is" +

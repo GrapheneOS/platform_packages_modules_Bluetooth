@@ -81,7 +81,7 @@ void l2c_link_hci_conn_comp(tHCI_STATUS status, uint16_t handle, const RawAddres
       return;
     }
     log::verbose("Allocated l2cap control block for new connection state:{}",
-               link_state_text(p_lcb->link_state));
+                 link_state_text(p_lcb->link_state));
     p_lcb->link_state = LST_CONNECTING;
   }
 
@@ -162,7 +162,7 @@ void l2c_link_hci_conn_comp(tHCI_STATUS status, uint16_t handle, const RawAddres
     } else /* there are any CCBs remaining */
     {
       if ((ci.hci_status == HCI_ERR_CONNECTION_EXISTS) ||
-           ci.hci_status == HCI_ERR_CONTROLLER_BUSY) {
+          ci.hci_status == HCI_ERR_CONTROLLER_BUSY) {
         /* we are in collision situation, wait for connecttion request from
          * controller */
         p_lcb->link_state = LST_CONNECTING;
@@ -188,7 +188,7 @@ void l2c_link_sec_comp(RawAddress p_bda, tBT_TRANSPORT transport, void* p_ref_da
   tL2C_CCB* p_ccb;
 
   log::verbose("btm_status={}, BD_ADDR={}, transport={}", btm_status_text(btm_status), p_bda,
-             bt_transport_text(transport));
+               bt_transport_text(transport));
 
   if (btm_status == tBTM_STATUS::BTM_SUCCESS_NO_SECURITY) {
     btm_status = tBTM_STATUS::BTM_SUCCESS;
@@ -581,8 +581,7 @@ void l2c_link_adjust_allocation(void) {
 
   /* now adjust high priority link quota */
   low_quota = num_lowpri_links ? 1 : 0;
-  if (controller_xmit_quota <= low_quota ||
-      num_hipri_links > (controller_xmit_quota - low_quota)) {
+  if (controller_xmit_quota <= low_quota || num_hipri_links > (controller_xmit_quota - low_quota)) {
     // Too many high priority links are open and the ACL
     // data buffers cannot be fairly distributed.
     log::warn("Unable to satisfy high priority link quotas. Degrading to round-robin allocation");
@@ -590,9 +589,8 @@ void l2c_link_adjust_allocation(void) {
     num_lowpri_links += num_hipri_links;
   } else if (num_hipri_links > 0) {
     // Select the highest quota per link for high priority links.
-    high_pri_link_quota = std::min<uint16_t>(
-        L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A,
-        (controller_xmit_quota - low_quota) / num_hipri_links);
+    high_pri_link_quota = std::min<uint16_t>(L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A,
+                                             (controller_xmit_quota - low_quota) / num_hipri_links);
   }
 
   /* Work out the xmit quota and buffer quota high and low priorities */
@@ -646,20 +644,19 @@ void l2c_link_adjust_allocation(void) {
       }
 
       log::verbose("l2c_link_adjust_allocation LCB {}   Priority: {}  XmitQuota: {}", yy,
-                 p_lcb->acl_priority, p_lcb->link_xmit_quota);
+                   p_lcb->acl_priority, p_lcb->link_xmit_quota);
 
       log::verbose("SentNotAcked: {}  RRUnacked: {}", p_lcb->sent_not_acked,
-                 l2cb.round_robin_unacked);
+                   l2cb.round_robin_unacked);
 
       /* There is a special case where we have readjusted the link quotas and */
       /* this link may have sent anything but some other link sent packets so */
       /* so we may need a timer to kick off this link's transmissions. */
       if (p_lcb->link_xmit_data_q != nullptr) {
-        if ((p_lcb->link_state == LST_CONNECTED) &&
-            !list_is_empty(p_lcb->link_xmit_data_q) &&
+        if ((p_lcb->link_state == LST_CONNECTED) && !list_is_empty(p_lcb->link_xmit_data_q) &&
             (p_lcb->sent_not_acked < p_lcb->link_xmit_quota)) {
-              alarm_set_on_mloop(p_lcb->l2c_lcb_timer, L2CAP_LINK_FLOW_CONTROL_TIMEOUT_MS,
-                           l2c_lcb_timer_timeout, p_lcb);
+          alarm_set_on_mloop(p_lcb->l2c_lcb_timer, L2CAP_LINK_FLOW_CONTROL_TIMEOUT_MS,
+                             l2c_lcb_timer_timeout, p_lcb);
         }
       } else {
         log::warn("link_xmit_data_q is null");
@@ -1004,8 +1001,8 @@ static void l2c_link_send_to_lower_ble(tL2C_LCB* p_lcb, BT_HDR* p_buf) {
   }
 
   log::verbose("TotalWin={},Hndl=0x{:x},Quota={},Unack={},RRQuota={},RRUnack={}",
-             l2cb.controller_le_xmit_window, p_lcb->Handle(), p_lcb->link_xmit_quota,
-             p_lcb->sent_not_acked, l2cb.ble_round_robin_quota, l2cb.ble_round_robin_unacked);
+               l2cb.controller_le_xmit_window, p_lcb->Handle(), p_lcb->link_xmit_quota,
+               p_lcb->sent_not_acked, l2cb.ble_round_robin_quota, l2cb.ble_round_robin_unacked);
 }
 
 static void l2c_link_send_to_lower(tL2C_LCB* p_lcb, BT_HDR* p_buf,

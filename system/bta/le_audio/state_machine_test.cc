@@ -58,6 +58,7 @@ using ::testing::_;
 using ::testing::AnyNumber;
 using ::testing::AtLeast;
 using ::testing::DoAll;
+using ::testing::DoDefault;
 using ::testing::Invoke;
 using ::testing::Mock;
 using ::testing::NiceMock;
@@ -329,6 +330,7 @@ protected:
     set_com_android_bluetooth_flags_leaudio_game_handling_fixes(true);
     set_com_android_bluetooth_flags_leaudio_improve_configuration_caching(true);
     set_com_android_bluetooth_flags_leaudio_state_machine_improvement(true);
+    set_com_android_bluetooth_flags_leaudio_refactor_qos_arbitration(true);
 
     init_message_loop_thread();
     reset_mock_function_count_map();
@@ -375,8 +377,9 @@ protected:
             .WillByDefault(Invoke([this](int group_id,
                                          bluetooth::le_audio::StateMachineInvalidStatus
                                                  invalid_status) {
-              log::debug("[Testing] OnStateMachineInvalidStatusCb: group id: {}, invalid_status: {}",
-                         group_id, invalid_status);
+              log::debug(
+                      "[Testing] OnStateMachineInvalidStatusCb: group id: {}, invalid_status: {}",
+                      group_id, invalid_status);
               auto& group = le_audio_device_groups_[group_id];
 
               do_in_main_thread(base::BindOnce(
@@ -554,36 +557,35 @@ protected:
     ASSERT_NE(mock_iso_manager_, nullptr);
 
     ON_CALL(*mock_iso_manager_, CreateCig)
-            .WillByDefault(
-                    [this](bluetooth::hci::iso_manager::IsoClientHandle /*client_handle*/,
-                           uint8_t cig_id, bluetooth::hci::iso_manager::cig_create_params p) {
-                      log::debug("CreateCig");
-                      last_cig_params_ = p;
+            .WillByDefault([this](bluetooth::hci::iso_manager::IsoClientHandle /*client_handle*/,
+                                  uint8_t cig_id,
+                                  bluetooth::hci::iso_manager::cig_create_params p) {
+              log::debug("CreateCig");
+              last_cig_params_ = p;
 
-                      auto& group = le_audio_device_groups_[cig_id];
-                      if (group) {
-                        std::vector<uint16_t> conn_handles;
-                        // Fake connection ID for each cis in a request
-                        for (auto i = 0u; i < p.cis_cfgs.size(); ++i) {
-                          conn_handles.push_back(UNIQUE_CIS_CONN_HANDLE(cig_id, i));
-                        }
-                        auto status = HCI_SUCCESS;
-                        if (group_create_command_disallowed_) {
-                          group_create_command_disallowed_ = false;
-                          status = HCI_ERR_COMMAND_DISALLOWED;
-                        }
+              auto& group = le_audio_device_groups_[cig_id];
+              if (group) {
+                std::vector<uint16_t> conn_handles;
+                // Fake connection ID for each cis in a request
+                for (auto i = 0u; i < p.cis_cfgs.size(); ++i) {
+                  conn_handles.push_back(UNIQUE_CIS_CONN_HANDLE(cig_id, i));
+                }
+                auto status = HCI_SUCCESS;
+                if (group_create_command_disallowed_) {
+                  group_create_command_disallowed_ = false;
+                  status = HCI_ERR_COMMAND_DISALLOWED;
+                }
 
-                        do_in_main_thread(base::BindOnce(
-                                [](LeAudioDeviceGroup* group,
-                                   LeAudioGroupStateMachine* state_machine, int status,
-                                   uint8_t cig_id, std::vector<uint16_t> conn_handles) {
-                                  state_machine->ProcessHciNotifOnCigCreate(group, status, cig_id,
-                                                                            conn_handles);
-                                },
-                                group.get(), LeAudioGroupStateMachine::Get(), status, cig_id,
-                                conn_handles));
-                      }
-                    });
+                do_in_main_thread(base::BindOnce(
+                        [](LeAudioDeviceGroup* group, LeAudioGroupStateMachine* state_machine,
+                           int status, uint8_t cig_id, std::vector<uint16_t> conn_handles) {
+                          state_machine->ProcessHciNotifOnCigCreate(group, status, cig_id,
+                                                                    conn_handles);
+                        },
+                        group.get(), LeAudioGroupStateMachine::Get(), status, cig_id,
+                        conn_handles));
+              }
+            });
 
     ON_CALL(*mock_iso_manager_, RemoveCig).WillByDefault([this](uint8_t cig_id, bool /*force*/) {
       log::debug("CreateRemove");
@@ -1265,7 +1267,7 @@ protected:
                                        &cached_codec_configuration_map_[ase.id]);
           }
         } else {
-          client_parser::ascs::ase_codec_configured_state_params codec_configured_state_params;
+          client_parser::ascs::ase_codec_configured_state_params codec_configured_state_params{};
           InjectAseStateNotification(&ase, device, group, ascs::kAseStateCodecConfigured,
                                      &codec_configured_state_params);
         }
@@ -1282,7 +1284,7 @@ protected:
         if (i % 2 == 1) {
           InjectAseStateNotification(&ase, device, group, ascs::kAseStateIdle, nullptr);
         } else {
-          client_parser::ascs::ase_codec_configured_state_params codec_configured_state_params;
+          client_parser::ascs::ase_codec_configured_state_params codec_configured_state_params{};
           InjectAseStateNotification(&ase, device, group, ascs::kAseStateCodecConfigured,
                                      &codec_configured_state_params);
         }
@@ -1599,11 +1601,13 @@ protected:
   }
 
   void PrepareConfigureCodecHandler(LeAudioDeviceGroup* group, int verify_ase_count = 0,
-                                    bool caching = false, bool inject_configured = true) {
+                                    bool caching = false, bool inject_configured = true,
+                                    int override_max_transport_latency = -1) {
     ON_CALL(ase_ctp_handler, AseCtpConfigureCodecHandler)
-            .WillByDefault(Invoke([group, verify_ase_count, caching, inject_configured, this](
-                                          LeAudioDevice* device, std::vector<uint8_t> value,
-                                          GATT_WRITE_OP_CB /*cb*/, void* /*cb_data*/) {
+            .WillByDefault(Invoke([group, verify_ase_count, caching, inject_configured,
+                                   override_max_transport_latency,
+                                   this](LeAudioDevice* device, std::vector<uint8_t> value,
+                                         GATT_WRITE_OP_CB /*cb*/, void* /*cb_data*/) {
               auto num_ase = value[1];
 
               // Verify ase count if needed
@@ -1622,7 +1626,13 @@ protected:
                 auto it = std::find_if(device->ases_.begin(), device->ases_.end(),
                                        [ase_id](auto& ase) { return ase.id == ase_id; });
                 ASSERT_NE(it, device->ases_.end());
-                const auto ase = &(*it);
+                auto ase = &(*it);
+
+                if (override_max_transport_latency >= 0) {
+                  ase->qos_config.max_transport_latency = override_max_transport_latency;
+                  ase->qos_config.phy = 0;
+                  ase->qos_config.retrans_nb = 0;
+                }
 
                 ASSERT_EQ(ase->expected_state,
                           types::AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED);
@@ -2619,73 +2629,76 @@ TEST_F(StateMachineTest, testConfigureCodecSingleFb2) {
   bool is_fb2_passed_as_source_requirement = false;
 
   ON_CALL(*mock_codec_manager_, GetCodecConfig)
-          .WillByDefault(Invoke([&](const bluetooth::le_audio::CodecManager::
-                                            UnicastConfigurationRequirements& requirements,
-                                    bluetooth::le_audio::CodecManager::UnicastConfigurationProvider
-                                            provider) {
-            auto configs =
-                    *bluetooth::le_audio::AudioSetConfigurationProvider::Get()->GetConfigurations(
-                            requirements.audio_context_type);
-            // Note: This dual bidir SWB exclusion logic has to match the
-            // CodecManager::GetCodecConfig() implementation.
-            if (!CodecManager::GetInstance()->IsDualBiDirSwbSupported()) {
-              configs.erase(std::remove_if(configs.begin(), configs.end(),
-                                           [](auto const& el) {
-                                             if (el->confs.source.empty()) {
-                                               return false;
-                                             }
-                                             return AudioSetConfigurationProvider::Get()
-                                                     ->CheckConfigurationIsDualBiDirSwb(*el);
-                                           }),
-                            configs.end());
-            }
-
-            auto cfg = provider(requirements, &configs);
-            if (cfg == nullptr) {
-              return std::unique_ptr<bluetooth::le_audio::types::AudioSetConfiguration>(nullptr);
-            }
-
-            if (requirements.sink_pacs.has_value()) {
-              for (auto const& rec : requirements.sink_pacs.value()) {
-                auto caps = rec.codec_spec_caps.GetAsCoreCodecCapabilities();
-                if (caps.HasSupportedMaxCodecFramesPerSdu()) {
-                  if (caps.supported_max_codec_frames_per_sdu.value() ==
-                      codec_frame_blocks_per_sdu_) {
-                    // Scale by Codec Frames Per SDU = 2
-                    for (auto& entry : cfg->confs.sink) {
-                      entry.codec.params.Add(codec_spec_conf::kLeAudioLtvTypeCodecFrameBlocksPerSdu,
-                                             (uint8_t)codec_frame_blocks_per_sdu_);
-                      entry.qos.maxSdu *= codec_frame_blocks_per_sdu_;
-                      entry.qos.sduIntervalUs *= codec_frame_blocks_per_sdu_;
-                      entry.qos.max_transport_latency *= codec_frame_blocks_per_sdu_;
+          .WillByDefault(Invoke(
+                  [&](const bluetooth::le_audio::CodecManager::UnicastConfigurationRequirements&
+                              requirements,
+                      bluetooth::le_audio::CodecManager::UnicastConfigurationProvider provider) {
+                    auto configs = *bluetooth::le_audio::AudioSetConfigurationProvider::Get()
+                                            ->GetConfigurations(requirements.audio_context_type);
+                    // Note: This dual bidir SWB exclusion logic has to match the
+                    // CodecManager::GetCodecConfig() implementation.
+                    if (!CodecManager::GetInstance()->IsDualBiDirSwbSupported()) {
+                      configs.erase(
+                              std::remove_if(configs.begin(), configs.end(),
+                                             [](auto const& el) {
+                                               if (el->confs.source.empty()) {
+                                                 return false;
+                                               }
+                                               return AudioSetConfigurationProvider::Get()
+                                                       ->CheckConfigurationIsDualBiDirSwb(*el);
+                                             }),
+                              configs.end());
                     }
-                    is_fb2_passed_as_sink_requirement = true;
-                  }
-                }
-              }
-            }
-            if (requirements.source_pacs.has_value()) {
-              for (auto const& rec : requirements.source_pacs.value()) {
-                auto caps = rec.codec_spec_caps.GetAsCoreCodecCapabilities();
-                if (caps.HasSupportedMaxCodecFramesPerSdu()) {
-                  if (caps.supported_max_codec_frames_per_sdu.value() ==
-                      codec_frame_blocks_per_sdu_) {
-                    // Scale by Codec Frames Per SDU = 2
-                    for (auto& entry : cfg->confs.source) {
-                      entry.codec.params.Add(codec_spec_conf::kLeAudioLtvTypeCodecFrameBlocksPerSdu,
-                                             (uint8_t)codec_frame_blocks_per_sdu_);
-                      entry.qos.maxSdu *= codec_frame_blocks_per_sdu_;
-                      entry.qos.sduIntervalUs *= codec_frame_blocks_per_sdu_;
-                      entry.qos.max_transport_latency *= codec_frame_blocks_per_sdu_;
-                    }
-                    is_fb2_passed_as_source_requirement = true;
-                  }
-                }
-              }
-            }
 
-            return cfg;
-          }));
+                    auto cfg = provider(requirements, &configs);
+                    if (cfg == nullptr) {
+                      return std::unique_ptr<bluetooth::le_audio::types::AudioSetConfiguration>(
+                              nullptr);
+                    }
+
+                    if (requirements.sink_pacs.has_value()) {
+                      for (auto const& rec : requirements.sink_pacs.value()) {
+                        auto caps = rec.codec_spec_caps.GetAsCoreCodecCapabilities();
+                        if (caps.HasSupportedMaxCodecFramesPerSdu()) {
+                          if (caps.supported_max_codec_frames_per_sdu.value() ==
+                              codec_frame_blocks_per_sdu_) {
+                            // Scale by Codec Frames Per SDU = 2
+                            for (auto& entry : cfg->confs.sink) {
+                              entry.codec.params.Add(
+                                      codec_spec_conf::kLeAudioLtvTypeCodecFrameBlocksPerSdu,
+                                      (uint8_t)codec_frame_blocks_per_sdu_);
+                              entry.qos.maxSdu *= codec_frame_blocks_per_sdu_;
+                              entry.qos.sduIntervalUs *= codec_frame_blocks_per_sdu_;
+                              entry.qos.max_transport_latency *= codec_frame_blocks_per_sdu_;
+                            }
+                            is_fb2_passed_as_sink_requirement = true;
+                          }
+                        }
+                      }
+                    }
+                    if (requirements.source_pacs.has_value()) {
+                      for (auto const& rec : requirements.source_pacs.value()) {
+                        auto caps = rec.codec_spec_caps.GetAsCoreCodecCapabilities();
+                        if (caps.HasSupportedMaxCodecFramesPerSdu()) {
+                          if (caps.supported_max_codec_frames_per_sdu.value() ==
+                              codec_frame_blocks_per_sdu_) {
+                            // Scale by Codec Frames Per SDU = 2
+                            for (auto& entry : cfg->confs.source) {
+                              entry.codec.params.Add(
+                                      codec_spec_conf::kLeAudioLtvTypeCodecFrameBlocksPerSdu,
+                                      (uint8_t)codec_frame_blocks_per_sdu_);
+                              entry.qos.maxSdu *= codec_frame_blocks_per_sdu_;
+                              entry.qos.sduIntervalUs *= codec_frame_blocks_per_sdu_;
+                              entry.qos.max_transport_latency *= codec_frame_blocks_per_sdu_;
+                            }
+                            is_fb2_passed_as_source_requirement = true;
+                          }
+                        }
+                      }
+                    }
+
+                    return cfg;
+                  }));
 
   /* Device is banded headphones with 1x snk + 0x src ase
    * (1xunidirectional CIS) with channel count 2 (for stereo
@@ -3028,6 +3041,424 @@ TEST_F(StateMachineTest, testConfigureQosFailed) {
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
 
   Mock::VerifyAndClearExpectations(mock_iso_manager_);
+}
+
+TEST_F(StateMachineTest, testQosArbitrationPreferredPhyUnsupportedSucceedsWithFallback) {
+  const auto context_type = kContextTypeRingtone;
+  const int leaudio_group_id = 2;
+  channel_count_ = kLeAudioCodecChannelCountSingleChannel | kLeAudioCodecChannelCountTwoChannel;
+
+  // Prepare fake connected device group
+  auto* group = PrepareSingleTestDeviceGroup(leaudio_group_id, context_type);
+  auto* leAudioDevice = group->GetFirstDevice();
+
+  // Override AseCtpConfigureCodecHandler to inject a codec configured notification
+  // with an unsupported preferred PHY (0x08).
+  ON_CALL(ase_ctp_handler, AseCtpConfigureCodecHandler)
+          .WillByDefault(Invoke([group, this](LeAudioDevice* device, std::vector<uint8_t> value,
+                                              GATT_WRITE_OP_CB /*cb*/, void* /*cb_data*/) {
+            auto num_ase = value[1];
+            auto* ase_p = &value[2];
+            for (auto i = 0u; i < num_ase; ++i) {
+              client_parser::ascs::ase_codec_configured_state_params
+                      codec_configured_state_params{};
+              auto ase_id = *ase_p++;
+              auto it = std::find_if(device->ases_.begin(), device->ases_.end(),
+                                     [ase_id](auto& ase) { return ase.id == ase_id; });
+              ASSERT_NE(it, device->ases_.end());
+              auto ase = &(*it);
+
+              // Skip target latency and preferred PHY from command payload, inject unsupported
+              // preferred PHY (0x08)
+              ase_p++;                                             // target latency
+              ase_p++;                                             // preferred PHY in cmd
+              codec_configured_state_params.preferred_phy = 0x08;  // Unsupported preferred PHY!
+
+              // Ensure out_cfg.phy is 0 so we trigger the unsupported PHY path
+              ase->qos_config.phy = 0;
+
+              codec_configured_state_params.codec_id.coding_format = ase_p[0];
+              codec_configured_state_params.codec_id.vendor_company_id =
+                      (uint16_t)(ase_p[1] << 8 | ase_p[2]);
+              codec_configured_state_params.codec_id.vendor_codec_id =
+                      (uint16_t)(ase_p[3] << 8 | ase_p[4]);
+              ase_p += 5;
+
+              auto codec_spec_param_len = *ase_p++;
+              auto num_handled_bytes = ase_p - value.data();
+              codec_configured_state_params.codec_spec_conf = std::vector<uint8_t>(
+                      value.begin() + num_handled_bytes,
+                      value.begin() + num_handled_bytes + codec_spec_param_len);
+              ase_p += codec_spec_param_len;
+
+              codec_configured_state_params.framing = ascs::kAseParamFramingUnframedSupported;
+              codec_configured_state_params.preferred_retrans_nb = 0x04;
+              codec_configured_state_params.max_transport_latency = 0x0020;
+              codec_configured_state_params.pres_delay_min = 0xABABAB;
+              codec_configured_state_params.pres_delay_max = 0xCDCDCD;
+              codec_configured_state_params.preferred_pres_delay_min =
+                      types::kPresDelayNoPreference;
+              codec_configured_state_params.preferred_pres_delay_max =
+                      types::kPresDelayNoPreference;
+
+              InjectCtpNotification(group, device, value);
+              InjectAseStateNotification(ase, device, group, ascs::kAseStateCodecConfigured,
+                                         &codec_configured_state_params);
+            }
+          }));
+
+  PrepareConfigureQosHandler(group);
+
+  EXPECT_CALL(gatt_queue,
+              WriteCharacteristic(leAudioDevice->conn_id_, leAudioDevice->ctp_hdls_.val_hdl, _,
+                                  GATT_WRITE_NO_RSP, _, _))
+          .Times(3);
+
+  InjectInitialIdleNotification(group);
+
+  // Start configuration and stream Ringtone
+  StartStream_onMainloop(group, context_type,
+                         {.sink = types::AudioContexts(context_type),
+                          .source = types::AudioContexts(context_type)});
+
+  // Check if group has successfully transitioned to QOS_CONFIGURED state instead of failing
+  ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED);
+
+  // Check that the configured PHY fell back to 1 (1M PHY, which is locally supported)
+  for (auto* device = group->GetFirstDevice(); device != nullptr;
+       device = group->GetNextDevice(device)) {
+    for (auto& ase : device->ases_) {
+      if (ase.direction == types::kLeAudioDirectionSink) {
+        ASSERT_EQ(ase.qos_config.phy, 1);
+      }
+    }
+  }
+
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+}
+
+TEST_F(StateMachineTest, testQosArbitrationRetransmissionZeroPreserved) {
+  const auto context_type = kContextTypeRingtone;
+  const int leaudio_group_id = 2;
+  channel_count_ = kLeAudioCodecChannelCountSingleChannel | kLeAudioCodecChannelCountTwoChannel;
+
+  // Prepare fake connected device group
+  auto* group = PrepareSingleTestDeviceGroup(leaudio_group_id, context_type);
+  auto* leAudioDevice = group->GetFirstDevice();
+
+  // Override AseCtpConfigureCodecHandler to:
+  // 1. Before injecting, manually pre-populate the ASE's QoS config to simulate a non-initial
+  // setup:
+  //    - max_transport_latency = 20 ms
+  //    - retrans_nb = 0 (intentional 0)
+  // 2. Inject a Codec Configured notification from the remote server with:
+  //    - max_transport_latency = 10 ms (different from 20 ms)
+  //    - preferred_retrans_nb = 4
+  // 3. Verify that the intentional 0 retransmission count is PRESERVED and not overwritten to 4.
+  ON_CALL(ase_ctp_handler, AseCtpConfigureCodecHandler)
+          .WillByDefault(Invoke([group, this](LeAudioDevice* device, std::vector<uint8_t> value,
+                                              GATT_WRITE_OP_CB /*cb*/, void* /*cb_data*/) {
+            auto num_ase = value[1];
+            auto* ase_p = &value[2];
+            for (auto i = 0u; i < num_ase; ++i) {
+              client_parser::ascs::ase_codec_configured_state_params
+                      codec_configured_state_params{};
+              auto ase_id = *ase_p++;
+              auto it = std::find_if(device->ases_.begin(), device->ases_.end(),
+                                     [ase_id](auto& ase) { return ase.id == ase_id; });
+              ASSERT_NE(it, device->ases_.end());
+              auto ase = &(*it);
+
+              // Pre-populate the QoS configuration to simulate a non-initial setup
+              ase->qos_config.max_transport_latency = 20;
+              ase->qos_config.retrans_nb = 0;  // Intentional 0 retransmission
+
+              // Skip target latency and preferred PHY in cmd payload
+              ase_p++;  // target latency
+              codec_configured_state_params.preferred_phy = *ase_p++;
+
+              codec_configured_state_params.codec_id.coding_format = ase_p[0];
+              codec_configured_state_params.codec_id.vendor_company_id =
+                      (uint16_t)(ase_p[1] << 8 | ase_p[2]);
+              codec_configured_state_params.codec_id.vendor_codec_id =
+                      (uint16_t)(ase_p[3] << 8 | ase_p[4]);
+              ase_p += 5;
+
+              auto codec_spec_param_len = *ase_p++;
+              auto num_handled_bytes = ase_p - value.data();
+              codec_configured_state_params.codec_spec_conf = std::vector<uint8_t>(
+                      value.begin() + num_handled_bytes,
+                      value.begin() + num_handled_bytes + codec_spec_param_len);
+              ase_p += codec_spec_param_len;
+
+              codec_configured_state_params.framing = ascs::kAseParamFramingUnframedSupported;
+
+              // Remote server prefers 4 retransmissions, and has 30ms transport latency limit
+              // (larger than 20ms)
+              codec_configured_state_params.preferred_retrans_nb = 4;
+              codec_configured_state_params.max_transport_latency = 30;
+
+              codec_configured_state_params.pres_delay_min = 0xABABAB;
+              codec_configured_state_params.pres_delay_max = 0xCDCDCD;
+              codec_configured_state_params.preferred_pres_delay_min =
+                      types::kPresDelayNoPreference;
+              codec_configured_state_params.preferred_pres_delay_max =
+                      types::kPresDelayNoPreference;
+
+              InjectCtpNotification(group, device, value);
+              InjectAseStateNotification(ase, device, group, ascs::kAseStateCodecConfigured,
+                                         &codec_configured_state_params);
+            }
+          }));
+
+  // Mock CIG so the state machine stays in configure state
+  ON_CALL(*mock_iso_manager_, CreateCig).WillByDefault(Return());
+  EXPECT_CALL(*mock_iso_manager_, CreateCig).Times(1);
+
+  EXPECT_CALL(gatt_queue,
+              WriteCharacteristic(leAudioDevice->conn_id_, leAudioDevice->ctp_hdls_.val_hdl, _,
+                                  GATT_WRITE_NO_RSP, _, _))
+          .Times(1);
+
+  InjectInitialIdleNotification(group);
+
+  // Start streaming Ringtone
+  StartStream_onMainloop(group, context_type,
+                         {.sink = types::AudioContexts(context_type),
+                          .source = types::AudioContexts(context_type)});
+
+  // Verify that the group transitioned to CODEC_CONFIGURED
+  ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED);
+
+  // Verify that our intentional retransmission number 0 was PRESERVED and NOT overwritten to 4!
+  auto ase = leAudioDevice->GetFirstActiveAse();
+  ASSERT_NE(ase, nullptr);
+  EXPECT_EQ(ase->qos_config.retrans_nb, 0);
+
+  // Clean up group
+  group->Deactivate();
+}
+
+TEST_F(StateMachineTest, testQosArbitrationTransportLatencyTightening) {
+  const auto context_type = kContextTypeRingtone;
+  const int leaudio_group_id = 2;
+  channel_count_ = kLeAudioCodecChannelCountSingleChannel | kLeAudioCodecChannelCountTwoChannel;
+
+  auto* group = PrepareSingleTestDeviceGroup(leaudio_group_id, context_type);
+  auto* leAudioDevice = group->GetFirstDevice();
+
+  ON_CALL(ase_ctp_handler, AseCtpConfigureCodecHandler)
+          .WillByDefault(Invoke([group, this](LeAudioDevice* device, std::vector<uint8_t> value,
+                                              GATT_WRITE_OP_CB /*cb*/, void* /*cb_data*/) {
+            auto num_ase = value[1];
+            auto* ase_p = &value[2];
+            for (auto i = 0u; i < num_ase; ++i) {
+              client_parser::ascs::ase_codec_configured_state_params
+                      codec_configured_state_params{};
+              auto ase_id = *ase_p++;
+              auto it = std::find_if(device->ases_.begin(), device->ases_.end(),
+                                     [ase_id](auto& ase) { return ase.id == ase_id; });
+              ASSERT_NE(it, device->ases_.end());
+              auto ase = &(*it);
+
+              ase->qos_config.max_transport_latency = 40;
+              ase->qos_config.phy = 1;
+              ase->qos_config.retrans_nb = 2;
+
+              ase_p++;
+              codec_configured_state_params.preferred_phy = *ase_p++;
+
+              codec_configured_state_params.codec_id.coding_format = ase_p[0];
+              codec_configured_state_params.codec_id.vendor_company_id =
+                      (uint16_t)(ase_p[1] << 8 | ase_p[2]);
+              codec_configured_state_params.codec_id.vendor_codec_id =
+                      (uint16_t)(ase_p[3] << 8 | ase_p[4]);
+              ase_p += 5;
+
+              auto codec_spec_param_len = *ase_p++;
+              auto num_handled_bytes = ase_p - value.data();
+              codec_configured_state_params.codec_spec_conf = std::vector<uint8_t>(
+                      value.begin() + num_handled_bytes,
+                      value.begin() + num_handled_bytes + codec_spec_param_len);
+              ase_p += codec_spec_param_len;
+
+              codec_configured_state_params.framing = ascs::kAseParamFramingUnframedSupported;
+              codec_configured_state_params.preferred_retrans_nb = 2;
+              codec_configured_state_params.max_transport_latency = 20;
+
+              codec_configured_state_params.pres_delay_min = 0xABABAB;
+              codec_configured_state_params.pres_delay_max = 0xCDCDCD;
+              codec_configured_state_params.preferred_pres_delay_min =
+                      types::kPresDelayNoPreference;
+              codec_configured_state_params.preferred_pres_delay_max =
+                      types::kPresDelayNoPreference;
+
+              InjectCtpNotification(group, device, value);
+              InjectAseStateNotification(ase, device, group, ascs::kAseStateCodecConfigured,
+                                         &codec_configured_state_params);
+            }
+          }));
+
+  ON_CALL(*mock_iso_manager_, CreateCig).WillByDefault(Return());
+  InjectInitialIdleNotification(group);
+
+  StartStream_onMainloop(group, context_type,
+                         {.sink = types::AudioContexts(context_type),
+                          .source = types::AudioContexts(context_type)});
+
+  auto ase = leAudioDevice->GetFirstActiveAse();
+  ASSERT_NE(ase, nullptr);
+  EXPECT_EQ(ase->qos_config.max_transport_latency, 20);
+
+  group->Deactivate();
+}
+
+TEST_F(StateMachineTest, testQosArbitrationRetransmissionReduction) {
+  const auto context_type = kContextTypeRingtone;
+  const int leaudio_group_id = 2;
+  channel_count_ = kLeAudioCodecChannelCountSingleChannel | kLeAudioCodecChannelCountTwoChannel;
+
+  auto* group = PrepareSingleTestDeviceGroup(leaudio_group_id, context_type);
+  auto* leAudioDevice = group->GetFirstDevice();
+
+  ON_CALL(ase_ctp_handler, AseCtpConfigureCodecHandler)
+          .WillByDefault(Invoke([group, this](LeAudioDevice* device, std::vector<uint8_t> value,
+                                              GATT_WRITE_OP_CB /*cb*/, void* /*cb_data*/) {
+            auto num_ase = value[1];
+            auto* ase_p = &value[2];
+            for (auto i = 0u; i < num_ase; ++i) {
+              client_parser::ascs::ase_codec_configured_state_params
+                      codec_configured_state_params{};
+              auto ase_id = *ase_p++;
+              auto it = std::find_if(device->ases_.begin(), device->ases_.end(),
+                                     [ase_id](auto& ase) { return ase.id == ase_id; });
+              ASSERT_NE(it, device->ases_.end());
+              auto ase = &(*it);
+
+              ase->qos_config.max_transport_latency = 40;
+              ase->qos_config.phy = 1;
+              ase->qos_config.retrans_nb = 5;
+
+              ase_p++;
+              codec_configured_state_params.preferred_phy = *ase_p++;
+
+              codec_configured_state_params.codec_id.coding_format = ase_p[0];
+              codec_configured_state_params.codec_id.vendor_company_id =
+                      (uint16_t)(ase_p[1] << 8 | ase_p[2]);
+              codec_configured_state_params.codec_id.vendor_codec_id =
+                      (uint16_t)(ase_p[3] << 8 | ase_p[4]);
+              ase_p += 5;
+
+              auto codec_spec_param_len = *ase_p++;
+              auto num_handled_bytes = ase_p - value.data();
+              codec_configured_state_params.codec_spec_conf = std::vector<uint8_t>(
+                      value.begin() + num_handled_bytes,
+                      value.begin() + num_handled_bytes + codec_spec_param_len);
+              ase_p += codec_spec_param_len;
+
+              codec_configured_state_params.framing = ascs::kAseParamFramingUnframedSupported;
+              codec_configured_state_params.preferred_retrans_nb = 2;
+              codec_configured_state_params.max_transport_latency = 40;
+
+              codec_configured_state_params.pres_delay_min = 0xABABAB;
+              codec_configured_state_params.pres_delay_max = 0xCDCDCD;
+              codec_configured_state_params.preferred_pres_delay_min =
+                      types::kPresDelayNoPreference;
+              codec_configured_state_params.preferred_pres_delay_max =
+                      types::kPresDelayNoPreference;
+
+              InjectCtpNotification(group, device, value);
+              InjectAseStateNotification(ase, device, group, ascs::kAseStateCodecConfigured,
+                                         &codec_configured_state_params);
+            }
+          }));
+
+  ON_CALL(*mock_iso_manager_, CreateCig).WillByDefault(Return());
+  InjectInitialIdleNotification(group);
+
+  StartStream_onMainloop(group, context_type,
+                         {.sink = types::AudioContexts(context_type),
+                          .source = types::AudioContexts(context_type)});
+
+  auto ase = leAudioDevice->GetFirstActiveAse();
+  ASSERT_NE(ase, nullptr);
+  EXPECT_EQ(ase->qos_config.retrans_nb, 2);
+
+  group->Deactivate();
+}
+
+TEST_F(StateMachineTest, testQosArbitrationRetransmissionExpansion) {
+  const auto context_type = kContextTypeRingtone;
+  const int leaudio_group_id = 2;
+  channel_count_ = kLeAudioCodecChannelCountSingleChannel | kLeAudioCodecChannelCountTwoChannel;
+
+  auto* group = PrepareSingleTestDeviceGroup(leaudio_group_id, context_type);
+  auto* leAudioDevice = group->GetFirstDevice();
+
+  ON_CALL(ase_ctp_handler, AseCtpConfigureCodecHandler)
+          .WillByDefault(Invoke([group, this](LeAudioDevice* device, std::vector<uint8_t> value,
+                                              GATT_WRITE_OP_CB /*cb*/, void* /*cb_data*/) {
+            auto num_ase = value[1];
+            auto* ase_p = &value[2];
+            for (auto i = 0u; i < num_ase; ++i) {
+              client_parser::ascs::ase_codec_configured_state_params
+                      codec_configured_state_params{};
+              auto ase_id = *ase_p++;
+              auto it = std::find_if(device->ases_.begin(), device->ases_.end(),
+                                     [ase_id](auto& ase) { return ase.id == ase_id; });
+              ASSERT_NE(it, device->ases_.end());
+              auto ase = &(*it);
+
+              ase->qos_config.max_transport_latency = 30;
+              ase->qos_config.phy = 1;
+              ase->qos_config.retrans_nb = 2;
+
+              ase_p++;
+              codec_configured_state_params.preferred_phy = *ase_p++;
+
+              codec_configured_state_params.codec_id.coding_format = ase_p[0];
+              codec_configured_state_params.codec_id.vendor_company_id =
+                      (uint16_t)(ase_p[1] << 8 | ase_p[2]);
+              codec_configured_state_params.codec_id.vendor_codec_id =
+                      (uint16_t)(ase_p[3] << 8 | ase_p[4]);
+              ase_p += 5;
+
+              auto codec_spec_param_len = *ase_p++;
+              auto num_handled_bytes = ase_p - value.data();
+              codec_configured_state_params.codec_spec_conf = std::vector<uint8_t>(
+                      value.begin() + num_handled_bytes,
+                      value.begin() + num_handled_bytes + codec_spec_param_len);
+              ase_p += codec_spec_param_len;
+
+              codec_configured_state_params.framing = ascs::kAseParamFramingUnframedSupported;
+              codec_configured_state_params.preferred_retrans_nb = 4;
+              codec_configured_state_params.max_transport_latency = 30;
+
+              codec_configured_state_params.pres_delay_min = 0xABABAB;
+              codec_configured_state_params.pres_delay_max = 0xCDCDCD;
+              codec_configured_state_params.preferred_pres_delay_min =
+                      types::kPresDelayNoPreference;
+              codec_configured_state_params.preferred_pres_delay_max =
+                      types::kPresDelayNoPreference;
+
+              InjectCtpNotification(group, device, value);
+              InjectAseStateNotification(ase, device, group, ascs::kAseStateCodecConfigured,
+                                         &codec_configured_state_params);
+            }
+          }));
+
+  ON_CALL(*mock_iso_manager_, CreateCig).WillByDefault(Return());
+  InjectInitialIdleNotification(group);
+
+  StartStream_onMainloop(group, context_type,
+                         {.sink = types::AudioContexts(context_type),
+                          .source = types::AudioContexts(context_type)});
+
+  auto ase = leAudioDevice->GetFirstActiveAse();
+  ASSERT_NE(ase, nullptr);
+  EXPECT_EQ(ase->qos_config.retrans_nb, 4);
+
+  group->Deactivate();
 }
 
 TEST_F(StateMachineTest, testDeviceDisconnectedWhileCigCreated) {
@@ -5933,7 +6364,7 @@ TEST_F(StateMachineTest, testAseIdAssignmentCodecConfigured) {
   for (auto* device = group->GetFirstDevice(); device != nullptr;
        device = group->GetNextDevice(device)) {
     for (auto& ase : device->ases_) {
-      client_parser::ascs::ase_codec_configured_state_params codec_configured_state_params;
+      client_parser::ascs::ase_codec_configured_state_params codec_configured_state_params{};
 
       ASSERT_EQ(ase.id, bluetooth::le_audio::types::ase::kAseIdInvalid);
       InjectAseStateNotification(&ase, device, group, ascs::kAseStateCodecConfigured,
@@ -6007,7 +6438,7 @@ TEST_F(StateMachineTest, testAseAutonomousRelease) {
   for (auto* device = group->GetFirstDevice(); device != nullptr;
        device = group->GetNextDevice(device)) {
     for (auto& ase : device->ases_) {
-      client_parser::ascs::ase_codec_configured_state_params codec_configured_state_params;
+      client_parser::ascs::ase_codec_configured_state_params codec_configured_state_params{};
 
       // Each one does the autonomous release
       InjectAseStateNotification(&ase, device, group, ascs::kAseStateReleasing,
@@ -6079,7 +6510,7 @@ TEST_F(StateMachineTest, testAseAutonomousRelease2Devices) {
 
   auto device = group->GetFirstDevice();
   for (auto& ase : device->ases_) {
-    client_parser::ascs::ase_codec_configured_state_params codec_configured_state_params;
+    client_parser::ascs::ase_codec_configured_state_params codec_configured_state_params{};
 
     ASSERT_EQ(ase.state, types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
 
@@ -14938,8 +15369,7 @@ TEST_F(StateMachineIpuTest, testIpuReconfigurationIgnoreBackgroundCisCreated) {
   // Mock configurations with different names to force IPU reconfiguration
   auto prune_sinks = [](auto& config) {
     if (config->confs.sink.size() > 1) {
-      config->confs.sink.erase(config->confs.sink.begin() + 1,
-                               config->confs.sink.end());
+      config->confs.sink.erase(config->confs.sink.begin() + 1, config->confs.sink.end());
     }
   };
 
@@ -14961,7 +15391,7 @@ TEST_F(StateMachineIpuTest, testIpuReconfigurationIgnoreBackgroundCisCreated) {
               GetCodecConfig(
                       ::testing::Field(&bluetooth::le_audio::CodecManager::
                                                UnicastConfigurationRequirements::audio_context_type,
-                                        context_type_media),
+                                       context_type_media),
                       _))
           .WillRepeatedly(Invoke([config_media_tpl](const auto&, auto) {
             return std::make_unique<types::AudioSetConfiguration>(*config_media_tpl);
@@ -14971,7 +15401,7 @@ TEST_F(StateMachineIpuTest, testIpuReconfigurationIgnoreBackgroundCisCreated) {
               GetCodecConfig(
                       ::testing::Field(&bluetooth::le_audio::CodecManager::
                                                UnicastConfigurationRequirements::audio_context_type,
-                                        context_type_game),
+                                       context_type_game),
                       _))
           .WillRepeatedly(Invoke([config_game_tpl](const auto&, auto) {
             return std::make_unique<types::AudioSetConfiguration>(*config_game_tpl);
@@ -15063,8 +15493,7 @@ TEST_F(StateMachineIpuTest, testIpuReconfigurationIgnoreBackgroundCisCreated) {
 
   // We expect UpdateCigFromCentral to be called ONLY for target config_id, NOT for background one.
   uint8_t background_config_id = config_id ^ 0xFF;
-  EXPECT_CALL(*mock_iso_manager_,
-              UpdateCigFromCentral(leaudio_group_id, background_config_id, _))
+  EXPECT_CALL(*mock_iso_manager_, UpdateCigFromCentral(leaudio_group_id, background_config_id, _))
           .Times(0);
   EXPECT_CALL(*mock_iso_manager_, UpdateCigFromCentral(leaudio_group_id, config_id, _)).Times(1);
 
@@ -15424,6 +15853,133 @@ TEST_F(StateMachineIpuTest, testEstablishCisWithConfigId) {
   auto entry = config_id_manager->AcquireConfigEntry(group);
   ASSERT_TRUE(entry.has_value());
   EXPECT_EQ(types::kDefaultConfigId, *entry->config_id);
+}
+
+TEST_F(StateMachineTest, testQosArbitrationFlagGatingLegacy) {
+  const auto context_type = kContextTypeMedia;
+  const auto num_devices = 1;
+
+  // ----------------------------------------------------
+  // Stage 1: Flag = false (legacy behavior)
+  // Under the legacy algorithm, any missing property (like phy=0 or retrans_nb=0)
+  // triggers a bulk update that overrides max_transport_latency to peer's loose maximum (60ms).
+  // ----------------------------------------------------
+  set_com_android_bluetooth_flags_leaudio_refactor_qos_arbitration(false);
+
+  test_remote_sink_max_transport_latency_vec_.clear();
+  test_remote_source_max_transport_latency_vec_.clear();
+
+  auto* group1 = PrepareSingleTestDeviceGroup(4, context_type, num_devices);
+  ASSERT_NE(group1, nullptr);
+  auto* device1 = group1->GetFirstDevice();
+
+  setTestMaxTransportLatency(60, device1->address_, types::kLeAudioDirectionSink);
+
+  // Configure codec handler to override max transport latency to 10ms right after stack
+  // configuration finishes
+  PrepareConfigureCodecHandler(group1, 2, false, true, 10);
+  PrepareConfigureQosHandler(group1, 2);
+
+  auto* sink_ase1 = device1->GetFirstAseWithState(types::kLeAudioDirectionSink,
+                                                  types::AseState::BTA_LE_AUDIO_ASE_STATE_IDLE);
+  ASSERT_NE(sink_ase1, nullptr);
+
+  InjectInitialIdleNotification(group1);
+
+  StartStream_onMainloop(
+          group1, context_type,
+          {.sink = types::AudioContexts(context_type), .source = types::AudioContexts()},
+          {.sink = {}, .source = {}});
+  SyncOnMainLoop();
+
+  // The strict transport latency target (10ms) should be overwritten by the peer's loose ceiling
+  // limit (60ms) under the legacy algorithm
+  ASSERT_EQ(sink_ase1->qos_config.max_transport_latency, 60);
+
+  StopStream_onMainloop(group1);
+  SyncOnMainLoop();
+}
+
+TEST_F(StateMachineTest, testQosArbitrationFlagGating) {
+  const auto context_type = kContextTypeMedia;
+  const auto num_devices = 1;
+
+  // ----------------------------------------------------
+  // Stage 2: Flag = true (new behavior)
+  // Under the refactored, decoupled algorithm, the strict transport latency target (10ms)
+  // is preserved and not overwritten by the peer's loose limit (60ms).
+  // ----------------------------------------------------
+  set_com_android_bluetooth_flags_leaudio_refactor_qos_arbitration(true);
+
+  test_remote_sink_max_transport_latency_vec_.clear();
+  test_remote_source_max_transport_latency_vec_.clear();
+
+  auto* group2 = PrepareSingleTestDeviceGroup(5, context_type, num_devices);
+  ASSERT_NE(group2, nullptr);
+  auto* device2 = group2->GetFirstDevice();
+
+  setTestMaxTransportLatency(60, device2->address_, types::kLeAudioDirectionSink);
+
+  // Configure codec handler to override max transport latency to 10ms right after stack
+  // configuration finishes
+  PrepareConfigureCodecHandler(group2, 2, false, true, 10);
+  PrepareConfigureQosHandler(group2, 2);
+
+  auto* sink_ase2 = device2->GetFirstAseWithState(types::kLeAudioDirectionSink,
+                                                  types::AseState::BTA_LE_AUDIO_ASE_STATE_IDLE);
+  ASSERT_NE(sink_ase2, nullptr);
+
+  InjectInitialIdleNotification(group2);
+
+  StartStream_onMainloop(
+          group2, context_type,
+          {.sink = types::AudioContexts(context_type), .source = types::AudioContexts()},
+          {.sink = {}, .source = {}});
+  SyncOnMainLoop();
+
+  // The strict transport latency target (10ms) must be PRESERVED under the new algorithm
+  ASSERT_EQ(sink_ase2->qos_config.max_transport_latency, 10);
+
+  StopStream_onMainloop(group2);
+  SyncOnMainLoop();
+}
+
+TEST_F(StateMachineTest, testQosArbitrationZeroPeerTransportLatencyIgnored) {
+  const auto context_type = kContextTypeMedia;
+  const auto num_devices = 1;
+
+  set_com_android_bluetooth_flags_leaudio_refactor_qos_arbitration(true);
+
+  test_remote_sink_max_transport_latency_vec_.clear();
+  test_remote_source_max_transport_latency_vec_.clear();
+
+  auto* group = PrepareSingleTestDeviceGroup(6, context_type, num_devices);
+  ASSERT_NE(group, nullptr);
+  auto* device = group->GetFirstDevice();
+
+  // Peer reports 0ms max transport latency (invalid/malformed)
+  setTestMaxTransportLatency(0, device->address_, types::kLeAudioDirectionSink);
+
+  PrepareConfigureCodecHandler(group, 2, false, true, 20);
+  PrepareConfigureQosHandler(group);
+
+  auto* sink_ase = device->GetFirstAseWithState(types::kLeAudioDirectionSink,
+                                                types::AseState::BTA_LE_AUDIO_ASE_STATE_IDLE);
+  ASSERT_NE(sink_ase, nullptr);
+
+  InjectInitialIdleNotification(group);
+
+  StartStream_onMainloop(
+          group, context_type,
+          {.sink = types::AudioContexts(context_type), .source = types::AudioContexts()},
+          {.sink = {}, .source = {}});
+  SyncOnMainLoop();
+
+  // The invalid 0ms peer latency must be ignored and the 20ms client target preserved
+  ASSERT_EQ(sink_ase->qos_config.max_transport_latency, 20);
+
+  StopStream_onMainloop(group);
+  SyncOnMainLoop();
 }
 
 }  // namespace internal

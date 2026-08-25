@@ -499,10 +499,10 @@ cc_defaults {
     srcs: [
         ":BluetoothPacketSources",
         ":SmpFuzzerSources",
-        ":TestCommonMockFunctions",
         ":TestCommonStackConfig",
         ":TestMockBtif",
         ":TestMockDevice",
+        ":TestMockMainShim",
         ":TestMockMainShim",
         ":TestMockMainShimEntry",
     ],
@@ -521,11 +521,10 @@ cc_defaults {
         "libbluetooth_storage_mock",
         "libbluetooth_sysprop_mock",
         "libbluetooth_types",
-        "libbt-btu-main-thread",
         "libbt-common",
         "libbt-stack-mock",
         "libevent",
-        "libosi",
+        "libosi_fake",
     ],
 }
 
@@ -1674,7 +1673,7 @@ cc_test {
         "libgmock",
         "liblc3",
         "liblog",
-        "libosi",
+        "libosi_fake",
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
@@ -2426,7 +2425,6 @@ cc_test {
     ],
     srcs: [
         ":OsiCompatSources",
-        ":TestCommonMockFunctions",
         ":TestCommonStackConfig",
         ":TestCommonSyncMainHandler",
         ":TestMockBtif",
@@ -2459,7 +2457,7 @@ cc_test {
         "libgmock",
         "liblc3",
         "liblog",
-        "libosi",
+        "libosi_fake",
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",

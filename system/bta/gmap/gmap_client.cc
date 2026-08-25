@@ -44,7 +44,7 @@ void GmapClient::AddFromStorage(uint8_t role, uint16_t role_handle, uint8_t UGT_
   UGT_feature_handle_ = UGT_feature_handle;
 }
 
-void GmapClient::DebugDump(std::stringstream &stream) {
+void GmapClient::DebugDump(std::stringstream& stream) {
   if (!IsGmapClientEnabled()) {
     stream << "GmapClient not enabled\n";
     return;
@@ -74,7 +74,7 @@ void GmapClient::UpdateGmapOffloaderSupport(bool value) {
   GmapClient::is_offloader_support_gmap_ = value;
 }
 
-bool GmapClient::parseAndSaveGmapRole(uint16_t len, const uint8_t *value) {
+bool GmapClient::parseAndSaveGmapRole(uint16_t len, const uint8_t* value) {
   if (len != GmapClient::kGmapRoleLen) {
     log::error("device: {}, Wrong len of GMAP Role characteristic", addr_);
     return false;
@@ -85,7 +85,7 @@ bool GmapClient::parseAndSaveGmapRole(uint16_t len, const uint8_t *value) {
   return true;
 }
 
-bool GmapClient::parseAndSaveUGTFeature(uint16_t len, const uint8_t *value) {
+bool GmapClient::parseAndSaveUGTFeature(uint16_t len, const uint8_t* value) {
   if (len != kGmapUGTFeatureLen) {
     log::error("device: {}, Wrong len of GMAP UGT Feature characteristic", addr_);
     return false;

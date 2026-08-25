@@ -14,32 +14,31 @@
  * limitations under the License.
  */
 
- #pragma once
+#pragma once
 
- #include <cstdint>
- #include <vector>
+#include <cstdint>
+#include <vector>
 
- #include "bluetooth/types/uuid.h"
- #include "bluetooth/types/address.h"
+#include "bluetooth/types/address.h"
+#include "bluetooth/types/uuid.h"
+#include "hardware/bt_vap_server.h"
 
- #include "hardware/bt_vap_server.h"
+namespace bluetooth {
+namespace vap {
 
- namespace bluetooth {
- namespace vap {
+class VapServer {
+public:
+  virtual ~VapServer() = default;
+  virtual void Initialize(VapServerCallbacks* callbacks) = 0;
+  virtual void SetCcid(int ccid) = 0;
+  virtual void SetVaName(std::string va_name) = 0;
+  virtual void RejectVaSession(const RawAddress& bd_addr) = 0;
+  virtual void NotifyVaSessionStarted(std::vector<RawAddress> devices, bool is_success) = 0;
+  virtual void NotifyVaSessionStopped(std::vector<RawAddress> devices, bool is_success) = 0;
+  virtual void DebugDump(int fd) = 0;
+  virtual void Cleanup() = 0;
+};
 
- class VapServer {
- public:
-   virtual ~VapServer() = default;
-   virtual void Initialize(VapServerCallbacks* callbacks) = 0;
-   virtual void SetCcid(int ccid) = 0;
-   virtual void SetVaName(std::string va_name) = 0;
-   virtual void RejectVaSession(const RawAddress& bd_addr) = 0;
-   virtual void NotifyVaSessionStarted(std::vector<RawAddress> devices, bool is_success) = 0;
-   virtual void NotifyVaSessionStopped(std::vector<RawAddress> devices, bool is_success) = 0;
-   virtual void DebugDump(int fd) = 0;
-   virtual void Cleanup() = 0;
- };
-
- VapServer* GetVapServer();
- }  // namespace vap
- }  // namespace bluetooth
+VapServer* GetVapServer();
+}  // namespace vap
+}  // namespace bluetooth

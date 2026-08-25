@@ -141,7 +141,7 @@ struct CodecInterface::Impl {
                                 std::vector<int16_t>* out_buffer = nullptr,
                                 uint16_t out_offset = 0) {
     if (!IsReady()) {
-      log::error("decoder not ready");
+      log::error("encoder not ready");
       return Status::STATUS_ERR_CODEC_NOT_READY;
     }
 

@@ -42,7 +42,7 @@ typedef enum : uint8_t {
   SMP_BR_PARING_IN_PROGR = 0x0D,
   SMP_XTRANS_DERIVE_NOT_ALLOW = 0x0E,
   SMP_KEY_REJECTED = 0x0F,
-  SMP_BUSY =    0x10,  /*device is not ready to perform a pairing procedure*/
+  SMP_BUSY = 0x10, /*device is not ready to perform a pairing procedure*/
   SMP_MAX_FAIL_RSN_PER_SPEC = SMP_BUSY,
 
   /* self defined error code */

@@ -165,8 +165,8 @@ Address AclManagerLeImpl::HACK_GetLeAddress(uint16_t connection_handle) {
 void AclManagerLeImpl::LeSetDefaultSubrate(uint16_t subrate_min, uint16_t subrate_max,
                                            uint16_t max_latency, uint16_t cont_num,
                                            uint16_t sup_tout) {
-  handler_->CallOn(&le_impl_, &le_impl::set_default_subrate, subrate_min, subrate_max,
-                   max_latency, cont_num, sup_tout);
+  handler_->CallOn(&le_impl_, &le_impl::set_default_subrate, subrate_min, subrate_max, max_latency,
+                   cont_num, sup_tout);
 }
 
 void AclManagerLeImpl::HACK_SetAclTxPriority(uint8_t handle, bool high_priority) {

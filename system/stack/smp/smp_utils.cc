@@ -1466,7 +1466,7 @@ void smp_save_secure_connections_long_term_key(tSMP_CB* p_cb) {
           .pairing_algorithm = PairingAlgorithm::SC,
   };
   get_security_client_interface().BTM_SecSaveLeKey(p_cb->pairing_bda, BTM_LE_KEY_LENC, lle_key,
-                                                       true);
+                                                   true);
 
   tBTM_LE_KEY_VALUE ple_key = {
           .penc_key =
@@ -1480,7 +1480,7 @@ void smp_save_secure_connections_long_term_key(tSMP_CB* p_cb) {
   };
   ple_key.penc_key.rand = ZERO_OCTET8;
   get_security_client_interface().BTM_SecSaveLeKey(p_cb->pairing_bda, BTM_LE_KEY_PENC, ple_key,
-                                                       true);
+                                                   true);
 }
 
 /** The function calculates MacKey and LTK and saves them in CB. To calculate

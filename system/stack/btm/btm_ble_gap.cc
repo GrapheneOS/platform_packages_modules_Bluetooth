@@ -288,9 +288,7 @@ static bool ble_evt_type_is_scan_resp(uint16_t evt_type) {
   return evt_type & BLE_EVT_SCAN_RESPONSE_MASK;
 }
 
-static bool ble_evt_type_is_legacy(uint16_t evt_type) {
-  return evt_type & BLE_EVT_LEGACY_MASK;
-}
+static bool ble_evt_type_is_legacy(uint16_t evt_type) { return evt_type & BLE_EVT_LEGACY_MASK; }
 
 static uint8_t ble_evt_type_data_status(uint16_t evt_type) { return (evt_type >> 5) & 3; }
 
@@ -1786,8 +1784,8 @@ void btm_ble_read_remote_features_complete(uint8_t* p, uint8_t length) {
 
     const BtmDevice* p_device = btm_find_dev_by_handle(handle);
     if (p_device) {
-        // init when acl connected & remote_feature received
-        gatt_init_subrate_cb(p_device->ble.pseudo_addr);
+      // init when acl connected & remote_feature received
+      gatt_init_subrate_cb(p_device->ble.pseudo_addr);
     }
   }
 
@@ -1843,16 +1841,16 @@ void btm_ble_init(void) {
     btm_ble_adv_filter_init();
   }
   if (bluetooth::shim::GetController()->SupportsBleConnectionSubrating()) {
-    uint16_t subrate_min = static_cast<uint16_t>(
-            android::sysprop::bluetooth::Ble::default_subrate_min());
-    uint16_t subrate_max = static_cast<uint16_t>(
-            android::sysprop::bluetooth::Ble::default_subrate_max());
-    uint16_t max_latency = static_cast<uint16_t>(
-            android::sysprop::bluetooth::Ble::default_subrate_max_latency());
-    uint16_t cont_num = static_cast<uint16_t>(
-            android::sysprop::bluetooth::Ble::default_subrate_cont_num());
-    uint16_t sup_tout = static_cast<uint16_t>(
-            android::sysprop::bluetooth::Ble::default_subrate_sup_tout());
+    uint16_t subrate_min =
+            static_cast<uint16_t>(android::sysprop::bluetooth::Ble::default_subrate_min());
+    uint16_t subrate_max =
+            static_cast<uint16_t>(android::sysprop::bluetooth::Ble::default_subrate_max());
+    uint16_t max_latency =
+            static_cast<uint16_t>(android::sysprop::bluetooth::Ble::default_subrate_max_latency());
+    uint16_t cont_num =
+            static_cast<uint16_t>(android::sysprop::bluetooth::Ble::default_subrate_cont_num());
+    uint16_t sup_tout =
+            static_cast<uint16_t>(android::sysprop::bluetooth::Ble::default_subrate_sup_tout());
     bluetooth::shim::ACL_LeSetDefaultSubrate(subrate_min, subrate_max, max_latency, cont_num,
                                              sup_tout);
   }

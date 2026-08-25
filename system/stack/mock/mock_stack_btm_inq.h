@@ -136,7 +136,9 @@ struct BTM_StartInquiry {
   std::function<tBTM_STATUS(tBTM_INQ_RESULTS_CB* p_results_cb, tBTM_INQUIRY_CMPL_CB* p_cmpl_cb)>
           body;
   tBTM_STATUS operator()(tBTM_INQ_RESULTS_CB* p_results_cb, tBTM_INQUIRY_CMPL_CB* p_cmpl_cb) {
-    if (body) return body(p_results_cb, p_cmpl_cb);
+    if (body) {
+      return body(p_results_cb, p_cmpl_cb);
+    }
     return return_value;
   }
 };

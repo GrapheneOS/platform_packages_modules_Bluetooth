@@ -255,9 +255,12 @@ protected:
     sink_audio_hal_stream_cb = {.on_resume_ = nullptr, .on_suspend_ = nullptr};
 
     ON_CALL(mock_client_interface_, GetSink(_, _, _))
-            .WillByDefault(DoAll(SaveArg<0>(&sink_audio_hal_stream_cb),
-                                 Assign(&is_sink_audio_hal_acquired, true),
-                                 Return(bluetooth::audio::le_audio::sink_mock)));
+            .WillByDefault(
+                    [this](bluetooth::audio::le_audio::StreamCallbacks stream_cb, auto*, bool) {
+                      sink_audio_hal_stream_cb = stream_cb;
+                      is_sink_audio_hal_acquired = true;
+                      return bluetooth::audio::le_audio::sink_mock;
+                    });
     ON_CALL(mock_hal_interface_audio_sink_, Cleanup())
             .WillByDefault(Assign(&is_sink_audio_hal_acquired, false));
 
@@ -266,9 +269,12 @@ protected:
     source_audio_hal_stream_cb = {.on_resume_ = nullptr, .on_suspend_ = nullptr};
 
     ON_CALL(mock_client_interface_, GetSource(_, _, _))
-            .WillByDefault(DoAll(SaveArg<0>(&source_audio_hal_stream_cb),
-                                 Assign(&is_source_audio_hal_acquired, true),
-                                 Return(bluetooth::audio::le_audio::source_mock)));
+            .WillByDefault(
+                    [this](bluetooth::audio::le_audio::StreamCallbacks stream_cb, auto*, bool) {
+                      source_audio_hal_stream_cb = stream_cb;
+                      is_source_audio_hal_acquired = true;
+                      return bluetooth::audio::le_audio::source_mock;
+                    });
     ON_CALL(mock_hal_interface_audio_source_, Cleanup())
             .WillByDefault(Assign(&is_source_audio_hal_acquired, false));
   }
@@ -403,7 +409,11 @@ TEST_F(LeAudioClientAudioTest, testLeAudioClientAudioSinkSendData) {
           0x19,
   };
   ON_CALL(mock_hal_interface_audio_source_, Write(_, _))
-          .WillByDefault(DoAll(SaveArg<0>(&exp_p), SaveArg<1>(&exp_len), ReturnPointee(&exp_len)));
+          .WillByDefault([&exp_p, &exp_len](const uint8_t* p, uint32_t len) {
+            exp_p = p;
+            exp_len = len;
+            return len;
+          });
 
   ASSERT_EQ(audio_sink_instance_->SendData(std::span(input_buf)), sizeof(input_buf));
   ASSERT_EQ(exp_len, sizeof(input_buf));
