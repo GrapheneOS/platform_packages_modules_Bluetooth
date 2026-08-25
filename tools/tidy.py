@@ -44,7 +44,6 @@ DEFAULT_MODULES = [
     "libbluetooth_log_test",
     "libbluetooth_metrics",
     "libbluetooth_metrics_mock",
-    "libbluetooth_metrics_test",
     "libbluetooth_private_gatt_rs_bridge",
     "libbluetooth_sysprop",
     "libbluetooth_sysprop_mock",
