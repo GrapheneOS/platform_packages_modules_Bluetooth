@@ -143,7 +143,7 @@ bool IsCodecOffloadingEnabled(const CodecConfiguration& codec_config) {
     if (codec_config.codecType != preference.codecCapabilities().codecType) {
       continue;
     }
-    auto codec_capability = preference.codecCapabilities();
+    const auto& codec_capability = preference.codecCapabilities();
     switch (codec_capability.codecType) {
       case CodecType::SBC: {
         auto sbc_capability = codec_capability.capabilities.sbcCapabilities();

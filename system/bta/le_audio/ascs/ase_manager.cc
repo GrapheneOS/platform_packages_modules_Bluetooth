@@ -914,7 +914,7 @@ struct AseManager::manager_impl : public hci::iso_manager::CigCallbacks,
         continue;
       }
 
-      auto metadata = ltv_map.GetAsLeAudioMetadata();
+      const auto& metadata = ltv_map.GetAsLeAudioMetadata();
       if (metadata.streaming_audio_context.has_value()) {
         requests.push_back(bluetooth::le_audio::AseEnableRequest{
                 .ase_id = param.ase_id,

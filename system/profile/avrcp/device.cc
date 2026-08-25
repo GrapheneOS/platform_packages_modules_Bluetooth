@@ -1616,14 +1616,12 @@ void Device::GetMediaPlayerListResponse(uint8_t label,
   // Move the current player to the first slot due to some carkits always
   // connecting to the first listed player rather than using the ID
   // returned by Addressed Player Changed
-  for (auto it = players.begin(); it != players.end(); it++) {
-    if (it->id == curr_player) {
-      log::verbose("Adding player to first spot: {}", it->name);
-      auto temp_player = *it;
-      players.erase(it);
-      players.insert(players.begin(), temp_player);
-      break;
-    }
+  auto it = std::find_if(players.begin(), players.end(),
+                         [curr_player](const auto& player) { return player.id == curr_player; });
+
+  if (it != players.end()) {
+    log::verbose("Adding player to first spot: {}", it->name);
+    std::rotate(players.begin(), it, it + 1);
   }
 
   for (size_t i = pkt->GetStartItem(); i <= pkt->GetEndItem() && i < players.size(); i++) {

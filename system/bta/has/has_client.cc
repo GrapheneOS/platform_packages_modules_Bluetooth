@@ -282,7 +282,7 @@ public:
       log::error("Unknown operation error");
       return;
     }
-    auto op = op_opt.value();
+    const auto& op = op_opt.value();
     callbacks_->OnActivePresetSelectError(op.addr_or_group, GattStatus2SvcErrorCode(status));
 
     if (status == GATT_DATABASE_OUT_OF_SYNC) {
@@ -319,7 +319,7 @@ public:
       log::error("Unknown operation error");
       return;
     }
-    auto op = op_opt.value();
+    const auto& op = op_opt.value();
     callbacks_->OnSetPresetNameError(device->addr, op.index, GattStatus2SvcErrorCode(status));
     if (status == GATT_DATABASE_OUT_OF_SYNC) {
       log::info("Database out of sync for {}", device->addr);
@@ -352,7 +352,7 @@ public:
       log::error("Unknown operation error");
       return;
     }
-    auto op = op_opt.value();
+    const auto& op = op_opt.value();
     callbacks_->OnPresetInfoError(device->addr, op.index, GattStatus2SvcErrorCode(status));
 
     if (status == GATT_DATABASE_OUT_OF_SYNC) {
@@ -393,7 +393,7 @@ public:
       return;
     }
 
-    auto op = op_opt.value();
+    const auto& op = op_opt.value();
     if (op.opcode == PresetCtpOpcode::READ_PRESETS) {
       callbacks_->OnPresetInfoError(device->addr, op.index, GattStatus2SvcErrorCode(status));
 
