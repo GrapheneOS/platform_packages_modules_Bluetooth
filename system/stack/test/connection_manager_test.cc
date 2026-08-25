@@ -623,12 +623,17 @@ TEST_F(BleConnectionManager, test_direct_connection_multiple_clients_timeout) {
 
   // Client 1 times out
   EXPECT_CALL(*localConnTimeoutMock, OnConnectionTimedOut(CLIENT1, address1)).Times(1);
-  EXPECT_CALL(*AlarmMock::Get(), AlarmFree(_)).Times(1);
 
-  if (com_android_bluetooth_flags_cancel_pending_le_conn_on_socket_close()) {
+  if (com_android_bluetooth_flags_move_conn_mgr_callbacks()) {
+    EXPECT_CALL(*AlarmMock::Get(), AlarmFree(_))
+            .Times(com_android_bluetooth_flags_cancel_pending_le_conn_on_socket_close() ? 2 : 1);
+    EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(1);
+  } else if (com_android_bluetooth_flags_cancel_pending_le_conn_on_socket_close()) {
+    EXPECT_CALL(*AlarmMock::Get(), AlarmFree(_)).Times(1);
     // Crucial check: Should NOT cancel connection because Client 2 is still waiting
     EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
   } else {
+    EXPECT_CALL(*AlarmMock::Get(), AlarmFree(_)).Times(1);
     // with previous implementation, connection was released after the 1st client cancels it
     EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(1);
   }
@@ -639,7 +644,8 @@ TEST_F(BleConnectionManager, test_direct_connection_multiple_clients_timeout) {
   Mock::VerifyAndClearExpectations(localConnTimeoutMock.get());
   Mock::VerifyAndClearExpectations(AlarmMock::Get());
 
-  if (com_android_bluetooth_flags_cancel_pending_le_conn_on_socket_close()) {
+  if (!com_android_bluetooth_flags_move_conn_mgr_callbacks() &&
+      com_android_bluetooth_flags_cancel_pending_le_conn_on_socket_close()) {
     // Client 2 times out
     EXPECT_CALL(*localConnTimeoutMock, OnConnectionTimedOut(CLIENT2, address1)).Times(1);
     EXPECT_CALL(*AlarmMock::Get(), AlarmFree(_)).Times(1);
@@ -652,6 +658,115 @@ TEST_F(BleConnectionManager, test_direct_connection_multiple_clients_timeout) {
     // with previous implementation, connection was released after the 1st client cancels it
     // and there was no entry penging in the queue
   }
+}
+
+TEST_F(BleConnectionManager, test_direct_connection_multiple_clients_timeout_and_retry) {
+  alarm_callback_t alarm_callback1 = nullptr;
+  void* alarm_data1 = nullptr;
+  alarm_callback_t alarm_callback2 = nullptr;
+  void* alarm_data2 = nullptr;
+
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address1_hci, true, false,
+                                 bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
+          .Times(1);
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
+
+  EXPECT_CALL(*AlarmMock::Get(), AlarmNew(_)).Times(1);
+  EXPECT_CALL(*AlarmMock::Get(), AlarmSetOnMloop(_, _, _, _))
+          .WillOnce(DoAll(SaveArg<2>(&alarm_callback1), SaveArg<3>(&alarm_data1)));
+
+  // Client 1 connects
+  EXPECT_TRUE(direct_connect_add(CLIENT1, address1, /* prefer_relax_mode */ false));
+
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(AlarmMock::Get());
+
+  if (com_android_bluetooth_flags_cancel_pending_le_conn_on_socket_close()) {
+    EXPECT_CALL(*AlarmMock::Get(), AlarmNew(_)).Times(1);
+    EXPECT_CALL(*AlarmMock::Get(), AlarmSetOnMloop(_, _, _, _))
+            .WillOnce(DoAll(SaveArg<2>(&alarm_callback2), SaveArg<3>(&alarm_data2)));
+  }
+
+  // Expect NO CreateLeConnection call as one is already pending to same address
+  // This is same expectation without the flag as it was merging the 2nd req with first one
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address1_hci, true, false,
+                                 bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
+          .Times(0);
+
+  // Client 2 connects to same address
+  // Should NOT call CreateLeConnection again
+  EXPECT_TRUE(direct_connect_add(CLIENT2, address1, /* prefer_relax_mode */ false));
+
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(AlarmMock::Get());
+
+  // Client 1 times out
+  EXPECT_CALL(*localConnTimeoutMock, OnConnectionTimedOut(CLIENT1, address1)).Times(1);
+
+  if (com_android_bluetooth_flags_move_conn_mgr_callbacks()) {
+    EXPECT_CALL(*AlarmMock::Get(), AlarmFree(_))
+            .Times(com_android_bluetooth_flags_cancel_pending_le_conn_on_socket_close() ? 2 : 1);
+    EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(1);
+  } else if (com_android_bluetooth_flags_cancel_pending_le_conn_on_socket_close()) {
+    EXPECT_CALL(*AlarmMock::Get(), AlarmFree(_)).Times(1);
+    // Crucial check: Should NOT cancel connection because Client 2 is still waiting
+    EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(0);
+  } else {
+    EXPECT_CALL(*AlarmMock::Get(), AlarmFree(_)).Times(1);
+    // with previous implementation, connection was released after the 1st client cancels it
+    EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(1);
+  }
+
+  alarm_callback1(alarm_data1);
+
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(localConnTimeoutMock.get());
+  Mock::VerifyAndClearExpectations(AlarmMock::Get());
+
+  if (!com_android_bluetooth_flags_move_conn_mgr_callbacks() &&
+      com_android_bluetooth_flags_cancel_pending_le_conn_on_socket_close()) {
+    // Client 2 times out
+    EXPECT_CALL(*localConnTimeoutMock, OnConnectionTimedOut(CLIENT2, address1)).Times(1);
+    EXPECT_CALL(*AlarmMock::Get(), AlarmFree(_)).Times(1);
+    EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(_)).Times(1);
+
+    alarm_callback2(alarm_data2);
+
+    Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
+  } else {
+    // with previous implementation, connection was released after the 1st client cancels it
+    // and there was no entry penging in the queue
+  }
+
+  // Client 2 attempts to establish a direct connection again
+  alarm_callback_t alarm_callback3 = nullptr;
+  void* alarm_data3 = nullptr;
+
+  EXPECT_CALL(*hci_test::mock_acl_manager_,
+              CreateLeConnection(address1_hci, true, false,
+                                 bluetooth::hci::kPathLossThresholdNoFiltering,
+                                 bluetooth::hci::kRssiThresholdNoFiltering))
+          .Times(1);
+  EXPECT_CALL(*AlarmMock::Get(), AlarmNew(_)).Times(1);
+  EXPECT_CALL(*AlarmMock::Get(), AlarmSetOnMloop(_, _, _, _))
+          .WillOnce(DoAll(SaveArg<2>(&alarm_callback3), SaveArg<3>(&alarm_data3)));
+
+  EXPECT_TRUE(direct_connect_add(CLIENT2, address1, /* prefer_relax_mode */ false));
+
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(AlarmMock::Get());
+
+  // Clean up
+  EXPECT_CALL(*hci_test::mock_acl_manager_, CancelLeConnect(address1_hci)).Times(1);
+  EXPECT_CALL(*AlarmMock::Get(), AlarmFree(_)).Times(1);
+  EXPECT_TRUE(direct_connect_remove(CLIENT2, address1));
+
+  Mock::VerifyAndClearExpectations(hci_test::mock_acl_manager_.get());
+  Mock::VerifyAndClearExpectations(AlarmMock::Get());
 }
 
 TEST_F(BleConnectionManager, test_re_add_bg_connect_after_local_disconnect) {
