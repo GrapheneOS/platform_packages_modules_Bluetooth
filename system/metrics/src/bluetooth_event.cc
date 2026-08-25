@@ -745,6 +745,35 @@ void LogMetricScoCodec(hci::Address address, uint16_t codec) {
   LogBluetoothEvent(address, EventType::SCO_CODEC, bluetooth::metrics::MapScoCodecToState(codec));
 }
 
+void LogMetricHfpCodecNegotiationRequest(hci::Address address) {
+  LogBluetoothEvent(address, EventType::HFP_CODEC_NEGOTIATION,
+                    State::HFP_CODEC_NEGOTIATION_REQUEST);
+}
+
+void LogMetricHfpCodecNegotiationSuccess(hci::Address address) {
+  LogBluetoothEvent(address, EventType::HFP_CODEC_NEGOTIATION,
+                    State::HFP_CODEC_NEGOTIATION_SUCCESS);
+}
+
+void LogMetricHfpCodecNegotiationTimeout(hci::Address address) {
+  LogBluetoothEvent(address, EventType::HFP_CODEC_NEGOTIATION,
+                    State::HFP_CODEC_NEGOTIATION_FAIL_TIMEOUT);
+}
+
+void LogMetricHfpCodecNegotiationMismatch(hci::Address address) {
+  LogBluetoothEvent(address, EventType::HFP_CODEC_NEGOTIATION,
+                    State::HFP_CODEC_NEGOTIATION_FAIL_MISMATCH);
+}
+
+void LogMetricHfpCodecNegotiationFeatureFail(hci::Address address) {
+  LogBluetoothEvent(address, EventType::HFP_CODEC_NEGOTIATION,
+                    State::HFP_CODEC_NEGOTIATION_FAIL_REMOTE_FEATURE);
+}
+
+void LogMetricHfpCodecNegotiationCancel(hci::Address address) {
+  LogBluetoothEvent(address, EventType::HFP_CODEC_NEGOTIATION, State::HFP_CODEC_NEGOTIATION_CANCEL);
+}
+
 void LogMetricHfpStartStream(hci::Address address) {
   LogBluetoothEvent(address, EventType::SCO_SESSION, State::AUDIO_PORT_START_STREAM);
 }

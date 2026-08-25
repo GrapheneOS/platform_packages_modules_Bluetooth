@@ -612,3 +612,51 @@ TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, codec_negotiation_time
   test::mock::osi_alarm::alarm_set_on_mloop.body = [](alarm_t*, uint64_t, alarm_callback_t, void*) {
   };
 }
+
+TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, codec_negotiate_remote_feature_fail) {
+  bta_ag_api_set_active_device(kRawAddress);
+  tBTA_AG_SCB scb{
+          .peer_addr = kRawAddress,
+          .features = BTA_AG_FEAT_CODEC,
+          .peer_features = BTA_AG_PEER_FEAT_CODEC,
+          .peer_sdp_features = BTA_AG_FEAT_WBS_SUPPORT,
+          .sco_idx = BTM_INVALID_SCO_INDEX,
+          .codec_updated = true,
+  };
+
+  EXPECT_CALL(btm_client_interface_, BTM_ReadRemoteFeatures(kRawAddress)).WillOnce(Return(nullptr));
+
+  bta_ag_cb.p_cback = [](tBTA_AG_EVT /* event */, tBTA_AG* /* p_data */) {};
+
+  bta_ag_codec_negotiate(&scb);
+
+  bta_clear_active_device();
+}
+
+TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, codec_negotiate_success) {
+  tBTA_AG_SCB scb{
+          .peer_addr = kRawAddress,
+          .sco_idx = 1,
+          .codec_updated = true,
+  };
+
+  bta_ag_cb.p_cback = [](tBTA_AG_EVT /* event */, tBTA_AG* /* p_data */) {};
+
+  bta_ag_sco_codec_nego(&scb, true);
+
+  ASSERT_FALSE(scb.codec_updated);
+}
+
+TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, codec_negotiation_cancel) {
+  bta_ag_cb.sco.state = BTA_AG_SCO_CODEC_ST;
+  tBTA_AG_SCB scb{
+          .peer_addr = kRawAddress,
+          .sco_idx = BTM_INVALID_SCO_INDEX,
+  };
+  scb.codec_negotiation_timer = alarm_new("bta_ag.test_codec_timer");
+
+  bta_ag_sco_close(&scb, {});
+
+  bta_ag_cb.sco.state = BTA_AG_SCO_SHUTDOWN_ST;
+  alarm_free(scb.codec_negotiation_timer);
+}

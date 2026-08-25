@@ -675,6 +675,8 @@ static void bta_ag_codec_negotiation_timer_cback(void* data) {
   log::warn("Codec negotiation timeout");
   tBTA_AG_SCB* p_scb = (tBTA_AG_SCB*)data;
 
+  bluetooth::metrics::LogMetricHfpCodecNegotiationTimeout(p_scb->peer_addr);
+
   /* Announce that codec negotiation failed. */
   bta_ag_sco_codec_nego(p_scb, false);
 
@@ -712,6 +714,7 @@ void bta_ag_codec_negotiate(tBTA_AG_SCB* p_scb) {
 
   if (p_rem_feat == nullptr) {
     log::warn("Skip codec negotiation, failed to read remote features");
+    bluetooth::metrics::LogMetricHfpCodecNegotiationFeatureFail(p_scb->peer_addr);
     bta_ag_sco_codec_nego(p_scb, false);
     return;
   }
@@ -743,6 +746,7 @@ void bta_ag_codec_negotiate(tBTA_AG_SCB* p_scb) {
        (p_scb->peer_features & BTA_AG_PEER_FEAT_CODEC)) ||
       (aptx_voice && (p_scb->peer_codecs & BTA_AG_SCO_APTX_SWB_SETTINGS_Q0_MASK))) {
     log::debug("Starting codec negotiation");
+    bluetooth::metrics::LogMetricHfpCodecNegotiationRequest(p_scb->peer_addr);
     /* Change the power mode to Active until SCO open is completed. */
     bta_sys_busy(BTA_ID_AG, p_scb->app_id, p_scb->peer_addr);
 
@@ -1434,6 +1438,7 @@ void bta_ag_sco_close(tBTA_AG_SCB* p_scb, const tBTA_AG_DATA& /* data */) {
     log::verbose("bta_ag_sco_close: sco_inx = {}", p_scb->sco_idx);
     if (bta_ag_cb.sco.state == BTA_AG_SCO_CODEC_ST) {
       alarm_cancel(p_scb->codec_negotiation_timer);
+      bluetooth::metrics::LogMetricHfpCodecNegotiationCancel(p_scb->peer_addr);
     }
     bta_ag_sco_event(p_scb, BTA_AG_SCO_CLOSE_E);
   }
@@ -1453,6 +1458,9 @@ void bta_ag_sco_codec_nego(tBTA_AG_SCB* p_scb, bool result) {
   if (result) {
     /* Subsequent SCO connection will skip codec negotiation */
     log::info("Succeeded for index 0x{:04x}, device {}", p_scb->sco_idx, p_scb->peer_addr);
+    if (p_scb->codec_updated || p_scb->codec_fallback) {
+      bluetooth::metrics::LogMetricHfpCodecNegotiationSuccess(p_scb->peer_addr);
+    }
     p_scb->codec_updated = false;
     bta_ag_sco_event(p_scb, BTA_AG_SCO_CN_DONE_E);
   } else {

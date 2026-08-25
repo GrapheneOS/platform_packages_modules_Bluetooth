@@ -1090,6 +1090,54 @@ TEST_F(BtaAgCmdAtHfpCbackTest, bta_ag_bac_evt) {
   ASSERT_EQ(1, get_func_call_count("PORT_WriteData"));  // OK
 }
 
+TEST_F(BtaAgCmdAtHfpCbackTest, bta_ag_bcs_evt_match) {
+  char p_arg[] = "2";
+  p_scb->sco_codec = BTM_SCO_CODEC_MSBC;
+  p_scb->codec_updated = true;
+  p_scb->codec_negotiation_timer = alarm_new("bta_ag.test_codec_timer");
+
+  bta_ag_at_hfp_cback(p_scb, BTA_AG_AT_BCS_EVT, BTA_AG_AT_SET, p_arg, p_arg + strlen(p_arg), 2);
+
+  ASSERT_FALSE(p_scb->codec_updated);
+  ASSERT_EQ(1, get_func_call_count("PORT_WriteData"));  // OK
+  alarm_free(p_scb->codec_negotiation_timer);
+}
+
+TEST_F(BtaAgCmdAtHfpCbackTest, bta_ag_bcs_evt_mismatch) {
+  char p_arg[] = "1";
+  p_scb->sco_codec = BTM_SCO_CODEC_MSBC;
+  p_scb->codec_updated = true;
+  p_scb->codec_negotiation_timer = alarm_new("bta_ag.test_codec_timer");
+
+  bta_ag_at_hfp_cback(p_scb, BTA_AG_AT_BCS_EVT, BTA_AG_AT_SET, p_arg, p_arg + strlen(p_arg), 1);
+
+  ASSERT_EQ(1, get_func_call_count("PORT_WriteData"));  // OK sent, but mismatch handled
+  alarm_free(p_scb->codec_negotiation_timer);
+}
+
+TEST_F(BtaAgCmdAtHfpCbackTest, bta_ag_qcs_evt_match) {
+  p_scb->sco_codec = BTA_AG_SCO_APTX_SWB_SETTINGS_Q0;
+  p_scb->codec_updated = true;
+  p_scb->codec_negotiation_timer = alarm_new("bta_ag.test_codec_timer");
+  tBTA_AG_VAL val = {};
+
+  bta_ag_swb_handle_vs_at_events(p_scb, BTA_AG_AT_QCS_EVT, BTA_AG_SCO_APTX_SWB_SETTINGS_Q0, &val);
+
+  ASSERT_FALSE(p_scb->codec_updated);
+  alarm_free(p_scb->codec_negotiation_timer);
+}
+
+TEST_F(BtaAgCmdAtHfpCbackTest, bta_ag_qcs_evt_mismatch) {
+  p_scb->sco_codec = BTA_AG_SCO_APTX_SWB_SETTINGS_Q0;
+  p_scb->codec_updated = true;
+  p_scb->codec_negotiation_timer = alarm_new("bta_ag.test_codec_timer");
+  tBTA_AG_VAL val = {};
+
+  bta_ag_swb_handle_vs_at_events(p_scb, BTA_AG_AT_QCS_EVT, BTA_AG_SCO_APTX_SWB_SETTINGS_Q1, &val);
+
+  alarm_free(p_scb->codec_negotiation_timer);
+}
+
 class BtaAgCmdResultTest : public BtaAgTest {
 protected:
   void SetUp() override {
