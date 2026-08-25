@@ -120,6 +120,7 @@ import com.android.tests.bluetooth.StaticMockitoRule;
 
 import org.hamcrest.Matcher;
 import org.hamcrest.core.AllOf;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -254,6 +255,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
     private LeAudioService mService;
     private TestLooper mLooper;
     private InOrder mInOrder;
+    private boolean mOriginalDualModeAudioState;
 
     @Parameters(name = "{0}")
     public static List<FlagsWrapper> getParams() {
@@ -266,6 +268,9 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
 
     @Before
     public void setUp() throws Exception {
+        mOriginalDualModeAudioState = Util.isDualModeAudioEnabled();
+        Util.setDualModeAudioStateForTesting(false);
+
         mBondedDevices.clear();
 
         mockGetSystemService(mAdapterService, AudioManager.class, mAudioManager);
@@ -372,6 +377,11 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         assertThat(mService.mLeAudioNativeIsInitialized).isTrue();
 
         mInOrder.verify(mNativeInterface).init(any());
+    }
+
+    @After
+    public void tearDown() throws Exception {
+        Util.setDualModeAudioStateForTesting(mOriginalDualModeAudioState);
     }
 
     @Test
