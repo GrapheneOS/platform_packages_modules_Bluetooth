@@ -1677,26 +1677,6 @@ public class AdapterService extends Service {
     }
 
     /**
-     * Checks whether the local and remote device support a connection for output only audio over
-     * A2DP or LE Audio.
-     *
-     * @param leAudio the instance of LeAudioService
-     * @param groupDevices the devices in the CSIP group
-     * @return {@code true} if output only is supported, {@code false} otherwise
-     */
-    private boolean isOutputOnlyAudioSupported(
-            LeAudioService leAudio, List<BluetoothDevice> groupDevices) {
-        for (BluetoothDevice device : groupDevices) {
-            if (isProfileSupported(device, BluetoothProfile.A2DP)
-                    || (isProfileSupported(device, BluetoothProfile.LE_AUDIO)
-                            && leAudio.isLeAudioOutputSupported(device))) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
      * Verifies whether the profile is supported by the local bluetooth adapter by checking a
      * bitmask of its supported profiles
      *
@@ -2164,7 +2144,7 @@ public class AdapterService extends Service {
         if (storedBundle.isEmpty()) {
             Bundle defaultPreferencesBundle = new Bundle();
             boolean useDefaultPreferences = false;
-            if (isOutputOnlyAudioSupported(leAudio.get(), groupDevices)) {
+            if (LeAudioUtils.isOutputOnlyAudioSupported(this, leAudio.get(), groupDevices)) {
                 // Gets the default output only audio profile or defaults to LE_AUDIO if not present
                 int outputOnlyDefault =
                         BluetoothProperties.getDefaultOutputOnlyAudioProfile()
@@ -2230,7 +2210,7 @@ public class AdapterService extends Service {
         // Copies relevant keys & values from modeToProfile bundle
         Bundle strippedPreferences = new Bundle();
         if (modeToProfileBundle.containsKey(BluetoothAdapter.AUDIO_MODE_OUTPUT_ONLY)
-                && isOutputOnlyAudioSupported(leAudio.get(), groupDevices)) {
+                && LeAudioUtils.isOutputOnlyAudioSupported(this, leAudio.get(), groupDevices)) {
             int outputOnlyProfile =
                     modeToProfileBundle.getInt(BluetoothAdapter.AUDIO_MODE_OUTPUT_ONLY);
             if (outputOnlyProfile != BluetoothProfile.A2DP

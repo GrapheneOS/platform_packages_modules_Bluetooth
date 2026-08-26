@@ -50,6 +50,26 @@ object LeAudioUtils {
     }
 
     /**
+     * Checks whether the local and remote device support a connection for output only audio over
+     * A2DP or LE Audio.
+     *
+     * @param adapterService To check if the profile is supported
+     * @param leAudio the instance of LeAudioService
+     * @param groupDevices the devices in the CSIP group
+     * @return `true` if output only is supported, `false` otherwise
+     */
+    @JvmStatic
+    fun isOutputOnlyAudioSupported(
+        adapterService: AdapterService,
+        leAudio: LeAudioService,
+        groupDevices: List<BluetoothDevice>,
+    ): Boolean = groupDevices.any { device ->
+        adapterService.isProfileSupported(device, BluetoothProfile.A2DP) ||
+            (adapterService.isProfileSupported(device, BluetoothProfile.LE_AUDIO) &&
+                leAudio.isLeAudioOutputSupported(device))
+    }
+
+    /**
      * Parse the broadcast ID from the raw bytes.
      *
      * @param broadcastIdBytes the raw bytes
