@@ -34,7 +34,10 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.BySelector;
 import androidx.test.uiautomator.UiDevice;
+import androidx.test.uiautomator.UiObject;
 import androidx.test.uiautomator.UiObject2;
+import androidx.test.uiautomator.UiObjectNotFoundException;
+import androidx.test.uiautomator.UiSelector;
 import androidx.test.uiautomator.Until;
 import com.google.android.mobly.snippet.Snippet;
 import com.google.android.mobly.snippet.bundled.bluetooth.PairingBroadcastReceiver;
@@ -44,6 +47,7 @@ import com.google.android.mobly.snippet.event.SnippetEvent;
 import com.google.android.mobly.snippet.rpc.AsyncRpc;
 import com.google.android.mobly.snippet.rpc.Rpc;
 import com.google.android.mobly.snippet.rpc.RpcMinSdk;
+import com.google.android.mobly.snippet.rpc.RpcOptional;
 import com.google.android.mobly.snippet.util.Log;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -79,6 +83,8 @@ public class BluetoothAdapterSnippet implements Snippet {
   private static final int TIMEOUT_TOGGLE_STATE_SEC = 60;
   // Default timeout in milliseconds for UI update.
   private static final long TIMEOUT_UI_UPDATE_MS = 5000;
+  // Default timeout for dismissing pairing dialogs.
+  private static final int DISMISS_DIALOG_TIMEOUT_MS = 30000;
   private final Context mContext;
   private final PackageManager mPackageManager;
   private static final BluetoothAdapter mBluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
@@ -224,10 +230,11 @@ public class BluetoothAdapterSnippet implements Snippet {
 
   @Rpc(description = "Disable bluetooth with a 30s timeout.")
   public void btDisable() throws BluetoothAdapterSnippetException, InterruptedException {
+    waitForStableBtState();
     if (mBluetoothAdapter.getState() == BluetoothAdapter.STATE_OFF) {
+      Log.d("Bluetooth is already off, directly returning.");
       return;
     }
-    waitForStableBtState();
     if (!mBluetoothAdapter.disable()) {
       throw new BluetoothAdapterSnippetException("Failed to start disabling bluetooth.");
     }
@@ -265,6 +272,47 @@ public class BluetoothAdapterSnippet implements Snippet {
   @Rpc(description = "Get the friendly Bluetooth name of the local Bluetooth adapter.")
   public String btGetName() {
     return mBluetoothAdapter.getName();
+  }
+
+  @Rpc(description = "Get bond state of a specific device.")
+  public int btGetBondState(String deviceAddress) {
+    BluetoothDevice device = mBluetoothAdapter.getRemoteDevice(deviceAddress);
+    return device.getBondState();
+  }
+
+  @SuppressLint("UnprotectedReceiver")
+  @AsyncRpc(description = "Start monitoring pairing requests.")
+  public void btStartMonitoringPairingRequests(String callbackId) {
+    BroadcastReceiver receiver =
+        new BroadcastReceiver() {
+          @Override
+          public void onReceive(Context context, Intent intent) {
+            if (BluetoothDevice.ACTION_PAIRING_REQUEST.equals(intent.getAction())) {
+              BluetoothDevice device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
+              SnippetEvent event = new SnippetEvent(callbackId, "PairingRequestReceived");
+              event.getData().putString("deviceAddress", device.getAddress());
+              EVENT_CACHE.postEvent(event);
+            }
+          }
+        };
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      mContext.registerReceiver(
+          receiver,
+          new IntentFilter(BluetoothDevice.ACTION_PAIRING_REQUEST),
+          Context.RECEIVER_EXPORTED);
+    } else {
+      mContext.registerReceiver(receiver, new IntentFilter(BluetoothDevice.ACTION_PAIRING_REQUEST));
+    }
+    mReceivers.put("PairingMonitor_" + callbackId, receiver);
+  }
+
+  @Rpc(description = "Stop monitoring pairing requests.")
+  public void btStopMonitoringPairingRequests(String callbackId) throws IllegalArgumentException {
+    BroadcastReceiver receiver = mReceivers.remove("PairingMonitor_" + callbackId);
+    if (receiver != null) {
+        mContext.unregisterReceiver(receiver);
+        Log.d("Receiver unregistered.");
+    }
   }
 
   @SuppressLint("UnprotectedReceiver")

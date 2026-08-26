@@ -18,7 +18,6 @@ import base64
 import datetime
 import sys
 import threading
-import time
 
 import cts_bluetooth_utils
 from mobly import asserts
@@ -66,12 +65,8 @@ class BleSecureConnectionPriorityClientServerTest(base_test.BaseTestClass):
 
   def setup_test(self):
     super().setup_test()
-    for ad in [self.dut, self.ref]:
-      if not ad.bt.btIsEnabled():
-        ad.log.info("Enabling Bluetooth")
-        ad.bt.btEnable()
-      # Ensure they are unpaired at start of secure test
-      cts_bluetooth_utils.clear_bonded_devices(ad)
+    for ad in self.ads:
+      cts_bluetooth_utils.reset_bt_state(ad)
 
   def teardown_test(self):
     # Collect logcat excerpt
@@ -92,44 +87,13 @@ class BleSecureConnectionPriorityClientServerTest(base_test.BaseTestClass):
     # Disable Bluetooth and unpair after test
     for ad in [self.dut, self.ref]:
       cts_bluetooth_utils.clear_bonded_devices(ad)
-      if ad.bt.btIsEnabled():
-        ad.log.info("Disabling Bluetooth")
-        cts_bluetooth_utils.disable_bluetooth(ad)
+      cts_bluetooth_utils.disable_bluetooth(ad)
 
     # Pull snoop logs after disabling BT
     for ad, prefix in [(self.dut, "dut"), (self.ref, "ref")]:
       cts_bluetooth_utils.collect_snoop_log(ad, prefix, self.log_path)
 
     super().teardown_test()
-
-  def _start_keepalive_daemon(self):
-    """Starts a daemon thread to send dummy reads to keep LE link alive."""
-    self._keepalive_stop_event = threading.Event()
-
-    def keepalive_loop():
-      while (
-          self._keepalive_stop_event and not self._keepalive_stop_event.is_set()
-      ):
-        try:
-          self.ref.log.info("Sending dummy read to keep LE link alive")
-          self.ref.bt.bleReadOperation(SERVICE_UUID, CHAR_READ_WRITE)
-        except Exception as e:  # pylint: disable=broad-except
-          self.ref.log.warning(f"Keepalive read failed: {e}")
-        time.sleep(1.0)
-
-    self._keepalive_thread = threading.Thread(
-        target=keepalive_loop, daemon=True
-    )
-    self._keepalive_thread.start()
-
-  def _stop_keepalive_daemon(self, handler):
-    """Stops the keepalive thread and discards accumulated read events."""
-    if self._keepalive_stop_event:
-      self._keepalive_stop_event.set()
-    if self._keepalive_thread:
-      self._keepalive_thread.join(timeout=2.0)
-    # Discard all accumulated keepalive read events
-    handler.getAll("onCharacteristicRead")
 
   def test_ble_secure_connection_priority(self):
     """Verifies BLE Secure Connection Priority changes (Bonded GATT connection).
@@ -212,10 +176,7 @@ class BleSecureConnectionPriorityClientServerTest(base_test.BaseTestClass):
           self.ref.log.info("Resetting Bluetooth states for retry...")
           # Unpair & Reset Bluetooth on both sides
           for ad in [self.ref, self.dut]:
-            cts_bluetooth_utils.clear_bonded_devices(ad)
-            if ad.bt.btIsEnabled():
-              cts_bluetooth_utils.disable_bluetooth(ad)
-            ad.bt.btEnable()
+            cts_bluetooth_utils.reset_bt_state(ad)
 
           # Restart GATT Server on DUT
           self.dut.log.info("Re-starting GATT Server on DUT for retry")
@@ -325,15 +286,9 @@ class BleSecureConnectionPriorityClientServerTest(base_test.BaseTestClass):
     )
     asserts.assert_true(success, "Request connection priority LOW_POWER failed")
 
-    # Use keepalive because transitioning to a larger interval (LOW_POWER)
-    # can be slow, risking supervision timeout if the link is idle.
-    self._start_keepalive_daemon()
-    try:
-      update_event = client_handler.waitAndGet(
-          "onConnectionUpdated", _TIMEOUT.total_seconds()
-      )
-    finally:
-      self._stop_keepalive_daemon(client_handler)
+    update_event = client_handler.waitAndGet(
+        "onConnectionUpdated", _TIMEOUT.total_seconds()
+    )
     asserts.assert_equal(
         update_event.data["status"],
         "GATT_SUCCESS",
@@ -363,15 +318,9 @@ class BleSecureConnectionPriorityClientServerTest(base_test.BaseTestClass):
     )
     asserts.assert_true(success, "Request connection priority BALANCED failed")
 
-    # Use keepalive because we are transitioning FROM LOW_POWER (large interval,
-    # fragile connection) which is slow (~5s) and prone to timeout if idle.
-    self._start_keepalive_daemon()
-    try:
-      update_event = client_handler.waitAndGet(
-          "onConnectionUpdated", _TIMEOUT.total_seconds()
-      )
-    finally:
-      self._stop_keepalive_daemon(client_handler)
+    update_event = client_handler.waitAndGet(
+        "onConnectionUpdated", _TIMEOUT.total_seconds()
+    )
     asserts.assert_equal(
         update_event.data["status"],
         "GATT_SUCCESS",

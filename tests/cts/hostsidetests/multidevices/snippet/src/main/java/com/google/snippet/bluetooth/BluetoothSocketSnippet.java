@@ -295,6 +295,15 @@ public class BluetoothSocketSnippet implements Snippet {
         .start();
   }
 
+  @Rpc(description = "Get the connection type of a socket.")
+  public int btSocketGetConnectionType(String socketId) throws Throwable {
+    BluetoothSocket socket = sockets.get(socketId);
+    if (socket == null) {
+      throw new BluetoothSocketSnippetException("No socket with ID: " + socketId);
+    }
+    return socket.getConnectionType();
+  }
+
   @Rpc(description = "Close a socket.")
   public void btSocketClose(String socketId) throws Throwable {
     BluetoothSocket socket = sockets.remove(socketId);

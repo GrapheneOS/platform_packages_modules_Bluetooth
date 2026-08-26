@@ -21,7 +21,7 @@ android_test {
     srcs: ["src/**/*.java"],
     sdk_version: "system_current",
     min_sdk_version: "31",
-    target_sdk_version: "35",
+    target_sdk_version: "37",
     manifest: "AndroidManifest.xml",
     static_libs: [
         "androidx.core_core",

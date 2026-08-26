@@ -16,7 +16,6 @@
 
 import datetime
 import sys
-import time
 
 import cts_bluetooth_utils
 from mobly import asserts
@@ -41,9 +40,7 @@ class BleAdvertisingSetTest(base_test.BaseTestClass):
 
   def setup_test(self):
     super().setup_test()
-    # Ensure Bluetooth is enabled by default for tests
-    if not self.ad.bt.btIsEnabled():
-      self.ad.bt.btEnable()
+    cts_bluetooth_utils.reset_bt_state(self.ad)
 
   def teardown_test(self):
     # Collect logcat excerpt
@@ -60,8 +57,7 @@ class BleAdvertisingSetTest(base_test.BaseTestClass):
       )
 
     # Disable Bluetooth after test to leave device in clean state
-    if self.ad.bt.btIsEnabled():
-      cts_bluetooth_utils.disable_bluetooth(self.ad)
+    cts_bluetooth_utils.disable_bluetooth(self.ad)
 
     # Pull snoop logs after disabling BT
     cts_bluetooth_utils.collect_snoop_log(self.ad, "dut", self.log_path)
@@ -73,16 +69,15 @@ class BleAdvertisingSetTest(base_test.BaseTestClass):
 
     Steps:
       1. Start an Advertising Set and verify it started successfully.
-      2. Enable and then disable the Advertising Set, verifying the status in
-         callbacks.
+      2. Enable and then disable the Advertising Set, verifying callbacks.
       3. Set advertising data for the Advertising Set.
-      4. Set scan response data for the Advertising Set.
-      5. Update advertising parameters for the Advertising Set.
-      6. If Periodic Advertising is supported:
+      4. Update advertising parameters for the Advertising Set.
+      5. If Periodic Advertising is supported:
          - Set periodic advertising parameters.
-         - Enable periodic advertising.
+         - Enable regular and periodic advertising.
          - Set periodic advertising data.
-         - Disable periodic advertising.
+         - Disable periodic and regular advertising.
+      6. Set scan response data for the Advertising Set.
       7. Stop the Advertising Set.
     """
 
@@ -131,16 +126,7 @@ class BleAdvertisingSetTest(base_test.BaseTestClass):
         event.data["status"], 0, "Failed to set advertising data"
     )
 
-    # Step 8: Setting Scan Response Data
-    self.ad.bt.bleAdvertisingSetSetScanResponseData(callback_id, {})
-    event = handler.waitAndGet(
-        "onScanResponseDataSet", _TIMEOUT.total_seconds()
-    )
-    asserts.assert_equal(
-        event.data["status"], 0, "Failed to set scan response data"
-    )
-
-    # Step 4: Setting Advertising Parameters
+    # Step 4: Set Advertising Parameters
     self.ad.bt.bleAdvertisingSetSetAdvertisingParameters(
         callback_id, {"IsLegacy": True, "Scannable": False}
     )
@@ -151,9 +137,12 @@ class BleAdvertisingSetTest(base_test.BaseTestClass):
         event.data["status"], 0, "Failed to update advertising parameters"
     )
 
-    # Periodic Advertising (Steps 5, 6, 7)
+    # Step 5: Test Periodic Advertising
     if self.ad.bt.btIsLePeriodicAdvertisingSupported():
-      self.ad.bt.bleAdvertisingSetSetAdvertisingParameters(callback_id, {})
+      # Note: Periodic advertising requires non-legacy parameters
+      self.ad.bt.bleAdvertisingSetSetAdvertisingParameters(
+          callback_id, {"IsLegacy": False, "Scannable": False}
+      )
       event = handler.waitAndGet(
           "onAdvertisingParametersUpdated",
           _TIMEOUT.total_seconds(),
@@ -231,7 +220,16 @@ class BleAdvertisingSetTest(base_test.BaseTestClass):
           "Periodic advertising not supported, skipping related steps"
       )
 
-    # Step 9: Stopping Advertising Set
+    # Step 6: Set Scan Response Data
+    self.ad.bt.bleAdvertisingSetSetScanResponseData(callback_id, {})
+    event = handler.waitAndGet(
+        "onScanResponseDataSet", _TIMEOUT.total_seconds()
+    )
+    asserts.assert_equal(
+        event.data["status"], 0, "Failed to set scan response data"
+    )
+
+    # Step 7: Stop Advertising Set
     self.ad.bt.bleStopAdvertisingSet(callback_id)
     handler.waitAndGet("onAdvertisingSetStopped", _TIMEOUT.total_seconds())
 

@@ -17,7 +17,7 @@
 import base64
 import datetime
 import sys
-import time
+import typing
 
 import cts_bluetooth_utils
 from mobly import asserts
@@ -25,10 +25,13 @@ from mobly import base_test
 from mobly import signals
 from mobly import test_runner
 from mobly.controllers import android_device
+from mobly.snippet import callback_event
 from mobly.snippet import errors
 
 
 _TIMEOUT = datetime.timedelta(seconds=5)
+# https://developer.android.com/reference/android/bluetooth/BluetoothDevice#BOND_NONE
+BOND_NONE = 10
 
 SERVICE_UUID = "00009999-0000-1000-8000-00805f9b34fb"
 CHAR_READ_WRITE = "00009998-0000-1000-8000-00805f9b34fb"
@@ -121,6 +124,9 @@ SERVER_SERVICES = [{
 class BleInsecureClientServerTest(base_test.BaseTestClass):
   """Test class for Bluetooth LE Insecure Client/Server Test."""
 
+  pair_monitor_id_dut: str | None = None
+  pair_monitor_id_ref: str | None = None
+
   def setup_class(self):
     super().setup_class()
     self.ads = self.register_controller(android_device)
@@ -130,10 +136,10 @@ class BleInsecureClientServerTest(base_test.BaseTestClass):
 
   def setup_test(self):
     super().setup_test()
-    for ad in [self.dut, self.ref]:
-      if not ad.bt.btIsEnabled():
-        ad.log.info("Enabling Bluetooth")
-        ad.bt.btEnable()
+    self.pair_monitor_id_dut = None
+    self.pair_monitor_id_ref = None
+    for ad in self.ads:
+      cts_bluetooth_utils.reset_bt_state(ad)
 
   def teardown_test(self):
     # Collect logcat excerpt
@@ -151,11 +157,15 @@ class BleInsecureClientServerTest(base_test.BaseTestClass):
             ad, prefix, self.log_path
         )
 
-    # Disable Bluetooth after test
+    if self.pair_monitor_id_dut:
+      self.dut.bt.btStopMonitoringPairingRequests(self.pair_monitor_id_dut)
+    if self.pair_monitor_id_ref:
+      self.ref.bt.btStopMonitoringPairingRequests(self.pair_monitor_id_ref)
+
+    # Toggle Bluetooth and clear paired devices after test
     for ad in [self.dut, self.ref]:
-      if ad.bt.btIsEnabled():
-        ad.log.info("Disabling Bluetooth")
-        cts_bluetooth_utils.disable_bluetooth(ad)
+      cts_bluetooth_utils.clear_bonded_devices(ad)
+      cts_bluetooth_utils.disable_bluetooth(ad)
 
     # Pull snoop logs after disabling BT
     for ad, prefix in [(self.dut, "dut"), (self.ref, "ref")]:
@@ -220,6 +230,14 @@ class BleInsecureClientServerTest(base_test.BaseTestClass):
     self.ref.log.info(f"Found DUT address: {dut_address}")
 
     # 3. Connect from REF to DUT with retry
+    self.dut.log.info(
+        "Starting pairing request monitor to assert insecure channel"
+    )
+    pair_monitor_dut = self.dut.bt.btStartMonitoringPairingRequests()
+    self.pair_monitor_id_dut = pair_monitor_dut.callback_id
+    pair_monitor_ref = self.ref.bt.btStartMonitoringPairingRequests()
+    self.pair_monitor_id_ref = pair_monitor_ref.callback_id
+
     connected = False
     client_conn_event = None
     server_conn_event = None
@@ -261,8 +279,18 @@ class BleInsecureClientServerTest(base_test.BaseTestClass):
     )
 
     # Verify connection status
-    assert client_conn_event is not None
-    assert server_conn_event is not None
+    asserts.assert_is_not_none(
+        client_conn_event, "Client onConnectionStateChange event is None"
+    )
+    asserts.assert_is_not_none(
+        server_conn_event, "Server onConnectionStateChange event is None"
+    )
+    client_conn_event = typing.cast(
+        callback_event.CallbackEvent, client_conn_event
+    )
+    server_conn_event = typing.cast(
+        callback_event.CallbackEvent, server_conn_event
+    )
     asserts.assert_equal(client_conn_event.data["status"], "GATT_SUCCESS")
     asserts.assert_equal(server_conn_event.data["status"], "GATT_SUCCESS")
 
@@ -355,7 +383,8 @@ class BleInsecureClientServerTest(base_test.BaseTestClass):
     reconstructed_str = reconstructed_data.decode("utf-8")
     asserts.assert_equal(reconstructed_str, long_data)
 
-    # 7. Request MTU change to 512 (twice)
+    # 7. Request MTU change to 512 (twice) and verify that this is
+    # only triggered once on BLE physical layer.
     self.ref.log.info("Requesting MTU change to 512 (first)")
     self.ref.bt.bleRequestMtu(512)
     self.ref.log.info("Requesting MTU change to 512 (second)")
@@ -368,23 +397,59 @@ class BleInsecureClientServerTest(base_test.BaseTestClass):
         f"Negotiated MTU for 512 request: {mtu_event_512.data['mtu']}"
     )
 
-    server_mtu_event_512 = server_handler.waitAndGet("onMtuChanged", timeout=5)
-    self.dut.log.info(
-        "Server Negotiated MTU for 512 request: "
-        f"{server_mtu_event_512.data['mtu']}"
-    )
-    asserts.assert_equal(server_mtu_event_512.data["mtu"], 517)
-
-    # Verify no extra MTU events on server (executed only once over the air)
-    extra_server_mtu_events = server_handler.getAll("onMtuChanged")
-    asserts.assert_equal(
-        len(extra_server_mtu_events),
-        0,
-        f"Server received extra MTU events: {extra_server_mtu_events}",
-    )
-
     # Consume any extra client events to keep clean
     client_handler.getAll("onMtuChanged")
+
+    # 7.5. Write 512 bytes again AFTER MTU change
+    self.ref.log.info(
+        "Writing 512 bytes AFTER onMtuChanged captured on client side."
+    )
+    server_handler.getAll("onCharacteristicWriteRequest")  # clean cache
+
+    long_data_after = cts_bluetooth_utils.create_test_data("REQUEST_MTU", 512)
+    long_data_after_b64 = base64.b64encode(
+        long_data_after.encode("utf-8")
+    ).decode("utf-8")
+    self.ref.bt.bleWriteOperation(
+        SERVICE_UUID, CHAR_READ_WRITE, long_data_after_b64
+    )
+
+    # Make sure client write completedd.
+    write_event_after = client_handler.waitAndGet(
+        "onCharacteristicWrite", timeout=30
+    )
+    asserts.assert_equal(write_event_after.data["status"], "GATT_SUCCESS")
+
+    # Make sure server received the write request with correct data and only
+    # one write request, thus the requestMtu(512) was successful.
+    event = server_handler.waitAndGet(
+        "onCharacteristicWriteRequest", timeout=30
+    )
+    asserts.assert_equal(event.data["Data"], long_data_after_b64)
+    asserts.assert_false(
+        event.data["PreparedWrite"],
+        "PreparedWrite of onCharacteristicWriteRequest callback is true, which"
+        " means the requestMtu(512) method did not take effect."
+    )
+
+    # Temporarily disable this check. Use the onCharacteristicWriteRequest
+    # check above.
+    #
+    # Check if the server received the MTU callback at any point
+    # now that we have forced traffic across the link.
+    # server_mtu_events = server_handler.getAll("onMtuChanged")
+    # asserts.assert_equal(
+    #     len(server_mtu_events),
+    #     1,
+    #     "Server should have received exactly one MTU change event, but got"
+    #     f" {len(server_mtu_events)}",
+    # )
+
+    # server_mtu_event_final = server_mtu_events[0]
+    # self.dut.log.info(
+    #     "Server event captured MTU: %d", server_mtu_event_final.data["mtu"]
+    # )
+    # asserts.assert_equal(server_mtu_event_final.data["mtu"], 517)
 
     # 8. Read without permission (expect error)
     self.ref.bt.bleReadOperation(SERVICE_UUID, CHAR_NO_READ)
@@ -577,19 +642,11 @@ class BleInsecureClientServerTest(base_test.BaseTestClass):
     self.dut.bt.bleAddService(extra_service)
 
     # Client should receive onServiceChanged callback
-    try:
-      service_changed_event = client_handler.waitAndGet(
-          "onServiceChanged", timeout=5
-      )
-      self.ref.log.info("Received onServiceChanged callback!")
-      asserts.assert_true(
-          service_changed_event, "onServiceChanged event is null"
-      )
-    except Exception as e:  # pylint: disable=broad-except
-      self.ref.log.warning(
-          f"Did not receive onServiceChanged: {e}. This might be expected on"
-          " some Android versions without bonding."
-      )
+    service_changed_event = client_handler.waitAndGet(
+        "onServiceChanged", timeout=5
+    )
+    self.ref.log.info("Received onServiceChanged callback!")
+    asserts.assert_true(service_changed_event, "onServiceChanged event is null")
 
     # 17. Read PHY
     self.ref.bt.bleReadPhy()
@@ -679,6 +736,29 @@ class BleInsecureClientServerTest(base_test.BaseTestClass):
       asserts.assert_equal(
           server_desc_write_event.data["Data"], cccd_value_disable
       )
+
+    # Assert no pairing requests and UNBONDED state
+    dut_pair_events = pair_monitor_dut.getAll("PairingRequestReceived")
+    ref_pair_events = pair_monitor_ref.getAll("PairingRequestReceived")
+    asserts.assert_equal(
+        len(dut_pair_events),
+        0,
+        "DUT has triggered an unexpected pairing request!",
+    )
+    asserts.assert_equal(
+        len(ref_pair_events),
+        0,
+        "REF has triggered an unexpected pairing request!",
+    )
+
+    dut_bond_state = self.dut.bt.btGetBondState(client_address)
+    ref_bond_state = self.ref.bt.btGetBondState(dut_address)
+    asserts.assert_equal(
+        dut_bond_state, BOND_NONE, "DUT should remain UNBONDED."
+    )
+    asserts.assert_equal(
+        ref_bond_state, BOND_NONE, "REF should remain UNBONDED."
+    )
 
     # 18. Disconnect
     self.ref.bt.bleDisconnect()

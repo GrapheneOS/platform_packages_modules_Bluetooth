@@ -17,7 +17,6 @@
 import base64
 import datetime
 import sys
-import time
 
 import cts_bluetooth_utils
 from mobly import asserts
@@ -29,7 +28,7 @@ from mobly.controllers import android_device
 
 _TIMEOUT = datetime.timedelta(seconds=5)
 # Custom UUID for RFCOMM test
-RFCOMM_UUID = "00009999-0000-1000-8000-00805f9b34fb"
+RFCOMM_UUID = "8591d757-18ee-45e1-9b12-92875d06ba23"
 RFCOMM_NAME = "RfcommSecureTest"
 
 
@@ -45,11 +44,8 @@ class BtClassicRfcommSecureTest(base_test.BaseTestClass):
 
   def setup_test(self):
     super().setup_test()
-    for ad in [self.dut, self.ref]:
-      if not ad.bt.btIsEnabled():
-        ad.log.info("Enabling Bluetooth")
-        ad.bt.btEnable()
-      cts_bluetooth_utils.clear_bonded_devices(ad)
+    for ad in self.ads:
+      cts_bluetooth_utils.reset_bt_state(ad)
 
   def teardown_test(self):
     # Collect logcat excerpt
@@ -67,12 +63,10 @@ class BtClassicRfcommSecureTest(base_test.BaseTestClass):
             ad, prefix, self.log_path
         )
 
-    # Disable Bluetooth and unpair after test
+    # Clear bonded devices and disable BT
     for ad in [self.dut, self.ref]:
       cts_bluetooth_utils.clear_bonded_devices(ad)
-      if ad.bt.btIsEnabled():
-        ad.log.info("Disabling Bluetooth")
-        cts_bluetooth_utils.disable_bluetooth(ad)
+      cts_bluetooth_utils.disable_bluetooth(ad)
 
     # Pull snoop logs after disabling BT
     for ad, prefix in [(self.dut, "dut"), (self.ref, "ref")]:
@@ -132,6 +126,11 @@ class BtClassicRfcommSecureTest(base_test.BaseTestClass):
         "Insecure connection failed as expected: "
         f"{mismatch_connect_event.data['Error']}"
     )
+
+    # Dismiss any pairing dialogs when establishing the insecure connection to
+    # the secure server.
+    self.ref.adb.shell("input keyevent KEYCODE_CANCEL")
+    self.dut.adb.shell("input keyevent KEYCODE_CANCEL")
 
     self.ref.bt.btStopAutoRejectIncomingPairRequest()
     self.dut.bt.btStopAutoRejectIncomingPairRequest()
