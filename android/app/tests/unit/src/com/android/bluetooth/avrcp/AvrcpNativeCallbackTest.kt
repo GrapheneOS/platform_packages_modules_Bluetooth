@@ -48,11 +48,6 @@ class AvrcpNativeCallbackTest(flags: FlagsWrapper) {
         mock<AdapterService> { on { getDeviceFromByte(any()) } doReturn device }
     private val avrcpService =
         mock<AvrcpTargetService> {
-            on { postAndWait(any()) } doAnswer
-                { inv ->
-                    val runnable = inv.getArgument<Runnable>(0)
-                    runnable.run()
-                }
             on { postRunnable(any()) } doAnswer
                 { inv ->
                     val runnable = inv.getArgument<Runnable>(0)
