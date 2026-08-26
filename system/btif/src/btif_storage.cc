@@ -1490,9 +1490,11 @@ static bool btif_has_ble_keys(const std::string& bdstr) {
  ******************************************************************************/
 bt_status_t btif_storage_get_remote_addr_type(const RawAddress& addr, tBLE_ADDR_TYPE* addr_type) {
   int val = BLE_ADDR_ANONYMOUS;
-  bool ret = btif_config_get_int(addr.ToString(), BTIF_STORAGE_KEY_ADDR_TYPE, &val);
+  if (!btif_config_get_int(addr.ToString(), BTIF_STORAGE_KEY_ADDR_TYPE, &val)) {
+    return BT_STATUS_FAIL;
+  }
   *addr_type = static_cast<tBLE_ADDR_TYPE>(val);
-  return ret ? BT_STATUS_SUCCESS : BT_STATUS_FAIL;
+  return BT_STATUS_SUCCESS;
 }
 
 /** Stores information about GATT server supported features */
