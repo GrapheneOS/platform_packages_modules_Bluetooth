@@ -65,9 +65,11 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.SystemProperties;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
 import android.provider.Telephony.Sms;
+import android.sysprop.bluetooth.Core;
 import android.telephony.SmsManager;
 import android.telephony.TelephonyManager;
 import android.test.mock.MockContentProvider;
@@ -82,10 +84,11 @@ import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.obex.ObexAppParameters;
+import com.android.dx.mockito.inline.extended.ExtendedMockito;
 import com.android.obex.HeaderSet;
 import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.FlagsWrapper;
-import com.android.tests.bluetooth.MockitoRule;
+import com.android.tests.bluetooth.StaticMockitoRule;
 import com.android.vcard.VCardConstants;
 import com.android.vcard.VCardEntry;
 import com.android.vcard.VCardProperty;
@@ -122,7 +125,11 @@ public class MapClientStateMachineTest {
     private static final String TAG = MapClientStateMachineTest.class.getSimpleName();
 
     @Rule public final SetFlagsRule mSetFlagsRule;
-    @Rule public final MockitoRule mMockitoRule = new MockitoRule();
+
+    @Rule
+    public final StaticMockitoRule mMockitoRule =
+            new StaticMockitoRule(SystemProperties.class, Core.class);
+
     @Rule public final ServiceTestRule mServiceRule = new ServiceTestRule();
 
     @Mock private AdapterService mAdapterService;
@@ -208,6 +215,25 @@ public class MapClientStateMachineTest {
 
     @Before
     public void setUp() throws Exception {
+        ExtendedMockito.doAnswer(
+                        inv -> {
+                            Object[] args = inv.getArguments();
+                            return args[1];
+                        })
+                .when(() -> SystemProperties.getInt(anyString(), anyInt()));
+        ExtendedMockito.doAnswer(
+                        inv -> {
+                            Object[] args = inv.getArguments();
+                            return args[1];
+                        })
+                .when(() -> SystemProperties.getBoolean(anyString(), anyBoolean()));
+        ExtendedMockito.doAnswer(
+                        inv -> {
+                            Object[] args = inv.getArguments();
+                            return args[1];
+                        })
+                .when(() -> SystemProperties.get(anyString(), anyString()));
+
         mLooper = new TestLooper();
 
         mInOrder = inOrder(mService);
@@ -842,6 +868,65 @@ public class MapClientStateMachineTest {
         mStateMachine.sendSdpResult(MceStateMachine.SDP_FAILED, null);
 
         assertCurrentStateAfterScheduledTask(STATE_DISCONNECTING);
+    }
+
+    @Test
+    public void testPtsMode_selectsMatchingMasInstanceId() {
+        assertCurrentStateAfterScheduledTask(STATE_CONNECTING);
+
+        ExtendedMockito.doReturn(true).when(() -> Core.IsPtsModeEnabled());
+        ExtendedMockito.doReturn(1)
+                .when(
+                        () ->
+                                SystemProperties.getInt(
+                                        eq("persist.bluetooth.pts.mapclient.mas_instance_id"),
+                                        anyInt()));
+
+        SdpMasRecord recordInstance0 =
+                new SdpMasRecord(0, 1, 1, 1, 1, SdpMasRecord.MessageType.SMS_GSM, "Instance0");
+        SdpMasRecord recordInstance1 =
+                new SdpMasRecord(1, 1, 1, 1, 1, SdpMasRecord.MessageType.SMS_CDMA, "Instance1");
+
+        // First record has instance ID 0, should be skipped in PTS mode
+        mStateMachine.sendSdpResult(MceStateMachine.SDP_SUCCESS, recordInstance0);
+        mLooper.dispatchAll();
+        assertThat(mStateMachine.getState()).isEqualTo(STATE_CONNECTING);
+
+        // Second record has instance ID 1, matches targeted instance ID
+        mStateMachine.sendSdpResult(MceStateMachine.SDP_SUCCESS, recordInstance1);
+        mLooper.dispatchAll();
+        assertThat(mStateMachine.getState()).isEqualTo(STATE_CONNECTING);
+        assertThat(mStateMachine.getDefaultMessageType()).isEqualTo(Bmessage.Type.SMS_CDMA);
+    }
+
+    @Test
+    public void testPtsMode_masInstanceIdUnspecified_selectsFirstRecord() {
+        assertCurrentStateAfterScheduledTask(STATE_CONNECTING);
+
+        ExtendedMockito.doReturn(true).when(() -> Core.IsPtsModeEnabled());
+        ExtendedMockito.doReturn(-1)
+                .when(
+                        () ->
+                                SystemProperties.getInt(
+                                        eq("persist.bluetooth.pts.mapclient.mas_instance_id"),
+                                        anyInt()));
+
+        SdpMasRecord recordInstance0 =
+                new SdpMasRecord(0, 1, 1, 1, 1, SdpMasRecord.MessageType.SMS_GSM, "Instance0");
+        SdpMasRecord recordInstance1 =
+                new SdpMasRecord(1, 1, 1, 1, 1, SdpMasRecord.MessageType.SMS_CDMA, "Instance1");
+
+        // When mas_instance_id is unspecified (-1), it selects the first record
+        mStateMachine.sendSdpResult(MceStateMachine.SDP_SUCCESS, recordInstance0);
+        mLooper.dispatchAll();
+        assertThat(mStateMachine.getState()).isEqualTo(STATE_CONNECTING);
+        assertThat(mStateMachine.getDefaultMessageType()).isEqualTo(Bmessage.Type.SMS_GSM);
+
+        // Second record arrives, ignored as mMasClient is already connected
+        mStateMachine.sendSdpResult(MceStateMachine.SDP_SUCCESS, recordInstance1);
+        mLooper.dispatchAll();
+        assertThat(mStateMachine.getState()).isEqualTo(STATE_CONNECTING);
+        assertThat(mStateMachine.getDefaultMessageType()).isEqualTo(Bmessage.Type.SMS_GSM);
     }
 
     /**
