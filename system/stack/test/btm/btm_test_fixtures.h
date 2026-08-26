@@ -18,28 +18,19 @@
 
 #include <gtest/gtest.h>
 
-#include "osi/fake/fake_osi.h"
+#include "osi/include/alarm.h"
 #include "stack/mock/mock_stack_rnr_interface.h"
 #include "test/common/mock_functions.h"
 
-class BtmWithFakesTest : public testing::Test {
-protected:
-  void SetUp() override { fake_osi_ = std::make_unique<test::fake::FakeOsi>(); }
-
-  void TearDown() override { fake_osi_.reset(); }
-  std::unique_ptr<test::fake::FakeOsi> fake_osi_;
-};
-
 // Setup any default or optional mocks
-class BtmWithMocksTest : public BtmWithFakesTest {
+class BtmWithMocksTest : public testing::Test {
 protected:
   void SetUp() override {
-    BtmWithFakesTest::SetUp();
     reset_mock_function_count_map();
     bluetooth::testing::stack::rnr::set_interface(&mock_stack_rnr_interface_);
   }
 
-  void TearDown() override { BtmWithFakesTest::TearDown(); }
+  void TearDown() override { alarm_cleanup(); }
 
   bluetooth::testing::stack::rnr::Mock mock_stack_rnr_interface_;
 };

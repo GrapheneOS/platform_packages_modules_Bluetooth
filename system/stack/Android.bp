@@ -1673,7 +1673,7 @@ cc_test {
         "libgmock",
         "liblc3",
         "liblog",
-        "libosi_fake",
+        "libosi",
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
