@@ -18,6 +18,7 @@ package com.android.bluetooth.gatt
 
 import android.bluetooth.IBluetoothGattServerCallback
 import android.bluetooth.le.AdvertiseData
+import android.bluetooth.le.AdvertisingSetCallback
 import android.bluetooth.le.AdvertisingSetParameters
 import android.bluetooth.le.IAdvertisingSetCallback
 import android.bluetooth.le.PeriodicAdvertisingParameters
@@ -388,7 +389,7 @@ class AdvertiseSuspendManager(
             Log.wtf(TAG, "onAdvertisingSetStarted: suspendInfo is null for id $regId")
             return
         }
-        if (status == 0) {
+        if (status == AdvertisingSetCallback.ADVERTISE_SUCCESS) {
             suspendInfo.numOfOngoingOperations -= 1
             suspendInfo.currentlyEnabled = true
             suspendInfoMap[advertiserId] = suspendInfo
@@ -434,7 +435,12 @@ class AdvertiseSuspendManager(
                 suspendAdvCounter -= 1
                 suspendInfo.needEnableOnResume = false
                 shouldCallCallback = false
-            } else if (!wasEnabled && !enable && status != 0 && needEnable) {
+            } else if (
+                !wasEnabled &&
+                    !enable &&
+                    status != AdvertisingSetCallback.ADVERTISE_SUCCESS &&
+                    needEnable
+            ) {
                 // Re-enablement failed! Let's invoke callback to let the app know.
                 suspendAdvCounter -= 1
                 suspendInfo.needEnableOnResume = false
