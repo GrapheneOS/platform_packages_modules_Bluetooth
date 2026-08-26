@@ -8015,7 +8015,7 @@ public:
     }
   }
 
-  void OnAudioMetadataUpdate(std::vector<struct playback_track_metadata_v7> source_metadata,
+  void OnAudioMetadataUpdate(const std::vector<struct playback_track_metadata_v7>& source_metadata,
                              DsaMode dsa_mode) override {
     CRASH_IF_NOT_ON_MAIN_THREAD();
     if (instance) {
@@ -8039,7 +8039,7 @@ public:
     }
   }
 
-  void OnAudioMetadataUpdate(std::vector<record_track_metadata_v7> sink_metadata) override {
+  void OnAudioMetadataUpdate(const std::vector<record_track_metadata_v7>& sink_metadata) override {
     CRASH_IF_NOT_ON_MAIN_THREAD();
     if (instance) {
       instance->OnLocalAudioSinkMetadataUpdate(sink_metadata);

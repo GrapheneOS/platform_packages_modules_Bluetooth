@@ -51,7 +51,7 @@ void SinkAudioHalClientCallbacksShim::OnAudioResume() { callbacks_->OnAudioResum
 
 // TODO: b/462902001 - Implement record_track_metadata_v7 in Rust.
 void SinkAudioHalClientCallbacksShim::OnAudioMetadataUpdate(
-        const std::vector<record_track_metadata_v7> /*sink_metadata*/) {
+        const std::vector<record_track_metadata_v7>& /*sink_metadata*/) {
   callbacks_->OnAudioMetadataUpdate();
 }
 
@@ -71,7 +71,7 @@ void SourceAudioHalClientCallbacksShim::OnAudioResume() { callbacks_->OnAudioRes
 
 // TODO: b/462902001 - Implement playback_track_metadata_v7 in Rust.
 void SourceAudioHalClientCallbacksShim::OnAudioMetadataUpdate(
-        const std::vector<playback_track_metadata_v7> /*source_metadata*/, DsaMode dsa_mode) {
+        const std::vector<playback_track_metadata_v7>& /*source_metadata*/, DsaMode dsa_mode) {
   callbacks_->OnAudioMetadataUpdate(dsa_mode);
 }
 

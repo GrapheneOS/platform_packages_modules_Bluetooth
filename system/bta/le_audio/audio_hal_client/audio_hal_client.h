@@ -113,7 +113,7 @@ public:
     virtual void OnAudioSuspend(void) = 0;
     virtual void OnAudioResume(void) = 0;
     virtual void OnAudioMetadataUpdate(
-            const std::vector<struct record_track_metadata_v7> sink_metadata) = 0;
+            const std::vector<struct record_track_metadata_v7>& sink_metadata) = 0;
 
     // Member variables should appear before the WeakPtrFactory, to ensure
     // that any WeakPtrs are invalidated before its members
@@ -162,7 +162,7 @@ public:
     virtual void OnAudioSuspend(void) = 0;
     virtual void OnAudioResume(void) = 0;
     virtual void OnAudioMetadataUpdate(
-            const std::vector<struct playback_track_metadata_v7> source_metadata,
+            const std::vector<struct playback_track_metadata_v7>& source_metadata,
             DsaMode dsa_mode) = 0;
 
     // Member variables should appear before the WeakPtrFactory, to ensure

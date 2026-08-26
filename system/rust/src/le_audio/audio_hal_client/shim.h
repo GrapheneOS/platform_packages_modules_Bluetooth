@@ -62,7 +62,7 @@ public:
 
   void OnAudioSuspend() override;
   void OnAudioResume() override;
-  void OnAudioMetadataUpdate(const std::vector<record_track_metadata_v7> sink_metadata) override;
+  void OnAudioMetadataUpdate(const std::vector<record_track_metadata_v7>& sink_metadata) override;
 
 private:
   rust::Box<::bluetooth::le_audio::ffi::SinkAudioHalClientCallbacksWrapper> callbacks_;
@@ -83,7 +83,7 @@ public:
   void OnAudioDataReady(const std::vector<uint8_t>& data) override;
   void OnAudioSuspend() override;
   void OnAudioResume() override;
-  void OnAudioMetadataUpdate(const std::vector<playback_track_metadata_v7> source_metadata,
+  void OnAudioMetadataUpdate(const std::vector<playback_track_metadata_v7>& source_metadata,
                              DsaMode dsa_mode) override;
 
 private:

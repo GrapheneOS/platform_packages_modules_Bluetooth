@@ -1412,8 +1412,9 @@ private:
       }
     }
 
-    void OnAudioMetadataUpdate(const std::vector<struct playback_track_metadata_v7> source_metadata,
-                               DsaMode /*dsa_mode*/) override {
+    void OnAudioMetadataUpdate(
+            const std::vector<struct playback_track_metadata_v7>& source_metadata,
+            DsaMode /*dsa_mode*/) override {
       log::info("");
       if (!instance) {
         return;
