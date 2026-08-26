@@ -195,6 +195,18 @@ public final class BluetoothGatt implements BluetoothProfile {
      */
     public static final int CONNECTION_PRIORITY_DCK = 3;
 
+    @Hide
+    @Retention(RetentionPolicy.SOURCE)
+    @IntDef(
+            prefix = {"CONNECTION_PRIORITY_"},
+            value = {
+                CONNECTION_PRIORITY_BALANCED,
+                CONNECTION_PRIORITY_HIGH,
+                CONNECTION_PRIORITY_LOW_POWER,
+                CONNECTION_PRIORITY_DCK,
+            })
+    public @interface ConnectionPriority {}
+
     /** Connection Subrate mode - Request to disable subrate mode. */
     public static final int SUBRATE_MODE_OFF = 0;
 
@@ -1923,16 +1935,12 @@ public final class BluetoothGatt implements BluetoothProfile {
      *
      * <p>This function will send a connection parameter update request to the remote device.
      *
-     * @param connectionPriority Request a specific connection priority. Must be one of {@link
-     *     BluetoothGatt#CONNECTION_PRIORITY_BALANCED}, {@link
-     *     BluetoothGatt#CONNECTION_PRIORITY_HIGH} {@link
-     *     BluetoothGatt#CONNECTION_PRIORITY_LOW_POWER}, or {@link
-     *     BluetoothGatt#CONNECTION_PRIORITY_DCK}.
+     * @param connectionPriority Request a specific connection priority.
      * @throws IllegalArgumentException If the parameters are outside of their specified range.
      */
     @RequiresBluetoothConnectPermission
     @RequiresPermission(BLUETOOTH_CONNECT)
-    public boolean requestConnectionPriority(int connectionPriority) {
+    public boolean requestConnectionPriority(@ConnectionPriority int connectionPriority) {
         if (connectionPriority < CONNECTION_PRIORITY_BALANCED
                 || connectionPriority > CONNECTION_PRIORITY_DCK) {
             throw new IllegalArgumentException("connectionPriority not within valid range");

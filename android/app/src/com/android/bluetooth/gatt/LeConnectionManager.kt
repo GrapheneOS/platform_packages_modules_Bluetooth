@@ -106,7 +106,7 @@ class LeConnectionManager(
     fun connectionParameterUpdate(
         callback: ILeConnectionCallback,
         device: BluetoothDevice,
-        connectionPriority: Int,
+        @BluetoothGatt.ConnectionPriority connectionPriority: Int,
     ) {
         gattService.enforceGattThread()
         val app = resolveAppForLeCallback(callback)

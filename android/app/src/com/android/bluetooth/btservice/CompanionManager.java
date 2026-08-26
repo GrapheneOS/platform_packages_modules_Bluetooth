@@ -336,7 +336,8 @@ public class CompanionManager {
      *     BluetoothGatt.CONNECTION_PRIORITY_BALANCED
      * @return the connection parameter in integer
      */
-    public int getGattConnParameters(BluetoothDevice device, int type, int priority) {
+    public int getGattConnParameters(
+            BluetoothDevice device, int type, @BluetoothGatt.ConnectionPriority int priority) {
         int companionType = getCompanionType(requireNonNull(device));
         return switch (companionType) {
             case COMPANION_TYPE_PRIMARY -> getGattConnParameterPrimary(type, priority);
@@ -361,7 +362,8 @@ public class CompanionManager {
         };
     }
 
-    private int getGattConnParameterPrimary(int type, int priority) {
+    private int getGattConnParameterPrimary(
+            int type, @BluetoothGatt.ConnectionPriority int priority) {
         return switch (priority) {
             case BluetoothGatt.CONNECTION_PRIORITY_HIGH -> mGattConnHighPrimary[type];
             case BluetoothGatt.CONNECTION_PRIORITY_LOW_POWER -> mGattConnLowPrimary[type];
@@ -369,7 +371,8 @@ public class CompanionManager {
         };
     }
 
-    private int getGattConnParameterSecondary(int type, int priority) {
+    private int getGattConnParameterSecondary(
+            int type, @BluetoothGatt.ConnectionPriority int priority) {
         return switch (priority) {
             case BluetoothGatt.CONNECTION_PRIORITY_HIGH -> mGattConnHighSecondary[type];
             case BluetoothGatt.CONNECTION_PRIORITY_LOW_POWER -> mGattConnLowSecondary[type];
@@ -377,7 +380,7 @@ public class CompanionManager {
         };
     }
 
-    private int getGattConnParameterDefault(int type, int mode) {
+    private int getGattConnParameterDefault(int type, @BluetoothGatt.ConnectionPriority int mode) {
         return switch (mode) {
             case BluetoothGatt.CONNECTION_PRIORITY_HIGH -> mGattConnHighDefault[type];
             case BluetoothGatt.CONNECTION_PRIORITY_LOW_POWER -> mGattConnLowDefault[type];
