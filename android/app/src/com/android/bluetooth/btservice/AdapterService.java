@@ -1727,47 +1727,6 @@ public class AdapterService extends Service {
         return ConnectableProfile.isSupported(this, device, id);
     }
 
-    /**
-     * Connects only available profiles (those with {@link
-     * BluetoothProfile#CONNECTION_POLICY_ALLOWED})
-     *
-     * @param device is the device with which we are connecting the profiles
-     * @return {@link BluetoothStatusCodes#SUCCESS}
-     */
-    private int connectEnabledProfiles(BluetoothDevice device) {
-        connectEnabledProfile(BluetoothProfile.CSIP_SET_COORDINATOR, device);
-        // Order matters, some devices do not accept A2DP connection before HFP connection
-        connectEnabledProfile(BluetoothProfile.HEADSET, device);
-        connectEnabledProfile(BluetoothProfile.HEADSET_CLIENT, device);
-        connectEnabledProfile(BluetoothProfile.A2DP, device);
-        connectEnabledProfile(BluetoothProfile.A2DP_SINK, device);
-        connectEnabledProfile(BluetoothProfile.MAP_CLIENT, device);
-        connectEnabledProfile(BluetoothProfile.HID_HOST, device);
-        connectEnabledProfile(BluetoothProfile.PAN, device);
-        connectEnabledProfile(BluetoothProfile.PBAP_CLIENT, device);
-        connectEnabledProfile(BluetoothProfile.HEARING_AID, device);
-        connectEnabledProfile(BluetoothProfile.HAP_CLIENT, device);
-        connectEnabledProfile(BluetoothProfile.VOLUME_CONTROL, device);
-        connectEnabledProfile(BluetoothProfile.LE_AUDIO, device);
-        connectEnabledProfile(BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT, device);
-        connectEnabledProfile(BluetoothProfile.BATTERY, device);
-        connectEnabledProfile(BluetoothProfile.MCP_CLIENT, device);
-        connectEnabledProfile(BluetoothProfile.CCP_CLIENT, device);
-        return BluetoothStatusCodes.SUCCESS;
-    }
-
-    private void connectEnabledProfile(int id, BluetoothDevice device) {
-        mProfileManager
-                .findStartedConnectable(id)
-                .filter(profile -> isProfileSupported(device, id))
-                .filter(prof -> prof.getConnectionPolicy(device) > CONNECTION_POLICY_FORBIDDEN)
-                .ifPresent(
-                        profile -> {
-                            Log.i(TAG, "connectEnabledProfile(" + profile + ")");
-                            profile.connect(device);
-                        });
-    }
-
     @BluetoothAdapter.RfcommListenerResult
     @RequiresPermission(BLUETOOTH_CONNECT)
     int startRfcommListener(
@@ -3549,7 +3508,7 @@ public class AdapterService extends Service {
 
         // Checks if any profiles are enabled or disabled and if so, only connect enabled profiles
         if (!mProfileManager.areAllConnectionPoliciesUnknown(device)) {
-            return connectEnabledProfiles(device);
+            return mProfileManager.connectAllEnabled(this, device);
         }
 
         connectAllSupportedProfiles(device);
