@@ -35,7 +35,9 @@ import android.platform.test.flag.junit.SetFlagsRule
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import com.android.bluetooth.BluetoothStatsLog
 import com.android.bluetooth.flags.Flags
+import com.android.dx.mockito.inline.extended.ExtendedMockito
 import com.android.tests.bluetooth.BluetoothTestRunner
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
@@ -221,6 +223,189 @@ class NfcAuracastActivityTest {
         launchAndAssertDestroyed(intent)
 
         verify(mockNotificationManager, never()).notify(any(), any())
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_AURACAST_CREDENTIAL_EXTENSION)
+    fun testValidAuracast_withConnectedDevice_logsSuccessMetric() {
+        val session =
+            ExtendedMockito.mockitoSession()
+                .mockStatic(BluetoothStatsLog::class.java)
+                .startMocking()
+        try {
+            val mockAssistant = mock<BluetoothLeBroadcastAssistant>()
+            val mockDevice = mock<BluetoothDevice>()
+
+            val testAlias = "My Earbuds"
+            doReturn(testAlias).whenever(mockDevice).alias
+
+            doReturn(listOf(mockDevice)).whenever(mockAssistant).connectedDevices
+
+            doReturn(true)
+                .whenever(mockBluetoothAdapter)
+                .getProfileProxy(
+                    any<Context>(),
+                    any<BluetoothProfile.ServiceListener>(),
+                    eq(BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT),
+                )
+
+            val intent = createUriNdefIntent("BLUETOOTH:UUID:184F;BN:VGVzdE5hbWU=;;")
+            launchAndAssertDestroyed(intent)
+
+            val listenerCaptor = argumentCaptor<BluetoothProfile.ServiceListener>()
+            verify(mockBluetoothAdapter)
+                .getProfileProxy(
+                    any<Context>(),
+                    listenerCaptor.capture(),
+                    eq(BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT),
+                )
+
+            val listener = listenerCaptor.firstValue
+            listener.onServiceConnected(
+                BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT,
+                mockAssistant,
+            )
+
+            ExtendedMockito.verify {
+                BluetoothStatsLog.write(
+                    org.mockito.ArgumentMatchers.eq(
+                        BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED
+                    ),
+                    org.mockito.ArgumentMatchers.eq(
+                        BluetoothStatsLog
+                            .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__LE_AUDIO_BROADCAST_AURACAST_NFC_DISCOVERY
+                    ),
+                    org.mockito.ArgumentMatchers.eq(
+                        BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__START
+                    ),
+                    org.mockito.ArgumentMatchers.anyInt(),
+                    org.mockito.ArgumentMatchers.eq(0),
+                    org.mockito.kotlin.any<ByteArray>(),
+                )
+            }
+
+            ExtendedMockito.verify {
+                BluetoothStatsLog.write(
+                    org.mockito.ArgumentMatchers.eq(
+                        BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED
+                    ),
+                    org.mockito.ArgumentMatchers.eq(
+                        BluetoothStatsLog
+                            .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__LE_AUDIO_BROADCAST_AURACAST_NFC_DISCOVERY
+                    ),
+                    org.mockito.ArgumentMatchers.eq(
+                        BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__SUCCESS
+                    ),
+                    org.mockito.ArgumentMatchers.anyInt(),
+                    org.mockito.ArgumentMatchers.eq(0),
+                    org.mockito.kotlin.any<ByteArray>(),
+                )
+            }
+        } finally {
+            session.finishMocking()
+        }
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_AURACAST_CREDENTIAL_EXTENSION)
+    fun testValidAuracast_withoutConnectedDevice_logsFailMetric() {
+        val session =
+            ExtendedMockito.mockitoSession()
+                .mockStatic(BluetoothStatsLog::class.java)
+                .startMocking()
+        try {
+            val intent = createUriNdefIntent("BLUETOOTH:UUID:184F;BN:VGVzdE5hbWU=;;")
+            launchAndAssertDestroyed(intent)
+
+            ExtendedMockito.verify {
+                BluetoothStatsLog.write(
+                    org.mockito.ArgumentMatchers.eq(
+                        BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED
+                    ),
+                    org.mockito.ArgumentMatchers.eq(
+                        BluetoothStatsLog
+                            .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__LE_AUDIO_BROADCAST_AURACAST_NFC_DISCOVERY
+                    ),
+                    org.mockito.ArgumentMatchers.eq(
+                        BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__START
+                    ),
+                    org.mockito.ArgumentMatchers.anyInt(),
+                    org.mockito.ArgumentMatchers.eq(0),
+                    org.mockito.kotlin.any<ByteArray>(),
+                )
+            }
+
+            ExtendedMockito.verify {
+                BluetoothStatsLog.write(
+                    org.mockito.ArgumentMatchers.eq(
+                        BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED
+                    ),
+                    org.mockito.ArgumentMatchers.eq(
+                        BluetoothStatsLog
+                            .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__LE_AUDIO_BROADCAST_AURACAST_NFC_DISCOVERY
+                    ),
+                    org.mockito.ArgumentMatchers.eq(
+                        BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__FAIL
+                    ),
+                    org.mockito.ArgumentMatchers.anyInt(),
+                    org.mockito.ArgumentMatchers.eq(0),
+                    org.mockito.kotlin.any<ByteArray>(),
+                )
+            }
+        } finally {
+            session.finishMocking()
+        }
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_AURACAST_CREDENTIAL_EXTENSION)
+    fun testValidAuracast_missingName_logsFailMetric() {
+        val session =
+            ExtendedMockito.mockitoSession()
+                .mockStatic(BluetoothStatsLog::class.java)
+                .startMocking()
+        try {
+            val intent = createUriNdefIntent("BLUETOOTH:UUID:184F;BC:123456;;")
+            launchAndAssertDestroyed(intent)
+
+            ExtendedMockito.verify {
+                BluetoothStatsLog.write(
+                    org.mockito.ArgumentMatchers.eq(
+                        BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED
+                    ),
+                    org.mockito.ArgumentMatchers.eq(
+                        BluetoothStatsLog
+                            .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__LE_AUDIO_BROADCAST_AURACAST_NFC_DISCOVERY
+                    ),
+                    org.mockito.ArgumentMatchers.eq(
+                        BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__START
+                    ),
+                    org.mockito.ArgumentMatchers.anyInt(),
+                    org.mockito.ArgumentMatchers.eq(0),
+                    org.mockito.kotlin.any<ByteArray>(),
+                )
+            }
+
+            ExtendedMockito.verify {
+                BluetoothStatsLog.write(
+                    org.mockito.ArgumentMatchers.eq(
+                        BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED
+                    ),
+                    org.mockito.ArgumentMatchers.eq(
+                        BluetoothStatsLog
+                            .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__LE_AUDIO_BROADCAST_AURACAST_NFC_DISCOVERY
+                    ),
+                    org.mockito.ArgumentMatchers.eq(
+                        BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__FAIL
+                    ),
+                    org.mockito.ArgumentMatchers.anyInt(),
+                    org.mockito.ArgumentMatchers.eq(0),
+                    org.mockito.kotlin.any<ByteArray>(),
+                )
+            }
+        } finally {
+            session.finishMocking()
+        }
     }
 
     // --- Helper Methods ---

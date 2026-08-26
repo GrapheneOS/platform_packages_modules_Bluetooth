@@ -30,6 +30,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
+import com.android.bluetooth.BluetoothStatsLog
 import com.android.bluetooth.R
 import com.android.bluetooth.bass_client.BassClientService
 import com.android.bluetooth.bass_client.BassClientService.BassClientScanCallback
@@ -80,7 +81,20 @@ constructor(
                 when (intent.action) {
                     ACTION_CONNECT_TO_STREAM -> {
                         val broadcastId = intent.getIntExtra(EXTRA_BROADCAST_ID, -1)
-                        if (broadcastId == -1) return
+                        if (broadcastId == -1) {
+                            logDiscoveryEvent(
+                                BluetoothStatsLog
+                                    .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__LE_AUDIO_BROADCAST_AURACAST_DISCOVERY_NOTIFICATION,
+                                BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__FAIL,
+                            )
+                            return
+                        }
+
+                        logDiscoveryEvent(
+                            BluetoothStatsLog
+                                .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__LE_AUDIO_BROADCAST_AURACAST_DISCOVERY_NOTIFICATION,
+                            BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__SUCCESS,
+                        )
 
                         val metadata = cachedMetadata[broadcastId]
 
@@ -99,10 +113,21 @@ constructor(
                         }
                         dismissNotification()
                     }
-                    ACTION_NOTIFICATION_TAPPED_SETTINGS ->
+                    ACTION_NOTIFICATION_TAPPED_SETTINGS -> {
+                        logDiscoveryEvent(
+                            BluetoothStatsLog
+                                .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__LE_AUDIO_BROADCAST_AURACAST_DISCOVERY_NOTIFICATION,
+                            BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__SUCCESS,
+                        )
                         onNotificationTapped(ACTION_BLUETOOTH_AUDIO_STREAMS_SETTINGS)
+                    }
                     ACTION_NOTIFICATION_DISMISSED -> {
                         Log.d(TAG, "Notification dismissed.")
+                        logDiscoveryEvent(
+                            BluetoothStatsLog
+                                .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__LE_AUDIO_BROADCAST_AURACAST_DISCOVERY_NOTIFICATION,
+                            BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__END,
+                        )
                         notificationRepeatTime =
                             android.os.SystemClock.elapsedRealtime() +
                                 NOTIFICATION_REPEAT_DELAY.inWholeMilliseconds
@@ -158,6 +183,11 @@ constructor(
             }
 
             override fun onScanStartFailed(reason: Int) {
+                logDiscoveryEvent(
+                    BluetoothStatsLog
+                        .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__LE_AUDIO_BROADCAST_AURACAST_DISCOVERY_SCAN,
+                    BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__FAIL,
+                )
                 handler.post {
                     Log.v(TAG, "onScanStartFailed: reason=$reason")
                     isScanRequested = false
@@ -165,6 +195,11 @@ constructor(
             }
 
             override fun onScanStopped() {
+                logDiscoveryEvent(
+                    BluetoothStatsLog
+                        .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__LE_AUDIO_BROADCAST_AURACAST_DISCOVERY_SCAN,
+                    BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__END,
+                )
                 handler.post {
                     Log.v(TAG, "onScanStopped")
                     notificationRunnable?.let { handler.removeCallbacks(it) }
@@ -174,6 +209,11 @@ constructor(
             }
 
             override fun onScanStopFailed(reason: Int) {
+                logDiscoveryEvent(
+                    BluetoothStatsLog
+                        .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__LE_AUDIO_BROADCAST_AURACAST_DISCOVERY_SCAN,
+                    BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__FAIL,
+                )
                 handler.post {
                     Log.v(TAG, "onScanStopFailed: reason=$reason")
                     isScanRequested = true
@@ -383,6 +423,11 @@ constructor(
             Log.d(TAG, "Suppressing Auracast scan during call/ringtone")
             return
         }
+        logDiscoveryEvent(
+            BluetoothStatsLog
+                .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__LE_AUDIO_BROADCAST_AURACAST_DISCOVERY_SCAN,
+            BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__START,
+        )
         Log.d(TAG, "Requesting BassClientService to start low power scan.")
         isScanRequested = true
         notifiedSourcesInCurrentSession.clear()
@@ -602,6 +647,12 @@ constructor(
                 )
         }
 
+        logDiscoveryEvent(
+            BluetoothStatsLog
+                .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__LE_AUDIO_BROADCAST_AURACAST_DISCOVERY_NOTIFICATION,
+            BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__START,
+        )
+
         AuracastUtils.showNotification(
             context,
             nm,
@@ -610,6 +661,17 @@ constructor(
             connectPending = connectPending,
             contentIntent = contentIntent,
             deleteIntent = deleteIntent,
+        )
+    }
+
+    private fun logDiscoveryEvent(eventType: Int, state: Int) {
+        BluetoothStatsLog.write(
+            BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED,
+            eventType,
+            state,
+            android.os.Process.myUid(),
+            0, // Metric ID (optional/0 if not needed)
+            ByteArray(0), // Remote device info (optional)
         )
     }
 
