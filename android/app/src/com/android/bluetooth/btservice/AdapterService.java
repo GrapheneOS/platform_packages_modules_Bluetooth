@@ -139,6 +139,7 @@ import com.android.bluetooth.gatt.DistanceMeasurementNativeInterface;
 import com.android.bluetooth.gatt.GattNativeInterface;
 import com.android.bluetooth.gatt.GattService;
 import com.android.bluetooth.le_audio.LeAudioService;
+import com.android.bluetooth.le_audio.LeAudioUtils;
 import com.android.bluetooth.le_scan.PeriodicAdvertisingSyncNativeInterface;
 import com.android.bluetooth.le_scan.PeriodicScanNativeInterface;
 import com.android.bluetooth.le_scan.ScanNativeInterface;
@@ -1676,26 +1677,6 @@ public class AdapterService extends Service {
     }
 
     /**
-     * Checks whether the local and remote device support a connection for duplex audio (input and
-     * output) over HFP or LE Audio.
-     *
-     * @param leAudio the instance of LeAudioService
-     * @param groupDevices the devices in the CSIP group
-     * @return {@code true} if duplex is supported on the remote device, {@code false} otherwise
-     */
-    private boolean isDuplexAudioSupported(
-            LeAudioService leAudio, List<BluetoothDevice> groupDevices) {
-        for (BluetoothDevice device : groupDevices) {
-            if (isProfileSupported(device, BluetoothProfile.HEADSET)
-                    || (isProfileSupported(device, BluetoothProfile.LE_AUDIO)
-                            && leAudio.isLeAudioDuplexSupported(device))) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
      * Checks whether the local and remote device support a connection for output only audio over
      * A2DP or LE Audio.
      *
@@ -1723,7 +1704,7 @@ public class AdapterService extends Service {
      * @param id is the profile id we are checking for support
      * @return true if the profile is supported by both the local and remote device, false otherwise
      */
-    boolean isProfileSupported(BluetoothDevice device, int id) {
+    public boolean isProfileSupported(BluetoothDevice device, int id) {
         return ConnectableProfile.isSupported(this, device, id);
     }
 
@@ -2196,7 +2177,7 @@ public class AdapterService extends Service {
                         BluetoothAdapter.AUDIO_MODE_OUTPUT_ONLY, outputOnlyDefault);
                 useDefaultPreferences = true;
             }
-            if (isDuplexAudioSupported(leAudio.get(), groupDevices)) {
+            if (LeAudioUtils.isDuplexAudioSupported(this, leAudio.get(), groupDevices)) {
                 // Gets the default duplex audio profile or defaults to LE_AUDIO if not present
                 int duplexDefault =
                         BluetoothProperties.getDefaultDuplexAudioProfile()
@@ -2260,7 +2241,7 @@ public class AdapterService extends Service {
             strippedPreferences.putInt(BluetoothAdapter.AUDIO_MODE_OUTPUT_ONLY, outputOnlyProfile);
         }
         if (modeToProfileBundle.containsKey(BluetoothAdapter.AUDIO_MODE_DUPLEX)
-                && isDuplexAudioSupported(leAudio.get(), groupDevices)) {
+                && LeAudioUtils.isDuplexAudioSupported(this, leAudio.get(), groupDevices)) {
             int duplexProfile = modeToProfileBundle.getInt(BluetoothAdapter.AUDIO_MODE_DUPLEX);
             if (duplexProfile != BluetoothProfile.HEADSET
                     && duplexProfile != BluetoothProfile.LE_AUDIO) {
