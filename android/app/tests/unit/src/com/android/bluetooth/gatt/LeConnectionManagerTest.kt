@@ -91,7 +91,6 @@ class LeConnectionManagerTest(flags: FlagsWrapper) {
         ContextMap.Connection(SERVER_CONN_ID, device, BluetoothDevice.TRANSPORT_LE, SERVER_IF)
     private val SERVER_CONN_LIST = listOf<ContextMap.Connection>(SERVER_CONN)
     private val timeProvider = FakeTimeProvider()
-    private val cachedPeripheralLatency = mutableMapOf<BluetoothDevice, Int>()
 
     private lateinit var manager: LeConnectionManager
 
@@ -137,7 +136,6 @@ class LeConnectionManagerTest(flags: FlagsWrapper) {
 
         doReturn(clientMap).whenever(gattService).clientMap
         doReturn(nativeInterface).whenever(gattService).nativeInterface
-        doReturn(cachedPeripheralLatency).whenever(gattService).cachedPeripheralLatency
         doReturn(serverMap).whenever(serverManager).serverMap
 
         manager = LeConnectionManager(adapterService, gattService, serverManager)

@@ -128,8 +128,6 @@ public class GattService extends ProfileService {
 
     private final HashMap<BluetoothDevice, Integer> mPendingNoResponseWriteCounts = new HashMap<>();
 
-    private final Map<BluetoothDevice, Integer> mCachedPeripheralLatency = new HashMap<>();
-
     private final CompanionDeviceManager mCompanionDeviceManager;
 
     /** Record data class for GATT database preloading requests */
@@ -284,11 +282,6 @@ public class GattService extends ProfileService {
     Map<Integer, Set<Integer>> getRestrictedHandles() {
         enforceGattThread();
         return mRestrictedHandles;
-    }
-
-    Map<BluetoothDevice, Integer> getCachedPeripheralLatency() {
-        enforceGattThread();
-        return mCachedPeripheralLatency;
     }
 
     GattNativeInterface getNativeInterface() {
