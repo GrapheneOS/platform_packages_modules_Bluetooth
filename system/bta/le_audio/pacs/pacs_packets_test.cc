@@ -78,8 +78,8 @@ static std::vector<uint8_t> GetReferencePacRecords() {
 }
 
 TEST(PacsPacketsTests, PacRecordEmpty) {
-  std::vector<pacs::PacRecord> pac_records;
-  auto pac = pacs::PacCharValueBuilder::Create(pac_records);
+  std::vector<bluetooth::pacs::PacRecord> pac_records;
+  auto pac = bluetooth::pacs::PacCharValueBuilder::Create(pac_records);
   auto pacValue = pac->SerializeToBytes();
 
   // Expect just the length field
@@ -106,8 +106,9 @@ TEST(PacsPacketsTests, PacRecordSingle) {
                        (uint8_t)0x01);
 
   // Pac characteristic packet builder
-  auto pac = pacs::PacCharValueBuilder::Create(std::vector<pacs::PacRecord>{
-          pacs::PacRecord(pacs::CodecId(0x06, 0x0000, 0x0000), codec_spec_cap.RawPacket(), {}),
+  auto pac = bluetooth::pacs::PacCharValueBuilder::Create(std::vector<bluetooth::pacs::PacRecord>{
+          bluetooth::pacs::PacRecord(bluetooth::pacs::CodecId(0x06, 0x0000, 0x0000),
+                                     codec_spec_cap.RawPacket(), {}),
   });
 
   auto pacValue = pac->SerializeToBytes();
@@ -133,7 +134,7 @@ static std::vector<uint8_t> GetReferenceAudioLocaction() {
 }
 
 TEST(PacsPacketsTests, SinkAudioLocation) {
-  auto location = pacs::AudioLocationsCharValueBuilder::Create(
+  auto location = bluetooth::pacs::AudioLocationsCharValueBuilder::Create(
           le_audio::codec_spec_conf::kLeAudioLocationFrontLeft |
           le_audio::codec_spec_conf::kLeAudioLocationFrontRight);
   auto rawPac = location->SerializeToBytes();

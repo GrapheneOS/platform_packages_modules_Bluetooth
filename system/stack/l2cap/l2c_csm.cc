@@ -42,6 +42,7 @@
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_psm_types.h"
 #include "stack/include/bt_types.h"
+#include "stack/include/btm_client_interface.h"
 #include "stack/include/l2cdefs.h"
 #include "stack/l2cap/l2c_int.h"
 
@@ -311,10 +312,12 @@ static void l2c_csm_closed(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
   log::verbose("LCID: 0x{:04x}  st: CLOSED  evt: {} psm: {}", p_ccb->local_cid,
                l2c_csm_get_event_name(event), psm_to_text(p_ccb->p_rcb->psm));
 
+  bool ccb_released = false;
   switch (event) {
     case L2CEVT_LP_DISCONNECT_IND: /* Link was disconnected */
       log::verbose("Calling Disconnect_Ind_Cb(), CID: 0x{:04x}  No Conf Needed", p_ccb->local_cid);
       l2cu_release_ccb(p_ccb);
+      ccb_released = true;
       (*disconnect_ind)(local_cid, false);
       break;
 
@@ -335,16 +338,19 @@ static void l2c_csm_closed(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
       }
       break;
 
-    case L2CEVT_LP_CONNECT_CFM_NEG: /* Link failed          */
+    case L2CEVT_LP_CONNECT_CFM_NEG: { /* Link failed          */
       if (p_ci->hci_status == HCI_ERR_CONNECTION_EXISTS ||
           p_ci->hci_status == HCI_ERR_CONTROLLER_BUSY) {
         btm_acl_notif_conn_collision(p_ccb->p_lcb->remote_bd_addr);
       } else {
+        auto error_cb = p_ccb->p_rcb->api.pL2CA_Error_Cb;
         l2cu_release_ccb(p_ccb);
-        (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid, tL2CAP_CONN::ACL_CONNECTION_FAILED);
+        ccb_released = true;
+        (*error_cb)(local_cid, tL2CAP_CONN::ACL_CONNECTION_FAILED);
         bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::L2CAP_CONNECT_CONFIRM_NEG);
       }
       break;
+    }
 
     case L2CEVT_L2CA_CREDIT_BASED_CONNECT_REQ: /* API connect request  */
     case L2CEVT_L2CA_CONNECT_REQ:
@@ -365,7 +371,7 @@ static void l2c_csm_closed(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
       }
       break;
 
-    case L2CEVT_SEC_COMP:
+    case L2CEVT_SEC_COMP: {
       p_ccb->chnl_state = CST_W4_L2CAP_CONNECT_RSP;
 
       /* Wait for the info resp in this state before sending connect req (if
@@ -373,8 +379,10 @@ static void l2c_csm_closed(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
       if (!p_ccb->p_lcb->w4_info_rsp) {
         /* Need to have at least one compatible channel to continue */
         if (!l2c_fcr_chk_chan_modes(p_ccb)) {
+          auto error_cb = p_ccb->p_rcb->api.pL2CA_Error_Cb;
           l2cu_release_ccb(p_ccb);
-          (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid, tL2CAP_CONN::OTHER_ERROR);
+          ccb_released = true;
+          (*error_cb)(local_cid, tL2CAP_CONN::OTHER_ERROR);
           bluetooth::metrics::Counter(
                   bluetooth::metrics::CounterKey::L2CAP_NO_COMPATIBLE_CHANNEL_AT_CSM_CLOSED);
         } else {
@@ -384,12 +392,16 @@ static void l2c_csm_closed(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
         }
       }
       break;
+    }
 
-    case L2CEVT_SEC_COMP_NEG: /* something is really bad with security */
+    case L2CEVT_SEC_COMP_NEG: { /* something is really bad with security */
+      auto error_cb = p_ccb->p_rcb->api.pL2CA_Error_Cb;
       l2cu_release_ccb(p_ccb);
-      (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid, tL2CAP_CONN::CLIENT_SECURITY_CLEARANCE_FAILED);
+      ccb_released = true;
+      (*error_cb)(local_cid, tL2CAP_CONN::CLIENT_SECURITY_CLEARANCE_FAILED);
       bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::L2CAP_SECURITY_NEG_AT_CSM_CLOSED);
       break;
+    }
 
     case L2CEVT_L2CAP_CREDIT_BASED_CONNECT_REQ: /* Peer connect request */
     case L2CEVT_L2CAP_CONNECT_REQ:
@@ -411,6 +423,7 @@ static void l2c_csm_closed(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
           case tL2CAP_LE_RESULT_CODE::INSUFFICIENT_ENCRYP:
             l2cu_reject_ble_connection(p_ccb, p_ccb->remote_id, result);
             l2cu_release_ccb(p_ccb);
+            ccb_released = true;
             break;
           case tL2CAP_LE_RESULT_CODE::CONN_OK:
           case tL2CAP_LE_RESULT_CODE::NO_PSM:
@@ -441,11 +454,14 @@ static void l2c_csm_closed(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
       }
       break;
 
-    case L2CEVT_TIMEOUT:
+    case L2CEVT_TIMEOUT: {
+      auto error_cb = p_ccb->p_rcb->api.pL2CA_Error_Cb;
       l2cu_release_ccb(p_ccb);
-      (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid, tL2CAP_CONN::OTHER_ERROR);
+      ccb_released = true;
+      (*error_cb)(local_cid, tL2CAP_CONN::OTHER_ERROR);
       bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::L2CAP_TIMEOUT_AT_CSM_CLOSED);
       break;
+    }
 
     case L2CEVT_L2CAP_DATA:      /* Peer data packet rcvd    */
     case L2CEVT_L2CA_DATA_WRITE: /* Upper layer data to send */
@@ -454,13 +470,15 @@ static void l2c_csm_closed(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
 
     case L2CEVT_L2CA_DISCONNECT_REQ: /* Upper wants to disconnect */
       l2cu_release_ccb(p_ccb);
+      ccb_released = true;
       break;
 
     default:
       log::error("Handling unexpected event:{}", l2c_csm_get_event_name(event));
   }
-  log::verbose("Exit chnl_state={} [{}], event={} [{}]", channel_state_text(p_ccb->chnl_state),
-               p_ccb->chnl_state, l2c_csm_get_event_name(event), event);
+  tL2C_CHNL_STATE exit_chnl_state = ccb_released ? CST_CLOSED : p_ccb->chnl_state;
+  log::verbose("Exit chnl_state={} [{}], event={} [{}]", channel_state_text(exit_chnl_state),
+               exit_chnl_state, l2c_csm_get_event_name(event), event);
 }
 
 /*******************************************************************************
@@ -487,10 +505,12 @@ static void l2c_csm_orig_w4_sec_comp(tL2C_CCB* p_ccb, tL2CEVT event, void* p_dat
                ((p_ccb->p_lcb) && (p_ccb->p_lcb->transport == BT_TRANSPORT_LE)) ? "LE " : "",
                p_ccb->local_cid, l2c_csm_get_event_name(event), psm_to_text(p_ccb->p_rcb->psm));
 
+  bool ccb_released = false;
   switch (event) {
     case L2CEVT_LP_DISCONNECT_IND: /* Link was disconnected */
       log::debug("Calling Disconnect_Ind_Cb(), CID: 0x{:04x}  No Conf Needed", p_ccb->local_cid);
       l2cu_release_ccb(p_ccb);
+      ccb_released = true;
       (*disconnect_ind)(local_cid, false);
       break;
 
@@ -510,7 +530,7 @@ static void l2c_csm_orig_w4_sec_comp(tL2C_CCB* p_ccb, tL2CEVT event, void* p_dat
       }
       break;
 
-    case L2CEVT_SEC_COMP: /* Security completed success */
+    case L2CEVT_SEC_COMP: { /* Security completed success */
       /* Wait for the info resp in this state before sending connect req (if
        * needed) */
       p_ccb->chnl_state = CST_W4_L2CAP_CONNECT_RSP;
@@ -522,8 +542,10 @@ static void l2c_csm_orig_w4_sec_comp(tL2C_CCB* p_ccb, tL2CEVT event, void* p_dat
         if (!p_ccb->p_lcb->w4_info_rsp) {
           /* Need to have at least one compatible channel to continue */
           if (!l2c_fcr_chk_chan_modes(p_ccb)) {
+            auto error_cb = p_ccb->p_rcb->api.pL2CA_Error_Cb;
             l2cu_release_ccb(p_ccb);
-            (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid, tL2CAP_CONN::OTHER_ERROR);
+            ccb_released = true;
+            (*error_cb)(local_cid, tL2CAP_CONN::OTHER_ERROR);
             bluetooth::metrics::Counter(
                     bluetooth::metrics::CounterKey::L2CAP_NO_COMPATIBLE_CHANNEL_AT_W4_SEC);
           } else {
@@ -534,8 +556,9 @@ static void l2c_csm_orig_w4_sec_comp(tL2C_CCB* p_ccb, tL2CEVT event, void* p_dat
         }
       }
       break;
+    }
 
-    case L2CEVT_SEC_COMP_NEG:
+    case L2CEVT_SEC_COMP_NEG: {
       /* If last channel immediately disconnect the ACL for better security.
          Also prevents a race condition between BTM and L2CAP */
       if ((p_ccb == p_ccb->p_lcb->ccb_queue.p_first_ccb) &&
@@ -543,10 +566,13 @@ static void l2c_csm_orig_w4_sec_comp(tL2C_CCB* p_ccb, tL2CEVT event, void* p_dat
         p_ccb->p_lcb->idle_timeout = 0;
       }
 
+      auto error_cb = p_ccb->p_rcb->api.pL2CA_Error_Cb;
       l2cu_release_ccb(p_ccb);
-      (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid, tL2CAP_CONN::CLIENT_SECURITY_CLEARANCE_FAILED);
+      ccb_released = true;
+      (*error_cb)(local_cid, tL2CAP_CONN::CLIENT_SECURITY_CLEARANCE_FAILED);
       bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::L2CAP_SECURITY_NEG_AT_W4_SEC);
       break;
+    }
 
     case L2CEVT_L2CA_DATA_WRITE: /* Upper layer data to send */
     case L2CEVT_L2CAP_DATA:      /* Peer data packet rcvd    */
@@ -558,13 +584,15 @@ static void l2c_csm_orig_w4_sec_comp(tL2C_CCB* p_ccb, tL2CEVT event, void* p_dat
       btm_sec_abort_access_req(p_ccb->p_lcb->remote_bd_addr);
 
       l2cu_release_ccb(p_ccb);
+      ccb_released = true;
       break;
 
     default:
       log::error("Handling unexpected event:{}", l2c_csm_get_event_name(event));
   }
-  log::verbose("Exit chnl_state={} [{}], event={} [{}]", channel_state_text(p_ccb->chnl_state),
-               p_ccb->chnl_state, l2c_csm_get_event_name(event), event);
+  tL2C_CHNL_STATE exit_chnl_state = ccb_released ? CST_CLOSED : p_ccb->chnl_state;
+  log::verbose("Exit chnl_state={} [{}], event={} [{}]", channel_state_text(exit_chnl_state),
+               exit_chnl_state, l2c_csm_get_event_name(event), event);
 }
 
 /*******************************************************************************
@@ -587,12 +615,14 @@ static void l2c_csm_term_w4_sec_comp(tL2C_CCB* p_ccb, tL2CEVT event, void* p_dat
   log::verbose("LCID: 0x{:04x}  st: TERM_W4_SEC_COMP  evt: {} psm: {}", p_ccb->local_cid,
                l2c_csm_get_event_name(event), psm_to_text(p_ccb->p_rcb->psm));
 
+  bool ccb_released = false;
   switch (event) {
     case L2CEVT_LP_DISCONNECT_IND: /* Link was disconnected */
       /* Tell security manager to abort */
       btm_sec_abort_access_req(p_ccb->p_lcb->remote_bd_addr);
 
       l2cu_release_ccb(p_ccb);
+      ccb_released = true;
       break;
 
     case L2CEVT_SEC_COMP:
@@ -693,6 +723,7 @@ static void l2c_csm_term_w4_sec_comp(tL2C_CCB* p_ccb, tL2CEVT event, void* p_dat
                   "stack::l2cap::l2c_csm::l2c_csm_term_w4_sec_comp Security clearance failed");
         }
         l2cu_release_ccb(p_ccb);
+        ccb_released = true;
       }
       break;
 
@@ -703,6 +734,7 @@ static void l2c_csm_term_w4_sec_comp(tL2C_CCB* p_ccb, tL2CEVT event, void* p_dat
 
     case L2CEVT_L2CA_DISCONNECT_REQ: /* Upper wants to disconnect */
       l2cu_release_ccb(p_ccb);
+      ccb_released = true;
       break;
 
     case L2CEVT_L2CAP_DISCONNECT_REQ: /* Peer disconnected request */
@@ -712,12 +744,32 @@ static void l2c_csm_term_w4_sec_comp(tL2C_CCB* p_ccb, tL2CEVT event, void* p_dat
       btm_sec_abort_access_req(p_ccb->p_lcb->remote_bd_addr);
 
       l2cu_release_ccb(p_ccb);
+      ccb_released = true;
       break;
 
     case L2CEVT_TIMEOUT:
       /* SM4 related. */
-      acl_disconnect_from_handle(p_ccb->p_lcb->Handle(), HCI_ERR_AUTH_FAILURE,
-                                 "stack::l2cap::l2c_csm::l2c_csm_term_w4_sec_comp Event timeout");
+      if (p_ccb->p_lcb->transport == BT_TRANSPORT_LE) {
+        if (get_security_client_interface().BTM_SecIsLeSecurityPending(
+                    p_ccb->p_lcb->remote_bd_addr)) {
+          // Reject L2CAP channel, preserve ACL link.
+          l2cu_reject_ble_connection(p_ccb, p_ccb->remote_id,
+                                     tL2CAP_LE_RESULT_CODE::INSUFFICIENT_AUTHENTICATION);
+        } else {
+          // Generic auth failure, drop ACL link.
+          acl_disconnect_from_handle(
+                  p_ccb->p_lcb->Handle(), HCI_ERR_AUTH_FAILURE,
+                  "stack::l2cap::l2c_csm::l2c_csm_term_w4_sec_comp Event timeout");
+        }
+      } else {
+        // Reject L2CAP channel, preserve ACL link.
+        l2cu_send_peer_connect_rsp(p_ccb, tL2CAP_CONN::SECURITY_BLOCK, 0);
+        p_ccb->p_lcb->with_active_local_clients = false;
+
+        btm_sec_abort_access_req(p_ccb->p_lcb->remote_bd_addr);
+      }
+      l2cu_release_ccb(p_ccb);
+      ccb_released = true;
       break;
 
     case L2CEVT_SEC_RE_SEND_CMD: /* BTM has enough info to proceed */
@@ -728,8 +780,9 @@ static void l2c_csm_term_w4_sec_comp(tL2C_CCB* p_ccb, tL2CEVT event, void* p_dat
     default:
       log::error("Handling unexpected event:{}", l2c_csm_get_event_name(event));
   }
-  log::verbose("Exit chnl_state={} [{}], event={} [{}]", channel_state_text(p_ccb->chnl_state),
-               p_ccb->chnl_state, l2c_csm_get_event_name(event), event);
+  tL2C_CHNL_STATE exit_chnl_state = ccb_released ? CST_CLOSED : p_ccb->chnl_state;
+  log::verbose("Exit chnl_state={} [{}], event={} [{}]", channel_state_text(exit_chnl_state),
+               exit_chnl_state, l2c_csm_get_event_name(event), event);
 }
 
 /*******************************************************************************
@@ -759,22 +812,29 @@ static void l2c_csm_w4_l2cap_connect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void* p
   log::verbose("LCID: 0x{:04x}  st: W4_L2CAP_CON_RSP  evt: {} psm: {}", p_ccb->local_cid,
                l2c_csm_get_event_name(event), psm_to_text(p_ccb->p_rcb->psm));
 
+  bool ccb_released = false;
   switch (event) {
-    case L2CEVT_LP_DISCONNECT_IND: /* Link was disconnected */
+    case L2CEVT_LP_DISCONNECT_IND: { /* Link was disconnected */
       /* Send disc indication unless peer to peer race condition AND normal
        * disconnect */
       /* *((uint8_t *)p_data) != HCI_ERR_PEER_USER happens when peer device try
        * to disconnect for normal reason */
       p_ccb->chnl_state = CST_CLOSED;
+      bool release_ccb = false;
       if ((p_ccb->flags & CCB_FLAG_NO_RETRY) || !p_data ||
           (*((uint8_t*)p_data) != HCI_ERR_PEER_USER)) {
         log::verbose("Calling Disconnect_Ind_Cb(), CID: 0x{:04x}  No Conf Needed",
                      p_ccb->local_cid);
-        l2cu_release_ccb(p_ccb);
+        release_ccb = true;
         (*disconnect_ind)(local_cid, false);
       }
       p_ccb->flags |= CCB_FLAG_NO_RETRY;
+      if (release_ccb) {
+        l2cu_release_ccb(p_ccb);
+        ccb_released = true;
+      }
       break;
+    }
 
     case L2CEVT_L2CAP_CONNECT_RSP: /* Got peer connect confirm */
       p_ccb->remote_cid = p_ci->remote_cid;
@@ -821,21 +881,22 @@ static void l2c_csm_w4_l2cap_connect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void* p
               bluetooth::metrics::CounterKey::L2CAP_CREDIT_BASED_CONNECT_RSP_NEG);
 
       l2cu_release_ccb(p_ccb);
+      ccb_released = true;
       break;
 
-    case L2CEVT_L2CAP_CONNECT_RSP_NEG: /* Peer rejected connection */
+    case L2CEVT_L2CAP_CONNECT_RSP_NEG: { /* Peer rejected connection */
       log::warn("L2CAP connection rejected, lcid=0x{:x}, result={}", p_ccb->local_cid,
                 p_ci->l2cap_result);
+      auto error_cb = p_ccb->p_rcb->api.pL2CA_Error_Cb;
       l2cu_release_ccb(p_ccb);
-      if (p_lcb->transport == BT_TRANSPORT_LE) {
-        (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid, p_ci->l2cap_result);
-      } else {
-        (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid, tL2CAP_CONN::OTHER_ERROR);
-      }
+      ccb_released = true;
+      (*error_cb)(local_cid, p_lcb->transport == BT_TRANSPORT_LE ? p_ci->l2cap_result
+                                                                 : tL2CAP_CONN::OTHER_ERROR);
       bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::L2CAP_CONNECT_RSP_NEG);
       break;
+    }
 
-    case L2CEVT_TIMEOUT:
+    case L2CEVT_TIMEOUT: {
       log::warn("L2CAP connection timeout");
 
       if (p_ccb->ecoc) {
@@ -852,12 +913,15 @@ static void l2c_csm_w4_l2cap_connect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void* p
 
       } else {
         log::warn("lcid= 0x{:x}", p_ccb->local_cid);
+        auto error_cb = p_ccb->p_rcb->api.pL2CA_Error_Cb;
         l2cu_release_ccb(p_ccb);
-        (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid, tL2CAP_CONN::OTHER_ERROR);
+        ccb_released = true;
+        (*error_cb)(local_cid, tL2CAP_CONN::OTHER_ERROR);
         bluetooth::metrics::Counter(
                 bluetooth::metrics::CounterKey::L2CAP_CONN_OTHER_ERROR_AT_CONNECT_RSP);
       }
       break;
+    }
 
     case L2CEVT_L2CA_DISCONNECT_REQ: /* Upper wants to disconnect */
       /* If we know peer CID from connect pending, we can send disconnect */
@@ -869,6 +933,7 @@ static void l2c_csm_w4_l2cap_connect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void* p
       } else {
         tL2CA_DISCONNECT_CFM_CB* disconnect_cfm = p_ccb->p_rcb->api.pL2CA_DisconnectCfm_Cb;
         l2cu_release_ccb(p_ccb);
+        ccb_released = true;
         if (disconnect_cfm != nullptr) {
           (*disconnect_cfm)(local_cid, tL2CAP_CONN::NO_LINK);
         }
@@ -880,11 +945,13 @@ static void l2c_csm_w4_l2cap_connect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void* p
       osi_free(p_data);
       break;
 
-    case L2CEVT_L2CAP_INFO_RSP:
+    case L2CEVT_L2CAP_INFO_RSP: {
       /* Need to have at least one compatible channel to continue */
       if (!l2c_fcr_chk_chan_modes(p_ccb)) {
+        auto error_cb = p_ccb->p_rcb->api.pL2CA_Error_Cb;
         l2cu_release_ccb(p_ccb);
-        (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid, tL2CAP_CONN::OTHER_ERROR);
+        ccb_released = true;
+        (*error_cb)(local_cid, tL2CAP_CONN::OTHER_ERROR);
         bluetooth::metrics::Counter(
                 bluetooth::metrics::CounterKey::L2CAP_INFO_NO_COMPATIBLE_CHANNEL_AT_RSP);
       } else {
@@ -894,12 +961,14 @@ static void l2c_csm_w4_l2cap_connect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void* p
         l2cu_send_peer_connect_req(p_ccb); /* Start Connection     */
       }
       break;
+    }
 
     default:
       log::error("Handling unexpected event:{}", l2c_csm_get_event_name(event));
   }
-  log::verbose("Exit chnl_state={} [{}], event={} [{}]", channel_state_text(p_ccb->chnl_state),
-               p_ccb->chnl_state, l2c_csm_get_event_name(event), event);
+  tL2C_CHNL_STATE exit_chnl_state = ccb_released ? CST_CLOSED : p_ccb->chnl_state;
+  log::verbose("Exit chnl_state={} [{}], event={} [{}]", channel_state_text(exit_chnl_state),
+               exit_chnl_state, l2c_csm_get_event_name(event), event);
 }
 
 /*******************************************************************************
@@ -927,10 +996,12 @@ static void l2c_csm_w4_l2ca_connect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void* p_
   log::verbose("LCID: 0x{:04x}  st: W4_L2CA_CON_RSP  evt: {} psm: {}", p_ccb->local_cid,
                l2c_csm_get_event_name(event), psm_to_text(p_ccb->p_rcb->psm));
 
+  bool ccb_released = false;
   switch (event) {
     case L2CEVT_LP_DISCONNECT_IND: /* Link was disconnected */
       log::debug("Calling Disconnect_Ind_Cb(), CID: 0x{:04x}  No Conf Needed", p_ccb->local_cid);
       l2cu_release_ccb(p_ccb);
+      ccb_released = true;
       (*disconnect_ind)(local_cid, false);
       break;
 
@@ -979,6 +1050,7 @@ static void l2c_csm_w4_l2ca_connect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void* p_
           l2cble_credit_based_conn_res(p_ccb,
                                        static_cast<tL2CAP_LE_RESULT_CODE>(p_ci->l2cap_result));
           l2cu_release_ccb(p_ccb);
+          ccb_released = true;
         }
       } else {
         /* Result should be OK or PENDING */
@@ -1035,12 +1107,14 @@ static void l2c_csm_w4_l2ca_connect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void* p_
         l2cu_send_peer_connect_rsp(p_ccb, p_ci->l2cap_result, p_ci->l2cap_status);
       }
       l2cu_release_ccb(p_ccb);
+      ccb_released = true;
       break;
 
     case L2CEVT_TIMEOUT:
       l2cu_send_peer_connect_rsp(p_ccb, tL2CAP_CONN::NO_PSM, 0);
       log::debug("Calling Disconnect_Ind_Cb(), CID: 0x{:04x}  No Conf Needed", p_ccb->local_cid);
       l2cu_release_ccb(p_ccb);
+      ccb_released = true;
       (*disconnect_ind)(local_cid, false);
       break;
 
@@ -1068,8 +1142,9 @@ static void l2c_csm_w4_l2ca_connect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void* p_
     default:
       log::error("Handling unexpected event:{}", l2c_csm_get_event_name(event));
   }
-  log::verbose("Exit chnl_state={} [{}], event={} [{}]", channel_state_text(p_ccb->chnl_state),
-               p_ccb->chnl_state, l2c_csm_get_event_name(event), event);
+  tL2C_CHNL_STATE exit_chnl_state = ccb_released ? CST_CLOSED : p_ccb->chnl_state;
+  log::verbose("Exit chnl_state={} [{}], event={} [{}]", channel_state_text(exit_chnl_state),
+               exit_chnl_state, l2c_csm_get_event_name(event), event);
 }
 
 /*******************************************************************************
@@ -1100,10 +1175,12 @@ static void l2c_csm_config(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
   log::verbose("LCID: 0x{:04x}  st: CONFIG  evt: {} psm: {}", p_ccb->local_cid,
                l2c_csm_get_event_name(event), psm_to_text(p_ccb->p_rcb->psm));
 
+  bool ccb_released = false;
   switch (event) {
     case L2CEVT_LP_DISCONNECT_IND: /* Link was disconnected */
       log::verbose("Calling Disconnect_Ind_Cb(), CID: 0x{:04x}  No Conf Needed", p_ccb->local_cid);
       l2cu_release_ccb(p_ccb);
+      ccb_released = true;
       (*disconnect_ind)(local_cid, false);
       break;
 
@@ -1178,6 +1255,7 @@ static void l2c_csm_config(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
           log::warn("Calling Disconnect_Ind_Cb(Incompatible CFG), CID: 0x{:04x}  No Conf Needed",
                     p_ccb->local_cid);
           l2cu_release_ccb(p_ccb);
+          ccb_released = true;
           (*disconnect_ind)(local_cid, false);
           break;
         }
@@ -1271,6 +1349,7 @@ static void l2c_csm_config(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
           log::warn("Calling Disconnect_Ind_Cb(Incompatible CFG), CID: 0x{:04x}  No Conf Needed",
                     p_ccb->local_cid);
           l2cu_release_ccb(p_ccb);
+          ccb_released = true;
           (*disconnect_ind)(local_cid, false);
           break;
         }
@@ -1356,13 +1435,15 @@ static void l2c_csm_config(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
       l2cu_send_peer_disc_req(p_ccb);
       log::debug("Calling Disconnect_Ind_Cb(), CID: 0x{:04x}  No Conf Needed", p_ccb->local_cid);
       l2cu_release_ccb(p_ccb);
+      ccb_released = true;
       (*disconnect_ind)(local_cid, false);
       break;
     default:
       log::error("Handling unexpected event:{}", l2c_csm_get_event_name(event));
   }
-  log::verbose("Exit chnl_state={} [{}], event={} [{}]", channel_state_text(p_ccb->chnl_state),
-               p_ccb->chnl_state, l2c_csm_get_event_name(event), event);
+  tL2C_CHNL_STATE exit_chnl_state = ccb_released ? CST_CLOSED : p_ccb->chnl_state;
+  log::verbose("Exit chnl_state={} [{}], event={} [{}]", channel_state_text(exit_chnl_state),
+               exit_chnl_state, l2c_csm_get_event_name(event), event);
 }
 
 /*******************************************************************************
@@ -1393,14 +1474,18 @@ static void l2c_csm_open(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
   log::verbose("LCID: 0x{:04x}  st: OPEN  evt: {} psm: {}", p_ccb->local_cid,
                l2c_csm_get_event_name(event), psm_to_text(p_ccb->p_rcb->psm));
 
+  bool ccb_released = false;
   switch (event) {
-    case L2CEVT_LP_DISCONNECT_IND: /* Link was disconnected */
+    case L2CEVT_LP_DISCONNECT_IND: { /* Link was disconnected */
       log::verbose("Calling Disconnect_Ind_Cb(), CID: 0x{:04x}  No Conf Needed", p_ccb->local_cid);
+      auto disconnect_ind_cb = p_ccb->p_rcb->api.pL2CA_DisconnectInd_Cb;
       l2cu_release_ccb(p_ccb);
+      ccb_released = true;
       if (p_ccb->p_rcb) {
-        (*p_ccb->p_rcb->api.pL2CA_DisconnectInd_Cb)(local_cid, false);
+        (*disconnect_ind_cb)(local_cid, false);
       }
       break;
+    }
 
     case L2CEVT_L2CAP_CREDIT_BASED_RECONFIG_REQ:
       /* For ecoc reconfig is handled below in l2c_ble. In case of success
@@ -1556,8 +1641,9 @@ static void l2c_csm_open(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
     default:
       log::error("Handling unexpected event:{}", l2c_csm_get_event_name(event));
   }
-  log::verbose("Exit chnl_state={} [{}], event={} [{}]", channel_state_text(p_ccb->chnl_state),
-               p_ccb->chnl_state, l2c_csm_get_event_name(event), event);
+  tL2C_CHNL_STATE exit_chnl_state = ccb_released ? CST_CLOSED : p_ccb->chnl_state;
+  log::verbose("Exit chnl_state={} [{}], event={} [{}]", channel_state_text(exit_chnl_state),
+               exit_chnl_state, l2c_csm_get_event_name(event), event);
 }
 
 /*******************************************************************************
@@ -1583,9 +1669,11 @@ static void l2c_csm_w4_l2cap_disconnect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void
   log::verbose("LCID: 0x{:04x}  st: W4_L2CAP_DISC_RSP  evt: {} psm: {}", p_ccb->local_cid,
                l2c_csm_get_event_name(event), psm_to_text(p_ccb->p_rcb->psm));
 
+  bool ccb_released = false;
   switch (event) {
     case L2CEVT_L2CAP_DISCONNECT_RSP: /* Peer disconnect response */
       l2cu_release_ccb(p_ccb);
+      ccb_released = true;
       if (disconnect_cfm != nullptr) {
         (*disconnect_cfm)(local_cid, tL2CAP_CONN::OK);
       }
@@ -1594,6 +1682,7 @@ static void l2c_csm_w4_l2cap_disconnect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void
     case L2CEVT_L2CAP_DISCONNECT_REQ: /* Peer disconnect request  */
       l2cu_send_peer_disc_rsp(p_ccb->p_lcb, p_ccb->remote_id, p_ccb->local_cid, p_ccb->remote_cid);
       l2cu_release_ccb(p_ccb);
+      ccb_released = true;
       if (disconnect_cfm != nullptr) {
         (*disconnect_cfm)(local_cid, tL2CAP_CONN::OK);
       }
@@ -1602,6 +1691,7 @@ static void l2c_csm_w4_l2cap_disconnect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void
     case L2CEVT_LP_DISCONNECT_IND: /* Link was disconnected */
     case L2CEVT_TIMEOUT:           /* Timeout */
       l2cu_release_ccb(p_ccb);
+      ccb_released = true;
       if (disconnect_cfm != nullptr) {
         (*disconnect_cfm)(local_cid, tL2CAP_CONN::TIMEOUT);
       }
@@ -1615,8 +1705,9 @@ static void l2c_csm_w4_l2cap_disconnect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void
     default:
       log::error("Handling unexpected event:{}", l2c_csm_get_event_name(event));
   }
-  log::verbose("Exit chnl_state={} [{}], event={} [{}]", channel_state_text(p_ccb->chnl_state),
-               p_ccb->chnl_state, l2c_csm_get_event_name(event), event);
+  tL2C_CHNL_STATE exit_chnl_state = ccb_released ? CST_CLOSED : p_ccb->chnl_state;
+  log::verbose("Exit chnl_state={} [{}], event={} [{}]", channel_state_text(exit_chnl_state),
+               exit_chnl_state, l2c_csm_get_event_name(event), event);
 }
 
 /*******************************************************************************
@@ -1642,10 +1733,12 @@ static void l2c_csm_w4_l2ca_disconnect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void*
   log::verbose("LCID: 0x{:04x}  st: W4_L2CA_DISC_RSP  evt: {} psm: {}", p_ccb->local_cid,
                l2c_csm_get_event_name(event), psm_to_text(p_ccb->p_rcb->psm));
 
+  bool ccb_released = false;
   switch (event) {
     case L2CEVT_LP_DISCONNECT_IND: /* Link was disconnected */
       log::verbose("Calling Disconnect_Ind_Cb(), CID: 0x{:04x}  No Conf Needed", p_ccb->local_cid);
       l2cu_release_ccb(p_ccb);
+      ccb_released = true;
       (*disconnect_ind)(local_cid, false);
       break;
 
@@ -1653,6 +1746,7 @@ static void l2c_csm_w4_l2ca_disconnect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void*
       l2cu_send_peer_disc_rsp(p_ccb->p_lcb, p_ccb->remote_id, p_ccb->local_cid, p_ccb->remote_cid);
       log::debug("Calling Disconnect_Ind_Cb(), CID: 0x{:04x}  No Conf Needed", p_ccb->local_cid);
       l2cu_release_ccb(p_ccb);
+      ccb_released = true;
       (*disconnect_ind)(local_cid, false);
       break;
 
@@ -1660,6 +1754,7 @@ static void l2c_csm_w4_l2ca_disconnect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void*
     case L2CEVT_L2CA_DISCONNECT_RSP: /* Upper disconnect response */
       l2cu_send_peer_disc_rsp(p_ccb->p_lcb, p_ccb->remote_id, p_ccb->local_cid, p_ccb->remote_cid);
       l2cu_release_ccb(p_ccb);
+      ccb_released = true;
       break;
 
     case L2CEVT_L2CAP_DATA:      /* Peer data packet rcvd    */
@@ -1669,8 +1764,9 @@ static void l2c_csm_w4_l2ca_disconnect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void*
     default:
       log::error("Handling unexpected event:{}", l2c_csm_get_event_name(event));
   }
-  log::verbose("Exit chnl_state={} [{}], event={} [{}]", channel_state_text(p_ccb->chnl_state),
-               p_ccb->chnl_state, l2c_csm_get_event_name(event), event);
+  tL2C_CHNL_STATE exit_chnl_state = ccb_released ? CST_CLOSED : p_ccb->chnl_state;
+  log::verbose("Exit chnl_state={} [{}], event={} [{}]", channel_state_text(exit_chnl_state),
+               exit_chnl_state, l2c_csm_get_event_name(event), event);
 }
 
 static std::string l2c_csm_get_event_name(const tL2CEVT& event) {

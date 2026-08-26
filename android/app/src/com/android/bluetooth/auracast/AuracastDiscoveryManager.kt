@@ -16,7 +16,6 @@
 
 package com.android.bluetooth.auracast
 
-import android.annotation.RequiresPermission
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -100,8 +99,6 @@ constructor(
                         }
                         dismissNotification()
                     }
-                    ACTION_NOTIFICATION_TAPPED_CONNECT_DEVICE ->
-                        onNotificationTapped(Settings.ACTION_BLUETOOTH_SETTINGS)
                     ACTION_NOTIFICATION_TAPPED_SETTINGS ->
                         onNotificationTapped(ACTION_BLUETOOTH_AUDIO_STREAMS_SETTINGS)
                     ACTION_NOTIFICATION_DISMISSED -> {
@@ -120,8 +117,8 @@ constructor(
             override fun onReceive(context: Context, intent: Intent) {
                 when (intent.action) {
                     Intent.ACTION_USER_PRESENT -> {
-                        if (!hasLeAudioPaired()) {
-                            Log.d(TAG, "No LE Audio device paired, skipping scan.")
+                        if (!hasLeAudioConnected()) {
+                            Log.d(TAG, "No LE Audio device connected, skipping scan.")
                             return
                         }
                         // Power optimization: Skip starting a scan if the repeat delay is still
@@ -183,7 +180,6 @@ constructor(
                 }
             }
 
-            @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
             override fun onSourceFound(
                 sourceDevice: BluetoothDevice,
                 metadata: BluetoothLeBroadcastMetadata,
@@ -228,7 +224,6 @@ constructor(
                 }
             }
 
-            @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
             override fun onSourceUpdated(
                 sourceDevice: BluetoothDevice,
                 metadata: BluetoothLeBroadcastMetadata,
@@ -240,7 +235,6 @@ constructor(
                 }
             }
 
-            @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
             override fun onSourceLost(broadcastId: Int) {
                 handler.post {
                     Log.v(TAG, "onSourceLost: broadcastId=$broadcastId")
@@ -293,7 +287,6 @@ constructor(
         val actionFilter =
             IntentFilter().apply {
                 addAction(ACTION_CONNECT_TO_STREAM)
-                addAction(ACTION_NOTIFICATION_TAPPED_CONNECT_DEVICE)
                 addAction(ACTION_NOTIFICATION_TAPPED_SETTINGS)
                 addAction(ACTION_NOTIFICATION_DISMISSED)
             }
@@ -477,14 +470,10 @@ constructor(
         return false
     }
 
-    @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
-    private fun hasLeAudioPaired(): Boolean {
-        return context.bondedDevices.any { device ->
-            device.uuids?.contains(android.bluetooth.BluetoothUuid.LE_AUDIO) == true
-        }
+    private fun hasLeAudioConnected(): Boolean {
+        return bassClientService.findTargetGroupDevicesForAuracastJoin().devices().isNotEmpty()
     }
 
-    @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
     private fun notifySourceUpdate(
         sourceDevice: BluetoothDevice?,
         metadata: BluetoothLeBroadcastMetadata,
@@ -515,23 +504,22 @@ constructor(
         val target = bassClientService.findTargetGroupDevicesForAuracastJoin()
         val devices = target.devices()
 
+        if (devices.isEmpty()) {
+            Log.d(TAG, "No connected LE Audio device found, suppressing notification.")
+            dismissNotification()
+            return
+        }
+
         val unblocklistedSources =
             cachedMetadata.values.filter {
                 it.broadcastName == null || !isBlocklisted(it.broadcastName)
             }
 
-        val unjoinedSources =
-            if (devices.isNotEmpty()) {
-                unblocklistedSources.filterNot { source ->
-                    devices.any { device ->
-                        bassClientService.getAllSources(device).any {
-                            it.broadcastId == source.broadcastId
-                        }
-                    }
-                }
-            } else {
-                unblocklistedSources
+        val unjoinedSources = unblocklistedSources.filterNot { source ->
+            devices.any { device ->
+                bassClientService.getAllSources(device).any { it.broadcastId == source.broadcastId }
             }
+        }
 
         val numSources = unjoinedSources.size
 
@@ -555,50 +543,7 @@ constructor(
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
 
-        if (devices.isNotEmpty()) {
-            addNotifiedSessionSources(unjoinedSources)
-        } else {
-            if (!hasLeAudioPaired()) {
-                Log.d(TAG, "No LE Audio device paired, suppressing notification.")
-                dismissNotification()
-                return
-            }
-            addNotifiedSessionSources(unjoinedSources)
-
-            val title =
-                if (numSources > 1) {
-                    context.getString(R.string.auracast_multiple_notification_title)
-                } else {
-                    val streamName =
-                        unjoinedSources.first().broadcastName
-                            ?: context.getString(R.string.auracast_unknown_stream_name)
-                    context.getString(R.string.auracast_notification_title, streamName)
-                }
-            val message = context.getString(R.string.auracast_connect_device_message)
-
-            val intent =
-                Intent(ACTION_NOTIFICATION_TAPPED_CONNECT_DEVICE).apply {
-                    setPackage(context.packageName)
-                }
-            val contentIntent =
-                PendingIntent.getBroadcast(
-                    context,
-                    0,
-                    intent,
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-                )
-
-            AuracastUtils.showNotification(
-                context,
-                nm,
-                title,
-                message,
-                connectPending = null,
-                contentIntent = contentIntent,
-                deleteIntent = deleteIntent,
-            )
-            return
-        }
+        addNotifiedSessionSources(unjoinedSources)
 
         val deviceName = target.deviceName()
 
@@ -678,9 +623,6 @@ constructor(
         @VisibleForTesting
         const val ACTION_CONNECT_TO_STREAM =
             "com.android.bluetooth.auracast.action.CONNECT_TO_STREAM"
-        @VisibleForTesting
-        const val ACTION_NOTIFICATION_TAPPED_CONNECT_DEVICE =
-            "com.android.bluetooth.auracast.action.NOTIFICATION_TAPPED_CONNECT_DEVICE"
         @VisibleForTesting
         const val ACTION_NOTIFICATION_TAPPED_SETTINGS =
             "com.android.bluetooth.auracast.action.NOTIFICATION_TAPPED_SETTINGS"

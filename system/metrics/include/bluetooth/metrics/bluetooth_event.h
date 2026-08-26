@@ -156,6 +156,42 @@ void LogMetricScoLinkRemoved(hci::Address address);
 void LogMetricScoCodec(hci::Address address, uint16_t codec);
 
 /**
+ * Logs when HFP codec negotiation is requested
+ * @param address of a device
+ */
+void LogMetricHfpCodecNegotiationRequest(hci::Address address);
+
+/**
+ * Logs when HFP codec negotiation succeeds
+ * @param address of a device
+ */
+void LogMetricHfpCodecNegotiationSuccess(hci::Address address);
+
+/**
+ * Logs when HFP codec negotiation fails due to timeout
+ * @param address of a device
+ */
+void LogMetricHfpCodecNegotiationTimeout(hci::Address address);
+
+/**
+ * Logs when HFP codec negotiation fails due to codec mismatch
+ * @param address of a device
+ */
+void LogMetricHfpCodecNegotiationMismatch(hci::Address address);
+
+/**
+ * Logs when HFP codec negotiation fails due to remote features read failure
+ * @param address of a device
+ */
+void LogMetricHfpCodecNegotiationFeatureFail(hci::Address address);
+
+/**
+ * Logs when HFP codec negotiation is canceled (e.g. connection closed during negotiation)
+ * @param address of a device
+ */
+void LogMetricHfpCodecNegotiationCancel(hci::Address address);
+
+/**
  * Logs when IBluetoothAudioPort#startStream() is called when opening a SCO
  * @param address
  */

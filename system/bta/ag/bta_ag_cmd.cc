@@ -1347,6 +1347,10 @@ void bta_ag_at_hfp_cback(tBTA_AG_SCB* p_scb, uint16_t cmd, uint8_t arg_type, cha
         codec_sent = p_scb->sco_codec;
       }
 
+      if (codec_type != codec_sent) {
+        bluetooth::metrics::LogMetricHfpCodecNegotiationMismatch(p_scb->peer_addr);
+      }
+
       bta_ag_sco_codec_nego(p_scb, codec_type == codec_sent);
 
       /* send final codec info to callback */

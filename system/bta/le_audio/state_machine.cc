@@ -2220,6 +2220,11 @@ private:
       return false;
     }
 
+    if (ase == nullptr) {
+      log::error("No active ASEs for device {}", leAudioDevice->address_);
+      return false;
+    }
+
     std::stringstream extra_stream;
     do {
       /* First in ase pair is Sink, second Source */
@@ -3236,7 +3241,11 @@ private:
         }
 
         /* This may be a notification from a re-configured ASE */
-        ase->reconfigure = false;
+        if (ase->reconfigure) {
+          log::debug("Group id: {}, ASE {} reconfigure flag is set, clearing it.", group->group_id_,
+                     ase->id);
+          ase->reconfigure = false;
+        }
         if (!UpdateAseQosConfiguration(leAudioDevice, rsp, ase->qos_preferences, ase->qos_config)) {
           state_machine_callbacks_->OnStateMachineInvalidStatusCb(
                   group->group_id_, StateMachineInvalidStatus::INVALID_DEVICE_CONFIGURATION);
@@ -3513,6 +3522,10 @@ private:
           /* Process the Disable Transition of the rest of group members if no
            * more ASE notifications has to come from this device. */
           ProcessGroupDisable(group);
+        } else if (ase->expected_state == AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED) {
+          log::info("ASE {} reached expected QOS_CONFIGURED state, addr={}, group target {}",
+                    ase->id, leAudioDevice->address_, ToString(group->GetTargetState()));
+          /* TODO: b/551808970 - inform client about the state */
         } else {
           /* Remote may autonomously bring ASEs to QoS configured state */
           ProcessAutonomousDisable(group, leAudioDevice, ase);
@@ -4407,6 +4420,17 @@ private:
       log::error("leAudioDevice doesn't belong to any group");
 
       return;
+    }
+
+    /* For an ASE transitioning to the Releasing state, clear the reconfigure flag regardless of its
+     * current state. Note: the reconfigure flag is only valid when the ASE is in either the Codec
+     * Configured state or the QoS Configured state. After release, a new configuration will have to
+     * be applied.
+     */
+    if (ase->reconfigure) {
+      log::debug("Group id: {}, ASE {} reconfigure flag is set, clearing it.", group->group_id_,
+                 ase->id);
+      ase->reconfigure = false;
     }
 
     switch (ase->state) {

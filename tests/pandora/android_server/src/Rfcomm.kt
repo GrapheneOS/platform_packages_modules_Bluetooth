@@ -33,10 +33,23 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withContext
 import pandora.RFCOMMGrpc.RFCOMMImplBase
-import pandora.RfcommProto.*
+import pandora.RfcommProto.AcceptConnectionRequest
+import pandora.RfcommProto.AcceptConnectionResponse
+import pandora.RfcommProto.ConnectionRequest
+import pandora.RfcommProto.ConnectionResponse
+import pandora.RfcommProto.DisconnectionRequest
+import pandora.RfcommProto.DisconnectionResponse
+import pandora.RfcommProto.RfcommConnection
+import pandora.RfcommProto.RxRequest
+import pandora.RfcommProto.RxResponse
+import pandora.RfcommProto.ServerId
+import pandora.RfcommProto.StartServerRequest
+import pandora.RfcommProto.StartServerResponse
+import pandora.RfcommProto.TxRequest
+import pandora.RfcommProto.TxResponse
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
-class Rfcomm(val context: Context) : RFCOMMImplBase(), Closeable {
+class Rfcomm(private val context: Context) : RFCOMMImplBase(), Closeable {
 
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
 
@@ -54,8 +67,8 @@ class Rfcomm(val context: Context) : RFCOMMImplBase(), Closeable {
         val outputStream: OutputStream,
     )
 
-    private var serverMap: HashMap<Int, BluetoothServerSocket> = hashMapOf()
-    private var connectionMap: HashMap<Int, Connection> = hashMapOf()
+    private val serverMap = mutableMapOf<Int, BluetoothServerSocket>()
+    private val connectionMap = mutableMapOf<Int, Connection>()
 
     override fun close() {
         scope.cancel()
@@ -97,7 +110,7 @@ class Rfcomm(val context: Context) : RFCOMMImplBase(), Closeable {
     ) {
         grpcUnary(scope, responseObserver) {
             val id = request.connection.id
-            Log.i(TAG, "Disconnect: id=${id}")
+            Log.i(TAG, "Disconnect: id=$id")
 
             val conn =
                 connectionMap.remove(id) ?: throw RuntimeException("Unknown connection identifier")

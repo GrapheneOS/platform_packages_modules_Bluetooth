@@ -1700,6 +1700,9 @@ void gatt_end_operation(tGATT_CLCB* p_clcb, tGATT_STATUS status, void* p_data) {
   if (p_disc_cmpl_cb && (op == GATTC_OPTYPE_DISCOVERY)) {
     (*p_disc_cmpl_cb)(conn_id, disc_type, status);
   } else if (op == GATTC_OPTYPE_CONFIG) {
+    if (p_tcb != nullptr) {
+      p_tcb->pending_user_mtu_exchange_value = 0;
+    }
     gatt_notify_mtu_changed(p_tcb, status);
   } else if (p_cmpl_cb && op) {
     (*p_cmpl_cb)(conn_id, op, status, &cb_data);

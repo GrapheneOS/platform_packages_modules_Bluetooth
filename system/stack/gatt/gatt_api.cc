@@ -36,6 +36,7 @@
 #include <com_android_bluetooth_flags.h>
 #include <log/log.h>
 
+#include <algorithm>
 #include <string>
 
 #include "internal_include/bt_target.h"
@@ -799,6 +800,7 @@ void GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
   if (gatt_is_pending_mtu_exchange(p_tcb)) {
     log::debug("Continue MTU pending for other client.");
     // MTU Exchange is in progress, started by other GATT Client. Wait until it is completed.
+    p_tcb->pending_user_mtu_exchange_value = std::max(p_tcb->pending_user_mtu_exchange_value, mtu);
     p_tcb->reported_mtu[app_id] = 0;
     return;
   }

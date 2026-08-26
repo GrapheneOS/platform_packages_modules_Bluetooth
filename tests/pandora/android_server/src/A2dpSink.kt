@@ -26,7 +26,6 @@ import android.bluetooth.BluetoothProfile.STATE_DISCONNECTED
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.media.*
 import android.util.Log
 import com.google.protobuf.ByteString
 import io.grpc.stub.StreamObserver
@@ -41,10 +40,14 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import pandora.A2DPGrpc.A2DPImplBase
-import pandora.A2DPProto.*
+import pandora.A2DPProto.CloseRequest
+import pandora.A2DPProto.CloseResponse
+import pandora.A2DPProto.Sink
+import pandora.A2DPProto.WaitSinkRequest
+import pandora.A2DPProto.WaitSinkResponse
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
-class A2dpSink(val context: Context) : A2DPImplBase(), Closeable {
+class A2dpSink(private val context: Context) : A2DPImplBase(), Closeable {
     private val scope: CoroutineScope
     private val flow: Flow<Intent>
 
@@ -73,16 +76,14 @@ class A2dpSink(val context: Context) : A2DPImplBase(), Closeable {
         request: WaitSinkRequest,
         responseObserver: StreamObserver<WaitSinkResponse>,
     ) {
-        grpcUnary<WaitSinkResponse>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             val device = request.connection.toBluetoothDevice(bluetoothAdapter)
             Log.i(TAG, "waitSink: device=$device")
 
             if (bluetoothA2dpSink.getConnectionState(device) != STATE_CONNECTED) {
                 val state =
                     flow
-                        .filter {
-                            it.getAction() == BluetoothA2dpSink.ACTION_CONNECTION_STATE_CHANGED
-                        }
+                        .filter { it.action == BluetoothA2dpSink.ACTION_CONNECTION_STATE_CHANGED }
                         .filter { it.getBluetoothDeviceExtra() == device }
                         .map {
                             it.getIntExtra(BluetoothProfile.EXTRA_STATE, BluetoothAdapter.ERROR)
@@ -95,14 +96,13 @@ class A2dpSink(val context: Context) : A2DPImplBase(), Closeable {
                 }
             }
 
-            val sink =
-                Sink.newBuilder().setCookie(ByteString.copyFrom(device.getAddress(), "UTF-8"))
+            val sink = Sink.newBuilder().setCookie(ByteString.copyFrom(device.address, "UTF-8"))
             WaitSinkResponse.newBuilder().setSink(sink).build()
         }
     }
 
     override fun close(request: CloseRequest, responseObserver: StreamObserver<CloseResponse>) {
-        grpcUnary<CloseResponse>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             val device = bluetoothAdapter.getRemoteDevice(request.sink.cookie.toString("UTF-8"))
             Log.i(TAG, "close: device=$device")
             if (bluetoothA2dpSink.getConnectionState(device) != STATE_CONNECTED) {
@@ -111,7 +111,7 @@ class A2dpSink(val context: Context) : A2DPImplBase(), Closeable {
 
             val a2dpConnectionStateChangedFlow =
                 flow
-                    .filter { it.getAction() == BluetoothA2dpSink.ACTION_CONNECTION_STATE_CHANGED }
+                    .filter { it.action == BluetoothA2dpSink.ACTION_CONNECTION_STATE_CHANGED }
                     .filter { it.getBluetoothDeviceExtra() == device }
                     .map { it.getIntExtra(BluetoothProfile.EXTRA_STATE, BluetoothAdapter.ERROR) }
 

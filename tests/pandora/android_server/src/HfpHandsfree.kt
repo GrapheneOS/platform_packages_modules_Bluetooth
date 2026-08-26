@@ -27,7 +27,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.telecom.InCallService
-import android.telecom.TelecomManager
 import com.google.protobuf.Empty
 import io.grpc.stub.StreamObserver
 import java.io.Closeable
@@ -38,20 +37,43 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.shareIn
 import pandora.HFPGrpc.HFPImplBase
-import pandora.HfpProto.*
+import pandora.HfpProto.AnswerCallAsHandsfreeRequest
+import pandora.HfpProto.AnswerCallAsHandsfreeResponse
+import pandora.HfpProto.CallTransferAsHandsfreeRequest
+import pandora.HfpProto.CallTransferAsHandsfreeResponse
+import pandora.HfpProto.ConnectToAudioAsHandsfreeRequest
+import pandora.HfpProto.ConnectToAudioAsHandsfreeResponse
+import pandora.HfpProto.ConsultCallByIndexAsHandsfreeRequest
+import pandora.HfpProto.ConsultCallByIndexAsHandsfreeResponse
+import pandora.HfpProto.DeclineCallAsHandsfreeRequest
+import pandora.HfpProto.DeclineCallAsHandsfreeResponse
+import pandora.HfpProto.DisableSlcAsHandsfreeRequest
+import pandora.HfpProto.DisconnectFromAudioAsHandsfreeRequest
+import pandora.HfpProto.DisconnectFromAudioAsHandsfreeResponse
+import pandora.HfpProto.EnableSlcAsHandsfreeRequest
+import pandora.HfpProto.EndCallAsHandsfreeRequest
+import pandora.HfpProto.EndCallAsHandsfreeResponse
+import pandora.HfpProto.MakeCallAsHandsfreeRequest
+import pandora.HfpProto.MakeCallAsHandsfreeResponse
+import pandora.HfpProto.ReleaseActiveAcceptOtherAsHandsfreeRequest
+import pandora.HfpProto.ReleaseActiveAcceptOtherAsHandsfreeResponse
+import pandora.HfpProto.ReleaseCallByIndexAsHandsfreeRequest
+import pandora.HfpProto.ReleaseCallByIndexAsHandsfreeResponse
+import pandora.HfpProto.SendDtmfFromHandsfreeRequest
+import pandora.HfpProto.SendDtmfFromHandsfreeResponse
+import pandora.HfpProto.SetVoiceRecognitionAsHandsfreeRequest
+import pandora.HfpProto.SetVoiceRecognitionAsHandsfreeResponse
+import pandora.HfpProto.SwapActiveCallAsHandsfreeRequest
+import pandora.HfpProto.SwapActiveCallAsHandsfreeResponse
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
-class HfpHandsfree(val context: Context) : HFPImplBase(), Closeable {
+class HfpHandsfree(private val context: Context) : HFPImplBase(), Closeable {
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
     private val flow: Flow<Intent>
 
     private val bluetoothManager =
         requireNotNull(context.getSystemService(BluetoothManager::class.java)) {
             "BluetoothManager service not available"
-        }
-    private val telecomManager =
-        requireNotNull(context.getSystemService(TelecomManager::class.java)) {
-            "TelecomManager service not available"
         }
     private val bluetoothAdapter = bluetoothManager.adapter
 

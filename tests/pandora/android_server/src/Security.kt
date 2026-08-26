@@ -46,17 +46,23 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
-import pandora.HostProto.*
 import pandora.SecurityGrpc.SecurityImplBase
-import pandora.SecurityProto.*
+import pandora.SecurityProto.LESecurityLevel
 import pandora.SecurityProto.LESecurityLevel.LE_LEVEL1
 import pandora.SecurityProto.LESecurityLevel.LE_LEVEL2
 import pandora.SecurityProto.LESecurityLevel.LE_LEVEL3
 import pandora.SecurityProto.LESecurityLevel.LE_LEVEL4
+import pandora.SecurityProto.PairingEvent
+import pandora.SecurityProto.PairingEventAnswer
+import pandora.SecurityProto.SecureRequest
+import pandora.SecurityProto.SecureResponse
+import pandora.SecurityProto.SecurityLevel
 import pandora.SecurityProto.SecurityLevel.LEVEL0
 import pandora.SecurityProto.SecurityLevel.LEVEL1
 import pandora.SecurityProto.SecurityLevel.LEVEL2
 import pandora.SecurityProto.SecurityLevel.LEVEL3
+import pandora.SecurityProto.WaitSecurityRequest
+import pandora.SecurityProto.WaitSecurityResponse
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class Security(private val context: Context) : SecurityImplBase(), Closeable {
@@ -120,26 +126,28 @@ class Security(private val context: Context) : SecurityImplBase(), Closeable {
             val bluetoothDevice = request.connection.toBluetoothDevice(bluetoothAdapter)
             val transport = request.connection.transport
             Log.i(TAG, "secure: $bluetoothDevice transport: $transport")
-            var reached =
+            val reached =
                 when (transport) {
                     TRANSPORT_LE -> {
-                        check(request.getLevelCase() == SecureRequest.LevelCase.LE)
+                        check(request.levelCase == SecureRequest.LevelCase.LE)
                         val level = request.le
-                        if (level == LE_LEVEL1) true
-                        else if (level == LE_LEVEL4)
+                        if (level == LE_LEVEL1) {
+                            true
+                        } else if (level == LE_LEVEL4) {
                             throw RuntimeException("secure: Low-energy level 4 not supported")
-                        else {
+                        } else {
                             bluetoothDevice.createBond(transport)
                             waitLESecurityLevel(bluetoothDevice, level)
                         }
                     }
                     TRANSPORT_BREDR -> {
-                        check(request.getLevelCase() == SecureRequest.LevelCase.CLASSIC)
+                        check(request.levelCase == SecureRequest.LevelCase.CLASSIC)
                         val level = request.classic
-                        if (level == LEVEL0) true
-                        else if (level >= LEVEL3)
+                        if (level == LEVEL0) {
+                            true
+                        } else if (level >= LEVEL3) {
                             throw RuntimeException("secure: Classic level up to 3 not supported")
-                        else {
+                        } else {
                             bluetoothDevice.createBond(transport)
                             waitBREDRSecurityLevel(bluetoothDevice, level)
                         }
@@ -147,8 +155,11 @@ class Security(private val context: Context) : SecurityImplBase(), Closeable {
                     else -> throw RuntimeException("secure: Invalid transport")
                 }
             val secureResponseBuilder = SecureResponse.newBuilder()
-            if (reached) secureResponseBuilder.setSuccess(Empty.getDefaultInstance())
-            else secureResponseBuilder.setNotReached(Empty.getDefaultInstance())
+            if (reached) {
+                secureResponseBuilder.setSuccess(Empty.getDefaultInstance())
+            } else {
+                secureResponseBuilder.setNotReached(Empty.getDefaultInstance())
+            }
             secureResponseBuilder.build()
         }
     }
@@ -263,7 +274,7 @@ class Security(private val context: Context) : SecurityImplBase(), Closeable {
                     val variant = intent.getIntExtra(EXTRA_PAIRING_VARIANT, BluetoothDevice.ERROR)
                     Log.i(
                         TAG,
-                        "OnPairing: Handling PairingEvent ${variant} for device ${device.address}",
+                        "OnPairing: Handling PairingEvent $variant for device ${device.address}",
                     )
                     val eventBuilder = PairingEvent.newBuilder().setAddress(device.toByteString())
                     when (variant) {
@@ -284,7 +295,7 @@ class Security(private val context: Context) : SecurityImplBase(), Closeable {
                                     BluetoothDevice.EXTRA_PAIRING_KEY,
                                     BluetoothDevice.ERROR,
                                 )
-                            Log.i(TAG, "OnPairing: passkey=${passkey}")
+                            Log.i(TAG, "OnPairing: passkey=$passkey")
                             eventBuilder.passkeyEntryNotification = passkey
                         }
 

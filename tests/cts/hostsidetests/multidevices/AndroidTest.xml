@@ -14,6 +14,7 @@
      limitations under the License.
 -->
 <configuration description="Config for CTS Bluetooth multi device test cases">
+    <option name="test-suite-tag" value="cts-v-host" />
     <option name="config-descriptor:metadata" key="component" value="bluetooth" />
     <option name="config-descriptor:metadata" key="parameter" value="not_instant_app" />
     <option name="config-descriptor:metadata" key="parameter" value="not_multi_abi" />

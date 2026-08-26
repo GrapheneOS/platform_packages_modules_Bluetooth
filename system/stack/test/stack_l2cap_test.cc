@@ -39,6 +39,7 @@
 #include "stack/mock/mock_stack_acl.h"
 #include "stack/mock/mock_stack_btm_dev.h"
 #include "stack/mock/mock_stack_btm_sec.h"
+#include "stack/mock/mock_stack_security_client_interface.h"
 #include "test/mock/mock_main_shim_entry.h"
 
 tBTM_CB btm_cb;
@@ -1768,3 +1769,132 @@ INSTANTIATE_TEST_SUITE_P(QuotaAllocation, L2capLeQuotaAllocation,
                                          .expected_low_quota = L2CAP_HIGH_PRI_MIN_XMIT_QUOTA_A,
                                          .expected_round_robin_quota = 0,
                                  }));
+
+TEST_F(StackL2capTest, TestL2cTimeout_LePending) {
+  // Verifies that when a channel in CST_TERM_W4_SEC_COMP receives L2CEVT_TIMEOUT
+  // and has pending LE security, it correctly avoids disconnecting ACL.
+  l2cb.num_lm_ble_bufs = 10;
+  l2cb.controller_le_xmit_window = 10;
+
+  RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_LE);
+  p_lcb->link_state = LST_CONNECTED;
+  p_lcb->in_use = true;
+  tL2C_CCB* p_ccb = l2cu_allocate_ccb(p_lcb, 0);
+  p_ccb->chnl_state = CST_TERM_W4_SEC_COMP;
+  tL2C_RCB rcb{};
+  p_ccb->p_rcb = &rcb;
+  p_ccb->remote_id = 0x42;
+
+  MockSecurityClientInterface sec_client;
+  set_security_client_interface(sec_client);
+  EXPECT_CALL(sec_client, BTM_SecIsLeSecurityPending(testing::_))
+          .WillRepeatedly(testing::Invoke([](auto /*bd*/) { return true; }));
+
+  // Capture and free the packet buffer to avoid memory leak.
+  EXPECT_CALL(mock_stack_acl_, acl_send_data_packet_ble(testing::_, testing::_))
+          .WillOnce(testing::Invoke([](const RawAddress&, BT_HDR* p_buf) -> size_t {
+            osi_free(p_buf);
+            return 0;
+          }));
+
+  // ACL is explicitly NOT disconnected in this branch
+  EXPECT_CALL(mock_stack_acl_, acl_disconnect_from_handle(testing::_, testing::_, testing::_))
+          .Times(0);
+
+  int abort_count = 0;
+  test::mock::stack_btm_sec::btm_sec_abort_access_req.body =
+          [&abort_count](const RawAddress& /* bd_addr */) { abort_count++; };
+
+  l2c_csm_execute(p_ccb, L2CEVT_TIMEOUT, nullptr);
+
+  EXPECT_FALSE(p_ccb->in_use);
+  EXPECT_EQ(abort_count, 0);
+  test::mock::stack_btm_sec::btm_sec_abort_access_req.body = [](const RawAddress& /* bd_addr */) {};
+
+  reset_mock_security_client_interface();
+  l2cu_release_lcb(p_lcb);
+}
+
+TEST_F(StackL2capTest, TestL2cTimeout_LeNoPending) {
+  // Verifies that when a channel in CST_TERM_W4_SEC_COMP receives L2CEVT_TIMEOUT
+  // but does not have pending LE security, it disconnects normally.
+  l2cb.num_lm_ble_bufs = 10;
+  l2cb.controller_le_xmit_window = 10;
+
+  RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_LE);
+  p_lcb->link_state = LST_CONNECTED;
+  p_lcb->in_use = true;
+  l2cu_set_lcb_handle(*p_lcb, 0x1234);
+  tL2C_CCB* p_ccb = l2cu_allocate_ccb(p_lcb, 0);
+  p_ccb->chnl_state = CST_TERM_W4_SEC_COMP;
+  tL2C_RCB rcb{};
+  p_ccb->p_rcb = &rcb;
+  p_ccb->remote_id = 0x42;
+
+  MockSecurityClientInterface sec_client;
+  set_security_client_interface(sec_client);
+  EXPECT_CALL(sec_client, BTM_SecIsLeSecurityPending(testing::_))
+          .WillRepeatedly(testing::Invoke([](auto /*bd*/) { return false; }));
+
+  // Should disconnect ACL directly without sending an active rejection response
+  EXPECT_CALL(mock_stack_acl_, acl_send_data_packet_ble(testing::_, testing::_)).Times(0);
+  EXPECT_CALL(mock_stack_acl_, acl_disconnect_from_handle(testing::_, testing::_, testing::_))
+          .WillOnce(testing::Invoke([](uint16_t, uint8_t, std::string) {}));
+
+  int abort_count = 0;
+  test::mock::stack_btm_sec::btm_sec_abort_access_req.body =
+          [&abort_count](const RawAddress& /* bd_addr */) { abort_count++; };
+
+  l2c_csm_execute(p_ccb, L2CEVT_TIMEOUT, nullptr);
+
+  EXPECT_FALSE(p_ccb->in_use);
+  EXPECT_EQ(abort_count, 0);
+  test::mock::stack_btm_sec::btm_sec_abort_access_req.body = [](const RawAddress& /* bd_addr */) {};
+
+  reset_mock_security_client_interface();
+  l2cu_release_lcb(p_lcb);
+}
+
+TEST_F(StackL2capTest, TestL2cTimeout_Classic) {
+  // Verifies that a Classic (BR/EDR) timeout prevents ACL disconnect, sends SECURITY_BLOCK,
+  // releases the CCB and accurately aborts BTM security.
+  l2cb.num_lm_acl_bufs = 10;
+  l2cb.controller_xmit_window = 10;
+
+  RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  tL2C_LCB* p_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_BR_EDR);
+  p_lcb->link_state = LST_CONNECTED;
+  p_lcb->in_use = true;
+  l2cu_set_lcb_handle(*p_lcb, 0x1234);
+  tL2C_CCB* p_ccb = l2cu_allocate_ccb(p_lcb, 0);
+  p_ccb->chnl_state = CST_TERM_W4_SEC_COMP;
+  tL2C_RCB rcb{};
+  p_ccb->p_rcb = &rcb;
+  p_ccb->remote_id = 0x42;
+
+  // L2CAP sends a response packet (SECURITY_BLOCK) on Classic timeout
+  EXPECT_CALL(mock_stack_acl_, acl_send_data_packet_br_edr(testing::_, testing::_))
+          .WillOnce(testing::Invoke([](const RawAddress&, BT_HDR* p_buf) -> size_t {
+            osi_free(p_buf);
+            return 0;
+          }));
+  // ACL is explicitly NOT disconnected in this branch
+  EXPECT_CALL(mock_stack_acl_, acl_disconnect_from_handle(testing::_, testing::_, testing::_))
+          .Times(0);
+
+  int abort_count = 0;
+  test::mock::stack_btm_sec::btm_sec_abort_access_req.body =
+          [&abort_count](const RawAddress& /* bd_addr */) { abort_count++; };
+
+  l2c_csm_execute(p_ccb, L2CEVT_TIMEOUT, nullptr);
+
+  EXPECT_FALSE(p_lcb->with_active_local_clients);
+  EXPECT_FALSE(p_ccb->in_use);
+  EXPECT_EQ(abort_count, 1);  // Should abort BTM access request exactly once on Classic
+
+  test::mock::stack_btm_sec::btm_sec_abort_access_req.body = [](const RawAddress& /* bd_addr */) {};
+
+  l2cu_release_lcb(p_lcb);
+}

@@ -21,30 +21,31 @@ import android.content.ContentProviderOperation
 import android.content.ContentValues
 import android.content.Context
 import android.provider.CallLog
-import android.provider.CallLog.Calls.*
+import android.provider.CallLog.Calls.MISSED_TYPE
+import android.provider.CallLog.Calls.OUTGOING_TYPE
 import android.provider.ContactsContract
-import android.provider.ContactsContract.*
-import android.provider.ContactsContract.CommonDataKinds.*
+import android.provider.ContactsContract.CommonDataKinds.Email
+import android.provider.ContactsContract.CommonDataKinds.Note
+import android.provider.ContactsContract.CommonDataKinds.Phone
+import android.provider.ContactsContract.CommonDataKinds.StructuredName
+import android.provider.ContactsContract.Data
+import android.provider.ContactsContract.RawContacts
 import java.io.Closeable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import pandora.PBAPGrpc.PBAPImplBase
-import pandora.PbapProto.*
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
-class Pbap(val context: Context) : PBAPImplBase(), Closeable {
-    private val scope: CoroutineScope
+class Pbap(private val context: Context) : PBAPImplBase(), Closeable {
+    private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
 
     private val bluetoothManager =
         requireNotNull(context.getSystemService(BluetoothManager::class.java)) {
             "BluetoothManager service not available"
         }
-    private val bluetoothAdapter = bluetoothManager.adapter
 
     init {
-        // Init the CoroutineScope
-        scope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
         preparePBAPDatabase()
     }
 
@@ -54,30 +55,34 @@ class Pbap(val context: Context) : PBAPImplBase(), Closeable {
     }
 
     private fun prepareContactList() {
-        var cursor =
-            context
-                .getContentResolver()
-                .query(ContactsContract.Contacts.CONTENT_URI, null, null, null, null)
+        val cursor =
+            context.contentResolver.query(
+                ContactsContract.Contacts.CONTENT_URI,
+                null,
+                null,
+                null,
+                null,
+            ) ?: return
 
-        if (cursor == null) return
+        cursor.use {
+            if (it.count >= CONTACT_LIST_SIZE) return // return if contacts are present
 
-        if (cursor.getCount() >= CONTACT_LIST_SIZE) return // return if contacts are present
-
-        for (item in cursor.getCount() + 1..CONTACT_LIST_SIZE) {
-            addContact(item)
+            for (item in it.count + 1..CONTACT_LIST_SIZE) {
+                addContact(item)
+            }
         }
     }
 
     private fun prepareCallLog() {
         // Delete existing call log
-        context.getContentResolver().delete(CallLog.Calls.CONTENT_URI, null, null)
+        context.contentResolver.delete(CallLog.Calls.CONTENT_URI, null, null)
 
         addCallLogItem(MISSED_TYPE)
         addCallLogItem(OUTGOING_TYPE)
     }
 
     private fun addCallLogItem(callType: Int) {
-        var contentValues =
+        val contentValues =
             ContentValues().apply {
                 put(CallLog.Calls.NUMBER, generatePhoneNumber(PHONE_NUM_LENGTH))
                 put(CallLog.Calls.DATE, System.currentTimeMillis())
@@ -85,7 +90,7 @@ class Pbap(val context: Context) : PBAPImplBase(), Closeable {
                 put(CallLog.Calls.TYPE, callType)
                 put(CallLog.Calls.NEW, 1)
             }
-        context.getContentResolver().insert(CallLog.Calls.CONTENT_URI, contentValues)
+        context.contentResolver.insert(CallLog.Calls.CONTENT_URI, contentValues)
     }
 
     private fun addContact(contactIndex: Int) {
@@ -138,11 +143,11 @@ class Pbap(val context: Context) : PBAPImplBase(), Closeable {
                 .build()
         )
 
-        context.getContentResolver().applyBatch(ContactsContract.AUTHORITY, operations)
+        context.contentResolver.applyBatch(ContactsContract.AUTHORITY, operations)
     }
 
-    private fun generatePhoneNumber(length: Int): String {
-        return buildString { repeat(length) { append(allowedDigits.random()) } }
+    private fun generatePhoneNumber(length: Int): String = buildString {
+        repeat(length) { append(ALLOWED_DIGITS.random()) }
     }
 
     override fun close() {
@@ -152,7 +157,7 @@ class Pbap(val context: Context) : PBAPImplBase(), Closeable {
 
     private companion object {
         const val TAG = "PandoraPbap"
-        val allowedDigits = ('0'..'9')
+        val ALLOWED_DIGITS = ('0'..'9')
         const val DEFAULT_DISPLAY_NAME = "Contact Name %d"
         const val DEFAULT_EMAIL_ID = "user%d@example.com"
         const val CONTACT_LIST_SIZE = 125

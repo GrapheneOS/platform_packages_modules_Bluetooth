@@ -108,7 +108,8 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
         doReturn(setOf(mockDevice)).whenever(mockContext).bondedDevices
         doReturn(arrayOf(android.bluetooth.BluetoothUuid.LE_AUDIO)).whenever(mockDevice).uuids
 
-        val defaultTarget = BassClientService.AuracastReceiverGroup(emptyList(), "MockDevice")
+        val defaultTarget =
+            BassClientService.AuracastReceiverGroup(listOf(mockDevice), "MockDevice")
         doReturn(defaultTarget)
             .whenever(mockBassClientService)
             .findTargetGroupDevicesForAuracastJoin()
@@ -162,26 +163,11 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
     }
 
     @Test
-    fun screenUnlocked_noLeAudioDevice_doesNotStartScan() {
-        doReturn(emptySet<BluetoothDevice>()).whenever(mockContext).bondedDevices
-        manager.start()
-
-        val receiverCaptor = argumentCaptor<BroadcastReceiver>()
-        verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), any<Int>())
-
-        val screenStateReceiver = receiverCaptor.allValues[0]
-
-        screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
-
-        verify(mockBassClientService, times(0)).startLowPowerSearchingForSources(any())
-    }
-
-    @Test
-    fun screenUnlocked_nonLeAudioDevice_doesNotStartScan() {
-        val mockDevice = mock<BluetoothDevice>()
-        doReturn(setOf(mockDevice)).whenever(mockContext).bondedDevices
-        doReturn(arrayOf(android.bluetooth.BluetoothUuid.A2DP_SINK)).whenever(mockDevice).uuids
-
+    fun screenUnlocked_noLeAudioDeviceConnected_doesNotStartScan() {
+        val emptyTarget = BassClientService.AuracastReceiverGroup(emptyList(), "MockDevice")
+        doReturn(emptyTarget)
+            .whenever(mockBassClientService)
+            .findTargetGroupDevicesForAuracastJoin()
         manager.start()
 
         val receiverCaptor = argumentCaptor<BroadcastReceiver>()
@@ -332,9 +318,6 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
 
         val scanCallback = callbackCaptor.firstValue
 
-        val mockTarget = BassClientService.AuracastReceiverGroup(emptyList(), "MockDevice")
-        doReturn(mockTarget).whenever(mockBassClientService).findTargetGroupDevicesForAuracastJoin()
-
         // Start scan first to set isScanRequested = true
         val screenStateReceiver = receiverCaptor.allValues[0]
         screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
@@ -359,35 +342,6 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
     }
 
     @Test
-    fun actionNotificationTappedConnectDevice_launchesBluetoothSettings() {
-        manager.start()
-
-        val receiverCaptor = argumentCaptor<BroadcastReceiver>()
-        verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), any<Int>())
-
-        val actionReceiver = receiverCaptor.allValues[1]
-
-        // Start scan first to set isScanRequested = true
-        val screenStateReceiver = receiverCaptor.allValues[0]
-        screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
-
-        val intent = Intent(AuracastDiscoveryManager.ACTION_NOTIFICATION_TAPPED_CONNECT_DEVICE)
-
-        actionReceiver.onReceive(mockContext, intent)
-
-        verify(mockNotificationManager).cancel(AuracastUtils.NOTIFICATION_ID)
-        verify(mockBassClientService, times(0)).stopSearchingForSources()
-
-        verify(mockContext)
-            .startActivity(
-                intentThat(
-                    hasAction(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS),
-                    hasPackage(SETTINGS_PACKAGE),
-                )
-            )
-    }
-
-    @Test
     fun actionNotificationTappedSettings_launchesSettingsAndDoesNotBlocklist() {
         manager.start()
 
@@ -405,9 +359,6 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
         doReturn(42).whenever(mockMetadata).broadcastId
         doReturn(false).whenever(mockMetadata).isEncrypted
         doReturn("TestStream").whenever(mockMetadata).broadcastName
-
-        val mockTarget = BassClientService.AuracastReceiverGroup(emptyList(), "MockDevice")
-        doReturn(mockTarget).whenever(mockBassClientService).findTargetGroupDevicesForAuracastJoin()
 
         // 1. Unlock to start scan
         screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
@@ -465,9 +416,6 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
         doReturn(42).whenever(mockMetadata).broadcastId
         doReturn(false).whenever(mockMetadata).isEncrypted
         doReturn("TestStream").whenever(mockMetadata).broadcastName
-
-        val mockTarget = BassClientService.AuracastReceiverGroup(emptyList(), "MockDevice")
-        doReturn(mockTarget).whenever(mockBassClientService).findTargetGroupDevicesForAuracastJoin()
 
         // 1. Unlock to start scan
         screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
@@ -552,9 +500,6 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
         doReturn(false).whenever(mockMetadata).isEncrypted
         doReturn("TestStream").whenever(mockMetadata).broadcastName
 
-        val mockTarget = BassClientService.AuracastReceiverGroup(emptyList(), "MockDevice")
-        doReturn(mockTarget).whenever(mockBassClientService).findTargetGroupDevicesForAuracastJoin()
-
         // Unlock to start scan
         screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
 
@@ -598,9 +543,6 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
         doReturn(42).whenever(mockMetadata2).broadcastId
         doReturn(false).whenever(mockMetadata2).isEncrypted
         doReturn("Stream2").whenever(mockMetadata2).broadcastName
-
-        val mockTarget = BassClientService.AuracastReceiverGroup(emptyList(), "MockDevice")
-        doReturn(mockTarget).whenever(mockBassClientService).findTargetGroupDevicesForAuracastJoin()
 
         // Unlock to start scan
         screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
@@ -679,9 +621,6 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
 
         val scanCallback = callbackCaptor.firstValue
 
-        val mockTarget = BassClientService.AuracastReceiverGroup(emptyList(), "MockDevice")
-        doReturn(mockTarget).whenever(mockBassClientService).findTargetGroupDevicesForAuracastJoin()
-
         val mockDevice = mock<BluetoothDevice>()
         val mockMetadata = mock<BluetoothLeBroadcastMetadata>()
         doReturn(42).whenever(mockMetadata).broadcastId
@@ -721,9 +660,6 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
 
         val scanCallback = callbackCaptor.firstValue
 
-        val mockTarget = BassClientService.AuracastReceiverGroup(emptyList(), "MockDevice")
-        doReturn(mockTarget).whenever(mockBassClientService).findTargetGroupDevicesForAuracastJoin()
-
         val mockDevice = mock<BluetoothDevice>()
         val mockMetadata = mock<BluetoothLeBroadcastMetadata>()
         doReturn(42).whenever(mockMetadata).broadcastId
@@ -750,9 +686,6 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
         val callbackCaptor = argumentCaptor<BassClientScanCallback>()
         verify(mockBassClientService).registerInternalScanCallback(callbackCaptor.capture())
         val scanCallback = callbackCaptor.firstValue
-
-        val mockTarget = BassClientService.AuracastReceiverGroup(emptyList(), "MockDevice")
-        doReturn(mockTarget).whenever(mockBassClientService).findTargetGroupDevicesForAuracastJoin()
 
         val mockDevice = mock<BluetoothDevice>()
         val mockMetadata = mock<BluetoothLeBroadcastMetadata>()
@@ -788,9 +721,6 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
         val callbackCaptor = argumentCaptor<BassClientScanCallback>()
         verify(mockBassClientService).registerInternalScanCallback(callbackCaptor.capture())
         val scanCallback = callbackCaptor.firstValue
-
-        val mockTarget = BassClientService.AuracastReceiverGroup(emptyList(), "MockDevice")
-        doReturn(mockTarget).whenever(mockBassClientService).findTargetGroupDevicesForAuracastJoin()
 
         val mockDevice = mock<BluetoothDevice>()
         val mockMetadata1 = mock<BluetoothLeBroadcastMetadata>()
@@ -834,7 +764,7 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
     }
 
     @Test
-    fun notifySourceUpdate_suppressesIfNoLeAudioPaired() {
+    fun notifySourceUpdate_suppressesIfNoLeAudioConnected() {
         manager.start()
 
         val receiverCaptor = argumentCaptor<BroadcastReceiver>()
@@ -842,14 +772,14 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
         val screenStateReceiver = receiverCaptor.allValues[0]
         screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
 
-        doReturn(emptySet<BluetoothDevice>()).whenever(mockContext).bondedDevices
-
-        val mockTarget = BassClientService.AuracastReceiverGroup(emptyList(), "MockDevice")
-        doReturn(mockTarget).whenever(mockBassClientService).findTargetGroupDevicesForAuracastJoin()
-
         val callbackCaptor = argumentCaptor<BassClientScanCallback>()
         verify(mockBassClientService).registerInternalScanCallback(callbackCaptor.capture())
         val scanCallback = callbackCaptor.firstValue
+
+        val emptyTarget = BassClientService.AuracastReceiverGroup(emptyList(), "MockDevice")
+        doReturn(emptyTarget)
+            .whenever(mockBassClientService)
+            .findTargetGroupDevicesForAuracastJoin()
 
         val mockDevice = mock<BluetoothDevice>()
         val mockMetadata = mock<BluetoothLeBroadcastMetadata>()
@@ -866,7 +796,7 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
     }
 
     @Test
-    fun notifySourceUpdate_showsNotificationIfLeAudioPaired() {
+    fun notifySourceUpdate_showsNotificationIfLeAudioConnected() {
         manager.start()
 
         val receiverCaptor = argumentCaptor<BroadcastReceiver>()
@@ -877,9 +807,6 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
         val callbackCaptor = argumentCaptor<BassClientScanCallback>()
         verify(mockBassClientService).registerInternalScanCallback(callbackCaptor.capture())
         val scanCallback = callbackCaptor.firstValue
-
-        val mockTarget = BassClientService.AuracastReceiverGroup(emptyList(), "MockDevice")
-        doReturn(mockTarget).whenever(mockBassClientService).findTargetGroupDevicesForAuracastJoin()
 
         val mockDevice = mock<BluetoothDevice>()
         val mockMetadata = mock<BluetoothLeBroadcastMetadata>()
@@ -1051,9 +978,6 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
         verify(mockBassClientService).registerInternalScanCallback(callbackCaptor.capture())
         val scanCallback = callbackCaptor.firstValue
 
-        val mockTarget = BassClientService.AuracastReceiverGroup(emptyList(), "MockDevice")
-        doReturn(mockTarget).whenever(mockBassClientService).findTargetGroupDevicesForAuracastJoin()
-
         val mockDevice = mock<BluetoothDevice>()
         val mockMetadata1 = mock<BluetoothLeBroadcastMetadata>()
         doReturn(42).whenever(mockMetadata1).broadcastId
@@ -1125,9 +1049,6 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
         val screenStateReceiver = receiverCaptor.allValues[0]
         screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
 
-        val mockTarget = BassClientService.AuracastReceiverGroup(emptyList(), "MockDevice")
-        doReturn(mockTarget).whenever(mockBassClientService).findTargetGroupDevicesForAuracastJoin()
-
         val callbackCaptor = argumentCaptor<BassClientScanCallback>()
         verify(mockBassClientService).registerInternalScanCallback(callbackCaptor.capture())
         val scanCallback = callbackCaptor.firstValue
@@ -1174,9 +1095,6 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
         verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), any<Int>())
         val screenStateReceiver = receiverCaptor.allValues[0]
         screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
-
-        val mockTarget = BassClientService.AuracastReceiverGroup(emptyList(), "MockDevice")
-        doReturn(mockTarget).whenever(mockBassClientService).findTargetGroupDevicesForAuracastJoin()
 
         val callbackCaptor = argumentCaptor<BassClientScanCallback>()
         verify(mockBassClientService).registerInternalScanCallback(callbackCaptor.capture())
@@ -1244,9 +1162,6 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
         doReturn(42).whenever(mockMetadata).broadcastId
         doReturn(false).whenever(mockMetadata).isEncrypted
         doReturn("TestStream").whenever(mockMetadata).broadcastName
-
-        val mockTarget = BassClientService.AuracastReceiverGroup(emptyList(), "MockDevice")
-        doReturn(mockTarget).whenever(mockBassClientService).findTargetGroupDevicesForAuracastJoin()
 
         // Unlock 1
         screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
@@ -1340,9 +1255,6 @@ class AuracastDiscoveryManagerTest : BaseRealStorageManagerTest() {
         val callbackCaptor = argumentCaptor<BassClientScanCallback>()
         verify(mockBassClientService).registerInternalScanCallback(callbackCaptor.capture())
         val scanCallback = callbackCaptor.firstValue
-
-        val mockTarget = BassClientService.AuracastReceiverGroup(emptyList(), "MockDevice")
-        doReturn(mockTarget).whenever(mockBassClientService).findTargetGroupDevicesForAuracastJoin()
 
         val mockDevice = mock<BluetoothDevice>()
         val mockMetadata = mock<BluetoothLeBroadcastMetadata>()

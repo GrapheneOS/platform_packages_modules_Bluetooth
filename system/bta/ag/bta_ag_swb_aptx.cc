@@ -17,6 +17,7 @@
 #include "bta_ag_swb_aptx.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/metrics/bluetooth_event.h>
 #include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/string_helpers.h>
@@ -135,6 +136,10 @@ void bta_ag_swb_handle_vs_at_events(tBTA_AG_SCB* p_scb, uint16_t cmd, int16_t in
         codec_sent = BTM_SCO_CODEC_MSBC;
       } else {
         codec_sent = p_scb->sco_codec;
+      }
+
+      if (codec_type != codec_sent) {
+        bluetooth::metrics::LogMetricHfpCodecNegotiationMismatch(p_scb->peer_addr);
       }
 
       bta_ag_sco_codec_nego(p_scb, codec_type == codec_sent);

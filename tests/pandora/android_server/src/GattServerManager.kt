@@ -39,7 +39,7 @@ class GattServerManager(
     val serviceFlow = MutableSharedFlow<BluetoothGattService>()
     var negotiatedMtu = -1
 
-    val callback =
+    private val callback =
         object : BluetoothGattServerCallback() {
             override fun onServiceAdded(status: Int, service: BluetoothGattService) {
                 Log.i(TAG, "onServiceAdded status=$status")

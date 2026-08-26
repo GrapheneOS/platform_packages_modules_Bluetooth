@@ -731,13 +731,14 @@ void on_app_deregistered(uint8_t app_id) {
   }
 }
 
-static void remove_all_clients_with_pending_connections(const RawAddress& address) {
+static void remove_all_clients_with_pending_connections(const RawAddress& address,
+                                                        bool connection_timeout = false) {
   log::debug("address={}", address);
   std::lock_guard<std::recursive_mutex> lock(bgconn_dev_mutex);
   auto it = bgconn_dev.find(address);
   while (it != bgconn_dev.end() && !it->second.doing_direct_conn.empty()) {
     uint8_t app_id = it->second.doing_direct_conn.begin()->first;
-    direct_connect_remove(app_id, address);
+    direct_connect_remove(app_id, address, connection_timeout);
     it = bgconn_dev.find(address);
   }
 }
@@ -789,7 +790,11 @@ static void wl_direct_connect_timeout_cb(uint8_t app_id, const RawAddress& addre
   log::debug("app_id={}, address={}", static_cast<int>(app_id), address);
   /* Clear internal direct connect state and make sure device is back on accept
    * list if needed */
-  direct_connect_remove(app_id, address, true);
+  if (com_android_bluetooth_flags_move_conn_mgr_callbacks()) {
+    remove_all_clients_with_pending_connections(address, true /* connection_timeout */);
+  } else {
+    direct_connect_remove(app_id, address, true /* connection_timeout */);
+  }
 
   // Notify others about timeout
   on_connection_timed_out(app_id, address);

@@ -32,11 +32,24 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.flow
 import pandora.l2cap.L2CAPGrpc.L2CAPImplBase
-import pandora.l2cap.L2CAPProto.*
+import pandora.l2cap.L2CAPProto.Channel
+import pandora.l2cap.L2CAPProto.CommandRejectReason
+import pandora.l2cap.L2CAPProto.ConnectRequest
+import pandora.l2cap.L2CAPProto.ConnectResponse
+import pandora.l2cap.L2CAPProto.DisconnectRequest
+import pandora.l2cap.L2CAPProto.DisconnectResponse
+import pandora.l2cap.L2CAPProto.ReceiveRequest
+import pandora.l2cap.L2CAPProto.ReceiveResponse
+import pandora.l2cap.L2CAPProto.SendRequest
+import pandora.l2cap.L2CAPProto.SendResponse
+import pandora.l2cap.L2CAPProto.WaitConnectionRequest
+import pandora.l2cap.L2CAPProto.WaitConnectionResponse
+import pandora.l2cap.L2CAPProto.WaitDisconnectionRequest
+import pandora.l2cap.L2CAPProto.WaitDisconnectionResponse
 
 @kotlinx.coroutines.ExperimentalCoroutinesApi
-class L2cap(val context: Context) : L2CAPImplBase(), Closeable {
-    private val scope: CoroutineScope
+class L2cap(private val context: Context) : L2CAPImplBase(), Closeable {
+    private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
     private val channelIdCounter = AtomicLong(1)
 
     private val bluetoothManager =
@@ -45,11 +58,6 @@ class L2cap(val context: Context) : L2CAPImplBase(), Closeable {
         }
     private val bluetoothAdapter = bluetoothManager.adapter
     private val channels: HashMap<Long, BluetoothSocket> = hashMapOf()
-
-    init {
-        // Init the CoroutineScope
-        scope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
-    }
 
     override fun close() {
         // Deinit the CoroutineScope
@@ -75,7 +83,7 @@ class L2cap(val context: Context) : L2CAPImplBase(), Closeable {
             val bluetoothSocket = device.createInsecureL2capChannel(psm)
             bluetoothSocket.connect()
             val channelId = getNewChannelId()
-            channels.put(channelId, bluetoothSocket)
+            channels[channelId] = bluetoothSocket
 
             Log.d(TAG, "connect: channelId=$channelId")
             ConnectResponse.newBuilder().setChannel(craftChannel(channelId)).build()
@@ -116,7 +124,7 @@ class L2cap(val context: Context) : L2CAPImplBase(), Closeable {
                     }
                 bluetoothSocket = bluetoothServerSocket.accept()
                 bluetoothServerSocket.close()
-                if (device != null && !bluetoothSocket.getRemoteDevice().equals(device)) continue
+                if (device != null && bluetoothSocket.remoteDevice != device) continue
                 break
             }
 
@@ -161,7 +169,7 @@ class L2cap(val context: Context) : L2CAPImplBase(), Closeable {
             Log.i(TAG, "waitDisconnection: ${request.channel.id()}")
             val bluetoothSocket = request.channel.toBluetoothSocket(channels)
 
-            while (bluetoothSocket.isConnected()) Thread.sleep(100)
+            while (bluetoothSocket.isConnected) Thread.sleep(100)
 
             WaitDisconnectionResponse.getDefaultInstance()
         }
@@ -202,16 +210,13 @@ class L2cap(val context: Context) : L2CAPImplBase(), Closeable {
 
     fun craftChannel(id: Long): Channel {
         val cookie = Any.newBuilder().setValue(ByteString.copyFromUtf8(id.toString())).build()
-        val channel = Channel.newBuilder().setCookie(cookie).build()
-        return channel
+        return Channel.newBuilder().setCookie(cookie).build()
     }
 
-    fun Channel.id(): Long = this.cookie.value.toStringUtf8().toLong()
+    fun Channel.id(): Long = cookie.value.toStringUtf8().toLong()
 
     fun Channel.toBluetoothSocket(channels: HashMap<Long, BluetoothSocket>): BluetoothSocket =
-        checkNotNull(channels.get(this.id())) {
-            "BluetoothSocket for channel ${this.id()} not found"
-        }
+        checkNotNull(channels[id()]) { "BluetoothSocket for channel ${id()} not found" }
 
     private companion object {
         const val TAG = "PandoraL2cap"

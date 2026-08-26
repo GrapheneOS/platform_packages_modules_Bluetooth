@@ -16,7 +16,6 @@
 
 package com.android.pandora
 
-import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothHeadset
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
@@ -29,6 +28,7 @@ import android.content.IntentFilter
 import android.util.Log
 import androidx.annotation.RequiresApi
 import com.google.protobuf.Empty
+import io.grpc.Status
 import io.grpc.stub.StreamObserver
 import java.io.Closeable
 import kotlinx.coroutines.CoroutineScope
@@ -38,11 +38,20 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import pandora.HFPGrpc.HFPImplBase
-import pandora.HfpProto.*
+import pandora.HfpProto.DisableSlcRequest
+import pandora.HfpProto.EnableSlcRequest
+import pandora.HfpProto.ScoAudioState
+import pandora.HfpProto.SetBatteryLevelRequest
+import pandora.HfpProto.SetInBandRingtoneRequest
+import pandora.HfpProto.SetInBandRingtoneResponse
+import pandora.HfpProto.SetVoiceRecognitionRequest
+import pandora.HfpProto.SetVoiceRecognitionResponse
+import pandora.HfpProto.WaitScoAudioStateRequest
+import pandora.HfpProto.WaitScoAudioStateResponse
 
 @RequiresApi(34)
 @kotlinx.coroutines.ExperimentalCoroutinesApi
-class Hfp(val context: Context) : HFPImplBase(), Closeable {
+class Hfp(private val context: Context) : HFPImplBase(), Closeable {
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
 
     private val bluetoothManager =
@@ -57,8 +66,6 @@ class Hfp(val context: Context) : HFPImplBase(), Closeable {
     private val audioReceiver: BroadcastReceiver
 
     init {
-        val intentFilter = IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
-
         shell("su root setprop persist.bluetooth.disableinbandringing false")
 
         val audioFilter = IntentFilter(BluetoothHeadset.ACTION_AUDIO_STATE_CHANGED)
@@ -87,7 +94,7 @@ class Hfp(val context: Context) : HFPImplBase(), Closeable {
     }
 
     override fun enableSlc(request: EnableSlcRequest, responseObserver: StreamObserver<Empty>) {
-        grpcUnary<Empty>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             val device = request.connection.toBluetoothDevice(bluetoothAdapter)
 
             bluetoothHfp.setConnectionPolicy(device, CONNECTION_POLICY_ALLOWED)
@@ -97,7 +104,7 @@ class Hfp(val context: Context) : HFPImplBase(), Closeable {
     }
 
     override fun disableSlc(request: DisableSlcRequest, responseObserver: StreamObserver<Empty>) {
-        grpcUnary<Empty>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             val device = request.connection.toBluetoothDevice(bluetoothAdapter)
 
             bluetoothHfp.setConnectionPolicy(device, CONNECTION_POLICY_FORBIDDEN)
@@ -110,7 +117,7 @@ class Hfp(val context: Context) : HFPImplBase(), Closeable {
         request: SetBatteryLevelRequest,
         responseObserver: StreamObserver<Empty>,
     ) {
-        grpcUnary<Empty>(scope, responseObserver) {
+        grpcUnary(scope, responseObserver) {
             val action = "android.intent.action.BATTERY_CHANGED"
             shell("am broadcast -a $action --ei level ${request.batteryPercentage} --ei scale 100")
             Empty.getDefaultInstance()
@@ -153,7 +160,7 @@ class Hfp(val context: Context) : HFPImplBase(), Closeable {
         responseObserver: StreamObserver<WaitScoAudioStateResponse>,
     ) {
         grpcUnary(scope, responseObserver) {
-            val activeDevice = bluetoothHfp.getActiveDevice()
+            val activeDevice = bluetoothHfp.activeDevice
             val currentAudioState =
                 if (activeDevice != null) {
                     bluetoothHfp.getAudioState(activeDevice).toScoAudioState()
@@ -176,7 +183,7 @@ class Hfp(val context: Context) : HFPImplBase(), Closeable {
                 withTimeoutOrNull(SCO_TIMEOUT_MS) {
                     scoAudioStateFlow.first { it == request.state }
                 }
-                    ?: throw io.grpc.Status.DEADLINE_EXCEEDED.withDescription(
+                    ?: throw Status.DEADLINE_EXCEEDED.withDescription(
                             "Timeout waiting for SCO audio state: ${request.state} (current=$currentAudioState)"
                         )
                         .asRuntimeException()

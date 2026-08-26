@@ -59,3 +59,14 @@ flag {
     }
 }
 
+flag {
+    name: "pbap_version_selection"
+    namespace: "bluetooth"
+    description: "Enable developer option and property to control PBAP version (1.1 vs 1.2)"
+    bug: "551863733"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+
