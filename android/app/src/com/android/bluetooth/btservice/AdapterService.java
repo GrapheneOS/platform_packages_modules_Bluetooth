@@ -3902,9 +3902,16 @@ public class AdapterService extends Service {
             recursivelyDeleteDirectory(innerFile, true);
         }
 
-        if (deleteDirectory) {
+        // The log directory is created and managed by system/core/rootdir/init.rc, we don't want
+        // Bluetooth to change the log directory access permissions by deleting it
+        //     mkdir /data/misc/bluetooth/logs 0770 bluetooth bluetooth
+        boolean isLogDir = "/data/misc/bluetooth/logs".equals(file.getPath());
+
+        if (deleteDirectory && !isLogDir) {
             Log.i(TAG, "Deleting empty directory: " + file.getPath());
             file.delete();
+        } else if (isLogDir) {
+            Log.i(TAG, "Preserved empty log directory: " + file.getPath());
         }
     }
 

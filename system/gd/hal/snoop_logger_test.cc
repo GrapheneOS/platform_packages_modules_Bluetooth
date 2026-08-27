@@ -148,9 +148,6 @@ protected:
     temp_snoop_log_filtered_ = temp_dir_ / "btsnoop_hci.log.filtered";
     temp_snoop_log_filtered_last_ = temp_dir_ / "btsnoop_hci.log.filtered.last";
 
-    // TODO: this step is not necessary, temp_dir points to a newly created temporary folder.
-    DeleteSnoopLogFiles();
-
     ASSERT_FALSE(std::filesystem::exists(temp_snoop_log_));
     ASSERT_FALSE(std::filesystem::exists(temp_snoop_log_last_));
     ASSERT_FALSE(std::filesystem::exists(temp_snoop_log_filtered_));
@@ -1228,85 +1225,4 @@ TEST_F(SnoopLoggerTest, custom_socket_profiles_filtered_hfp_hf_test) {
           bluetooth::os::SetSystemProperty(SnoopLogger::kBtSnoopLogFilterProfilePbapModeProperty,
                                            SnoopLogger::kBtSnoopLogFilterProfileModeDisabled));
 }
-
-#ifdef __ANDROID__
-TEST_F(SnoopLoggerTest, recreate_log_directory_when_enabled_test) {
-  temp_dir_ = os::ParameterProvider::SnoopLogDirPath();
-
-  // Override the paths used for the test. The feature tested here relies on the actual
-  // snoop path on Android to work.
-  temp_snoop_log_ = temp_dir_ / "btsnoop_hci.log";
-  temp_snoop_log_last_ = temp_dir_ / "btsnoop_hci.log.last";
-  temp_snooz_log_ = temp_dir_ / "btsnooz_hci.log";
-  temp_snooz_log_last_ = temp_dir_ / "btsnooz_hci.log.last";
-  temp_snoop_log_filtered_ = temp_dir_ / "btsnoop_hci.log.filtered";
-  temp_snoop_log_filtered_last_ = temp_dir_ / "btsnoop_hci.log.filtered.last";
-  DeleteSnoopLogFiles();
-  std::filesystem::remove_all(temp_dir_);
-
-  ASSERT_FALSE(std::filesystem::exists(temp_dir_));
-
-  auto snoop_logger = NewSnoopLogger(10, SnoopLogger::kBtSnoopLogModeFull, false);
-
-  ASSERT_TRUE(std::filesystem::exists(temp_dir_));
-
-  snoop_logger.reset();
-
-  // btsnoop file should exist, but btsnooz should be removed as snoop_log_persist is false.
-  ASSERT_TRUE(std::filesystem::exists(temp_snoop_log_));
-  ASSERT_FALSE(std::filesystem::exists(temp_snooz_log_));
-}
-
-TEST_F(SnoopLoggerTest, recreate_log_directory_when_filtered_test) {
-  temp_dir_ = os::ParameterProvider::SnoopLogDirPath();
-
-  // Override the paths used for the test. The feature tested here relies on the actual
-  // snoop path on Android to work.
-  temp_snoop_log_ = temp_dir_ / "btsnoop_hci.log";
-  temp_snoop_log_last_ = temp_dir_ / "btsnoop_hci.log.last";
-  temp_snooz_log_ = temp_dir_ / "btsnooz_hci.log";
-  temp_snooz_log_last_ = temp_dir_ / "btsnooz_hci.log.last";
-  temp_snoop_log_filtered_ = temp_dir_ / "btsnoop_hci.log.filtered";
-  temp_snoop_log_filtered_last_ = temp_dir_ / "btsnoop_hci.log.filtered.last";
-  DeleteSnoopLogFiles();
-  std::filesystem::remove_all(temp_dir_);
-
-  ASSERT_FALSE(std::filesystem::exists(temp_dir_));
-
-  auto snoop_logger = NewSnoopLogger(10, SnoopLogger::kBtSnoopLogModeFiltered, false);
-
-  ASSERT_TRUE(std::filesystem::exists(temp_dir_));
-
-  snoop_logger.reset();
-
-  // btsnoop file should exist.
-  ASSERT_TRUE(std::filesystem::exists(temp_snoop_log_filtered_));
-}
-
-// Test that DumpSnoozLogToFile recreates the log directory if it has been
-// removed. This is particularly relevant for snooz (disabled mode), where the
-// directory is not created at startup but only when the snooz log is dumped.
-TEST_F(SnoopLoggerTest, recreate_log_directory_on_dump_test) {
-  // Clean up any previous logs and ensure the directory does not exist.
-  std::filesystem::remove_all(temp_dir_);
-  ASSERT_FALSE(std::filesystem::exists(temp_dir_));
-
-  auto snoop_logger = NewSnoopLogger(10, SnoopLogger::kBtSnoopLogModeDisabled, false);
-  snoop_logger->Capture(kInformationRequest, SnoopLogger::Direction::OUTGOING,
-                        SnoopLogger::PacketType::CMD);
-  sync_handler(snoop_logger->GetHandler());
-
-  // The directory should not have been created by the constructor in disabled mode
-  ASSERT_FALSE(std::filesystem::exists(temp_dir_));
-
-  snoop_logger->DumpSnoozLogToFile();
-
-  // The directory should be created by DumpSnoozLogToFile
-  ASSERT_TRUE(std::filesystem::exists(temp_dir_));
-  ASSERT_TRUE(std::filesystem::exists(temp_snooz_log_));
-
-  snoop_logger.reset();
-}
-#endif  // __ANDROID__
-
 }  // namespace bluetooth::hal
