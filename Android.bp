@@ -117,7 +117,10 @@ bluetooth_tidy_checks = [
     "misc-*",
 
     // Memory Safety & Bug Prevention
+    "bugprone-argument-comment",
     "bugprone-dangling-handle",
+    "bugprone-unchecked-optional-access",
+    "bugprone-unused-raii",
     "bugprone-use-after-move",
     "clang-analyzer-core.*",
     "clang-analyzer-cplusplus.NewDeleteLeaks",

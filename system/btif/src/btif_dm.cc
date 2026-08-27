@@ -2930,7 +2930,7 @@ void BTIF_dm_enable(std::string local_name) {
 
   /* Enable or disable local privacy */
   bool ble_privacy_enabled =
-          bluetooth::os::GetSystemPropertyBool(PROPERTY_BLE_PRIVACY_ENABLED, /*default=*/true);
+          bluetooth::os::GetSystemPropertyBool(PROPERTY_BLE_PRIVACY_ENABLED, true);
 
   log::info("Local BLE Privacy enabled:{}", ble_privacy_enabled);
   BTA_DmBleConfigLocalPrivacy(ble_privacy_enabled);
