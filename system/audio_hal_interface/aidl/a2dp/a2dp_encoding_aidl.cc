@@ -108,7 +108,7 @@ bool init(bluetooth::common::MessageLoopThread* /*message_loop*/,
 
   if (offload_enabled && !capabilities_updated) {
     // Update legacy offloading capabilities only if ProviderInfo is not present.
-    if (!offload_v2_support) {
+    if (!cached_provider_info.has_value()) {
       UpdateOffloadingCapabilities(offloading_preference);
     }
     capabilities_updated = true;
