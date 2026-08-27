@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2018 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,65 +14,44 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth.hfp;
+package com.android.bluetooth.hfp
 
 /** A blob of data representing AG's device state in response to an AT+CIND command from HF */
-class HeadsetDeviceState extends HeadsetMessageObject {
+class HeadsetDeviceState(
     /**
      * Service availability indicator
      *
-     * <p>0 - no service, no home/roam network is available 1 - presence of service, home/roam
-     * network available
+     * * 0 - no service, no home/roam network is available
+     * * 1 - presence of service, home/roam network available
      */
-    private final int mService;
+    val service: Int,
 
     /**
      * Roaming status indicator
      *
-     * <p>0 - roaming is not active 1 - roaming is active
+     * * 0 - roaming is not active
+     * * 1 - roaming is active
      */
-    private final int mRoam;
+    val roam: Int,
 
     /** Signal strength indicator, value ranges from 0 to 5 */
-    private final int mSignal;
+    val signal: Int,
 
     /** Battery charge indicator from AG, value ranges from 0 to 5 */
-    private final int mBatteryCharge;
+    val batteryCharge: Int,
+) : HeadsetMessageObject() {
 
-    HeadsetDeviceState(int service, int roam, int signal, int batteryCharge) {
-        mService = service;
-        mRoam = roam;
-        mSignal = signal;
-        mBatteryCharge = batteryCharge;
-    }
-
-    public int getService() {
-        return mService;
-    }
-
-    public int getRoam() {
-        return mRoam;
-    }
-
-    public int getSignal() {
-        return mSignal;
-    }
-
-    public int getBatteryCharge() {
-        return mBatteryCharge;
-    }
-
-    @Override
-    public void buildString(StringBuilder builder) {
-        builder.append(this.getClass().getSimpleName())
-                .append("[hasCellularService=")
-                .append(mService)
-                .append(", isRoaming=")
-                .append(mRoam)
-                .append(", signalStrength")
-                .append(mSignal)
-                .append(", batteryCharge=")
-                .append(mBatteryCharge)
-                .append("]");
+    override fun buildString(builder: StringBuilder) {
+        builder
+            .append(javaClass.simpleName)
+            .append("[hasCellularService=")
+            .append(service)
+            .append(", isRoaming=")
+            .append(roam)
+            .append(", signalStrength=")
+            .append(signal)
+            .append(", batteryCharge=")
+            .append(batteryCharge)
+            .append("]")
     }
 }
