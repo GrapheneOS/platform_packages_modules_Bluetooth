@@ -3472,78 +3472,9 @@ public class AdapterService extends Service {
             return mProfileManager.connectAllEnabled(this, device);
         }
 
-        connectAllSupportedProfiles(device);
+        mProfileManager.connectAllSupported(this, device);
 
         return BluetoothStatusCodes.SUCCESS;
-    }
-
-    /** All profile toggles are disabled, so connects all supported profiles */
-    private void connectAllSupportedProfiles(BluetoothDevice device) {
-        int numProfilesConnected = 0;
-
-        // Order matters, some devices do not accept A2DP connection before HFP connection
-        if (connectIfProfileSupported(BluetoothProfile.HEADSET, device)) {
-            numProfilesConnected++;
-        }
-        if (connectIfProfileSupported(BluetoothProfile.HEADSET_CLIENT, device)) {
-            numProfilesConnected++;
-        }
-        if (connectIfProfileSupported(BluetoothProfile.A2DP, device)) {
-            numProfilesConnected++;
-        }
-        if (connectIfProfileSupported(BluetoothProfile.A2DP_SINK, device)) {
-            numProfilesConnected++;
-        }
-        if (connectIfProfileSupported(BluetoothProfile.MAP_CLIENT, device)) {
-            numProfilesConnected++;
-        }
-        if (connectIfProfileSupported(BluetoothProfile.HID_HOST, device)) {
-            numProfilesConnected++;
-        }
-        if (connectIfProfileSupported(BluetoothProfile.PAN, device)) {
-            numProfilesConnected++;
-        }
-        if (connectIfProfileSupported(BluetoothProfile.PBAP_CLIENT, device)) {
-            numProfilesConnected++;
-        }
-        if (connectIfProfileSupported(BluetoothProfile.HAP_CLIENT, device)) {
-            numProfilesConnected++;
-        } else if (connectIfProfileSupported(BluetoothProfile.HEARING_AID, device)) {
-            numProfilesConnected++;
-        }
-        if (connectIfProfileSupported(BluetoothProfile.VOLUME_CONTROL, device)) {
-            numProfilesConnected++;
-        }
-        if (connectIfProfileSupported(BluetoothProfile.CSIP_SET_COORDINATOR, device)) {
-            numProfilesConnected++;
-        }
-        if (connectIfProfileSupported(BluetoothProfile.LE_AUDIO, device)) {
-            numProfilesConnected++;
-        }
-        if (connectIfProfileSupported(BluetoothProfile.BATTERY, device)) {
-            numProfilesConnected++;
-        }
-        if (connectIfProfileSupported(BluetoothProfile.MCP_CLIENT, device)) {
-            numProfilesConnected++;
-        }
-        if (connectIfProfileSupported(BluetoothProfile.CCP_CLIENT, device)) {
-            numProfilesConnected++;
-        }
-
-        Log.i(TAG, "connectAllSupportedProfiles: # of Profiles Connected: " + numProfilesConnected);
-    }
-
-    private boolean connectIfProfileSupported(int id, BluetoothDevice device) {
-        return mProfileManager
-                .findStartedConnectable(id)
-                .filter(profile -> isProfileSupported(device, id))
-                .map(
-                        profile -> {
-                            Log.i(TAG, "connectIfProfileSupported: Connecting " + profile);
-                            profile.setConnectionPolicy(device, CONNECTION_POLICY_ALLOWED);
-                            return true;
-                        })
-                .orElse(false);
     }
 
     /**
