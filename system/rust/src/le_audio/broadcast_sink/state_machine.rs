@@ -185,20 +185,20 @@ pub struct BigSyncData<Backend: BroadcastSinkBackend> {
 #[derive(Debug)]
 enum BigSyncState<Backend: BroadcastSinkBackend> {
     Idle,
-    Syncing(ManagedTask, Option<BigSyncData<Backend>>),
+    Syncing(ManagedTask, Option<BigSyncData<Backend>>, bool /* pending_leave */),
     Synced(BigSyncData<Backend>, ManagedTask /* monitor task */),
     Leaving(ManagedTask),
-    Updating(ManagedTask, Option<BigSyncData<Backend>>),
+    Updating(ManagedTask, Option<BigSyncData<Backend>>, bool /* pending_leave */),
 }
 
 impl<Backend: BroadcastSinkBackend> From<&BigSyncState<Backend>> for lea_types::BigSyncState {
     fn from(state: &BigSyncState<Backend>) -> Self {
         match state {
             BigSyncState::Idle => Self::Idle,
-            BigSyncState::Syncing(_, _) => Self::Syncing,
+            BigSyncState::Syncing(_, _, _) => Self::Syncing,
             BigSyncState::Synced(_, _) => Self::Synced,
             BigSyncState::Leaving(_) => Self::Leaving,
-            BigSyncState::Updating(_, _) => Self::Updating,
+            BigSyncState::Updating(_, _, _) => Self::Updating,
         }
     }
 }
@@ -692,7 +692,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         );
 
         self.transition_big(
-            BigSyncState::Syncing(task, None),
+            BigSyncState::Syncing(task, None, false),
             lea_types::BroadcastSinkStatusChangedReason::LocalAppRequest,
         )
         .await;
@@ -703,18 +703,29 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
     async fn on_leave_source(&mut self, responder: std_mpsc::Sender<BroadcastSinkResult<()>>) {
         let log_prefix = self.to_string();
 
-        let big_sync_data = {
-            let BigSyncState::Synced(data, _) = &self.big_sync_state else {
-                log::warn!(
-                    "{self}: LeaveSource ignored, state mismatch (current BIG state: {:?})",
-                    self.big_sync_state
+        match &mut self.big_sync_state {
+            BigSyncState::Syncing(_task, _update, pending_leave)
+            | BigSyncState::Updating(_task, _update, pending_leave) => {
+                log::info!(
+                    "{log_prefix}: LeaveSource received while in transition state, marking pending leave."
                 );
-                let _ = responder.send(Err(BroadcastSinkError::InvalidState));
+                *pending_leave = true;
+                let _ = responder.send(Ok(()));
                 return;
-            };
-            data.clone()
+            }
+            _ => {}
+        }
+
+        let BigSyncState::Synced(big_sync_data, _) = &self.big_sync_state else {
+            log::warn!(
+                "{log_prefix}: LeaveSource ignored, state mismatch (current BIG state: {:?})",
+                self.big_sync_state
+            );
+            let _ = responder.send(Err(BroadcastSinkError::InvalidState));
+            return;
         };
 
+        let big_sync_data = big_sync_data.clone();
         let bis_handles: Vec<_> = big_sync_data.bis_connections.keys().cloned().collect();
         let _ = self
             .context
@@ -834,7 +845,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         );
 
         self.transition_big(
-            BigSyncState::Updating(task, None),
+            BigSyncState::Updating(task, None, false),
             lea_types::BroadcastSinkStatusChangedReason::LocalAppRequest,
         )
         .await;
@@ -843,9 +854,30 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
     }
 
     async fn on_join_source_complete(&mut self, big_sync_data: BigSyncData<Backend>) {
+        if let BigSyncState::Syncing(_, _, true /* pending_leave */)
+        | BigSyncState::Updating(_, _, true /* pending_leave */) = &self.big_sync_state
+        {
+            log::info!(
+                "{self}: JoinSourceComplete received with pending leave, terminating immediately."
+            );
+            let log_prefix = self.to_string();
+            let context = self.context.clone();
+            let mut task = ManagedTask::default();
+            task.set(
+                tokio::spawn(async move {
+                    let _ = Self::task_leave_source(big_sync_data, &log_prefix).await;
+                    let _ =
+                        context.message_sender.send(StateMachineMessage::LeaveSourceComplete).await;
+                })
+                .abort_handle(),
+            );
+            self.big_sync_state = BigSyncState::Syncing(task, None, true);
+            return;
+        }
+
         if !matches!(
             self.big_sync_state,
-            BigSyncState::Syncing(_, _) | BigSyncState::Updating(_, _)
+            BigSyncState::Syncing(_, _, false) | BigSyncState::Updating(_, _, false)
         ) {
             log::warn!(
                 "{self}: JoinSourceComplete received in unexpected state, terminating BIG.
@@ -912,7 +944,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
     async fn on_join_source_failed(&mut self) {
         if !matches!(
             self.big_sync_state,
-            BigSyncState::Syncing(_, _) | BigSyncState::Updating(_, _)
+            BigSyncState::Syncing(_, _, _) | BigSyncState::Updating(_, _, _)
         ) {
             log::warn!(
                 "{self}: JoinSourceFailed ignored, state mismatch (current BIG state: {:?})",
@@ -921,15 +953,29 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             return;
         }
 
+        let is_pending_leave = matches!(
+            self.big_sync_state,
+            BigSyncState::Syncing(_, _, true) | BigSyncState::Updating(_, _, true)
+        );
+
         self.transition_big(
             BigSyncState::Idle,
-            lea_types::BroadcastSinkStatusChangedReason::JoinSourceFailed,
+            if is_pending_leave {
+                lea_types::BroadcastSinkStatusChangedReason::LeaveSourceComplete
+            } else {
+                lea_types::BroadcastSinkStatusChangedReason::JoinSourceFailed
+            },
         )
         .await;
     }
 
     async fn on_leave_source_complete(&mut self) {
-        if !matches!(self.big_sync_state, BigSyncState::Leaving(_)) {
+        if !matches!(
+            self.big_sync_state,
+            BigSyncState::Leaving(_)
+                | BigSyncState::Syncing(_, _, true)
+                | BigSyncState::Updating(_, _, true)
+        ) {
             log::warn!(
                 "{self}: LeaveSourceComplete ignored, state mismatch (current BIG state: {:?})",
                 self.big_sync_state
@@ -2110,7 +2156,7 @@ mod tests {
         // already Syncing or Synced) returns an InvalidState error.
         let (mut sm, _msg_sender, _event_sender, _event_receiver, backend) =
             setup_test_state_machine();
-        sm.big_sync_state = BigSyncState::Syncing(ManagedTask::default(), None);
+        sm.big_sync_state = BigSyncState::Syncing(ManagedTask::default(), None, false);
         let (resp_sender, resp_receiver) = std_mpsc::channel();
 
         {
@@ -2776,6 +2822,220 @@ mod tests {
 
         let event = event_receiver.recv().await.unwrap();
         expect_that!(matches!(event, StateMachineEvent::StreamingStopped { .. }), is_true());
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn leave_source_while_syncing_then_join_complete_transitions_to_idle() {
+        // Verify that LeaveSource requested while Syncing marks pending leave, and upon
+        // JoinSourceComplete terminates immediately without emitting StreamingStarted,
+        // then transitions directly to Idle upon LeaveSourceComplete.
+        let callbacks = Arc::new(Mutex::new(MockLeAudioBroadcastSinkCallbacks::default()));
+        let iso_manager = Arc::new(MockIsoManager::default());
+        let pa_sync_manager = Arc::new(MockPeriodicAdvertisingSyncManager::default());
+
+        let (context, mut msg_receiver, _event_sender, mut event_receiver, backend) =
+            setup_test_components(iso_manager, pa_sync_manager, callbacks);
+
+        let (_, dummy_receiver) = mpsc::channel(SINGLE_MESSAGE_BUFFER_SIZE);
+        let mut sm = StateMachine {
+            context: context.clone(),
+            message_receiver: dummy_receiver,
+            config_provider: BroadcastConfigurationProvider::new(),
+            pa_sync_state: PaSyncState::Idle,
+            big_sync_state: BigSyncState::Syncing(ManagedTask::default(), None, false),
+        };
+
+        let (resp_sender, resp_receiver) = std_mpsc::channel();
+
+        // 1. Call LeaveSource while Syncing
+        sm.on_leave_source(resp_sender).await;
+        expect_that!(resp_receiver.recv(), ok(ok(())));
+        expect_that!(matches!(sm.big_sync_state, BigSyncState::Syncing(_, _, true)), is_true());
+
+        // 2. JoinSourceComplete arrives
+        let mock_big_sync = make_mock_big_sync();
+        let big_sync_data = BigSyncData {
+            big_sync: mock_big_sync,
+            bis_connections: HashMap::new(),
+            config: create_dummy_config(),
+            broadcast_code: None,
+            subgroup_index: None,
+        };
+
+        let msg = StateMachineMessage::JoinSourceComplete(Box::new(big_sync_data));
+        let mut pa_event_stream = None;
+        sm.handle_message(msg, &mut pa_event_stream).await;
+
+        expect_that!(matches!(sm.big_sync_state, BigSyncState::Syncing(_, _, true)), is_true());
+        // Verify NO StreamingStarted event was emitted
+        expect_that!(event_receiver.try_recv(), err(anything()));
+
+        // 3. LeaveSourceComplete arrives
+        let msg = msg_receiver.recv().await.unwrap();
+        expect_that!(matches!(msg, StateMachineMessage::LeaveSourceComplete), is_true());
+
+        expect_sync_status_changed(
+            &backend.callbacks,
+            lea_types::BroadcastSinkStatusChangedReason::LeaveSourceComplete,
+            lea_types::PeriodicAdvertisingSyncState::Idle,
+            lea_types::BigSyncState::Idle,
+        )
+        .await;
+
+        sm.handle_message(msg, &mut pa_event_stream).await;
+        expect_that!(matches!(sm.big_sync_state, BigSyncState::Idle), is_true());
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn leave_source_while_syncing_then_join_failed_transitions_to_idle() {
+        // Verify that LeaveSource requested while Syncing marks pending leave, and upon
+        // JoinSourceFailed transitions to Idle with LeaveSourceComplete reason.
+        let callbacks = Arc::new(Mutex::new(MockLeAudioBroadcastSinkCallbacks::default()));
+        let iso_manager = Arc::new(MockIsoManager::default());
+        let pa_sync_manager = Arc::new(MockPeriodicAdvertisingSyncManager::default());
+
+        let (context, _msg_receiver, _event_sender, _event_receiver, backend) =
+            setup_test_components(iso_manager, pa_sync_manager, callbacks);
+
+        let (_, dummy_receiver) = mpsc::channel(SINGLE_MESSAGE_BUFFER_SIZE);
+        let mut sm = StateMachine {
+            context: context.clone(),
+            message_receiver: dummy_receiver,
+            config_provider: BroadcastConfigurationProvider::new(),
+            pa_sync_state: PaSyncState::Idle,
+            big_sync_state: BigSyncState::Syncing(ManagedTask::default(), None, false),
+        };
+
+        let (resp_sender, resp_receiver) = std_mpsc::channel();
+
+        // 1. Call LeaveSource while Syncing
+        sm.on_leave_source(resp_sender).await;
+        expect_that!(resp_receiver.recv(), ok(ok(())));
+        expect_that!(matches!(sm.big_sync_state, BigSyncState::Syncing(_, _, true)), is_true());
+
+        // 2. JoinSourceFailed arrives
+        expect_sync_status_changed(
+            &backend.callbacks,
+            lea_types::BroadcastSinkStatusChangedReason::LeaveSourceComplete,
+            lea_types::PeriodicAdvertisingSyncState::Idle,
+            lea_types::BigSyncState::Idle,
+        )
+        .await;
+
+        let msg = StateMachineMessage::JoinSourceFailed;
+        let mut pa_event_stream = None;
+        sm.handle_message(msg, &mut pa_event_stream).await;
+
+        expect_that!(matches!(sm.big_sync_state, BigSyncState::Idle), is_true());
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn leave_source_while_updating_then_join_complete_transitions_to_idle() {
+        // Verify that LeaveSource requested while Updating marks pending leave, and upon
+        // JoinSourceComplete terminates immediately without emitting StreamingStarted,
+        // then transitions directly to Idle upon LeaveSourceComplete.
+        let callbacks = Arc::new(Mutex::new(MockLeAudioBroadcastSinkCallbacks::default()));
+        let iso_manager = Arc::new(MockIsoManager::default());
+        let pa_sync_manager = Arc::new(MockPeriodicAdvertisingSyncManager::default());
+
+        let (context, mut msg_receiver, _event_sender, mut event_receiver, backend) =
+            setup_test_components(iso_manager, pa_sync_manager, callbacks);
+
+        let (_, dummy_receiver) = mpsc::channel(SINGLE_MESSAGE_BUFFER_SIZE);
+        let mut sm = StateMachine {
+            context: context.clone(),
+            message_receiver: dummy_receiver,
+            config_provider: BroadcastConfigurationProvider::new(),
+            pa_sync_state: PaSyncState::Idle,
+            big_sync_state: BigSyncState::Updating(ManagedTask::default(), None, false),
+        };
+
+        let (resp_sender, resp_receiver) = std_mpsc::channel();
+
+        // 1. Call LeaveSource while Updating
+        sm.on_leave_source(resp_sender).await;
+        expect_that!(resp_receiver.recv(), ok(ok(())));
+        expect_that!(matches!(sm.big_sync_state, BigSyncState::Updating(_, _, true)), is_true());
+
+        // 2. JoinSourceComplete arrives
+        let mock_big_sync = make_mock_big_sync();
+        let big_sync_data = BigSyncData {
+            big_sync: mock_big_sync,
+            bis_connections: HashMap::new(),
+            config: create_dummy_config(),
+            broadcast_code: None,
+            subgroup_index: None,
+        };
+
+        let msg = StateMachineMessage::JoinSourceComplete(Box::new(big_sync_data));
+        let mut pa_event_stream = None;
+        sm.handle_message(msg, &mut pa_event_stream).await;
+
+        expect_that!(matches!(sm.big_sync_state, BigSyncState::Syncing(_, _, true)), is_true());
+        // Verify NO StreamingStarted event was emitted
+        expect_that!(event_receiver.try_recv(), err(anything()));
+
+        // 3. LeaveSourceComplete arrives
+        let msg = msg_receiver.recv().await.unwrap();
+        expect_that!(matches!(msg, StateMachineMessage::LeaveSourceComplete), is_true());
+
+        expect_sync_status_changed(
+            &backend.callbacks,
+            lea_types::BroadcastSinkStatusChangedReason::LeaveSourceComplete,
+            lea_types::PeriodicAdvertisingSyncState::Idle,
+            lea_types::BigSyncState::Idle,
+        )
+        .await;
+
+        sm.handle_message(msg, &mut pa_event_stream).await;
+        expect_that!(matches!(sm.big_sync_state, BigSyncState::Idle), is_true());
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn leave_source_while_updating_then_join_failed_transitions_to_idle() {
+        // Verify that LeaveSource requested while Updating marks pending leave, and upon
+        // JoinSourceFailed transitions to Idle with LeaveSourceComplete reason.
+        let callbacks = Arc::new(Mutex::new(MockLeAudioBroadcastSinkCallbacks::default()));
+        let iso_manager = Arc::new(MockIsoManager::default());
+        let pa_sync_manager = Arc::new(MockPeriodicAdvertisingSyncManager::default());
+
+        let (context, _msg_receiver, _event_sender, _event_receiver, backend) =
+            setup_test_components(iso_manager, pa_sync_manager, callbacks);
+
+        let (_, dummy_receiver) = mpsc::channel(SINGLE_MESSAGE_BUFFER_SIZE);
+        let mut sm = StateMachine {
+            context: context.clone(),
+            message_receiver: dummy_receiver,
+            config_provider: BroadcastConfigurationProvider::new(),
+            pa_sync_state: PaSyncState::Idle,
+            big_sync_state: BigSyncState::Updating(ManagedTask::default(), None, false),
+        };
+
+        let (resp_sender, resp_receiver) = std_mpsc::channel();
+
+        // 1. Call LeaveSource while Updating
+        sm.on_leave_source(resp_sender).await;
+        expect_that!(resp_receiver.recv(), ok(ok(())));
+        expect_that!(matches!(sm.big_sync_state, BigSyncState::Updating(_, _, true)), is_true());
+
+        // 2. JoinSourceFailed arrives
+        expect_sync_status_changed(
+            &backend.callbacks,
+            lea_types::BroadcastSinkStatusChangedReason::LeaveSourceComplete,
+            lea_types::PeriodicAdvertisingSyncState::Idle,
+            lea_types::BigSyncState::Idle,
+        )
+        .await;
+
+        let msg = StateMachineMessage::JoinSourceFailed;
+        let mut pa_event_stream = None;
+        sm.handle_message(msg, &mut pa_event_stream).await;
+
+        expect_that!(matches!(sm.big_sync_state, BigSyncState::Idle), is_true());
     }
 
     #[googletest::test]
