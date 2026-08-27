@@ -21,6 +21,7 @@
 #include <bluetooth/types/hci_role.h>
 #include <bluetooth/types/remote_version.h>
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -231,7 +232,7 @@ constexpr uint16_t kDefaultPacketTypeMask = HCI_PKT_TYPES_MASK_DH1 | HCI_PKT_TYP
                                             HCI_PKT_TYPES_MASK_DH3 | HCI_PKT_TYPES_MASK_DM3 |
                                             HCI_PKT_TYPES_MASK_DH5 | HCI_PKT_TYPES_MASK_DM5;
 
-struct tACL_CB {
+struct BtmLinkCb {
 private:
   friend uint8_t btm_handle_to_acl_index(uint16_t hci_handle);
   friend void btm_acl_device_down(void);
@@ -240,7 +241,7 @@ private:
   friend void DumpsysAcl(int fd);
   friend struct StackAclBtmAcl;
 
-  BtmLink acl_db[MAX_L2CAP_LINKS];
+  std::array<BtmLink, MAX_L2CAP_LINKS> links;
   tBTM_ROLE_SWITCH_CMPL switch_role_ref_data;
   uint16_t btm_acl_pkt_types_supported = kDefaultPacketTypeMask;
   tHCI_STATUS acl_disc_reason = HCI_ERR_UNDEFINED;
@@ -254,14 +255,10 @@ public:
   void set_disconnect_reason(tHCI_STATUS reason) { acl_disc_reason = reason; }
   uint16_t DefaultPacketTypes() const { return btm_acl_pkt_types_supported; }
 
-  struct {
-    std::vector<tBTM_PM_STATUS_CBACK*> clients;
-  } link_policy;
-
   unsigned NumberOfActiveLinks() const {
     unsigned cnt = 0;
-    for (int i = 0; i < MAX_L2CAP_LINKS; i++) {
-      if (acl_db[i].InUse()) {
+    for (const auto& link : links) {
+      if (link.InUse()) {
         ++cnt;
       }
     }

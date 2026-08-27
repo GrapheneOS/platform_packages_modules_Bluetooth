@@ -262,7 +262,7 @@ void BTM_acl_after_controller_started() {
  *
  ******************************************************************************/
 BtmLink* StackAclBtmAcl::btm_bda_to_acl(const RawAddress& bda, tBT_TRANSPORT transport) {
-  BtmLink* link = &btm_cb.acl_cb_.acl_db[0];
+  BtmLink* link = &btm_cb.acl_cb_.links[0];
   for (uint8_t index = 0; index < MAX_L2CAP_LINKS; index++, link++) {
     if (link->in_use && link->link_spec.addrt.bda == bda &&
         link->link_spec.transport == transport) {
@@ -273,7 +273,7 @@ BtmLink* StackAclBtmAcl::btm_bda_to_acl(const RawAddress& bda, tBT_TRANSPORT tra
 }
 
 void StackAclBtmAcl::btm_acl_consolidate(const RawAddress& identity_addr, const RawAddress& rpa) {
-  BtmLink* link = &btm_cb.acl_cb_.acl_db[0];
+  BtmLink* link = &btm_cb.acl_cb_.links[0];
   tBLE_BD_ADDR addrt = {.type = BLE_ADDR_RANDOM, .bda = rpa};
 
   for (uint8_t index = 0; index < MAX_L2CAP_LINKS; index++, link++) {
@@ -304,7 +304,7 @@ void btm_acl_consolidate(const RawAddress& identity_addr, const RawAddress& rpa)
  *
  ******************************************************************************/
 uint8_t btm_handle_to_acl_index(uint16_t hci_handle) {
-  BtmLink* link = &btm_cb.acl_cb_.acl_db[0];
+  BtmLink* link = &btm_cb.acl_cb_.links[0];
   uint8_t xx;
   for (xx = 0; xx < MAX_L2CAP_LINKS; xx++, link++) {
     if ((link->in_use) && (link->hci_handle == hci_handle)) {
@@ -321,7 +321,7 @@ BtmLink* StackAclBtmAcl::acl_get_connection_from_handle(uint16_t hci_handle) {
   if (index >= MAX_L2CAP_LINKS) {
     return nullptr;
   }
-  return &btm_cb.acl_cb_.acl_db[index];
+  return &btm_cb.acl_cb_.links[index];
 }
 
 static BtmLink* acl_get_connection_from_handle(uint16_t handle) {
@@ -358,7 +358,7 @@ void btm_acl_process_sca_cmpl_pkt(uint8_t len, uint8_t* data) {
 }
 
 BtmLink* StackAclBtmAcl::acl_allocate_connection() {
-  BtmLink* link = &btm_cb.acl_cb_.acl_db[0];
+  BtmLink* link = &btm_cb.acl_cb_.links[0];
   for (uint8_t xx = 0; xx < MAX_L2CAP_LINKS; xx++, link++) {
     if (!link->in_use) {
       return link;
@@ -477,11 +477,11 @@ void btm_acl_removed(uint16_t handle) {
  *
  ******************************************************************************/
 void btm_acl_device_down(void) {
-  BtmLink* p = &btm_cb.acl_cb_.acl_db[0];
+  BtmLink* link = &btm_cb.acl_cb_.links[0];
   uint16_t xx;
-  for (xx = 0; xx < MAX_L2CAP_LINKS; xx++, p++) {
-    if (p->in_use) {
-      l2c_link_hci_disc_comp(p->hci_handle, HCI_ERR_HW_FAILURE);
+  for (xx = 0; xx < MAX_L2CAP_LINKS; xx++, link++) {
+    if (link->in_use) {
+      l2c_link_hci_disc_comp(link->hci_handle, HCI_ERR_HW_FAILURE);
     }
   }
   BTM_db_reset();
