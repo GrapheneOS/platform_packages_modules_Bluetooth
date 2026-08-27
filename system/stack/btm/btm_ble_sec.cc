@@ -1315,9 +1315,7 @@ void btm_ble_connected(const RawAddress& bda, uint16_t handle, uint8_t /* enc_mo
                        tBLE_ADDR_TYPE addr_type, bool can_read_discoverable_characteristics) {
   BtmDevice* p_device = btm_find_or_alloc_dev(bda);
 
-  log::info("Update timestamp for ble connection:{}", bda);
-  // TODO () Why is timestamp a counter ?
-  p_device->timestamp = BtmSecurity::Get().dev_rec_count_++;
+  log::info("bda:{}", bda);
 
   if (is_ble_addr_type_known(addr_type)) {
     p_device->ble.SetAddressType(addr_type);
@@ -1325,8 +1323,9 @@ void btm_ble_connected(const RawAddress& bda, uint16_t handle, uint8_t /* enc_mo
     log::warn("Please do not update device record from anonymous le advertisement");
   }
 
-  p_device->ble.pseudo_addr = bda;
+  p_device->recency.le_conn_index = BtmSecurity::Get().GetRecencyIndex();
   p_device->ble_hci_handle = handle;
+  p_device->ble.pseudo_addr = bda;
   p_device->device_type |= BT_DEVICE_TYPE_BLE;
   p_device->role_central = (role == HCI_ROLE_CENTRAL) ? true : false;
   p_device->can_read_discoverable = can_read_discoverable_characteristics;

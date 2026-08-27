@@ -215,11 +215,11 @@ TEST_F(StackBtmSecWithInitFreeTest, btm_sec_allocate_dev_rec__all) {
      * So, need to store the timestamp, before the second allocation of record (or clean and
      * re-allocate in this case) and then see whether the timestamp has changed.
      */
-    auto timestamp = p_devices[i]->timestamp;
+    auto recency_index = p_devices[i]->get_recency_index();
 
     BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
-    ASSERT_NE(nullptr, p_device);               // must be a valid entry
-    ASSERT_NE(timestamp, p_device->timestamp);  // should be a new record
+    ASSERT_NE(nullptr, p_device);                             // must be a valid entry
+    ASSERT_NE(recency_index, p_device->get_recency_index());  // should be a new record
     p_devices[i] = p_device;
   }
 

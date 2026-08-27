@@ -176,8 +176,7 @@ void btm_sec_add_device(const RawAddress& bd_addr, const DEV_CLASS& dev_class,
             " dev_class: {:02x}:{:02x}:{:02x}, link_key_type: 0x{:x}",
             bd_addr, dev_class[0], dev_class[1], dev_class[2], key_type);
 
-    /* "Bump" timestamp for existing record */
-    p_device->timestamp = BtmSecurity::Get().dev_rec_count_++;
+    p_device->recency.creation_index = BtmSecurity::Get().GetRecencyIndex();
   }
 
   if (dev_class != kDevClassEmpty) {
@@ -806,16 +805,18 @@ static BtmDevice* btm_find_oldest_dev_rec(void) {
 
   auto process_record = [&](BtmDevice* p_device) {
     if (p_device->sec_rec.is_bonded()) {  // Device is bonded
-      if (oldest_bonded == nullptr || p_device->timestamp < oldest_bonded->timestamp) {
+      if (oldest_bonded == nullptr ||
+          p_device->get_recency_index() < oldest_bonded->get_recency_index()) {
         oldest_bonded = p_device;
       }
     } else if (p_device->get_br_edr_hci_handle() != HCI_INVALID_HANDLE ||
                p_device->get_ble_hci_handle() != HCI_INVALID_HANDLE) {  // Device is connected
-      if (oldest_connected == nullptr || p_device->timestamp < oldest_connected->timestamp) {
+      if (oldest_connected == nullptr ||
+          p_device->get_recency_index() < oldest_connected->get_recency_index()) {
         oldest_connected = p_device;
       }
     } else {  // Device is neither bonded nor connected
-      if (oldest == nullptr || p_device->timestamp < oldest->timestamp) {
+      if (oldest == nullptr || p_device->get_recency_index() < oldest->get_recency_index()) {
         oldest = p_device;
       }
     }
@@ -885,7 +886,8 @@ BtmDevice* btm_sec_allocate_dev_rec(const RawAddress& bd_addr) {
   p_device->sec_rec.sec_flags = BTM_SEC_IN_USE;
   p_device->sec_rec.persistent = false;
   p_device->sec_rec.bredr_sc_enc_reason = BtmSecurityRecord::BrEdrScEncReason::OTHER;
-  p_device->timestamp = BtmSecurity::Get().dev_rec_count_++;
+  p_device->recency = {};
+  p_device->recency.creation_index = BtmSecurity::Get().GetRecencyIndex();
   p_device->sec_rec.rmt_io_caps = BtIoCap::IO_CAP_UNKNOWN;
   p_device->suggested_tx_octets = 0;
   p_device->hci_handle = HCI_INVALID_HANDLE;
@@ -1084,7 +1086,11 @@ void BtmDevice::Consolidate(const BtmDevice& other) {
   }
 
   this->device_type |= other.device_type;
-  this->timestamp = std::max(this->timestamp, other.timestamp);
+  this->recency.creation_index =
+          std::max(this->recency.creation_index, other.recency.creation_index);
+  this->recency.le_conn_index = std::max(this->recency.le_conn_index, other.recency.le_conn_index);
+  this->recency.bredr_conn_index =
+          std::max(this->recency.bredr_conn_index, other.recency.bredr_conn_index);
 
   // Use BR/EDR link information from the existing device record if target does not have any
   if (this->hci_handle == HCI_INVALID_HANDLE) {

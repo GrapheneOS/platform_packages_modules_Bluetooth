@@ -37,6 +37,8 @@ typedef bool (*sec_dev_rec_iter_cb)(void* dev_rec, void* context);
 
 class BtmSecurity {
 public:
+  static constexpr size_t kBtmSecMaxDeviceRecords =
+          static_cast<size_t>(BTM_SEC_MAX_DEVICE_RECORDS + 1);
   /*
    * Get the singleton instance of BtmSecurity.
    */
@@ -63,7 +65,6 @@ public:
   BtmDevice* p_collided_dev_{nullptr};
   alarm_t* sec_collision_timer_{nullptr};
   uint64_t collision_start_time_{0};
-  uint32_t dev_rec_count_{0}; /* Counter used for device record timestamp */
   uint8_t security_mode_{0};
   bool pairing_disabled_{false};
   // TODO(b/460502961): Remove once the flag security_mode_3_pairing is shipped
@@ -78,7 +79,7 @@ public:
   alarm_t* pairing_timer_{nullptr};                       /* Timer for pairing process    */
   alarm_t* lk_req_timer_{nullptr}; /* To wait for CTKD to complete when Link Key is requested */
 
-  std::array<BtmDevice, BTM_SEC_MAX_DEVICE_RECORDS + 1> device_records_ = {};
+  std::array<BtmDevice, kBtmSecMaxDeviceRecords> device_records_ = {};
 
   RawAddress connecting_bda_;
 
@@ -105,6 +106,10 @@ public:
   void change_pairing_state(tBTM_PAIRING_STATE new_state);
   BtmDevice* for_each_dev_rec(sec_dev_rec_iter_cb cb, void* context);
   bool ResetLinkKeyRequestTimer();
+  uint32_t GetRecencyIndex() { return recency_counter_++; }
+
+private:
+  uint32_t recency_counter_{0}; /* Recency counter for device records */
 };
 
 #define BTM_BLE_SEC_CALLBACK(event_, bda_, data_)                                          \

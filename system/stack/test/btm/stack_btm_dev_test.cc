@@ -22,20 +22,38 @@
 #include <unistd.h>
 
 #include "crypto_toolbox/crypto_toolbox.h"
+#include "hci/controller_mock.h"
+#include "internal_include/bt_target.h"
+#include "stack/btm/btm_ble_int.h"
 #include "stack/btm/btm_dev.h"
+#include "stack/btm/btm_sec.h"
 #include "stack/btm/btm_security.h"
 #include "stack/include/acl_api.h"
 #include "stack/include/btm_ble_api_types.h"
+#include "stack/mock/mock_stack_hcic_layer.h"
 #include "stack/test/btm/btm_test_fixtures.h"
 #include "test/mock/mock_main_shim_entry.h"
 
+constexpr size_t kDeviceRecordsCapacity = BtmSecurity::kBtmSecMaxDeviceRecords;
+
 class StackBtmDevTest : public BtmWithMocksTest {
 protected:
-  void SetUp() override { BtmWithMocksTest::SetUp(); }
+  void SetUp() override {
+    BtmWithMocksTest::SetUp();
+    bluetooth::hci::testing::mock_controller_ =
+            std::make_unique<bluetooth::hci::testing::MockController>();
+    ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsBle())
+            .WillByDefault(testing::Return(true));
+    hcic::SetMockHcicInterface(&mock_hcic_interface_);
+  }
   void TearDown() override {
+    hcic::SetMockHcicInterface(nullptr);
+    bluetooth::hci::testing::mock_controller_.reset();
     com_android_bluetooth_flags_reset_flags();
     BtmWithMocksTest::TearDown();
   }
+
+  hcic::MockHcicInterface mock_hcic_interface_;
 };
 
 TEST_F(StackBtmDevTest, btm_sec_allocate_dev_rec__no_list) {
@@ -176,7 +194,9 @@ TEST_F(StackBtmDevTest, btm_consolidate_dev__merge_fields) {
   dev1->sec_rec.pairing_algorithm = PairingAlgorithm::SSP;
   dev1->dev_class = {0x11, 0x22, 0x33};
   bd_name_copy(dev1->sec_bd_name, (const uint8_t*)"Test Device");
-  dev1->timestamp = 100;
+  dev1->recency.creation_index = 100;
+  dev1->recency.le_conn_index = 50;
+  dev1->recency.bredr_conn_index = 150;
   dev1->suggested_tx_octets = 271;
   dev1->can_read_discoverable = false;
 
@@ -195,7 +215,9 @@ TEST_F(StackBtmDevTest, btm_consolidate_dev__merge_fields) {
   dev2->sec_rec.ble_pairing_algorithm = PairingAlgorithm::SC;
   dev2->ppcp.min_conn_int = 6;
   dev2->ppcp.max_conn_int = 12;
-  dev2->timestamp = 200;
+  dev2->recency.creation_index = 200;
+  dev2->recency.le_conn_index = 250;
+  dev2->recency.bredr_conn_index = 80;
   dev2->suggested_tx_octets = 251;
   dev2->can_read_discoverable = true;
 
@@ -223,9 +245,12 @@ TEST_F(StackBtmDevTest, btm_consolidate_dev__merge_fields) {
   EXPECT_EQ(6, dev2->ppcp.min_conn_int);
 
   // Verify overlapping fields
-  EXPECT_EQ(200u, dev2->timestamp);           // max(100, 200)
-  EXPECT_EQ(251, dev2->suggested_tx_octets);  // dev2's suggested_tx_octets preserved
-  EXPECT_TRUE(dev2->can_read_discoverable);   // dev2's can_read_discoverable preserved
+  EXPECT_EQ(200u, dev2->recency.creation_index);    // max(100, 200)
+  EXPECT_EQ(250u, dev2->recency.le_conn_index);     // max(50, 250)
+  EXPECT_EQ(150u, dev2->recency.bredr_conn_index);  // max(150, 80)
+  EXPECT_EQ(250u, dev2->get_recency_index());       // max(200, 250, 150)
+  EXPECT_EQ(251, dev2->suggested_tx_octets);        // dev2's suggested_tx_octets preserved
+  EXPECT_TRUE(dev2->can_read_discoverable);         // dev2's can_read_discoverable preserved
 
   // Verify dev1 was wiped
   EXPECT_FALSE(dev1->IsInitialized());
@@ -679,6 +704,198 @@ TEST_F(StackBtmDevTest, btm_set_bredr_bond_persistence_unknown_device) {
           RawAddress(std::array<uint8_t, 6>{0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6});
 
   EXPECT_FALSE(btm_set_bredr_bond_persistence(unknown_addr, true));
+
+  ::BtmSecurity::Get().Free();
+}
+
+TEST_F(StackBtmDevTest, btm_device__get_recency_index) {
+  BtmDevice dev{};
+  EXPECT_EQ(0u, dev.get_recency_index());
+
+  // creation_index is largest
+  dev.recency = {.creation_index = 50, .le_conn_index = 20, .bredr_conn_index = 30};
+  EXPECT_EQ(50u, dev.get_recency_index());
+
+  // le_conn_index is largest
+  dev.recency = {.creation_index = 10, .le_conn_index = 80, .bredr_conn_index = 40};
+  EXPECT_EQ(80u, dev.get_recency_index());
+
+  // bredr_conn_index is largest
+  dev.recency = {.creation_index = 10, .le_conn_index = 30, .bredr_conn_index = 90};
+  EXPECT_EQ(90u, dev.get_recency_index());
+
+  // All equal
+  dev.recency = {.creation_index = 42, .le_conn_index = 42, .bredr_conn_index = 42};
+  EXPECT_EQ(42u, dev.get_recency_index());
+}
+
+TEST_F(StackBtmDevTest, btm_device__consolidate_recency) {
+  BtmDevice target{};
+  target.bd_addr = RawAddress("A1:A2:A3:A4:A5:A6");
+  target.recency = {.creation_index = 100, .le_conn_index = 10, .bredr_conn_index = 300};
+
+  BtmDevice other{};
+  other.bd_addr = target.bd_addr;
+  other.recency = {.creation_index = 50, .le_conn_index = 200, .bredr_conn_index = 150};
+
+  target.Consolidate(other);
+
+  EXPECT_EQ(100u, target.recency.creation_index);    // max(100, 50)
+  EXPECT_EQ(200u, target.recency.le_conn_index);     // max(10, 200)
+  EXPECT_EQ(300u, target.recency.bredr_conn_index);  // max(300, 150)
+  EXPECT_EQ(300u, target.get_recency_index());
+}
+
+TEST_F(StackBtmDevTest, btm_sec_add_device__updates_creation_recency) {
+  ::BtmSecurity::Get().Init(BTM_SEC_MODE_SC);
+  const RawAddress bd_addr = RawAddress("A1:A2:A3:A4:A5:A6");
+  DEV_CLASS dev_class = {0x11, 0x22, 0x33};
+  PairingType pairing_type = {.algorithm = PairingAlgorithm::SSP,
+                              .variant = PairingVariant::CONSENT};
+  LinkKey link_key = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+
+  // Initial call allocates new device record
+  btm_sec_add_device(bd_addr, dev_class, pairing_type, link_key, BTM_LKEY_TYPE_COMBINATION, 0);
+  const BtmDevice* dev = btm_find_dev(bd_addr);
+  ASSERT_NE(nullptr, dev);
+  EXPECT_EQ(0u, dev->recency.creation_index);
+
+  // Subsequent call updates existing record's creation recency
+  btm_sec_add_device(bd_addr, dev_class, pairing_type, link_key, BTM_LKEY_TYPE_COMBINATION, 0);
+  EXPECT_EQ(1u, dev->recency.creation_index);
+  EXPECT_EQ(1u, dev->get_recency_index());
+
+  ::BtmSecurity::Get().Free();
+}
+
+TEST_F(StackBtmDevTest, btm_ble_connected__updates_le_conn_recency) {
+  ::BtmSecurity::Get().Init(BTM_SEC_MODE_SC);
+  const RawAddress bd_addr = RawAddress("A1:A2:A3:A4:A5:A6");
+
+  BtmDevice* dev = btm_sec_allocate_dev_rec(bd_addr);
+  ASSERT_NE(nullptr, dev);
+  uint32_t initial_creation_index = dev->recency.creation_index;
+  EXPECT_EQ(0u, initial_creation_index);
+  EXPECT_EQ(0u, dev->recency.le_conn_index);
+  EXPECT_EQ(0u, dev->recency.bredr_conn_index);
+  EXPECT_EQ(initial_creation_index, dev->get_recency_index());
+
+  btm_ble_connected(bd_addr, 0x0042, 0, HCI_ROLE_CENTRAL, BLE_ADDR_PUBLIC, true);
+
+  EXPECT_GT(dev->recency.le_conn_index, initial_creation_index);
+  EXPECT_EQ(dev->recency.le_conn_index, dev->get_recency_index());
+
+  ::BtmSecurity::Get().Free();
+}
+
+TEST_F(StackBtmDevTest, btm_sec_connected__updates_bredr_conn_recency) {
+  ::BtmSecurity::Get().Init(BTM_SEC_MODE_SC);
+  const RawAddress bd_addr = RawAddress("A1:A2:A3:A4:A5:A6");
+
+  BtmDevice* dev = btm_sec_allocate_dev_rec(bd_addr);
+  ASSERT_NE(nullptr, dev);
+  uint32_t initial_creation_index = dev->recency.creation_index;
+  EXPECT_EQ(0u, initial_creation_index);
+  EXPECT_EQ(0u, dev->recency.le_conn_index);
+  EXPECT_EQ(0u, dev->recency.bredr_conn_index);
+  EXPECT_EQ(initial_creation_index, dev->get_recency_index());
+
+  btm_sec_connected(bd_addr, 0x0043, HCI_SUCCESS, 0, true, HCI_ROLE_CENTRAL);
+
+  EXPECT_GT(dev->recency.bredr_conn_index, initial_creation_index);
+  EXPECT_EQ(dev->recency.bredr_conn_index, dev->get_recency_index());
+
+  ::BtmSecurity::Get().Free();
+}
+
+TEST_F(StackBtmDevTest, btm_find_oldest_dev_rec__evicts_least_recent_unbonded_unconnected) {
+  ::BtmSecurity::Get().Init(BTM_SEC_MODE_SC);
+
+  BtmDevice* p_devices[kDeviceRecordsCapacity];
+  for (size_t i = 0; i < kDeviceRecordsCapacity; i++) {
+    RawAddress addr = RawAddress(std::array<uint8_t, 6>{
+            0xA1, 0xA2, 0xA3, 0xA4, static_cast<uint8_t>(i >> 8), static_cast<uint8_t>(i & 0xFF)});
+    p_devices[i] = btm_sec_allocate_dev_rec(addr);
+    ASSERT_NE(nullptr, p_devices[i]);
+  }
+
+  // Device 0 was created first (smallest creation_index).
+  // Simulate an LE connection on Device 0 that increases its recency index,
+  // then disconnect it so it remains non-bonded and non-connected.
+  p_devices[0]->recency.le_conn_index = BtmSecurity::Get().GetRecencyIndex();
+  p_devices[0]->ble_hci_handle = HCI_INVALID_HANDLE;
+
+  // Now Device 0 has get_recency_index() > Device 1's get_recency_index().
+  EXPECT_GT(p_devices[0]->get_recency_index(), p_devices[1]->get_recency_index());
+
+  // Allocate a new record when the table is full. Device 1 should be evicted (not Device 0).
+  const RawAddress new_addr = RawAddress("DE:AD:BE:EF:00:01");
+  BtmDevice* new_dev = btm_sec_allocate_dev_rec(new_addr);
+  ASSERT_NE(nullptr, new_dev);
+
+  // Device 0 is still in the database
+  EXPECT_NE(nullptr, btm_find_dev(p_devices[0]->bd_addr));
+  // Device 1 was evicted and replaced by new_dev
+  EXPECT_EQ(nullptr,
+            btm_find_dev(RawAddress(std::array<uint8_t, 6>{0xA1, 0xA2, 0xA3, 0xA4, 0x00, 0x01})));
+
+  ::BtmSecurity::Get().Free();
+}
+
+TEST_F(StackBtmDevTest, btm_find_oldest_dev_rec__evicts_least_recent_connected) {
+  ::BtmSecurity::Get().Init(BTM_SEC_MODE_SC);
+
+  BtmDevice* p_devices[kDeviceRecordsCapacity];
+  for (size_t i = 0; i < kDeviceRecordsCapacity; i++) {
+    RawAddress addr = RawAddress(std::array<uint8_t, 6>{
+            0xB1, 0xB2, 0xB3, 0xB4, static_cast<uint8_t>(i >> 8), static_cast<uint8_t>(i & 0xFF)});
+    p_devices[i] = btm_sec_allocate_dev_rec(addr);
+    ASSERT_NE(nullptr, p_devices[i]);
+    // Mark as connected via BR/EDR
+    p_devices[i]->hci_handle = static_cast<uint16_t>(0x1000 + i);
+  }
+
+  // Update recency on device 0 via BR/EDR connection, making it more recent than device 1
+  p_devices[0]->recency.bredr_conn_index = BtmSecurity::Get().GetRecencyIndex();
+  EXPECT_GT(p_devices[0]->get_recency_index(), p_devices[1]->get_recency_index());
+
+  // Allocate a new record: device 1 should be evicted since it's the oldest connected
+  const RawAddress new_addr = RawAddress("DE:AD:BE:EF:00:02");
+  BtmDevice* new_dev = btm_sec_allocate_dev_rec(new_addr);
+  ASSERT_NE(nullptr, new_dev);
+
+  EXPECT_NE(nullptr, btm_find_dev(p_devices[0]->bd_addr));
+  EXPECT_EQ(nullptr,
+            btm_find_dev(RawAddress(std::array<uint8_t, 6>{0xB1, 0xB2, 0xB3, 0xB4, 0x00, 0x01})));
+
+  ::BtmSecurity::Get().Free();
+}
+
+TEST_F(StackBtmDevTest, btm_find_oldest_dev_rec__evicts_least_recent_bonded) {
+  ::BtmSecurity::Get().Init(BTM_SEC_MODE_SC);
+
+  BtmDevice* p_devices[kDeviceRecordsCapacity];
+  for (size_t i = 0; i < kDeviceRecordsCapacity; i++) {
+    RawAddress addr = RawAddress(std::array<uint8_t, 6>{
+            0xC1, 0xC2, 0xC3, 0xC4, static_cast<uint8_t>(i >> 8), static_cast<uint8_t>(i & 0xFF)});
+    p_devices[i] = btm_sec_allocate_dev_rec(addr);
+    ASSERT_NE(nullptr, p_devices[i]);
+    p_devices[i]->sec_rec.persistent = true;
+    p_devices[i]->sec_rec.sec_flags |= BTM_SEC_LINK_KEY_KNOWN;
+  }
+
+  // Device 0 was bonded first, but now connects via LE, updating its recency index
+  p_devices[0]->recency.le_conn_index = BtmSecurity::Get().GetRecencyIndex();
+  EXPECT_GT(p_devices[0]->get_recency_index(), p_devices[1]->get_recency_index());
+
+  // Allocate a new record: device 1 is the oldest bonded device, so it should be evicted
+  const RawAddress new_addr = RawAddress("DE:AD:BE:EF:00:03");
+  BtmDevice* new_dev = btm_sec_allocate_dev_rec(new_addr);
+  ASSERT_NE(nullptr, new_dev);
+
+  EXPECT_NE(nullptr, btm_find_dev(p_devices[0]->bd_addr));
+  EXPECT_EQ(nullptr,
+            btm_find_dev(RawAddress(std::array<uint8_t, 6>{0xC1, 0xC2, 0xC3, 0xC4, 0x00, 0x01})));
 
   ::BtmSecurity::Get().Free();
 }
