@@ -193,14 +193,7 @@ using OnDisconnect = std::function<void(HciHandle, hci::ErrorCode reason)>;
 
 constexpr char kConnectionDescriptorTimeFormat[] = "%Y-%m-%d %H:%M:%S";
 
-constexpr unsigned MillisPerSecond = 1000;
-std::string EpochMillisToString(long long time_ms) {
-  time_t time_sec = time_ms / MillisPerSecond;
-  struct tm tm;
-  localtime_r(&time_sec, &tm);
-  std::string s = common::StringFormatTime(kConnectionDescriptorTimeFormat, tm);
-  return std::format("{}.{:03}", s, time_ms % MillisPerSecond);
-}
+using bluetooth::common::EpochMillisToString;
 
 struct ConnectionDescriptor {
   CreationTime creation_time_;

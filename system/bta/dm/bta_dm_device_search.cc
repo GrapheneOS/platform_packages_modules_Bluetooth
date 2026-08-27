@@ -739,16 +739,7 @@ void bta_dm_remote_name_cmpl(const tBTA_DM_REMOTE_NAME& remote_name_msg) {
 
 namespace {
 constexpr size_t kSearchStateHistorySize = 50;
-constexpr char kTimeFormatString[] = "%Y-%m-%d %H:%M:%S";
-
-constexpr unsigned MillisPerSecond = 1000;
-std::string EpochMillisToString(uint64_t time_ms) {
-  time_t time_sec = time_ms / MillisPerSecond;
-  struct tm tm;
-  localtime_r(&time_sec, &tm);
-  std::string s = bluetooth::common::StringFormatTime(kTimeFormatString, tm);
-  return std::format("{}.{:03}", s, time_ms % MillisPerSecond);
-}
+using bluetooth::common::EpochMillisToString;
 
 }  // namespace
 

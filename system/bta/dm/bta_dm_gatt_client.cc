@@ -32,16 +32,8 @@
 
 namespace {
 TimestampedStringCircularBuffer gatt_history_{50};
-constexpr char kTimeFormatString[] = "%Y-%m-%d %H:%M:%S";
+using bluetooth::common::EpochMillisToString;
 
-constexpr unsigned MillisPerSecond = 1000;
-std::string EpochMillisToString(uint64_t time_ms) {
-  time_t time_sec = time_ms / MillisPerSecond;
-  struct tm tm;
-  localtime_r(&time_sec, &tm);
-  std::string s = bluetooth::common::StringFormatTime(kTimeFormatString, tm);
-  return std::format("{}.{:03}", s, time_ms % MillisPerSecond);
-}
 }  // namespace
 
 static gatt_interface_t default_gatt_interface = {

@@ -28,9 +28,7 @@
 namespace bluetooth {
 namespace hal {
 
-namespace {
 constexpr int INVALID_FD = -1;
-}
 
 class HciHalImpl : public HciHal {
 public:
