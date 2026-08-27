@@ -133,6 +133,8 @@ bluetooth_tidy_checks = [
     // Performance
     "performance-for-range-copy",
     "performance-move-const-arg",
+    "performance-no-automatic-move",
+    "performance-noexcept-move-constructor",
     "performance-prefer-single-char-overloads", // alias of performance-faster-string-find
     "performance-unnecessary-copy-initialization",
     "performance-unnecessary-value-param",
