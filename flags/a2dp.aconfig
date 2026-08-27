@@ -263,3 +263,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "a2dp_brcm_acl_priority_fix"
+    namespace: "bluetooth"
+    description: "Fix incorrect BRCM ACL priority for A2DP"
+    bug: "553221622"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
