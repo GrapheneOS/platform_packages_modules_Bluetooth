@@ -21,6 +21,7 @@
 #include <com_android_bluetooth_flags.h>
 
 #include <cstdint>
+#include <random>
 
 #include "btif/include/stack_manager.h"
 #include "stack/btm/btm_ble_int.h"
@@ -166,5 +167,9 @@ uint64_t btm_get_next_private_address_interval_ms() {
   const uint64_t interval_min_ms = (7 * 60 * 1000);
   const uint64_t interval_random_part_max_ms = (8 * 60 * 1000);
 
-  return interval_min_ms + std::rand() % interval_random_part_max_ms;
+  std::random_device rd;
+  std::mt19937 generator(rd());
+  std::uniform_int_distribution<uint64_t> distribution(0, interval_random_part_max_ms - 1);
+
+  return interval_min_ms + distribution(generator);
 }
