@@ -179,7 +179,7 @@ static bool prop2cfg(const RawAddress* addr, bt_property_t* prop) {
       for (size_t i = 0; i < cnt; i++) {
         val += (reinterpret_cast<Uuid*>(prop->val) + i)->ToString();
         if ((i + 1) < cnt) {
-          val += " ";
+          val += ' ';
         }
       }
       std::string key = (prop->type == BT_PROPERTY_UUIDS_LE) ? BTIF_STORAGE_KEY_REMOTE_SERVICE_LE

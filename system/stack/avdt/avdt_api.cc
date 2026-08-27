@@ -985,14 +985,14 @@ uint16_t AVDT_GetL2CapChannel(uint8_t handle) {
 std::string DumpAvdtCodecInfo(const uint8_t* data) {
   std::string s;
   s.reserve(AVDT_CODEC_SIZE * 7 + 1);
-  s += "\n";
+  s += '\n';
   for (size_t i = 0; i < AVDT_CODEC_SIZE; ++i) {
     s += std::format("{:#04x}", data[i]);
     if (i < AVDT_CODEC_SIZE - 1) {
       s += ", ";
     }
     if ((i + 1) % 10 == 0) {
-      s += "\n";
+      s += '\n';
     }
   }
   return s;

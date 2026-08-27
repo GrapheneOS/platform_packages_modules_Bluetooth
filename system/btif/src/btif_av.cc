@@ -1118,43 +1118,43 @@ std::string BtifAvPeer::FlagsToString() const {
 
   if (flags_ & BtifAvPeer::kFlagSuspending) {
     if (!result.empty()) {
-      result += "|";
+      result += '|';
     }
     result += "SUSPENDING";
   }
   if (flags_ & BtifAvPeer::kFlagRemoteSuspended) {
     if (!result.empty()) {
-      result += "|";
+      result += '|';
     }
     result += "REMOTE_SUSPENDED";
   }
   if (flags_ & BtifAvPeer::kFlagStarting) {
     if (!result.empty()) {
-      result += "|";
+      result += '|';
     }
     result += "STARTING";
   }
   if (flags_ & BtifAvPeer::kFlagStopping) {
     if (!result.empty()) {
-      result += "|";
+      result += '|';
     }
     result += "STOPPING";
   }
   if (flags_ & BtifAvPeer::kFlagPendingReconfigure) {
     if (!result.empty()) {
-      result += "|";
+      result += '|';
     }
     result += "PENDING_RECONFIGURE";
   }
   if (flags_ & BtifAvPeer::kFlagReconfiguring) {
     if (!result.empty()) {
-      result += "|";
+      result += '|';
     }
     result += "RECONFIGURING";
   }
   if (flags_ & BtifAvPeer::kFlagPendingStart) {
     if (!result.empty()) {
-      result += "|";
+      result += '|';
     }
     result += "PENDING_START";
   }

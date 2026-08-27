@@ -267,7 +267,7 @@ static std::string CapabilityValueToStr(const uint8_t& type, const std::vector<u
       uint16_t u16_val = VEC_UINT8_TO_UINT16(value);
 
       if (u16_val & codec_spec_caps::kLeAudioSamplingFreq8000Hz) {
-        string += "8";
+        string += '8';
       }
       if (u16_val & codec_spec_caps::kLeAudioSamplingFreq11025Hz) {
         string += std::string(string.empty() ? "" : "|") + "11.025";
@@ -338,7 +338,7 @@ static std::string CapabilityValueToStr(const uint8_t& type, const std::vector<u
       uint8_t u8_val = VEC_UINT8_TO_UINT8(value);
 
       if (u8_val & codec_spec_caps::kLeAudioCodecChannelCountNone) {
-        string += "0";
+        string += '0';
       }
       if (u8_val & codec_spec_caps::kLeAudioCodecChannelCountSingleChannel) {
         string += std::string(string.empty() ? "" : "|") + "1";

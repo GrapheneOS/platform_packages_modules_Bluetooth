@@ -468,37 +468,37 @@ std::string A2dpCodecConfig::codecSampleRate2Str(btav_a2dp_codec_sample_rate_t c
 
   if (codec_sample_rate & BTAV_A2DP_CODEC_SAMPLE_RATE_44100) {
     if (!result.empty()) {
-      result += "|";
+      result += '|';
     }
     result += "44100";
   }
   if (codec_sample_rate & BTAV_A2DP_CODEC_SAMPLE_RATE_48000) {
     if (!result.empty()) {
-      result += "|";
+      result += '|';
     }
     result += "48000";
   }
   if (codec_sample_rate & BTAV_A2DP_CODEC_SAMPLE_RATE_88200) {
     if (!result.empty()) {
-      result += "|";
+      result += '|';
     }
     result += "88200";
   }
   if (codec_sample_rate & BTAV_A2DP_CODEC_SAMPLE_RATE_96000) {
     if (!result.empty()) {
-      result += "|";
+      result += '|';
     }
     result += "96000";
   }
   if (codec_sample_rate & BTAV_A2DP_CODEC_SAMPLE_RATE_176400) {
     if (!result.empty()) {
-      result += "|";
+      result += '|';
     }
     result += "176400";
   }
   if (codec_sample_rate & BTAV_A2DP_CODEC_SAMPLE_RATE_192000) {
     if (!result.empty()) {
-      result += "|";
+      result += '|';
     }
     result += "192000";
   }
@@ -517,19 +517,19 @@ std::string A2dpCodecConfig::codecBitsPerSample2Str(
 
   if (codec_bits_per_sample & BTAV_A2DP_CODEC_BITS_PER_SAMPLE_16) {
     if (!result.empty()) {
-      result += "|";
+      result += '|';
     }
     result += "16";
   }
   if (codec_bits_per_sample & BTAV_A2DP_CODEC_BITS_PER_SAMPLE_24) {
     if (!result.empty()) {
-      result += "|";
+      result += '|';
     }
     result += "24";
   }
   if (codec_bits_per_sample & BTAV_A2DP_CODEC_BITS_PER_SAMPLE_32) {
     if (!result.empty()) {
-      result += "|";
+      result += '|';
     }
     result += "32";
   }
@@ -548,13 +548,13 @@ std::string A2dpCodecConfig::codecChannelMode2Str(
 
   if (codec_channel_mode & BTAV_A2DP_CODEC_CHANNEL_MODE_MONO) {
     if (!result.empty()) {
-      result += "|";
+      result += '|';
     }
     result += "MONO";
   }
   if (codec_channel_mode & BTAV_A2DP_CODEC_CHANNEL_MODE_STEREO) {
     if (!result.empty()) {
-      result += "|";
+      result += '|';
     }
     result += "STEREO";
   }

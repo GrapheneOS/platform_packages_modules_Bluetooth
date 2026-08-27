@@ -94,7 +94,7 @@ inline std::string bta_av_feat_text(const tBTA_AV_FEAT& feat) {
   std::string s;
   auto append = [&](std::string_view name) {
     if (!s.empty()) {
-      s += "|";
+      s += '|';
     }
     s += name;
   };
