@@ -371,6 +371,8 @@ class ProfileManager {
      * @return [BluetoothStatusCodes.SUCCESS]
      */
     fun connectAllEnabled(adapterService: AdapterService, device: BluetoothDevice): Int {
+        val connectedProfiles = mutableListOf<ConnectableProfile>()
+
         fun connectIfEnabled(id: Int) {
             val profile = started[id] as? ConnectableProfile ?: return
             if (!adapterService.isProfileSupported(device, id)) {
@@ -379,8 +381,8 @@ class ProfileManager {
             if (profile.getConnectionPolicy(device) <= CONNECTION_POLICY_FORBIDDEN) {
                 return
             }
-            Log.i(TAG, "connectEnabled($profile)")
             profile.connect(device)
+            connectedProfiles.add(profile)
         }
 
         connectIfEnabled(BluetoothProfile.CSIP_SET_COORDINATOR)
@@ -401,73 +403,45 @@ class ProfileManager {
         connectIfEnabled(BluetoothProfile.BATTERY)
         connectIfEnabled(BluetoothProfile.MCP_CLIENT)
         connectIfEnabled(BluetoothProfile.CCP_CLIENT)
+
+        Log.i(TAG, "connectAllEnabled(): Connect $device to $connectedProfiles")
         return BluetoothStatusCodes.SUCCESS
     }
 
     /** All profile toggles are disabled, so connects all supported profiles */
     fun connectAllSupported(adapterService: AdapterService, device: BluetoothDevice) {
+        val connectedProfiles = mutableListOf<ConnectableProfile>()
+
         fun connectIfSupported(id: Int): Boolean {
             val profile = started[id] as? ConnectableProfile ?: return false
             if (!adapterService.isProfileSupported(device, id)) {
                 return false
             }
-            Log.i(TAG, "connectIfSupported: Connecting $profile")
             profile.setConnectionPolicy(device, CONNECTION_POLICY_ALLOWED)
+            connectedProfiles.add(profile)
             return true
         }
 
-        var numProfilesConnected = 0
-
         // Order matters, some devices do not accept A2DP connection before HFP connection
-        if (connectIfSupported(BluetoothProfile.HEADSET)) {
-            numProfilesConnected++
+        connectIfSupported(BluetoothProfile.HEADSET)
+        connectIfSupported(BluetoothProfile.HEADSET_CLIENT)
+        connectIfSupported(BluetoothProfile.A2DP)
+        connectIfSupported(BluetoothProfile.A2DP_SINK)
+        connectIfSupported(BluetoothProfile.MAP_CLIENT)
+        connectIfSupported(BluetoothProfile.HID_HOST)
+        connectIfSupported(BluetoothProfile.PAN)
+        connectIfSupported(BluetoothProfile.PBAP_CLIENT)
+        if (!connectIfSupported(BluetoothProfile.HAP_CLIENT)) {
+            connectIfSupported(BluetoothProfile.HEARING_AID)
         }
-        if (connectIfSupported(BluetoothProfile.HEADSET_CLIENT)) {
-            numProfilesConnected++
-        }
-        if (connectIfSupported(BluetoothProfile.A2DP)) {
-            numProfilesConnected++
-        }
-        if (connectIfSupported(BluetoothProfile.A2DP_SINK)) {
-            numProfilesConnected++
-        }
-        if (connectIfSupported(BluetoothProfile.MAP_CLIENT)) {
-            numProfilesConnected++
-        }
-        if (connectIfSupported(BluetoothProfile.HID_HOST)) {
-            numProfilesConnected++
-        }
-        if (connectIfSupported(BluetoothProfile.PAN)) {
-            numProfilesConnected++
-        }
-        if (connectIfSupported(BluetoothProfile.PBAP_CLIENT)) {
-            numProfilesConnected++
-        }
-        if (connectIfSupported(BluetoothProfile.HAP_CLIENT)) {
-            numProfilesConnected++
-        } else if (connectIfSupported(BluetoothProfile.HEARING_AID)) {
-            numProfilesConnected++
-        }
-        if (connectIfSupported(BluetoothProfile.VOLUME_CONTROL)) {
-            numProfilesConnected++
-        }
-        if (connectIfSupported(BluetoothProfile.CSIP_SET_COORDINATOR)) {
-            numProfilesConnected++
-        }
-        if (connectIfSupported(BluetoothProfile.LE_AUDIO)) {
-            numProfilesConnected++
-        }
-        if (connectIfSupported(BluetoothProfile.BATTERY)) {
-            numProfilesConnected++
-        }
-        if (connectIfSupported(BluetoothProfile.MCP_CLIENT)) {
-            numProfilesConnected++
-        }
-        if (connectIfSupported(BluetoothProfile.CCP_CLIENT)) {
-            numProfilesConnected++
-        }
+        connectIfSupported(BluetoothProfile.VOLUME_CONTROL)
+        connectIfSupported(BluetoothProfile.CSIP_SET_COORDINATOR)
+        connectIfSupported(BluetoothProfile.LE_AUDIO)
+        connectIfSupported(BluetoothProfile.BATTERY)
+        connectIfSupported(BluetoothProfile.MCP_CLIENT)
+        connectIfSupported(BluetoothProfile.CCP_CLIENT)
 
-        Log.i(TAG, "connectAllSupported: # of Profiles Connected: $numProfilesConnected")
+        Log.i(TAG, "connectAllSupported(): Connect $device to $connectedProfiles")
     }
 
     fun dump(stringBuilder: StringBuilder) = registered.forEach { profile ->
