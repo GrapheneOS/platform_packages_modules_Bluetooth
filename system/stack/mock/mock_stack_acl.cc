@@ -194,12 +194,6 @@ uint8_t acl_link_role_from_handle(uint16_t handle) {
   }
   return 0;
 }
-uint8_t btm_handle_to_acl_index(uint16_t hci_handle) {
-  if (mock_stack_acl_instance) {
-    return mock_stack_acl_instance->btm_handle_to_acl_index(hci_handle);
-  }
-  return 0;
-}
 void BTM_ReadConnectionAddr(const RawAddress& remote_bda, RawAddress& local_conn_addr,
                             tBLE_ADDR_TYPE* p_addr_type, bool ota_address) {
   if (mock_stack_acl_instance) {

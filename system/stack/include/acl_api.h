@@ -249,8 +249,6 @@ bool acl_link_is_disconnecting(const RawAddress& remote_bdat, tBT_TRANSPORT tran
 std::optional<bool> acl_peer_supports_cis_parameter_update(const RawAddress& remote_bda);
 std::optional<bool> acl_peer_supports_cis_transport_latency_change(const RawAddress& remote_bda);
 
-uint8_t btm_handle_to_acl_index(uint16_t hci_handle);
-
 tHCI_REASON btm_get_acl_disc_reason_code(void);
 
 tBTM_STATUS btm_remove_acl(const RawAddress& bd_addr, tBT_TRANSPORT transport);

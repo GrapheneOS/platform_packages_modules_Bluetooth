@@ -1103,7 +1103,7 @@ void DumpsysAcl(int fd) {
   }
 
   for (const auto& link : acl_cb.links) {
-    if (!link.in_use) {
+    if (!link.InUse()) {
       continue;
     }
 

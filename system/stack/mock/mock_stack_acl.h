@@ -75,7 +75,6 @@ public:
   MOCK_METHOD(uint16_t, BTM_GetNumAclLinks, (), (const));
   MOCK_METHOD(uint16_t, acl_get_supported_packet_types, (), (const));
   MOCK_METHOD(uint8_t, acl_link_role_from_handle, (uint16_t handle), (const));
-  MOCK_METHOD(uint8_t, btm_handle_to_acl_index, (uint16_t hci_handle), (const));
   MOCK_METHOD(void, BTM_ReadConnectionAddr,
               (const RawAddress& remote_bda, RawAddress& local_conn_addr,
                tBLE_ADDR_TYPE* p_addr_type, bool ota_address), (const));

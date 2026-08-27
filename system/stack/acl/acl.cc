@@ -16,6 +16,8 @@
 
 #include "stack/acl/acl.h"
 
+#include <bluetooth/log.h>
+
 #include <algorithm>
 #include <iterator>
 
@@ -40,4 +42,42 @@ void BtmLink::Reset() {
   rs_disc_pending = BTM_SEC_RS_NOT_PENDING;
   switch_role_state_ = BtmAclSwitchKeyState::kIdle;
   sca = 0;
+}
+
+BtmLink* BtmLinkCb::FindUnusedLink() {
+  for (auto& link : links) {
+    if (!link.InUse()) {
+      return &link;
+    }
+  }
+  return nullptr;
+}
+
+BtmLink* BtmLinkCb::FindLinkByHandle(uint16_t handle) {
+  for (auto& link : links) {
+    if (link.InUse() && link.Handle() == handle) {
+      return &link;
+    }
+  }
+  return nullptr;
+}
+
+BtmLink* BtmLinkCb::FindLinkByAddress(const RawAddress& bda, tBT_TRANSPORT transport) {
+  for (auto& link : links) {
+    if (link.InUse() && link.RemoteAddress() == bda && link.link_spec.transport == transport) {
+      return &link;
+    }
+  }
+  return nullptr;
+}
+
+void BtmLinkCb::ConsolidateLinkAddress(const RawAddress& identity_addr, const RawAddress& rpa) {
+  tBLE_BD_ADDR addrt = {.type = BLE_ADDR_RANDOM, .bda = rpa};
+  for (auto& link : links) {
+    if (link.InUse() && link.link_spec.addrt == addrt) {
+      bluetooth::log::info("consolidate {} -> {}", addrt, identity_addr);
+      link.link_spec.addrt = {.type = BLE_ADDR_PUBLIC, .bda = identity_addr};
+      return;
+    }
+  }
 }

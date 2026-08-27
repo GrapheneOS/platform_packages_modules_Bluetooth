@@ -262,66 +262,19 @@ void BTM_acl_after_controller_started() {
  *
  ******************************************************************************/
 BtmLink* StackAclBtmAcl::btm_bda_to_acl(const RawAddress& bda, tBT_TRANSPORT transport) {
-  BtmLink* link = &btm_cb.acl_cb_.links[0];
-  for (uint8_t index = 0; index < MAX_L2CAP_LINKS; index++, link++) {
-    if (link->in_use && link->link_spec.addrt.bda == bda &&
-        link->link_spec.transport == transport) {
-      return link;
-    }
-  }
-  return nullptr;
+  return btm_cb.acl_cb_.FindLinkByAddress(bda, transport);
 }
 
 void StackAclBtmAcl::btm_acl_consolidate(const RawAddress& identity_addr, const RawAddress& rpa) {
-  BtmLink* link = &btm_cb.acl_cb_.links[0];
-  tBLE_BD_ADDR addrt = {.type = BLE_ADDR_RANDOM, .bda = rpa};
-
-  for (uint8_t index = 0; index < MAX_L2CAP_LINKS; index++, link++) {
-    if (!link->in_use) {
-      continue;
-    }
-
-    if (link->link_spec.addrt == addrt) {
-      log::info("consolidate {} -> {}", addrt, identity_addr);
-      link->link_spec.addrt = {.type = BLE_ADDR_PUBLIC, .bda = identity_addr};
-      return;
-    }
-  }
+  btm_cb.acl_cb_.ConsolidateLinkAddress(identity_addr, rpa);
 }
 
 void btm_acl_consolidate(const RawAddress& identity_addr, const RawAddress& rpa) {
   return internal_.btm_acl_consolidate(identity_addr, rpa);
 }
 
-/*******************************************************************************
- *
- * Function         btm_handle_to_acl_index
- *
- * Description      This function returns the FIRST links entry for the passed
- *                  hci_handle.
- *
- * Returns          index to the links or MAX_L2CAP_LINKS.
- *
- ******************************************************************************/
-uint8_t btm_handle_to_acl_index(uint16_t hci_handle) {
-  BtmLink* link = &btm_cb.acl_cb_.links[0];
-  uint8_t xx;
-  for (xx = 0; xx < MAX_L2CAP_LINKS; xx++, link++) {
-    if ((link->in_use) && (link->hci_handle == hci_handle)) {
-      break;
-    }
-  }
-
-  /* If here, no BD Addr found */
-  return xx;
-}
-
 BtmLink* StackAclBtmAcl::acl_get_connection_from_handle(uint16_t hci_handle) {
-  uint8_t index = btm_handle_to_acl_index(hci_handle);
-  if (index >= MAX_L2CAP_LINKS) {
-    return nullptr;
-  }
-  return &btm_cb.acl_cb_.links[index];
+  return btm_cb.acl_cb_.FindLinkByHandle(hci_handle);
 }
 
 static BtmLink* acl_get_connection_from_handle(uint16_t handle) {
@@ -357,15 +310,7 @@ void btm_acl_process_sca_cmpl_pkt(uint8_t len, uint8_t* data) {
   link->sca = sca;
 }
 
-BtmLink* StackAclBtmAcl::acl_allocate_connection() {
-  BtmLink* link = &btm_cb.acl_cb_.links[0];
-  for (uint8_t xx = 0; xx < MAX_L2CAP_LINKS; xx++, link++) {
-    if (!link->in_use) {
-      return link;
-    }
-  }
-  return nullptr;
-}
+BtmLink* StackAclBtmAcl::acl_allocate_connection() { return btm_cb.acl_cb_.FindUnusedLink(); }
 
 // locally_initiated must be specified only for BR/EDR
 void btm_acl_created(const AclLinkSpec& link_spec, uint16_t hci_handle, tHCI_ROLE link_role,
@@ -477,11 +422,9 @@ void btm_acl_removed(uint16_t handle) {
  *
  ******************************************************************************/
 void btm_acl_device_down(void) {
-  BtmLink* link = &btm_cb.acl_cb_.links[0];
-  uint16_t xx;
-  for (xx = 0; xx < MAX_L2CAP_LINKS; xx++, link++) {
-    if (link->in_use) {
-      l2c_link_hci_disc_comp(link->hci_handle, HCI_ERR_HW_FAILURE);
+  for (auto& link : btm_cb.acl_cb_.links) {
+    if (link.InUse()) {
+      l2c_link_hci_disc_comp(link.Handle(), HCI_ERR_HW_FAILURE);
     }
   }
   BTM_db_reset();

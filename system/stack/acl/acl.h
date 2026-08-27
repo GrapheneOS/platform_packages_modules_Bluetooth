@@ -234,7 +234,6 @@ constexpr uint16_t kDefaultPacketTypeMask = HCI_PKT_TYPES_MASK_DH1 | HCI_PKT_TYP
 
 struct BtmLinkCb {
 private:
-  friend uint8_t btm_handle_to_acl_index(uint16_t hci_handle);
   friend void btm_acl_device_down(void);
   friend void btm_acl_encrypt_change(uint16_t handle, uint8_t status, uint8_t encr_enable);
 
@@ -247,6 +246,11 @@ private:
   tHCI_STATUS acl_disc_reason = HCI_ERR_UNDEFINED;
 
 public:
+  BtmLink* FindUnusedLink();
+  BtmLink* FindLinkByHandle(uint16_t handle);
+  BtmLink* FindLinkByAddress(const RawAddress& bda, tBT_TRANSPORT transport);
+  void ConsolidateLinkAddress(const RawAddress& identity_addr, const RawAddress& rpa);
+
   void SetDefaultPacketTypeMask(uint16_t packet_type_mask) {
     btm_acl_pkt_types_supported = packet_type_mask;
   }
