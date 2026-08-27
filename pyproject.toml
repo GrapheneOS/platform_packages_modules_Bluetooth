@@ -1,12 +1,14 @@
 # Usage:
 # uv sync
-[build-system]
-requires = ["setuptools>=61.0.0"]
-build-backend = "setuptools.build_meta"
+[tool.uv]
+package = false
+reinstall-package = ["pandora"]
+no-build-isolation-package = ["pandora"]
 
 [project]
 name = "android-bt"
 version = "0.1.0"
+description = "Android Bluetooth Root Package"
 authors = [{ name = "Google", email = "android-bluetooth@google.com" }]
 requires-python = ">=3.11"
 dependencies = [
@@ -17,9 +19,6 @@ dependencies = [
     "pts_bot",
     "libpts",
 ]
-
-[tool.setuptools]
-packages = []
 
 [tool.mypy]
 disable_error_code = ["method-assign"]
@@ -32,9 +31,7 @@ mypy_path = [
     "../../../tools/libpts",
 ]
 explicit_package_bases = true
-exclude = [
-    "(^|/)build/",
-]
+exclude = ["(^|/)build/"]
 
 [[tool.mypy.overrides]]
 module = "grpc.*"
@@ -66,6 +63,8 @@ dev = [
     "pytest",
     "types-protobuf",
     "types-portpicker",
+    "grpcio-tools",
+    "flit_core>=3.7.1",
 ]
 
 [tool.uv.workspace]
@@ -85,4 +84,5 @@ navi = { workspace = true }
 pts_bot = { workspace = true }
 libpts = { path = "../../../tools/libpts" }
 
-
+[tool.ruff]
+# Placeholder

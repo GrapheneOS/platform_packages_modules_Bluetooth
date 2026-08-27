@@ -82,7 +82,7 @@ static const char* INTEROP_STATIC_FILE_PATH = kStaticConfigFileConfigFile.c_str(
   case const:                  \
     return #const;
 
-static list_t* interop_list = NULL;
+static list_t* interop_list = nullptr;
 
 static bool interop_is_initialized = false;
 // protects operations on |interop_list|
@@ -296,7 +296,7 @@ static future_t* interop_init(void) {
 static future_t* interop_clean_up(void) {
   pthread_mutex_lock(&interop_list_lock);
   list_free(interop_list);
-  interop_list = NULL;
+  interop_list = nullptr;
   interop_is_initialized = false;
   pthread_mutex_unlock(&interop_list_lock);
   pthread_mutex_destroy(&interop_list_lock);
@@ -309,10 +309,10 @@ extern module_t interop_module;
 EXPORT_SYMBOL module_t interop_module = {
         .name = INTEROP_MODULE,
         .init = interop_init,
-        .start_up = NULL,
-        .shut_down = NULL,
+        .start_up = nullptr,
+        .shut_down = nullptr,
         .clean_up = interop_clean_up,
-        .dependencies = {NULL},
+        .dependencies = {nullptr},
 };
 
 // Local functions
@@ -412,8 +412,8 @@ static void interop_free_entry_(void* data) {
 }
 
 static void interop_lazy_init_(void) {
-  pthread_mutex_init(&interop_list_lock, NULL);
-  if (interop_list == NULL) {
+  pthread_mutex_init(&interop_list_lock, nullptr);
+  if (interop_list == nullptr) {
     interop_list = list_new(interop_free_entry_);
     load_config();
   }
@@ -423,7 +423,7 @@ static void interop_lazy_init_(void) {
 
 static int interop_config_init(void) {
   struct stat sts;
-  pthread_mutex_init(&file_lock, NULL);
+  pthread_mutex_init(&file_lock, nullptr);
   pthread_mutex_lock(&file_lock);
 
   if (!stat(INTEROP_STATIC_FILE_PATH, &sts) && sts.st_size) {
@@ -454,7 +454,7 @@ error:
 }
 
 static void interop_config_flush(void) {
-  log::assert_that(config_dynamic.get() != NULL, "assert failed: config_dynamic.get() != NULL");
+  log::assert_that(config_dynamic.get() != nullptr, "assert failed: config_dynamic.get() != NULL");
 
   pthread_mutex_lock(&file_lock);
   config_save(*config_dynamic, INTEROP_DYNAMIC_FILE_PATH);
@@ -462,7 +462,7 @@ static void interop_config_flush(void) {
 }
 
 static bool interop_config_remove(const std::string& section, const std::string& key) {
-  log::assert_that(config_dynamic.get() != NULL, "assert failed: config_dynamic.get() != NULL");
+  log::assert_that(config_dynamic.get() != nullptr, "assert failed: config_dynamic.get() != NULL");
 
   pthread_mutex_lock(&file_lock);
   bool ret = config_remove_key(config_dynamic.get(), section, key);
@@ -472,7 +472,7 @@ static bool interop_config_remove(const std::string& section, const std::string&
 }
 
 static bool interop_config_remove_section(const std::string& section) {
-  log::assert_that(config_dynamic.get() != NULL, "assert failed: config_dynamic.get() != NULL");
+  log::assert_that(config_dynamic.get() != nullptr, "assert failed: config_dynamic.get() != NULL");
 
   pthread_mutex_lock(&file_lock);
   bool ret = config_remove_section(config_dynamic.get(), section);
@@ -483,7 +483,7 @@ static bool interop_config_remove_section(const std::string& section) {
 
 static bool interop_config_set_str(const std::string& section, const std::string& key,
                                    const std::string& value) {
-  log::assert_that(config_dynamic.get() != NULL, "assert failed: config_dynamic.get() != NULL");
+  log::assert_that(config_dynamic.get() != nullptr, "assert failed: config_dynamic.get() != NULL");
 
   pthread_mutex_lock(&file_lock);
   config_set_string(config_dynamic.get(), section, key, value);
@@ -493,7 +493,7 @@ static bool interop_config_set_str(const std::string& section, const std::string
 }
 
 int interop_feature_name_to_feature_id(const char* feature_name) {
-  if (feature_name == NULL) {
+  if (feature_name == nullptr) {
     return -1;
   }
 
@@ -620,7 +620,7 @@ static bool interop_config_add_or_remove(interop_db_entry_t* db_entry, bool add)
 }
 
 static void interop_database_add_(interop_db_entry_t* db_entry, bool persist) {
-  interop_db_entry_t* ret_entry = NULL;
+  interop_db_entry_t* ret_entry = nullptr;
   bool match_found = interop_database_match(
           db_entry, &ret_entry,
           (interop_entry_type)(INTEROP_ENTRY_TYPE_STATIC | INTEROP_ENTRY_TYPE_DYNAMIC));
@@ -652,7 +652,7 @@ static bool interop_database_match(interop_db_entry_t* entry, interop_db_entry_t
   log::assert_that(entry != nullptr, "assert failed: entry != nullptr");
   bool found = false;
   pthread_mutex_lock(&interop_list_lock);
-  if (interop_list == NULL || list_length(interop_list) == 0) {
+  if (interop_list == nullptr || list_length(interop_list) == 0) {
     pthread_mutex_unlock(&interop_list_lock);
     return false;
   }
@@ -770,7 +770,7 @@ static bool interop_database_match(interop_db_entry_t* entry, interop_db_entry_t
 }
 
 static bool interop_database_remove_(interop_db_entry_t* entry) {
-  interop_db_entry_t* ret_entry = NULL;
+  interop_db_entry_t* ret_entry = nullptr;
 
   if (!interop_database_match(entry, &ret_entry,
                               (interop_entry_type)(INTEROP_ENTRY_TYPE_DYNAMIC))) {
@@ -811,7 +811,7 @@ static bool token_to_ul(char* token, uint16_t* ul) {
   token = trim(token);
   errno = 0;
   *ul = (uint16_t)strtoul(token, &e, 16);
-  if ((e != NULL) && errno != EINVAL && errno != ERANGE) {
+  if ((e != nullptr) && errno != EINVAL && errno != ERANGE) {
     ret_value = true;
   }
   return ret_value;
@@ -819,14 +819,14 @@ static bool token_to_ul(char* token, uint16_t* ul) {
 
 static bool get_vendor_product_id(char* vendorstr, uint16_t* vendor, uint16_t* product) {
   char* token;
-  char* saveptr = NULL;
+  char* saveptr = nullptr;
   bool ret_value = false;
 
-  if ((token = strtok_r(vendorstr, VENDOR_VALUE_SEPARATOR, &saveptr)) != NULL) {
+  if ((token = strtok_r(vendorstr, VENDOR_VALUE_SEPARATOR, &saveptr)) != nullptr) {
     ret_value = token_to_ul(token, vendor);
   }
 
-  if (ret_value && (token = strtok_r(NULL, VENDOR_VALUE_SEPARATOR, &saveptr)) != NULL) {
+  if (ret_value && (token = strtok_r(nullptr, VENDOR_VALUE_SEPARATOR, &saveptr)) != nullptr) {
     ret_value = token_to_ul(token, product);
   }
   return ret_value;
@@ -834,17 +834,17 @@ static bool get_vendor_product_id(char* vendorstr, uint16_t* vendor, uint16_t* p
 
 static bool get_addr_maxlat(char* str, char* bdaddrstr, uint16_t* max_lat) {
   char* token;
-  char* saveptr = NULL;
+  char* saveptr = nullptr;
   bool ret_value = false;
 
-  if ((token = strtok_r(str, VENDOR_VALUE_SEPARATOR, &saveptr)) != NULL) {
+  if ((token = strtok_r(str, VENDOR_VALUE_SEPARATOR, &saveptr)) != nullptr) {
     trim(token);
     osi_strlcpy(bdaddrstr, token, KEY_MAX_LENGTH);
   } else {
     return false;
   }
 
-  if ((token = strtok_r(NULL, VENDOR_VALUE_SEPARATOR, &saveptr)) != NULL) {
+  if ((token = strtok_r(nullptr, VENDOR_VALUE_SEPARATOR, &saveptr)) != nullptr) {
     ret_value = token_to_ul(token, max_lat);
   }
   return ret_value;
@@ -852,12 +852,12 @@ static bool get_addr_maxlat(char* str, char* bdaddrstr, uint16_t* max_lat) {
 
 static bool get_addr_range(char* str, RawAddress* addr_start, RawAddress* addr_end) {
   char* token;
-  char* saveptr = NULL;
+  char* saveptr = nullptr;
   bool ret_value = false;
   char addr_start_str[18] = {'\0'};
   char addr_end_str[18] = {'\0'};
 
-  if ((token = strtok_r(str, VENDOR_VALUE_SEPARATOR, &saveptr)) != NULL) {
+  if ((token = strtok_r(str, VENDOR_VALUE_SEPARATOR, &saveptr)) != nullptr) {
     trim(token);
     osi_strlcpy(addr_start_str, token, 18);
     if (!interop_addr_from_str(addr_start_str, addr_start)) {
@@ -867,7 +867,7 @@ static bool get_addr_range(char* str, RawAddress* addr_start, RawAddress* addr_e
     return false;
   }
 
-  if ((token = strtok_r(NULL, VENDOR_VALUE_SEPARATOR, &saveptr)) != NULL) {
+  if ((token = strtok_r(nullptr, VENDOR_VALUE_SEPARATOR, &saveptr)) != nullptr) {
     trim(token);
     osi_strlcpy(addr_end_str, token, 18);
     if (interop_addr_from_str(addr_end_str, addr_end)) {
@@ -879,17 +879,17 @@ static bool get_addr_range(char* str, RawAddress* addr_start, RawAddress* addr_e
 
 static bool get_addr_lmp_ver(char* str, char* bdaddrstr, uint8_t* lmp_ver, uint16_t* lmp_sub_ver) {
   char* token;
-  char* saveptr = NULL;
+  char* saveptr = nullptr;
   char* e;
 
-  if ((token = strtok_r(str, VENDOR_VALUE_SEPARATOR, &saveptr)) != NULL) {
+  if ((token = strtok_r(str, VENDOR_VALUE_SEPARATOR, &saveptr)) != nullptr) {
     trim(token);
     osi_strlcpy(bdaddrstr, token, KEY_MAX_LENGTH);
   } else {
     return false;
   }
 
-  if ((token = strtok_r(NULL, VENDOR_VALUE_SEPARATOR, &saveptr)) != NULL) {
+  if ((token = strtok_r(nullptr, VENDOR_VALUE_SEPARATOR, &saveptr)) != nullptr) {
     trim(token);
     errno = 0;
     *lmp_ver = (uint8_t)strtoul(token, &e, 16);
@@ -900,7 +900,7 @@ static bool get_addr_lmp_ver(char* str, char* bdaddrstr, uint8_t* lmp_ver, uint1
     return false;
   }
 
-  if ((token = strtok_r(NULL, VENDOR_VALUE_SEPARATOR, &saveptr)) != NULL) {
+  if ((token = strtok_r(nullptr, VENDOR_VALUE_SEPARATOR, &saveptr)) != nullptr) {
     return token_to_ul(token, lmp_sub_ver);
   }
   return false;
@@ -1257,7 +1257,7 @@ bool interop_database_match_manufacturer(const interop_feature_t feature, uint16
   entry.entry_type.mnfr_entry.manufacturer = manufacturer;
 
   if (interop_database_match(
-              &entry, NULL,
+              &entry, nullptr,
               (interop_entry_type)(INTEROP_ENTRY_TYPE_STATIC | INTEROP_ENTRY_TYPE_DYNAMIC))) {
     log::warn("Device with manufacturer id: {} is a match for interop workaround {}", manufacturer,
               interop_feature_string_(feature));
@@ -1280,7 +1280,7 @@ bool interop_database_match_name(const interop_feature_t feature, const char* na
   entry.entry_type.name_entry.length = strlen(entry.entry_type.name_entry.name);
 
   if (interop_database_match(
-              &entry, NULL,
+              &entry, nullptr,
               (interop_entry_type)(INTEROP_ENTRY_TYPE_STATIC | INTEROP_ENTRY_TYPE_DYNAMIC))) {
     log::warn("Device with name: {} is a match for interop workaround {}", name,
               interop_feature_string_(feature));
@@ -1299,7 +1299,7 @@ bool interop_database_match_addr(const interop_feature_t feature, RawAddress add
   entry.entry_type.addr_entry.length = sizeof(RawAddress);
 
   if (interop_database_match(
-              &entry, NULL,
+              &entry, nullptr,
               (interop_entry_type)(INTEROP_ENTRY_TYPE_STATIC | INTEROP_ENTRY_TYPE_DYNAMIC))) {
     log::warn("Device {} is a match for interop workaround {}.", addr,
               interop_feature_string_(feature));
@@ -1311,7 +1311,7 @@ bool interop_database_match_addr(const interop_feature_t feature, RawAddress add
   entry.entry_type.addr_range_entry.addr_start = addr;
   entry.entry_type.addr_range_entry.feature = (interop_feature_t)feature;
 
-  if (interop_database_match(&entry, NULL, (interop_entry_type)(INTEROP_ENTRY_TYPE_STATIC))) {
+  if (interop_database_match(&entry, nullptr, (interop_entry_type)(INTEROP_ENTRY_TYPE_STATIC))) {
     log::warn("Device {} is a match for interop workaround {}.", addr,
               interop_feature_string_(feature));
     return true;
@@ -1330,7 +1330,7 @@ bool interop_database_match_vndr_prdt(const interop_feature_t feature, uint16_t 
   entry.entry_type.vnr_pdt_entry.vendor_id = vendor_id;
   entry.entry_type.vnr_pdt_entry.product_id = product_id;
   if (interop_database_match(
-              &entry, NULL,
+              &entry, nullptr,
               (interop_entry_type)(INTEROP_ENTRY_TYPE_STATIC | INTEROP_ENTRY_TYPE_DYNAMIC))) {
     log::warn("Device with vendor_id: {} product_id: {} is a match for interop workaround {}",
               vendor_id, product_id, interop_feature_string_(feature));
@@ -1343,7 +1343,7 @@ bool interop_database_match_vndr_prdt(const interop_feature_t feature, uint16_t 
 bool interop_database_match_addr_get_max_lat(const interop_feature_t feature, RawAddress addr,
                                              uint16_t* max_lat) {
   interop_db_entry_t entry;
-  interop_db_entry_t* ret_entry = NULL;
+  interop_db_entry_t* ret_entry = nullptr;
 
   entry.bl_type = INTEROP_BL_TYPE_SSR_MAX_LAT;
 
@@ -1370,7 +1370,7 @@ bool interop_database_match_version(const interop_feature_t feature, uint16_t ve
   entry.entry_type.version_entry.feature = (interop_feature_t)feature;
   entry.entry_type.version_entry.version = version;
   if (interop_database_match(
-              &entry, NULL,
+              &entry, nullptr,
               (interop_entry_type)(INTEROP_ENTRY_TYPE_STATIC | INTEROP_ENTRY_TYPE_DYNAMIC))) {
     log::warn("Device with version: 0x{:04x} is a match for interop workaround {}", version,
               interop_feature_string_(feature));
@@ -1383,7 +1383,7 @@ bool interop_database_match_version(const interop_feature_t feature, uint16_t ve
 bool interop_database_match_addr_get_lmp_ver(const interop_feature_t feature, RawAddress addr,
                                              uint8_t* lmp_ver, uint16_t* lmp_sub_ver) {
   interop_db_entry_t entry;
-  interop_db_entry_t* ret_entry = NULL;
+  interop_db_entry_t* ret_entry = nullptr;
 
   entry.bl_type = INTEROP_BL_TYPE_LMP_VERSION;
 
@@ -1456,7 +1456,7 @@ bool interop_database_remove_addr(const interop_feature_t feature, RawAddress ad
 }
 
 bool interop_database_remove_feature(const interop_feature_t feature) {
-  if (interop_list == NULL || list_length(interop_list) == 0) {
+  if (interop_list == nullptr || list_length(interop_list) == 0) {
     return false;
   }
 

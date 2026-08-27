@@ -164,7 +164,7 @@ tCONN_ID gatt_profile_find_conn_id_by_bd_addr(const RawAddress& remote_bda) {
  ******************************************************************************/
 static tGATT_PROFILE_CLCB* gatt_profile_find_clcb_by_conn_id(tCONN_ID conn_id) {
   uint8_t i_clcb;
-  tGATT_PROFILE_CLCB* p_clcb = NULL;
+  tGATT_PROFILE_CLCB* p_clcb = nullptr;
 
   for (i_clcb = 0, p_clcb = gatt_cb.profile_clcb; i_clcb < GATT_MAX_APPS; i_clcb++, p_clcb++) {
     if (p_clcb->in_use && p_clcb->conn_id == conn_id) {
@@ -172,7 +172,7 @@ static tGATT_PROFILE_CLCB* gatt_profile_find_clcb_by_conn_id(tCONN_ID conn_id) {
     }
   }
 
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -187,7 +187,7 @@ static tGATT_PROFILE_CLCB* gatt_profile_find_clcb_by_conn_id(tCONN_ID conn_id) {
 static tGATT_PROFILE_CLCB* gatt_profile_find_clcb_by_bd_addr(const RawAddress& bda,
                                                              tBT_TRANSPORT transport) {
   uint8_t i_clcb;
-  tGATT_PROFILE_CLCB* p_clcb = NULL;
+  tGATT_PROFILE_CLCB* p_clcb = nullptr;
 
   for (i_clcb = 0, p_clcb = gatt_cb.profile_clcb; i_clcb < GATT_MAX_APPS; i_clcb++, p_clcb++) {
     if (p_clcb->in_use && p_clcb->transport == transport && p_clcb->connected &&
@@ -196,7 +196,7 @@ static tGATT_PROFILE_CLCB* gatt_profile_find_clcb_by_bd_addr(const RawAddress& b
     }
   }
 
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -213,7 +213,7 @@ static tGATT_PROFILE_CLCB* gatt_profile_find_clcb_by_bd_addr(const RawAddress& b
 static tGATT_PROFILE_CLCB* gatt_profile_clcb_alloc(tCONN_ID conn_id, const RawAddress& bda,
                                                    tBT_TRANSPORT tranport) {
   uint8_t i_clcb = 0;
-  tGATT_PROFILE_CLCB* p_clcb = NULL;
+  tGATT_PROFILE_CLCB* p_clcb = nullptr;
 
   for (i_clcb = 0, p_clcb = gatt_cb.profile_clcb; i_clcb < GATT_MAX_APPS; i_clcb++, p_clcb++) {
     if (!p_clcb->in_use) {
@@ -229,7 +229,7 @@ static tGATT_PROFILE_CLCB* gatt_profile_clcb_alloc(tCONN_ID conn_id, const RawAd
     return p_clcb;
   }
 
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -384,7 +384,7 @@ static tGATT_STATUS proc_write_req(tCONN_ID conn_id, uint16_t handle, uint8_t* v
           tGATTS_SRV_CHG_REQ req;
           req.srv_chg = *p_srv_chg_clt;
           if (gatt_cb.cb_info.p_srv_chg_callback) {
-            (*gatt_cb.cb_info.p_srv_chg_callback)(GATTS_SRV_CHG_CMD_UPDATE_CLIENT, &req, NULL);
+            (*gatt_cb.cb_info.p_srv_chg_callback)(GATTS_SRV_CHG_CMD_UPDATE_CLIENT, &req, nullptr);
           }
         }
       }
@@ -452,7 +452,7 @@ static void gatt_connect_cback(AppId /* app_id */, const RawAddress& bda, tCONN_
   }
 
   tGATT_PROFILE_CLCB* p_clcb = gatt_profile_find_clcb_by_bd_addr(bda, transport);
-  if (p_clcb == NULL) {
+  if (p_clcb == nullptr) {
     return;
   }
 
@@ -560,7 +560,7 @@ static void gatt_disc_res_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type,
                                 tGATT_DISC_RES* p_data) {
   tGATT_PROFILE_CLCB* p_clcb = gatt_profile_find_clcb_by_conn_id(conn_id);
 
-  if (p_clcb == NULL) {
+  if (p_clcb == nullptr) {
     return;
   }
 
@@ -602,7 +602,7 @@ static void gatt_disc_res_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type,
 static void gatt_disc_cmpl_cback(tCONN_ID conn_id, tGATT_DISC_TYPE /* disc_type */,
                                  tGATT_STATUS status) {
   tGATT_PROFILE_CLCB* p_clcb = gatt_profile_find_clcb_by_conn_id(conn_id);
-  if (p_clcb == NULL) {
+  if (p_clcb == nullptr) {
     log::warn("Unable to find gatt profile after discovery complete");
     return;
   }
@@ -843,11 +843,11 @@ static void gatt_cl_start_config_ccc(tGATT_PROFILE_CLCB* p_clcb) {
 void GATT_LE_ConfigServiceChangeCCC(const RawAddress& remote_bda, bool /* enable */) {
   tGATT_PROFILE_CLCB* p_clcb = gatt_profile_find_clcb_by_bd_addr(remote_bda, BT_TRANSPORT_LE);
 
-  if (p_clcb == NULL) {
+  if (p_clcb == nullptr) {
     p_clcb = gatt_profile_clcb_alloc(0, remote_bda, BT_TRANSPORT_LE);
   }
 
-  if (p_clcb == NULL) {
+  if (p_clcb == nullptr) {
     return;
   }
 

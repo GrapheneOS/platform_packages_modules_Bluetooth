@@ -64,15 +64,15 @@ static const tL2CAP_APPL_INFO dev_reg_info = {hidd_l2cif_connect_ind,
                                               hidd_l2cif_config_ind,
                                               hidd_l2cif_config_cfm,
                                               hidd_l2cif_disconnect_ind,
-                                              NULL,
+                                              nullptr,
                                               hidd_l2cif_data_ind,
                                               hidd_l2cif_cong_ind,
-                                              NULL,
+                                              nullptr,
                                               hidd_on_l2cap_error,
-                                              NULL,
-                                              NULL,
-                                              NULL,
-                                              NULL};
+                                              nullptr,
+                                              nullptr,
+                                              nullptr,
+                                              nullptr};
 
 static const char* state_text(const tHIDD_DEV_STATE& state) {
   switch (state) {
@@ -134,7 +134,7 @@ static void hidd_check_config_done() {
     hidd_update_conn_state(HID_CONN_STATE_CONNECTED);
     hidd_update_dev_state(HIDD_DEV_CONNECTED);
 
-    hd_cb.callback(hd_cb.device.addr, HID_DHOST_EVT_OPEN, 0, NULL);
+    hd_cb.callback(hd_cb.device.addr, HID_DHOST_EVT_OPEN, 0, nullptr);
 
     // send outstanding data on intr
     if (hd_cb.pending_data) {
@@ -143,7 +143,7 @@ static void hidd_check_config_done() {
           tL2CAP_DW_RESULT::SUCCESS) {
         log::warn("Unable to write L2CAP data cid:{} len:{}", p_hcon->intr_cid, len);
       }
-      hd_cb.pending_data = NULL;
+      hd_cb.pending_data = nullptr;
     }
   }
 }
@@ -239,7 +239,7 @@ static void hidd_on_l2cap_error(uint16_t /* lcid */, tL2CAP_CONN result) {
 
   // NOTE that the client doesn't care about error code
   hd_cb.callback(hd_cb.device.addr, HID_DHOST_EVT_CLOSE, HID_L2CAP_CONN_FAIL | (uint32_t)result,
-                 NULL);
+                 nullptr);
 }
 
 /*******************************************************************************
@@ -353,7 +353,7 @@ static void hidd_l2cif_config_cfm(uint16_t cid, uint16_t /* initiator */, tL2CAP
         hidd_update_conn_state(HID_CONN_STATE_UNUSED);
 
         log::error("could not start L2CAP connection for INTR");
-        hd_cb.callback(hd_cb.device.addr, HID_DHOST_EVT_CLOSE, HID_ERR_L2CAP_FAILED, NULL);
+        hd_cb.callback(hd_cb.device.addr, HID_DHOST_EVT_CLOSE, HID_ERR_L2CAP_FAILED, nullptr);
         bluetooth::metrics::Counter(
                 bluetooth::metrics::CounterKey::HIDD_ERR_L2CAP_NOT_STARTED_INCOMING);
         return;
@@ -400,13 +400,13 @@ static void hidd_l2cif_disconnect_ind(uint16_t cid, bool ack_needed) {
     // clean any outstanding data on intr
     if (hd_cb.pending_data) {
       osi_free(hd_cb.pending_data);
-      hd_cb.pending_data = NULL;
+      hd_cb.pending_data = nullptr;
     }
 
     hidd_update_dev_state(HIDD_DEV_NO_CONN);
     hidd_update_conn_state(HID_CONN_STATE_UNUSED);
 
-    hd_cb.callback(hd_cb.device.addr, HID_DHOST_EVT_CLOSE, p_hcon->disc_reason, NULL);
+    hd_cb.callback(hd_cb.device.addr, HID_DHOST_EVT_CLOSE, p_hcon->disc_reason, nullptr);
   }
 }
 
@@ -444,10 +444,10 @@ static void hidd_l2cif_disconnect(uint16_t cid) {
     hidd_update_conn_state(HID_CONN_STATE_UNUSED);
 
     if (hd_cb.pending_vc_unplug) {
-      hd_cb.callback(hd_cb.device.addr, HID_DHOST_EVT_VC_UNPLUG, p_hcon->disc_reason, NULL);
+      hd_cb.callback(hd_cb.device.addr, HID_DHOST_EVT_VC_UNPLUG, p_hcon->disc_reason, nullptr);
       hd_cb.pending_vc_unplug = FALSE;
     } else {
-      hd_cb.callback(hd_cb.device.addr, HID_DHOST_EVT_CLOSE, p_hcon->disc_reason, NULL);
+      hd_cb.callback(hd_cb.device.addr, HID_DHOST_EVT_CLOSE, p_hcon->disc_reason, nullptr);
     }
   }
 }
@@ -537,7 +537,7 @@ static void hidd_l2cif_data_ind(uint16_t cid, BT_HDR* p_msg) {
 
     case HID_TRANS_GET_IDLE:
       hidd_conn_send_data(HID_CHANNEL_CTRL, HID_TRANS_DATA, HID_PAR_REP_TYPE_OTHER,
-                          hd_cb.device.idle_time, 0, NULL);
+                          hd_cb.device.idle_time, 0, nullptr);
       osi_free(p_msg);
       break;
 
@@ -554,36 +554,36 @@ static void hidd_l2cif_data_ind(uint16_t cid, BT_HDR* p_msg) {
         }
       }
       if (!err) {
-        hidd_conn_send_data(0, HID_TRANS_HANDSHAKE, HID_PAR_HANDSHAKE_RSP_SUCCESS, 0, 0, NULL);
+        hidd_conn_send_data(0, HID_TRANS_HANDSHAKE, HID_PAR_HANDSHAKE_RSP_SUCCESS, 0, 0, nullptr);
       } else {
         hidd_conn_send_data(0, HID_TRANS_HANDSHAKE, HID_PAR_HANDSHAKE_RSP_ERR_INVALID_PARAM, 0, 0,
-                            NULL);
+                            nullptr);
       }
       osi_free(p_msg);
       break;
 
     case HID_TRANS_GET_PROTOCOL:
       hidd_conn_send_data(HID_CHANNEL_CTRL, HID_TRANS_DATA, HID_PAR_REP_TYPE_OTHER,
-                          !hd_cb.device.boot_mode, 0, NULL);
+                          !hd_cb.device.boot_mode, 0, nullptr);
       osi_free(p_msg);
       break;
 
     case HID_TRANS_SET_PROTOCOL:
       hd_cb.device.boot_mode = !(param & HID_PAR_PROTOCOL_MASK);
       hd_cb.callback(hd_cb.device.addr, HID_DHOST_EVT_SET_PROTOCOL, param & HID_PAR_PROTOCOL_MASK,
-                     NULL);
-      hidd_conn_send_data(0, HID_TRANS_HANDSHAKE, HID_PAR_HANDSHAKE_RSP_SUCCESS, 0, 0, NULL);
+                     nullptr);
+      hidd_conn_send_data(0, HID_TRANS_HANDSHAKE, HID_PAR_HANDSHAKE_RSP_SUCCESS, 0, 0, nullptr);
       osi_free(p_msg);
       break;
 
     case HID_TRANS_CONTROL:
       switch (param) {
         case HID_PAR_CONTROL_SUSPEND:
-          hd_cb.callback(hd_cb.device.addr, HID_DHOST_EVT_SUSPEND, 0, NULL);
+          hd_cb.callback(hd_cb.device.addr, HID_DHOST_EVT_SUSPEND, 0, nullptr);
           break;
 
         case HID_PAR_CONTROL_EXIT_SUSPEND:
-          hd_cb.callback(hd_cb.device.addr, HID_DHOST_EVT_EXIT_SUSPEND, 0, NULL);
+          hd_cb.callback(hd_cb.device.addr, HID_DHOST_EVT_EXIT_SUSPEND, 0, nullptr);
           break;
 
         case HID_PAR_CONTROL_VIRTUAL_CABLE_UNPLUG:
@@ -601,7 +601,7 @@ static void hidd_l2cif_data_ind(uint16_t cid, BT_HDR* p_msg) {
     default:
       log::warn("got unsupported msg ({})", msg_type);
       hidd_conn_send_data(0, HID_TRANS_HANDSHAKE, HID_PAR_HANDSHAKE_RSP_ERR_UNSUPPORTED_REQ, 0, 0,
-                          NULL);
+                          nullptr);
       osi_free(p_msg);
       break;
   }
@@ -700,7 +700,7 @@ tHID_STATUS hidd_conn_initiate(void) {
   if ((p_dev->conn.ctrl_cid = stack::l2cap::get_interface().L2CA_ConnectReqWithSecurity(
                HID_PSM_CONTROL, p_dev->addr, BTM_SEC_AUTHENTICATE | BTM_SEC_ENCRYPT)) == 0) {
     log::error("could not start L2CAP connection");
-    hd_cb.callback(hd_cb.device.addr, HID_DHOST_EVT_CLOSE, HID_ERR_L2CAP_FAILED, NULL);
+    hd_cb.callback(hd_cb.device.addr, HID_DHOST_EVT_CLOSE, HID_ERR_L2CAP_FAILED, nullptr);
     bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::HIDD_ERR_L2CAP_FAILED_INITIATE);
   } else {
     hidd_update_conn_state(HID_CONN_STATE_CONNECTING_CTRL);
@@ -724,7 +724,7 @@ tHID_STATUS hidd_conn_disconnect(void) {
   // clean any outstanding data on intr
   if (hd_cb.pending_data) {
     osi_free(hd_cb.pending_data);
-    hd_cb.pending_data = NULL;
+    hd_cb.pending_data = nullptr;
   }
 
   tHID_CONN* p_hcon = &hd_cb.device.conn;
@@ -801,7 +801,7 @@ tHID_STATUS hidd_conn_send_data(uint8_t channel, uint8_t msg_type, uint8_t param
   }
 
   p_buf = (BT_HDR*)osi_malloc(buf_size);
-  if (p_buf == NULL) {
+  if (p_buf == nullptr) {
     log::error("Out of memory!");
     bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::HIDD_ERR_NO_RESOURCES);
     return HID_ERR_NO_RESOURCES;
@@ -823,7 +823,7 @@ tHID_STATUS hidd_conn_send_data(uint8_t channel, uint8_t msg_type, uint8_t param
     p_buf->len++;
   }
 
-  if (len > 0 && p_data != NULL) {
+  if (len > 0 && p_data != nullptr) {
     memcpy(p_out, p_data, len);
     p_buf->len += len;
   }

@@ -54,6 +54,7 @@ import org.mockito.Mock
 import org.mockito.hamcrest.MockitoHamcrest.argThat
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
@@ -392,6 +393,54 @@ class HidDeviceServiceTest {
         service.onApplicationStateChangedFromNative(device, false)
         assertThat(looper.dispatchAll()).isEqualTo(1)
         verify(callback).onAppStatusChanged(device, false)
+    }
+
+    @Test
+    fun testUidImportanceChange_mismatchedUid_doesNotUnregister() {
+        val listenerCaptor = argumentCaptor<ActivityManager.OnUidImportanceListener>()
+        val activityManager = adapterService.getSystemService(ActivityManager::class.java)!!
+        verify(activityManager).addOnUidImportanceListener(listenerCaptor.capture(), any())
+
+        doReturn(true)
+            .whenever(nativeInterface)
+            .registerApp(any(), any(), any(), any(), any(), anyOrNull(), anyOrNull())
+        assertThat(service.registerApp(settings, null, null, callback)).isTrue()
+
+        // Trigger importance change for a DIFFERENT uid (e.g., 99999)
+        val mismatchedUid = 99999
+        listenerCaptor.lastValue.onUidImportance(
+            mismatchedUid,
+            ActivityManager.RunningAppProcessInfo.IMPORTANCE_GONE,
+        )
+        looper.dispatchAll()
+
+        // Verify unregisterApp is NOT called for mismatched uid
+        verify(nativeInterface, never()).unregisterApp()
+    }
+
+    @Test
+    fun testUidImportanceChange_matchingUid_unregisters() {
+        val listenerCaptor = argumentCaptor<ActivityManager.OnUidImportanceListener>()
+        val activityManager = adapterService.getSystemService(ActivityManager::class.java)!!
+        verify(activityManager).addOnUidImportanceListener(listenerCaptor.capture(), any())
+
+        doReturn(true)
+            .whenever(nativeInterface)
+            .registerApp(any(), any(), any(), any(), any(), anyOrNull(), anyOrNull())
+        doReturn(true).whenever(nativeInterface).unregisterApp()
+        assertThat(service.registerApp(settings, null, null, callback)).isTrue()
+
+        // Trigger importance change for the registered caller uid (Binder.getCallingUid() =
+        // Process.myUid())
+        val callerUid = Binder.getCallingUid()
+        listenerCaptor.lastValue.onUidImportance(
+            callerUid,
+            ActivityManager.RunningAppProcessInfo.IMPORTANCE_GONE,
+        )
+        looper.dispatchAll()
+
+        // Verify unregisterApp is called for matching uid
+        verify(nativeInterface).unregisterApp()
     }
 
     companion object {

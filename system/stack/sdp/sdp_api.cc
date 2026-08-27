@@ -85,7 +85,7 @@ bool SDP_InitDiscoveryDb(tSDP_DISCOVERY_DB* p_db, uint32_t len, uint16_t num_uui
   uint16_t xx;
 
   /* verify the parameters */
-  if (p_db == NULL || (sizeof(tSDP_DISCOVERY_DB) > len) || num_attr > SDP_MAX_ATTR_FILTERS ||
+  if (p_db == nullptr || (sizeof(tSDP_DISCOVERY_DB) > len) || num_attr > SDP_MAX_ATTR_FILTERS ||
       num_uuid > SDP_MAX_UUID_FILTERS) {
     log::error("SDP_InitDiscoveryDb Illegal param: p_db {}, len {}, num_uuid {}, num_attr {}",
                std::format_ptr(p_db), len, num_uuid, num_attr);
@@ -97,7 +97,7 @@ bool SDP_InitDiscoveryDb(tSDP_DISCOVERY_DB* p_db, uint32_t len, uint16_t num_uui
 
   p_db->mem_size = len - sizeof(tSDP_DISCOVERY_DB);
   p_db->mem_free = p_db->mem_size;
-  p_db->p_first_rec = NULL;
+  p_db->p_first_rec = nullptr;
   p_db->p_free_mem = (uint8_t*)(p_db + 1);
 
   for (xx = 0; xx < num_uuid; xx++) {
@@ -262,7 +262,7 @@ tSDP_DISC_ATTR* SDP_FindAttributeInRec(const tSDP_DISC_REC* p_rec, uint16_t attr
   }
 
   /* If here, no matching attribute found */
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -393,8 +393,8 @@ tSDP_DISC_REC* SDP_FindServiceInDb(const tSDP_DISCOVERY_DB* p_db, uint16_t servi
   tSDP_DISC_ATTR *p_attr, *p_sattr, *p_extra_sattr;
 
   /* Must have a valid database */
-  if (p_db == NULL) {
-    return NULL;
+  if (p_db == nullptr) {
+    return nullptr;
   }
 
   if (!p_start_rec) {
@@ -459,7 +459,7 @@ tSDP_DISC_REC* SDP_FindServiceInDb(const tSDP_DISCOVERY_DB* p_db, uint16_t servi
     p_rec = p_rec->p_next_rec;
   }
   /* If here, no matching UUID found */
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -483,8 +483,8 @@ tSDP_DISC_REC* SDP_FindServiceInDb_128bit(const tSDP_DISCOVERY_DB* p_db,
   tSDP_DISC_ATTR *p_attr, *p_sattr;
 
   /* Must have a valid database */
-  if (p_db == NULL) {
-    return NULL;
+  if (p_db == nullptr) {
+    return nullptr;
   }
 
   if (!p_start_rec) {
@@ -518,7 +518,7 @@ tSDP_DISC_REC* SDP_FindServiceInDb_128bit(const tSDP_DISCOVERY_DB* p_db,
     p_rec = p_rec->p_next_rec;
   }
   /* If here, no matching UUID found */
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -543,8 +543,8 @@ tSDP_DISC_REC* SDP_FindServiceUUIDInDb(const tSDP_DISCOVERY_DB* p_db, const Uuid
   tSDP_DISC_ATTR *p_attr, *p_sattr;
 
   /* Must have a valid database */
-  if (p_db == NULL) {
-    return NULL;
+  if (p_db == nullptr) {
+    return nullptr;
   }
 
   if (!p_start_rec) {
@@ -580,7 +580,7 @@ tSDP_DISC_REC* SDP_FindServiceUUIDInDb(const tSDP_DISCOVERY_DB* p_db, const Uuid
     p_rec = p_rec->p_next_rec;
   }
   /* If here, no matching UUID found */
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -757,7 +757,7 @@ tSDP_STATUS SDP_DiDiscover(const RawAddress& remote_device, tSDP_DISCOVERY_DB* p
   /* build uuid for db init */
   Uuid init_uuid = Uuid::From16Bit(di_uuid);
 
-  if (SDP_InitDiscoveryDb(p_db, len, num_uuids, &init_uuid, 0, NULL)) {
+  if (SDP_InitDiscoveryDb(p_db, len, num_uuids, &init_uuid, 0, nullptr)) {
     log::info("Starting SDP DiDiscover peer:{}", remote_device);
     if (SDP_ServiceSearchRequest(remote_device, p_db, p_cb)) {
       result = tSDP_STATUS::SDP_SUCCESS;
@@ -778,7 +778,7 @@ tSDP_STATUS SDP_DiDiscover(const RawAddress& remote_device, tSDP_DISCOVERY_DB* p
  ******************************************************************************/
 uint8_t SDP_GetNumDiRecords(const tSDP_DISCOVERY_DB* p_db) {
   uint8_t num_records = 0;
-  tSDP_DISC_REC* p_curr_record = NULL;
+  tSDP_DISC_REC* p_curr_record = nullptr;
 
   do {
     p_curr_record = SDP_FindServiceInDb(p_db, UUID_SERVCLASS_PNP_INFORMATION, p_curr_record);
@@ -802,7 +802,7 @@ uint8_t SDP_GetNumDiRecords(const tSDP_DISCOVERY_DB* p_db) {
  ******************************************************************************/
 static void SDP_AttrStringCopy(char* dst, const tSDP_DISC_ATTR* p_attr, uint16_t dst_size,
                                uint8_t expected_type) {
-  if (dst == NULL) {
+  if (dst == nullptr) {
     return;
   }
 
@@ -841,7 +841,7 @@ tSDP_STATUS SDP_GetDiRecord(uint8_t get_record_index, tSDP_DI_GET_RECORD* p_devi
   tSDP_STATUS result = tSDP_STATUS::SDP_NO_DI_RECORD_FOUND;
   uint8_t curr_record_index = 1;
 
-  tSDP_DISC_REC* p_curr_record = NULL;
+  tSDP_DISC_REC* p_curr_record = nullptr;
 
   /* find the requested SDP record in the discovery database */
   do {
@@ -856,7 +856,7 @@ tSDP_STATUS SDP_GetDiRecord(uint8_t get_record_index, tSDP_DI_GET_RECORD* p_devi
 
   if (result == tSDP_STATUS::SDP_SUCCESS) {
     /* copy the information from the SDP record to the DI record */
-    tSDP_DISC_ATTR* p_curr_attr = NULL;
+    tSDP_DISC_ATTR* p_curr_attr = nullptr;
 
     /* ClientExecutableURL is optional */
     p_curr_attr = SDP_FindAttributeInRec(p_curr_record, ATTR_ID_CLIENT_EXE_URL);
@@ -951,7 +951,7 @@ tSDP_STATUS SDP_SetLocalDiRecord(const tSDP_DI_RECORD* p_device_info, uint32_t* 
   uint8_t u8;
 
   *p_handle = 0;
-  if (p_device_info == NULL) {
+  if (p_device_info == nullptr) {
     return tSDP_STATUS::SDP_ILLEGAL_PARAMETER;
   }
 

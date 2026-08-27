@@ -118,7 +118,7 @@ mod tests {
                         )],
                     }),
                 ),
-                (String::from("bytes"), wrap_variant(vec![1 as u8, 2, 3])),
+                (String::from("bytes"), wrap_variant(vec![1_u8, 2, 3])),
                 (
                     String::from("dict"),
                     wrap_variant(HashMap::from([

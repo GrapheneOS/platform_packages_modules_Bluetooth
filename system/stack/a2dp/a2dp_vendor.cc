@@ -323,7 +323,7 @@ const tA2DP_ENCODER_INTERFACE* A2DP_VendorGetEncoderInterface(const uint8_t* p_c
 
   // Add checks based on <vendor_id, codec_id>
 
-  return NULL;
+  return nullptr;
 }
 
 const tA2DP_DECODER_INTERFACE* A2DP_VendorGetDecoderInterface(const uint8_t* p_codec_info) {
@@ -338,7 +338,7 @@ const tA2DP_DECODER_INTERFACE* A2DP_VendorGetDecoderInterface(const uint8_t* p_c
     return A2DP_VendorGetDecoderInterfaceOpus(p_codec_info);
   }
 
-  return NULL;
+  return nullptr;
 }
 
 btav_a2dp_codec_index_t A2DP_VendorSourceCodecIndex(const uint8_t* p_codec_info) {

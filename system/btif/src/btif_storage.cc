@@ -141,7 +141,7 @@ static bool prop2cfg(const RawAddress* addr, bt_property_t* prop) {
   }
   switch (prop->type) {
     case BT_PROPERTY_REMOTE_DEVICE_TIMESTAMP:
-      btif_config_set_int(bdstr, BTIF_STORAGE_KEY_TIMESTAMP, static_cast<int>(time(NULL)));
+      btif_config_set_int(bdstr, BTIF_STORAGE_KEY_TIMESTAMP, static_cast<int>(time(nullptr)));
       break;
     case BT_PROPERTY_BDNAME: {
       if (!addr) {
@@ -317,7 +317,7 @@ static bool cfg2prop(const RawAddress* addr, bt_property_t* prop) {
         prop->len = num_uuids * sizeof(Uuid);
         ret = true;
       } else {
-        prop->val = NULL;
+        prop->val = nullptr;
         prop->len = 0;
       }
     } break;
@@ -430,7 +430,7 @@ bt_status_t btif_in_fetch_bonded_device(const std::string& bdstr) {
       bt_linkkey_file_found = false;
     }
   }
-  if ((btif_in_fetch_bonded_ble_device(bdstr, false, NULL) != BT_STATUS_SUCCESS) &&
+  if ((btif_in_fetch_bonded_ble_device(bdstr, false, nullptr) != BT_STATUS_SUCCESS) &&
       (!bt_linkkey_file_found)) {
     return BT_STATUS_DEVICE_NOT_FOUND;
   }
@@ -731,7 +731,7 @@ bt_status_t btif_storage_get_adapter_property(bt_property_t* property) {
   }
 
   /* fall through for other properties */
-  if (!cfg2prop(NULL, property)) {
+  if (!cfg2prop(nullptr, property)) {
     return btif_dm_get_adapter_property(property);
   }
   return BT_STATUS_SUCCESS;
@@ -749,7 +749,7 @@ bt_status_t btif_storage_get_adapter_property(bt_property_t* property) {
  *
  ******************************************************************************/
 bt_status_t btif_storage_set_adapter_property(bt_property_t* property) {
-  return prop2cfg(NULL, property) ? BT_STATUS_SUCCESS : BT_STATUS_FAIL;
+  return prop2cfg(nullptr, property) ? BT_STATUS_SUCCESS : BT_STATUS_FAIL;
 }
 
 /** Helper function for fetching a bt_property of a remote device. */

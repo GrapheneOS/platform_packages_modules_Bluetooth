@@ -154,7 +154,7 @@ void a2dp_vendor_ldac_encoder_init(const tA2DP_ENCODER_INIT_PEER_PARAMS* p_peer_
   a2dp_ldac_encoder_cb.enqueue_callback = enqueue_callback;
   a2dp_ldac_encoder_cb.peer_params = *p_peer_params;
   a2dp_ldac_encoder_cb.timestamp = 0;
-  a2dp_ldac_encoder_cb.ldac_abr_handle = NULL;
+  a2dp_ldac_encoder_cb.ldac_abr_handle = nullptr;
   a2dp_ldac_encoder_cb.has_ldac_abr_handle = false;
   a2dp_ldac_encoder_cb.last_ldac_abr_eqmid = -1;
   a2dp_ldac_encoder_cb.ldac_abr_adjustments = 0;
@@ -184,7 +184,7 @@ static void a2dp_vendor_ldac_encoder_update(A2dpCodecConfig* a2dp_codec_config,
 
   if (!a2dp_ldac_encoder_cb.has_ldac_handle) {
     a2dp_ldac_encoder_cb.ldac_handle = ldacBT_get_handle();
-    if (a2dp_ldac_encoder_cb.ldac_handle == NULL) {
+    if (a2dp_ldac_encoder_cb.ldac_handle == nullptr) {
       log::error("Cannot get LDAC encoder handle");
       return;  // TODO: Return an error?
     }
@@ -236,12 +236,12 @@ static void a2dp_vendor_ldac_encoder_update(A2dpCodecConfig* a2dp_codec_config,
     } else {
       log::info("changing mode from {} to {}", quality_mode_index_to_name(old_quality_mode_index),
                 quality_mode_index_to_name(p_encoder_params->quality_mode_index));
-      if (a2dp_ldac_encoder_cb.ldac_abr_handle != NULL) {
+      if (a2dp_ldac_encoder_cb.ldac_abr_handle != nullptr) {
         log::info("already in LDAC ABR mode, do nothing.");
       } else {
         log::info("get and init LDAC ABR handle.");
         a2dp_ldac_encoder_cb.ldac_abr_handle = ldac_ABR_get_handle();
-        if (a2dp_ldac_encoder_cb.ldac_abr_handle != NULL) {
+        if (a2dp_ldac_encoder_cb.ldac_abr_handle != nullptr) {
           a2dp_ldac_encoder_cb.has_ldac_abr_handle = true;
           a2dp_ldac_encoder_cb.last_ldac_abr_eqmid = -1;
           a2dp_ldac_encoder_cb.ldac_abr_adjustments = 0;
@@ -258,7 +258,7 @@ static void a2dp_vendor_ldac_encoder_update(A2dpCodecConfig* a2dp_codec_config,
     log::info("in {} mode, free LDAC ABR handle.", quality_mode_index_to_name(ldac_eqmid));
     if (a2dp_ldac_encoder_cb.has_ldac_abr_handle) {
       ldac_ABR_free_handle(a2dp_ldac_encoder_cb.ldac_abr_handle);
-      a2dp_ldac_encoder_cb.ldac_abr_handle = NULL;
+      a2dp_ldac_encoder_cb.ldac_abr_handle = nullptr;
       a2dp_ldac_encoder_cb.has_ldac_abr_handle = false;
       a2dp_ldac_encoder_cb.last_ldac_abr_eqmid = -1;
       a2dp_ldac_encoder_cb.ldac_abr_adjustments = 0;
@@ -444,7 +444,7 @@ static void a2dp_ldac_encode_frames(uint8_t nb_frame) {
       if (a2dp_ldac_read_feeding(read_buffer, &temp_bytes_read)) {
         bytes_read += temp_bytes_read;
         uint8_t* packet = (uint8_t*)(p_buf + 1) + p_buf->offset + p_buf->len;
-        if (a2dp_ldac_encoder_cb.ldac_handle == NULL) {
+        if (a2dp_ldac_encoder_cb.ldac_handle == nullptr) {
           log::error("invalid LDAC handle");
           a2dp_ldac_encoder_cb.stats.media_read_total_dropped_packets++;
           osi_free(p_buf);

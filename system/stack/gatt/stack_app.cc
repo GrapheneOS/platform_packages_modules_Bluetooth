@@ -143,7 +143,7 @@ void appDeregister(AppId app_id) {
 
   tGATT_REG* p_reg = gatt_get_regcb(app_id);
   /* Index 0 is GAP and is never deregistered */
-  if ((app_id == 0) || (p_reg == NULL)) {
+  if ((app_id == 0) || (p_reg == nullptr)) {
     log::error("Unable to deregister client with invalid app_id={}", app_id);
     return;
   }

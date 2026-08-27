@@ -221,7 +221,7 @@ static const tSMP_BR_SM_TBL smp_br_state_table[][2] = {
         {smp_br_central_wait_appln_response_table, smp_br_peripheral_wait_appln_response_table},
 
         /* SMP_BR_STATE_PAIR_REQ_RSP */
-        {smp_br_central_pair_request_response_table, NULL},
+        {smp_br_central_pair_request_response_table, nullptr},
 
         /* SMP_BR_STATE_BOND_PENDING */
         {smp_br_central_bond_pending_table, smp_br_peripheral_bond_pending_table},

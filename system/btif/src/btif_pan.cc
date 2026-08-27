@@ -238,7 +238,7 @@ static void btif_in_pan_generic_evt(uint16_t event, char* p_param) {
       btpan_conn_t* conn = btpan_find_conn_addr(*bd_addr);
       int btpan_conn_local_role;
       int btpan_remote_role;
-      asrt(conn != NULL);
+      asrt(conn != nullptr);
       if (conn) {
         btpan_conn_local_role = bta_role_to_btpan(conn->local_role);
         btpan_remote_role = bta_role_to_btpan(conn->remote_role);
@@ -258,7 +258,7 @@ static BtStatus btpan_disconnect(RawAddress bd_addr) {
     /* Inform the application that the disconnect has been initiated
      * successfully */
     btif_transfer_context(btif_in_pan_generic_evt, BTIF_PAN_CB_DISCONNECTING, (char*)&bd_addr,
-                          sizeof(RawAddress), NULL);
+                          sizeof(RawAddress), nullptr);
     BTA_PanClose(conn->handle);
     return BtifStatus();
   }
@@ -268,7 +268,7 @@ static BtStatus btpan_disconnect(RawAddress bd_addr) {
 static int pan_pth = -1;
 void create_tap_read_thread(int tap_fd) {
   if (pan_pth < 0) {
-    pan_pth = btsock_thread_create(btpan_tap_fd_signaled, NULL);
+    pan_pth = btsock_thread_create(btpan_tap_fd_signaled, nullptr);
   }
   if (pan_pth >= 0) {
     btsock_thread_add_fd(pan_pth, tap_fd, 0, SOCK_THREAD_FD_RD, 0);
@@ -454,7 +454,7 @@ btpan_conn_t* btpan_find_conn_handle(uint16_t handle) {
       return &btpan_cb.conns[i];
     }
   }
-  return NULL;
+  return nullptr;
 }
 
 btpan_conn_t* btpan_find_conn_addr(const RawAddress& addr) {
@@ -463,7 +463,7 @@ btpan_conn_t* btpan_find_conn_addr(const RawAddress& addr) {
       return &btpan_cb.conns[i];
     }
   }
-  return NULL;
+  return nullptr;
 }
 
 static void btpan_open_conn(btpan_conn_t* conn, tBTA_PAN* p_data) {
@@ -471,7 +471,7 @@ static void btpan_open_conn(btpan_conn_t* conn, tBTA_PAN* p_data) {
                p_data->open.local_role, p_data->open.peer_role, p_data->open.handle,
                std::format_ptr(conn));
 
-  if (conn == NULL) {
+  if (conn == nullptr) {
     conn = btpan_new_conn(p_data->open.handle, p_data->open.bd_addr, p_data->open.local_role,
                           p_data->open.peer_role);
   }
@@ -597,7 +597,7 @@ static void bta_pan_callback_transfer(uint16_t event, char* p_param) {
                    p_data->opening.bd_addr);
       conn = btpan_find_conn_addr(p_data->opening.bd_addr);
 
-      asrt(conn != NULL);
+      asrt(conn != nullptr);
       if (conn) {
         conn->handle = p_data->opening.handle;
         int btpan_conn_local_role = bta_role_to_btpan(conn->local_role);
@@ -657,7 +657,7 @@ static void bta_pan_callback_transfer(uint16_t event, char* p_param) {
 }
 
 static void bta_pan_callback(tBTA_PAN_EVT event, tBTA_PAN* p_data) {
-  btif_transfer_context(bta_pan_callback_transfer, event, (char*)p_data, sizeof(tBTA_PAN), NULL);
+  btif_transfer_context(bta_pan_callback_transfer, event, (char*)p_data, sizeof(tBTA_PAN), nullptr);
 }
 
 #define IS_EXCEPTION(e) ((e) & (POLLHUP | POLLRDHUP | POLLERR | POLLNVAL))

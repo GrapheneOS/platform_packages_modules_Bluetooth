@@ -17,7 +17,6 @@
 import base64
 import datetime
 import sys
-import time
 
 import cts_bluetooth_utils
 from mobly import asserts
@@ -29,12 +28,17 @@ from mobly.controllers import android_device
 
 _TIMEOUT = datetime.timedelta(seconds=5)
 # Custom UUID for RFCOMM test
-RFCOMM_UUID = "00008888-0000-1000-8000-00805f9b34fb"
+RFCOMM_UUID = "301c214f-91a2-43bf-a795-09d1198a81a7"
 RFCOMM_NAME = "RfcommInsecureTest"
+# https://developer.android.com/reference/android/bluetooth/BluetoothDevice#BOND_NONE
+BOND_NONE = 10
 
 
 class BtClassicRfcommInsecureTest(base_test.BaseTestClass):
   """Test class for Bluetooth Classic RFCOMM Insecure Client/Server Test."""
+
+  pair_monitor_id_dut: str | None = None
+  pair_monitor_id_ref: str | None = None
 
   def setup_class(self):
     super().setup_class()
@@ -45,10 +49,10 @@ class BtClassicRfcommInsecureTest(base_test.BaseTestClass):
 
   def setup_test(self):
     super().setup_test()
-    for ad in [self.dut, self.ref]:
-      if not ad.bt.btIsEnabled():
-        ad.log.info("Enabling Bluetooth")
-        ad.bt.btEnable()
+    self.pair_monitor_id_dut = None
+    self.pair_monitor_id_ref = None
+    for ad in self.ads:
+      cts_bluetooth_utils.reset_bt_state(ad)
 
   def teardown_test(self):
     # Collect logcat excerpt
@@ -66,11 +70,15 @@ class BtClassicRfcommInsecureTest(base_test.BaseTestClass):
             ad, prefix, self.log_path
         )
 
-    # Disable Bluetooth after test
+    if self.pair_monitor_id_dut:
+      self.dut.bt.btStopMonitoringPairingRequests(self.pair_monitor_id_dut)
+    if self.pair_monitor_id_ref:
+      self.ref.bt.btStopMonitoringPairingRequests(self.pair_monitor_id_ref)
+
+    # Disable Bluetooth and unpair after test
     for ad in [self.dut, self.ref]:
-      if ad.bt.btIsEnabled():
-        ad.log.info("Disabling Bluetooth")
-        cts_bluetooth_utils.disable_bluetooth(ad)
+      cts_bluetooth_utils.clear_bonded_devices(ad)
+      cts_bluetooth_utils.disable_bluetooth(ad)
 
     # Pull snoop logs after disabling BT
     for ad, prefix in [(self.dut, "dut"), (self.ref, "ref")]:
@@ -104,6 +112,14 @@ class BtClassicRfcommInsecureTest(base_test.BaseTestClass):
     self.ref.log.info(f"DUT address: {dut_address}")
 
     # 3. Accept on Server, Connect from Client
+    self.dut.log.info(
+        "Starting pairing request monitor to assert insecure channel"
+    )
+    pair_monitor_dut = self.dut.bt.btStartMonitoringPairingRequests()
+    self.pair_monitor_id_dut = pair_monitor_dut.callback_id
+    pair_monitor_ref = self.ref.bt.btStartMonitoringPairingRequests()
+    self.pair_monitor_id_ref = pair_monitor_ref.callback_id
+
     self.dut.log.info("Accepting connection on Server")
     accept_handler = self.dut.bt.btServerSocketAccept(server_id)
 
@@ -188,7 +204,30 @@ class BtClassicRfcommInsecureTest(base_test.BaseTestClass):
         self.ref.log.info(f"Client sending: {next_client_msg.strip()}")
         self.ref.bt.btSocketWrite(client_socket_id, next_client_msg_b64)
 
-    # 7. Cleanup
+    # 7. Assert no pairing requests and UNBONDED state
+    dut_pair_events = pair_monitor_dut.getAll("PairingRequestReceived")
+    ref_pair_events = pair_monitor_ref.getAll("PairingRequestReceived")
+    asserts.assert_equal(
+        len(dut_pair_events),
+        0,
+        "DUT has triggered an unexpected pairing request!",
+    )
+    asserts.assert_equal(
+        len(ref_pair_events),
+        0,
+        "REF has triggered an unexpected pairing request!",
+    )
+
+    dut_bond_state = self.dut.bt.btGetBondState(self.ref.bt.btGetAddress())
+    ref_bond_state = self.ref.bt.btGetBondState(self.dut.bt.btGetAddress())
+    asserts.assert_equal(
+        dut_bond_state, BOND_NONE, "DUT should remain UNBONDED."
+    )
+    asserts.assert_equal(
+        ref_bond_state, BOND_NONE, "REF should remain UNBONDED."
+    )
+
+    # 8. Cleanup
     self.ref.log.info("Closing Client socket")
     self.ref.bt.btSocketClose(client_socket_id)
     self.dut.log.info("Closing Server socket")

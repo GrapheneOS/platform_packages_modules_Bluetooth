@@ -143,12 +143,12 @@ void gatt_delete_dev_from_srv_chg_clt_list(const RawAddress& bd_addr) {
   log::verbose("");
 
   tGATTS_SRV_CHG* p_buf = gatt_is_bda_in_the_srv_chg_clt_list(bd_addr);
-  if (p_buf != NULL) {
+  if (p_buf != nullptr) {
     if (gatt_cb.cb_info.p_srv_chg_callback) {
       /* delete from NV */
       tGATTS_SRV_CHG_REQ req;
       req.srv_chg.bda = bd_addr;
-      (*gatt_cb.cb_info.p_srv_chg_callback)(GATTS_SRV_CHG_CMD_REMOVE_CLIENT, &req, NULL);
+      (*gatt_cb.cb_info.p_srv_chg_callback)(GATTS_SRV_CHG_CMD_REMOVE_CLIENT, &req, nullptr);
     }
     osi_free(fixed_queue_try_remove_from_queue(gatt_cb.srv_chg_clt_q, p_buf));
   }
@@ -182,7 +182,7 @@ void gatt_set_srv_chg(uint16_t start_handle) {
       tGATTS_SRV_CHG_REQ req;
       memcpy(&req.srv_chg, p_buf, sizeof(tGATTS_SRV_CHG));
       if (gatt_cb.cb_info.p_srv_chg_callback) {
-        (*gatt_cb.cb_info.p_srv_chg_callback)(GATTS_SRV_CHG_CMD_UPDATE_CLIENT, &req, NULL);
+        (*gatt_cb.cb_info.p_srv_chg_callback)(GATTS_SRV_CHG_CMD_UPDATE_CLIENT, &req, nullptr);
       }
     }
   }
@@ -353,7 +353,7 @@ tGATTS_SRV_CHG* gatt_is_bda_in_the_srv_chg_clt_list(const RawAddress& bda) {
   log::verbose("{}", bda);
 
   if (fixed_queue_is_empty(gatt_cb.srv_chg_clt_q)) {
-    return NULL;
+    return nullptr;
   }
 
   list_t* list = fixed_queue_get_list(gatt_cb.srv_chg_clt_q);
@@ -365,7 +365,7 @@ tGATTS_SRV_CHG* gatt_is_bda_in_the_srv_chg_clt_list(const RawAddress& bda) {
     }
   }
 
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -398,7 +398,7 @@ static uint8_t gatt_find_i_tcb_by_addr(const RawAddress& bda, tBT_TRANSPORT tran
  *
  ******************************************************************************/
 tGATT_TCB* gatt_get_tcb_by_idx(tTCB_IDX tcb_idx) {
-  tGATT_TCB* p_tcb = NULL;
+  tGATT_TCB* p_tcb = nullptr;
 
   if ((tcb_idx < gatt_get_max_phy_channel()) && gatt_cb.tcb[tcb_idx].in_use) {
     p_tcb = &gatt_cb.tcb[tcb_idx];
@@ -535,7 +535,7 @@ tGATT_TCB* gatt_allocate_tcb_by_bdaddr(const RawAddress& bda, tBT_TRANSPORT tran
     return p_tcb;
   }
 
-  return NULL;
+  return nullptr;
 }
 
 bool gatt_is_pending_mtu_exchange(tGATT_TCB* p_tcb) {
@@ -626,7 +626,7 @@ void gatt_start_rsp_timer(tGATT_CLCB* p_clcb) {
 
   // TODO: The tGATT_CLCB memory and state management needs cleanup,
   // and then the timers can be allocated elsewhere.
-  if (p_clcb->gatt_rsp_timer_ent == NULL) {
+  if (p_clcb->gatt_rsp_timer_ent == nullptr) {
     p_clcb->gatt_rsp_timer_ent = alarm_new("gatt.gatt_rsp_timer_ent");
   }
   alarm_set_on_mloop(p_clcb->gatt_rsp_timer_ent, timeout_ms, gatt_rsp_timeout, p_clcb);
@@ -728,7 +728,7 @@ void gatt_stop_ind_ack_timer(tGATT_TCB* p_tcb, uint16_t cid) {
 void gatt_rsp_timeout(void* data) {
   tGATT_CLCB* p_clcb = (tGATT_CLCB*)data;
 
-  if (p_clcb == NULL || p_clcb->p_tcb == NULL) {
+  if (p_clcb == nullptr || p_clcb->p_tcb == nullptr) {
     log::warn("clcb is already deleted");
     return;
   }
@@ -887,7 +887,7 @@ tGATT_STATUS gatt_send_error_rsp(tGATT_TCB& tcb, uint16_t cid, uint8_t err_code,
 
   uint16_t payload_size = gatt_tcb_get_payload_size(tcb, cid);
   p_buf = attp_build_sr_msg(tcb, GATT_RSP_ERROR, &msg, payload_size);
-  if (p_buf != NULL) {
+  if (p_buf != nullptr) {
     status = attp_send_sr_msg(tcb, cid, p_buf);
   } else {
     status = GATT_INSUF_RESOURCE;
@@ -1005,18 +1005,18 @@ void gatt_set_err_rsp(bool enable, uint8_t req_op_code, uint8_t err_status) {
  ******************************************************************************/
 tGATT_REG* gatt_get_regcb(AppId app_id) {
   uint8_t ii = (uint8_t)app_id;
-  tGATT_REG* p_reg = NULL;
+  tGATT_REG* p_reg = nullptr;
 
   auto it = gatt_cb.cl_rcb_map.find(app_id);
   if (it == gatt_cb.cl_rcb_map.end()) {
     log::warn("unknown app_id = {}", ii);
-    return NULL;
+    return nullptr;
   }
   p_reg = it->second.get();
 
   if (!p_reg->in_use) {
     log::warn("app_id found but not in use.");
-    return NULL;
+    return nullptr;
   }
 
   return p_reg;
@@ -1213,7 +1213,7 @@ void gatt_clcb_invalidate(tGATT_TCB* p_tcb, const tGATT_CLCB* p_clcb) {
       if (p_tcb->pending_enc_clcb.at(i) == p_clcb) {
         log::warn("Removing clcb ({}) for conn id=0x{:04x} from pending_enc_clcb",
                   std::format_ptr(p_clcb), p_clcb->conn_id);
-        p_tcb->pending_enc_clcb.at(i) = NULL;
+        p_tcb->pending_enc_clcb.at(i) = nullptr;
         break;
       }
     }
@@ -1255,7 +1255,7 @@ void gatt_clcb_invalidate(tGATT_TCB* p_tcb, const tGATT_CLCB* p_clcb) {
     } else {
       /* If command has been sent, just invalidate p_clcb pointer for proper
        * response handling */
-      iter->p_clcb = NULL;
+      iter->p_clcb = nullptr;
       log::warn("Invalidating clcb ({}) for already sent request on conn_id=0x{:04x}",
                 std::format_ptr(p_clcb), p_clcb->conn_id);
     }
@@ -1273,7 +1273,7 @@ void gatt_clcb_invalidate(tGATT_TCB* p_tcb, const tGATT_CLCB* p_clcb) {
  ******************************************************************************/
 tGATT_TCB* gatt_find_tcb_by_cid(uint16_t lcid) {
   uint16_t xx = 0;
-  tGATT_TCB* p_tcb = NULL;
+  tGATT_TCB* p_tcb = nullptr;
 
   for (xx = 0; xx < gatt_get_max_phy_channel(); xx++) {
     if (gatt_cb.tcb[xx].in_use && ((gatt_cb.tcb[xx].att_lcid == lcid) ||
@@ -1643,11 +1643,11 @@ void gatt_end_operation(tGATT_CLCB* p_clcb, tGATT_STATUS status, void* p_data) {
   tGATT_CL_COMPLETE cb_data;
   tGATT_REG* p_reg = gatt_get_regcb(gatt_get_app_id(p_clcb->conn_id));
   stack::tGATT_CMPL_CBACK* p_cmpl_cb =
-          ((p_clcb->p_reg == p_reg) && p_reg) ? p_reg->app_cb.p_cmpl_cb : NULL;
+          ((p_clcb->p_reg == p_reg) && p_reg) ? p_reg->app_cb.p_cmpl_cb : nullptr;
   stack::tGATT_DISC_CMPL_CB* p_disc_cmpl_cb =
-          ((p_clcb->p_reg == p_reg) && p_reg) ? p_reg->app_cb.p_disc_cmpl_cb : NULL;
+          ((p_clcb->p_reg == p_reg) && p_reg) ? p_reg->app_cb.p_disc_cmpl_cb : nullptr;
   stack::tGATT_MTU_CHANGED_CBACK* p_mtu_changed_cb =
-          ((p_clcb->p_reg == p_reg) && p_reg) ? p_reg->app_cb.p_mtu_changed_cb : NULL;
+          ((p_clcb->p_reg == p_reg) && p_reg) ? p_reg->app_cb.p_mtu_changed_cb : nullptr;
   tGATTC_OPTYPE op = p_clcb->operation;
   tGATT_DISC_TYPE disc_type = GATT_DISC_MAX;
   tCONN_ID conn_id;
@@ -1656,7 +1656,7 @@ void gatt_end_operation(tGATT_CLCB* p_clcb, tGATT_STATUS status, void* p_data) {
   log::verbose("status={} op={} subtype={}", status, p_clcb->operation, p_clcb->op_subtype);
   memset(&cb_data.att_value, 0, sizeof(tGATT_VALUE));
 
-  if ((p_cmpl_cb != NULL || p_mtu_changed_cb != NULL) && p_clcb->operation != 0) {
+  if ((p_cmpl_cb != nullptr || p_mtu_changed_cb != nullptr) && p_clcb->operation != 0) {
     if (p_clcb->operation == GATTC_OPTYPE_READ) {
       cb_data.att_value.handle = p_clcb->s_handle;
       cb_data.att_value.len = p_clcb->counter;
@@ -1799,7 +1799,7 @@ void gatt_cleanup_upon_disc(const RawAddress& bda, tGATT_DISCONN_REASON reason,
     log::verbose("found p_clcb conn_id={}", clcb_it->conn_id);
     tGATT_CLCB* p_clcb = &(*clcb_it);
     ++clcb_it;
-    gatt_end_operation(p_clcb, GATT_ERROR, NULL);
+    gatt_end_operation(p_clcb, GATT_ERROR, nullptr);
   }
 
   /* Remove the outstanding ATT commnads if any */
@@ -1809,12 +1809,12 @@ void gatt_cleanup_upon_disc(const RawAddress& bda, tGATT_DISCONN_REASON reason,
   p_tcb->cl_cmd_q.clear();
 
   alarm_free(p_tcb->ind_ack_timer);
-  p_tcb->ind_ack_timer = NULL;
+  p_tcb->ind_ack_timer = nullptr;
   alarm_free(p_tcb->conf_timer);
-  p_tcb->conf_timer = NULL;
+  p_tcb->conf_timer = nullptr;
   gatt_free_pending_ind(p_tcb);
-  fixed_queue_free(p_tcb->sr_cmd.multi_rsp_q, NULL);
-  p_tcb->sr_cmd.multi_rsp_q = NULL;
+  fixed_queue_free(p_tcb->sr_cmd.multi_rsp_q, nullptr);
+  p_tcb->sr_cmd.multi_rsp_q = nullptr;
   if (p_tcb->sr_cmd.p_rsp_msg) {
     osi_free_and_reset((void**)&p_tcb->sr_cmd.p_rsp_msg);
   }

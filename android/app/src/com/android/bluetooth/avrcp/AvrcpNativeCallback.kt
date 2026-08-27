@@ -32,16 +32,6 @@ class AvrcpNativeCallback(
 
     private val TAG = "AvrcpNativeCallback"
 
-    private fun <T> execute(action: () -> T): T {
-        if (avrcpLazyInitialization) {
-            var result: Any? = null
-            avrcpService.postAndWait { result = action() }
-            @Suppress("UNCHECKED_CAST")
-            return result as T
-        }
-        return action()
-    }
-
     private fun executeVoid(action: () -> Unit) {
         if (avrcpLazyInitialization) {
             avrcpService.postRunnable { action() }
@@ -52,12 +42,12 @@ class AvrcpNativeCallback(
 
     fun getSongInfo(mediaId: String): Metadata? {
         Log.v(TAG, "getSongInfo: mediaId=$mediaId")
-        return execute { avrcpService.getSongInfo(mediaId) }
+        return avrcpService.getSongInfo(mediaId)
     }
 
     fun getPlayStatus(): PlayStatus? {
         Log.v(TAG, "getPlayStatus")
-        return execute { avrcpService.getPlayState() }
+        return avrcpService.getPlayState()
     }
 
     fun sendMediaKeyEvent(bdaddr: String, keyEvent: Int, pushed: Boolean) {
@@ -68,22 +58,22 @@ class AvrcpNativeCallback(
 
     fun getCurrentMediaId(): String? {
         Log.v(TAG, "getCurrentMediaId")
-        return execute { avrcpService.getCurrentMediaId() }
+        return avrcpService.getCurrentMediaId()
     }
 
     fun getNowPlayingList(): List<Metadata>? {
         Log.v(TAG, "getNowPlayingList")
-        return execute { avrcpService.getNowPlayingList() }
+        return avrcpService.getNowPlayingList()
     }
 
     fun getCurrentPlayerId(): Int {
         Log.v(TAG, "getCurrentPlayerId")
-        return execute { avrcpService.getCurrentPlayerId() }
+        return avrcpService.getCurrentPlayerId()
     }
 
     fun getMediaPlayerList(): List<PlayerInfo>? {
         Log.v(TAG, "getMediaPlayerList")
-        return execute { avrcpService.getMediaPlayerList() }
+        return avrcpService.getMediaPlayerList()
     }
 
     fun setBrowsedPlayer(playerId: Int, currentPath: String) {
@@ -93,7 +83,7 @@ class AvrcpNativeCallback(
 
     fun setAddressedPlayer(playerId: Int): Int {
         Log.v(TAG, "setAddressedPlayer: playerId=$playerId")
-        return execute { avrcpService.setAddressedPlayer(playerId) }
+        return avrcpService.setAddressedPlayer(playerId)
     }
 
     fun getFolderItemsRequest(playerId: Int, mediaId: String) {

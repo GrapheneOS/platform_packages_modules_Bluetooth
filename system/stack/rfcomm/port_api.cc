@@ -838,7 +838,7 @@ static int port_write(tPORT* p_port, BT_HDR* p_buf) {
 
       osi_free(p_buf);
 
-      if ((p_port->p_callback != NULL) && (p_port->ev_mask & PORT_EV_ERR)) {
+      if ((p_port->p_callback != nullptr) && (p_port->ev_mask & PORT_EV_ERR)) {
         p_port->p_callback(PORT_EV_ERR, p_port->handle);
       }
 
@@ -917,7 +917,7 @@ int PORT_WriteDataCO(uint8_t handle, int* p_len) {
   mutex_global_lock();
 
   p_buf = (BT_HDR*)fixed_queue_try_peek_last(p_port->tx.queue);
-  if ((p_buf != NULL) && (((int)p_buf->len + available) <= (int)p_port->peer_mtu) &&
+  if ((p_buf != nullptr) && (((int)p_buf->len + available) <= (int)p_port->peer_mtu) &&
       (((int)p_buf->len + available) <= (int)length)) {
     int read_bytes = p_port->p_data_co_callback
                              ? p_port->p_data_co_callback(

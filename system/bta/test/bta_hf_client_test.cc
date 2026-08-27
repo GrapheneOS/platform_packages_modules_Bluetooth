@@ -18,9 +18,12 @@
 
 #include <bluetooth/types/address.h>
 #include <com_android_bluetooth_flags.h>
+#include <flag_macros.h>
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <memory>
+#include <string>
 
 #include "bta/hf_client/bta_hf_client_int.h"
 #include "osi/fake/fake_osi.h"
@@ -30,7 +33,7 @@
 #include "test/common/mock_functions.h"
 
 extern std::function<bool(RawAddress)> PORT_IsCollisionDetected_Fn;
-
+extern int (*PORT_WriteData_Fn)(uint8_t, const char*, uint16_t, uint16_t*);
 namespace {
 const RawAddress bdaddr1("11:22:33:44:55:66");
 const RawAddress bdaddr2("66:55:44:33:22:11");
@@ -38,6 +41,7 @@ const RawAddress bdaddr2("66:55:44:33:22:11");
 constexpr uint8_t BTA_HF_CLIENT_INIT_ST = 0;
 constexpr uint8_t BTA_HF_CLIENT_OPENING_ST = 1;
 static bool s_is_sdp_cancelled_on_rfc_close = false;
+using ::testing::StrEq;
 }  // namespace
 
 class BtaHfClientTest : public testing::Test {
@@ -71,6 +75,7 @@ protected:
       sdp_api->SDP_ServiceSearchAttributeRequest2 = original_SDP_ServiceSearchAttributeRequest2;
       original_SDP_ServiceSearchAttributeRequest2 = nullptr;
     }
+    PORT_WriteData_Fn = nullptr;
   }
 
   bool (*original_SDP_CancelServiceSearch)(const tSDP_DISCOVERY_DB*) = nullptr;
@@ -326,4 +331,35 @@ TEST_F(BtaHfClientTest, test_sdp_cleanup_on_rfc_fail) {
     osi_free(client_cb->p_disc_db);
     client_cb->p_disc_db = nullptr;
   }
+}
+
+// Regression test for b/500206275
+TEST_F_WITH_FLAGS(BtaHfClientTest, test_vs_command_framing,
+                  REQUIRES_FLAGS_ENABLED(ACONFIG_FLAG(com::android::bluetooth::flags,
+                                                      hfp_vs_command_framing_bug_fix))) {
+  uint16_t handle = 0;
+  bool status = bta_hf_client_allocate_handle(bdaddr1, &handle);
+  ASSERT_TRUE(status);
+
+  tBTA_HF_CLIENT_CB* client_cb = bta_hf_client_find_cb_by_handle(handle);
+  ASSERT_NE(client_cb, nullptr);
+  // Fill the required data
+  tBTA_HF_CLIENT_DATA_VAL data = {};
+  data.hdr.layer_specific = handle;
+  data.hdr.event = BTA_HF_CLIENT_SEND_AT_CMD_EVT;
+  data.uint8_val = BTA_HF_CLIENT_AT_CMD_VENDOR_SPECIFIC_CMD;
+  char cmd[] = "+XSAT=11,Q_WB";
+  osi_strlcpy(data.str, cmd, sizeof(data.str));
+
+  // Mock PORT_WriteData_Fn
+  PORT_WriteData_Fn = []([[maybe_unused]] uint8_t handle, const char* p_buf, uint16_t max_len,
+                         [[maybe_unused]] uint16_t* p_len) {
+    EXPECT_NE(p_buf, nullptr);
+    std::string sent_command(p_buf, max_len);
+    EXPECT_THAT(sent_command, StrEq("AT+XSAT=11,Q_WB\r"));
+    return 0;  // PORT_SUCCESS
+  };
+  bta_hf_client_send_at_cmd((tBTA_HF_CLIENT_DATA*)&data);
+  EXPECT_EQ(client_cb->at_cb.current_cmd, BTA_HF_CLIENT_AT_VENDOR_SPECIFIC);
+  ASSERT_EQ(1, get_func_call_count("PORT_WriteData"));
 }

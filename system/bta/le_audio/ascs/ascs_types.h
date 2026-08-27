@@ -151,7 +151,7 @@ enum class AseCtpOpcode {
 };
 
 inline std::ostream& operator<<(std::ostream& out, const AseCtpOpcode& value) {
-  const char* ch = 0;
+  const char* ch = nullptr;
   switch (value) {
     CASE_SET_PTR_TO_TOKEN_STR(AseCtpOpcode, CONFIG_CODEC);
     CASE_SET_PTR_TO_TOKEN_STR(AseCtpOpcode, CONFIG_QOS);
@@ -182,7 +182,7 @@ enum class AseState {
 };
 
 inline std::ostream& operator<<(std::ostream& out, const AseState& value) {
-  const char* ch = 0;
+  const char* ch = nullptr;
   switch (value) {
     CASE_SET_PTR_TO_TOKEN_STR(AseState, IDLE);
     CASE_SET_PTR_TO_TOKEN_STR(AseState, CODEC_CONFIGURED);
@@ -220,7 +220,7 @@ enum class AseCtpResponseCode {
 };
 
 inline std::ostream& operator<<(std::ostream& out, const AseCtpResponseCode& value) {
-  const char* ch = 0;
+  const char* ch = nullptr;
   switch (value) {
     CASE_SET_PTR_TO_TOKEN_STR(AseCtpResponseCode, SUCCESS);
     CASE_SET_PTR_TO_TOKEN_STR(AseCtpResponseCode, UNSUPPORTED_OPCODE);
@@ -262,7 +262,7 @@ enum class AseCtpResponseReason {
 };
 
 inline std::ostream& operator<<(std::ostream& out, const AseCtpResponseReason& value) {
-  const char* ch = 0;
+  const char* ch = nullptr;
   switch (value) {
     CASE_SET_PTR_TO_TOKEN_STR(AseCtpResponseReason, NO_REASON);
     CASE_SET_PTR_TO_TOKEN_STR(AseCtpResponseReason, CODEC_ID);

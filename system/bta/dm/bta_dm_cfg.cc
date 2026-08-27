@@ -529,12 +529,12 @@ const tBTA_DM_EIR_CONF bta_dm_eir_cfg = {
                                BTM_EIR_UUID_LKUP_TBL */
                             /* BTM_EIR_UUID_LKUP_TBL can be overrided */
         },
-        NULL, /* Inquiry TX power         */
-        0,    /* length of flags in bytes */
-        NULL, /* flags for EIR */
-        0,    /* length of manufacturer specific in bytes */
-        NULL, /* manufacturer specific */
-        0,    /* length of additional data in bytes */
-        NULL  /* additional data */
+        nullptr, /* Inquiry TX power         */
+        0,       /* length of flags in bytes */
+        nullptr, /* flags for EIR */
+        0,       /* length of manufacturer specific in bytes */
+        nullptr, /* manufacturer specific */
+        0,       /* length of additional data in bytes */
+        nullptr  /* additional data */
 };
 const tBTA_DM_EIR_CONF* p_bta_dm_eir_cfg = &bta_dm_eir_cfg;

@@ -36,7 +36,7 @@ static future_t* osi_clean_up(void) {
 
 EXPORT_SYMBOL extern const module_t osi_module = {.name = OSI_MODULE,
                                                   .init = osi_init,
-                                                  .start_up = NULL,
-                                                  .shut_down = NULL,
+                                                  .start_up = nullptr,
+                                                  .shut_down = nullptr,
                                                   .clean_up = osi_clean_up,
-                                                  .dependencies = {NULL}};
+                                                  .dependencies = {nullptr}};

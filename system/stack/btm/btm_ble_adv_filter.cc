@@ -153,7 +153,7 @@ static void btm_flt_update_cb(uint8_t expected_ocf, tBTM_BLE_PF_CFG_CBACK cb,
   log::verbose("Recd: {}, {}, {}, {}, {}", op_subcode, expected_ocf, action, status, num_avail);
   if (HCI_SUCCESS == status) {
     if (btm_ble_adv_filt_cb.cur_filter_target.bda.IsEmpty()) {
-      btm_ble_cs_update_pf_counter(static_cast<tBTM_BLE_SCAN_COND_OP>(action), cond_type, NULL,
+      btm_ble_cs_update_pf_counter(static_cast<tBTM_BLE_SCAN_COND_OP>(action), cond_type, nullptr,
                                    num_avail);
     } else {
       btm_ble_cs_update_pf_counter(static_cast<tBTM_BLE_SCAN_COND_OP>(action), cond_type,
@@ -181,7 +181,7 @@ static tBTM_BLE_PF_COUNT* btm_ble_find_addr_filter_counter(tBLE_BD_ADDR* p_le_bd
   uint8_t i;
   tBTM_BLE_PF_COUNT* p_addr_filter = &btm_ble_adv_filt_cb.p_addr_filter_count[1];
 
-  if (p_le_bda == NULL) {
+  if (p_le_bda == nullptr) {
     return &btm_ble_adv_filt_cb.p_addr_filter_count[0];
   }
 
@@ -190,7 +190,7 @@ static tBTM_BLE_PF_COUNT* btm_ble_find_addr_filter_counter(tBLE_BD_ADDR* p_le_bd
       return p_addr_filter;
     }
   }
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -214,7 +214,7 @@ static tBTM_BLE_PF_COUNT* btm_ble_alloc_addr_filter_counter(const RawAddress& bd
       return p_addr_filter;
     }
   }
-  return NULL;
+  return nullptr;
 }
 /*******************************************************************************
  *
@@ -230,7 +230,7 @@ static bool btm_ble_dealloc_addr_filter_counter(tBLE_BD_ADDR* p_bd_addr, uint8_t
   tBTM_BLE_PF_COUNT* p_addr_filter = &btm_ble_adv_filt_cb.p_addr_filter_count[1];
   bool found = false;
 
-  if (BTM_BLE_PF_TYPE_ALL == filter_type && NULL == p_bd_addr) {
+  if (BTM_BLE_PF_TYPE_ALL == filter_type && nullptr == p_bd_addr) {
     memset(&btm_ble_adv_filt_cb.p_addr_filter_count[0], 0, sizeof(tBTM_BLE_PF_COUNT));
   }
 
@@ -260,8 +260,8 @@ static bool btm_ble_dealloc_addr_filter_counter(tBLE_BD_ADDR* p_bd_addr, uint8_t
  ******************************************************************************/
 static uint8_t btm_ble_cs_update_pf_counter(tBTM_BLE_SCAN_COND_OP action, uint8_t cond_type,
                                             tBLE_BD_ADDR* p_bd_addr, uint8_t num_available) {
-  tBTM_BLE_PF_COUNT* p_addr_filter = NULL;
-  uint8_t* p_counter = NULL;
+  tBTM_BLE_PF_COUNT* p_addr_filter = nullptr;
+  uint8_t* p_counter = nullptr;
 
   if (cond_type > BTM_BLE_PF_TYPE_ALL) {
     log::error("unknown PF filter condition type {}", cond_type);
@@ -271,15 +271,15 @@ static uint8_t btm_ble_cs_update_pf_counter(tBTM_BLE_SCAN_COND_OP action, uint8_
   /* for these three types of filter, always generic */
   if (BTM_BLE_PF_ADDR_FILTER == cond_type || BTM_BLE_PF_MANU_DATA == cond_type ||
       BTM_BLE_PF_LOCAL_NAME == cond_type || BTM_BLE_PF_SRVC_DATA_PATTERN == cond_type) {
-    p_bd_addr = NULL;
+    p_bd_addr = nullptr;
   }
 
-  if ((p_addr_filter = btm_ble_find_addr_filter_counter(p_bd_addr)) == NULL &&
+  if ((p_addr_filter = btm_ble_find_addr_filter_counter(p_bd_addr)) == nullptr &&
       BTM_BLE_SCAN_COND_ADD == action) {
     p_addr_filter = btm_ble_alloc_addr_filter_counter(p_bd_addr->bda);
   }
 
-  if (NULL != p_addr_filter) {
+  if (nullptr != p_addr_filter) {
     /* all filter just cleared */
     if ((BTM_BLE_PF_TYPE_ALL == cond_type && BTM_BLE_SCAN_COND_CLEAR == action) ||
         /* or bd address filter been deleted */
@@ -333,7 +333,7 @@ bool BTM_BleIsFilteringSupported(void) {
 void BTM_BleAdvFilterParamSetup(tBTM_BLE_SCAN_COND_OP action, tBTM_BLE_PF_FILT_INDEX filt_index,
                                 std::unique_ptr<btgatt_filt_param_setup_t> p_filt_params,
                                 tBTM_BLE_PF_PARAM_CB cb) {
-  tBTM_BLE_PF_COUNT* p_bda_filter = NULL;
+  tBTM_BLE_PF_COUNT* p_bda_filter = nullptr;
   uint8_t len = BTM_BLE_ADV_FILT_META_HDR_LENGTH + BTM_BLE_ADV_FILT_FEAT_SELN_LEN +
                 BTM_BLE_ADV_FILT_TRACK_NUM;
   uint8_t param[len], *p;
@@ -349,7 +349,7 @@ void BTM_BleAdvFilterParamSetup(tBTM_BLE_SCAN_COND_OP action, tBTM_BLE_PF_FILT_I
 
   if (BTM_BLE_SCAN_COND_ADD == action) {
     p_bda_filter = btm_ble_find_addr_filter_counter(nullptr);
-    if (NULL == p_bda_filter) {
+    if (nullptr == p_bda_filter) {
       log::error("BD Address not found!");
       std::move(cb).Run(0, BTM_BLE_PF_ENABLE, tBTM_STATUS::BTM_UNKNOWN_ADDR);
       return;
@@ -412,7 +412,7 @@ void BTM_BleAdvFilterParamSetup(tBTM_BLE_SCAN_COND_OP action, tBTM_BLE_PF_FILT_I
 
   } else if (BTM_BLE_SCAN_COND_CLEAR == action) {
     /* Deallocate all filters here */
-    btm_ble_dealloc_addr_filter_counter(NULL, BTM_BLE_PF_TYPE_ALL);
+    btm_ble_dealloc_addr_filter_counter(nullptr, BTM_BLE_PF_TYPE_ALL);
 
     /* select feature based on control block settings */
     UINT8_TO_STREAM(p, BTM_BLE_META_PF_FEAT_SEL);

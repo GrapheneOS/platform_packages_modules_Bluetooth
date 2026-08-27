@@ -93,7 +93,7 @@ void gatt_act_discovery(tGATT_CLCB* p_clcb) {
 
   if (p_clcb->s_handle > p_clcb->e_handle || p_clcb->s_handle == 0) {
     log::debug("Completed GATT discovery of all handle ranges");
-    gatt_end_operation(p_clcb, GATT_SUCCESS, NULL);
+    gatt_end_operation(p_clcb, GATT_SUCCESS, nullptr);
     return;
   }
 
@@ -130,7 +130,7 @@ void gatt_act_discovery(tGATT_CLCB* p_clcb) {
   tGATT_STATUS st = attp_send_cl_msg(*p_clcb->p_tcb, p_clcb, op_code, &cl_req);
   if (st != GATT_SUCCESS && st != GATT_CMD_STARTED) {
     log::warn("Unable to send ATT message");
-    gatt_end_operation(p_clcb, GATT_ERROR, NULL);
+    gatt_end_operation(p_clcb, GATT_ERROR, nullptr);
   }
 }
 
@@ -216,7 +216,7 @@ void gatt_act_read(tGATT_CLCB* p_clcb, uint16_t offset) {
   }
 
   if (op_code == 0 || (rt != GATT_SUCCESS && rt != GATT_CMD_STARTED)) {
-    gatt_end_operation(p_clcb, rt, NULL);
+    gatt_end_operation(p_clcb, rt, nullptr);
   }
 }
 
@@ -239,7 +239,7 @@ void gatt_act_write(tGATT_CLCB* p_clcb, uint8_t sec_act) {
         if (rt != GATT_SUCCESS) {
           log::error("gatt_act_write() failed op_code=0x{:x} rt={}", op_code, rt);
         }
-        gatt_end_operation(p_clcb, rt, NULL);
+        gatt_end_operation(p_clcb, rt, nullptr);
       }
       return;
     }
@@ -254,7 +254,7 @@ void gatt_act_write(tGATT_CLCB* p_clcb, uint8_t sec_act) {
           if (rt != GATT_SUCCESS) {
             log::error("gatt_act_write() failed op_code=0x{:x} rt={}", GATT_REQ_WRITE, rt);
           }
-          gatt_end_operation(p_clcb, rt, NULL);
+          gatt_end_operation(p_clcb, rt, nullptr);
         }
 
       } else {
@@ -293,7 +293,7 @@ void gatt_send_queue_write_cancel(tGATT_TCB& tcb, tGATT_CLCB* p_clcb, tGATT_EXEC
   rt = attp_send_cl_msg(tcb, p_clcb, GATT_REQ_EXEC_WRITE, &gatt_cl_msg);
 
   if (rt != GATT_SUCCESS && rt != GATT_CMD_STARTED) {
-    gatt_end_operation(p_clcb, rt, NULL);
+    gatt_end_operation(p_clcb, rt, nullptr);
   }
 }
 
@@ -314,7 +314,7 @@ static bool gatt_check_write_long_terminate(tGATT_TCB& tcb, tGATT_CLCB* p_clcb,
 
   log::verbose("");
   /* check the first write response status */
-  if (p_rsp_value != NULL) {
+  if (p_rsp_value != nullptr) {
     if (p_rsp_value->handle != p_attr->handle || p_rsp_value->len != p_clcb->counter ||
         memcmp(p_rsp_value->value, p_attr->value + p_attr->offset, p_rsp_value->len)) {
       /* data does not match    */
@@ -348,7 +348,7 @@ static void gatt_send_prepare_write(tGATT_TCB& tcb, tGATT_CLCB* p_clcb) {
 
   if (payload_size <= GATT_WRITE_LONG_HDR_SIZE) {
     log::error("too small mtu size {}, possibly due to disconnection", payload_size);
-    gatt_end_operation(p_clcb, GATT_ERROR, NULL);
+    gatt_end_operation(p_clcb, GATT_ERROR, nullptr);
     return;
   }
 
@@ -374,7 +374,7 @@ static void gatt_send_prepare_write(tGATT_TCB& tcb, tGATT_CLCB* p_clcb) {
   p_clcb->counter = to_send;
 
   if (rt != GATT_SUCCESS && rt != GATT_CMD_STARTED && rt != GATT_CONGESTED) {
-    gatt_end_operation(p_clcb, rt, NULL);
+    gatt_end_operation(p_clcb, rt, nullptr);
   }
 }
 
@@ -440,7 +440,7 @@ static void gatt_process_read_info_rsp(tGATT_TCB& /* tcb */, tGATT_CLCB* p_clcb,
 
   if (len < GATT_INFO_RSP_MIN_LEN) {
     log::error("invalid Info Response PDU received, discard.");
-    gatt_end_operation(p_clcb, GATT_INVALID_PDU, NULL);
+    gatt_end_operation(p_clcb, GATT_INVALID_PDU, nullptr);
     return;
   }
   /* unexpected response */
@@ -512,7 +512,7 @@ static void gatt_proc_disc_error_rsp(tGATT_TCB& /* tcb */, tGATT_CLCB* p_clcb, u
       break;
   }
 
-  gatt_end_operation(p_clcb, status, NULL);
+  gatt_end_operation(p_clcb, status, nullptr);
 }
 
 /*******************************************************************************
@@ -565,7 +565,7 @@ static void gatt_process_error_rsp(tGATT_TCB& tcb, tGATT_CLCB* p_clcb, uint8_t /
                (reason == GATT_NOT_LONG)) {
       gatt_end_operation(p_clcb, GATT_SUCCESS, (void*)p_clcb->p_attr_buf);
     } else {
-      gatt_end_operation(p_clcb, static_cast<tGATT_STATUS>(reason), NULL);
+      gatt_end_operation(p_clcb, static_cast<tGATT_STATUS>(reason), nullptr);
     }
   }
 }
@@ -813,7 +813,7 @@ static void gatt_process_read_by_type_rsp(tGATT_TCB& tcb, tGATT_CLCB* p_clcb, ui
 
   if (len < GATT_READ_BY_TYPE_RSP_MIN_LEN) {
     log::error("Illegal ReadByType/ReadByGroupType Response length, discard");
-    gatt_end_operation(p_clcb, GATT_INVALID_PDU, NULL);
+    gatt_end_operation(p_clcb, GATT_INVALID_PDU, nullptr);
     return;
   }
 
@@ -825,7 +825,7 @@ static void gatt_process_read_by_type_rsp(tGATT_TCB& tcb, tGATT_CLCB* p_clcb, ui
        or value_len > message total length -1 */
     log::error("Discard response op_code={} vale_len={} > (MTU-2={} or msg_len-1={})", op_code,
                value_len, payload_size - 2, len - 1);
-    gatt_end_operation(p_clcb, GATT_ERROR, NULL);
+    gatt_end_operation(p_clcb, GATT_ERROR, nullptr);
     return;
   }
 
@@ -835,7 +835,7 @@ static void gatt_process_read_by_type_rsp(tGATT_TCB& tcb, tGATT_CLCB* p_clcb, ui
 
   if (value_len < handle_len) {
     log::error("Illegal Gatt op Response value_len, discard");
-    gatt_end_operation(p_clcb, GATT_INVALID_PDU, NULL);
+    gatt_end_operation(p_clcb, GATT_INVALID_PDU, nullptr);
     return;
   }
 
@@ -846,7 +846,7 @@ static void gatt_process_read_by_type_rsp(tGATT_TCB& tcb, tGATT_CLCB* p_clcb, ui
     STREAM_TO_UINT16(handle, p);
 
     if (!GATT_HANDLE_IS_VALID(handle)) {
-      gatt_end_operation(p_clcb, GATT_INVALID_HANDLE, NULL);
+      gatt_end_operation(p_clcb, GATT_INVALID_HANDLE, nullptr);
       return;
     }
 
@@ -862,7 +862,7 @@ static void gatt_process_read_by_type_rsp(tGATT_TCB& tcb, tGATT_CLCB* p_clcb, ui
       STREAM_TO_UINT16(handle, p);
 
       if (!GATT_HANDLE_IS_VALID(handle)) {
-        gatt_end_operation(p_clcb, GATT_INVALID_HANDLE, NULL);
+        gatt_end_operation(p_clcb, GATT_INVALID_HANDLE, nullptr);
         return;
       } else {
         record_value.group_value.e_handle = handle;
@@ -876,7 +876,7 @@ static void gatt_process_read_by_type_rsp(tGATT_TCB& tcb, tGATT_CLCB* p_clcb, ui
       /* discover included service */
       if (value_len < 4) {
         log::error("Illegal Response length, must be at least 4.");
-        gatt_end_operation(p_clcb, GATT_INVALID_PDU, NULL);
+        gatt_end_operation(p_clcb, GATT_INVALID_PDU, nullptr);
         return;
       }
       STREAM_TO_UINT16(record_value.incl_service.s_handle, p);
@@ -884,7 +884,7 @@ static void gatt_process_read_by_type_rsp(tGATT_TCB& tcb, tGATT_CLCB* p_clcb, ui
 
       if (!GATT_HANDLE_IS_VALID(record_value.incl_service.s_handle) ||
           !GATT_HANDLE_IS_VALID(record_value.incl_service.e_handle)) {
-        gatt_end_operation(p_clcb, GATT_INVALID_HANDLE, NULL);
+        gatt_end_operation(p_clcb, GATT_INVALID_HANDLE, nullptr);
         return;
       }
 
@@ -946,18 +946,18 @@ static void gatt_process_read_by_type_rsp(tGATT_TCB& tcb, tGATT_CLCB* p_clcb, ui
     {
       if (value_len < 3) {
         log::error("Illegal Response length, must be at least 3.");
-        gatt_end_operation(p_clcb, GATT_INVALID_PDU, NULL);
+        gatt_end_operation(p_clcb, GATT_INVALID_PDU, nullptr);
         return;
       }
       STREAM_TO_UINT8(record_value.dclr_value.char_prop, p);
       STREAM_TO_UINT16(record_value.dclr_value.val_handle, p);
       if (!GATT_HANDLE_IS_VALID(record_value.dclr_value.val_handle)) {
-        gatt_end_operation(p_clcb, GATT_INVALID_HANDLE, NULL);
+        gatt_end_operation(p_clcb, GATT_INVALID_HANDLE, nullptr);
         return;
       }
       if (!gatt_parse_uuid_from_cmd(&record_value.dclr_value.char_uuid, (uint16_t)(value_len - 3),
                                     &p)) {
-        gatt_end_operation(p_clcb, GATT_SUCCESS, NULL);
+        gatt_end_operation(p_clcb, GATT_SUCCESS, nullptr);
         /* invalid format, and skip the result */
         return;
       }
@@ -1097,7 +1097,7 @@ static void gatt_process_read_rsp(tGATT_TCB& tcb, tGATT_CLCB* p_clcb, uint8_t /*
  *
  ******************************************************************************/
 static void gatt_process_handle_rsp(tGATT_CLCB* p_clcb) {
-  gatt_end_operation(p_clcb, GATT_SUCCESS, NULL);
+  gatt_end_operation(p_clcb, GATT_SUCCESS, nullptr);
 }
 
 /*******************************************************************************
@@ -1152,7 +1152,7 @@ static void gatt_process_mtu_rsp(tGATT_TCB& tcb, tGATT_CLCB* p_clcb, uint16_t le
     }
   }
 
-  gatt_end_operation(p_clcb, status, NULL);
+  gatt_end_operation(p_clcb, status, nullptr);
 }
 /*******************************************************************************
  *
@@ -1188,7 +1188,7 @@ bool gatt_cl_send_next_cmd_inq(tGATT_TCB& tcb) {
     }
 
     tGATT_CMD_Q& cmd = cl_cmd_q->front();
-    if (!cmd.to_send || cmd.p_cmd == NULL) {
+    if (!cmd.to_send || cmd.p_cmd == nullptr) {
       return false;
     }
 
@@ -1208,7 +1208,7 @@ bool gatt_cl_send_next_cmd_inq(tGATT_TCB& tcb) {
     }
 
     cmd.to_send = false;
-    cmd.p_cmd = NULL;
+    cmd.p_cmd = nullptr;
 
     if (cmd.op_code == GATT_CMD_WRITE || cmd.op_code == GATT_SIGN_CMD_WRITE) {
       /* dequeue the request if is write command or sign write */
@@ -1216,7 +1216,7 @@ bool gatt_cl_send_next_cmd_inq(tGATT_TCB& tcb) {
       tGATT_CLCB* p_clcb = gatt_cmd_dequeue(tcb, cmd.cid, &rsp_code);
 
       /* send command complete callback here */
-      gatt_end_operation(p_clcb, att_ret, NULL);
+      gatt_end_operation(p_clcb, att_ret, nullptr);
 
       /* if no ack needed, keep sending */
       if (att_ret == GATT_SUCCESS) {
@@ -1284,7 +1284,7 @@ void gatt_client_handle_server_rsp(tGATT_TCB& tcb, uint16_t cid, uint8_t op_code
    * op_code */
   if (len >= payload_size) {
     log::error("invalid response pkt size: {}, PDU size: {}", len + 1, payload_size);
-    gatt_end_operation(p_clcb, GATT_ERROR, NULL);
+    gatt_end_operation(p_clcb, GATT_ERROR, nullptr);
   } else {
     switch (op_code) {
       case GATT_RSP_ERROR:
@@ -1324,7 +1324,7 @@ void gatt_client_handle_server_rsp(tGATT_TCB& tcb, uint16_t cid, uint8_t op_code
         break;
 
       case GATT_RSP_EXEC_WRITE:
-        gatt_end_operation(p_clcb, p_clcb->status, NULL);
+        gatt_end_operation(p_clcb, p_clcb->status, nullptr);
         break;
 
       default:

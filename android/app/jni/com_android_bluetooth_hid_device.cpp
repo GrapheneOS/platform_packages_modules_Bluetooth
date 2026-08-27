@@ -40,8 +40,8 @@ static jmethodID method_onSetProtocol;
 static jmethodID method_onInterruptData;
 static jmethodID method_onVirtualCableUnplug;
 
-static const bthd_interface_t* sHiddIf = NULL;
-static jobject mCallbacksObj = NULL;
+static const bthd_interface_t* sHiddIf = nullptr;
+static jobject mCallbacksObj = nullptr;
 static jfieldID sCallbacksField;
 
 static void application_state_callback(RawAddress* bd_addr, bthd_application_state_t state) {
@@ -130,31 +130,31 @@ static void initNative(JNIEnv* env, jobject object) {
   BtStatus status = BtifStatus();
   log::verbose("enter");
 
-  if ((btif = getBluetoothInterface()) == NULL) {
+  if ((btif = getBluetoothInterface()) == nullptr) {
     log::error("Cannot obtain BT interface");
     return;
   }
 
-  if (sHiddIf != NULL) {
+  if (sHiddIf != nullptr) {
     log::warn("Cleaning up interface");
     sHiddIf->cleanup();
-    sHiddIf = NULL;
+    sHiddIf = nullptr;
   }
 
-  if (mCallbacksObj != NULL) {
+  if (mCallbacksObj != nullptr) {
     log::warn("Cleaning up callback object");
     env->DeleteGlobalRef(mCallbacksObj);
-    mCallbacksObj = NULL;
+    mCallbacksObj = nullptr;
   }
 
-  if ((sHiddIf = (bthd_interface_t*)btif->get_profile_interface(BT_PROFILE_HIDDEV_ID)) == NULL) {
+  if ((sHiddIf = (bthd_interface_t*)btif->get_profile_interface(BT_PROFILE_HIDDEV_ID)) == nullptr) {
     log::error("Cannot obtain interface");
     return;
   }
 
   if (!(status = sHiddIf->init(&sHiddCb))) {
     log::error("Failed to initialize interface ({})", status);
-    sHiddIf = NULL;
+    sHiddIf = nullptr;
     return;
   }
 
@@ -169,16 +169,16 @@ static void initNative(JNIEnv* env, jobject object) {
 static void cleanupNative(JNIEnv* env, jobject /* object */) {
   log::verbose("enter");
 
-  if (sHiddIf != NULL) {
+  if (sHiddIf != nullptr) {
     log::info("Cleaning up interface");
     sHiddIf->cleanup();
-    sHiddIf = NULL;
+    sHiddIf = nullptr;
   }
 
-  if (mCallbacksObj != NULL) {
+  if (mCallbacksObj != nullptr) {
     log::info("Cleaning up callback object");
     env->DeleteGlobalRef(mCallbacksObj);
-    mCallbacksObj = NULL;
+    mCallbacksObj = nullptr;
   }
 
   log::verbose("done");
@@ -190,7 +190,7 @@ static void fill_qos(JNIEnv* env, jintArray in, bthd_qos_param_t* out) {
   out->token_rate = out->token_bucket_size = out->peak_bandwidth = 0;  // don't care
   out->access_latency = out->delay_variation = 0xffffffff;             // don't care
 
-  if (in == NULL) {
+  if (in == nullptr) {
     return;
   }
 
@@ -202,7 +202,7 @@ static void fill_qos(JNIEnv* env, jintArray in, bthd_qos_param_t* out) {
 
   uint32_t* buf = (uint32_t*)calloc(len, sizeof(uint32_t));
 
-  if (buf == NULL) {
+  if (buf == nullptr) {
     return;
   }
 
@@ -238,12 +238,12 @@ static jboolean registerAppNative(JNIEnv* env, jobject /* thiz */, jstring name,
   size = env->GetArrayLength(descriptors);
   data = (uint8_t*)malloc(size);
 
-  if (data != NULL) {
+  if (data != nullptr) {
     env->GetByteArrayRegion(descriptors, 0, size, (jbyte*)data);
 
-    app_param.name = env->GetStringUTFChars(name, NULL);
-    app_param.description = env->GetStringUTFChars(description, NULL);
-    app_param.provider = env->GetStringUTFChars(provider, NULL);
+    app_param.name = env->GetStringUTFChars(name, nullptr);
+    app_param.description = env->GetStringUTFChars(description, nullptr);
+    app_param.provider = env->GetStringUTFChars(provider, nullptr);
     app_param.subclass = subclass;
     app_param.desc_list = data;
     app_param.desc_list_len = size;
@@ -308,7 +308,7 @@ static jboolean sendReportNative(JNIEnv* env, jobject /* thiz */, jint id, jbyte
   size = env->GetArrayLength(data);
   buf = (uint8_t*)malloc(size);
 
-  if (buf != NULL) {
+  if (buf != nullptr) {
     env->GetByteArrayRegion(data, 0, size, (jbyte*)buf);
 
     BtStatus ret = sHiddIf->send_report(BTHD_REPORT_TYPE_INTRDATA, id, size, buf);
@@ -339,7 +339,7 @@ static jboolean replyReportNative(JNIEnv* env, jobject /* thiz */, jbyte type, j
   size = env->GetArrayLength(data);
   buf = (uint8_t*)malloc(size);
 
-  if (buf != NULL) {
+  if (buf != nullptr) {
     int report_type = (type & 0x03);
     env->GetByteArrayRegion(data, 0, size, (jbyte*)buf);
 

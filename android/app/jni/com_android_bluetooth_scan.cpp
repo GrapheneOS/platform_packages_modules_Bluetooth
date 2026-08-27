@@ -50,7 +50,7 @@
 using bluetooth::Uuid;
 
 static RawAddress str2addr(JNIEnv* env, jstring address) {
-  const char* c_address = env->GetStringUTFChars(address, NULL);
+  const char* c_address = env->GetStringUTFChars(address, nullptr);
   if (!c_address) {
     return RawAddress::kEmpty;
   }
@@ -92,10 +92,10 @@ static jmethodID method_onSyncTransferred;
 static jmethodID method_onBigInfoReport;
 
 /** Pointer to the LE scanner interface methods.*/
-static BleScannerInterface* sScanner = NULL;
-static jobject mScanCallbacksObj = NULL;
+static BleScannerInterface* sScanner = nullptr;
+static jobject mScanCallbacksObj = nullptr;
 static jfieldID sScanCallbacksField;
-static jobject mPeriodicScanCallbacksObj = NULL;
+static jobject mPeriodicScanCallbacksObj = nullptr;
 static jfieldID sPeriodicScanCallbacksField;
 static std::shared_mutex callbacks_mutex;
 
@@ -185,7 +185,7 @@ private:
                     track_info.advertiser_address_type, track_info.tx_power, track_info.rssi,
                     track_info.time_stamp));
 
-    if (NULL != trackadv_obj.get()) {
+    if (nullptr != trackadv_obj.get()) {
       sCallbackEnv->CallVoidMethod(mScanCallbacksObj, method_onTrackAdvFoundLost,
                                    trackadv_obj.get());
     }
@@ -346,7 +346,7 @@ static void scanFilterParamAddNative(JNIEnv* env, jobject /* object */, jobject 
   const int add_scan_filter_params_action = 0;
   auto filt_params = std::make_unique<btgatt_filt_param_setup_t>();
 
-  jfieldID fieldId = 0;
+  jfieldID fieldId = nullptr;
   ScopedLocalRef<jclass> filtparam(env, env->GetObjectClass(params));
 
   fieldId = env->GetFieldID(filtparam.get(), "clientInterface", "I");
@@ -463,7 +463,7 @@ static void scanFilterAddNative(JNIEnv* env, jobject /* object */, jint scanner_
     curr.type = env->GetByteField(current.get(), typeFid);
 
     ScopedLocalRef<jstring> address(env, (jstring)env->GetObjectField(current.get(), addressFid));
-    if (address.get() != NULL) {
+    if (address.get() != nullptr) {
       curr.address = str2addr(env, address.get());
     }
 
@@ -480,8 +480,8 @@ static void scanFilterAddNative(JNIEnv* env, jobject /* object */, jint scanner_
         jniThrowIOException(env, EINVAL);
         return;
       }
-      jbyte* irkBytes = env->GetByteArrayElements(irkByteArray.get(), NULL);
-      if (irkBytes == NULL) {
+      jbyte* irkBytes = env->GetByteArrayElements(irkByteArray.get(), nullptr);
+      if (irkBytes == nullptr) {
         jniThrowIOException(env, EINVAL);
         return;
       }
@@ -492,23 +492,23 @@ static void scanFilterAddNative(JNIEnv* env, jobject /* object */, jint scanner_
     }
 
     ScopedLocalRef<jobject> uuid(env, env->GetObjectField(current.get(), uuidFid));
-    if (uuid.get() != NULL) {
+    if (uuid.get() != nullptr) {
       jlong uuid_msb = env->CallLongMethod(uuid.get(), uuidGetMsb);
       jlong uuid_lsb = env->CallLongMethod(uuid.get(), uuidGetLsb);
       curr.uuid = Uuid(uuid_msb, uuid_lsb);
     }
 
     ScopedLocalRef<jobject> uuid_mask(env, env->GetObjectField(current.get(), uuidMaskFid));
-    if (uuid.get() != NULL) {
+    if (uuid.get() != nullptr) {
       jlong uuid_msb = env->CallLongMethod(uuid_mask.get(), uuidGetMsb);
       jlong uuid_lsb = env->CallLongMethod(uuid_mask.get(), uuidGetLsb);
       curr.uuid_mask = Uuid(uuid_msb, uuid_lsb);
     }
 
     ScopedLocalRef<jstring> name(env, (jstring)env->GetObjectField(current.get(), nameFid));
-    if (name.get() != NULL) {
-      const char* c_name = env->GetStringUTFChars(name.get(), NULL);
-      if (c_name != NULL && strlen(c_name) != 0) {
+    if (name.get() != nullptr) {
+      const char* c_name = env->GetStringUTFChars(name.get(), nullptr);
+      if (c_name != nullptr && strlen(c_name) != 0) {
         curr.name = std::vector<uint8_t>(c_name, c_name + strlen(c_name));
         env->ReleaseStringUTFChars(name.get(), c_name);
       }
@@ -521,8 +521,8 @@ static void scanFilterAddNative(JNIEnv* env, jobject /* object */, jint scanner_
     curr.ad_type = env->GetIntField(current.get(), adTypeFid);
 
     ScopedLocalRef<jbyteArray> data(env, (jbyteArray)env->GetObjectField(current.get(), dataFid));
-    if (data.get() != NULL) {
-      jbyte* data_array = env->GetByteArrayElements(data.get(), 0);
+    if (data.get() != nullptr) {
+      jbyte* data_array = env->GetByteArrayElements(data.get(), nullptr);
       int data_len = env->GetArrayLength(data.get());
       if (data_array && data_len) {
         curr.data = std::vector<uint8_t>(data_array, data_array + data_len);
@@ -532,8 +532,8 @@ static void scanFilterAddNative(JNIEnv* env, jobject /* object */, jint scanner_
 
     ScopedLocalRef<jbyteArray> data_mask(
             env, (jbyteArray)env->GetObjectField(current.get(), dataMaskFid));
-    if (data_mask.get() != NULL) {
-      jbyte* data_array = env->GetByteArrayElements(data_mask.get(), 0);
+    if (data_mask.get() != nullptr) {
+      jbyte* data_array = env->GetByteArrayElements(data_mask.get(), nullptr);
       int data_len = env->GetArrayLength(data_mask.get());
       if (data_array && data_len) {
         curr.data_mask = std::vector<uint8_t>(data_array, data_array + data_len);
@@ -547,8 +547,8 @@ static void scanFilterAddNative(JNIEnv* env, jobject /* object */, jint scanner_
 
     ScopedLocalRef<jbyteArray> meta_data(
             env, (jbyteArray)env->GetObjectField(current.get(), metaDataFid));
-    if (meta_data.get() != NULL) {
-      jbyte* data_array = env->GetByteArrayElements(meta_data.get(), 0);
+    if (meta_data.get() != nullptr) {
+      jbyte* data_array = env->GetByteArrayElements(meta_data.get(), nullptr);
       int data_len = env->GetArrayLength(meta_data.get());
       if (data_array && data_len) {
         curr.meta_data = std::vector<uint8_t>(data_array, data_array + data_len);
@@ -687,8 +687,8 @@ static void msftAdvMonitorAddNative(JNIEnv* env, jobject /* object*/, jobject ms
       return;
     }
 
-    jbyte* uuidBytes = env->GetByteArrayElements(uuidByteArray.get(), NULL);
-    if (uuidBytes == NULL) {
+    jbyte* uuidBytes = env->GetByteArrayElements(uuidByteArray.get(), nullptr);
+    if (uuidBytes == nullptr) {
       log::error("Cannot obtain uuid bytes.");
       jniThrowIOException(env, EINVAL);
       return;
@@ -729,8 +729,8 @@ static void msftAdvMonitorAddNative(JNIEnv* env, jobject /* object*/, jobject ms
             env,
             (jbyteArray)env->GetObjectField(msft_adv_monitor_pattern_object.get(), patternFid));
     if (patternByteArray.get() != nullptr) {
-      jbyte* patternBytes = env->GetByteArrayElements(patternByteArray.get(), NULL);
-      if (patternBytes == NULL) {
+      jbyte* patternBytes = env->GetByteArrayElements(patternByteArray.get(), nullptr);
+      if (patternBytes == nullptr) {
         jniThrowIOException(env, EINVAL);
         return;
       }
@@ -822,10 +822,10 @@ static void readScanReportsNative(JNIEnv* /* env */, jobject /* object */, jint 
 
 static void periodicScanInitializeNative(JNIEnv* env, jobject object) {
   std::unique_lock<std::shared_mutex> lock(callbacks_mutex);
-  if (mPeriodicScanCallbacksObj != NULL) {
+  if (mPeriodicScanCallbacksObj != nullptr) {
     log::warn("Cleaning up periodic scan callback object");
     env->DeleteGlobalRef(mPeriodicScanCallbacksObj);
-    mPeriodicScanCallbacksObj = NULL;
+    mPeriodicScanCallbacksObj = nullptr;
   }
 
   if ((mPeriodicScanCallbacksObj = env->NewGlobalRef(
@@ -836,9 +836,9 @@ static void periodicScanInitializeNative(JNIEnv* env, jobject object) {
 
 static void periodicScanCleanupNative(JNIEnv* env, jobject /* object */) {
   std::unique_lock<std::shared_mutex> lock(callbacks_mutex);
-  if (mPeriodicScanCallbacksObj != NULL) {
+  if (mPeriodicScanCallbacksObj != nullptr) {
     env->DeleteGlobalRef(mPeriodicScanCallbacksObj);
-    mPeriodicScanCallbacksObj = NULL;
+    mPeriodicScanCallbacksObj = nullptr;
   }
 }
 
@@ -848,10 +848,10 @@ static void scanInitializeNative(JNIEnv* env, jobject object) {
   sScanner = bluetooth::shim::get_ble_scanner_instance();
   sScanner->RegisterCallbacks(JniScanningCallbacks::GetInstance());
 
-  if (mScanCallbacksObj != NULL) {
+  if (mScanCallbacksObj != nullptr) {
     log::warn("Cleaning up scan callback object");
     env->DeleteGlobalRef(mScanCallbacksObj);
-    mScanCallbacksObj = NULL;
+    mScanCallbacksObj = nullptr;
   }
 
   if ((mScanCallbacksObj = env->NewGlobalRef(env->GetObjectField(object, sScanCallbacksField))) ==
@@ -874,12 +874,12 @@ static void scanCleanupNative(JNIEnv* env, jobject /* object */) {
   }
 
   std::unique_lock<std::shared_mutex> lock(callbacks_mutex);
-  if (mScanCallbacksObj != NULL) {
+  if (mScanCallbacksObj != nullptr) {
     env->DeleteGlobalRef(mScanCallbacksObj);
-    mScanCallbacksObj = NULL;
+    mScanCallbacksObj = nullptr;
   }
-  if (sScanner != NULL) {
-    sScanner = NULL;
+  if (sScanner != nullptr) {
+    sScanner = nullptr;
   }
 }
 

@@ -28,7 +28,7 @@ namespace hci {
 // Completed events, and Remote Host Supported Features Notification events.
 
 using CompletionCallback = common::ContextualOnceCallback<void(ErrorCode)>;
-using RemoteHostSupportedFeaturesCallback = common::ContextualOnceCallback<void(uint64_t)>;
+using RemoteHostSupportedFeaturesCallback = common::ContextualCallback<void(uint64_t)>;
 using RemoteNameCallback =
         common::ContextualOnceCallback<void(ErrorCode, std::array<uint8_t, 248>)>;
 

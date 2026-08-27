@@ -608,7 +608,7 @@ tBTM_STATUS btm_sec_bond_by_transport(const RawAddress& bd_addr, tBLE_ADDR_TYPE 
          * -> RNR (to learn if peer is 2.1)
          * RNR when no ACL causes HCI_RMT_HOST_SUP_FEAT_NOTIFY_EVT */
         BtmSecurity::Get().change_pairing_state(BTM_PAIR_STATE_GET_REM_NAME);
-        status = get_stack_rnr_interface().BTM_ReadRemoteDeviceName(bd_addr, NULL,
+        status = get_stack_rnr_interface().BTM_ReadRemoteDeviceName(bd_addr, nullptr,
                                                                     BT_TRANSPORT_BR_EDR);
       }
     } else {
@@ -773,7 +773,7 @@ tBTM_STATUS btm_sec_bond_cancel(const RawAddress& bd_addr) {
 tBTM_LINK_KEY_TYPE btm_sec_get_device_link_key_type(const RawAddress& bd_addr) {
   const BtmDevice* p_device = btm_find_dev(bd_addr);
 
-  if ((p_device != NULL) && (p_device->sec_rec.sec_flags & BTM_SEC_LINK_KEY_KNOWN)) {
+  if ((p_device != nullptr) && (p_device->sec_rec.sec_flags & BTM_SEC_LINK_KEY_KNOWN)) {
     return p_device->sec_rec.link_key_type;
   }
   return BTM_LKEY_TYPE_IGNORE;
@@ -1052,7 +1052,7 @@ void btm_passkey_req_reply(tBTM_STATUS res, const RawAddress& bd_addr, uint32_t 
   if ((BtmSecurity::Get().pairing_state_ == BTM_PAIR_STATE_WAIT_AUTH_COMPLETE) &&
       (res != tBTM_STATUS::BTM_SUCCESS)) {
     BtmDevice* p_device = btm_get_dev(bd_addr);
-    if (p_device != NULL) {
+    if (p_device != nullptr) {
       acl_set_disconnect_reason(HCI_ERR_HOST_REJECT_SECURITY);
 
       if (p_device->hci_handle != HCI_INVALID_HANDLE) {
@@ -1624,7 +1624,7 @@ void btm_sec_rmt_name_request_complete(const RawAddress* p_bd_addr, const uint8_
       log::warn("wrong BDA {}, retry with pairing device {}", bd_addr,
                 BtmSecurity::Get().link_spec_);
       tBTM_STATUS btm_status = get_stack_rnr_interface().BTM_ReadRemoteDeviceName(
-              BtmSecurity::Get().link_spec_.addrt.bda, NULL, BT_TRANSPORT_BR_EDR);
+              BtmSecurity::Get().link_spec_.addrt.bda, nullptr, BT_TRANSPORT_BR_EDR);
       if (btm_status != tBTM_STATUS::BTM_CMD_STARTED) {
         log::warn(
                 "failed ({}) to restart remote name request for pairing {}, must be already queued",
@@ -2059,7 +2059,7 @@ void btm_proc_sp_req_evt(tBTM_SP_EVT event, const RawAddress& bd_addr, const uin
             btm_pair_state_descr(BtmSecurity::Get().pairing_state_));
 
   const BtmDevice* p_device = btm_find_dev(bd_addr);
-  if (p_device != NULL && BtmSecurity::Get().pairing_state_ != BTM_PAIR_STATE_IDLE &&
+  if (p_device != nullptr && BtmSecurity::Get().pairing_state_ != BTM_PAIR_STATE_IDLE &&
       BtmSecurity::Get().link_spec_.addrt.bda == bd_addr) {
     tBTM_SP_EVT_DATA evt_data = {};
     evt_data.cfm_req.bd_addr = p_device->bd_addr;
@@ -2161,7 +2161,7 @@ void btm_proc_sp_req_evt(tBTM_SP_EVT event, const RawAddress& bd_addr, const uin
     the host probably can not initiate another connection.
     BTW (PC) is another story.  */
     p_device = btm_find_dev(bd_addr);
-    if (p_device != NULL) {
+    if (p_device != nullptr) {
       btm_sec_disconnect(p_device->hci_handle, HCI_ERR_AUTH_FAILURE,
                          "stack::btm::btm_sec::btm_proc_sp_req_evt Security failure");
     }
@@ -2202,7 +2202,7 @@ void btm_simple_pairing_complete(const RawAddress& bd_addr, uint8_t status) {
 
     /* Change the timer to 1 second */
     alarm_set_on_mloop(BtmSecurity::Get().pairing_timer_, BT_1SEC_TIMEOUT_MS,
-                       btm_sec_pairing_timeout, NULL);
+                       btm_sec_pairing_timeout, nullptr);
   } else if (BtmSecurity::Get().link_spec_.addrt.bda == bd_addr) {
     /* stop the timer */
     alarm_cancel(BtmSecurity::Get().pairing_timer_);
@@ -2434,7 +2434,7 @@ void btm_sec_auth_complete(uint16_t handle, tHCI_STATUS status) {
   if (p_device && BtmSecurity::Get().p_collided_dev_ &&
       p_device->bd_addr == BtmSecurity::Get().p_collided_dev_->bd_addr) {
     BtmSecurity::Get().collision_start_time_ = 0;
-    BtmSecurity::Get().p_collided_dev_ = NULL;
+    BtmSecurity::Get().p_collided_dev_ = nullptr;
     if (alarm_is_scheduled(BtmSecurity::Get().sec_collision_timer_)) {
       alarm_cancel(BtmSecurity::Get().sec_collision_timer_);
     }
@@ -2522,7 +2522,8 @@ void btm_sec_auth_complete(uint16_t handle, tHCI_STATUS status) {
               (p_device->IsLocallyInitiated() && role == HCI_ROLE_PERIPHERAL)
                       ? BtmDevice::RoleSwitchPending::kAfterEnc
                       : BtmDevice::RoleSwitchPending::kNone;
-      btm_set_encryption(p_device->bd_addr, BT_TRANSPORT_BR_EDR, NULL, NULL, BTM_BLE_SEC_NONE);
+      btm_set_encryption(p_device->bd_addr, BT_TRANSPORT_BR_EDR, nullptr, nullptr,
+                         BTM_BLE_SEC_NONE);
       l2cu_start_post_bond_timer(p_device->hci_handle);
     }
 
@@ -2838,7 +2839,7 @@ void btm_sec_encrypt_change(uint16_t handle, tHCI_STATUS status, uint8_t encr_en
       BtmSecurity::Get().p_collided_dev_ &&
       BtmSecurity::Get().p_collided_dev_->bd_addr == p_device->bd_addr) {
     log::debug("Clear collision info after incoming encryption {}", p_device->bd_addr);
-    BtmSecurity::Get().p_collided_dev_ = NULL;
+    BtmSecurity::Get().p_collided_dev_ = nullptr;
     alarm_cancel(BtmSecurity::Get().sec_collision_timer_);
   } else if (status == HCI_SUCCESS &&
              p_device->sec_rec.classic_link == tSECURITY_STATE::AUTHENTICATING) {
@@ -2849,7 +2850,7 @@ void btm_sec_encrypt_change(uint16_t handle, tHCI_STATUS status, uint8_t encr_en
       p_device->sec_rec.classic_link = tSECURITY_STATE::IDLE;
       log::verbose("clearing callback. p_device={}, p_callback={}", std::format_ptr(p_device),
                    std::format_ptr(p_device->sec_rec.p_callback));
-      p_device->sec_rec.p_callback = NULL;
+      p_device->sec_rec.p_callback = nullptr;
       l2cu_resubmit_pending_sec_req(&p_device->bd_addr);
       return;
     } else if (!concurrentPeerAuthIsEnabled() &&
@@ -3052,7 +3053,7 @@ static void btm_sec_connect_after_reject_timeout(void* /* data */) {
   BtmDevice* p_device = BtmSecurity::Get().p_collided_dev_;
 
   log::verbose("restarting ACL connection");
-  BtmSecurity::Get().p_collided_dev_ = 0;
+  BtmSecurity::Get().p_collided_dev_ = nullptr;
 
   if (btm_sec_dd_create_conn(p_device) != tBTM_STATUS::BTM_CMD_STARTED) {
     log::warn("Security Manager: failed to start connection");
@@ -3142,12 +3143,12 @@ void btm_sec_connected(const RawAddress& bda, uint16_t handle, tHCI_STATUS statu
             /* because L2CAP will delete current LCB with this event  */
             BtmSecurity::Get().p_collided_dev_ = p_device;
             alarm_set_on_mloop(BtmSecurity::Get().sec_collision_timer_, 0,
-                               btm_sec_connect_after_reject_timeout, NULL);
+                               btm_sec_connect_after_reject_timeout, nullptr);
           } else {
             /* remote device name is unknowm, start getting remote name first */
 
             BtmSecurity::Get().change_pairing_state(BTM_PAIR_STATE_GET_REM_NAME);
-            if (get_stack_rnr_interface().BTM_ReadRemoteDeviceName(p_device->bd_addr, NULL,
+            if (get_stack_rnr_interface().BTM_ReadRemoteDeviceName(p_device->bd_addr, nullptr,
                                                                    BT_TRANSPORT_BR_EDR) !=
                 tBTM_STATUS::BTM_CMD_STARTED) {
               log::error("cannot read remote name");
@@ -3181,7 +3182,7 @@ void btm_sec_connected(const RawAddress& bda, uint16_t handle, tHCI_STATUS statu
       if (BTM_SEC_IS_SM4_UNKNOWN(p_device->sm4)) {
         /* Try again: RNR when no ACL causes HCI_RMT_HOST_SUP_FEAT_NOTIFY_EVT */
         BtmSecurity::Get().change_pairing_state(BTM_PAIR_STATE_GET_REM_NAME);
-        if (get_stack_rnr_interface().BTM_ReadRemoteDeviceName(bda, NULL, BT_TRANSPORT_BR_EDR) !=
+        if (get_stack_rnr_interface().BTM_ReadRemoteDeviceName(bda, nullptr, BT_TRANSPORT_BR_EDR) !=
             tBTM_STATUS::BTM_CMD_STARTED) {
           log::error("cannot read remote name");
           BtmSecurity::Get().change_pairing_state(BTM_PAIR_STATE_IDLE);
@@ -3195,7 +3196,7 @@ void btm_sec_connected(const RawAddress& bda, uint16_t handle, tHCI_STATUS statu
         /* because L2CAP will delete current LCB with this event  */
         BtmSecurity::Get().p_collided_dev_ = p_device;
         alarm_set_on_mloop(BtmSecurity::Get().sec_collision_timer_, 0,
-                           btm_sec_connect_after_reject_timeout, NULL);
+                           btm_sec_connect_after_reject_timeout, nullptr);
       }
       return;
     } else if (status == HCI_ERR_CONNECTION_EXISTS) {
@@ -3395,7 +3396,7 @@ void btm_sec_disconnected(uint16_t handle, tHCI_REASON reason, std::string comme
       p_device->bd_addr == BtmSecurity::Get().p_collided_dev_->bd_addr) {
     log::debug("clear auth collision info after disconnection");
     BtmSecurity::Get().collision_start_time_ = 0;
-    BtmSecurity::Get().p_collided_dev_ = NULL;
+    BtmSecurity::Get().p_collided_dev_ = nullptr;
     if (alarm_is_scheduled(BtmSecurity::Get().sec_collision_timer_)) {
       alarm_cancel(BtmSecurity::Get().sec_collision_timer_);
     }
@@ -3543,7 +3544,7 @@ void btm_sec_role_changed(tHCI_STATUS hci_status, const RawAddress& bd_addr, tHC
   }
   if (new_role == HCI_ROLE_CENTRAL && btm_dev_authenticated(p_device) &&
       !btm_dev_encrypted(p_device)) {
-    btm_set_encryption(p_device->bd_addr, BT_TRANSPORT_BR_EDR, NULL, NULL, BTM_BLE_SEC_NONE);
+    btm_set_encryption(p_device->bd_addr, BT_TRANSPORT_BR_EDR, nullptr, nullptr, BTM_BLE_SEC_NONE);
   }
 }
 
@@ -4430,7 +4431,7 @@ void BtmSecurity::change_pairing_state(tBTM_PAIRING_STATE new_state) {
     }
 
     alarm_set_on_mloop(BtmSecurity::Get().pairing_timer_, BTM_SEC_TIMEOUT_VALUE * 1000,
-                       btm_sec_pairing_timeout, NULL);
+                       btm_sec_pairing_timeout, nullptr);
   }
 }
 
@@ -4452,7 +4453,7 @@ void btm_sec_dev_rec_cback_event(BtmDevice* p_device, tBTM_STATUS btm_status,
   tBTM_SEC_CALLBACK* p_callback = p_device->sec_rec.p_callback;
   RawAddress address = is_le_transport ? p_device->ble.pseudo_addr : p_device->bd_addr;
   tBT_TRANSPORT transport = is_le_transport ? BT_TRANSPORT_LE : BT_TRANSPORT_BR_EDR;
-  p_device->sec_rec.p_callback = NULL;
+  p_device->sec_rec.p_callback = nullptr;
   if (p_callback != nullptr) {
     (*p_callback)(address, transport, p_device->sec_rec.p_ref_data, btm_status);
   }

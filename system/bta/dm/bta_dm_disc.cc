@@ -544,7 +544,7 @@ static void bta_dm_gatt_disc_complete(tCONN_ID conn_id, tGATT_STATUS status) {
   std::vector<Uuid> gatt_services;
 
   if (conn_id != GATT_INVALID_CONN_ID && status == GATT_SUCCESS) {
-    btgatt_db_element_t* db = NULL;
+    btgatt_db_element_t* db = nullptr;
     int count = 0;
     get_gatt_interface().BTA_GATTC_GetGattDb(conn_id, 0x0000, 0xFFFF, &db, &count);
     if (count != 0) {

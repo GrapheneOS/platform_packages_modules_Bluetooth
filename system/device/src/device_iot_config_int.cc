@@ -38,9 +38,9 @@ using namespace bluetooth;
 
 static void cleanup() {
   alarm_free(config_timer);
-  config_timer = NULL;
+  config_timer = nullptr;
   config.reset();
-  config = NULL;
+  config = nullptr;
   device_iot_config_source = NOT_LOADED;
 }
 
@@ -50,8 +50,8 @@ future_t* device_iot_config_module_init(void) {
 
   std::unique_lock<std::mutex> lock(config_lock);
 
-  config_timer = NULL;
-  config = NULL;
+  config_timer = nullptr;
+  config = nullptr;
 
   config = config_new(IOT_CONFIG_FILE_PATH);
   device_iot_config_source = ORIGINAL;
@@ -106,12 +106,12 @@ future_t* device_iot_config_module_init(void) {
 
   // Read or set config file creation timestamp
   const std::string* time_str =
-          config_get_string(*config, INFO_SECTION, FILE_CREATED_TIMESTAMP, NULL);
-  if (time_str != NULL) {
+          config_get_string(*config, INFO_SECTION, FILE_CREATED_TIMESTAMP, nullptr);
+  if (time_str != nullptr) {
     strncpy(device_iot_config_time_created, time_str->c_str(), TIME_STRING_LENGTH);
   } else {
     // Read or set config file creation timestamp
-    time_t current_time = time(NULL);
+    time_t current_time = time(nullptr);
     struct tm* time_created = localtime(&current_time);
     if (time_created) {
       strftime(device_iot_config_time_created, TIME_STRING_LENGTH, TIME_STRING_FORMAT,
@@ -147,16 +147,16 @@ future_t* device_iot_config_module_shut_down(void) {
 
 future_t* device_iot_config_module_clean_up(void) {
   log::info("");
-  if (config_timer != NULL && alarm_is_scheduled(config_timer)) {
+  if (config_timer != nullptr && alarm_is_scheduled(config_timer)) {
     device_iot_config_flush();
   }
 
   alarm_free(config_timer);
-  config_timer = NULL;
+  config_timer = nullptr;
 
   std::unique_lock<std::mutex> lock(config_lock);
   config.reset();
-  config = NULL;
+  config = nullptr;
   return future_new_immediate(FUTURE_SUCCESS);
 }
 
@@ -169,8 +169,8 @@ EXPORT_SYMBOL module_t device_iot_config_module = {.name = DEVICE_IOT_CONFIG_MOD
 
 void device_iot_config_write(uint16_t event, UNUSED_ATTR char* p_param) {
   std::unique_lock<std::mutex> lock(config_lock);
-  log::assert_that(config != NULL, "assert failed: config != NULL");
-  log::assert_that(config_timer != NULL, "assert failed: config_timer != NULL");
+  log::assert_that(config != nullptr, "assert failed: config != NULL");
+  log::assert_that(config_timer != nullptr, "assert failed: config_timer != NULL");
 
   log::info("evt={}", event);
   if (event == IOT_CONFIG_SAVE_TIMER_FIRED_EVT) {
@@ -191,9 +191,9 @@ void device_iot_config_sections_sort_by_entry_key(config_t& config, compare_func
 
 bool device_iot_config_has_key_value(const std::string& section, const std::string& key,
                                      const std::string& value_str) {
-  log::assert_that(config != NULL, "assert failed: config != NULL");
+  log::assert_that(config != nullptr, "assert failed: config != NULL");
 
-  const std::string* stored_value = config_get_string(*config, section, key, NULL);
+  const std::string* stored_value = config_get_string(*config, section, key, nullptr);
 
   if (!stored_value || value_str.compare(*stored_value) != 0) {
     return false;
@@ -203,11 +203,11 @@ bool device_iot_config_has_key_value(const std::string& section, const std::stri
 }
 
 void device_iot_config_save_async(void) {
-  log::assert_that(config != NULL, "assert failed: config != NULL");
-  log::assert_that(config_timer != NULL, "assert failed: config_timer != NULL");
+  log::assert_that(config != nullptr, "assert failed: config != NULL");
+  log::assert_that(config_timer != nullptr, "assert failed: config_timer != NULL");
 
   log::verbose("");
-  alarm_set(config_timer, CONFIG_SETTLE_PERIOD_MS, device_iot_config_timer_save_cb, NULL);
+  alarm_set(config_timer, CONFIG_SETTLE_PERIOD_MS, device_iot_config_timer_save_cb, nullptr);
 }
 
 int device_iot_config_get_device_num(const config_t& conf) {
@@ -264,11 +264,12 @@ void device_iot_config_timer_save_cb(void* /* data */) {
   // it usually takes a lot of time to be completed, introducing
   // delays during A2DP playback causing blips or choppiness.
   log::verbose("");
-  btif_transfer_context(device_iot_config_write, IOT_CONFIG_SAVE_TIMER_FIRED_EVT, NULL, 0, NULL);
+  btif_transfer_context(device_iot_config_write, IOT_CONFIG_SAVE_TIMER_FIRED_EVT, nullptr, 0,
+                        nullptr);
 }
 
 void device_iot_config_set_modified_time() {
-  time_t current_time = time(NULL);
+  time_t current_time = time(nullptr);
   struct tm* time_modified = localtime(&current_time);
   char device_iot_config_time_modified[TIME_STRING_LENGTH];
   if (time_modified) {

@@ -306,6 +306,7 @@ public class BluetoothGattServerSnippet implements Snippet {
 
     @Override
     public void onMtuChanged(BluetoothDevice device, int mtu) {
+      Log.d("Got onMtuChanged callback: device = " + device + ", mtu = " + mtu);
       SnippetEvent event = new SnippetEvent(callbackId, "onMtuChanged");
       event.getData().putInt("mtu", mtu);
       event.getData().putBundle("device", JsonSerializer.serializeBluetoothDevice(device));

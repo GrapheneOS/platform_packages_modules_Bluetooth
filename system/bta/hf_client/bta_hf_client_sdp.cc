@@ -149,7 +149,7 @@ bool bta_hf_client_add_record(const char* p_service_name, uint8_t scn, tBTA_HF_C
                                                                      version);
 
   /* add service name */
-  if (p_service_name != NULL && p_service_name[0] != 0) {
+  if (p_service_name != nullptr && p_service_name[0] != 0) {
     result &= get_legacy_stack_sdp_api()->SDP_AddAttribute(
             sdp_handle, ATTR_ID_SERVICE_NAME, TEXT_STR_DESC_TYPE,
             (uint32_t)(strlen(p_service_name) + 1), (uint8_t*)p_service_name);
@@ -253,7 +253,7 @@ void bta_hf_client_del_record(tBTA_HF_CLIENT_CB_ARR* client_cb) {
  *
  ******************************************************************************/
 bool bta_hf_client_sdp_find_attr(tBTA_HF_CLIENT_CB* client_cb) {
-  tSDP_DISC_REC* p_rec = NULL;
+  tSDP_DISC_REC* p_rec = nullptr;
   tSDP_DISC_ATTR* p_attr;
   tSDP_PROTOCOL_ELEM pe;
   bool result = false;
@@ -265,7 +265,7 @@ bool bta_hf_client_sdp_find_attr(tBTA_HF_CLIENT_CB* client_cb) {
     /* get next record; if none found, we're done */
     p_rec = get_legacy_stack_sdp_api()->SDP_FindServiceInDb(client_cb->p_disc_db,
                                                             UUID_SERVCLASS_AG_HANDSFREE, p_rec);
-    if (p_rec == NULL) {
+    if (p_rec == nullptr) {
       break;
     }
 
@@ -287,7 +287,7 @@ bool bta_hf_client_sdp_find_attr(tBTA_HF_CLIENT_CB* client_cb) {
 
     /* get features */
     p_attr = get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(p_rec, ATTR_ID_SUPPORTED_FEATURES);
-    if (p_attr != NULL && SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == UINT_DESC_TYPE &&
+    if (p_attr != nullptr && SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == UINT_DESC_TYPE &&
         SDP_DISC_ATTR_LEN(p_attr->attr_len_type) >= 2) {
       /* Found attribute. Get value. */
       /* There might be race condition between SDP and BRSF.  */
@@ -303,7 +303,7 @@ bool bta_hf_client_sdp_find_attr(tBTA_HF_CLIENT_CB* client_cb) {
 
         /* get network for ability to reject calls */
         p_attr = get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(p_rec, ATTR_ID_NETWORK);
-        if (p_attr != NULL && SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == UINT_DESC_TYPE &&
+        if (p_attr != nullptr && SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == UINT_DESC_TYPE &&
             SDP_DISC_ATTR_LEN(p_attr->attr_len_type) >= 2) {
           if (p_attr->attr_value.v.u16 == 0x01) {
             client_cb->peer_features |= BTA_HF_CLIENT_PEER_REJECT;
@@ -360,9 +360,9 @@ void bta_hf_client_do_disc(tBTA_HF_CLIENT_CB* client_cb) {
   /* If we already have a non-null discovery database at this point, we can get
    * into a race condition leading to UAF once this connection is closed.
    * This should only happen with malicious modifications to a client. */
-  if (client_cb->p_disc_db != NULL) {
+  if (client_cb->p_disc_db != nullptr) {
     log::error("Tried to set up a HF client with a preexisting discovery database.");
-    client_cb->p_disc_db = NULL;
+    client_cb->p_disc_db = nullptr;
     // We manually set the state here because it's possible to call this from an
     // OPEN state, in which case the discovery fail event will be ignored.
     client_cb->state = 0;  // BTA_HF_CLIENT_INIT_ST
@@ -410,9 +410,9 @@ void bta_hf_client_do_disc(tBTA_HF_CLIENT_CB* client_cb) {
  *
  ******************************************************************************/
 void bta_hf_client_free_db(tBTA_HF_CLIENT_DATA* p_data) {
-  log::assert_that(p_data != NULL, "assert failed: p_data != NULL");
+  log::assert_that(p_data != nullptr, "assert failed: p_data != NULL");
   tBTA_HF_CLIENT_CB* client_cb = bta_hf_client_find_cb_by_handle(p_data->hdr.layer_specific);
-  if (client_cb == NULL) {
+  if (client_cb == nullptr) {
     log::error("cb not found for handle {}", p_data->hdr.layer_specific);
     return;
   }

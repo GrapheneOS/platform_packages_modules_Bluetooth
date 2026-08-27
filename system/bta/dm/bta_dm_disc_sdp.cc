@@ -99,7 +99,7 @@ static bool is_sdp_pbap_pce_disabled(RawAddress remote_address) {
 static void store_avrcp_profile_feature(tSDP_DISC_REC* sdp_rec) {
   tSDP_DISC_ATTR* p_attr =
           get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(sdp_rec, ATTR_ID_SUPPORTED_FEATURES);
-  if (p_attr == NULL) {
+  if (p_attr == nullptr) {
     return;
   }
 
@@ -138,13 +138,13 @@ static void bta_dm_store_audio_profiles_version(tSDP_DISCOVERY_DB* p_sdp_db) {
 
   for (const auto& audio_profile : audio_profiles) {
     tSDP_DISC_REC* sdp_rec = get_legacy_stack_sdp_api()->SDP_FindServiceInDb(
-            p_sdp_db, audio_profile.servclass_uuid, NULL);
-    if (sdp_rec == NULL) {
+            p_sdp_db, audio_profile.servclass_uuid, nullptr);
+    if (sdp_rec == nullptr) {
       continue;
     }
 
     if (get_legacy_stack_sdp_api()->SDP_FindAttributeInRec(sdp_rec, ATTR_ID_BT_PROFILE_DESC_LIST) ==
-        NULL) {
+        nullptr) {
       continue;
     }
 
@@ -325,7 +325,7 @@ void bta_dm_sdp_find_services(tBTA_DM_SDP_STATE* sdp_state) {
 
   log::info("search UUID = {}", uuid.ToString());
   if (!get_legacy_stack_sdp_api()->SDP_InitDiscoveryDb(p_sdp_db, BTA_DM_SDP_DB_SIZE, 1, &uuid, 0,
-                                                       NULL)) {
+                                                       nullptr)) {
     log::warn("Unable to initialize SDP service discovery db peer:{}", sdp_state->bd_addr);
   }
 

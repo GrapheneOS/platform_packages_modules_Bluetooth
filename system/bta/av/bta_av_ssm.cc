@@ -77,7 +77,7 @@ static void bta_av_ssm_metric_event(const RawAddress& bd_addr, uint16_t event) {
  *
  ******************************************************************************/
 void bta_av_ssm_execute(tBTA_AV_SCB* p_scb, uint16_t event, tBTA_AV_DATA* p_data) {
-  if (p_scb == NULL) {
+  if (p_scb == nullptr) {
     /* this stream is not registered */
     log::error("AV channel not registered");
     return;

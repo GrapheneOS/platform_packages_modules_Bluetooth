@@ -1712,7 +1712,7 @@ public:
     }
 
     BtaGattQueue::WriteCharacteristic(leAudioDevice->conn_id_, leAudioDevice->ctp_hdls_.val_hdl,
-                                      std::move(value), write_type, NULL, NULL);
+                                      std::move(value), write_type, nullptr, nullptr);
   }
 
   static void RemoveDataPathByCisHandle(LeAudioDevice* leAudioDevice, uint16_t cis_conn_hdl) {

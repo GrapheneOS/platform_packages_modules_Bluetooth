@@ -107,13 +107,13 @@ tL2C_LCB* l2cu_allocate_lcb(const RawAddress& p_bd_addr, bool is_bonding, tBT_TR
         l2c_link_adjust_allocation();
       }
       p_lcb->set_is_datalen_set_by_privileged_client(false);
-      p_lcb->link_xmit_data_q = list_new(NULL);
+      p_lcb->link_xmit_data_q = list_new(nullptr);
       return p_lcb;
     }
   }
 
   /* If here, no free LCB found */
-  return NULL;
+  return nullptr;
 }
 
 void l2cu_set_lcb_handle(tL2C_LCB& p_lcb, uint16_t handle) {
@@ -261,7 +261,7 @@ tL2C_LCB* l2cu_find_lcb_by_bd_addr(const RawAddress& p_bd_addr, tBT_TRANSPORT tr
   }
 
   /* If here, no match found */
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -381,7 +381,7 @@ void l2cu_send_peer_cmd_reject(tL2C_LCB* p_lcb, uint16_t reason, uint8_t rem_id,
 
   p_buf = l2cu_build_header(p_lcb, (uint16_t)(L2CAP_CMD_REJECT_LEN + param_len), L2CAP_CMD_REJECT,
                             rem_id);
-  if (p_buf == NULL) {
+  if (p_buf == nullptr) {
     log::warn("L2CAP - no buffer cmd_rej");
     return;
   }
@@ -423,7 +423,7 @@ void l2cu_send_peer_connect_req(tL2C_CCB* p_ccb) {
   p_ccb->local_id = p_ccb->p_lcb->signal_id;
 
   p_buf = l2cu_build_header(p_ccb->p_lcb, L2CAP_CONN_REQ_LEN, L2CAP_CMD_CONN_REQ, p_ccb->local_id);
-  if (p_buf == NULL) {
+  if (p_buf == nullptr) {
     log::warn("L2CAP - no buffer for conn_req");
     return;
   }
@@ -493,7 +493,7 @@ void l2cu_reject_connection(tL2C_LCB* p_lcb, uint16_t remote_cid, uint8_t rem_id
   uint8_t* p;
 
   p_buf = l2cu_build_header(p_lcb, L2CAP_CONN_RSP_LEN, L2CAP_CMD_CONN_RSP, rem_id);
-  if (p_buf == NULL) {
+  if (p_buf == nullptr) {
     log::warn("L2CAP - no buffer for conn_req");
     return;
   }
@@ -536,7 +536,7 @@ void l2cu_send_credit_based_reconfig_req(tL2C_CCB* p_ccb, tL2CAP_LE_CFG_INFO* p_
   p_ccb->local_id = p_lcb->signal_id;
 
   p_buf = l2cu_build_header(p_lcb, cmd_len, L2CAP_CMD_CREDIT_BASED_RECONFIG_REQ, p_lcb->signal_id);
-  if (p_buf == NULL) {
+  if (p_buf == nullptr) {
     log::warn("l2cu_send_reconfig_req - no buffer");
     return;
   }
@@ -601,7 +601,7 @@ void l2cu_send_peer_config_req(tL2C_CCB* p_ccb, tL2CAP_CFG_INFO* p_cfg) {
 
   p_buf = l2cu_build_header(p_ccb->p_lcb, (uint16_t)(L2CAP_CONFIG_REQ_LEN + cfg_len),
                             L2CAP_CMD_CONFIG_REQ, p_ccb->local_id);
-  if (p_buf == NULL) {
+  if (p_buf == nullptr) {
     log::warn("L2CAP - no buffer for conn_req");
     return;
   }
@@ -699,7 +699,7 @@ void l2cu_send_peer_config_rsp(tL2C_CCB* p_ccb, tL2CAP_CFG_INFO* p_cfg) {
 
   p_buf = l2cu_build_header(p_ccb->p_lcb, (uint16_t)(L2CAP_CONFIG_RSP_LEN + cfg_len),
                             L2CAP_CMD_CONFIG_RSP, p_ccb->remote_id);
-  if (p_buf == NULL) {
+  if (p_buf == nullptr) {
     log::warn("L2CAP - no buffer for conn_req");
     return;
   }
@@ -886,7 +886,7 @@ void l2cu_send_peer_disc_req(tL2C_CCB* p_ccb) {
   BT_HDR *p_buf, *p_buf2;
   uint8_t* p;
 
-  if ((!p_ccb) || (p_ccb->p_lcb == NULL)) {
+  if ((!p_ccb) || (p_ccb->p_lcb == nullptr)) {
     log::error("L2CAP - ccb or lcb invalid");
     return;
   }
@@ -898,7 +898,7 @@ void l2cu_send_peer_disc_req(tL2C_CCB* p_ccb) {
   p_ccb->local_id = p_ccb->p_lcb->signal_id;
 
   p_buf = l2cu_build_header(p_ccb->p_lcb, L2CAP_DISC_REQ_LEN, L2CAP_CMD_DISC_REQ, p_ccb->local_id);
-  if (p_buf == NULL) {
+  if (p_buf == nullptr) {
     log::warn("L2CAP - no buffer for disc_req");
     return;
   }
@@ -913,7 +913,7 @@ void l2cu_send_peer_disc_req(tL2C_CCB* p_ccb) {
      layer checks that all buffers are sent before disconnecting.
   */
   if (p_ccb->peer_cfg.fcr.mode == L2CAP_FCR_BASIC_MODE) {
-    while ((p_buf2 = (BT_HDR*)fixed_queue_try_dequeue(p_ccb->xmit_hold_q)) != NULL) {
+    while ((p_buf2 = (BT_HDR*)fixed_queue_try_dequeue(p_ccb->xmit_hold_q)) != nullptr) {
       l2cu_set_acl_hci_header(p_buf2, p_ccb);
       l2c_link_check_send_pkts(p_ccb->p_lcb, p_ccb->local_cid, p_buf2);
     }
@@ -942,7 +942,7 @@ void l2cu_send_peer_disc_rsp(tL2C_LCB* p_lcb, uint8_t remote_id, uint16_t local_
   uint8_t* p;
 
   p_buf = l2cu_build_header(p_lcb, L2CAP_DISC_RSP_LEN, L2CAP_CMD_DISC_RSP, remote_id);
-  if (p_buf == NULL) {
+  if (p_buf == nullptr) {
     log::warn("L2CAP - no buffer for disc_rsp");
     return;
   }
@@ -996,7 +996,7 @@ void l2cu_send_peer_echo_rsp(tL2C_LCB* p_lcb, uint8_t signal_id, uint8_t* p_data
 
   p_buf = l2cu_build_header(p_lcb, (uint16_t)(L2CAP_ECHO_RSP_LEN + data_len), L2CAP_CMD_ECHO_RSP,
                             signal_id);
-  if (p_buf == NULL) {
+  if (p_buf == nullptr) {
     log::warn("L2CAP - no buffer for echo_rsp");
     return;
   }
@@ -1029,7 +1029,7 @@ void l2cu_send_peer_info_req(tL2C_LCB* p_lcb, uint16_t info_type) {
   l2cu_adj_id(p_lcb);
 
   p_buf = l2cu_build_header(p_lcb, 2, L2CAP_CMD_INFO_REQ, p_lcb->signal_id);
-  if (p_buf == NULL) {
+  if (p_buf == nullptr) {
     log::warn("L2CAP - no buffer for info_req");
     return;
   }
@@ -1084,7 +1084,7 @@ void l2cu_send_peer_info_rsp(tL2C_LCB* p_lcb, uint8_t remote_id, uint16_t info_t
   }
 
   p_buf = l2cu_build_header(p_lcb, len, L2CAP_CMD_INFO_RSP, remote_id);
-  if (p_buf == NULL) {
+  if (p_buf == nullptr) {
     log::warn("L2CAP - no buffer for info_rsp");
     return;
   }
@@ -1135,7 +1135,7 @@ void l2cu_send_peer_info_rsp(tL2C_LCB* p_lcb, uint8_t remote_id, uint16_t info_t
           continue;
         }
 
-        if (l2cb.fixed_reg[xx].pL2CA_FixedConn_Cb != NULL) {
+        if (l2cb.fixed_reg[xx].pL2CA_FixedConn_Cb != nullptr) {
           p[(xx + L2CAP_FIRST_FIXED_CHNL) / 8] |= 1 << ((xx + L2CAP_FIRST_FIXED_CHNL) % 8);
         }
       }
@@ -1162,15 +1162,15 @@ void l2cu_send_peer_info_rsp(tL2C_LCB* p_lcb, uint8_t remote_id, uint16_t info_t
  ******************************************************************************/
 void l2cu_enqueue_ccb(tL2C_CCB* p_ccb) {
   tL2C_CCB* p_ccb1;
-  tL2C_CCB_Q* p_q = NULL;
+  tL2C_CCB_Q* p_q = nullptr;
 
   /* Find out which queue the channel is on
    */
-  if (p_ccb->p_lcb != NULL) {
+  if (p_ccb->p_lcb != nullptr) {
     p_q = &p_ccb->p_lcb->ccb_queue;
   }
 
-  if ((!p_ccb->in_use) || (p_q == NULL)) {
+  if ((!p_ccb->in_use) || (p_q == nullptr)) {
     log::error("CID: 0x{:04x} ERROR in_use: {}  p_lcb: {}", p_ccb->local_cid, p_ccb->in_use,
                std::format_ptr(p_ccb->p_lcb));
     return;
@@ -1182,11 +1182,11 @@ void l2cu_enqueue_ccb(tL2C_CCB* p_ccb) {
   /* If the queue is empty, we go at the front */
   if (!p_q->p_first_ccb) {
     p_q->p_first_ccb = p_q->p_last_ccb = p_ccb;
-    p_ccb->p_next_ccb = p_ccb->p_prev_ccb = NULL;
+    p_ccb->p_next_ccb = p_ccb->p_prev_ccb = nullptr;
   } else {
     p_ccb1 = p_q->p_first_ccb;
 
-    while (p_ccb1 != NULL) {
+    while (p_ccb1 != nullptr) {
       /* Insert new ccb at the end of the same priority. Lower number, higher
        * priority */
       if (p_ccb->ccb_priority < p_ccb1->ccb_priority) {
@@ -1211,14 +1211,14 @@ void l2cu_enqueue_ccb(tL2C_CCB* p_ccb) {
       /* add new ccb at the end of the list */
       p_q->p_last_ccb->p_next_ccb = p_ccb;
 
-      p_ccb->p_next_ccb = NULL;
+      p_ccb->p_next_ccb = nullptr;
       p_ccb->p_prev_ccb = p_q->p_last_ccb;
       p_q->p_last_ccb = p_ccb;
     }
   }
 
   /* Adding CCB into round robin service table of its LCB */
-  if (p_ccb->p_lcb != NULL) {
+  if (p_ccb->p_lcb != nullptr) {
     /* if this is the first channel in this priority group */
     if (p_ccb->p_lcb->rr_serv[p_ccb->ccb_priority].num_ccb == 0) {
       /* Set the first channel to this CCB */
@@ -1244,34 +1244,34 @@ void l2cu_enqueue_ccb(tL2C_CCB* p_ccb) {
  *
  ******************************************************************************/
 void l2cu_dequeue_ccb(tL2C_CCB* p_ccb) {
-  tL2C_CCB_Q* p_q = NULL;
+  tL2C_CCB_Q* p_q = nullptr;
 
   log::verbose("l2cu_dequeue_ccb  CID: 0x{:04x}", p_ccb->local_cid);
 
   /* Find out which queue the channel is on
    */
-  if (p_ccb->p_lcb != NULL) {
+  if (p_ccb->p_lcb != nullptr) {
     p_q = &p_ccb->p_lcb->ccb_queue;
   }
 
-  if ((!p_ccb->in_use) || (p_q == NULL) || (p_q->p_first_ccb == NULL)) {
+  if ((!p_ccb->in_use) || (p_q == nullptr) || (p_q->p_first_ccb == nullptr)) {
     log::error(
             "l2cu_dequeue_ccb  CID: 0x{:04x} ERROR in_use: {}  p_lcb: 0x{}  p_q: "
             "0x{}  p_q->p_first_ccb: 0x{}",
             p_ccb->local_cid, p_ccb->in_use, std::format_ptr(p_ccb->p_lcb), std::format_ptr(p_q),
-            std::format_ptr(p_q ? p_q->p_first_ccb : 0));
+            std::format_ptr(p_q ? p_q->p_first_ccb : nullptr));
     return;
   }
 
   /* Removing CCB from round robin service table of its LCB */
-  if (p_ccb->p_lcb != NULL) {
+  if (p_ccb->p_lcb != nullptr) {
     /* decrease number of channels in this priority group */
     p_ccb->p_lcb->rr_serv[p_ccb->ccb_priority].num_ccb--;
 
     /* if it was the last channel in the priority group */
     if (p_ccb->p_lcb->rr_serv[p_ccb->ccb_priority].num_ccb == 0) {
-      p_ccb->p_lcb->rr_serv[p_ccb->ccb_priority].p_first_ccb = NULL;
-      p_ccb->p_lcb->rr_serv[p_ccb->ccb_priority].p_serve_ccb = NULL;
+      p_ccb->p_lcb->rr_serv[p_ccb->ccb_priority].p_first_ccb = nullptr;
+      p_ccb->p_lcb->rr_serv[p_ccb->ccb_priority].p_serve_ccb = nullptr;
     } else {
       /* if it is the first channel of this group */
       if (p_ccb->p_lcb->rr_serv[p_ccb->ccb_priority].p_first_ccb == p_ccb) {
@@ -1291,21 +1291,21 @@ void l2cu_dequeue_ccb(tL2C_CCB* p_ccb) {
     p_q->p_first_ccb = p_ccb->p_next_ccb;
 
     if (p_q->p_first_ccb) {
-      p_q->p_first_ccb->p_prev_ccb = NULL;
+      p_q->p_first_ccb->p_prev_ccb = nullptr;
     } else {
-      p_q->p_last_ccb = NULL;
+      p_q->p_last_ccb = nullptr;
     }
   } else if (p_ccb == p_q->p_last_ccb) {
     /* We are removing the last in a queue */
     p_q->p_last_ccb = p_ccb->p_prev_ccb;
-    p_q->p_last_ccb->p_next_ccb = NULL;
+    p_q->p_last_ccb->p_next_ccb = nullptr;
   } else {
     /* In the middle of a chain. */
     p_ccb->p_prev_ccb->p_next_ccb = p_ccb->p_next_ccb;
     p_ccb->p_next_ccb->p_prev_ccb = p_ccb->p_prev_ccb;
   }
 
-  p_ccb->p_next_ccb = p_ccb->p_prev_ccb = NULL;
+  p_ccb->p_next_ccb = p_ccb->p_prev_ccb = nullptr;
 }
 
 /******************************************************************************
@@ -1320,7 +1320,7 @@ void l2cu_dequeue_ccb(tL2C_CCB* p_ccb) {
 void l2cu_change_pri_ccb(tL2C_CCB* p_ccb, tL2CAP_CHNL_PRIORITY priority) {
   if (p_ccb->ccb_priority != priority) {
     /* If CCB is not the only guy on the queue */
-    if ((p_ccb->p_next_ccb != NULL) || (p_ccb->p_prev_ccb != NULL)) {
+    if ((p_ccb->p_next_ccb != nullptr) || (p_ccb->p_prev_ccb != nullptr)) {
       log::verbose("Update CCB list in logical link");
 
       /* Remove CCB from queue and re-queue it at new priority */
@@ -1332,8 +1332,8 @@ void l2cu_change_pri_ccb(tL2C_CCB* p_ccb, tL2CAP_CHNL_PRIORITY priority) {
       /* If CCB is the only guy on the queue, no need to re-enqueue */
       /* update only round robin service data */
       p_ccb->p_lcb->rr_serv[p_ccb->ccb_priority].num_ccb = 0;
-      p_ccb->p_lcb->rr_serv[p_ccb->ccb_priority].p_first_ccb = NULL;
-      p_ccb->p_lcb->rr_serv[p_ccb->ccb_priority].p_serve_ccb = NULL;
+      p_ccb->p_lcb->rr_serv[p_ccb->ccb_priority].p_first_ccb = nullptr;
+      p_ccb->p_lcb->rr_serv[p_ccb->ccb_priority].p_serve_ccb = nullptr;
 
       p_ccb->ccb_priority = priority;
 
@@ -1479,7 +1479,7 @@ tL2C_CCB* l2cu_allocate_ccb(tL2C_LCB* p_lcb, uint16_t cid, bool is_eatt) {
 
   l2c_link_adjust_chnl_allocation();
 
-  if (p_lcb != NULL) {
+  if (p_lcb != nullptr) {
     // once a dynamic channel is opened, timeouts become active
     // the exception for this is EATT, since that is managed by GATT clients,
     // not by the L2CAP layer (GATT will keep the idle timeout at infinity while
@@ -1590,13 +1590,13 @@ void l2cu_release_ccb(tL2C_CCB* p_ccb) {
 
   /* Free the timer */
   alarm_free(p_ccb->l2c_ccb_timer);
-  p_ccb->l2c_ccb_timer = NULL;
+  p_ccb->l2c_ccb_timer = nullptr;
 
   p_ccb->sent_not_acked_for_connection_rsp = 0;
   p_ccb->tx_packet_complete_cb = nullptr;
 
   fixed_queue_free(p_ccb->xmit_hold_q, osi_free);
-  p_ccb->xmit_hold_q = NULL;
+  p_ccb->xmit_hold_q = nullptr;
 
   l2c_fcr_cleanup(p_ccb);
 
@@ -1608,17 +1608,17 @@ void l2cu_release_ccb(tL2C_CCB* p_ccb) {
     l2cu_dequeue_ccb(p_ccb);
 
     /* Delink the CCB from the LCB */
-    p_ccb->p_lcb = NULL;
+    p_ccb->p_lcb = nullptr;
   }
 
   /* Put the CCB back on the free pool */
   if (!l2cb.p_free_ccb_first) {
     l2cb.p_free_ccb_first = p_ccb;
     l2cb.p_free_ccb_last = p_ccb;
-    p_ccb->p_next_ccb = NULL;
-    p_ccb->p_prev_ccb = NULL;
+    p_ccb->p_next_ccb = nullptr;
+    p_ccb->p_prev_ccb = nullptr;
   } else {
-    p_ccb->p_next_ccb = NULL;
+    p_ccb->p_next_ccb = nullptr;
     p_ccb->p_prev_ccb = l2cb.p_free_ccb_last;
     l2cb.p_free_ccb_last->p_next_ccb = p_ccb;
     l2cb.p_free_ccb_last = p_ccb;
@@ -1710,7 +1710,7 @@ tL2C_CCB* l2cu_find_ccb_by_remote_cid(tL2C_LCB* p_lcb, uint16_t remote_cid) {
 
   /* If LCB is NULL, look through all active links */
   if (!p_lcb) {
-    return NULL;
+    return nullptr;
   } else {
     for (p_ccb = p_lcb->ccb_queue.p_first_ccb; p_ccb; p_ccb = p_ccb->p_next_ccb) {
       if ((p_ccb->in_use) && (p_ccb->remote_cid == remote_cid)) {
@@ -1720,7 +1720,7 @@ tL2C_CCB* l2cu_find_ccb_by_remote_cid(tL2C_LCB* p_lcb, uint16_t remote_cid) {
   }
 
   /* If here, no match found */
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -1746,7 +1746,7 @@ tL2C_RCB* l2cu_allocate_rcb(uint16_t psm) {
   }
 
   /* If here, no free RCB found */
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -1772,7 +1772,7 @@ tL2C_RCB* l2cu_allocate_ble_rcb(uint16_t psm) {
   }
 
   /* If here, no free RCB found */
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -1853,7 +1853,7 @@ tL2C_RCB* l2cu_find_rcb_by_psm(uint16_t psm) {
   }
 
   /* If here, no match found */
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -1877,7 +1877,7 @@ tL2C_RCB* l2cu_find_ble_rcb_by_psm(uint16_t psm) {
   }
 
   /* If here, no match found */
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -2295,7 +2295,7 @@ tL2C_LCB* l2cu_find_lcb_by_state(tL2C_LINK_STATE state) {
   }
 
   /* If here, no match found */
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -2380,7 +2380,7 @@ static void l2cu_set_acl_priority_latency_brcm(tL2C_LCB* p_lcb, tL2CAP_PRIORITY 
   UINT8_TO_STREAM(pp, vs_param);
 
   get_btm_client_interface().vendor.BTM_VendorSpecificCommand(
-          HCI_BRCM_SET_ACL_PRIORITY, HCI_BRCM_ACL_PRIORITY_PARAM_SIZE, command, NULL);
+          HCI_BRCM_SET_ACL_PRIORITY, HCI_BRCM_ACL_PRIORITY_PARAM_SIZE, command, nullptr);
 }
 
 /*******************************************************************************
@@ -2419,7 +2419,7 @@ static void l2cu_set_acl_priority_latency_syna(tL2C_LCB* p_lcb, tL2CAP_PRIORITY 
   UINT8_TO_STREAM(pp, vs_param);
 
   get_btm_client_interface().vendor.BTM_VendorSpecificCommand(
-          HCI_SYNA_SET_ACL_PRIORITY, HCI_SYNA_ACL_PRIORITY_PARAM_SIZE, command, NULL);
+          HCI_SYNA_SET_ACL_PRIORITY, HCI_SYNA_ACL_PRIORITY_PARAM_SIZE, command, nullptr);
 }
 
 /*******************************************************************************
@@ -2450,7 +2450,7 @@ static void l2cu_set_acl_priority_unisoc(tL2C_LCB* p_lcb, tL2CAP_PRIORITY priori
   UINT8_TO_STREAM(pp, vs_param);
 
   get_btm_client_interface().vendor.BTM_VendorSpecificCommand(
-          HCI_UNISOC_SET_ACL_PRIORITY, HCI_UNISOC_ACL_PRIORITY_PARAM_SIZE, command, NULL);
+          HCI_UNISOC_SET_ACL_PRIORITY, HCI_UNISOC_ACL_PRIORITY_PARAM_SIZE, command, nullptr);
 }
 
 /*******************************************************************************
@@ -2471,7 +2471,7 @@ bool l2cu_set_acl_priority(const RawAddress& bd_addr, tL2CAP_PRIORITY priority,
 
   /* Find the link control block for the acl channel */
   tL2C_LCB* p_lcb = l2cu_find_lcb_by_bd_addr(bd_addr, BT_TRANSPORT_BR_EDR);
-  if (p_lcb == NULL) {
+  if (p_lcb == nullptr) {
     log::warn("L2CAP - no LCB for L2CA_SetAclPriority");
     return false;
   }
@@ -2532,7 +2532,7 @@ static void l2cu_set_acl_latency_brcm(tL2C_LCB* p_lcb, tL2CAP_LATENCY latency) {
   UINT8_TO_STREAM(pp, vs_param);
 
   get_btm_client_interface().vendor.BTM_VendorSpecificCommand(
-          HCI_BRCM_SET_ACL_PRIORITY, HCI_BRCM_ACL_PRIORITY_PARAM_SIZE, command, NULL);
+          HCI_BRCM_SET_ACL_PRIORITY, HCI_BRCM_ACL_PRIORITY_PARAM_SIZE, command, nullptr);
 }
 
 /*******************************************************************************
@@ -2556,7 +2556,7 @@ static void l2cu_set_acl_latency_syna(tL2C_LCB* p_lcb, tL2CAP_LATENCY latency) {
   UINT8_TO_STREAM(pp, vs_param);
 
   get_btm_client_interface().vendor.BTM_VendorSpecificCommand(
-          HCI_SYNA_SET_ACL_PRIORITY, HCI_SYNA_ACL_PRIORITY_PARAM_SIZE, command, NULL);
+          HCI_SYNA_SET_ACL_PRIORITY, HCI_SYNA_ACL_PRIORITY_PARAM_SIZE, command, nullptr);
 }
 
 /*******************************************************************************
@@ -2581,7 +2581,7 @@ static void l2cu_set_acl_latency_mtk(tL2CAP_LATENCY latency) {
   UINT16_TO_STREAM(pp, 0);  // reserved bytes
 
   get_btm_client_interface().vendor.BTM_VendorSpecificCommand(
-          HCI_MTK_SET_ACL_PRIORITY, HCI_MTK_ACL_PRIORITY_PARAM_SIZE, command, NULL);
+          HCI_MTK_SET_ACL_PRIORITY, HCI_MTK_ACL_PRIORITY_PARAM_SIZE, command, nullptr);
 }
 
 /*******************************************************************************
@@ -2699,7 +2699,7 @@ void l2cu_resubmit_pending_sec_req(const RawAddress* p_bda) {
       /* For all channels, send the event through their FSMs */
       for (p_ccb = p_lcb->ccb_queue.p_first_ccb; p_ccb; p_ccb = p_next_ccb) {
         p_next_ccb = p_ccb->p_next_ccb;
-        l2c_csm_execute(p_ccb, L2CEVT_SEC_RE_SEND_CMD, NULL);
+        l2c_csm_execute(p_ccb, L2CEVT_SEC_RE_SEND_CMD, nullptr);
       }
     } else {
       log::warn("l2cu_resubmit_pending_sec_req - unknown BD_ADDR");
@@ -2712,7 +2712,7 @@ void l2cu_resubmit_pending_sec_req(const RawAddress* p_bda) {
         /* For all channels, send the event through their FSMs */
         for (p_ccb = p_lcb->ccb_queue.p_first_ccb; p_ccb; p_ccb = p_next_ccb) {
           p_next_ccb = p_ccb->p_next_ccb;
-          l2c_csm_execute(p_ccb, L2CEVT_SEC_RE_SEND_CMD, NULL);
+          l2c_csm_execute(p_ccb, L2CEVT_SEC_RE_SEND_CMD, nullptr);
         }
       }
     }
@@ -2794,7 +2794,7 @@ bool l2cu_initialize_fixed_ccb(tL2C_LCB* p_lcb, uint16_t fixed_cid) {
 
   /* If we already have a CCB, then simply return */
   p_ccb = p_lcb->p_fixed_ccbs[fixed_cid - L2CAP_FIRST_FIXED_CHNL];
-  if ((p_ccb != NULL) && p_ccb->in_use) {
+  if ((p_ccb != nullptr) && p_ccb->in_use) {
     /*
      * NOTE: The "in_use" check is needed to ignore leftover entries
      * that have been already released by l2cu_release_ccb().
@@ -2802,8 +2802,8 @@ bool l2cu_initialize_fixed_ccb(tL2C_LCB* p_lcb, uint16_t fixed_cid) {
     return true;
   }
 
-  p_ccb = l2cu_allocate_ccb(NULL, 0);
-  if (p_ccb == NULL) {
+  p_ccb = l2cu_allocate_ccb(nullptr, 0);
+  if (p_ccb == nullptr) {
     return false;
   }
 
@@ -2855,7 +2855,7 @@ void l2cu_no_dynamic_ccbs(tL2C_LCB* p_lcb) {
   int xx;
 
   for (xx = 0; xx < L2CAP_NUM_FIXED_CHNLS; xx++) {
-    if ((p_lcb->p_fixed_ccbs[xx] != NULL) &&
+    if ((p_lcb->p_fixed_ccbs[xx] != nullptr) &&
         (p_lcb->p_fixed_ccbs[xx]->fixed_chnl_idle_tout * 1000 > timeout_ms)) {
       if (p_lcb->p_fixed_ccbs[xx]->fixed_chnl_idle_tout == L2CAP_NO_IDLE_TIMEOUT) {
         log::verbose("NO IDLE timeout set for fixed cid 0x{:04x}",
@@ -2973,7 +2973,7 @@ void l2cu_process_fixed_chnl_resp(tL2C_LCB* p_lcb) {
 
       if (p_lcb->p_fixed_ccbs[xx]) {
         l2cu_release_ccb(p_lcb->p_fixed_ccbs[xx]);
-        p_lcb->p_fixed_ccbs[xx] = NULL;
+        p_lcb->p_fixed_ccbs[xx] = nullptr;
       }
     }
   }
@@ -3006,13 +3006,13 @@ void l2cu_process_fixed_disc_cback(tL2C_LCB* p_lcb) {
         if (p_lcb->p_fixed_ccbs[xx] != p_lcb->p_pending_ccb) {
           tL2C_CCB* p_l2c_chnl_ctrl_block;
           p_l2c_chnl_ctrl_block = p_lcb->p_fixed_ccbs[xx];
-          p_lcb->p_fixed_ccbs[xx] = NULL;
+          p_lcb->p_fixed_ccbs[xx] = nullptr;
           l2cu_release_ccb(p_l2c_chnl_ctrl_block);
           (*l2cb.fixed_reg[xx].pL2CA_FixedConn_Cb)(channel_id, p_lcb->remote_bd_addr, false,
                                                    p_lcb->DisconnectReason(), p_lcb->transport);
         }
       } else if ((peer_chnl_mask[channel_id / 8] & (1 << (channel_id % 8))) &&
-                 (l2cb.fixed_reg[xx].pL2CA_FixedConn_Cb != NULL)) {
+                 (l2cb.fixed_reg[xx].pL2CA_FixedConn_Cb != nullptr)) {
         (*l2cb.fixed_reg[xx].pL2CA_FixedConn_Cb)(channel_id, p_lcb->remote_bd_addr, false,
                                                  p_lcb->DisconnectReason(), p_lcb->transport);
       }
@@ -3031,14 +3031,14 @@ void l2cu_process_fixed_disc_cback(tL2C_LCB* p_lcb) {
         if (p_lcb->p_fixed_ccbs[xx] != p_lcb->p_pending_ccb) {
           tL2C_CCB* p_l2c_chnl_ctrl_block;
           p_l2c_chnl_ctrl_block = p_lcb->p_fixed_ccbs[xx];
-          p_lcb->p_fixed_ccbs[xx] = NULL;
+          p_lcb->p_fixed_ccbs[xx] = nullptr;
           l2cu_release_ccb(p_l2c_chnl_ctrl_block);
           (*l2cb.fixed_reg[xx].pL2CA_FixedConn_Cb)(xx + L2CAP_FIRST_FIXED_CHNL,
                                                    p_lcb->remote_bd_addr, false,
                                                    p_lcb->DisconnectReason(), p_lcb->transport);
         }
       } else if ((peer_channel_mask & (1 << (xx + L2CAP_FIRST_FIXED_CHNL))) &&
-                 (l2cb.fixed_reg[xx].pL2CA_FixedConn_Cb != NULL)) {
+                 (l2cb.fixed_reg[xx].pL2CA_FixedConn_Cb != nullptr)) {
         (*l2cb.fixed_reg[xx].pL2CA_FixedConn_Cb)(xx + L2CAP_FIRST_FIXED_CHNL, p_lcb->remote_bd_addr,
                                                  false, p_lcb->DisconnectReason(),
                                                  p_lcb->transport);
@@ -3068,7 +3068,7 @@ void l2cu_send_peer_ble_par_req(tL2C_LCB* p_lcb, uint16_t min_int, uint16_t max_
 
   p_buf = l2cu_build_header(p_lcb, L2CAP_CMD_BLE_UPD_REQ_LEN, L2CAP_CMD_BLE_UPDATE_REQ,
                             p_lcb->signal_id);
-  if (p_buf == NULL) {
+  if (p_buf == nullptr) {
     log::warn("l2cu_send_peer_ble_par_req - no buffer");
     return;
   }
@@ -3099,7 +3099,7 @@ void l2cu_send_peer_ble_par_rsp(tL2C_LCB* p_lcb, tL2CAP_CFG_RESULT reason, uint8
   uint8_t* p;
 
   p_buf = l2cu_build_header(p_lcb, L2CAP_CMD_BLE_UPD_RSP_LEN, L2CAP_CMD_BLE_UPDATE_RSP, rem_id);
-  if (p_buf == NULL) {
+  if (p_buf == nullptr) {
     log::warn("l2cu_send_peer_ble_par_rsp - no buffer");
     return;
   }
@@ -3125,7 +3125,7 @@ void l2cu_send_peer_ble_par_rsp(tL2C_LCB* p_lcb, tL2CAP_CFG_RESULT reason, uint8
 void l2cu_send_peer_ble_credit_based_conn_req(tL2C_CCB* p_ccb) {
   BT_HDR* p_buf;
   uint8_t* p;
-  tL2C_LCB* p_lcb = NULL;
+  tL2C_LCB* p_lcb = nullptr;
   uint16_t mtu;
   uint16_t mps;
   uint16_t initial_credit;
@@ -3143,7 +3143,7 @@ void l2cu_send_peer_ble_credit_based_conn_req(tL2C_CCB* p_ccb) {
 
   p_buf = l2cu_build_header(p_lcb, L2CAP_CMD_BLE_CREDIT_BASED_CONN_REQ_LEN,
                             L2CAP_CMD_BLE_CREDIT_BASED_CONN_REQ, p_lcb->signal_id);
-  if (p_buf == NULL) {
+  if (p_buf == nullptr) {
     log::warn("l2cu_send_peer_ble_credit_based_conn_req - no buffer");
     return;
   }
@@ -3182,7 +3182,7 @@ void l2cu_send_peer_ble_credit_based_conn_req(tL2C_CCB* p_ccb) {
 void l2cu_send_peer_credit_based_conn_req(tL2C_CCB* p_ccb) {
   BT_HDR* p_buf;
   uint8_t* p;
-  tL2C_LCB* p_lcb = NULL;
+  tL2C_LCB* p_lcb = nullptr;
   uint16_t mtu;
   uint16_t mps;
   uint16_t initial_credit;
@@ -3202,7 +3202,7 @@ void l2cu_send_peer_credit_based_conn_req(tL2C_CCB* p_ccb) {
   p_buf = l2cu_build_header(
           p_lcb, L2CAP_CMD_CREDIT_BASED_CONN_REQ_MIN_LEN + 2 * p_lcb->pending_ecoc_conn_cnt,
           L2CAP_CMD_CREDIT_BASED_CONN_REQ, p_ccb->local_id);
-  if (p_buf == NULL) {
+  if (p_buf == nullptr) {
     log::warn("no buffer");
     return;
   }
@@ -3248,7 +3248,7 @@ void l2cu_reject_ble_coc_connection(tL2C_LCB* p_lcb, uint8_t rem_id, tL2CAP_LE_R
 
   p_buf = l2cu_build_header(p_lcb, L2CAP_CMD_BLE_CREDIT_BASED_CONN_RES_LEN,
                             L2CAP_CMD_BLE_CREDIT_BASED_CONN_RES, rem_id);
-  if (p_buf == NULL) {
+  if (p_buf == nullptr) {
     log::warn("l2cu_reject_ble_coc_connection - no buffer");
     return;
   }
@@ -3283,7 +3283,7 @@ void l2cu_reject_credit_based_conn_req(tL2C_LCB* p_lcb, uint8_t rem_id, uint8_t 
   uint8_t rsp_len = L2CAP_CMD_CREDIT_BASED_CONN_RES_MIN_LEN + sizeof(uint16_t) * num_of_channels;
 
   p_buf = l2cu_build_header(p_lcb, rsp_len, L2CAP_CMD_CREDIT_BASED_CONN_RES, rem_id);
-  if (p_buf == NULL) {
+  if (p_buf == nullptr) {
     log::warn("l2cu_reject_credit_based_conn_req - no buffer");
     return;
   }
@@ -3324,7 +3324,7 @@ void l2cu_send_peer_credit_based_conn_res(tL2C_CCB* p_ccb, std::vector<uint16_t>
 
   p_buf = l2cu_build_header(p_ccb->p_lcb, rsp_len, L2CAP_CMD_CREDIT_BASED_CONN_RES,
                             p_ccb->remote_id);
-  if (p_buf == NULL) {
+  if (p_buf == nullptr) {
     log::warn("no buffer");
     return;
   }
@@ -3411,7 +3411,7 @@ void l2cu_send_ble_reconfig_rsp(tL2C_LCB* p_lcb, uint8_t rem_id, tL2CAP_RECONFIG
 
   p_buf = l2cu_build_header(p_lcb, L2CAP_CMD_CREDIT_BASED_RECONFIG_RES_LEN,
                             L2CAP_CMD_CREDIT_BASED_RECONFIG_RES, rem_id);
-  if (p_buf == NULL) {
+  if (p_buf == nullptr) {
     log::warn("l2cu_send_peer_ble_credit_based_conn_res - no buffer");
     return;
   }
@@ -3443,7 +3443,7 @@ void l2cu_send_peer_ble_credit_based_conn_res(tL2C_CCB* p_ccb, tL2CAP_LE_RESULT_
   log::verbose("l2cu_send_peer_ble_credit_based_conn_res");
   p_buf = l2cu_build_header(p_ccb->p_lcb, L2CAP_CMD_BLE_CREDIT_BASED_CONN_RES_LEN,
                             L2CAP_CMD_BLE_CREDIT_BASED_CONN_RES, p_ccb->remote_id);
-  if (p_buf == NULL) {
+  if (p_buf == nullptr) {
     log::warn("l2cu_send_peer_ble_credit_based_conn_res - no buffer");
     return;
   }
@@ -3477,7 +3477,7 @@ void l2cu_send_peer_ble_credit_based_conn_res(tL2C_CCB* p_ccb, tL2CAP_LE_RESULT_
 void l2cu_send_peer_ble_flow_control_credit(tL2C_CCB* p_ccb, uint16_t credit_value) {
   BT_HDR* p_buf;
   uint8_t* p;
-  tL2C_LCB* p_lcb = NULL;
+  tL2C_LCB* p_lcb = nullptr;
 
   if (!p_ccb) {
     return;
@@ -3492,7 +3492,7 @@ void l2cu_send_peer_ble_flow_control_credit(tL2C_CCB* p_ccb, uint16_t credit_val
 
   p_buf = l2cu_build_header(p_lcb, L2CAP_CMD_BLE_FLOW_CTRL_CREDIT_LEN,
                             L2CAP_CMD_BLE_FLOW_CTRL_CREDIT, p_lcb->signal_id);
-  if (p_buf == NULL) {
+  if (p_buf == nullptr) {
     log::warn("l2cu_send_peer_ble_credit_based_conn_req - no buffer");
     return;
   }
@@ -3519,7 +3519,7 @@ void l2cu_send_peer_ble_flow_control_credit(tL2C_CCB* p_ccb, uint16_t credit_val
 void l2cu_send_peer_ble_credit_based_disconn_req(tL2C_CCB* p_ccb) {
   BT_HDR* p_buf;
   uint8_t* p;
-  tL2C_LCB* p_lcb = NULL;
+  tL2C_LCB* p_lcb = nullptr;
   log::verbose("");
 
   if (!p_ccb) {
@@ -3533,7 +3533,7 @@ void l2cu_send_peer_ble_credit_based_disconn_req(tL2C_CCB* p_ccb) {
 
   p_ccb->local_id = p_ccb->p_lcb->signal_id;
   p_buf = l2cu_build_header(p_lcb, L2CAP_DISC_REQ_LEN, L2CAP_CMD_DISC_REQ, p_lcb->signal_id);
-  if (p_buf == NULL) {
+  if (p_buf == nullptr) {
     log::warn("l2cu_send_peer_ble_credit_based_disconn_req - no buffer");
     return;
   }
@@ -3572,7 +3572,7 @@ tL2C_LCB* l2cu_find_lcb_by_handle(uint16_t handle) {
   }
 
   /* If here, no match found */
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -3587,14 +3587,14 @@ tL2C_LCB* l2cu_find_lcb_by_handle(uint16_t handle) {
  *
  ******************************************************************************/
 tL2C_CCB* l2cu_find_ccb_by_cid(tL2C_LCB* p_lcb, uint16_t local_cid) {
-  tL2C_CCB* p_ccb = NULL;
+  tL2C_CCB* p_ccb = nullptr;
   if (local_cid >= L2CAP_BASE_APPL_CID) {
     /* find the associated CCB by "index" */
     uint16_t index = local_cid - L2CAP_BASE_APPL_CID;
 
     if (index >= MAX_L2CAP_CHANNELS) {
       log::warn("local_cid is out of range");
-      return NULL;
+      return nullptr;
     }
 
     p_ccb = l2cb.ccb_pool + index;
@@ -3602,22 +3602,22 @@ tL2C_CCB* l2cu_find_ccb_by_cid(tL2C_LCB* p_lcb, uint16_t local_cid) {
     /* make sure the CCB is in use */
     if (!p_ccb->in_use) {
       log::warn("p_ccb is not in use");
-      p_ccb = NULL;
+      p_ccb = nullptr;
     } else if (p_ccb->local_cid != local_cid) {
       log::warn("p_ccb CID mismatch: expected 0x{:04x}, got 0x{:04x}", local_cid, p_ccb->local_cid);
-      p_ccb = NULL;
+      p_ccb = nullptr;
     } else if (p_lcb && p_lcb != p_ccb->p_lcb) {
       /* make sure it's for the same LCB */
       log::warn("p_ccb doesn't have matching lcb: lcb of ccb handle: {}, lcb handle: {}",
                 p_ccb->p_lcb->Handle(), p_lcb->Handle());
-      p_ccb = NULL;
+      p_ccb = nullptr;
     }
   }
   return p_ccb;
 }
 
 void l2cu_tx_complete(tL2C_TX_COMPLETE_CB_INFO* p_cbi) {
-  if (p_cbi->cb != NULL) {
+  if (p_cbi->cb != nullptr) {
     p_cbi->cb(p_cbi->local_cid, p_cbi->num_sdu);
   }
 }
@@ -3692,7 +3692,7 @@ static void send_congestion_status_to_all_clients(tL2C_CCB* p_ccb, bool status) 
   } else {
     for (uint8_t xx = 0; xx < L2CAP_NUM_FIXED_CHNLS; xx++) {
       if (p_ccb->p_lcb->p_fixed_ccbs[xx] == p_ccb) {
-        if (l2cb.fixed_reg[xx].pL2CA_FixedCong_Cb != NULL) {
+        if (l2cb.fixed_reg[xx].pL2CA_FixedCong_Cb != nullptr) {
           (*l2cb.fixed_reg[xx].pL2CA_FixedCong_Cb)(p_ccb->p_lcb->remote_bd_addr, status);
         }
         break;

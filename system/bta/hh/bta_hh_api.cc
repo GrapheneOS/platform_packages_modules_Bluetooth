@@ -208,7 +208,7 @@ void BTA_HhGetReport(uint8_t dev_handle, tBTA_HH_RPT_TYPE r_type, uint8_t rpt_id
                      uint16_t buf_size) {
   uint8_t param = (buf_size) ? (r_type | 0x08) : r_type;
 
-  bta_hh_snd_write_dev(dev_handle, HID_TRANS_GET_REPORT, param, buf_size, rpt_id, NULL);
+  bta_hh_snd_write_dev(dev_handle, HID_TRANS_GET_REPORT, param, buf_size, rpt_id, nullptr);
 }
 /*******************************************************************************
  *
@@ -220,7 +220,7 @@ void BTA_HhGetReport(uint8_t dev_handle, tBTA_HH_RPT_TYPE r_type, uint8_t rpt_id
  *
  ******************************************************************************/
 void BTA_HhSetProtoMode(uint8_t dev_handle, tBTA_HH_PROTO_MODE p_type) {
-  bta_hh_snd_write_dev(dev_handle, HID_TRANS_SET_PROTOCOL, (uint8_t)p_type, 0, 0, NULL);
+  bta_hh_snd_write_dev(dev_handle, HID_TRANS_SET_PROTOCOL, (uint8_t)p_type, 0, 0, nullptr);
 }
 /*******************************************************************************
  *
@@ -232,7 +232,7 @@ void BTA_HhSetProtoMode(uint8_t dev_handle, tBTA_HH_PROTO_MODE p_type) {
  *
  ******************************************************************************/
 void BTA_HhGetProtoMode(uint8_t dev_handle) {
-  bta_hh_snd_write_dev(dev_handle, HID_TRANS_GET_PROTOCOL, 0, 0, 0, NULL);
+  bta_hh_snd_write_dev(dev_handle, HID_TRANS_GET_PROTOCOL, 0, 0, 0, nullptr);
 }
 /*******************************************************************************
  *
@@ -244,7 +244,7 @@ void BTA_HhGetProtoMode(uint8_t dev_handle) {
  *
  ******************************************************************************/
 void BTA_HhSetIdle(uint8_t dev_handle, uint16_t idle_rate) {
-  bta_hh_snd_write_dev(dev_handle, HID_TRANS_SET_IDLE, 0, idle_rate, 0, NULL);
+  bta_hh_snd_write_dev(dev_handle, HID_TRANS_SET_IDLE, 0, idle_rate, 0, nullptr);
 }
 
 /*******************************************************************************
@@ -257,7 +257,7 @@ void BTA_HhSetIdle(uint8_t dev_handle, uint16_t idle_rate) {
  *
  ******************************************************************************/
 void BTA_HhGetIdle(uint8_t dev_handle) {
-  bta_hh_snd_write_dev(dev_handle, HID_TRANS_GET_IDLE, 0, 0, 0, NULL);
+  bta_hh_snd_write_dev(dev_handle, HID_TRANS_GET_IDLE, 0, 0, 0, nullptr);
 }
 /*******************************************************************************
  *
@@ -269,7 +269,7 @@ void BTA_HhGetIdle(uint8_t dev_handle) {
  *
  ******************************************************************************/
 void BTA_HhSendCtrl(uint8_t dev_handle, tBTA_HH_TRANS_CTRL_TYPE c_type) {
-  bta_hh_snd_write_dev(dev_handle, HID_TRANS_CONTROL, (uint8_t)c_type, 0, 0, NULL);
+  bta_hh_snd_write_dev(dev_handle, HID_TRANS_CONTROL, (uint8_t)c_type, 0, 0, nullptr);
 }
 /*******************************************************************************
  *
@@ -349,7 +349,7 @@ void BTA_HhAddDev(const AclLinkSpec& link_spec, tBTA_HH_ATTR_MASK attr_mask, uin
     memcpy(p_buf->dscp_info.descriptor.dsc_list, dscp_info.descriptor.dsc_list,
            dscp_info.descriptor.dl_len);
   } else {
-    p_buf->dscp_info.descriptor.dsc_list = NULL;
+    p_buf->dscp_info.descriptor.dsc_list = nullptr;
     p_buf->dscp_info.descriptor.dl_len = 0;
   }
 

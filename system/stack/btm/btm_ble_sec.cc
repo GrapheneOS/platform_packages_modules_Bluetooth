@@ -236,7 +236,7 @@ void btm_sec_add_ble_key(const RawAddress& bd_addr, tBTM_LE_KEY_TYPE key_type,
 void btm_ble_load_local_keys(uint8_t key_type, tBTM_BLE_LOCAL_KEYS* p_key) {
   tBTM_SEC_DEVCB* p_devcb = &BtmSecurity::Get().devcb_;
   log::verbose("type:{}", key_type);
-  if (p_key != NULL) {
+  if (p_key != nullptr) {
     switch (key_type) {
       case BTM_BLE_KEY_TYPE_ID:
         memcpy(&p_devcb->id_keys, &p_key->id_keys, sizeof(tBTM_BLE_LOCAL_ID_KEYS));
@@ -463,7 +463,7 @@ bool btm_ble_get_enc_key_type(const RawAddress& bd_addr, uint8_t* p_key_types) {
   log::verbose("bd_addr:{}", bd_addr);
 
   p_device = btm_find_dev(bd_addr);
-  if (p_device != NULL) {
+  if (p_device != nullptr) {
     *p_key_types = p_device->sec_rec.ble_keys.key_type;
     return true;
   }
@@ -646,7 +646,7 @@ void btm_ble_update_sec_key_size(const RawAddress& bd_addr, uint8_t enc_key_size
   log::verbose("bd_addr:{}, enc_key_size={}", bd_addr, enc_key_size);
 
   p_device = btm_get_dev(bd_addr);
-  if (p_device != NULL) {
+  if (p_device != nullptr) {
     p_device->sec_rec.le_enc_key_size = enc_key_size;
   }
 }
@@ -663,7 +663,7 @@ void btm_ble_update_sec_key_size(const RawAddress& bd_addr, uint8_t enc_key_size
 uint8_t btm_ble_read_sec_key_size(const RawAddress& bd_addr) {
   const BtmDevice* p_device = btm_find_dev(bd_addr);
 
-  if (p_device != NULL) {
+  if (p_device != nullptr) {
     return p_device->sec_rec.le_enc_key_size;
   } else {
     return 0;
@@ -919,7 +919,7 @@ void btm_ble_ltk_request(uint16_t handle, Octet8 rand, uint16_t ediv) {
   BtmSecurity::Get().ediv_ = ediv;
   BtmSecurity::Get().enc_rand_ = rand;
 
-  if (p_device == NULL) {
+  if (p_device == nullptr) {
     log::warn("No device found for handle 0x{:x}", handle);
     return;
   } else if (com_android_bluetooth_flags_encryption_using_transient_application_key() &&
@@ -1133,7 +1133,7 @@ void btm_ble_ltk_request_reply(const RawAddress& bda, bool use_stk, const Octet1
 
   log::debug("bd_addr:{},use_stk:{}", bda, use_stk);
 
-  if (p_device == NULL) {
+  if (p_device == nullptr) {
     log::error("unknown device");
     return;
   }
@@ -1786,7 +1786,7 @@ bool btm_ble_data_signature(const RawAddress& bd_addr, uint8_t* p_text, uint16_t
                             BLE_SIGNATURE signature) {
   BtmDevice* p_device = btm_get_dev(bd_addr);
 
-  if (p_device == NULL) {
+  if (p_device == nullptr) {
     log::error("data signing can not be done from unknown device");
     return false;
   }
@@ -1839,11 +1839,12 @@ bool btm_ble_verify_signature(const RawAddress& bd_addr, uint8_t* p_orig, uint16
   BtmDevice* p_device = btm_get_dev(bd_addr);
   uint8_t p_mac[BTM_CMAC_TLEN_SIZE];
 
-  if (p_device == NULL || (p_device && !(p_device->sec_rec.ble_keys.key_type & BTM_LE_KEY_PCSRK))) {
+  if (p_device == nullptr ||
+      (p_device && !(p_device->sec_rec.ble_keys.key_type & BTM_LE_KEY_PCSRK))) {
     log::error("can not verify signature for unknown device");
   } else if (counter < p_device->sec_rec.ble_keys.counter) {
     log::error("signature received with out dated sign counter");
-  } else if (p_orig == NULL) {
+  } else if (p_orig == nullptr) {
     log::error("No signature to verify");
   } else {
     log::verbose("rcv_cnt={} >= expected_cnt={}", counter, p_device->sec_rec.ble_keys.counter);

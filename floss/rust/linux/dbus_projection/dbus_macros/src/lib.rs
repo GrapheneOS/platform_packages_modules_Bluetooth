@@ -40,7 +40,7 @@ fn debug_output_to_file(r#gen: &proc_macro2::TokenStream, filename: String) {
 /// Marks a method to be projected to a D-Bus method and specifies the D-Bus method name.
 ///
 /// Example:
-/// ```
+/// ```ignore
 /// use bt_logger::{Logger, LoggerOptions};
 ///
 /// #[dbus_method("GetAdapterFoo")]
@@ -601,7 +601,7 @@ fn copy_without_attributes(item: &TokenStream) -> TokenStream {
 /// # Examples
 ///
 /// Assume you have a struct as follows:
-/// ```
+/// ```ignore
 ///     struct FooBar {
 ///         foo: i32,
 ///         bar: u8,

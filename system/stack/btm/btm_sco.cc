@@ -286,7 +286,7 @@ static size_t write_btm_pcm_buf(uint8_t* source, size_t amount) {
  ******************************************************************************/
 static void btm_esco_conn_rsp(uint16_t sco_inx, uint8_t hci_status, const RawAddress& bda,
                               enh_esco_params_t* p_parms) {
-  tSCO_CONN* p_sco = NULL;
+  tSCO_CONN* p_sco = nullptr;
 
   if (BTM_MAX_SCO_LINKS == 0) {
     return;
@@ -297,7 +297,7 @@ static void btm_esco_conn_rsp(uint16_t sco_inx, uint8_t hci_status, const RawAdd
   }
 
   /* Reject the connect request if refused by caller or wrong state */
-  if (hci_status != HCI_SUCCESS || p_sco == NULL) {
+  if (hci_status != HCI_SUCCESS || p_sco == nullptr) {
     if (p_sco) {
       p_sco->state = (p_sco->state == SCO_ST_W4_CONN_RSP) ? SCO_ST_LISTENING : SCO_ST_UNUSED;
     }
@@ -1100,7 +1100,7 @@ void btm_sco_connection_failed(tHCI_STATUS hci_status, const RawAddress& bda, ui
           link.state = SCO_ST_UNUSED;
           link.hci_handle = HCI_INVALID_HANDLE;
           link.rem_bd_known = false;
-          link.esco.p_esco_cback = NULL;
+          link.esco.p_esco_cback = nullptr;
           (*link.p_disc_cb)(sco_index, INTERNAL_ERROR);
           BTM_LogHistory(kBtmLogTag, bda, "Connection failed",
                          std::format("locally_initiated reason:{}",
@@ -1182,7 +1182,7 @@ tBTM_STATUS BTM_RemoveSco(uint16_t sco_inx) {
   if (p->hci_handle == HCI_INVALID_HANDLE || p->state == SCO_ST_PEND_UNSNIFF) {
     p->hci_handle = HCI_INVALID_HANDLE;
     p->state = SCO_ST_UNUSED;
-    p->esco.p_esco_cback = NULL; /* Deregister the eSCO event callback */
+    p->esco.p_esco_cback = nullptr; /* Deregister the eSCO event callback */
     return tBTM_STATUS::BTM_SUCCESS;
   }
 
@@ -1234,7 +1234,7 @@ static bool btm_sco_removed(uint16_t hci_handle, tHCI_REASON reason) {
       link.state = SCO_ST_UNUSED;
       link.hci_handle = HCI_INVALID_HANDLE;
       link.rem_bd_known = false;
-      link.esco.p_esco_cback = NULL; /* Deregister eSCO callback */
+      link.esco.p_esco_cback = nullptr; /* Deregister eSCO callback */
       (*link.p_disc_cb)(sco_index, NO_FAILURE);
 
       hfp_hal_interface::notify_sco_connection_change(
@@ -1274,7 +1274,7 @@ static void btm_sco_on_disconnected(uint16_t hci_handle, tHCI_REASON reason) {
   p_sco->state = SCO_ST_UNUSED;
   p_sco->hci_handle = HCI_INVALID_HANDLE;
   p_sco->rem_bd_known = false;
-  p_sco->esco.p_esco_cback = NULL; /* Deregister eSCO callback */
+  p_sco->esco.p_esco_cback = nullptr; /* Deregister eSCO callback */
   SCO_CONNECTION_FAILURES failureReason =
           (reason == tHCI_REASON::HCI_ERR_PEER_USER ||
            reason == tHCI_REASON::HCI_ERR_REMOTE_POWER_OFF)
@@ -1340,7 +1340,7 @@ void btm_sco_acl_removed(const RawAddress* bda) {
     if (link.state != SCO_ST_UNUSED) {
       if (!bda || (link.esco.data.bd_addr == *bda && link.rem_bd_known)) {
         link.state = SCO_ST_UNUSED;
-        link.esco.p_esco_cback = NULL; /* Deregister eSCO callback */
+        link.esco.p_esco_cback = nullptr; /* Deregister eSCO callback */
         (*link.p_disc_cb)(sco_index, NO_FAILURE);
       }
     }
@@ -1364,7 +1364,7 @@ const RawAddress* BTM_ReadScoBdAddr(uint16_t sco_inx) {
   if (sco_inx < BTM_MAX_SCO_LINKS && p->rem_bd_known) {
     return &(p->esco.data.bd_addr);
   } else {
-    return NULL;
+    return nullptr;
   }
 }
 
@@ -1430,7 +1430,7 @@ tBTM_STATUS BTM_RegForEScoEvts(uint16_t sco_inx, tBTM_ESCO_CBACK* p_esco_cback) 
   }
 
   if (!btm_cb.sco_cb.esco_supported) {
-    btm_cb.sco_cb.sco_db[sco_inx].esco.p_esco_cback = NULL;
+    btm_cb.sco_cb.sco_db[sco_inx].esco.p_esco_cback = nullptr;
     return tBTM_STATUS::BTM_MODE_UNSUPPORTED;
   }
 

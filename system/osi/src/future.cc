@@ -49,7 +49,7 @@ future_t* future_new(void) {
   return ret;
 error:;
   future_free(ret);
-  return NULL;
+  return nullptr;
 }
 
 future_t* future_new_immediate(void* value) {
@@ -61,7 +61,7 @@ future_t* future_new_immediate(void* value) {
 }
 
 void future_ready(future_t* future, void* value) {
-  log::assert_that(future != NULL, "assert failed: future != NULL");
+  log::assert_that(future != nullptr, "assert failed: future != NULL");
   log::assert_that(future->ready_can_be_called, "assert failed: future->ready_can_be_called");
 
   future->ready_can_be_called = false;
@@ -70,7 +70,7 @@ void future_ready(future_t* future, void* value) {
 }
 
 void* future_await(future_t* future) {
-  log::assert_that(future != NULL, "assert failed: future != NULL");
+  log::assert_that(future != nullptr, "assert failed: future != NULL");
 
   // If the future is immediate, it will not have a semaphore
   if (future->semaphore) {

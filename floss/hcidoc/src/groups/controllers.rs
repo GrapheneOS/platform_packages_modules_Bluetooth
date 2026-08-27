@@ -1,7 +1,6 @@
-///! Rule group for tracking controller related issues.
+//! Rule group for tracking controller related issues.
 use chrono::NaiveDateTime;
 use std::collections::HashSet;
-use std::convert::Into;
 use std::io::Write;
 use std::sync::LazyLock;
 
@@ -14,9 +13,9 @@ enum ControllerSignal {
     LikelyExternalController, // Controller is not in the known list. Likely to be an external controller.
 }
 
-impl Into<&'static str> for ControllerSignal {
-    fn into(self) -> &'static str {
-        match self {
+impl From<ControllerSignal> for &'static str {
+    fn from(val: ControllerSignal) -> Self {
+        match val {
             ControllerSignal::HardwareError => "HardwareError",
             ControllerSignal::LikelyExternalController => "LikelyExternalController",
         }
@@ -61,11 +60,11 @@ impl ControllerRule {
     pub fn report_hardware_error(&mut self, packet: &Packet) {
         self.signals.push(Signal {
             index: packet.index,
-            ts: packet.ts.clone(),
+            ts: packet.ts,
             tag: ControllerSignal::HardwareError.into(),
         });
 
-        self.reportable.push((packet.ts, format!("controller reported hardware error")));
+        self.reportable.push((packet.ts, "controller reported hardware error".to_string()));
     }
 
     fn process_local_name(&mut self, local_name: &[u8; 248], packet: &Packet) {
@@ -116,7 +115,7 @@ impl Rule for ControllerRule {
         match &packet.inner {
             PacketChild::HciEvent(ev) => match ev.specialize() {
                 EventChild::HardwareError(_ev) => {
-                    self.report_hardware_error(&packet);
+                    self.report_hardware_error(packet);
                 }
                 EventChild::CommandComplete(ev) => match ev.specialize() {
                     CommandCompleteChild::ReadLocalNameComplete(ev) => {
@@ -124,28 +123,28 @@ impl Rule for ControllerRule {
                             return;
                         }
 
-                        self.process_local_name(ev.get_local_name(), &packet);
+                        self.process_local_name(ev.get_local_name(), packet);
                     }
                     CommandCompleteChild::ReadLocalVersionInformationComplete(ev) => {
                         if ev.get_status() != ErrorCode::Success {
                             return;
                         }
 
-                        self.process_local_version(ev.get_local_version_information(), &packet);
+                        self.process_local_version(ev.get_local_version_information(), packet);
                     }
                     _ => {}
                 },
                 _ => {}
             },
             PacketChild::NewIndex(ni) => {
-                self.process_new_index(ni, &packet);
+                self.process_new_index(ni, packet);
             }
             _ => {}
         }
     }
 
     fn report(&self, writer: &mut dyn Write) {
-        if self.reportable.len() > 0 {
+        if !self.reportable.is_empty() {
             let _ = writeln!(writer, "Controller report:");
             for (ts, message) in self.reportable.iter() {
                 let _ = writeln!(writer, "[{:?}] {}", ts, message);

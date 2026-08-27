@@ -150,7 +150,7 @@ public:
     if (p_position) {
       *p_position = ad_len;
     }
-    return NULL;
+    return nullptr;
   }
 
   /**

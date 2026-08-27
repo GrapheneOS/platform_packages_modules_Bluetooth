@@ -129,10 +129,12 @@ bluetooth_tidy_checks = [
     // Performance
     "performance-for-range-copy",
     "performance-move-const-arg",
+    "performance-unnecessary-copy-initialization",
     "performance-unnecessary-value-param",
 
     // Modernize
     "modernize-avoid-bind",
+    "modernize-use-nullptr",
     "modernize-use-override",
 
     // Checks for unused and missing includes.

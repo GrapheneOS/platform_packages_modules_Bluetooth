@@ -139,6 +139,7 @@ import com.android.bluetooth.gatt.DistanceMeasurementNativeInterface;
 import com.android.bluetooth.gatt.GattNativeInterface;
 import com.android.bluetooth.gatt.GattService;
 import com.android.bluetooth.le_audio.LeAudioService;
+import com.android.bluetooth.le_audio.LeAudioUtils;
 import com.android.bluetooth.le_scan.PeriodicAdvertisingSyncNativeInterface;
 import com.android.bluetooth.le_scan.PeriodicScanNativeInterface;
 import com.android.bluetooth.le_scan.ScanNativeInterface;
@@ -1676,46 +1677,6 @@ public class AdapterService extends Service {
     }
 
     /**
-     * Checks whether the local and remote device support a connection for duplex audio (input and
-     * output) over HFP or LE Audio.
-     *
-     * @param leAudio the instance of LeAudioService
-     * @param groupDevices the devices in the CSIP group
-     * @return {@code true} if duplex is supported on the remote device, {@code false} otherwise
-     */
-    private boolean isDuplexAudioSupported(
-            LeAudioService leAudio, List<BluetoothDevice> groupDevices) {
-        for (BluetoothDevice device : groupDevices) {
-            if (isProfileSupported(device, BluetoothProfile.HEADSET)
-                    || (isProfileSupported(device, BluetoothProfile.LE_AUDIO)
-                            && leAudio.isLeAudioDuplexSupported(device))) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Checks whether the local and remote device support a connection for output only audio over
-     * A2DP or LE Audio.
-     *
-     * @param leAudio the instance of LeAudioService
-     * @param groupDevices the devices in the CSIP group
-     * @return {@code true} if output only is supported, {@code false} otherwise
-     */
-    private boolean isOutputOnlyAudioSupported(
-            LeAudioService leAudio, List<BluetoothDevice> groupDevices) {
-        for (BluetoothDevice device : groupDevices) {
-            if (isProfileSupported(device, BluetoothProfile.A2DP)
-                    || (isProfileSupported(device, BluetoothProfile.LE_AUDIO)
-                            && leAudio.isLeAudioOutputSupported(device))) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
      * Verifies whether the profile is supported by the local bluetooth adapter by checking a
      * bitmask of its supported profiles
      *
@@ -1723,49 +1684,8 @@ public class AdapterService extends Service {
      * @param id is the profile id we are checking for support
      * @return true if the profile is supported by both the local and remote device, false otherwise
      */
-    boolean isProfileSupported(BluetoothDevice device, int id) {
+    public boolean isProfileSupported(BluetoothDevice device, int id) {
         return ConnectableProfile.isSupported(this, device, id);
-    }
-
-    /**
-     * Connects only available profiles (those with {@link
-     * BluetoothProfile#CONNECTION_POLICY_ALLOWED})
-     *
-     * @param device is the device with which we are connecting the profiles
-     * @return {@link BluetoothStatusCodes#SUCCESS}
-     */
-    private int connectEnabledProfiles(BluetoothDevice device) {
-        connectEnabledProfile(BluetoothProfile.CSIP_SET_COORDINATOR, device);
-        // Order matters, some devices do not accept A2DP connection before HFP connection
-        connectEnabledProfile(BluetoothProfile.HEADSET, device);
-        connectEnabledProfile(BluetoothProfile.HEADSET_CLIENT, device);
-        connectEnabledProfile(BluetoothProfile.A2DP, device);
-        connectEnabledProfile(BluetoothProfile.A2DP_SINK, device);
-        connectEnabledProfile(BluetoothProfile.MAP_CLIENT, device);
-        connectEnabledProfile(BluetoothProfile.HID_HOST, device);
-        connectEnabledProfile(BluetoothProfile.PAN, device);
-        connectEnabledProfile(BluetoothProfile.PBAP_CLIENT, device);
-        connectEnabledProfile(BluetoothProfile.HEARING_AID, device);
-        connectEnabledProfile(BluetoothProfile.HAP_CLIENT, device);
-        connectEnabledProfile(BluetoothProfile.VOLUME_CONTROL, device);
-        connectEnabledProfile(BluetoothProfile.LE_AUDIO, device);
-        connectEnabledProfile(BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT, device);
-        connectEnabledProfile(BluetoothProfile.BATTERY, device);
-        connectEnabledProfile(BluetoothProfile.MCP_CLIENT, device);
-        connectEnabledProfile(BluetoothProfile.CCP_CLIENT, device);
-        return BluetoothStatusCodes.SUCCESS;
-    }
-
-    private void connectEnabledProfile(int id, BluetoothDevice device) {
-        mProfileManager
-                .findStartedConnectable(id)
-                .filter(profile -> isProfileSupported(device, id))
-                .filter(prof -> prof.getConnectionPolicy(device) > CONNECTION_POLICY_FORBIDDEN)
-                .ifPresent(
-                        profile -> {
-                            Log.i(TAG, "connectEnabledProfile(" + profile + ")");
-                            profile.connect(device);
-                        });
     }
 
     @BluetoothAdapter.RfcommListenerResult
@@ -2224,7 +2144,7 @@ public class AdapterService extends Service {
         if (storedBundle.isEmpty()) {
             Bundle defaultPreferencesBundle = new Bundle();
             boolean useDefaultPreferences = false;
-            if (isOutputOnlyAudioSupported(leAudio.get(), groupDevices)) {
+            if (LeAudioUtils.isOutputOnlyAudioSupported(this, leAudio.get(), groupDevices)) {
                 // Gets the default output only audio profile or defaults to LE_AUDIO if not present
                 int outputOnlyDefault =
                         BluetoothProperties.getDefaultOutputOnlyAudioProfile()
@@ -2237,7 +2157,7 @@ public class AdapterService extends Service {
                         BluetoothAdapter.AUDIO_MODE_OUTPUT_ONLY, outputOnlyDefault);
                 useDefaultPreferences = true;
             }
-            if (isDuplexAudioSupported(leAudio.get(), groupDevices)) {
+            if (LeAudioUtils.isDuplexAudioSupported(this, leAudio.get(), groupDevices)) {
                 // Gets the default duplex audio profile or defaults to LE_AUDIO if not present
                 int duplexDefault =
                         BluetoothProperties.getDefaultDuplexAudioProfile()
@@ -2290,7 +2210,7 @@ public class AdapterService extends Service {
         // Copies relevant keys & values from modeToProfile bundle
         Bundle strippedPreferences = new Bundle();
         if (modeToProfileBundle.containsKey(BluetoothAdapter.AUDIO_MODE_OUTPUT_ONLY)
-                && isOutputOnlyAudioSupported(leAudio.get(), groupDevices)) {
+                && LeAudioUtils.isOutputOnlyAudioSupported(this, leAudio.get(), groupDevices)) {
             int outputOnlyProfile =
                     modeToProfileBundle.getInt(BluetoothAdapter.AUDIO_MODE_OUTPUT_ONLY);
             if (outputOnlyProfile != BluetoothProfile.A2DP
@@ -2301,7 +2221,7 @@ public class AdapterService extends Service {
             strippedPreferences.putInt(BluetoothAdapter.AUDIO_MODE_OUTPUT_ONLY, outputOnlyProfile);
         }
         if (modeToProfileBundle.containsKey(BluetoothAdapter.AUDIO_MODE_DUPLEX)
-                && isDuplexAudioSupported(leAudio.get(), groupDevices)) {
+                && LeAudioUtils.isDuplexAudioSupported(this, leAudio.get(), groupDevices)) {
             int duplexProfile = modeToProfileBundle.getInt(BluetoothAdapter.AUDIO_MODE_DUPLEX);
             if (duplexProfile != BluetoothProfile.HEADSET
                     && duplexProfile != BluetoothProfile.LE_AUDIO) {
@@ -3549,7 +3469,7 @@ public class AdapterService extends Service {
 
         // Checks if any profiles are enabled or disabled and if so, only connect enabled profiles
         if (!mProfileManager.areAllConnectionPoliciesUnknown(device)) {
-            return connectEnabledProfiles(device);
+            return mProfileManager.connectAllEnabled(this, device);
         }
 
         connectAllSupportedProfiles(device);

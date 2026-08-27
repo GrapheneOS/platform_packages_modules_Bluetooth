@@ -108,7 +108,7 @@ void BTM_BleTestEnd(tBTM_CMPL_CB* p_cmd_cmpl_cback) {
 void btm_ble_test_command_complete(bluetooth::hci::CommandCompleteView view) {
   auto p_cb = btm_cb.devcb.p_le_test_cmd_cmpl_cb;
 
-  btm_cb.devcb.p_le_test_cmd_cmpl_cb = NULL;
+  btm_cb.devcb.p_le_test_cmd_cmpl_cb = nullptr;
 
   if (p_cb) {
     (*p_cb)(std::move(view));

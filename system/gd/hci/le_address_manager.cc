@@ -150,7 +150,7 @@ void LeAddressManager::SetPrivacyPolicyForInitiatorAddress(
     case AddressPolicy::USE_RESOLVABLE_ADDRESS:
       le_address_ = fixed_address;
       rotation_irk_ = rotation_irk;
-      if (controller_->IsRpaGenerationSupported()) {
+      if (ShouldOffloadAddressRotation()) {
         auto min_seconds = std::chrono::duration_cast<std::chrono::seconds>(minimum_rotation_time_);
         auto max_seconds = std::chrono::duration_cast<std::chrono::seconds>(maximum_rotation_time_);
         log::info("Support RPA offload, set min_seconds={}s, max_seconds={}s", min_seconds.count(),
@@ -210,7 +210,7 @@ void LeAddressManager::SetPrivacyPolicyForInitiatorAddressForTest(
       maximum_rotation_time_ = maximum_rotation_time;
       log::info("minimum_rotation_time_={}ms, maximum_rotation_time_={}ms",
                 minimum_rotation_time_.count(), maximum_rotation_time_.count());
-      if (controller_->IsRpaGenerationSupported()) {
+      if (ShouldOffloadAddressRotation()) {
         auto min_seconds = std::chrono::duration_cast<std::chrono::seconds>(minimum_rotation_time_);
         auto max_seconds = std::chrono::duration_cast<std::chrono::seconds>(maximum_rotation_time_);
         log::info("Support RPA offload, set min_seconds={}s, max_seconds={}s", min_seconds.count(),
@@ -235,6 +235,11 @@ bool LeAddressManager::RotatingAddress() {
   return address_policy_ == AddressPolicy::USE_RESOLVABLE_ADDRESS ||
          address_policy_ == AddressPolicy::USE_NON_RESOLVABLE_ADDRESS;
 }
+bool LeAddressManager::ShouldOffloadAddressRotation() const {
+  return controller_->IsRpaGenerationSupported() &&
+         (!com_android_bluetooth_flags_rotate_nrpa_on_rpa_offload() ||
+          address_policy_ == AddressPolicy::USE_RESOLVABLE_ADDRESS);
+}
 LeAddressManager::AddressPolicy LeAddressManager::Register(LeAddressManagerCallback* callback) {
   handler_->BindOnceOn(this, &LeAddressManager::register_client, callback)();
   return address_policy_;
@@ -250,7 +255,7 @@ void LeAddressManager::register_client(LeAddressManagerCallback* callback) {
   } else if (address_policy_ == AddressPolicy::USE_RESOLVABLE_ADDRESS ||
              address_policy_ == AddressPolicy::USE_NON_RESOLVABLE_ADDRESS) {
     if (registered_clients_.size() == 1) {
-      if (!controller_->IsRpaGenerationSupported()) {
+      if (!ShouldOffloadAddressRotation()) {
         schedule_rotate_random_address();
         log::info("Scheduled address rotation for first client registered");
       }
@@ -848,8 +853,12 @@ void LeAddressManager::OnCommandComplete(const bluetooth::hci::CommandCompleteVi
 }
 
 void LeAddressManager::PrepareToRotateAddress() {
-  if (controller_->IsRpaGenerationSupported()) {
-    log::warn("Should not be called when RPA generation is supported");
+  if (!RotatingAddress()) {
+    log::warn("Should not be called when address policy does not support rotation");
+    return;
+  }
+  if (ShouldOffloadAddressRotation()) {
+    log::warn("Should not be called when RPA generation is offloaded");
     return;
   }
 

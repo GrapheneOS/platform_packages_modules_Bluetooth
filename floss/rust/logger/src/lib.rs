@@ -61,7 +61,7 @@ impl<T: LoggerFormatterUseDebug> LoggerFormatter for T {
 /// This macro accepts multiple input and implement LoggerFormatter for each.
 ///
 /// Example:
-/// ```
+/// ```ignore
 /// impl_logger_formatter_use_debug!(CxxType1, CxxType2, BindingsType1, BindingsType2);
 /// ```
 #[macro_export]

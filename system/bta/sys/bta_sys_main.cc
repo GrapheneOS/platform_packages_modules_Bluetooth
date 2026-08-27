@@ -74,7 +74,7 @@ static void bta_sys_event(BT_HDR_RIGID* p_msg) {
   uint8_t id = (uint8_t)(p_msg->event >> 8);
 
   /* verify id and call subsystem event handler */
-  if ((id < BTA_ID_MAX) && (bta_sys_cb.reg[id] != NULL)) {
+  if ((id < BTA_ID_MAX) && (bta_sys_cb.reg[id] != nullptr)) {
     freebuf = (*bta_sys_cb.reg[id]->evt_hdlr)(p_msg);
   } else {
     log::info("Ignoring receipt of unregistered event id:{}[{}]",
@@ -190,8 +190,8 @@ void bta_sys_disable() {
   int bta_id_max = BTA_ID_BLUETOOTH_MAX;
 
   for (; bta_id <= bta_id_max; bta_id++) {
-    if (bta_sys_cb.reg[bta_id] != NULL) {
-      if (bta_sys_cb.is_reg[bta_id] && bta_sys_cb.reg[bta_id]->disable != NULL) {
+    if (bta_sys_cb.reg[bta_id] != nullptr) {
+      if (bta_sys_cb.is_reg[bta_id] && bta_sys_cb.reg[bta_id]->disable != nullptr) {
         (*bta_sys_cb.reg[bta_id]->disable)();
       }
     }

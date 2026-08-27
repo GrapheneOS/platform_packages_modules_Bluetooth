@@ -139,7 +139,7 @@ static void bta_dm_wait_for_acl_to_drain_cback(void* data);
 
 /** Initializes the BT device manager */
 void bta_dm_enable(const tBTA_DM_SEC_CBACK& sec_cback, tBTA_DM_ACL_CBACK* p_acl_cback) {
-  if (p_acl_cback != NULL) {
+  if (p_acl_cback != nullptr) {
     bta_dm_acl_cb.p_acl_cback = p_acl_cback;
   }
 
@@ -251,13 +251,13 @@ void BTA_dm_on_hw_on(std::string local_name, std::promise<void> enable_promise) 
   } else {
     // Set controller features even if vendor support is not included
     if (bta_dm_acl_cb.p_acl_cback) {
-      bta_dm_acl_cb.p_acl_cback(BTA_DM_LE_FEATURES_READ, NULL);
+      bta_dm_acl_cb.p_acl_cback(BTA_DM_LE_FEATURES_READ, nullptr);
     }
   }
 
   // Read low power processor offload features
   if (bta_dm_acl_cb.p_acl_cback) {
-    bta_dm_acl_cb.p_acl_cback(BTA_DM_LPP_OFFLOAD_FEATURES_READ, NULL);
+    bta_dm_acl_cb.p_acl_cback(BTA_DM_LPP_OFFLOAD_FEATURES_READ, nullptr);
   }
 
   bta_sys_rm_register(bta_dm_rm_cback);
@@ -787,7 +787,7 @@ static void bta_dm_acl_down(const AclLinkSpec& link_spec) {
   if (bta_dm_cb.disabling && !BTM_GetNumAclLinks()) {
     // Start a timer to make sure that the profiles get the disconnect event.
     alarm_set_on_mloop(bta_dm_cb.disable_timer, DISABLE_CONN_DOWN_TIMER_MS,
-                       bta_dm_disable_conn_down_timer_cback, NULL);
+                       bta_dm_disable_conn_down_timer_cback, nullptr);
   }
 
   if (bta_dm_acl_cb.p_acl_cback) {
@@ -1105,7 +1105,7 @@ static void bta_dm_adjust_roles_delayed() {
   uint64_t delay = bluetooth::os::GenerateRandom() % (MAX_SWITCH_DELAY_MS - MIN_SWITCH_DELAY_MS) +
                    MIN_SWITCH_DELAY_MS;
   log::debug("Set timer to delay role switch:{}", delay);
-  alarm_set_on_mloop(bta_dm_cb.switch_delay_timer, delay, bta_dm_delay_role_switch_cback, NULL);
+  alarm_set_on_mloop(bta_dm_cb.switch_delay_timer, delay, bta_dm_delay_role_switch_cback, nullptr);
 }
 
 /*******************************************************************************
@@ -1165,7 +1165,7 @@ static void bta_dm_set_eir(char* local_name) {
   }
 
   // if local name is not provided, get it from controller
-  if (local_name == NULL) {
+  if (local_name == nullptr) {
     if (get_btm_client_interface().local.BTM_ReadLocalDeviceName((const char**)&local_name) !=
         tBTM_STATUS::BTM_SUCCESS) {
       log::error("Fail to read local device name for EIR");
@@ -1211,7 +1211,7 @@ static void bta_dm_set_eir(char* local_name) {
   UINT8_TO_STREAM(p, local_name_len + 1);
   UINT8_TO_STREAM(p, data_type);
 
-  if (local_name != NULL) {
+  if (local_name != nullptr) {
     memcpy(p, local_name, local_name_len);
     p += local_name_len;
   }
@@ -1339,7 +1339,7 @@ static void bta_dm_set_eir(char* local_name) {
     free_eir_length -= p_bta_dm_eir_cfg->bta_dm_eir_manufac_spec_len + 2;
 
   } else {
-    p_length = NULL;
+    p_length = nullptr;
   }
 
   // if Inquiry Tx Resp Power compiled
@@ -1430,7 +1430,7 @@ void bta_dm_eir_update_cust_uuid(const tBTA_CUSTOM_UUID& curr, bool adding) {
 
   // Update EIR when UUIDs are changed
   if (c_uu_idx <= BTA_EIR_SERVER_NUM_CUSTOM_UUID) {
-    bta_dm_set_eir(NULL);
+    bta_dm_set_eir(nullptr);
   }
 #endif
 }
@@ -1460,7 +1460,7 @@ void bta_dm_eir_update_uuid(uint16_t uuid16, bool adding) {
     get_btm_client_interface().eir.BTM_RemoveEirService(bta_dm_cb.eir_uuid, uuid16);
   }
 
-  bta_dm_set_eir(NULL);
+  bta_dm_set_eir(nullptr);
 }
 
 BtaDmLink* find_link(const RawAddress& bd_addr, tBT_TRANSPORT /* transport */) {
@@ -1772,7 +1772,7 @@ static void bta_dm_ctrl_features_rd_cmpl_cback(tHCI_STATUS result) {
   log::verbose("status = {}", result);
   if (result == HCI_SUCCESS) {
     if (bta_dm_acl_cb.p_acl_cback) {
-      bta_dm_acl_cb.p_acl_cback(BTA_DM_LE_FEATURES_READ, NULL);
+      bta_dm_acl_cb.p_acl_cback(BTA_DM_LE_FEATURES_READ, nullptr);
     }
   } else {
     log::error("Ctrl BLE feature read failed: status :{}", result);

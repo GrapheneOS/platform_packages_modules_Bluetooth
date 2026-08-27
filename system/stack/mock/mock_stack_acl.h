@@ -68,14 +68,13 @@ public:
               (const RawAddress& identity_address, tBLE_ADDR_TYPE identity_address_type,
                const RawAddress& bda, tBLE_RAND_ADDR_TYPE rra_type, const RawAddress& rpa));
   MOCK_METHOD(bool, acl_set_peer_le_features_from_handle, (uint16_t hci_handle, const uint8_t* p));
-  MOCK_METHOD(tACL_CONN*, btm_acl_for_bda, (const RawAddress& bd_addr, tBT_TRANSPORT transport));
+  MOCK_METHOD(BtmLink*, btm_acl_for_bda, (const RawAddress& bd_addr, tBT_TRANSPORT transport));
   MOCK_METHOD(tBTM_STATUS, BTM_SetLinkSuperTout, (const RawAddress& remote_bda, uint16_t timeout));
   MOCK_METHOD(tBTM_STATUS, btm_remove_acl, (const RawAddress& bd_addr, tBT_TRANSPORT transport));
   MOCK_METHOD(tHCI_REASON, btm_get_acl_disc_reason_code, (), (const));
   MOCK_METHOD(uint16_t, BTM_GetNumAclLinks, (), (const));
   MOCK_METHOD(uint16_t, acl_get_supported_packet_types, (), (const));
   MOCK_METHOD(uint8_t, acl_link_role_from_handle, (uint16_t handle), (const));
-  MOCK_METHOD(uint8_t, btm_handle_to_acl_index, (uint16_t hci_handle), (const));
   MOCK_METHOD(void, BTM_ReadConnectionAddr,
               (const RawAddress& remote_bda, RawAddress& local_conn_addr,
                tBLE_ADDR_TYPE* p_addr_type, bool ota_address), (const));

@@ -117,16 +117,28 @@ class Opp(private val context: Context) : OppImplBase(), Closeable {
     }
 
     fun acceptIncomingFile() {
-        uiDevice
-            .wait(Until.findObject(By.text(INCOMING_FILE_TITLE)), INCOMING_FILE_WAIT_TIMEOUT)
+        checkNotNull(
+                uiDevice.wait(
+                    Until.findObject(By.text(INCOMING_FILE_TITLE)),
+                    INCOMING_FILE_WAIT_TIMEOUT,
+                )
+            ) {
+                "Incoming file title not found"
+            }
             .click()
         uiDevice.wait(
             Until.hasObject(By.text(INCOMING_FILE_ACCEPT_BTN)),
             INCOMING_FILE_WAIT_TIMEOUT,
         )
         uiDevice.waitForIdle()
-        uiDevice
-            .wait(Until.findObject(By.text(INCOMING_FILE_ACCEPT_BTN)), INCOMING_FILE_WAIT_TIMEOUT)
+        checkNotNull(
+                uiDevice.wait(
+                    Until.findObject(By.text(INCOMING_FILE_ACCEPT_BTN)),
+                    INCOMING_FILE_WAIT_TIMEOUT,
+                )
+            ) {
+                "Incoming file accept button not found"
+            }
             .click()
     }
 
@@ -227,6 +239,6 @@ class Opp(private val context: Context) : OppImplBase(), Closeable {
         const val IMAGE_FILE_NAME = "OPP_TEST_IMAGE.bmp"
         const val INCOMING_FILE_TITLE = "Incoming file"
         const val INCOMING_FILE_ACCEPT_BTN = "ACCEPT"
-        const val INCOMING_FILE_WAIT_TIMEOUT = 2000L
+        const val INCOMING_FILE_WAIT_TIMEOUT = 10000L
     }
 }

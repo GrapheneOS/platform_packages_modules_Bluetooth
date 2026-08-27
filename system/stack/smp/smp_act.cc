@@ -230,7 +230,7 @@ void smp_send_app_cback(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
                   "auth_req:0x{:02x},local_i_key:0x{:02x}, local_r_key:0x{:02x}",
                   p_cb->loc_auth_req, p_cb->local_i_key, p_cb->local_r_key);
 
-          smp_sm_event(p_cb, SMP_IO_RSP_EVT, NULL);
+          smp_sm_event(p_cb, SMP_IO_RSP_EVT, nullptr);
           break;
 
         case SMP_BR_KEYS_REQ_EVT:
@@ -247,7 +247,7 @@ void smp_send_app_cback(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
                   "local_r_key:0x{:02x}, p_cb->loc_auth_req:0x{:02x}",
                   p_cb->loc_enc_size, p_cb->local_i_key, p_cb->local_r_key, p_cb->loc_auth_req);
 
-          smp_br_state_machine_event(p_cb, SMP_BR_KEYS_RSP_EVT, NULL);
+          smp_br_state_machine_event(p_cb, SMP_BR_KEYS_RSP_EVT, nullptr);
           break;
 
         // Expected, but nothing to do
@@ -316,9 +316,9 @@ void smp_send_pair_rsp(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
 
   if (smp_send_cmd(SMP_OPCODE_PAIRING_RSP, p_cb)) {
     if (p_cb->selected_association_model == SMP_MODEL_SEC_CONN_OOB) {
-      smp_use_oob_private_key(p_cb, NULL);
+      smp_use_oob_private_key(p_cb, nullptr);
     } else {
-      smp_decide_association_model(p_cb, NULL);
+      smp_decide_association_model(p_cb, nullptr);
     }
   }
 }
@@ -404,7 +404,7 @@ void smp_send_enc_info(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
     get_security_client_interface().BTM_SecSaveLeKey(p_cb->pairing_bda, BTM_LE_KEY_LENC, le_key,
                                                      true);
   }
-  smp_key_distribution(p_cb, NULL);
+  smp_key_distribution(p_cb, nullptr);
 }
 
 /*******************************************************************************
@@ -423,7 +423,7 @@ void smp_send_id_info(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
                                                      tBTM_LE_KEY_VALUE{}, true);
   }
 
-  smp_key_distribution_by_transport(p_cb, NULL);
+  smp_key_distribution_by_transport(p_cb, nullptr);
 }
 
 /**  send CSRK command. */
@@ -445,7 +445,7 @@ void smp_send_csrk_info(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
                                                      true);
   }
 
-  smp_key_distribution_by_transport(p_cb, NULL);
+  smp_key_distribution_by_transport(p_cb, nullptr);
 }
 
 /*******************************************************************************
@@ -489,7 +489,7 @@ void smp_proc_sec_req(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
 
   switch (sec_req_act) {
     case BTM_BLE_SEC_REQ_ACT_ENCRYPT:
-      smp_sm_event(p_cb, SMP_ENC_REQ_EVT, NULL);
+      smp_sm_event(p_cb, SMP_ENC_REQ_EVT, nullptr);
       break;
 
     case BTM_BLE_SEC_REQ_ACT_PAIR:
@@ -661,7 +661,7 @@ void smp_proc_pair_cmd(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
           return;
         }
       } else {
-        smp_send_pair_rsp(p_cb, NULL);
+        smp_send_pair_rsp(p_cb, nullptr);
       }
     }
   } else /* Central receives pairing response */
@@ -685,7 +685,7 @@ void smp_proc_pair_cmd(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
         return;
       }
     } else {
-      smp_decide_association_model(p_cb, NULL);
+      smp_decide_association_model(p_cb, nullptr);
     }
   }
 }
@@ -703,7 +703,7 @@ void smp_proc_confirm(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
 
   if (p_data) {
     uint8_t* p = p_data->p_data;
-    if (p != NULL) {
+    if (p != nullptr) {
       /* save the SConfirm for comparison later */
       STREAM_TO_ARRAY(p_cb->rconfirm.data(), p, kOctet16Length);
     }
@@ -786,7 +786,7 @@ void smp_process_pairing_public_key(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
 
   p_cb->flags |= SMP_PAIR_FLAG_HAVE_PEER_PUBL_KEY;
 
-  smp_wait_for_both_public_keys(p_cb, NULL);
+  smp_wait_for_both_public_keys(p_cb, nullptr);
 }
 
 /*******************************************************************************
@@ -807,7 +807,7 @@ void smp_process_pairing_commitment(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
 
   p_cb->flags |= SMP_PAIR_FLAG_HAVE_PEER_COMM;
 
-  if (p != NULL) {
+  if (p != nullptr) {
     STREAM_TO_ARRAY(p_cb->remote_commitment.data(), p, kOctet16Length);
   }
 }
@@ -828,7 +828,7 @@ void smp_process_dhkey_check(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
     return;
   }
 
-  if (p != NULL) {
+  if (p != nullptr) {
     STREAM_TO_ARRAY(p_cb->remote_dhkey_check.data(), p, kOctet16Length);
   }
 
@@ -852,7 +852,7 @@ void smp_process_keypress_notification(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
     return;
   }
 
-  if (p != NULL) {
+  if (p != nullptr) {
     STREAM_TO_UINT8(p_cb->peer_keypress_notification, p);
   } else {
     p_cb->peer_keypress_notification = SMP_SC_KEY_OUT_OF_RANGE;
@@ -999,11 +999,11 @@ void smp_br_check_authorization_request(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data 
   if (/*((p_cb->peer_auth_req & SMP_AUTH_BOND) ||
           (p_cb->loc_auth_req & SMP_AUTH_BOND)) &&*/
       p_cb->local_i_key || p_cb->local_r_key) {
-    smp_br_state_machine_event(p_cb, SMP_BR_BOND_REQ_EVT, NULL);
+    smp_br_state_machine_event(p_cb, SMP_BR_BOND_REQ_EVT, nullptr);
 
     /* if no peer key is expected, start central key distribution */
     if (p_cb->role == HCI_ROLE_CENTRAL && p_cb->local_r_key == 0) {
-      smp_key_distribution_by_transport(p_cb, NULL);
+      smp_key_distribution_by_transport(p_cb, nullptr);
     }
   } else {
     tSMP_INT_DATA smp_int_data;
@@ -1054,7 +1054,7 @@ void smp_proc_enc_info(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
 
   STREAM_TO_ARRAY(p_cb->ltk.data(), p, kOctet16Length);
 
-  smp_key_distribution(p_cb, NULL);
+  smp_key_distribution(p_cb, nullptr);
 }
 
 /** process central ID from peripheral device */
@@ -1087,7 +1087,7 @@ void smp_proc_central_id(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
                                                      true);
   }
 
-  smp_key_distribution(p_cb, NULL);
+  smp_key_distribution(p_cb, nullptr);
 }
 
 /** process identity information from peer device */
@@ -1104,7 +1104,7 @@ void smp_proc_id_info(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
   }
 
   STREAM_TO_ARRAY(p_cb->tk.data(), p, kOctet16Length); /* reuse TK for IRK */
-  smp_key_distribution_by_transport(p_cb, NULL);
+  smp_key_distribution_by_transport(p_cb, nullptr);
 }
 
 /** process identity address from peer device */
@@ -1140,9 +1140,9 @@ void smp_proc_id_addr(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
     get_security_client_interface().BTM_SecSaveLeKey(p_cb->pairing_bda, BTM_LE_KEY_PID, pid_key,
                                                      true);
     p_cb->cb_evt = SMP_LE_ADDR_ASSOC_EVT;
-    smp_send_app_cback(p_cb, NULL);
+    smp_send_app_cback(p_cb, nullptr);
   }
-  smp_key_distribution_by_transport(p_cb, NULL);
+  smp_key_distribution_by_transport(p_cb, nullptr);
 }
 
 /* process security information from peer device */
@@ -1158,7 +1158,7 @@ void smp_proc_srk_info(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
 
   smp_update_key_mask(p_cb, SMP_SEC_KEY_TYPE_CSRK, true);
 
-  smp_key_distribution_by_transport(p_cb, NULL);
+  smp_key_distribution_by_transport(p_cb, nullptr);
 
   /* save CSRK to security record */
   tBTM_LE_KEY_VALUE le_key = {
@@ -1195,13 +1195,13 @@ void smp_proc_compare(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
     }
 
     if (p_cb->role == HCI_ROLE_PERIPHERAL) {
-      smp_sm_event(p_cb, SMP_RAND_EVT, NULL);
+      smp_sm_event(p_cb, SMP_RAND_EVT, nullptr);
     } else {
       /* central device always use received i/r key as keys to distribute */
       p_cb->local_i_key = p_cb->peer_i_key;
       p_cb->local_r_key = p_cb->peer_r_key;
 
-      smp_sm_event(p_cb, SMP_ENC_REQ_EVT, NULL);
+      smp_sm_event(p_cb, SMP_ENC_REQ_EVT, nullptr);
     }
   } else {
     tSMP_INT_DATA smp_int_data;
@@ -1220,12 +1220,12 @@ void smp_proc_sl_key(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
 
   log::verbose("addr:{}", p_cb->pairing_bda);
   if (key_type == SMP_KEY_TYPE_TK) {
-    smp_generate_srand_mrand_confirm(p_cb, NULL);
+    smp_generate_srand_mrand_confirm(p_cb, nullptr);
   } else if (key_type == SMP_KEY_TYPE_CFM) {
     smp_set_state(SMP_STATE_WAIT_CONFIRM);
 
     if (p_cb->flags & SMP_PAIR_FLAGS_CMD_CONFIRM_RCVD) {
-      smp_sm_event(p_cb, SMP_CONFIRM_EVT, NULL);
+      smp_sm_event(p_cb, SMP_CONFIRM_EVT, nullptr);
     }
   }
 }
@@ -1238,11 +1238,11 @@ void smp_start_enc(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
   tBTM_STATUS cmd;
 
   log::verbose("addr:{}", p_cb->pairing_bda);
-  if (p_data != NULL) {
+  if (p_data != nullptr) {
     cmd = get_security_client_interface().BTM_BleStartEncrypt(p_cb->pairing_bda, true,
                                                               (Octet16*)p_data->key.p_data);
   } else {
-    cmd = get_security_client_interface().BTM_BleStartEncrypt(p_cb->pairing_bda, false, NULL);
+    cmd = get_security_client_interface().BTM_BleStartEncrypt(p_cb->pairing_bda, false, nullptr);
   }
 
   if (cmd != tBTM_STATUS::BTM_CMD_STARTED && cmd != tBTM_STATUS::BTM_BUSY) {
@@ -1369,7 +1369,7 @@ void smp_check_auth_req(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
     if (/*((p_cb->peer_auth_req & SMP_AUTH_BOND) ||
          (p_cb->loc_auth_req & SMP_AUTH_BOND)) &&*/
         p_cb->local_i_key || p_cb->local_r_key) {
-      smp_sm_event(p_cb, SMP_BOND_REQ_EVT, NULL);
+      smp_sm_event(p_cb, SMP_BOND_REQ_EVT, nullptr);
     } else {
       tSMP_INT_DATA smp_int_data;
       smp_int_data.status = enc_enable ? SMP_SUCCESS : SMP_ENC_FAIL;
@@ -1434,11 +1434,11 @@ void smp_key_distribution(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
 
         if ((p_device->sec_rec.sec_flags & BTM_SEC_LE_LINK_KEY_AUTHED) ||
             !(p_device->sec_rec.sec_flags & BTM_SEC_LINK_KEY_AUTHED)) {
-          smp_derive_link_key_from_long_term_key(p_cb, NULL);
+          smp_derive_link_key_from_long_term_key(p_cb, nullptr);
         } else if (os::sdk_level::IsAtLeastC() && p_device->bond_loss_reason.has_value()) {
           // Derive the LK again, if the device is recovering from a bond loss.
           log::error("Forcing LK derivation from LTK due to bond loss recovery!!");
-          smp_derive_link_key_from_long_term_key(p_cb, NULL);
+          smp_derive_link_key_from_long_term_key(p_cb, nullptr);
         } else {
           log::verbose("BR key is higher security than existing LE keys, don't derive LK from LTK");
         }
@@ -1481,7 +1481,7 @@ void smp_decide_association_model(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
         log::verbose("ENCRYPTION_ONLY showing Consent Dialog");
         p_cb->cb_evt = SMP_CONSENT_REQ_EVT;
         smp_set_state(SMP_STATE_WAIT_NONCE);
-        smp_sm_event(p_cb, SMP_SC_DSPL_NC_EVT, NULL);
+        smp_sm_event(p_cb, SMP_SC_DSPL_NC_EVT, nullptr);
       }
       break;
 
@@ -1507,7 +1507,7 @@ void smp_decide_association_model(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
       log::verbose("Need to generate Passkey");
 
       /* generate passkey and notify application */
-      smp_generate_passkey(p_cb, NULL);
+      smp_generate_passkey(p_cb, nullptr);
       break;
 
     case SMP_MODEL_SEC_CONN_JUSTWORKS:
@@ -1608,7 +1608,7 @@ void smp_process_io_response(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
       return;
     }
 
-    smp_send_pair_rsp(p_cb, NULL);
+    smp_send_pair_rsp(p_cb, nullptr);
   }
 }
 
@@ -1618,7 +1618,7 @@ void smp_process_io_response(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
  *              (BR/EDR transport).
  ******************************************************************************/
 void smp_br_process_peripheral_keys_response(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
-  smp_br_send_pair_response(p_cb, NULL);
+  smp_br_send_pair_response(p_cb, nullptr);
 }
 
 /*******************************************************************************
@@ -1693,10 +1693,10 @@ void smp_both_have_public_keys(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
 
   /* on peripheral side invokes sending local public key to the peer */
   if (p_cb->role == HCI_ROLE_PERIPHERAL) {
-    smp_send_pair_public_key(p_cb, NULL);
+    smp_send_pair_public_key(p_cb, nullptr);
   }
 
-  smp_sm_event(p_cb, SMP_SC_DHKEY_CMPLT_EVT, NULL);
+  smp_sm_event(p_cb, SMP_SC_DHKEY_CMPLT_EVT, nullptr);
 }
 
 /*******************************************************************************
@@ -1726,16 +1726,16 @@ void smp_start_secure_connection_phase1(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data 
     case SMP_MODEL_SEC_CONN_PASSKEY_ENT:
       /* user has to provide passkey */
       p_cb->cb_evt = SMP_PASSKEY_REQ_EVT;
-      smp_sm_event(p_cb, SMP_TK_REQ_EVT, NULL);
+      smp_sm_event(p_cb, SMP_TK_REQ_EVT, nullptr);
       break;
     case SMP_MODEL_SEC_CONN_PASSKEY_DISP:
       /* passkey has to be provided to user */
       log::verbose("Need to generate SC Passkey");
-      smp_generate_passkey(p_cb, NULL);
+      smp_generate_passkey(p_cb, nullptr);
       break;
     case SMP_MODEL_SEC_CONN_OOB:
       /* use the available OOB information */
-      smp_process_secure_connection_oob_data(p_cb, NULL);
+      smp_process_secure_connection_oob_data(p_cb, nullptr);
       break;
     default:
       log::error("Association Model={} is not used in LE SC", p_cb->selected_association_model);
@@ -1758,7 +1758,7 @@ void smp_process_local_nonce(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
       if (p_cb->role == HCI_ROLE_PERIPHERAL) {
         /* peripheral calculates and sends local commitment */
         smp_calculate_local_commitment(p_cb);
-        smp_send_commitment(p_cb, NULL);
+        smp_send_commitment(p_cb, nullptr);
         /* peripheral has to wait for peer nonce */
         smp_set_state(SMP_STATE_WAIT_NONCE);
       } else /* i.e. central */
@@ -1770,7 +1770,7 @@ void smp_process_local_nonce(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
                   "central in assoc mode={} already rcvd peripheral commitment - race condition",
                   p_cb->selected_association_model);
           p_cb->flags &= ~SMP_PAIR_FLAG_HAVE_PEER_COMM;
-          smp_send_rand(p_cb, NULL);
+          smp_send_rand(p_cb, nullptr);
           smp_set_state(SMP_STATE_WAIT_NONCE);
         }
       }
@@ -1780,19 +1780,19 @@ void smp_process_local_nonce(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
       smp_calculate_local_commitment(p_cb);
 
       if (p_cb->role == HCI_ROLE_CENTRAL) {
-        smp_send_commitment(p_cb, NULL);
+        smp_send_commitment(p_cb, nullptr);
       } else /* peripheral */
       {
         if (p_cb->flags & SMP_PAIR_FLAG_HAVE_PEER_COMM) {
           /* central commitment is already received */
-          smp_send_commitment(p_cb, NULL);
+          smp_send_commitment(p_cb, nullptr);
           smp_set_state(SMP_STATE_WAIT_NONCE);
         }
       }
       break;
     case SMP_MODEL_SEC_CONN_OOB:
       if (p_cb->role == HCI_ROLE_CENTRAL) {
-        smp_send_rand(p_cb, NULL);
+        smp_send_rand(p_cb, nullptr);
       }
 
       smp_set_state(SMP_STATE_WAIT_NONCE);
@@ -1850,7 +1850,7 @@ void smp_process_peer_nonce(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
         }
       } else {
         /* peripheral sends local nonce */
-        smp_send_rand(p_cb, NULL);
+        smp_send_rand(p_cb, nullptr);
       }
 
       if (p_cb->selected_association_model == SMP_MODEL_SEC_CONN_JUSTWORKS) {
@@ -1858,11 +1858,11 @@ void smp_process_peer_nonce(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
         log::verbose("JUST WORKS showing Consent Dialog");
         p_cb->cb_evt = SMP_CONSENT_REQ_EVT;
         smp_set_state(SMP_STATE_WAIT_NONCE);
-        smp_sm_event(p_cb, SMP_SC_DSPL_NC_EVT, NULL);
+        smp_sm_event(p_cb, SMP_SC_DSPL_NC_EVT, nullptr);
       } else /* numeric comparison */
       {
         smp_set_state(SMP_STATE_WAIT_NONCE);
-        smp_sm_event(p_cb, SMP_SC_CALC_NC_EVT, NULL);
+        smp_sm_event(p_cb, SMP_SC_CALC_NC_EVT, nullptr);
       }
       break;
     case SMP_MODEL_SEC_CONN_PASSKEY_ENT:
@@ -1876,7 +1876,7 @@ void smp_process_peer_nonce(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
       }
 
       if (p_cb->role == HCI_ROLE_PERIPHERAL) {
-        smp_send_rand(p_cb, NULL);
+        smp_send_rand(p_cb, nullptr);
       }
 
       if (++p_cb->round < 20) {
@@ -1886,14 +1886,14 @@ void smp_process_peer_nonce(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
         break;
       }
 
-      smp_sm_event(p_cb, SMP_SC_PHASE1_CMPLT_EVT, NULL);
+      smp_sm_event(p_cb, SMP_SC_PHASE1_CMPLT_EVT, nullptr);
       break;
     case SMP_MODEL_SEC_CONN_OOB:
       if (p_cb->role == HCI_ROLE_PERIPHERAL) {
-        smp_send_rand(p_cb, NULL);
+        smp_send_rand(p_cb, nullptr);
       }
 
-      smp_sm_event(p_cb, SMP_SC_PHASE1_CMPLT_EVT, NULL);
+      smp_sm_event(p_cb, SMP_SC_PHASE1_CMPLT_EVT, nullptr);
       break;
     default:
       log::error("Association Model={} is not used in LE SC", p_cb->selected_association_model);
@@ -1926,12 +1926,12 @@ void smp_match_dhkey_checks(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
   }
 
   if (p_cb->role == HCI_ROLE_PERIPHERAL) {
-    smp_sm_event(p_cb, SMP_PAIR_DHKEY_CHCK_EVT, NULL);
+    smp_sm_event(p_cb, SMP_PAIR_DHKEY_CHCK_EVT, nullptr);
   } else {
     /* central device always use received i/r key as keys to distribute */
     p_cb->local_i_key = p_cb->peer_i_key;
     p_cb->local_r_key = p_cb->peer_r_key;
-    smp_sm_event(p_cb, SMP_ENC_REQ_EVT, NULL);
+    smp_sm_event(p_cb, SMP_ENC_REQ_EVT, nullptr);
   }
 }
 
@@ -1944,7 +1944,7 @@ void smp_match_dhkey_checks(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
  ******************************************************************************/
 void smp_move_to_secure_connections_phase2(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
   log::verbose("addr:{}", p_cb->pairing_bda);
-  smp_sm_event(p_cb, SMP_SC_PHASE1_CMPLT_EVT, NULL);
+  smp_sm_event(p_cb, SMP_SC_PHASE1_CMPLT_EVT, nullptr);
 }
 
 /*******************************************************************************
@@ -1960,7 +1960,7 @@ void smp_phase_2_dhkey_checks_are_present(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_dat
   log::verbose("addr:{}", p_cb->pairing_bda);
 
   if (p_cb->flags & SMP_PAIR_FLAG_HAVE_PEER_DHK_CHK) {
-    smp_sm_event(p_cb, SMP_SC_2_DHCK_CHKS_PRES_EVT, NULL);
+    smp_sm_event(p_cb, SMP_SC_2_DHCK_CHKS_PRES_EVT, nullptr);
   }
 }
 
@@ -1981,7 +1981,7 @@ void smp_wait_for_both_public_keys(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
         ((p_cb->req_oob_type == SMP_OOB_LOCAL) || (p_cb->req_oob_type == SMP_OOB_BOTH))) {
       smp_set_state(SMP_STATE_PUBLIC_KEY_EXCH);
     }
-    smp_sm_event(p_cb, SMP_BOTH_PUBL_KEYS_RCVD_EVT, NULL);
+    smp_sm_event(p_cb, SMP_BOTH_PUBL_KEYS_RCVD_EVT, nullptr);
   }
 }
 
@@ -1990,7 +1990,7 @@ void smp_wait_for_both_public_keys(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
  * Description  Starts SC passkey entry verification.
  ******************************************************************************/
 void smp_start_passkey_verification(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
-  uint8_t* p = NULL;
+  uint8_t* p = nullptr;
 
   log::verbose("addr:{}", p_cb->pairing_bda);
   p = p_cb->local_random.data();
@@ -2089,7 +2089,7 @@ void smp_set_local_oob_random_commitment(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data
 
   /* pass created OOB data up */
   p_cb->cb_evt = SMP_SC_LOC_OOB_DATA_UP_EVT;
-  smp_send_app_cback(p_cb, NULL);
+  smp_send_app_cback(p_cb, nullptr);
 
   // Store the data for later use when we are paired with
   // Event though the doc above says to pass up for safe keeping it never gets
@@ -2164,14 +2164,14 @@ bool smp_proc_ltk_request(const RawAddress& bda) {
     match = true;
   } else {
     const BtmDevice* p_device = btm_find_dev(bda);
-    if (p_device != NULL && p_device->ble.pseudo_addr == smp_cb.pairing_bda &&
+    if (p_device != nullptr && p_device->ble.pseudo_addr == smp_cb.pairing_bda &&
         p_device->ble.pseudo_addr != RawAddress::kEmpty) {
       match = true;
     }
   }
 
   if (match && smp_cb.state == SMP_STATE_ENCRYPTION_PENDING) {
-    smp_sm_event(&smp_cb, SMP_ENC_REQ_EVT, NULL);
+    smp_sm_event(&smp_cb, SMP_ENC_REQ_EVT, nullptr);
     return true;
   }
 
@@ -2196,7 +2196,7 @@ void smp_process_secure_connection_long_term_key(void) {
   smp_save_secure_connections_long_term_key(p_cb);
 
   smp_update_key_mask(p_cb, SMP_SEC_KEY_TYPE_ENC, false);
-  smp_key_distribution(p_cb, NULL);
+  smp_key_distribution(p_cb, nullptr);
 }
 
 /*******************************************************************************
@@ -2214,7 +2214,7 @@ void smp_set_derive_link_key(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
   log::verbose("addr:{}", p_cb->pairing_bda);
   p_cb->derive_lk = true;
   smp_update_key_mask(p_cb, SMP_SEC_KEY_TYPE_LK, false);
-  smp_key_distribution(p_cb, NULL);
+  smp_key_distribution(p_cb, nullptr);
 }
 
 /*******************************************************************************
@@ -2273,7 +2273,7 @@ void smp_br_process_link_key(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
   log::verbose("LTK derivation from LK successfully completed");
   smp_save_secure_connections_long_term_key(p_cb);
   smp_update_key_mask(p_cb, SMP_SEC_KEY_TYPE_ENC, false);
-  smp_br_select_next_key(p_cb, NULL);
+  smp_br_select_next_key(p_cb, nullptr);
 }
 
 /*******************************************************************************
@@ -2284,9 +2284,9 @@ void smp_br_process_link_key(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
 static void smp_key_distribution_by_transport(tSMP_CB* p_cb, tSMP_INT_DATA* /* p_data */) {
   log::verbose("addr:{}", p_cb->pairing_bda);
   if (p_cb->smp_over_br) {
-    smp_br_select_next_key(p_cb, NULL);
+    smp_br_select_next_key(p_cb, nullptr);
   } else {
-    smp_key_distribution(p_cb, NULL);
+    smp_key_distribution(p_cb, nullptr);
   }
 }
 

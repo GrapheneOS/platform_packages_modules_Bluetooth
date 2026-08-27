@@ -66,7 +66,7 @@ void stack_config_init(void) {
 #else   // !defined(__ANDROID__)
   const char* path = "bt_stack.conf";
 #endif  // defined(__ANDROID__)
-  log::assert_that(path != NULL, "assert failed: path != NULL");
+  log::assert_that(path != nullptr, "assert failed: path != NULL");
 
   log::info("Attempt to load stack conf from {}", path);
 
@@ -97,7 +97,7 @@ static bool get_pts_crosskey_sdp_disable(void) {
 }
 
 static const std::string* get_pts_smp_options(void) {
-  return config_get_string(*config, CONFIG_DEFAULT_SECTION, PTS_SMP_PAIRING_OPTIONS_KEY, NULL);
+  return config_get_string(*config, CONFIG_DEFAULT_SECTION, PTS_SMP_PAIRING_OPTIONS_KEY, nullptr);
 }
 
 static int get_pts_smp_failure_case(void) {
@@ -161,10 +161,10 @@ static bool get_pts_l2cap_ecoc_reconfigure(void) {
 static const std::string* get_pts_broadcast_audio_config_options(void) {
   if (!config) {
     log::info("Config isn't ready, use default option");
-    return NULL;
+    return nullptr;
   }
   return config_get_string(*config, CONFIG_DEFAULT_SECTION, PTS_BROADCAST_AUDIO_CONFIG_OPTION,
-                           NULL);
+                           nullptr);
 }
 
 static bool get_pts_le_audio_disable_ases_before_stopping(void) {

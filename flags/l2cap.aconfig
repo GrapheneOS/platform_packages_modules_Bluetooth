@@ -50,3 +50,14 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "l2cap_br_edr_collision_mitigation"
+    namespace: "bluetooth"
+    description: "Mitigate L2CAP connection request collision on BR/EDR links"
+    bug: "541175033"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+

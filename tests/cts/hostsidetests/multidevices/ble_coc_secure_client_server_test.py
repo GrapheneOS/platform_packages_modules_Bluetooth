@@ -17,7 +17,6 @@
 import base64
 import datetime
 import sys
-import time
 
 import cts_bluetooth_utils
 from mobly import asserts
@@ -29,7 +28,10 @@ from mobly.controllers import android_device
 
 _TIMEOUT = datetime.timedelta(seconds=5)
 # Service UUID for advertising to discover the device
-SERVICE_UUID = "00006666-0000-1000-8000-00805f9b34fb"
+SERVICE_UUID = "00003334-0000-1000-8000-00805f9b34fb"
+
+# https://developer.android.com/reference/android/bluetooth/BluetoothSocket#TYPE_L2CAP
+TYPE_L2CAP = 3
 
 
 class BleCocSecureClientServerTest(base_test.BaseTestClass):
@@ -44,12 +46,8 @@ class BleCocSecureClientServerTest(base_test.BaseTestClass):
 
   def setup_test(self):
     super().setup_test()
-    for ad in [self.dut, self.ref]:
-      if not ad.bt.btIsEnabled():
-        ad.log.info("Enabling Bluetooth")
-        ad.bt.btEnable()
-      # Ensure they are unpaired at start of test
-      cts_bluetooth_utils.clear_bonded_devices(ad)
+    for ad in self.ads:
+      cts_bluetooth_utils.reset_bt_state(ad)
 
   def teardown_test(self):
     # Collect logcat excerpt
@@ -70,9 +68,7 @@ class BleCocSecureClientServerTest(base_test.BaseTestClass):
     # Disable Bluetooth and unpair after test
     for ad in [self.dut, self.ref]:
       cts_bluetooth_utils.clear_bonded_devices(ad)
-      if ad.bt.btIsEnabled():
-        ad.log.info("Disabling Bluetooth")
-        cts_bluetooth_utils.disable_bluetooth(ad)
+      cts_bluetooth_utils.disable_bluetooth(ad)
 
     # Pull snoop logs after disabling BT
     for ad, prefix in [(self.dut, "dut"), (self.ref, "ref")]:
@@ -215,6 +211,16 @@ class BleCocSecureClientServerTest(base_test.BaseTestClass):
     accept_event = accept_handler.waitAndGet("onConnectionAccepted", timeout=10)
     server_socket_id = accept_event.data["SocketId"]
     self.dut.log.info(f"Server accepted, socket ID: {server_socket_id}")
+
+    # Verify connection type is TYPE_L2CAP
+    client_conn_type = self.ref.bt.btSocketGetConnectionType(client_socket_id)
+    server_conn_type = self.dut.bt.btSocketGetConnectionType(server_socket_id)
+    asserts.assert_equal(
+        client_conn_type, TYPE_L2CAP, "Client socket is not TYPE_L2CAP"
+    )
+    asserts.assert_equal(
+        server_conn_type, TYPE_L2CAP, "Server socket is not TYPE_L2CAP"
+    )
 
     # 5. Start Read Loops
     self.ref.log.info("Starting read loop on Client")

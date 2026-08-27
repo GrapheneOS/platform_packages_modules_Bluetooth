@@ -172,7 +172,7 @@ static BT_HDR* smp_build_pair_dhkey_check_cmd(uint8_t cmd_code, tSMP_CB* p_cb);
 static BT_HDR* smp_build_pairing_keypress_notification_cmd(uint8_t cmd_code, tSMP_CB* p_cb);
 
 static const tSMP_CMD_ACT smp_cmd_build_act[] = {
-        NULL,
+        nullptr,
         smp_build_pairing_cmd,                       /* 0x01: pairing request */
         smp_build_pairing_cmd,                       /* 0x02: pairing response */
         smp_build_confirm_cmd,                       /* 0x03: pairing confirm */
@@ -379,13 +379,13 @@ bool smp_send_cmd(uint8_t cmd_code, tSMP_CB* p_cb) {
              smp_opcode_text(static_cast<tSMP_OPCODE>(cmd_code)), cmd_code, p_cb->pairing_bda);
 
   if (cmd_code <= (SMP_OPCODE_MAX + 1 /* for SMP_OPCODE_PAIR_COMMITM */) &&
-      smp_cmd_build_act[cmd_code] != NULL) {
+      smp_cmd_build_act[cmd_code] != nullptr) {
     p_buf = (*smp_cmd_build_act[cmd_code])(cmd_code, p_cb);
 
-    if (p_buf != NULL && smp_send_msg_to_L2CAP(p_cb->pairing_bda, p_buf)) {
+    if (p_buf != nullptr && smp_send_msg_to_L2CAP(p_cb->pairing_bda, p_buf)) {
       sent = true;
       alarm_set_on_mloop(p_cb->smp_rsp_timer_ent, SMP_WAIT_FOR_RSP_TIMEOUT_MS, smp_rsp_timeout,
-                         NULL);
+                         nullptr);
     }
   }
 

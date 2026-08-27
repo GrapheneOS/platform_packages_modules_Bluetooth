@@ -17,7 +17,6 @@
 import base64
 import datetime
 import sys
-import time
 
 import cts_bluetooth_utils
 from mobly import asserts
@@ -68,12 +67,8 @@ class BleSecureClientServerTest(base_test.BaseTestClass):
 
   def setup_test(self):
     super().setup_test()
-    for ad in [self.dut, self.ref]:
-      if not ad.bt.btIsEnabled():
-        ad.log.info("Enabling Bluetooth")
-        ad.bt.btEnable()
-      # Ensure they are unpaired at start of test
-      cts_bluetooth_utils.clear_bonded_devices(ad)
+    for ad in self.ads:
+      cts_bluetooth_utils.reset_bt_state(ad)
 
   def teardown_test(self):
     # Collect logcat excerpt
@@ -94,9 +89,7 @@ class BleSecureClientServerTest(base_test.BaseTestClass):
     # Disable Bluetooth and unpair after test
     for ad in [self.dut, self.ref]:
       cts_bluetooth_utils.clear_bonded_devices(ad)
-      if ad.bt.btIsEnabled():
-        ad.log.info("Disabling Bluetooth")
-        cts_bluetooth_utils.disable_bluetooth(ad)
+      cts_bluetooth_utils.disable_bluetooth(ad)
 
     # Pull snoop logs after disabling BT
     for ad, prefix in [(self.dut, "dut"), (self.ref, "ref")]:

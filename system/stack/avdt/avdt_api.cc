@@ -84,7 +84,7 @@ void avdt_scb_transport_channel_timer_timeout(void* data) {
   AvdtpScb* p_scb = (AvdtpScb*)data;
   uint8_t avdt_event = AVDT_SCB_TC_TOUT_EVT;
 
-  avdt_scb_event(p_scb, avdt_event, NULL);
+  avdt_scb_event(p_scb, avdt_event, nullptr);
 }
 
 void avdt_init_delay_report_timer_timeout(void* data) {
@@ -151,8 +151,8 @@ void AVDT_AbortReq(uint8_t handle) {
   log::warn("avdt_handle={}", handle);
 
   AvdtpScb* p_scb = avdt_scb_by_hdl(handle);
-  if (p_scb != NULL) {
-    avdt_scb_event(p_scb, AVDT_SCB_API_ABORT_REQ_EVT, NULL);
+  if (p_scb != nullptr) {
+    avdt_scb_event(p_scb, AVDT_SCB_API_ABORT_REQ_EVT, nullptr);
   } else {
     log::error("Improper avdp_handle={}, can not abort the stream", handle);
   }
@@ -176,7 +176,7 @@ tAVDT_RESULT AVDT_CreateStream(uint8_t peer_id, uint8_t* p_handle,
                                const AvdtpStreamConfig& avdtp_stream_config) {
   // Verify parameters; if invalid, return failure.
   if ((avdtp_stream_config.cfg.psc_mask & (~AVDT_PSC)) != 0 ||
-      avdtp_stream_config.p_avdt_ctrl_cback == NULL) {
+      avdtp_stream_config.p_avdt_ctrl_cback == nullptr) {
     log::error("Invalid AVDT stream endpoint parameters peer_id={} scb_index={}", peer_id,
                avdtp_stream_config.scb_index);
     return tAVDT_RESULT::AVDT_BAD_PARAMS;
@@ -184,7 +184,7 @@ tAVDT_RESULT AVDT_CreateStream(uint8_t peer_id, uint8_t* p_handle,
 
   // Allocate scb; if no scbs, return failure.
   AvdtpScb* p_scb = avdt_scb_alloc(peer_id, avdtp_stream_config);
-  if (p_scb == NULL) {
+  if (p_scb == nullptr) {
     log::error("Unable to create AVDT stream endpoint peer_id={} scb_index={}", peer_id,
                avdtp_stream_config.scb_index);
     return tAVDT_RESULT::AVDT_NO_RESOURCES;
@@ -217,11 +217,11 @@ uint16_t AVDT_RemoveStream(uint8_t handle) {
 
   /* look up scb */
   p_scb = avdt_scb_by_hdl(handle);
-  if (p_scb == NULL) {
+  if (p_scb == nullptr) {
     result = AVDT_BAD_HANDLE;
   } else {
     /* send remove event to scb */
-    avdt_scb_event(p_scb, AVDT_SCB_API_REMOVE_EVT, NULL);
+    avdt_scb_event(p_scb, AVDT_SCB_API_REMOVE_EVT, nullptr);
   }
 
   if (result != AVDT_SUCCESS) {
@@ -267,9 +267,9 @@ uint16_t AVDT_DiscoverReq(const RawAddress& bd_addr, uint8_t channel_index,
 
   /* find channel control block for this bd addr; if none, allocate one */
   p_ccb = avdt_ccb_by_bd(bd_addr);
-  if (p_ccb == NULL) {
+  if (p_ccb == nullptr) {
     p_ccb = avdt_ccb_alloc_by_channel_index(bd_addr, channel_index);
-    if (p_ccb == NULL) {
+    if (p_ccb == nullptr) {
       /* could not allocate channel control block */
       result = AVDT_NO_RESOURCES;
     }
@@ -305,7 +305,7 @@ uint16_t AVDT_DiscoverReq(const RawAddress& bd_addr, uint8_t channel_index,
  ******************************************************************************/
 static uint16_t avdt_get_cap_req(const RawAddress& bd_addr, uint8_t channel_index,
                                  tAVDT_CCB_API_GETCAP* p_evt) {
-  AvdtpCcb* p_ccb = NULL;
+  AvdtpCcb* p_ccb = nullptr;
   uint16_t result = AVDT_SUCCESS;
 
   /* verify SEID */
@@ -315,9 +315,9 @@ static uint16_t avdt_get_cap_req(const RawAddress& bd_addr, uint8_t channel_inde
   } else {
     /* find channel control block for this bd addr; if none, allocate one */
     p_ccb = avdt_ccb_by_bd(bd_addr);
-    if (p_ccb == NULL) {
+    if (p_ccb == nullptr) {
       p_ccb = avdt_ccb_alloc_by_channel_index(bd_addr, channel_index);
-      if (p_ccb == NULL) {
+      if (p_ccb == nullptr) {
         /* could not allocate channel control block */
         result = AVDT_NO_RESOURCES;
       }
@@ -408,7 +408,7 @@ uint16_t AVDT_DelayReport(uint8_t handle, uint8_t seid, uint16_t delay) {
 
   /* map handle to scb */
   p_scb = avdt_scb_by_hdl(handle);
-  if (p_scb == NULL) {
+  if (p_scb == nullptr) {
     result = AVDT_BAD_HANDLE;
   } else
   /* send event to scb */
@@ -440,8 +440,8 @@ uint16_t AVDT_DelayReport(uint8_t handle, uint8_t seid, uint16_t delay) {
  ******************************************************************************/
 uint16_t AVDT_OpenReq(uint8_t handle, const RawAddress& bd_addr, uint8_t channel_index,
                       uint8_t seid, AvdtpSepConfig* p_cfg) {
-  AvdtpCcb* p_ccb = NULL;
-  AvdtpScb* p_scb = NULL;
+  AvdtpCcb* p_ccb = nullptr;
+  AvdtpScb* p_scb = nullptr;
   uint16_t result = AVDT_SUCCESS;
   tAVDT_SCB_EVT evt;
 
@@ -453,14 +453,14 @@ uint16_t AVDT_OpenReq(uint8_t handle, const RawAddress& bd_addr, uint8_t channel
   } else {
     /* map handle to scb */
     p_scb = avdt_scb_by_hdl(handle);
-    if (p_scb == NULL) {
+    if (p_scb == nullptr) {
       result = AVDT_BAD_HANDLE;
     } else {
       /* find channel control block for this bd addr; if none, allocate one */
       p_ccb = avdt_ccb_by_bd(bd_addr);
-      if (p_ccb == NULL) {
+      if (p_ccb == nullptr) {
         p_ccb = avdt_ccb_alloc_by_channel_index(bd_addr, channel_index);
-        if (p_ccb == NULL) {
+        if (p_ccb == nullptr) {
           /* could not allocate channel control block */
           result = AVDT_NO_RESOURCES;
         }
@@ -507,7 +507,7 @@ uint16_t AVDT_ConfigRsp(uint8_t handle, uint8_t label, uint8_t error_code, uint8
 
   /* map handle to scb */
   p_scb = avdt_scb_by_hdl(handle);
-  if (p_scb == NULL) {
+  if (p_scb == nullptr) {
     result = AVDT_BAD_HANDLE;
   } else if (!p_scb->in_use) {
     /* handle special case when this function is called but peer has not send
@@ -548,7 +548,7 @@ uint16_t AVDT_ConfigRsp(uint8_t handle, uint8_t label, uint8_t error_code, uint8
  *
  ******************************************************************************/
 uint16_t AVDT_StartReq(uint8_t* p_handles, uint8_t num_handles) {
-  AvdtpScb* p_scb = NULL;
+  AvdtpScb* p_scb = nullptr;
   tAVDT_CCB_EVT evt;
   uint16_t result = AVDT_SUCCESS;
   int i;
@@ -561,7 +561,7 @@ uint16_t AVDT_StartReq(uint8_t* p_handles, uint8_t num_handles) {
     /* verify handles */
     for (i = 0; i < num_handles; i++) {
       p_scb = avdt_scb_by_hdl(p_handles[i]);
-      if (p_scb == NULL) {
+      if (p_scb == nullptr) {
         result = AVDT_BAD_HANDLE;
         break;
       }
@@ -569,7 +569,7 @@ uint16_t AVDT_StartReq(uint8_t* p_handles, uint8_t num_handles) {
   }
 
   if (result == AVDT_SUCCESS) {
-    if (p_scb->p_ccb == NULL) {
+    if (p_scb->p_ccb == nullptr) {
       result = AVDT_BAD_HANDLE;
     } else {
       /* send event to ccb */
@@ -606,7 +606,7 @@ uint16_t AVDT_StartReq(uint8_t* p_handles, uint8_t num_handles) {
  *
  ******************************************************************************/
 uint16_t AVDT_SuspendReq(uint8_t* p_handles, uint8_t num_handles) {
-  AvdtpScb* p_scb = NULL;
+  AvdtpScb* p_scb = nullptr;
   tAVDT_CCB_EVT evt;
   uint16_t result = AVDT_SUCCESS;
   int i;
@@ -619,7 +619,7 @@ uint16_t AVDT_SuspendReq(uint8_t* p_handles, uint8_t num_handles) {
     /* verify handles */
     for (i = 0; i < num_handles; i++) {
       p_scb = avdt_scb_by_hdl(p_handles[i]);
-      if (p_scb == NULL) {
+      if (p_scb == nullptr) {
         result = AVDT_BAD_HANDLE;
         break;
       }
@@ -627,7 +627,7 @@ uint16_t AVDT_SuspendReq(uint8_t* p_handles, uint8_t num_handles) {
   }
 
   if (result == AVDT_SUCCESS) {
-    if (p_scb->p_ccb == NULL) {
+    if (p_scb->p_ccb == nullptr) {
       result = AVDT_BAD_HANDLE;
     } else {
       /* send event to ccb */
@@ -670,12 +670,12 @@ uint16_t AVDT_CloseReq(uint8_t handle) {
 
   /* map handle to scb */
   p_scb = avdt_scb_by_hdl(handle);
-  if (p_scb == NULL) {
+  if (p_scb == nullptr) {
     result = AVDT_BAD_HANDLE;
   } else
   /* send event to scb */
   {
-    avdt_scb_event(p_scb, AVDT_SCB_API_CLOSE_REQ_EVT, NULL);
+    avdt_scb_event(p_scb, AVDT_SCB_API_CLOSE_REQ_EVT, nullptr);
   }
 
   if (result != AVDT_SUCCESS) {
@@ -710,7 +710,7 @@ uint16_t AVDT_ReconfigReq(uint8_t handle, AvdtpSepConfig* p_cfg) {
 
   /* map handle to scb */
   p_scb = avdt_scb_by_hdl(handle);
-  if (p_scb == NULL) {
+  if (p_scb == nullptr) {
     result = AVDT_BAD_HANDLE;
   } else {
     /* send event to scb */
@@ -749,7 +749,7 @@ uint16_t AVDT_SecurityReq(uint8_t handle, uint8_t* p_data, uint16_t len) {
 
   /* map handle to scb */
   p_scb = avdt_scb_by_hdl(handle);
-  if (p_scb == NULL) {
+  if (p_scb == nullptr) {
     result = AVDT_BAD_HANDLE;
   } else {
     /* send event to scb */
@@ -788,7 +788,7 @@ uint16_t AVDT_SecurityRsp(uint8_t handle, uint8_t label, uint8_t error_code, uin
 
   /* map handle to scb */
   p_scb = avdt_scb_by_hdl(handle);
-  if (p_scb == NULL) {
+  if (p_scb == nullptr) {
     result = AVDT_BAD_HANDLE;
   } else {
     /* send event to scb */
@@ -852,7 +852,7 @@ uint16_t AVDT_WriteReqOpt(uint8_t handle, BT_HDR* p_pkt, uint32_t time_stamp, ui
 
   /* map handle to scb */
   p_scb = avdt_scb_by_hdl(handle);
-  if (p_scb == NULL) {
+  if (p_scb == nullptr) {
     result = AVDT_BAD_HANDLE;
   } else {
     evt.apiwrite.p_buf = p_pkt;
@@ -883,7 +883,7 @@ uint16_t AVDT_WriteReqOpt(uint8_t handle, BT_HDR* p_pkt, uint32_t time_stamp, ui
  ******************************************************************************/
 uint16_t AVDT_ConnectReq(const RawAddress& bd_addr, uint8_t channel_index,
                          tAVDT_CTRL_CBACK* p_cback) {
-  AvdtpCcb* p_ccb = NULL;
+  AvdtpCcb* p_ccb = nullptr;
   uint16_t result = AVDT_SUCCESS;
   tAVDT_CCB_EVT evt;
 
@@ -891,9 +891,9 @@ uint16_t AVDT_ConnectReq(const RawAddress& bd_addr, uint8_t channel_index,
 
   /* find channel control block for this bd addr; if none, allocate one */
   p_ccb = avdt_ccb_by_bd(bd_addr);
-  if (p_ccb == NULL) {
+  if (p_ccb == nullptr) {
     p_ccb = avdt_ccb_alloc_by_channel_index(bd_addr, channel_index);
-    if (p_ccb == NULL) {
+    if (p_ccb == nullptr) {
       /* could not allocate channel control block */
       result = AVDT_NO_RESOURCES;
     }
@@ -928,7 +928,7 @@ uint16_t AVDT_ConnectReq(const RawAddress& bd_addr, uint8_t channel_index,
  *
  ******************************************************************************/
 uint16_t AVDT_DisconnectReq(const RawAddress& bd_addr, tAVDT_CTRL_CBACK* p_cback) {
-  AvdtpCcb* p_ccb = NULL;
+  AvdtpCcb* p_ccb = nullptr;
   tAVDT_RESULT result = AVDT_SUCCESS;
   tAVDT_CCB_EVT evt;
 
@@ -936,7 +936,7 @@ uint16_t AVDT_DisconnectReq(const RawAddress& bd_addr, tAVDT_CTRL_CBACK* p_cback
 
   /* find channel control block for this bd addr; if none, error */
   p_ccb = avdt_ccb_by_bd(bd_addr);
-  if (p_ccb == NULL) {
+  if (p_ccb == nullptr) {
     log::error("Unable to find AVDT stream endpoint peer:{}", bd_addr);
     result = AVDT_BAD_PARAMS;
   } else {
@@ -963,7 +963,7 @@ uint16_t AVDT_GetL2CapChannel(uint8_t handle) {
   uint16_t lcid = 0;
 
   /* map handle to scb */
-  if (((p_scb = avdt_scb_by_hdl(handle)) != NULL) && ((p_ccb = p_scb->p_ccb) != NULL)) {
+  if (((p_scb = avdt_scb_by_hdl(handle)) != nullptr) && ((p_ccb = p_scb->p_ccb) != nullptr)) {
     /* get tcid from type, scb */
     tcid = avdt_ad_type_to_tcid(AVDT_CHAN_MEDIA, p_scb);
 

@@ -88,7 +88,7 @@ tHID_STATUS HID_DevRegister(tHID_DEV_HOST_CALLBACK* host_cback) {
     return HID_ERR_ALREADY_REGISTERED;
   }
 
-  if (host_cback == NULL) {
+  if (host_cback == nullptr) {
     log::error("host_cback is null");
     bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::HIDD_ERR_HOST_CALLBACK_NULL);
     return HID_ERR_INVALID_PARAM;
@@ -105,7 +105,7 @@ tHID_STATUS HID_DevRegister(tHID_DEV_HOST_CALLBACK* host_cback) {
 
   if (hd_cb.pending_data) {
     osi_free(hd_cb.pending_data);
-    hd_cb.pending_data = NULL;
+    hd_cb.pending_data = nullptr;
   }
 
   return HID_SUCCESS;
@@ -272,7 +272,7 @@ tHID_STATUS HID_DevAddRecord(uint32_t handle, char* p_name, char* p_description,
 
       p_buf = (uint8_t*)osi_malloc(buf_len);
 
-      if (p_buf == NULL) {
+      if (p_buf == nullptr) {
         log::error("Buffer allocation failure for size = {}", buf_len);
         bluetooth::metrics::Counter(
                 bluetooth::metrics::CounterKey::HIDD_ERR_NOT_REGISTERED_DUE_TO_BUFFER_ALLOCATION);
@@ -394,7 +394,7 @@ tHID_STATUS HID_DevVirtualCableUnplug(void) {
   log::verbose("");
 
   return hidd_conn_send_data(HID_CHANNEL_CTRL, HID_TRANS_CONTROL,
-                             HID_PAR_CONTROL_VIRTUAL_CABLE_UNPLUG, 0, 0, NULL);
+                             HID_PAR_CONTROL_VIRTUAL_CABLE_UNPLUG, 0, 0, nullptr);
 }
 
 /*******************************************************************************
@@ -490,7 +490,7 @@ tHID_STATUS HID_DevDisconnect(void) {
     if (hd_cb.device.conn.conn_state != HID_CONN_STATE_UNUSED) {
       tHID_STATUS ret = hidd_conn_disconnect();
       hidd_update_conn_state(HID_CONN_STATE_UNUSED);
-      hd_cb.callback(hd_cb.device.addr, HID_DHOST_EVT_CLOSE, HID_ERR_DISCONNECTING, NULL);
+      hd_cb.callback(hd_cb.device.addr, HID_DHOST_EVT_CLOSE, HID_ERR_DISCONNECTING, nullptr);
       bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::HIDD_ERR_DISCONNECTING);
       return ret;
     }
@@ -547,7 +547,7 @@ tHID_STATUS HID_DevReportError(uint8_t error) {
       break;
   }
 
-  return hidd_conn_send_data(0, HID_TRANS_HANDSHAKE, handshake_param, 0, 0, NULL);
+  return hidd_conn_send_data(0, HID_TRANS_HANDSHAKE, handshake_param, 0, 0, nullptr);
 }
 
 /*******************************************************************************

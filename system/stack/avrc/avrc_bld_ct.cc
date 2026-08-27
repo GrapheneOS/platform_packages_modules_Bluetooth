@@ -593,9 +593,9 @@ tAVRC_STS AVRC_BldCommand(tAVRC_COMMAND* p_cmd, BT_HDR** pp_pkt) {
     return AVRC_STS_BAD_PARAM;
   }
 
-  if (*pp_pkt == NULL) {
+  if (*pp_pkt == nullptr) {
     *pp_pkt = avrc_bld_init_cmd_buffer(p_cmd);
-    if (*pp_pkt == NULL) {
+    if (*pp_pkt == nullptr) {
       log::verbose("AVRC_BldCommand: Failed to initialize command buffer");
       return AVRC_STS_INTERNAL_ERR;
     }
@@ -671,7 +671,7 @@ tAVRC_STS AVRC_BldCommand(tAVRC_COMMAND* p_cmd, BT_HDR** pp_pkt) {
 
   if (alloc && (status != AVRC_STS_NO_ERROR)) {
     osi_free(p_pkt);
-    *pp_pkt = NULL;
+    *pp_pkt = nullptr;
   }
   log::verbose("AVRC_BldCommand: returning {}", status);
   return status;

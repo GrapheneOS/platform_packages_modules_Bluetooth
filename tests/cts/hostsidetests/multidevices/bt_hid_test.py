@@ -15,9 +15,9 @@
 """Test module for Bluetooth HID Host and Device APIs."""
 
 from collections.abc import Sequence
+import datetime
 import logging
 import sys
-import time
 
 import cts_bluetooth_utils
 from mobly import asserts
@@ -31,29 +31,7 @@ from mobly.snippet import errors as snippet_errors
 
 SNIPPET_PACKAGE = 'com.google.snippet.bluetooth'
 
-
-def clear_saved_devices(
-    ad: android_device.AndroidDevice,
-    bt_devices_addresses: Sequence[str] = (),
-) -> None:
-  """Clears the saved Bluetooth devices on the Android device.
-
-  This function unpairs Bluetooth devices from the given Android device.
-  If `bt_devices_addresses` is provided and the device is paired, it will unpair
-  the devices with the given addresses. Then it will unpair all other paired
-  Bluetooth devices.
-
-  Args:
-    ad: The Android device.
-    bt_devices_addresses: A sequence of Bluetooth addresses to unpair.
-  """
-  for device in ad.bt.btGetPairedDevices():
-    if device['Address'] in bt_devices_addresses:
-      ad.bt.btUnpairDevice(device['Address'])
-      time.sleep(3)
-  while devices := ad.bt.btGetPairedDevices():
-    ad.bt.btUnpairDevice(devices[0]['Address'])
-    time.sleep(3)
+_WAIT_GET_CONNECTED_DEVICES_TIMEOUT = datetime.timedelta(seconds=60)
 
 
 class BtHidTest(base_test.BaseTestClass):
@@ -73,11 +51,11 @@ class BtHidTest(base_test.BaseTestClass):
 
     cts_bluetooth_utils.setup_devices(self.ads, self.user_params)
 
-    for ad in self.ads:
-      ad.bt.btEnable()
-      clear_saved_devices(ad)
-
+  def setup_test(self):
+    super().setup_test()
     self.hid_event_cb = None
+    for ad in self.ads:
+      cts_bluetooth_utils.reset_bt_state(ad)
 
   def test_bt_hid(self):
     """Test full interaction cycle between a Bluetooth HID Host and HID Device.
@@ -136,30 +114,27 @@ class BtHidTest(base_test.BaseTestClass):
     )
     self.hid_host.bt.btStartAutoAcceptIncomingPairRequest()
     self.hid_device.bt.btStartAutoAcceptIncomingPairRequest()
-    try:
-      self.hid_host.bt.btPairDevice(hid_device_address)
-    except snippet_errors.ApiError as e:
-      self.hid_host.log.warning(f'btPairDevice raised exception: {e}')
+    self.hid_host.bt.btPairDevice(hid_device_address)
+    # Explicitly connect to the HID Device instead of relying on auto-connect.
+    self.hid_host.bt.hidHostConnect(hid_device_address)
 
-    self.hid_host.log.info(f'HID Host explicit connect to {hid_device_address}')
+    self.hid_device.log.info('Checking connected devices on HID Device.')
 
     # Verify getConnectedDevices includes the HID Host
     hid_host_address = self.hid_host.bt.btGetAddress()
-    connected = False
-    for _ in range(6):
-      connected_devices = self.hid_device.bt.hidDeviceGetConnectedDevices()
-      host_in_connected = any(
-          dev['address'].upper() == hid_host_address.upper()
-          for dev in connected_devices
-      )
-      if host_in_connected:
-        connected = True
-        break
-      time.sleep(5)
-    asserts.assert_true(
-        connected,
-        f'HID Host ({hid_host_address}) is not in the connected devices list:'
-        f' {connected_devices}',
+    cts_bluetooth_utils.wait_until_predicate_true(
+        predicate=lambda: any(
+            dev['address'].upper() == hid_host_address.upper()
+            for dev in self.hid_device.bt.hidDeviceGetConnectedDevices()
+        ),
+        timeout=_WAIT_GET_CONNECTED_DEVICES_TIMEOUT,
+        custom_error_msg=(
+            f'HID Host ({hid_host_address}) is not in the connected devices'
+            'list.'
+        ),
+    )
+    self.hid_host.log.info(
+        'HID Host explicit connect to %s', hid_device_address
     )
 
     # Step 6. Test Send Report / Keystroke Transmission (Device -> Host).
@@ -269,9 +244,8 @@ class BtHidTest(base_test.BaseTestClass):
 
     # Disable Bluetooth (to flush snoop logs)
     for ad in self.ads:
-      if ad.bt.btIsEnabled():
-        ad.log.info('Disabling Bluetooth')
-        cts_bluetooth_utils.disable_bluetooth(ad)
+      cts_bluetooth_utils.clear_bonded_devices(ad)
+      cts_bluetooth_utils.disable_bluetooth(ad)
 
   def on_fail(self, record):
     android_device.take_bug_reports(

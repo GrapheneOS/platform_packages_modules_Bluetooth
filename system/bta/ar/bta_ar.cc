@@ -117,7 +117,7 @@ void bta_ar_dereg_avdt() {
     return;
   }
 
-  bta_ar_cb.p_av_conn_cback = NULL;
+  bta_ar_cb.p_av_conn_cback = nullptr;
   bta_ar_cb.avdt_registered = false;
   AVDT_Deregister();
 }

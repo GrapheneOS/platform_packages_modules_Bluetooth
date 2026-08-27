@@ -55,10 +55,10 @@ static void btm_inq_rmt_name_failed_cancelled(void) {
   log::error("remname_active={}", btm_cb.rnr.remname_active);
 
   if (btm_cb.rnr.remname_active) {
-    btm_process_remote_name(&btm_cb.rnr.remname_bda, NULL, 0, HCI_ERR_UNSPECIFIED);
+    btm_process_remote_name(&btm_cb.rnr.remname_bda, nullptr, 0, HCI_ERR_UNSPECIFIED);
   }
 
-  btm_sec_rmt_name_request_complete(NULL, NULL, HCI_ERR_UNSPECIFIED);
+  btm_sec_rmt_name_request_complete(nullptr, nullptr, HCI_ERR_UNSPECIFIED);
 }
 
 void btm_inq_remote_name_timer_timeout(void* /* data */) { btm_inq_rmt_name_failed_cancelled(); }
@@ -132,7 +132,7 @@ static tBTM_STATUS btm_initiate_rem_name(const RawAddress& remote_bda, uint64_t 
   btm_cb.rnr.remname_active = true;
 
   alarm_set_on_mloop(btm_cb.rnr.remote_name_timer, timeout_ms, btm_inq_remote_name_timer_timeout,
-                     NULL);
+                     nullptr);
 
   return tBTM_STATUS::BTM_CMD_STARTED;
 }

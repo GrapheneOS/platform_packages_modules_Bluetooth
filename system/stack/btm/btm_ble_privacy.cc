@@ -201,7 +201,7 @@ static uint8_t btm_ble_find_irk_index(void) {
  ******************************************************************************/
 static void btm_ble_update_resolving_list(const RawAddress& pseudo_bda, bool add) {
   BtmDevice* p_device = btm_get_dev(pseudo_bda);
-  if (p_device == NULL) {
+  if (p_device == nullptr) {
     return;
   }
 
@@ -284,7 +284,7 @@ void btm_ble_clear_resolving_list_complete(bluetooth::hci::CommandCompleteView v
 
     log::verbose("resolving_list_avail_size={}", btm_cb.ble_ctr_cb.resolving_list_avail_size);
 
-    BtmSecurity::Get().for_each_dev_rec(clear_resolving_list_bit, NULL);
+    BtmSecurity::Get().for_each_dev_rec(clear_resolving_list_bit, nullptr);
   }
 }
 
@@ -805,7 +805,7 @@ void btm_ble_resolving_list_init(uint8_t max_irk_list_sz) {
     p_q->resolve_q_action = (uint8_t*)osi_malloc(max_irk_list_sz);
 
     /* RPA offloading feature */
-    if (btm_cb.ble_ctr_cb.irk_list_mask == NULL) {
+    if (btm_cb.ble_ctr_cb.irk_list_mask == nullptr) {
       // NOTE: This memory is never freed
       btm_cb.ble_ctr_cb.irk_list_mask = (uint8_t*)osi_malloc(irk_mask_size);
     }

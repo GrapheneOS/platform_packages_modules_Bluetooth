@@ -29,6 +29,8 @@ public class MainActivity extends Activity {
     super.onCreate(savedInstanceState);
     LinearLayout layout = new LinearLayout(this);
     layout.setOrientation(LinearLayout.VERTICAL);
+    layout.setFitsSystemWindows(true);
+    layout.setGravity(android.view.Gravity.CENTER);
 
     TextView textView = new TextView(this);
     textView.setText("Test is running in foreground.");

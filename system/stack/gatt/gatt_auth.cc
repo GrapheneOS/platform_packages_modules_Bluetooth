@@ -49,7 +49,7 @@ using namespace bluetooth;
  ******************************************************************************/
 static bool gatt_sign_data(tGATT_CLCB* p_clcb) {
   tGATT_VALUE* p_attr = (tGATT_VALUE*)p_clcb->p_attr_buf;
-  uint8_t *p_data = NULL, *p;
+  uint8_t *p_data = nullptr, *p;
   uint16_t payload_size = p_clcb->p_tcb->payload_size;
   bool status = false;
   uint8_t* p_signature;
@@ -79,7 +79,7 @@ static bool gatt_sign_data(tGATT_CLCB* p_clcb) {
     gatt_set_ch_state(p_clcb->p_tcb, GATT_CH_OPEN);
     gatt_act_write(p_clcb, GATT_SEC_SIGN_DATA);
   } else {
-    gatt_end_operation(p_clcb, GATT_INTERNAL_ERROR, NULL);
+    gatt_end_operation(p_clcb, GATT_INTERNAL_ERROR, nullptr);
   }
 
   osi_free(p_data);
@@ -136,7 +136,7 @@ static void gatt_sec_check_complete(bool sec_check_ok, tGATT_CLCB* p_clcb, uint8
   }
 
   if (!sec_check_ok) {
-    gatt_end_operation(p_clcb, GATT_AUTH_FAIL, NULL);
+    gatt_end_operation(p_clcb, GATT_AUTH_FAIL, nullptr);
   } else if (p_clcb->operation == GATTC_OPTYPE_WRITE) {
     gatt_act_write(p_clcb, sec_act);
   } else if (p_clcb->operation == GATTC_OPTYPE_READ) {
@@ -201,7 +201,7 @@ static void gatt_enc_cmpl_cback(RawAddress bd_addr, tBT_TRANSPORT transport, voi
   tGATT_CLCB* p_clcb = p_tcb->pending_enc_clcb.front();
   p_tcb->pending_enc_clcb.pop_front();
 
-  if (p_clcb != NULL) {
+  if (p_clcb != nullptr) {
     bool status = false;
     if (result == tBTM_STATUS::BTM_SUCCESS) {
       if (gatt_get_sec_act(p_tcb) == GATT_SEC_ENCRYPT_MITM) {
@@ -219,7 +219,7 @@ static void gatt_enc_cmpl_cback(RawAddress bd_addr, tBT_TRANSPORT transport, voi
   while (!p_tcb->pending_enc_clcb.empty()) {
     tGATT_CLCB* p_clcb = p_tcb->pending_enc_clcb.front();
     p_tcb->pending_enc_clcb.pop_front();
-    if (p_clcb != NULL && gatt_security_check_start(p_clcb)) {
+    if (p_clcb != nullptr && gatt_security_check_start(p_clcb)) {
       new_pending_clcbs.push_back(p_clcb);
     }
   }
@@ -256,7 +256,7 @@ void gatt_notify_enc_cmpl(const RawAddress& bd_addr) {
     while (!p_tcb->pending_enc_clcb.empty()) {
       tGATT_CLCB* p_clcb = p_tcb->pending_enc_clcb.front();
       p_tcb->pending_enc_clcb.pop_front();
-      if (p_clcb != NULL && gatt_security_check_start(p_clcb)) {
+      if (p_clcb != nullptr && gatt_security_check_start(p_clcb)) {
         new_pending_clcbs.push_back(p_clcb);
       }
     }
@@ -456,14 +456,14 @@ bool gatt_security_check_start(tGATT_CLCB* p_clcb) {
         tBTM_BLE_SEC_ACT btm_ble_sec_act;
         gatt_convert_sec_action(gatt_sec_act, &btm_ble_sec_act);
         tBTM_STATUS btm_status = get_security_client_interface().BTM_SetEncryption(
-                p_tcb->peer_bda, p_tcb->transport, gatt_enc_cmpl_cback, NULL, btm_ble_sec_act);
+                p_tcb->peer_bda, p_tcb->transport, gatt_enc_cmpl_cback, nullptr, btm_ble_sec_act);
         if ((btm_status != tBTM_STATUS::BTM_SUCCESS) &&
             (btm_status != tBTM_STATUS::BTM_CMD_STARTED)) {
           log::error("BTM_SetEncryption failed btm_status={}", btm_status);
           gatt_set_sec_act(p_tcb, GATT_SEC_NONE);
           gatt_set_ch_state(p_tcb, GATT_CH_OPEN);
 
-          gatt_end_operation(p_clcb, GATT_INSUF_ENCRYPTION, NULL);
+          gatt_end_operation(p_clcb, GATT_INSUF_ENCRYPTION, nullptr);
           return false;
         }
       }

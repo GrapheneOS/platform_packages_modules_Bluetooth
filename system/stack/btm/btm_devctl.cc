@@ -100,19 +100,19 @@ void BTM_db_reset(void) {
     auto event_view = bluetooth::hci::EventView::Create(packet_view);
     auto view = bluetooth::hci::CommandCompleteView::Create(std::move(event_view));
     (*btm_cb.devcb.p_rln_cmpl_cb)(std::move(view));
-    btm_cb.devcb.p_rln_cmpl_cb = NULL;
+    btm_cb.devcb.p_rln_cmpl_cb = nullptr;
   }
 
   if (btm_cb.devcb.p_rssi_cmpl_cb) {
     tBTM_READ_RSSI_CB* p_cb = btm_cb.devcb.p_rssi_cmpl_cb;
     (*p_cb)(tBTM_STATUS::BTM_DEV_RESET, 0, RawAddress::kEmpty);
-    btm_cb.devcb.p_rssi_cmpl_cb = NULL;
+    btm_cb.devcb.p_rssi_cmpl_cb = nullptr;
   }
 
   if (btm_cb.devcb.p_automatic_flush_timeout_cmpl_cb) {
     tBTM_READ_AUTOMATIC_FLUSH_TIMEOUT_CB* p_cb = btm_cb.devcb.p_automatic_flush_timeout_cmpl_cb;
     (*p_cb)(RawAddress::kEmpty);
-    btm_cb.devcb.p_automatic_flush_timeout_cmpl_cb = NULL;
+    btm_cb.devcb.p_automatic_flush_timeout_cmpl_cb = nullptr;
   }
 }
 
@@ -128,7 +128,7 @@ void BTM_reset_complete() {
   l2cu_device_reset();
 
   /* Clear current security state */
-  BtmSecurity::Get().for_each_dev_rec(set_sec_state_idle, NULL);
+  BtmSecurity::Get().for_each_dev_rec(set_sec_state_idle, nullptr);
 
   /* After the reset controller should restore all parameters to defaults. */
   btm_cb.btm_inq_vars.inq_counter = 1;

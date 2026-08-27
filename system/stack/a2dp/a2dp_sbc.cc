@@ -169,7 +169,7 @@ static void A2DP_AdjustBitpool(tA2DP_SBC_CIE* p_ie) {
 // The result is stored in |p_result|. Returns A2DP_SUCCESS on success,
 // otherwise the corresponding A2DP error status code.
 static bool A2DP_BuildInfoSbc(uint8_t media_type, const tA2DP_SBC_CIE* p_ie, uint8_t* p_result) {
-  if (p_ie == NULL || p_result == NULL || (p_ie->samp_freq & ~A2DP_SBC_IE_SAMP_FREQ_MSK) ||
+  if (p_ie == nullptr || p_result == nullptr || (p_ie->samp_freq & ~A2DP_SBC_IE_SAMP_FREQ_MSK) ||
       (p_ie->ch_mode & ~A2DP_SBC_IE_CH_MD_MSK) || (p_ie->block_len & ~A2DP_SBC_IE_BLOCKS_MSK) ||
       (p_ie->num_subbands & ~A2DP_SBC_IE_SUBBAND_MSK) ||
       (p_ie->alloc_method & ~A2DP_SBC_IE_ALLOC_MD_MSK) || (p_ie->min_bitpool > p_ie->max_bitpool) ||
@@ -208,7 +208,7 @@ static tA2DP_STATUS A2DP_ParseInfoSbc(tA2DP_SBC_CIE* p_ie, const uint8_t* p_code
   uint8_t media_type;
   tA2DP_CODEC_TYPE codec_type;
 
-  if (p_ie == NULL || p_codec_info == NULL) {
+  if (p_ie == nullptr || p_codec_info == nullptr) {
     return AVDTP_UNSUPPORTED_CONFIGURATION;
   }
 
@@ -298,7 +298,7 @@ static tA2DP_STATUS A2DP_ParseInfoSbc(tA2DP_SBC_CIE* p_ie, const uint8_t* p_code
 // otherwise is the number of remaining fragments (including this one).
 static void A2DP_BuildMediaPayloadHeaderSbc(uint8_t* p_dst, bool frag, bool start, bool last,
                                             uint8_t num) {
-  if (p_dst == NULL) {
+  if (p_dst == nullptr) {
     return;
   }
 
@@ -772,7 +772,7 @@ std::string A2DP_CodecInfoStringSbc(const uint8_t* p_codec_info) {
 
 const tA2DP_ENCODER_INTERFACE* A2DP_GetEncoderInterfaceSbc(const uint8_t* p_codec_info) {
   if (!A2DP_IsCodecValidSbc(p_codec_info)) {
-    return NULL;
+    return nullptr;
   }
 
   return &a2dp_encoder_interface_sbc;
@@ -780,7 +780,7 @@ const tA2DP_ENCODER_INTERFACE* A2DP_GetEncoderInterfaceSbc(const uint8_t* p_code
 
 const tA2DP_DECODER_INTERFACE* A2DP_GetDecoderInterfaceSbc(const uint8_t* p_codec_info) {
   if (!A2DP_IsCodecValidSbc(p_codec_info)) {
-    return NULL;
+    return nullptr;
   }
 
   return &a2dp_decoder_interface_sbc;

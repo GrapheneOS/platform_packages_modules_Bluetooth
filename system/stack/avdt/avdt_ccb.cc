@@ -415,7 +415,7 @@ AvdtpCcb* avdt_ccb_by_bd(const RawAddress& bd_addr) {
 
   if (i == AVDT_NUM_LINKS) {
     /* if no ccb found */
-    p_ccb = NULL;
+    p_ccb = nullptr;
 
     log::verbose("No ccb for addr {}", bd_addr);
   }
@@ -523,7 +523,7 @@ AvdtpCcb* avdt_ccb_by_idx(uint8_t idx) {
   if (idx < AVDT_NUM_LINKS) {
     p_ccb = &avdtp_cb.ccb[idx];
   } else {
-    p_ccb = NULL;
+    p_ccb = nullptr;
     log::warn("No ccb for idx {}", idx);
   }
   return p_ccb;

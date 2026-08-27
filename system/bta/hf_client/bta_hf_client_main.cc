@@ -92,7 +92,7 @@ const tBTA_HF_CLIENT_ACTION bta_hf_client_action[] = {
         /* BTA_HF_CLIENT_START_CLOSE */ bta_hf_client_start_close,
         /* BTA_HF_CLIENT_START_OPEN */ bta_hf_client_start_open,
         /* BTA_HF_CLIENT_RFC_ACP_OPEN */ bta_hf_client_rfc_acp_open,
-        /* BTA_HF_CLIENT_SCO_LISTEN */ NULL,
+        /* BTA_HF_CLIENT_SCO_LISTEN */ nullptr,
         /* BTA_HF_CLIENT_SCO_CONN_OPEN */ bta_hf_client_sco_conn_open,
         /* BTA_HF_CLIENT_SCO_CONN_CLOSE*/ bta_hf_client_sco_conn_close,
         /* BTA_HF_CLIENT_SCO_OPEN */ bta_hf_client_sco_open,
@@ -354,7 +354,7 @@ static void bta_hf_client_collision_timer_cback(void* data) {
 void bta_hf_client_collision_cback(tBTA_SYS_CONN_STATUS /* status */, tBTA_SYS_ID id,
                                    uint8_t /* app_id */, const RawAddress& peer_addr) {
   tBTA_HF_CLIENT_CB* client_cb = bta_hf_client_find_cb_by_bda(peer_addr);
-  if (client_cb != NULL && client_cb->state == BTA_HF_CLIENT_OPENING_ST) {
+  if (client_cb != nullptr && client_cb->state == BTA_HF_CLIENT_OPENING_ST) {
     if (id == BTA_ID_SYS) /* ACL collision */
     {
       log::warn("HF Client found collision (ACL) ...");
@@ -452,7 +452,7 @@ tBTA_HF_CLIENT_CB* bta_hf_client_find_cb_by_handle(uint16_t handle) {
   // Handles are limited from 1 through HF_CLIENT_MAX_DEVICES
   if (handle < 1 || handle > HF_CLIENT_MAX_DEVICES) {
     log::error("handle out of range ({}, {}) {}", 1, HF_CLIENT_MAX_DEVICES, handle);
-    return NULL;
+    return nullptr;
   }
 
   // Check if the associated index is allocated. Index is (handle - 1).
@@ -461,7 +461,7 @@ tBTA_HF_CLIENT_CB* bta_hf_client_find_cb_by_handle(uint16_t handle) {
   }
 
   log::error("block not found for handle {}", handle);
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -517,7 +517,7 @@ tBTA_HF_CLIENT_CB* bta_hf_client_find_cb_by_rfc_handle(uint16_t handle) {
   }
 
   log::error("no cb found for rfc handle {}", handle);
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -541,7 +541,7 @@ tBTA_HF_CLIENT_CB* bta_hf_client_find_cb_by_sco_handle(uint16_t handle) {
     }
   }
   log::error("block not found for handle {}", handle);
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -563,7 +563,7 @@ tBTA_HF_CLIENT_CB* bta_hf_client_find_cb_by_sco_handle(uint16_t handle) {
  ******************************************************************************/
 bool bta_hf_client_allocate_handle(const RawAddress& bd_addr, uint16_t* p_handle) {
   tBTA_HF_CLIENT_CB* existing_cb = bta_hf_client_find_cb_by_bda(bd_addr);
-  if (existing_cb != NULL) {
+  if (existing_cb != nullptr) {
     log::error("cannot allocate handle since BDADDR already exists");
     return false;
   }
@@ -603,7 +603,7 @@ bool bta_hf_client_allocate_handle(const RawAddress& bd_addr, uint16_t* p_handle
  *
  ******************************************************************************/
 void bta_hf_client_app_callback(uint16_t event, tBTA_HF_CLIENT* data) {
-  if (bta_hf_client_cb_arr.p_cback != NULL) {
+  if (bta_hf_client_cb_arr.p_cback != nullptr) {
     bta_hf_client_cb_arr.p_cback(event, data);
   }
 }
@@ -625,7 +625,7 @@ void bta_hf_client_api_disable() {
   }
 
   /* Remove the collision handler */
-  bta_sys_collision_register(BTA_ID_HS, NULL);
+  bta_sys_collision_register(BTA_ID_HS, nullptr);
 
   bta_hf_client_cb_arr.deregister = true;
 
@@ -674,7 +674,7 @@ bool bta_hf_client_hdl_event(const BT_HDR_RIGID* p_msg) {
  ******************************************************************************/
 void bta_hf_client_sm_execute(uint16_t event, tBTA_HF_CLIENT_DATA* p_data) {
   tBTA_HF_CLIENT_CB* client_cb = bta_hf_client_find_cb_by_handle(p_data->hdr.layer_specific);
-  if (client_cb == NULL) {
+  if (client_cb == nullptr) {
     log::error("cb not found for handle {}", p_data->hdr.layer_specific);
     return;
   }

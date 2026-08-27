@@ -70,7 +70,7 @@ tSRVC_ENG_CB srvc_eng_cb;
  ******************************************************************************/
 tSRVC_CLCB* srvc_eng_find_clcb_by_bd_addr(const RawAddress& bda) {
   uint8_t i_clcb;
-  tSRVC_CLCB* p_clcb = NULL;
+  tSRVC_CLCB* p_clcb = nullptr;
 
   for (i_clcb = 0, p_clcb = srvc_eng_cb.clcb; i_clcb < SRVC_MAX_APPS; i_clcb++, p_clcb++) {
     if (p_clcb->in_use && p_clcb->connected && p_clcb->bda == bda) {
@@ -78,7 +78,7 @@ tSRVC_CLCB* srvc_eng_find_clcb_by_bd_addr(const RawAddress& bda) {
     }
   }
 
-  return NULL;
+  return nullptr;
 }
 /*******************************************************************************
  *
@@ -91,7 +91,7 @@ tSRVC_CLCB* srvc_eng_find_clcb_by_bd_addr(const RawAddress& bda) {
  ******************************************************************************/
 tSRVC_CLCB* srvc_eng_find_clcb_by_conn_id(tCONN_ID conn_id) {
   uint8_t i_clcb;
-  tSRVC_CLCB* p_clcb = NULL;
+  tSRVC_CLCB* p_clcb = nullptr;
 
   for (i_clcb = 0, p_clcb = srvc_eng_cb.clcb; i_clcb < SRVC_MAX_APPS; i_clcb++, p_clcb++) {
     if (p_clcb->in_use && p_clcb->connected && p_clcb->conn_id == conn_id) {
@@ -99,7 +99,7 @@ tSRVC_CLCB* srvc_eng_find_clcb_by_conn_id(tCONN_ID conn_id) {
     }
   }
 
-  return NULL;
+  return nullptr;
 }
 /*******************************************************************************
  *
@@ -113,7 +113,7 @@ tSRVC_CLCB* srvc_eng_find_clcb_by_conn_id(tCONN_ID conn_id) {
  ******************************************************************************/
 tSRVC_CLCB* srvc_eng_clcb_alloc(tCONN_ID conn_id, const RawAddress& bda) {
   uint8_t i_clcb = 0;
-  tSRVC_CLCB* p_clcb = NULL;
+  tSRVC_CLCB* p_clcb = nullptr;
 
   for (i_clcb = 0, p_clcb = srvc_eng_cb.clcb; i_clcb < SRVC_MAX_APPS; i_clcb++, p_clcb++) {
     if (!p_clcb->in_use) {
@@ -137,7 +137,7 @@ tSRVC_CLCB* srvc_eng_clcb_alloc(tCONN_ID conn_id, const RawAddress& bda) {
  ******************************************************************************/
 static bool srvc_eng_clcb_dealloc(tCONN_ID conn_id) {
   uint8_t i_clcb = 0;
-  tSRVC_CLCB* p_clcb = NULL;
+  tSRVC_CLCB* p_clcb = nullptr;
 
   for (i_clcb = 0, p_clcb = srvc_eng_cb.clcb; i_clcb < SRVC_MAX_APPS; i_clcb++, p_clcb++) {
     if (p_clcb->in_use && p_clcb->connected && (p_clcb->conn_id == conn_id)) {
@@ -168,7 +168,7 @@ static void srvc_eng_c_cmpl_cback(tCONN_ID conn_id, tGATTC_OPTYPE op, tGATT_STAT
 
   log::verbose("srvc_eng_c_cmpl_cback() - op_code: 0x{:02x}  status: 0x{:02x}", op, status);
 
-  if (p_clcb == NULL) {
+  if (p_clcb == nullptr) {
     log::error("received for unknown connection");
     return;
   }
@@ -194,11 +194,11 @@ static void srvc_eng_connect_cback(AppId /* app_id */, const RawAddress& bda, tC
 
   if (connected) {
     tSRVC_CLCB* p_clcb = srvc_eng_find_clcb_by_bd_addr(bda);
-    if (p_clcb != NULL) {
+    if (p_clcb != nullptr) {
       return;
     }
 
-    if (srvc_eng_clcb_alloc(conn_id, bda) == NULL) {
+    if (srvc_eng_clcb_alloc(conn_id, bda) == nullptr) {
       log::error("srvc_eng_connect_cback: no_resource");
       return;
     }
@@ -219,7 +219,7 @@ bool srvc_eng_request_channel(const RawAddress& remote_bda, uint8_t srvc_id) {
   bool set = true;
   tSRVC_CLCB* p_clcb = srvc_eng_find_clcb_by_bd_addr(remote_bda);
 
-  if (p_clcb == NULL) {
+  if (p_clcb == nullptr) {
     p_clcb = srvc_eng_clcb_alloc(0, remote_bda);
   }
 
@@ -243,7 +243,7 @@ bool srvc_eng_request_channel(const RawAddress& remote_bda, uint8_t srvc_id) {
 void srvc_eng_release_channel(tCONN_ID conn_id) {
   tSRVC_CLCB* p_clcb = srvc_eng_find_clcb_by_conn_id(conn_id);
 
-  if (p_clcb == NULL) {
+  if (p_clcb == nullptr) {
     log::error("invalid connection id {}", conn_id);
     return;
   }

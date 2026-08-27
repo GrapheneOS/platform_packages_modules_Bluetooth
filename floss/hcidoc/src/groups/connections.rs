@@ -1,7 +1,6 @@
-///! Rule group for tracking connection related issues.
+//! Rule group for tracking connection related issues.
 use chrono::NaiveDateTime;
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::convert::Into;
 use std::io::Write;
 use std::slice::Iter;
 
@@ -24,9 +23,9 @@ enum ConnectionSignal {
     SecurityMode3,        // Peer uses the unsupported legacy security mode 3. (b/260625799)
 }
 
-impl Into<&'static str> for ConnectionSignal {
-    fn into(self) -> &'static str {
-        match self {
+impl From<ConnectionSignal> for &'static str {
+    fn from(val: ConnectionSignal) -> Self {
+        match val {
             ConnectionSignal::LinkKeyMismatch => "LinkKeyMismatch",
             ConnectionSignal::LongTermKeyMismatch => "LongTermKeyMismatch",
             ConnectionSignal::NocpDisconnect => "Nocp",
@@ -161,7 +160,7 @@ impl OddDisconnectionsRule {
 
     fn convert_sco_handle_to_address(&self, handle: ConnectionHandle) -> Address {
         match self.active_handles.get(&handle).as_ref() {
-            Some((_ts, address)) => address.clone(),
+            Some((_ts, address)) => *address,
             None => Address::from(&UNKNOWN_SCO_ADDRESS),
         }
     }
@@ -193,7 +192,7 @@ impl OddDisconnectionsRule {
         if self.is_cancelling_le_conn {
             self.reportable.push((
                 packet.ts,
-                format!("Creating LE conn when LE conn cancellation is in progress"),
+                "Creating LE conn when LE conn cancellation is in progress".to_string(),
             ));
         }
     }
@@ -358,7 +357,7 @@ impl OddDisconnectionsRule {
         address: Address,
         packet: &Packet,
     ) {
-        if let Some(_) = self.connection_attempt.remove(&address) {
+        if self.connection_attempt.remove(&address).is_some() {
             if status == ErrorCode::Success {
                 self.active_handles.insert(handle, (packet.ts, address));
                 self.pending_disconnect_due_to_host_power_off.remove(&handle);
@@ -391,21 +390,21 @@ impl OddDisconnectionsRule {
         self.active_handles.remove(&handle);
 
         // Check if this is a NOCP type disconnection and flag it.
-        if let Some(nocp_data) = self.nocp_by_handle.get_mut(&handle) {
-            if let Some(acl_front_ts) = nocp_data.inflight_acl_ts.pop_front() {
-                let duration_since_acl = packet.ts.signed_duration_since(acl_front_ts);
-                if duration_since_acl.num_milliseconds() > TIMEOUT_TOLERANCE_TIME_MS {
-                    self.signals.push(Signal {
-                        index: packet.index,
-                        ts: packet.ts,
-                        tag: ConnectionSignal::NocpDisconnect.into(),
-                    });
+        if let Some(nocp_data) = self.nocp_by_handle.get_mut(&handle)
+            && let Some(acl_front_ts) = nocp_data.inflight_acl_ts.pop_front()
+        {
+            let duration_since_acl = packet.ts.signed_duration_since(acl_front_ts);
+            if duration_since_acl.num_milliseconds() > TIMEOUT_TOLERANCE_TIME_MS {
+                self.signals.push(Signal {
+                    index: packet.index,
+                    ts: packet.ts,
+                    tag: ConnectionSignal::NocpDisconnect.into(),
+                });
 
-                    self.reportable.push((
+                self.reportable.push((
                         packet.ts,
                         format!("DisconnectionComplete for handle({}) showed incomplete in-flight ACL at {}",
                         handle, acl_front_ts)));
-                }
             }
         }
         // Remove nocp information for handles that were removed.
@@ -458,7 +457,7 @@ impl OddDisconnectionsRule {
         address: Address,
         packet: &Packet,
     ) {
-        if let Some(_) = self.sco_connection_attempt.remove(&address) {
+        if self.sco_connection_attempt.remove(&address).is_some() {
             if status == ErrorCode::Success {
                 self.active_handles.insert(handle, (packet.ts, address));
                 self.pending_disconnect_due_to_host_power_off.remove(&handle);
@@ -491,7 +490,7 @@ impl OddDisconnectionsRule {
         address: Address,
         packet: &Packet,
     ) {
-        let use_accept_list = self.last_le_connection_filter_policy.map_or(false, |policy| {
+        let use_accept_list = self.last_le_connection_filter_policy.is_some_and(|policy| {
             policy == InitiatorFilterPolicy::UseFilterAcceptListWithPeerAddress
                 || policy == InitiatorFilterPolicy::UseFilterAcceptListWithDecisionPdus
         });
@@ -499,7 +498,7 @@ impl OddDisconnectionsRule {
             if use_accept_list { hcidoc_packets::hci::EMPTY_ADDRESS } else { address };
 
         let mut msg = None;
-        if let Some(_) = self.le_connection_attempt.remove(&addr_to_remove) {
+        if self.le_connection_attempt.remove(&addr_to_remove).is_some() {
             if status == ErrorCode::Success {
                 self.active_handles.insert(handle, (packet.ts, address));
                 self.pending_disconnect_due_to_host_power_off.remove(&handle);
@@ -541,9 +540,7 @@ impl OddDisconnectionsRule {
         let handle = acl_tx.get_handle();
 
         // Insert empty Nocp data for handle if it doesn't exist.
-        if !self.nocp_by_handle.contains_key(&handle) {
-            self.nocp_by_handle.insert(handle, NocpData::new());
-        }
+        self.nocp_by_handle.entry(handle).or_insert_with(NocpData::new);
 
         if let Some(nocp_data) = self.nocp_by_handle.get_mut(&handle) {
             nocp_data.inflight_acl_ts.push_back(packet.ts);
@@ -555,9 +552,7 @@ impl OddDisconnectionsRule {
         for completed_packet in nocp.get_completed_packets() {
             let handle = completed_packet.connection_handle;
             let num = completed_packet.host_num_of_completed_packets;
-            if !self.nocp_by_handle.contains_key(&handle) {
-                self.nocp_by_handle.insert(handle, NocpData::new());
-            }
+            self.nocp_by_handle.entry(handle).or_insert_with(NocpData::new);
 
             if let Some(nocp_data) = self.nocp_by_handle.get_mut(&handle) {
                 for _i in 0..num {
@@ -598,7 +593,7 @@ impl OddDisconnectionsRule {
     ) {
         let feat_map = self.get_feature_pending_map(&feat_type);
 
-        if feat_map.remove(&handle) == None {
+        if feat_map.remove(&handle).is_none() {
             self.reportable.push((
                 packet.ts,
                 format!("Got remote {:?} for unknown handle {}", feat_type, handle),
@@ -639,7 +634,7 @@ impl OddDisconnectionsRule {
         self.is_cancelling_le_conn = false;
     }
 
-    fn process_system_note(&mut self, note: &String) {
+    fn process_system_note(&mut self, note: &str) {
         // Carryover section doesn't contain the NOCP from the controller.
         // The note may contain zero bytes, so don't check for exact string.
         if note.contains("END OF CARRYOVER SECTION") {
@@ -830,7 +825,7 @@ impl Rule for OddDisconnectionsRule {
 
             // Use tx packets for nocp tracking.
             PacketChild::AclTx(tx) => {
-                self.process_acl_tx(&tx, packet);
+                self.process_acl_tx(tx, packet);
             }
 
             // We don't do anything with RX packets yet.
@@ -846,7 +841,7 @@ impl Rule for OddDisconnectionsRule {
     }
 
     fn report(&self, writer: &mut dyn Write) {
-        if self.reportable.len() > 0 {
+        if !self.reportable.is_empty() {
             let _ = writeln!(writer, "OddDisconnectionsRule report:");
             for (ts, message) in self.reportable.iter() {
                 let _ = writeln!(writer, "[{:?}] {}", ts, message);
@@ -906,19 +901,19 @@ impl LinkKeyMismatchRule {
     }
 
     fn process_address_auth(&mut self, status: ErrorCode, address: Address, packet: &Packet) {
-        if status == ErrorCode::AuthenticationFailure {
-            if let Some(LinkKeyMismatchState::Replied) = self.states.get(&address) {
-                self.signals.push(Signal {
-                    index: packet.index,
-                    ts: packet.ts,
-                    tag: ConnectionSignal::LinkKeyMismatch.into(),
-                });
+        if status == ErrorCode::AuthenticationFailure
+            && self.states.get(&address) == Some(&LinkKeyMismatchState::Replied)
+        {
+            self.signals.push(Signal {
+                index: packet.index,
+                ts: packet.ts,
+                tag: ConnectionSignal::LinkKeyMismatch.into(),
+            });
 
-                self.reportable.push((
-                    packet.ts,
-                    format!("Peer {} forgets the link key, or it mismatches with ours.", address),
-                ));
-            }
+            self.reportable.push((
+                packet.ts,
+                format!("Peer {} forgets the link key, or it mismatches with ours.", address),
+            ));
         }
         self.states.remove(&address);
     }
@@ -997,20 +992,20 @@ impl Rule for LinkKeyMismatchRule {
                     self.process_request_link_key(ev.get_bd_addr());
                 }
                 EventChild::SimplePairingComplete(ev) => {
-                    self.process_address_auth(ev.get_status(), ev.get_bd_addr(), &packet);
+                    self.process_address_auth(ev.get_status(), ev.get_bd_addr(), packet);
                 }
                 EventChild::AuthenticationComplete(ev) => {
-                    self.process_handle_auth(ev.get_status(), ev.get_connection_handle(), &packet);
+                    self.process_handle_auth(ev.get_status(), ev.get_connection_handle(), packet);
                 }
                 EventChild::DisconnectionComplete(ev) => {
-                    self.process_handle_auth(ev.get_status(), ev.get_connection_handle(), &packet);
+                    self.process_handle_auth(ev.get_status(), ev.get_connection_handle(), packet);
                     self.handles.remove(&ev.get_connection_handle());
                 }
                 EventChild::EncryptionChange(ev) => {
                     self.process_encryption_change(
                         ev.get_status(),
                         ev.get_connection_handle(),
-                        &packet,
+                        packet,
                     );
                 }
                 EventChild::LeMetaEvent(ev) => match ev.specialize() {
@@ -1046,7 +1041,7 @@ impl Rule for LinkKeyMismatchRule {
                     self.process_handle_auth(
                         ErrorCode::Success,
                         cmd.get_connection_handle(),
-                        &packet,
+                        packet,
                     );
                     self.handles.remove(&cmd.get_connection_handle());
                 }
@@ -1073,7 +1068,7 @@ impl Rule for LinkKeyMismatchRule {
     }
 
     fn report(&self, writer: &mut dyn Write) {
-        if self.reportable.len() > 0 {
+        if !self.reportable.is_empty() {
             let _ = writeln!(writer, "LinkKeyMismatchRule report:");
             for (ts, message) in self.reportable.iter() {
                 let _ = writeln!(writer, "[{:?}] {}", ts, message);
@@ -1130,24 +1125,20 @@ impl SecurityMode3Rule {
 
 impl Rule for SecurityMode3Rule {
     fn process(&mut self, packet: &Packet) {
-        match &packet.inner {
-            PacketChild::HciEvent(ev) => match ev.specialize() {
-                EventChild::ConnectionComplete(ev) => {
-                    self.process_connect_complete(
-                        ev.get_status(),
-                        ev.get_bd_addr(),
-                        ev.get_encryption_enabled(),
-                        packet,
-                    );
-                }
-                _ => {}
-            },
-            _ => {}
+        if let PacketChild::HciEvent(ev) = &packet.inner
+            && let EventChild::ConnectionComplete(ev) = ev.specialize()
+        {
+            self.process_connect_complete(
+                ev.get_status(),
+                ev.get_bd_addr(),
+                ev.get_encryption_enabled(),
+                packet,
+            );
         }
     }
 
     fn report(&self, writer: &mut dyn Write) {
-        if self.reportable.len() > 0 {
+        if !self.reportable.is_empty() {
             let _ = writeln!(writer, "SecurityMode3Rule report:");
             for (ts, message) in self.reportable.iter() {
                 let _ = writeln!(writer, "[{:?}] {}", ts, message);

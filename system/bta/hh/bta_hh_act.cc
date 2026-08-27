@@ -143,7 +143,7 @@ void bta_hh_api_disable(void) {
   uint8_t xx;
 
   /* service is not enabled */
-  if (bta_hh_cb.p_cback == NULL) {
+  if (bta_hh_cb.p_cback == nullptr) {
     return;
   }
 
@@ -158,7 +158,7 @@ void bta_hh_api_disable(void) {
       /* send API_CLOSE event to every connected device */
       if (bta_hh_cb.kdev[xx].state == BTA_HH_CONN_ST) {
         /* disconnect all connected devices */
-        bta_hh_sm_execute(&bta_hh_cb.kdev[xx], BTA_HH_API_CLOSE_EVT, NULL);
+        bta_hh_sm_execute(&bta_hh_cb.kdev[xx], BTA_HH_API_CLOSE_EVT, nullptr);
       }
     }
   }
@@ -407,7 +407,7 @@ void bta_hh_sdp_cmpl(tBTA_HH_DEV_CB* p_cb, const tBTA_HH_DATA* p_data) {
         status = BTHH_ERR;
       }
     } else {  // incoming connection SDP finished
-      bta_hh_sm_execute(p_cb, BTA_HH_OPEN_CMPL_EVT, NULL);
+      bta_hh_sm_execute(p_cb, BTA_HH_OPEN_CMPL_EVT, nullptr);
     }
   } else {
     log::warn("{} status {}", p_cb->link_spec, p_data->status);
@@ -428,7 +428,7 @@ void bta_hh_sdp_cmpl(tBTA_HH_DEV_CB* p_cb, const tBTA_HH_DATA* p_data) {
     (*bta_hh_cb.p_cback)(BTA_HH_OPEN_EVT, (tBTA_HH*)&conn_dat);
 
     /* move state machine W4_CONN ->IDLE */
-    bta_hh_sm_execute(p_cb, BTA_HH_API_CLOSE_EVT, NULL);
+    bta_hh_sm_execute(p_cb, BTA_HH_API_CLOSE_EVT, nullptr);
 
     /* if this is an outgoing connection to an unknown device, clean up cb */
     if (p_cb->app_id == 0 && !p_cb->incoming_conn) {
@@ -622,7 +622,7 @@ void bta_hh_open_cmpl_act(tBTA_HH_DEV_CB* p_cb, const tBTA_HH_DATA* p_data) {
     /* set protocol mode when not default report mode */
     if (p_cb->mode != BTA_HH_PROTO_RPT_MODE) {
       tHID_STATUS status = HID_HostWriteDev(dev_handle, HID_TRANS_SET_PROTOCOL,
-                                            HID_PAR_PROTOCOL_BOOT_MODE, 0, 0, NULL);
+                                            HID_PAR_PROTOCOL_BOOT_MODE, 0, 0, nullptr);
 
       if (status == HID_SUCCESS) {
         p_cb->w4_evt = BTA_HH_SET_PROTO_EVT;
@@ -1001,7 +1001,7 @@ void bta_hh_maint_dev_act(tBTA_HH_DEV_CB* p_cb, const tBTA_HH_DATA* p_data) {
 
       if (p_cb->link_spec.transport == BT_TRANSPORT_LE) {
         bta_hh_le_remove_dev_bg_conn(p_cb);
-        bta_hh_sm_execute(p_cb, BTA_HH_API_CLOSE_EVT, NULL);
+        bta_hh_sm_execute(p_cb, BTA_HH_API_CLOSE_EVT, nullptr);
         bta_hh_clean_up_kdev(p_cb);
       } else {
         if (HID_HostRemoveDev(dev_info.handle) == HID_SUCCESS) {

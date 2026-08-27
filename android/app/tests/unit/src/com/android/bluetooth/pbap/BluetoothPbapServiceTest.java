@@ -45,6 +45,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.Message;
+import android.os.SystemProperties;
 import android.os.UserManager;
 import android.platform.test.flag.junit.SetFlagsRule;
 import android.test.mock.MockContentResolver;
@@ -56,8 +57,11 @@ import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.TestUtils;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.flags.Flags;
+import com.android.bluetooth.obex.ObexServerSockets;
+import com.android.bluetooth.sdp.SdpManagerNativeInterface;
+import com.android.dx.mockito.inline.extended.ExtendedMockito;
 import com.android.tests.bluetooth.BluetoothTestRunner;
-import com.android.tests.bluetooth.MockitoRule;
+import com.android.tests.bluetooth.StaticMockitoRule;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -67,12 +71,15 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 
 import java.util.List;
+import java.util.Optional;
 
 /** Test cases for {@link BluetoothPbapService}. */
 @MediumTest
 @RunWith(BluetoothTestRunner.class)
 public class BluetoothPbapServiceTest {
-    @Rule public final MockitoRule mMockitoRule = new MockitoRule();
+    @Rule
+    public final StaticMockitoRule mMockitoRule = new StaticMockitoRule(SystemProperties.class);
+
     @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     @Mock private AdapterService mAdapterService;
@@ -238,5 +245,61 @@ public class BluetoothPbapServiceTest {
                         eq(Activity.RESULT_OK),
                         isNull(),
                         isNull());
+    }
+
+    @Test
+    public void createSdpRecord_withPbap11_createsPbap11Record() {
+        mSetFlagsRule.enableFlags(Flags.FLAG_PBAP_VERSION_SELECTION);
+        SdpManagerNativeInterface nativeInterface = mock(SdpManagerNativeInterface.class);
+        doReturn(Optional.of(nativeInterface)).when(mAdapterService).getSdpManagerNativeInterface();
+        ObexServerSockets serverSockets = mock(ObexServerSockets.class);
+        doReturn(1).when(serverSockets).getRfcommChannel();
+        doReturn(2).when(serverSockets).getL2capPsm();
+        mService.mServerSockets = serverSockets;
+
+        ExtendedMockito.doReturn(PbapVersion.PBAP_VERSION_1_1_STRING)
+                .when(
+                        () ->
+                                SystemProperties.get(
+                                        eq(PbapVersion.PBAP_VERSION_PROPERTY), anyString()));
+
+        mService.createSdpRecord();
+
+        verify(nativeInterface)
+                .createPbapPseRecord(
+                        anyString(),
+                        eq(1),
+                        eq(2),
+                        eq(PbapVersion.PBAP_VERSION_1_1.getSdpVersion()),
+                        anyInt(),
+                        eq(PbapVersion.PBAP_VERSION_1_1.getSdpSupportedFeatures()));
+    }
+
+    @Test
+    public void createSdpRecord_withPbap12_createsPbap12Record() {
+        mSetFlagsRule.enableFlags(Flags.FLAG_PBAP_VERSION_SELECTION);
+        SdpManagerNativeInterface nativeInterface = mock(SdpManagerNativeInterface.class);
+        doReturn(Optional.of(nativeInterface)).when(mAdapterService).getSdpManagerNativeInterface();
+        ObexServerSockets serverSockets = mock(ObexServerSockets.class);
+        doReturn(1).when(serverSockets).getRfcommChannel();
+        doReturn(2).when(serverSockets).getL2capPsm();
+        mService.mServerSockets = serverSockets;
+
+        ExtendedMockito.doReturn(PbapVersion.PBAP_VERSION_1_2_STRING)
+                .when(
+                        () ->
+                                SystemProperties.get(
+                                        eq(PbapVersion.PBAP_VERSION_PROPERTY), anyString()));
+
+        mService.createSdpRecord();
+
+        verify(nativeInterface)
+                .createPbapPseRecord(
+                        anyString(),
+                        eq(1),
+                        eq(2),
+                        eq(PbapVersion.PBAP_VERSION_1_2.getSdpVersion()),
+                        anyInt(),
+                        eq(PbapVersion.PBAP_VERSION_1_2.getSdpSupportedFeatures()));
     }
 }

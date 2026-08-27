@@ -1,6 +1,8 @@
 #![allow(clippy::all)]
 #![allow(unused)]
 #![allow(missing_docs)]
+#![allow(non_camel_case_types)]
+#![allow(non_snake_case)]
 
 pub mod l2cap {
     include!(concat!(env!("OUT_DIR"), "/l2cap_packets.rs"));

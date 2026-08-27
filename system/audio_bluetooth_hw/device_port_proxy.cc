@@ -103,9 +103,9 @@ std::vector<std::string> CovertAudioTagFromV7(char* tags_v7) {
   strlcpy(tags_copy, tags_v7, AUDIO_ATTRIBUTES_TAGS_MAX_SIZE);
   char* tmpstr;
   char* tag = strtok_r(tags_copy, ";", &tmpstr);
-  while (tag != NULL) {
+  while (tag != nullptr) {
     tags.push_back(tag);
-    tag = strtok_r(NULL, ";", &tmpstr);
+    tag = strtok_r(nullptr, ";", &tmpstr);
   }
 
   return tags;
@@ -120,7 +120,7 @@ BluetoothAudioPortAidl::BluetoothAudioPortAidl()
     : cookie_(::aidl::android::hardware::bluetooth::audio::kObserversCookieUndefined),
       state_(BluetoothStreamState::DISABLED),
       session_type_(SessionType::UNKNOWN),
-      latency_mode_callback_(NULL) {}
+      latency_mode_callback_(nullptr) {}
 
 BluetoothAudioPortAidlOut::~BluetoothAudioPortAidlOut() {
   if (in_use()) {
@@ -618,7 +618,7 @@ int BluetoothAudioPortAidl::SetLatencyModeCallback(stream_latency_mode_callback_
     return -ENOSYS;
   }
 
-  if (callback != NULL && cookie == NULL) {
+  if (callback != nullptr && cookie == nullptr) {
     return -EINVAL;
   }
 

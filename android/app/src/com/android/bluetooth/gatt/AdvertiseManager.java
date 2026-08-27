@@ -27,6 +27,7 @@ import android.app.ActivityManager;
 import android.bluetooth.IBluetoothGattServerCallback;
 import android.bluetooth.le.AdvertiseCallback;
 import android.bluetooth.le.AdvertiseData;
+import android.bluetooth.le.AdvertisingSetCallback;
 import android.bluetooth.le.AdvertisingSetParameters;
 import android.bluetooth.le.IAdvertisingSetCallback;
 import android.bluetooth.le.PeriodicAdvertisingParameters;
@@ -164,7 +165,7 @@ public class AdvertiseManager {
         final var deathRecipient = advertiserInfo.getDeathRecipient();
         final var callback = advertiserInfo.getCallback();
 
-        if (status == 0) {
+        if (status == AdvertisingSetCallback.ADVERTISE_SUCCESS) {
             entry.setValue(new AdvertiserInfo(advertiserId, deathRecipient, callback));
             mAdvertiserMap.setAdvertiserIdByRegId(regId, advertiserId);
         } else {
@@ -201,7 +202,7 @@ public class AdvertiseManager {
             return;
         }
 
-        if (!enable && status != 0) {
+        if (!enable && status != AdvertisingSetCallback.ADVERTISE_SUCCESS) {
             final var appAdvertiseStats = mAdvertiserMap.getAppAdvertiseStatsById(advertiserId);
             if (appAdvertiseStats != null) {
                 appAdvertiseStats.recordAdvertiseStop(mAdvertisers.size());

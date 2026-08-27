@@ -323,3 +323,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "cancel_le_pairing_during_connection"
+    namespace: "bluetooth"
+    description: "Allow cancelling LE pairing while in the connection establishment phase"
+    bug: "552343133"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}

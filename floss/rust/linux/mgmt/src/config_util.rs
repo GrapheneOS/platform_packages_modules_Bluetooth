@@ -86,7 +86,7 @@ struct BluetoothManagerHciConfig {
 
 #[cfg(test)]
 static FAKE_CONF: std::sync::LazyLock<std::sync::Mutex<String>> =
-    std::sync::LazyLock::new(|| Default::default());
+    std::sync::LazyLock::new(Default::default);
 
 fn read_config() -> BluetoothManagerConfig {
     #[cfg(not(test))]
@@ -98,9 +98,9 @@ fn read_config() -> BluetoothManagerConfig {
     match s.and_then(|s| serde_json::from_str(s.as_str()).map_err(|e| e.into())) {
         Ok(conf) => conf,
         Err(e) => {
-            #[cfg(test)]
-            assert!(false, "Failed to parse BluetoothManager config");
-
+            if cfg!(test) {
+                unreachable!("Failed to parse BluetoothManager config");
+            }
             log::error!("Failed to read BluetoothManager config, first boot? {}", e);
             let conf = BluetoothManagerConfig::default();
             if !write_config(&conf) {
@@ -319,7 +319,7 @@ enum ReleaseChannel {
 
 #[cfg(test)]
 static FAKE_LSB_RELEASE: std::sync::LazyLock<std::sync::Mutex<String>> =
-    std::sync::LazyLock::new(|| Default::default());
+    std::sync::LazyLock::new(Default::default);
 
 fn get_release_channel() -> ReleaseChannel {
     #[cfg(not(test))]
@@ -367,7 +367,7 @@ mod tests {
 
     // Cargo run tests in parallel but that breaks the mock FAKE_CONF. Protect it with this mutex.
     static TEST_LOCK: std::sync::LazyLock<std::sync::Mutex<()>> =
-        std::sync::LazyLock::new(|| Default::default());
+        std::sync::LazyLock::new(Default::default);
 
     #[test]
     fn parse_hci_enabled() {

@@ -385,6 +385,13 @@ public class BluetoothGattClientSnippet implements Snippet {
 
     @Override
     public void onMtuChanged(BluetoothGatt gatt, int mtu, int status) {
+      Log.d(
+          "Got onMtuChanged callback: device = "
+              + gatt.getDevice()
+              + ", mtu = "
+              + mtu
+              + ", status = "
+              + status);
       SnippetEvent event = new SnippetEvent(callbackId, "onMtuChanged");
       event.getData().putString("status", MbsEnums.BLE_STATUS_TYPE.getString(status));
       event.getData().putInt("mtu", mtu);

@@ -151,7 +151,7 @@ RobustCachingSupport GetRobustCachingSupport(const RawAddress& bda, tBT_TRANSPOR
 
 static const std::list<Service>* bta_gattc_get_services_srcb(tBTA_GATTC_SERV* p_srcb) {
   if (!p_srcb || p_srcb->gatt_database.IsEmpty()) {
-    return NULL;
+    return nullptr;
   }
 
   return &p_srcb->gatt_database.Services();
@@ -160,8 +160,8 @@ static const std::list<Service>* bta_gattc_get_services_srcb(tBTA_GATTC_SERV* p_
 const std::list<Service>* bta_gattc_get_services(tCONN_ID conn_id) {
   tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_conn_id(conn_id);
 
-  if (p_clcb == NULL) {
-    return NULL;
+  if (p_clcb == nullptr) {
+    return nullptr;
   }
 
   tBTA_GATTC_SERV* p_srcb = p_clcb->p_srcb;
@@ -171,16 +171,16 @@ const std::list<Service>* bta_gattc_get_services(tCONN_ID conn_id) {
 
 const Service* bta_gattc_get_service_for_handle_srcb(tBTA_GATTC_SERV* p_srcb, uint16_t handle) {
   const std::list<Service>* services = bta_gattc_get_services_srcb(p_srcb);
-  if (services == NULL) {
-    return NULL;
+  if (services == nullptr) {
+    return nullptr;
   }
   return bta_gattc_find_matching_service(*services, handle);
 }
 
 const Service* bta_gattc_get_service_for_handle(tCONN_ID conn_id, uint16_t handle) {
   const std::list<Service>* services = bta_gattc_get_services(conn_id);
-  if (services == NULL) {
-    return NULL;
+  if (services == nullptr) {
+    return nullptr;
   }
 
   return bta_gattc_find_matching_service(*services, handle);
@@ -190,7 +190,7 @@ const Characteristic* bta_gattc_get_characteristic_srcb(tBTA_GATTC_SERV* p_srcb,
   const Service* service = bta_gattc_get_service_for_handle_srcb(p_srcb, handle);
 
   if (!service) {
-    return NULL;
+    return nullptr;
   }
 
   for (const Characteristic& charac : service->characteristics) {
@@ -199,14 +199,14 @@ const Characteristic* bta_gattc_get_characteristic_srcb(tBTA_GATTC_SERV* p_srcb,
     }
   }
 
-  return NULL;
+  return nullptr;
 }
 
 const Characteristic* bta_gattc_get_characteristic(tCONN_ID conn_id, uint16_t handle) {
   tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_conn_id(conn_id);
 
-  if (p_clcb == NULL) {
-    return NULL;
+  if (p_clcb == nullptr) {
+    return nullptr;
   }
 
   tBTA_GATTC_SERV* p_srcb = p_clcb->p_srcb;
@@ -217,7 +217,7 @@ static const Descriptor* bta_gattc_get_descriptor_srcb(tBTA_GATTC_SERV* p_srcb, 
   const Service* service = bta_gattc_get_service_for_handle_srcb(p_srcb, handle);
 
   if (!service) {
-    return NULL;
+    return nullptr;
   }
 
   for (const Characteristic& charac : service->characteristics) {
@@ -228,14 +228,14 @@ static const Descriptor* bta_gattc_get_descriptor_srcb(tBTA_GATTC_SERV* p_srcb, 
     }
   }
 
-  return NULL;
+  return nullptr;
 }
 
 const Descriptor* bta_gattc_get_descriptor(tCONN_ID conn_id, uint16_t handle) {
   tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_conn_id(conn_id);
 
-  if (p_clcb == NULL) {
-    return NULL;
+  if (p_clcb == nullptr) {
+    return nullptr;
   }
 
   tBTA_GATTC_SERV* p_srcb = p_clcb->p_srcb;
@@ -247,7 +247,7 @@ static const Characteristic* bta_gattc_get_owning_characteristic_srcb(tBTA_GATTC
   const Service* service = bta_gattc_get_service_for_handle_srcb(p_srcb, handle);
 
   if (!service) {
-    return NULL;
+    return nullptr;
   }
 
   for (const Characteristic& charac : service->characteristics) {
@@ -258,13 +258,13 @@ static const Characteristic* bta_gattc_get_owning_characteristic_srcb(tBTA_GATTC
     }
   }
 
-  return NULL;
+  return nullptr;
 }
 
 const Characteristic* bta_gattc_get_owning_characteristic(tCONN_ID conn_id, uint16_t handle) {
   tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_conn_id(conn_id);
   if (!p_clcb) {
-    return NULL;
+    return nullptr;
   }
 
   return bta_gattc_get_owning_characteristic_srcb(p_clcb->p_srcb, handle);
@@ -352,7 +352,7 @@ static void bta_gattc_get_gatt_db_impl(tBTA_GATTC_SERV* p_srvc_cb, uint16_t star
   gatt::Database server_gatt_db = p_srvc_cb->gatt_database;
   if (server_gatt_db.IsEmpty()) {
     *count = 0;
-    *db = NULL;
+    *db = nullptr;
     return;
   }
 
@@ -426,7 +426,7 @@ void bta_gattc_get_gatt_db(tCONN_ID conn_id, uint16_t start_handle, uint16_t end
   tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_conn_id(conn_id);
 
   log::info("");
-  if (p_clcb == NULL) {
+  if (p_clcb == nullptr) {
     log::error("Unknown conn_id=0x{:x}", conn_id);
     return;
   }

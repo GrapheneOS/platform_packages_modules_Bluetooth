@@ -174,7 +174,7 @@ static const tBTA_GATTC_CBACK btif_gattc_callbacks = {
 
         .p_search_cmpl_cb =
                 [](tCONN_ID conn_id, tGATT_STATUS status) {
-                  btgatt_db_element_t* db = NULL;
+                  btgatt_db_element_t* db = nullptr;
                   int count = 0;
                   BTA_GATTC_GetGattDb(conn_id, 0x0000, 0xFFFF, &db, &count);
 

@@ -652,7 +652,7 @@ static tAVRC_STS avrc_ctrl_pars_vendor_rsp(tAVRC_MSG_VENDOR* p_msg, tAVRC_RESPON
           BE_STREAM_TO_ARRAY(p, p_str, p_result->get_app_attr_txt.p_attrs[xx].str_len);
           p_result->get_app_attr_txt.p_attrs[xx].p_str = p_str;
         } else {
-          p_result->get_app_attr_txt.p_attrs[xx].p_str = NULL;
+          p_result->get_app_attr_txt.p_attrs[xx].p_str = nullptr;
         }
       }
     } break;
@@ -701,7 +701,7 @@ static tAVRC_STS avrc_ctrl_pars_vendor_rsp(tAVRC_MSG_VENDOR* p_msg, tAVRC_RESPON
           BE_STREAM_TO_ARRAY(p, p_str, p_result->get_app_val_txt.p_attrs[i].str_len);
           p_result->get_app_val_txt.p_attrs[i].p_str = p_str;
         } else {
-          p_result->get_app_val_txt.p_attrs[i].p_str = NULL;
+          p_result->get_app_val_txt.p_attrs[i].p_str = nullptr;
         }
       }
     } break;
@@ -758,7 +758,7 @@ static tAVRC_STS avrc_ctrl_pars_vendor_rsp(tAVRC_MSG_VENDOR* p_msg, tAVRC_RESPON
             p_attrs[i].name.p_str = (uint8_t*)osi_calloc(p_attrs[i].name.str_len);
             BE_STREAM_TO_ARRAY(p, p_attrs[i].name.p_str, p_attrs[i].name.str_len);
           } else {
-            p_attrs[i].name.p_str = NULL;
+            p_attrs[i].name.p_str = nullptr;
           }
         }
         p_result->get_attrs.p_attrs = p_attrs;

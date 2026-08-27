@@ -177,7 +177,7 @@ void l2cble_notify_le_connection(const RawAddress& bda) {
   /* For all channels, send the event through their FSMs */
   for (tL2C_CCB* p_ccb = p_lcb->ccb_queue.p_first_ccb; p_ccb; p_ccb = p_ccb->p_next_ccb) {
     if (p_ccb->chnl_state == CST_CLOSED) {
-      l2c_csm_execute(p_ccb, L2CEVT_LP_CONNECT_CFM, NULL);
+      l2c_csm_execute(p_ccb, L2CEVT_LP_CONNECT_CFM, nullptr);
     }
   }
 }
@@ -289,7 +289,7 @@ bool l2cble_conn_comp(uint16_t handle, tHCI_ROLE role, const RawAddress& bda,
  *
  ******************************************************************************/
 static void l2cble_handle_connect_rsp_neg(tL2C_LCB* p_lcb, tL2C_CONN_INFO* con_info) {
-  tL2C_CCB* temp_p_ccb = NULL;
+  tL2C_CCB* temp_p_ccb = nullptr;
   for (int i = 0; i < p_lcb->pending_ecoc_conn_cnt; i++) {
     uint16_t cid = p_lcb->pending_ecoc_connection_cids[i];
     temp_p_ccb = l2cu_find_ccb_by_cid(p_lcb, cid);
@@ -336,7 +336,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
   uint16_t cmd_len;
   uint16_t min_interval, max_interval, latency, timeout;
   uint16_t lcid = 0, rcid = 0, mtu = 0, mps = 0, initial_credit = 0;
-  tL2C_CCB *p_ccb = NULL, *temp_p_ccb = NULL;
+  tL2C_CCB *p_ccb = nullptr, *temp_p_ccb = nullptr;
   tL2C_RCB* p_rcb;
   uint16_t credit;
   uint8_t num_of_channels;
@@ -470,7 +470,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
 
       /* Check PSM Support */
       p_rcb = l2cu_find_ble_rcb_by_psm(con_info.psm);
-      if (p_rcb == NULL) {
+      if (p_rcb == nullptr) {
         log::warn("L2CAP - rcvd conn req for unknown PSM: 0x{:04x}", con_info.psm);
         l2cu_reject_credit_based_conn_req(p_lcb, id, num_of_channels,
                                           tL2CAP_LE_RESULT_CODE::NO_PSM);
@@ -518,7 +518,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
         } else {
           /* Allocate a ccb for this.*/
           temp_p_ccb = l2cu_allocate_ccb(p_lcb, 0, con_info.psm == BT_PSM_EATT /* is_eatt */);
-          if (temp_p_ccb == NULL) {
+          if (temp_p_ccb == nullptr) {
             log::error("L2CAP - unable to allocate CCB");
             p_lcb->pending_ecoc_connection_cids[i] = 0;
             p_lcb->pending_l2cap_le_result = tL2CAP_LE_RESULT_CODE::NO_RESOURCES;
@@ -560,7 +560,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       }
 
       log::debug("L2CAP - processing peer credit based connect request");
-      l2c_csm_execute(p_ccb, L2CEVT_L2CAP_CREDIT_BASED_CONNECT_REQ, NULL);
+      l2c_csm_execute(p_ccb, L2CEVT_L2CAP_CREDIT_BASED_CONNECT_REQ, nullptr);
       break;
     }
     case L2CAP_CMD_CREDIT_BASED_CONN_RES: {
@@ -834,7 +834,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       }
 
       p_rcb = l2cu_find_ble_rcb_by_psm(con_info.psm);
-      if (p_rcb == NULL) {
+      if (p_rcb == nullptr) {
         log::warn("L2CAP - rcvd conn req for unknown PSM: 0x{:04x}", con_info.psm);
         l2cu_reject_ble_coc_connection(p_lcb, id, tL2CAP_LE_RESULT_CODE::NO_PSM);
         break;
@@ -848,7 +848,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
 
       /* Allocate a ccb for this.*/
       p_ccb = l2cu_allocate_ccb(p_lcb, 0, con_info.psm == BT_PSM_EATT /* is_eatt */);
-      if (p_ccb == NULL) {
+      if (p_ccb == nullptr) {
         log::error("L2CAP - unable to allocate CCB");
         l2cu_reject_ble_coc_connection(p_lcb, id, tL2CAP_LE_RESULT_CODE::NO_RESOURCES);
         break;
@@ -943,7 +943,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
 
       STREAM_TO_UINT16(lcid, p);
       p_ccb = l2cu_find_ccb_by_remote_cid(p_lcb, lcid);
-      if (p_ccb == NULL) {
+      if (p_ccb == nullptr) {
         log::verbose("Credit received for unknown channel id {}", lcid);
         break;
       }
@@ -961,10 +961,10 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       STREAM_TO_UINT16(rcid, p);
 
       p_ccb = l2cu_find_ccb_by_cid(p_lcb, lcid);
-      if (p_ccb != NULL) {
+      if (p_ccb != nullptr) {
         if (p_ccb->remote_cid == rcid) {
           p_ccb->remote_id = id;
-          l2c_csm_execute(p_ccb, L2CEVT_L2CAP_DISCONNECT_REQ, NULL);
+          l2c_csm_execute(p_ccb, L2CEVT_L2CAP_DISCONNECT_REQ, nullptr);
         }
       } else {
         l2cu_send_peer_cmd_reject(p_lcb, L2CAP_CMD_REJ_INVALID_CID, id, 0, 0);
@@ -981,9 +981,9 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       STREAM_TO_UINT16(lcid, p);
 
       p_ccb = l2cu_find_ccb_by_cid(p_lcb, lcid);
-      if (p_ccb != NULL) {
+      if (p_ccb != nullptr) {
         if ((p_ccb->remote_cid == rcid) && (p_ccb->local_id == id)) {
-          l2c_csm_execute(p_ccb, L2CEVT_L2CAP_DISCONNECT_RSP, NULL);
+          l2c_csm_execute(p_ccb, L2CEVT_L2CAP_DISCONNECT_RSP, nullptr);
         }
       }
       break;
@@ -1178,13 +1178,13 @@ void l2cble_update_data_length(tL2C_LCB* p_lcb) {
   log::verbose("");
 
   /* See if we have a link control block for the connection */
-  if (p_lcb == NULL) {
+  if (p_lcb == nullptr) {
     return;
   }
 
   for (i = 0; i < L2CAP_NUM_FIXED_CHNLS; i++) {
     if (i + L2CAP_FIRST_FIXED_CHNL != L2CAP_BLE_SIGNALLING_CID) {
-      if ((p_lcb->p_fixed_ccbs[i] != NULL) &&
+      if ((p_lcb->p_fixed_ccbs[i] != nullptr) &&
           (tx_mtu < (p_lcb->p_fixed_ccbs[i]->tx_data_len + L2CAP_PKT_OVERHEAD))) {
         tx_mtu = p_lcb->p_fixed_ccbs[i]->tx_data_len + L2CAP_PKT_OVERHEAD;
       }
@@ -1358,7 +1358,7 @@ void l2cble_send_peer_disc_req(tL2C_CCB* p_ccb) {
 static void l2cble_sec_comp(RawAddress bda, tBT_TRANSPORT transport, void* /* p_ref_data */,
                             tBTM_STATUS btm_status) {
   tL2C_LCB* p_lcb = l2cu_find_lcb_by_bd_addr(bda, BT_TRANSPORT_LE);
-  tL2CAP_SEC_DATA* p_buf = NULL;
+  tL2CAP_SEC_DATA* p_buf = nullptr;
   tBTM_SEC_ACTION sec_act;
 
   if (!p_lcb) {
@@ -1428,7 +1428,7 @@ static void l2cble_sec_comp(RawAddress bda, tBT_TRANSPORT transport, void* /* p_
 tL2CAP_LE_RESULT_CODE l2ble_sec_access_req(const RawAddress& bd_addr, uint16_t psm,
                                            bool is_originator, tBTM_SEC_CALLBACK* p_callback,
                                            void* p_ref_data) {
-  tL2C_LCB* p_lcb = NULL;
+  tL2C_LCB* p_lcb = nullptr;
 
   if (!p_callback) {
     log::error("No callback function");

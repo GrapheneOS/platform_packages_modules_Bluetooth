@@ -1716,7 +1716,7 @@ void bta_ag_sco_conn_rsp(tBTA_AG_SCB* p_scb, tBTM_ESCO_CONN_REQ_EVT_DATA* /*p_da
   }
 
   // HFP v1.8 5.7.3 CVSD coding
-  tSCO_CONN* p_sco = NULL;
+  tSCO_CONN* p_sco = nullptr;
   if (p_scb->sco_idx < BTM_MAX_SCO_LINKS) {
     p_sco = &btm_cb.sco_cb.sco_db[p_scb->sco_idx];
   }

@@ -325,7 +325,7 @@ static void bta_gattc_hash_remove_least_recently_used_if_possible() {
     return;
   }
 
-  time_t current_time = time(NULL);
+  time_t current_time = time(nullptr);
   time_t lru_time = current_time;
   size_t count = 0;
   string candidate_item;

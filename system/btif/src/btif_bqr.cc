@@ -819,12 +819,12 @@ static void AddLinkQualityEventToQueue(uint8_t length, const uint8_t* p_link_qua
 
   BluetoothQualityReportInterface* bqrItf = getBluetoothQualityReportInterface();
 
-  if (bqrItf != NULL) {
+  if (bqrItf != nullptr) {
     bd_addr = p_bqr_event->bqr_link_quality_event_.bdaddr;
     if (bd_addr.IsEmpty()) {
       const BtmDevice* dev =
               btm_find_dev_by_handle(p_bqr_event->bqr_link_quality_event_.connection_handle);
-      if (dev != NULL) {
+      if (dev != nullptr) {
         bd_addr = dev->RemoteAddress();
       }
     }
@@ -856,7 +856,7 @@ static void AddEnergyMonitorEventToQueue(uint8_t length, const uint8_t* p_energy
 
   BluetoothQualityReportInterface* bqrItf = getBluetoothQualityReportInterface();
 
-  if (bqrItf == NULL) {
+  if (bqrItf == nullptr) {
     log::warn("failed to deliver BQR, bqrItf is NULL");
     return;
   }
@@ -877,7 +877,7 @@ static void AddRFStatsEventToQueue(uint8_t length, const uint8_t* p_rf_stats_eve
 
   BluetoothQualityReportInterface* bqrItf = getBluetoothQualityReportInterface();
 
-  if (bqrItf == NULL) {
+  if (bqrItf == nullptr) {
     log::warn("failed to deliver BQR, bqrItf is NULL");
     return;
   }
@@ -1028,7 +1028,7 @@ public:
 
   void bqr_delivery_event(const RawAddress& bd_addr, const uint8_t* bqr_raw_data,
                           uint32_t bqr_raw_data_len) override {
-    if (bqr_raw_data == NULL) {
+    if (bqr_raw_data == nullptr) {
       log::error("bqr data is null");
       return;
     }

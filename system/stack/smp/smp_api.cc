@@ -61,7 +61,7 @@ void SMP_Init(uint8_t init_security_mode) { smp_cb.init(init_security_mode); }
 bool SMP_Register(tSMP_CALLBACK* p_cback) {
   log::verbose("state={}", smp_cb.state);
 
-  if (smp_cb.p_callback != NULL) {
+  if (smp_cb.p_callback != nullptr) {
     log::error("duplicate registration, overwrite it");
   }
   smp_cb.p_callback = p_cback;
@@ -200,7 +200,13 @@ bool SMP_PairCancel(const RawAddress& bd_addr) {
   tSMP_CB* p_cb = &smp_cb;
 
   log::verbose("state={} flag=0x{:x}", p_cb->state, p_cb->flags);
-  if (p_cb->state != SMP_STATE_IDLE && p_cb->pairing_bda == bd_addr) {
+  bool can_cancel = p_cb->state != SMP_STATE_IDLE;
+  if (com_android_bluetooth_flags_cancel_le_pairing_during_connection()) {
+    // Allow pairing cancellation during connection establishment phase (state is SMP_STATE_IDLE)
+    // if dedicated bonding was locally initiated.
+    can_cancel = can_cancel || (p_cb->flags & SMP_PAIR_FLAGS_WE_STARTED_DD);
+  }
+  if (can_cancel && p_cb->pairing_bda == bd_addr) {
     p_cb->is_pair_cancel = true;
     log::verbose("set fail reason Unknown");
     tSMP_INT_DATA smp_int_data = {};
@@ -258,7 +264,7 @@ void SMP_SecurityGrant(const RawAddress& bd_addr, tSMP_STATUS res) {
     // If JUSTWORKS, this is used to display the consent dialog
     if (smp_cb.selected_association_model == SMP_MODEL_SEC_CONN_JUSTWORKS) {
       if (res == SMP_SUCCESS) {
-        smp_sm_event(&smp_cb, SMP_SC_NC_OK_EVT, NULL);
+        smp_sm_event(&smp_cb, SMP_SC_NC_OK_EVT, nullptr);
       } else {
         log::warn("Consent dialog fails for JUSTWORKS");
         /* send pairing failure */
@@ -399,7 +405,7 @@ void SMP_ConfirmReply(const RawAddress& bd_addr, uint8_t res) {
     smp_int_data.status = SMP_NUMERIC_COMPAR_FAIL;
     smp_sm_event(p_cb, SMP_AUTH_CMPL_EVT, &smp_int_data);
   } else {
-    smp_sm_event(p_cb, SMP_SC_NC_OK_EVT, NULL);
+    smp_sm_event(p_cb, SMP_SC_NC_OK_EVT, nullptr);
   }
 }
 

@@ -148,7 +148,7 @@ bool BtmSecurity::IsDeviceBonded(const RawAddress bd_addr, tBT_TRANSPORT transpo
 // functionality as the callbacks are invoked only from single place so do that inline.
 // This is similar to list_foreach, but for array.
 BtmDevice* BtmSecurity::for_each_dev_rec(sec_dev_rec_iter_cb cb, void* context) {
-  log::assert_that(cb != NULL, "assert failed: callback is null.");
+  log::assert_that(cb != nullptr, "assert failed: callback is null.");
 
   for (BtmDevice& device : device_records_) {
     if (device.IsInitialized() && !cb(&device, context)) {

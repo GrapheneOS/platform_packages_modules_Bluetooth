@@ -598,8 +598,8 @@ public:
                                                 common::Unretained(le_client_callbacks_),
                                                 remote_address, std::move(connection)));
     }
-    if (le_address_manager_->RotatingAddress() && !controller_.IsRpaGenerationSupported() &&
-        role == hci::Role::CENTRAL) {
+    if (le_address_manager_->RotatingAddress() &&
+        !le_address_manager_->ShouldOffloadAddressRotation() && role == hci::Role::CENTRAL) {
       le_address_manager_->PrepareToRotateAddress();
     }
   }
@@ -1125,7 +1125,7 @@ public:
       address_with_type = AddressWithType();
     }
 
-    if (controller_.IsRpaGenerationSupported() &&
+    if (le_address_manager_->ShouldOffloadAddressRotation() &&
         own_address_type != OwnAddressType::PUBLIC_DEVICE_ADDRESS) {
       log::info("Support RPA offload, set own address type RESOLVABLE_OR_RANDOM_ADDRESS");
       own_address_type = OwnAddressType::RESOLVABLE_OR_RANDOM_ADDRESS;

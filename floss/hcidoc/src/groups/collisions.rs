@@ -1,6 +1,5 @@
-///! Rule group for tracking command collision issues.
+//! Rule group for tracking command collision issues.
 use chrono::NaiveDateTime;
-use std::convert::Into;
 use std::io::Write;
 
 use crate::engine::{Rule, RuleGroup, Signal};
@@ -14,9 +13,9 @@ enum CollisionSignal {
     InquirySelf,
 }
 
-impl Into<&'static str> for CollisionSignal {
-    fn into(self) -> &'static str {
-        match self {
+impl From<CollisionSignal> for &'static str {
+    fn from(val: CollisionSignal) -> Self {
+        match val {
             CollisionSignal::RnrAndInquiry => "RnR-Inquiry-Collision",
             CollisionSignal::RnrAndConnection => "RnR-Connection-Collision",
             CollisionSignal::InquiryAndConnection => "Inquiry-Connection-Collision",
@@ -98,8 +97,8 @@ impl ConnectionSerializationRule {
 
 impl Rule for ConnectionSerializationRule {
     fn process(&mut self, packet: &Packet) {
-        match &packet.inner {
-            PacketChild::HciEvent(ev) => match ev.specialize() {
+        if let PacketChild::HciEvent(ev) = &packet.inner {
+            match ev.specialize() {
                 // Most of the serializable commands will get "Disallowed" on
                 // command status except `Remote Name Req`.
                 EventChild::CommandStatus(cs) => match cs.get_command_op_code() {
@@ -120,7 +119,7 @@ impl Rule for ConnectionSerializationRule {
 
                             if let Some(new_state) = new_state {
                                 self.state = new_state;
-                                self.state_set_at = Some((packet.index, packet.ts.clone()));
+                                self.state_set_at = Some((packet.index, packet.ts));
                             }
                         }
                         // We've hit a disallowed status. Check if we're
@@ -138,7 +137,7 @@ impl Rule for ConnectionSerializationRule {
                             if let Some(signal) = signal {
                                 self.signals.push(Signal {
                                     index: packet.index,
-                                    ts: packet.ts.clone(),
+                                    ts: packet.ts,
                                     tag: signal.into(),
                                 });
                             }
@@ -172,7 +171,7 @@ impl Rule for ConnectionSerializationRule {
                         if let Some(signal) = signal {
                             self.signals.push(Signal {
                                 index: packet.index,
-                                ts: packet.ts.clone(),
+                                ts: packet.ts,
                                 tag: signal.into(),
                             });
                         }
@@ -198,14 +197,12 @@ impl Rule for ConnectionSerializationRule {
                 }
 
                 _ => {}
-            },
-
-            _ => {}
+            }
         }
     }
 
     fn report(&self, writer: &mut dyn Write) {
-        if self.reportable.len() > 0 {
+        if !self.reportable.is_empty() {
             let _ = writeln!(writer, "ConnectionSerializationRule report:");
             for (ts, message) in self.reportable.iter() {
                 let _ = writeln!(writer, "[{:?}] {}", ts, message);

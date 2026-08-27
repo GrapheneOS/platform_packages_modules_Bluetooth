@@ -29,7 +29,7 @@ from mobly.controllers import android_device
 
 _TIMEOUT = datetime.timedelta(seconds=5)
 _SCAN_DURATION_SEC = 5
-_UUID = "00009999-0000-1000-8000-00805f9b34fb"
+_UUID = "00008888-0000-1000-8000-00805f9b34fb"
 
 
 class BleTxPowerLevelTest(base_test.BaseTestClass):
@@ -45,11 +45,8 @@ class BleTxPowerLevelTest(base_test.BaseTestClass):
 
   def setup_test(self):
     super().setup_test()
-    # Ensure Bluetooth is enabled on both devices
-    for ad in [self.dut, self.ref]:
-      if not ad.bt.btIsEnabled():
-        ad.log.info("Enabling Bluetooth")
-        ad.bt.btEnable()
+    for ad in self.ads:
+      cts_bluetooth_utils.reset_bt_state(ad)
 
   def teardown_test(self):
     # Collect logcat excerpt
@@ -69,9 +66,8 @@ class BleTxPowerLevelTest(base_test.BaseTestClass):
 
     # Disable Bluetooth after test
     for ad in [self.dut, self.ref]:
-      if ad.bt.btIsEnabled():
-        ad.log.info("Disabling Bluetooth")
-        cts_bluetooth_utils.disable_bluetooth(ad)
+      cts_bluetooth_utils.clear_bonded_devices(ad)
+      cts_bluetooth_utils.disable_bluetooth(ad)
 
     # Pull snoop logs after disabling BT
     for ad, prefix in [(self.dut, "dut"), (self.ref, "ref")]:
@@ -111,9 +107,15 @@ class BleTxPowerLevelTest(base_test.BaseTestClass):
           "TxPowerLevel": f"ADVERTISE_TX_POWER_{level}",
           "Connectable": False,
       }
-      data_str = base64.b64encode(bytes([i])).decode("utf-8")
+      # CTS-V uses 15 bytes: [0x01, 0x05, 0, 0, 0, ..., i]
+      service_data_bytes = bytes([0x01, 0x05] + [0] * 12 + [i])
+      data_str = base64.b64encode(service_data_bytes).decode("utf-8")
       data = {
           "ServiceData": [{"UUID": _UUID, "Data": data_str}],
+          "ManufacturerData": {
+              "ManufacturerId": 7,
+              "ManufacturerSpecificData": base64.b64encode(b"").decode("utf-8"),
+          },
           "IncludeTxPowerLevel": True,
       }
       handlers[level] = self.dut.bt.bleStartAdvertising(settings, data)
@@ -138,6 +140,7 @@ class BleTxPowerLevelTest(base_test.BaseTestClass):
     events = scanner_handler.getAll("onScanResult")
     rssi_by_level = {0: [], 1: [], 2: [], 3: []}
     tx_power_by_level = {0: [], 1: [], 2: [], 3: []}
+    mac_by_level = {0: set(), 1: set(), 2: set(), 3: set()}
 
     for event in events:
       result = event.data["result"]
@@ -146,18 +149,34 @@ class BleTxPowerLevelTest(base_test.BaseTestClass):
       for service in services:
         if service["UUID"].lower() == _UUID.lower():
           data_bytes = base64.b64decode(service["Data"])
-          if len(data_bytes) == 1:
-            level_index = data_bytes[0]
+          if len(data_bytes) == 15:
+            level_index = data_bytes[14]
             rssi = result["Rssi"]
             if level_index in rssi_by_level:
               rssi_by_level[level_index].append(rssi)
               tx_power = scan_record.get("TxPowerLevel")
               if tx_power is not None and tx_power != -2147483648:
                 tx_power_by_level[level_index].append(tx_power)
+              device = result.get("Device", {}) or {}
+              mac = device.get("Address") or device.get("address") or ""
+              if mac:
+                mac_by_level[level_index].add(mac)
 
     # Stop advertising on DUT
     for handler in handlers.values():
       self.dut.bt.bleStopAdvertising(handler.callback_id)
+
+    # Verify that a MAC address was collected for each power level
+    for level_index in range(4):
+      self.ref.log.info(
+          f"MACs collected for {levels[level_index]}:"
+          f" {mac_by_level[level_index]}"
+      )
+      asserts.assert_true(
+          len(mac_by_level[level_index]) > 0,
+          f"Missing MAC address for power level {levels[level_index]}. Spec"
+          " requires 'All power level receive a mac address.'",
+      )
 
     # Step 4: Verify RSSI values
     for level_index in range(4):

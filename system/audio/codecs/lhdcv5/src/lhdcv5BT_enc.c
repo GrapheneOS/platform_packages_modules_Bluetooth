@@ -337,7 +337,7 @@ int32_t lhdcv5BT_free_handle(HANDLE_LHDC_BT handle) {
 //----------------------------------------------------------------
 int32_t lhdcv5BT_get_handle(uint32_t version, HANDLE_LHDC_BT* handle) {
   int32_t func_ret = LHDC_FRET_SUCCESS;
-  HANDLE_LHDC_BT hLhdcBT = NULL;
+  HANDLE_LHDC_BT hLhdcBT = NULL; // NOLINT(modernize-use-nullptr) legacy c file
 
   if (version != LHDC_VERSION_1) {
     ALOGE("%s: Invalid version (%u)!", __func__, version);

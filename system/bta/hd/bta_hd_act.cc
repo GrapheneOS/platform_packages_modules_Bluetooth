@@ -131,7 +131,7 @@ void bta_hd_api_disable(void) {
   log::verbose("");
 
   /* service is not enabled */
-  if (bta_hd_cb.p_cback == NULL) {
+  if (bta_hd_cb.p_cback == nullptr) {
     return;
   }
 
@@ -597,7 +597,7 @@ void bta_hd_set_report_act(tBTA_HD_DATA* p_data) {
   BT_HDR* p_msg = p_cback->p_data;
   uint16_t len = p_msg->len;
   uint8_t* p_buf = (uint8_t*)(p_msg + 1) + p_msg->offset;
-  tBTA_HD_SET_REPORT ret = {0, 0, 0, NULL};
+  tBTA_HD_SET_REPORT ret = {0, 0, 0, nullptr};
 
   log::verbose("");
 
@@ -719,7 +719,7 @@ void bta_hd_exit_suspend_act(tBTA_HD_DATA* p_data) {
  *
  ******************************************************************************/
 static void bta_hd_cback(const RawAddress& bd_addr, uint8_t event, uint32_t data, BT_HDR* pdata) {
-  tBTA_HD_CBACK_DATA* p_buf = NULL;
+  tBTA_HD_CBACK_DATA* p_buf = nullptr;
   uint16_t sm_event = BTA_HD_INVALID_EVT;
 
   log::verbose("event={}", event);
@@ -764,7 +764,7 @@ static void bta_hd_cback(const RawAddress& bd_addr, uint8_t event, uint32_t data
 
   if (sm_event != BTA_HD_INVALID_EVT &&
       (p_buf = (tBTA_HD_CBACK_DATA*)osi_malloc(sizeof(tBTA_HD_CBACK_DATA) + sizeof(BT_HDR))) !=
-              NULL) {
+              nullptr) {
     p_buf->hdr.event = sm_event;
     p_buf->addr = bd_addr;
     p_buf->data = data;

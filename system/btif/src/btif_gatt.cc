@@ -42,7 +42,7 @@
 #include "stack/include/main_thread.h"
 
 extern const btgatt_callbacks_t* bt_gatt_callbacks;
-const btgatt_callbacks_t* bt_gatt_callbacks = NULL;
+const btgatt_callbacks_t* bt_gatt_callbacks = nullptr;
 
 /*******************************************************************************
  *
@@ -62,7 +62,7 @@ static BtStatus btif_gatt_init(const btgatt_callbacks_t* callbacks) {
 static void btif_gatt_cleanup_impl() {
   if (bt_gatt_callbacks) {
     bluetooth::log::info("btif_gatt_cleanup clearing bt_gatt_callbacks");
-    bt_gatt_callbacks = NULL;
+    bt_gatt_callbacks = nullptr;
   }
 
   do_in_main_thread(base::BindOnce([]() {

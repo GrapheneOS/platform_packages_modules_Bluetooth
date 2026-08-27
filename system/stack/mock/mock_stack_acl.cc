@@ -152,7 +152,7 @@ size_t acl_send_data_packet_br_edr(const RawAddress& bd_addr, BT_HDR* p_buf) {
   }
   return 0;
 }
-tACL_CONN* btm_acl_for_bda(const RawAddress& bd_addr, tBT_TRANSPORT transport) {
+BtmLink* btm_acl_for_bda(const RawAddress& bd_addr, tBT_TRANSPORT transport) {
   if (mock_stack_acl_instance) {
     return mock_stack_acl_instance->btm_acl_for_bda(bd_addr, transport);
   }
@@ -191,12 +191,6 @@ uint16_t acl_get_supported_packet_types() {
 uint8_t acl_link_role_from_handle(uint16_t handle) {
   if (mock_stack_acl_instance) {
     return mock_stack_acl_instance->acl_link_role_from_handle(handle);
-  }
-  return 0;
-}
-uint8_t btm_handle_to_acl_index(uint16_t hci_handle) {
-  if (mock_stack_acl_instance) {
-    return mock_stack_acl_instance->btm_handle_to_acl_index(hci_handle);
   }
   return 0;
 }

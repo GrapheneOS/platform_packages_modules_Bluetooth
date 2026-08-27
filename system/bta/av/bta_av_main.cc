@@ -211,7 +211,7 @@ static void bta_av_api_enable(tBTA_AV_DATA* p_data) {
  *
  ******************************************************************************/
 tBTA_AV_SCB* bta_av_addr_to_scb(const RawAddress& bd_addr) {
-  tBTA_AV_SCB* p_scb = NULL;
+  tBTA_AV_SCB* p_scb = nullptr;
   int xx;
 
   for (xx = 0; xx < BTA_AV_NUM_STRS; xx++) {
@@ -262,7 +262,7 @@ int BTA_AvObtainPeerChannelIndex(const RawAddress& peer_address) {
  ******************************************************************************/
 tBTA_AV_SCB* bta_av_hndl_to_scb(uint16_t handle) {
   tBTA_AV_HNDL hndl = (tBTA_AV_HNDL)handle;
-  tBTA_AV_SCB* p_scb = NULL;
+  tBTA_AV_SCB* p_scb = nullptr;
   uint8_t idx = (hndl & BTA_AV_HNDL_MSK);
 
   if (idx && (idx <= BTA_AV_NUM_STRS)) {
@@ -338,7 +338,7 @@ void bta_av_free_scb(tBTA_AV_SCB* p_scb) {
   bta_av_cb.p_scb[scb_index] = nullptr;
   alarm_free(p_scb->avrc_ct_timer);
   list_free(p_scb->a2dp_list);
-  p_scb->a2dp_list = NULL;
+  p_scb->a2dp_list = nullptr;
   // TODO: After tBTA_AV_SCB is changed to a proper class, the entry
   // here should be de-allocated by C++ 'delete' statement.
   osi_free(p_scb);
@@ -378,7 +378,7 @@ void tBTA_AV_SCB::SetAvdtpVersion(uint16_t avdtp_version) {
 void bta_av_conn_cback(uint8_t /* handle */, const RawAddress& bd_addr, uint8_t event,
                        tAVDT_CTRL* p_data, uint8_t scb_index) {
   uint16_t evt = 0;
-  tBTA_AV_SCB* p_scb = NULL;
+  tBTA_AV_SCB* p_scb = nullptr;
 
   if (event == BTA_AR_AVDT_CONN_EVT || event == AVDT_CONNECT_IND_EVT ||
       event == AVDT_DISCONNECT_IND_EVT) {
@@ -472,7 +472,7 @@ static void bta_av_api_register(tBTA_AV_DATA* p_data) {
   }
 
   log::debug("profile: 0x{:x}", profile_initialized);
-  if (p_bta_av_cfg == NULL) {
+  if (p_bta_av_cfg == nullptr) {
     log::error("AV configuration is null!");
     return;
   }
@@ -485,7 +485,7 @@ static void bta_av_api_register(tBTA_AV_DATA* p_data) {
     if (p_scb == nullptr) {
       p_scb = bta_av_alloc_scb(reg_data.chnl);
     }
-    if (p_scb == NULL) {
+    if (p_scb == nullptr) {
       log::error("failed to alloc SCB");
       break;
     }
@@ -544,7 +544,7 @@ static void bta_av_api_register(tBTA_AV_DATA* p_data) {
     log::debug("nsc_mask: 0x{:x}", avdtp_stream_config.nsc_mask);
 
     if (p_data->api_reg.p_service_name[0] == 0) {
-      p_service_name = NULL;
+      p_service_name = nullptr;
     } else {
       p_service_name = p_data->api_reg.p_service_name;
     }
@@ -620,7 +620,7 @@ static void bta_av_api_register(tBTA_AV_DATA* p_data) {
         /* In case of A2DP SOURCE we don't need a callback to
          * handle media packets.
          */
-        p_scb->seps[codec_index].p_app_sink_data_cback = NULL;
+        p_scb->seps[codec_index].p_app_sink_data_cback = nullptr;
       }
     }
     if ((btif_av_src_sink_coexist_enabled() && !(bta_av_cb.reg_role & (1 << local_role))) ||
@@ -630,12 +630,12 @@ static void bta_av_api_register(tBTA_AV_DATA* p_data) {
       if (profile_initialized == UUID_SERVCLASS_AUDIO_SOURCE) {
         /* create the SDP records on the 1st audio channel */
         bta_av_cb.sdp_a2dp_handle = get_legacy_stack_sdp_api()->SDP_CreateRecord();
-        A2DP_AddRecord(UUID_SERVCLASS_AUDIO_SOURCE, p_service_name, NULL, A2DP_SUPF_PLAYER,
+        A2DP_AddRecord(UUID_SERVCLASS_AUDIO_SOURCE, p_service_name, nullptr, A2DP_SUPF_PLAYER,
                        bta_av_cb.sdp_a2dp_handle);
         bta_sys_add_uuid(UUID_SERVCLASS_AUDIO_SOURCE);
       } else if (profile_initialized == UUID_SERVCLASS_AUDIO_SINK) {
         bta_av_cb.sdp_a2dp_snk_handle = get_legacy_stack_sdp_api()->SDP_CreateRecord();
-        A2DP_AddRecord(UUID_SERVCLASS_AUDIO_SINK, p_service_name, NULL, A2DP_SUPF_PLAYER,
+        A2DP_AddRecord(UUID_SERVCLASS_AUDIO_SINK, p_service_name, nullptr, A2DP_SUPF_PLAYER,
                        bta_av_cb.sdp_a2dp_snk_handle);
         bta_sys_add_uuid(UUID_SERVCLASS_AUDIO_SINK);
       }
@@ -837,7 +837,7 @@ void bta_av_restore_switch(void) {
 static void bta_av_sys_rs_cback(tBTA_SYS_CONN_STATUS /* status */, tHCI_ROLE new_role,
                                 tHCI_STATUS hci_status, const RawAddress& peer_addr) {
   int i;
-  tBTA_AV_SCB* p_scb = NULL;
+  tBTA_AV_SCB* p_scb = nullptr;
   tHCI_ROLE cur_role;
   uint8_t peer_idx = 0;
 
@@ -953,7 +953,7 @@ static void bta_av_sco_chg_cback(tBTA_SYS_CONN_STATUS status, uint8_t num_sco_li
       if (p_scb && p_scb->sco_suspend) /* scb is used and suspended for SCO */
       {
         log::debug("starting scb:{}", i);
-        bta_av_ssm_execute(p_scb, BTA_AV_AP_START_EVT, NULL);
+        bta_av_ssm_execute(p_scb, BTA_AV_AP_START_EVT, nullptr);
       }
     }
   }
@@ -1021,7 +1021,7 @@ bool bta_av_link_role_ok(tBTA_AV_SCB* p_scb, uint8_t bits) {
  ******************************************************************************/
 void bta_av_dup_audio_buf(tBTA_AV_SCB* p_scb, BT_HDR* p_buf) {
   /* Test whether there is more than one audio channel connected */
-  if ((p_buf == NULL) || (bta_av_cb.audio_open_cnt < 2)) {
+  if ((p_buf == nullptr) || (bta_av_cb.audio_open_cnt < 2)) {
     return;
   }
 
@@ -1032,7 +1032,7 @@ void bta_av_dup_audio_buf(tBTA_AV_SCB* p_scb, BT_HDR* p_buf) {
     if (i == p_scb->hdi) {
       continue; /* Ignore the original channel */
     }
-    if ((p_scbi == NULL) || !p_scbi->co_started) {
+    if ((p_scbi == nullptr) || !p_scbi->co_started) {
       continue; /* Ignore if SCB is not used or started */
     }
     // Do not duplicate A2DP Source audio data to A2DP Sink streams.

@@ -119,7 +119,8 @@ static void bnep_connect_ind(const RawAddress& bd_addr, uint16_t l2cap_cid, uint
 
   /* If we are not acting as server, or already have a connection, or have */
   /* no more resources to handle the connection, reject the connection.    */
-  if (!(bnep_cb.profile_registered) || (p_bcb) || ((p_bcb = bnepu_allocate_bcb(bd_addr)) == NULL)) {
+  if (!(bnep_cb.profile_registered) || (p_bcb) ||
+      ((p_bcb = bnepu_allocate_bcb(bd_addr)) == nullptr)) {
     if (!stack::l2cap::get_interface().L2CA_DisconnectReq(l2cap_cid)) {
       log::warn("Unable to request L2CAP disconnect peer:{} cid:{}", bd_addr, l2cap_cid);
     }
@@ -172,7 +173,7 @@ static void bnep_connect_cfm(uint16_t l2cap_cid, tL2CAP_CONN result) {
 
   /* Find CCB based on CID */
   p_bcb = bnepu_find_bcb_by_cid(l2cap_cid);
-  if (p_bcb == NULL) {
+  if (p_bcb == nullptr) {
     log::warn("BNEP - Rcvd conn cnf for unknown CID 0x{:x}", l2cap_cid);
     return;
   }
@@ -209,7 +210,7 @@ static void bnep_config_cfm(uint16_t l2cap_cid, uint16_t /* initiator */,
 
   /* Find CCB based on CID */
   p_bcb = bnepu_find_bcb_by_cid(l2cap_cid);
-  if (p_bcb == NULL) {
+  if (p_bcb == nullptr) {
     log::warn("BNEP - Rcvd L2CAP cfg ind, unknown CID: 0x{:x}", l2cap_cid);
     return;
   }
@@ -240,7 +241,7 @@ static void bnep_disconnect_ind(uint16_t l2cap_cid, bool /* ack_needed */) {
 
   /* Find CCB based on CID */
   p_bcb = bnepu_find_bcb_by_cid(l2cap_cid);
-  if (p_bcb == NULL) {
+  if (p_bcb == nullptr) {
     log::warn("BNEP - Rcvd L2CAP disc, unknown CID: 0x{:x}", l2cap_cid);
     return;
   }
@@ -275,7 +276,7 @@ static void bnep_congestion_ind(uint16_t l2cap_cid, bool is_congested) {
 
   /* Find BCB based on CID */
   p_bcb = bnepu_find_bcb_by_cid(l2cap_cid);
-  if (p_bcb == NULL) {
+  if (p_bcb == nullptr) {
     log::warn("BNEP - Rcvd L2CAP cong, unknown CID: 0x{:x}", l2cap_cid);
     return;
   }
@@ -340,7 +341,7 @@ static void bnep_data_ind(uint16_t l2cap_cid, BT_HDR* p_buf) {
 
   /* Find CCB based on CID */
   p_bcb = bnepu_find_bcb_by_cid(l2cap_cid);
-  if (p_bcb == NULL) {
+  if (p_bcb == nullptr) {
     log::warn("BNEP - Rcvd L2CAP data, unknown CID: 0x{:x}", l2cap_cid);
     osi_free(p_buf);
     return;

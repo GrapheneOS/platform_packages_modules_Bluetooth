@@ -1473,7 +1473,7 @@ const tA2DP_ENCODER_INTERFACE* A2DP_GetEncoderInterface(const uint8_t* p_codec_i
   }
 
   log::error("unsupported codec type 0x{:x}", codec_type);
-  return NULL;
+  return nullptr;
 }
 
 const tA2DP_DECODER_INTERFACE* A2DP_GetDecoderInterface(const uint8_t* p_codec_info) {
@@ -1493,7 +1493,7 @@ const tA2DP_DECODER_INTERFACE* A2DP_GetDecoderInterface(const uint8_t* p_codec_i
   }
 
   log::error("unsupported codec type 0x{:x}", codec_type);
-  return NULL;
+  return nullptr;
 }
 
 btav_a2dp_codec_index_t A2DP_SourceCodecIndex(const uint8_t* p_codec_info) {

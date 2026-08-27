@@ -34,6 +34,7 @@
 #include "hci/hci_layer_fake.h"
 #include "hci/le_address_manager.h"
 #include "hci/le_on_advertising_set_terminated_interface.h"
+#include "os/fake_timer/fake_timerfd.h"
 #include "os/thread.h"
 #include "packet/raw_builder.h"
 
@@ -43,6 +44,7 @@ namespace {
 
 using namespace std::literals;
 using namespace std::literals::chrono_literals;
+using bluetooth::os::fake_timer::fake_timerfd_advance;
 
 using packet::RawBuilder;
 
@@ -113,6 +115,11 @@ public:
   }
 
   void SetAddressPolicy(AddressPolicy address_policy) { address_policy_ = address_policy; }
+  void SetRotationTime(std::chrono::milliseconds minimum_rotation_time,
+                       std::chrono::milliseconds maximum_rotation_time) {
+    minimum_rotation_time_ = minimum_rotation_time;
+    maximum_rotation_time_ = maximum_rotation_time;
+  }
 
   LeAddressManagerCallback* client_;
   bool ignore_unregister_for_testing = false;
@@ -158,8 +165,6 @@ protected:
   }
 
   void TearDown() override {
-    com_android_bluetooth_flags_reset_flags();
-
     sync_client_handler();
 
     client_handler_->Synchronize(20ms);
@@ -170,6 +175,8 @@ protected:
 
     delete client_handler_;
     delete thread_;
+
+    com_android_bluetooth_flags_reset_flags();
   }
 
   os::Thread* thread_ = nullptr;
@@ -1771,6 +1778,60 @@ TEST_F(LeExtendedAdvertisingManagerTest, use_non_resolvable_address) {
   // checking that it is an NRPA (first two bits = 0b00)
   Address address = set_address_command.GetRandomAddress();
   EXPECT_EQ(address.data()[5] >> 6, 0b00);
+}
+
+TEST_F(LeExtendedAdvertisingManagerTest, rotate_non_resolvable_address_with_rpa_offload) {
+  set_com_android_bluetooth_flags_rotate_nrpa_on_rpa_offload(true);
+  test_le_address_manager_->SetAddressPolicy(
+          LeAddressManager::AddressPolicy::USE_RESOLVABLE_ADDRESS);
+  test_le_address_manager_->SetRotationTime(1ms, 1ms);
+
+  // start advertising set with NRPA
+  AdvertisingConfig config{};
+  config.requested_advertiser_address_type = AdvertiserAddressType::NONRESOLVABLE_RANDOM;
+  config.channel_map = 1;
+
+  le_advertising_manager_->ExtendedCreateAdvertiser(kAdvertiserClientIdJni, 0x00, config, 0, 0,
+                                                    client_handler_);
+
+  ASSERT_EQ(test_hci_layer_->GetCommand().GetOpCode(),
+            OpCode::LE_SET_EXTENDED_ADVERTISING_PARAMETERS);
+  test_hci_layer_->IncomingEvent(LeSetExtendedAdvertisingParametersCompleteBuilder::Create(
+          uint8_t{1}, ErrorCode::SUCCESS, static_cast<uint8_t>(-23)));
+
+  auto command = LeAdvertisingCommandView::Create(test_hci_layer_->GetCommand());
+  ASSERT_TRUE(command.IsValid());
+  ASSERT_EQ(command.GetOpCode(), OpCode::LE_SET_ADVERTISING_SET_RANDOM_ADDRESS);
+
+  // Check whether the address is an NRPA (first two bits = 0b00)
+  auto set_address_command = LeSetAdvertisingSetRandomAddressView::Create(command);
+  ASSERT_TRUE(set_address_command.IsValid());
+  Address initial_address = set_address_command.GetRandomAddress();
+  EXPECT_EQ(initial_address.data()[5] >> 6, 0b00);
+
+  // Complete setting initial address, data, and enable advertising
+  test_hci_layer_->IncomingEvent(
+          LeSetAdvertisingSetRandomAddressCompleteBuilder::Create(1, ErrorCode::SUCCESS));
+  ASSERT_EQ(test_hci_layer_->GetCommand().GetOpCode(), OpCode::LE_SET_EXTENDED_ADVERTISING_DATA);
+  test_hci_layer_->IncomingEvent(
+          LeSetExtendedAdvertisingDataCompleteBuilder::Create(1, ErrorCode::SUCCESS));
+  ASSERT_EQ(test_hci_layer_->GetCommand().GetOpCode(), OpCode::LE_SET_EXTENDED_ADVERTISING_ENABLE);
+  test_hci_layer_->IncomingEvent(
+          LeSetExtendedAdvertisingEnableCompleteBuilder::Create(1, ErrorCode::SUCCESS));
+
+  // The rotation alarm fires and rotates the NRPA
+  client_handler_->Post(common::BindOnce(fake_timerfd_advance, 10));
+  sync_client_handler();
+
+  // Check whether the rotated address is also an NRPA (first two bits = 0b00)
+  command = LeAdvertisingCommandView::Create(test_hci_layer_->GetCommand());
+  ASSERT_TRUE(command.IsValid());
+  ASSERT_EQ(command.GetOpCode(), OpCode::LE_SET_ADVERTISING_SET_RANDOM_ADDRESS);
+  set_address_command = LeSetAdvertisingSetRandomAddressView::Create(command);
+  ASSERT_TRUE(set_address_command.IsValid());
+  Address rotated_address = set_address_command.GetRandomAddress();
+  EXPECT_EQ(rotated_address.data()[5] >> 6, 0b00);
+  EXPECT_NE(initial_address, rotated_address);
 }
 
 TEST_F(LeExtendedAdvertisingManagerTest,

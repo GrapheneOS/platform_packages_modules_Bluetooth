@@ -33,14 +33,14 @@ namespace android {
 static jmethodID method_onConnectStateChanged;
 static jmethodID method_onControlStateChanged;
 
-static const btpan_interface_t* sPanIf = NULL;
-static jobject mCallbacksObj = NULL;
+static const btpan_interface_t* sPanIf = nullptr;
+static jobject mCallbacksObj = nullptr;
 static jfieldID sCallbacksField;
 
 static void control_state_callback(btpan_control_state_t state, int local_role, BtStatus error,
                                    const char* ifname) {
   log::debug("state:{}, local_role:{}, ifname:{}", state, local_role, ifname);
-  if (mCallbacksObj == NULL) {
+  if (mCallbacksObj == nullptr) {
     log::error("Callbacks Obj is NULL");
     return;
   }
@@ -58,7 +58,7 @@ static void connection_state_callback(btpan_connection_state_t state, BtStatus e
                                       const char* ifname) {
   log::debug("state:{}, local_role:{}, remote_role:{}, ifname:{}", state, local_role, remote_role,
              ifname ? ifname : "NULL");
-  if (mCallbacksObj == NULL) {
+  if (mCallbacksObj == nullptr) {
     log::error("Callbacks Obj is NULL");
     return;
   }
@@ -89,25 +89,25 @@ static void initializeNative(JNIEnv* env, jobject object) {
   }
 
   btIf = getBluetoothInterface();
-  if (btIf == NULL) {
+  if (btIf == nullptr) {
     log::error("Bluetooth module is not loaded");
     return;
   }
 
-  if (sPanIf != NULL) {
+  if (sPanIf != nullptr) {
     log::warn("Cleaning up Bluetooth PAN Interface before initializing...");
     sPanIf->cleanup();
-    sPanIf = NULL;
+    sPanIf = nullptr;
   }
 
-  if (mCallbacksObj != NULL) {
+  if (mCallbacksObj != nullptr) {
     log::warn("Cleaning up Bluetooth PAN callback object");
     env->DeleteGlobalRef(mCallbacksObj);
-    mCallbacksObj = NULL;
+    mCallbacksObj = nullptr;
   }
 
   sPanIf = (btpan_interface_t*)btIf->get_profile_interface(BT_PROFILE_PAN_ID);
-  if (sPanIf == NULL) {
+  if (sPanIf == nullptr) {
     log::error("Failed to get Bluetooth PAN Interface");
     return;
   }
@@ -120,11 +120,11 @@ static void initializeNative(JNIEnv* env, jobject object) {
   BtStatus status = sPanIf->init(&sBluetoothPanCallbacks);
   if (!status) {
     log::error("Failed to initialize Bluetooth PAN, status: {}", status);
-    sPanIf = NULL;
-    if (mCallbacksObj != NULL) {
+    sPanIf = nullptr;
+    if (mCallbacksObj != nullptr) {
       log::warn("initialization failed: Cleaning up Bluetooth PAN callback object");
       env->DeleteGlobalRef(mCallbacksObj);
-      mCallbacksObj = NULL;
+      mCallbacksObj = nullptr;
     }
     return;
   }
@@ -136,18 +136,18 @@ static void cleanupNative(JNIEnv* env, jobject /* object */) {
     return;
   }
 
-  if (sPanIf != NULL) {
+  if (sPanIf != nullptr) {
     log::warn("Cleaning up Bluetooth PAN Interface...");
     sPanIf->cleanup();
-    sPanIf = NULL;
+    sPanIf = nullptr;
   }
 
-  if (mCallbacksObj != NULL) {
+  if (mCallbacksObj != nullptr) {
     log::warn("Cleaning up Bluetooth PAN callback object");
     env->DeleteGlobalRef(mCallbacksObj);
-    mCallbacksObj = NULL;
+    mCallbacksObj = nullptr;
   }
-  btIf = NULL;
+  btIf = nullptr;
 }
 
 static jboolean connectPanNative(JNIEnv* env, jobject /* object */, jbyteArray address,

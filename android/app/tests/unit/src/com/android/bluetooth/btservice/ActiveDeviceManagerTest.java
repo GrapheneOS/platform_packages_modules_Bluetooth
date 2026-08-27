@@ -52,7 +52,6 @@ import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.os.Handler;
-import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
 
@@ -2925,17 +2924,17 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
      * <pre>
      * Steps:
      * 1. Connect Hearing Aid, LE Audio, and A2DP devices.
-     * 2. Set A2DP as active.
-     * 3. Set LE Audio as pending active.
-     * 4. Disconnect A2DP device.
+     * 2. Set LE Audio as active.
+     * 3. Set A2DP as pending active.
+     * 4. Deactivate LE Audio device.
      * 5. Verify no fallback to Hearing Aid.
-     * 6. Complete LE Audio activation.
-     * 7. Verify LE Audio is active.
+     * 6. Complete A2DP activation.
+     * 7. Verify A2DP is active and LE Audio inactive.
      * </pre>
      */
     @Test
-    @EnableFlags(Flags.FLAG_ADM_SUSPEND_FALLBACK_DURING_CHANGE)
-    public void fallbackNotTriggeredWhenDevicePendingActive() {
+    @EnableFlags(Flags.FLAG_ADM_USE_SET_ACTIVE_DEVICE_HELPERS)
+    public void fallbackNotTriggeredWhenDevicePendingActive_leAudioDeactivatingA2dpActivating() {
         // manually handle active device changes.
         doReturn(true).when(mHearingAidService).setActiveDevice(any());
         doReturn(true).when(mA2dpService).setActiveDevice(any());
@@ -2944,37 +2943,222 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
         doReturn(true).when(mA2dpService).removeActiveDevice(anyBoolean());
         doReturn(true).when(mLeAudioService).removeActiveDevice(anyBoolean());
 
-        // Three devices connected: A2DP active, ASHA as fallback and Le Audio
+        // Three devices connected: Le Audio active, ASHA as fallback and A2DP
         hearingAidConnected(mHearingAidDevice);
         leAudioConnected(mLeAudioDevice);
         a2dpConnected(mA2dpDevice, false);
         hearingAidActiveDeviceChanged(null);
-        leAudioActiveDeviceChanged(null);
-        a2dpActiveDeviceChanged(mA2dpDevice);
+        leAudioActiveDeviceChanged(mLeAudioDevice);
+        a2dpActiveDeviceChanged(null);
         mTestLooper.dispatchAll();
-        assertThat(mActiveDeviceManager.getA2dpActiveDevice()).isEqualTo(mA2dpDevice);
-        Mockito.clearInvocations(mLeAudioService);
-        Mockito.clearInvocations(mHearingAidService);
-        Mockito.clearInvocations(mA2dpService);
+        assertThat(mActiveDeviceManager.getLeAudioActiveDevice()).isEqualTo(mLeAudioDevice);
+        Mockito.clearInvocations(mLeAudioService, mA2dpService, mHearingAidService);
+
+        // Set A2DP device as active.
+        mActiveDeviceManager.setActiveDevice(mA2dpDevice, BluetoothAdapter.ACTIVE_DEVICE_ALL);
+        mTestLooper.dispatchAll();
+        verify(mA2dpService).setActiveDevice(mA2dpDevice);
+        Mockito.clearInvocations(mLeAudioService, mA2dpService, mHearingAidService);
 
         doReturn(mA2dpDevice).when(mA2dpService).getActiveDevice();
-
-        // Set LE Audio device as active.
-        doReturn(List.of(mHearingAidDevice)).when(mHearingAidService).getActiveDevices();
-        mActiveDeviceManager.setActiveDevice(mLeAudioDevice, BluetoothAdapter.ACTIVE_DEVICE_ALL);
-
-        // Simulate A2DP device disconnecting.
-        leAudioDisconnected(mA2dpDevice);
+        // Simulate LE Audio device reported inactive.
+        leAudioActiveDeviceChanged(null);
         mTestLooper.dispatchAll();
-
-        // Fallback should be prevented because mLeAudioDevice is pending to be active.
-        // So, no other device should become active for A2DP.
+        // No other device should become active
         verify(mA2dpService, never()).setActiveDevice(any());
         verify(mHearingAidService, never()).setActiveDevice(any());
 
-        // Now, let the LE Audio active device change happen.
+        // Now, let the mA2dpDevice active device change happen.
+        a2dpActiveDeviceChanged(mA2dpDevice);
+        mTestLooper.dispatchAll();
+        assertThat(mActiveDeviceManager.getLeAudioActiveDevice()).isNull();
+        assertThat(mActiveDeviceManager.getA2dpActiveDevice()).isEqualTo(mA2dpDevice);
+    }
+
+    /**
+     * Fallback not triggered when device is pending active.
+     *
+     * <pre>
+     * Steps:
+     * 1. Connect Hearing Aid, LE Audio, and HFP devices.
+     * 2. Set LE Audio as active.
+     * 3. Set HFP as pending active.
+     * 4. Deactivate LE Audio device.
+     * 5. Verify no fallback to Hearing Aid.
+     * 6. Complete HFP activation.
+     * 7. Verify HFP is active and LE Audio inactive.
+     * </pre>
+     */
+    @Test
+    @EnableFlags(Flags.FLAG_ADM_USE_SET_ACTIVE_DEVICE_HELPERS)
+    public void fallbackNotTriggeredWhenDevicePendingActive_leAudioDeactivatingHfpActivating() {
+        // manually handle active device changes.
+        doReturn(true).when(mHearingAidService).setActiveDevice(any());
+        doReturn(true).when(mHeadsetService).setActiveDevice(any());
+        doReturn(true).when(mLeAudioService).setActiveDevice(any());
+        doReturn(true).when(mHearingAidService).removeActiveDevice(anyBoolean());
+        doReturn(true).when(mLeAudioService).removeActiveDevice(anyBoolean());
+
+        // Three devices connected: Le Audio active, ASHA as fallback and HFP
+        hearingAidConnected(mHearingAidDevice);
+        leAudioConnected(mLeAudioDevice);
+        headsetConnected(mHeadsetDevice, false);
+        hearingAidActiveDeviceChanged(null);
+        leAudioActiveDeviceChanged(mLeAudioDevice);
+        headsetActiveDeviceChanged(null);
+        mTestLooper.dispatchAll();
+        assertThat(mActiveDeviceManager.getLeAudioActiveDevice()).isEqualTo(mLeAudioDevice);
+        Mockito.clearInvocations(mLeAudioService, mHeadsetService, mHearingAidService);
+
+        // Set HFP device as active.
+        mActiveDeviceManager.setActiveDevice(mHeadsetDevice, BluetoothAdapter.ACTIVE_DEVICE_ALL);
+        mTestLooper.dispatchAll();
+        verify(mHeadsetService).setActiveDevice(mHeadsetDevice);
+        Mockito.clearInvocations(mLeAudioService, mHeadsetService, mHearingAidService);
+
+        // Simulate LE Audio device reported inactive.
+        leAudioActiveDeviceChanged(null);
+        mTestLooper.dispatchAll();
+        // No other device should become active
+        verify(mHeadsetService, never()).setActiveDevice(any());
+        verify(mHearingAidService, never()).setActiveDevice(any());
+
+        // Now, let the mHeadsetDevice active device change happen.
+        headsetActiveDeviceChanged(mHeadsetDevice);
+        mTestLooper.dispatchAll();
+        assertThat(mActiveDeviceManager.getLeAudioActiveDevice()).isNull();
+        assertThat(mActiveDeviceManager.getHfpActiveDevice()).isEqualTo(mHeadsetDevice);
+    }
+
+    /**
+     * Fallback not triggered when device is pending active.
+     *
+     * <pre>
+     * Steps:
+     * 1. Connect Hearing Aid, LE Audio, and other Hearing Aid devices.
+     * 2. Set LE Audio as active.
+     * 3. Set Hearing Aid as pending active.
+     * 4. Deactivate LE Audio device.
+     * 5. Verify no fallback to Hearing Aid.
+     * 6. Complete Hearing Aid activation.
+     * 7. Verify Hearing Aid is active and LE Audio inactive.
+     * </pre>
+     */
+    @Test
+    @EnableFlags(Flags.FLAG_ADM_USE_SET_ACTIVE_DEVICE_HELPERS)
+    public void fallbackNotTriggeredWhenDevicePendingActive_leAudioDeactivatingAshaActivating() {
+        // manually handle active device changes.
+        doReturn(true).when(mHearingAidService).setActiveDevice(any());
+        doReturn(true).when(mLeAudioService).setActiveDevice(any());
+        doReturn(true).when(mHearingAidService).removeActiveDevice(anyBoolean());
+        doReturn(true).when(mLeAudioService).removeActiveDevice(anyBoolean());
+
+        // Three devices connected: Le Audio active, ASHA as fallback and second ASHA
+        hearingAidConnected(mSecondaryAudioDevice);
+        hearingAidConnected(mHearingAidDevice);
+        leAudioConnected(mLeAudioDevice);
+        hearingAidActiveDeviceChanged(null);
+        leAudioActiveDeviceChanged(mLeAudioDevice);
+
+        List<BluetoothDevice> connectedHearingAidDevices = new ArrayList<>();
+        connectedHearingAidDevices.add(mSecondaryAudioDevice);
+        doReturn(HEARING_AID_HI_SYNC_ID + 1)
+                .when(mHearingAidService)
+                .getHiSyncId(mSecondaryAudioDevice);
+        doReturn(connectedHearingAidDevices)
+                .when(mHearingAidService)
+                .getConnectedPeerDevices(HEARING_AID_HI_SYNC_ID + 1);
+        doReturn(CONNECTION_POLICY_ALLOWED)
+                .when(mHearingAidService)
+                .getConnectionPolicy(mSecondaryAudioDevice);
+        doReturn(CONNECTION_POLICY_FORBIDDEN)
+                .when(mHeadsetService)
+                .getConnectionPolicy(mSecondaryAudioDevice);
+        doReturn(CONNECTION_POLICY_FORBIDDEN)
+                .when(mA2dpService)
+                .getConnectionPolicy(mSecondaryAudioDevice);
+
+        mTestLooper.dispatchAll();
+        assertThat(mActiveDeviceManager.getLeAudioActiveDevice()).isEqualTo(mLeAudioDevice);
+        Mockito.clearInvocations(mLeAudioService, mA2dpService, mHearingAidService);
+
+        // Set ASHA device as active.
+        mActiveDeviceManager.setActiveDevice(
+                mSecondaryAudioDevice, BluetoothAdapter.ACTIVE_DEVICE_ALL);
+        mTestLooper.dispatchAll();
+        verify(mHearingAidService).setActiveDevice(mSecondaryAudioDevice);
+        Mockito.clearInvocations(mLeAudioService, mHearingAidService);
+
+        doReturn(Arrays.asList(mSecondaryAudioDevice, null))
+                .when(mHearingAidService)
+                .getActiveDevices();
+        // Simulate LE Audio device reported inactive.
+        leAudioActiveDeviceChanged(null);
+        mTestLooper.dispatchAll();
+        // No other device should become active
+        verify(mHearingAidService, never()).setActiveDevice(any());
+
+        // Now, let the mSecondaryAudioDevice active device change happen.
+        hearingAidActiveDeviceChanged(mSecondaryAudioDevice);
+        mTestLooper.dispatchAll();
+        assertThat(mActiveDeviceManager.getLeAudioActiveDevice()).isNull();
+        assertThat(mActiveDeviceManager.getHearingAidActiveDevices())
+                .contains(mSecondaryAudioDevice);
+    }
+
+    /**
+     * Fallback not triggered when device is pending active.
+     *
+     * <pre>
+     * Steps:
+     * 1. Connect Hearing Aid, LE Audio, and HFP devices.
+     * 2. Set HFP as active.
+     * 3. Set LE Audio as pending active.
+     * 4. Deactivate HFP device.
+     * 5. Verify no fallback to Hearing Aid.
+     * 6. Complete LE Audio activation.
+     * 7. Verify LE Audio is active and HFP inactive.
+     * </pre>
+     */
+    @Test
+    @EnableFlags(Flags.FLAG_ADM_USE_SET_ACTIVE_DEVICE_HELPERS)
+    public void fallbackNotTriggeredWhenDevicePendingActive_hfpDeactivatingleAudioActivating() {
+        // manually handle active device changes.
+        doReturn(true).when(mHearingAidService).setActiveDevice(any());
+        doReturn(true).when(mHeadsetService).setActiveDevice(any());
+        doReturn(true).when(mLeAudioService).setActiveDevice(any());
+        doReturn(true).when(mHearingAidService).removeActiveDevice(anyBoolean());
+        doReturn(true).when(mLeAudioService).removeActiveDevice(anyBoolean());
+
+        // Three devices connected: HFP active, ASHA as fallback and LE Audio
+        hearingAidConnected(mHearingAidDevice);
+        leAudioConnected(mLeAudioDevice);
+        headsetConnected(mHeadsetDevice, false);
+        hearingAidActiveDeviceChanged(null);
+        leAudioActiveDeviceChanged(null);
+        headsetActiveDeviceChanged(mHeadsetDevice);
+        mTestLooper.dispatchAll();
+        assertThat(mActiveDeviceManager.getHfpActiveDevice()).isEqualTo(mHeadsetDevice);
+        Mockito.clearInvocations(mLeAudioService, mHeadsetService, mHearingAidService);
+
+        // Set LE Audio device as active.
+        mActiveDeviceManager.setActiveDevice(mLeAudioDevice, BluetoothAdapter.ACTIVE_DEVICE_ALL);
+        mTestLooper.dispatchAll();
+        verify(mLeAudioService).setActiveDevice(mLeAudioDevice);
+        Mockito.clearInvocations(mLeAudioService, mHeadsetService, mHearingAidService);
+
+        doReturn(List.of(mLeAudioDevice)).when(mLeAudioService).getActiveDevices();
+        // Simulate HFP device reported inactive.
+        headsetActiveDeviceChanged(null);
+        mTestLooper.dispatchAll();
+        // No other device should become active
+        verify(mLeAudioService, never()).setActiveDevice(any());
+        verify(mHearingAidService, never()).setActiveDevice(any());
+
+        // Now, let the mHeadsetDevice active device change happen.
         leAudioActiveDeviceChanged(mLeAudioDevice);
         mTestLooper.dispatchAll();
+        assertThat(mActiveDeviceManager.getHfpActiveDevice()).isNull();
         assertThat(mActiveDeviceManager.getLeAudioActiveDevice()).isEqualTo(mLeAudioDevice);
     }
 
@@ -2992,7 +3176,6 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
      * </pre>
      */
     @Test
-    @EnableFlags(Flags.FLAG_ADM_SUSPEND_FALLBACK_DURING_CHANGE)
     public void fallbackAllowedWhenPendingDeviceDisconnects() {
         // manually handle active device changes.
         doReturn(true).when(mHearingAidService).setActiveDevice(any());
@@ -4345,8 +4528,6 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
      * </pre>
      */
     @Test
-    @DisableFlags(Flags.FLAG_ADM_USE_SET_ACTIVE_DEVICE_HELPERS)
-    @DisableFlags(Flags.FLAG_ADM_FIX_FALLBACK_DEVICE_SEARCH)
     public void setActiveDevice_leAudioToHfp() {
         // manually handle active device changes.
         doReturn(true).when(mA2dpService).setActiveDevice(any());

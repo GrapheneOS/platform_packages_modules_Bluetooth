@@ -270,7 +270,7 @@ tGATT_STATUS BTA_GATTC_RegisterForNotifications(AppId app_id, const RawAddress& 
   }
 
   p_clreg = bta_gattc_cl_get_regcb(app_id);
-  if (p_clreg != NULL) {
+  if (p_clreg != nullptr) {
     for (i = 0; i < BTA_GATTC_NOTIF_REG_MAX; i++) {
       if (p_clreg->notif_reg[i].in_use && p_clreg->notif_reg[i].remote_bda == bda &&
           p_clreg->notif_reg[i].handle == handle) {
@@ -315,7 +315,7 @@ tGATT_STATUS BTA_GATTC_DeregisterForNotifications(AppId app_id, const RawAddress
   }
 
   tBTA_GATTC_RCB* p_clreg = bta_gattc_cl_get_regcb(app_id);
-  if (p_clreg == NULL) {
+  if (p_clreg == nullptr) {
     log::error("app_id={} not registered bd_addr={}", app_id, bda);
     return GATT_ILLEGAL_PARAMETER;
   }

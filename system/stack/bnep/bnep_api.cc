@@ -109,12 +109,12 @@ tBNEP_RESULT BNEP_Register(tBNEP_REGISTER* p_reg_info) {
  ******************************************************************************/
 void BNEP_Deregister(void) {
   /* Clear all the call backs registered */
-  bnep_cb.p_conn_ind_cb = NULL;
-  bnep_cb.p_conn_state_cb = NULL;
-  bnep_cb.p_data_ind_cb = NULL;
-  bnep_cb.p_data_buf_cb = NULL;
-  bnep_cb.p_filter_ind_cb = NULL;
-  bnep_cb.p_mfilter_ind_cb = NULL;
+  bnep_cb.p_conn_ind_cb = nullptr;
+  bnep_cb.p_conn_state_cb = nullptr;
+  bnep_cb.p_data_ind_cb = nullptr;
+  bnep_cb.p_data_buf_cb = nullptr;
+  bnep_cb.p_filter_ind_cb = nullptr;
+  bnep_cb.p_mfilter_ind_cb = nullptr;
 
   bnep_cb.profile_registered = false;
   stack::l2cap::get_interface().L2CA_Deregister(BT_PSM_BNEP);
@@ -150,7 +150,7 @@ tBNEP_RESULT BNEP_Connect(const RawAddress& p_rem_bda, const Uuid& src_uuid, con
 
   if (!p_bcb) {
     p_bcb = bnepu_allocate_bcb(p_rem_bda);
-    if (p_bcb == NULL) {
+    if (p_bcb == nullptr) {
       return BNEP_NO_RESOURCES;
     }
   } else if (p_bcb->con_state != BNEP_STATE_CONNECTED) {

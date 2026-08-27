@@ -64,7 +64,7 @@ using namespace bluetooth;
  *
  ******************************************************************************/
 static void bta_pan_pm_conn_busy(tBTA_PAN_SCB* p_scb) {
-  if ((p_scb != NULL) && (p_scb->state != BTA_PAN_IDLE_ST)) {
+  if ((p_scb != nullptr) && (p_scb->state != BTA_PAN_IDLE_ST)) {
     bta_sys_busy(BTA_ID_PAN, p_scb->app_id, p_scb->bd_addr);
   }
 }
@@ -81,7 +81,7 @@ static void bta_pan_pm_conn_busy(tBTA_PAN_SCB* p_scb) {
  *
  ******************************************************************************/
 static void bta_pan_pm_conn_idle(tBTA_PAN_SCB* p_scb) {
-  if ((p_scb != NULL) && (p_scb->state != BTA_PAN_IDLE_ST)) {
+  if ((p_scb != nullptr) && (p_scb->state != BTA_PAN_IDLE_ST)) {
     bta_sys_idle(BTA_ID_PAN, p_scb->app_id, p_scb->bd_addr);
   }
 }
@@ -104,7 +104,7 @@ static void bta_pan_conn_state_cback(uint16_t handle, const RawAddress& bd_addr,
   if ((state == PAN_SUCCESS) && !is_role_change) {
     p_buf->hdr.event = BTA_PAN_CONN_OPEN_EVT;
     p_scb = bta_pan_scb_by_handle(handle);
-    if (p_scb == NULL) {
+    if (p_scb == nullptr) {
       /* allocate an scb */
       p_scb = bta_pan_scb_alloc();
     }
@@ -152,7 +152,7 @@ static void bta_pan_data_flow_cb(uint16_t handle, tPAN_RESULT result) {
   tBTA_PAN_SCB* p_scb;
 
   p_scb = bta_pan_scb_by_handle(handle);
-  if (p_scb == NULL) {
+  if (p_scb == nullptr) {
     return;
   }
 
@@ -182,11 +182,11 @@ static void bta_pan_data_buf_ind_cback(uint16_t handle, const RawAddress& src,
                                        const RawAddress& dst, uint16_t protocol, BT_HDR* p_buf,
                                        bool ext, bool forward) {
   tBTA_PAN_SCB* p_scb = bta_pan_scb_by_handle(handle);
-  if (p_scb == NULL) {
+  if (p_scb == nullptr) {
     return;
   }
 
-  if (p_scb->data_queue == NULL) {
+  if (p_scb->data_queue == nullptr) {
     log::error("data_queue is NULL for handle: {}", handle);
     return;
   }
@@ -260,7 +260,7 @@ static void bta_pan_mfilt_ind_cback(uint16_t handle, bool indication, tPAN_RESUL
  *
  ******************************************************************************/
 static bool bta_pan_has_multiple_connections(uint8_t app_id) {
-  tBTA_PAN_SCB* p_scb = NULL;
+  tBTA_PAN_SCB* p_scb = nullptr;
   bool found = false;
   RawAddress bd_addr;
 
@@ -308,9 +308,9 @@ void bta_pan_enable(tBTA_PAN_DATA* p_data) {
   bta_pan_cb.p_cback = p_data->api_enable.p_cback;
 
   reg_data.pan_conn_state_cb = bta_pan_conn_state_cback;
-  reg_data.pan_bridge_req_cb = NULL;
+  reg_data.pan_bridge_req_cb = nullptr;
   reg_data.pan_data_buf_ind_cb = bta_pan_data_buf_ind_cback;
-  reg_data.pan_data_ind_cb = NULL;
+  reg_data.pan_data_ind_cb = nullptr;
   reg_data.pan_pfilt_ind_cb = bta_pan_pfilt_ind_cback;
   reg_data.pan_mfilt_ind_cb = bta_pan_mfilt_ind_cback;
   reg_data.pan_tx_data_flow_cb = bta_pan_data_flow_cb;
@@ -318,7 +318,7 @@ void bta_pan_enable(tBTA_PAN_DATA* p_data) {
   PAN_Register(&reg_data);
 
   bta_pan_cb.flow_mask = bta_pan_co_init(&bta_pan_cb.q_level);
-  bta_pan_cb.p_cback(BTA_PAN_ENABLE_EVT, NULL);
+  bta_pan_cb.p_cback(BTA_PAN_ENABLE_EVT, nullptr);
 }
 
 /*******************************************************************************
@@ -394,7 +394,7 @@ void bta_pan_disable(void) {
   /* free all queued up data buffers */
   for (i = 0; i < BTA_PAN_NUM_CONN; i++, p_scb++) {
     if (p_scb->in_use) {
-      while ((p_buf = (BT_HDR*)fixed_queue_try_dequeue(p_scb->data_queue)) != NULL) {
+      while ((p_buf = (BT_HDR*)fixed_queue_try_dequeue(p_scb->data_queue)) != nullptr) {
         osi_free(p_buf);
       }
 
@@ -529,7 +529,7 @@ void bta_pan_conn_close(tBTA_PAN_SCB* p_scb, tBTA_PAN_DATA* p_data) {
   bta_sys_conn_close(BTA_ID_PAN, p_scb->app_id, p_scb->bd_addr);
 
   /* free all queued up data buffers */
-  while ((p_buf = (BT_HDR*)fixed_queue_try_dequeue(p_scb->data_queue)) != NULL) {
+  while ((p_buf = (BT_HDR*)fixed_queue_try_dequeue(p_scb->data_queue)) != nullptr) {
     osi_free(p_buf);
   }
 

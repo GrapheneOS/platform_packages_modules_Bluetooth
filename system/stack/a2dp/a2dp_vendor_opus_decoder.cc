@@ -135,7 +135,7 @@ bool a2dp_vendor_opus_decoder_decode_packet(BT_HDR* p_buf) {
   if (ret_val < OPUS_OK) {
     log::error("Opus DecodeFrame failed {}, applying concealment", ret_val);
     ret_val = opus_decode(
-            a2dp_opus_decoder_cb.opus_handle, NULL, 0, a2dp_opus_decoder_cb.decode_buf,
+            a2dp_opus_decoder_cb.opus_handle, nullptr, 0, a2dp_opus_decoder_cb.decode_buf,
             A2DP_OPUS_DECODE_BUFFER_LENGTH / (A2DP_OPUS_CODEC_OUTPUT_CHS * sizeof(int16_t)),
             0 /* flags */);
   }

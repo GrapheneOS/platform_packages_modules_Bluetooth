@@ -139,7 +139,7 @@ void a2dp_vendor_aptx_encoder_init(const tA2DP_ENCODER_INIT_PEER_PARAMS* p_peer_
   a2dp_aptx_encoder_cb.use_SCMS_T = false;
 
   a2dp_aptx_encoder_cb.aptx_encoder_state = osi_malloc(aptx_api.sizeof_params_func());
-  if (a2dp_aptx_encoder_cb.aptx_encoder_state != NULL) {
+  if (a2dp_aptx_encoder_cb.aptx_encoder_state != nullptr) {
     aptx_api.init_func(a2dp_aptx_encoder_cb.aptx_encoder_state, 0);
   } else {
     log::error("Cannot allocate aptX encoder state");

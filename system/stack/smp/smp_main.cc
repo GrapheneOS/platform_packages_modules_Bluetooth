@@ -864,7 +864,7 @@ static const tSMP_SM_TBL smp_state_table[][2] = {
         {smp_central_wait_for_app_response_table, smp_peripheral_wait_for_app_response_table},
 
         /* SMP_STATE_SEC_REQ_PENDING */
-        {NULL, smp_peripheral_sec_request_table},
+        {nullptr, smp_peripheral_sec_request_table},
 
         /* SMP_STATE_PAIR_REQ_RSP */
         {smp_central_pair_request_response_table, smp_peripheral_pair_request_response_table},

@@ -145,7 +145,7 @@ tBTA_PAN_SCB* bta_pan_scb_alloc(void) {
 
   if (i == BTA_PAN_NUM_CONN) {
     /* out of scbs */
-    p_scb = NULL;
+    p_scb = nullptr;
     log::warn("Out of scbs");
   }
   return p_scb;
@@ -234,7 +234,7 @@ static void bta_pan_api_open(tBTA_PAN_DATA* p_data) {
 
   /* allocate an scb */
   p_scb = bta_pan_scb_alloc();
-  if (p_scb != NULL) {
+  if (p_scb != nullptr) {
     bta_pan_open(p_scb, p_data);
   } else {
     bta_pan.open.bd_addr = p_data->api_open.bd_addr;
@@ -254,7 +254,7 @@ static void bta_pan_api_open(tBTA_PAN_DATA* p_data) {
  ******************************************************************************/
 void bta_pan_scb_dealloc(tBTA_PAN_SCB* p_scb) {
   log::verbose("bta_pan_scb_dealloc {}", bta_pan_scb_to_idx(p_scb));
-  fixed_queue_free(p_scb->data_queue, NULL);
+  fixed_queue_free(p_scb->data_queue, nullptr);
   memset(p_scb, 0, sizeof(tBTA_PAN_SCB));
 }
 
@@ -293,7 +293,7 @@ tBTA_PAN_SCB* bta_pan_scb_by_handle(uint16_t handle) {
 
   log::warn("No scb for handle {}", handle);
 
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -335,7 +335,7 @@ bool bta_pan_hdl_event(const BT_HDR_RIGID* p_msg) {
     case BTA_PAN_CI_RX_WRITEBUF_EVT:
       freebuf = false;
       p_scb = bta_pan_scb_by_handle(p_msg->layer_specific);
-      if (p_scb != NULL) {
+      if (p_scb != nullptr) {
         bta_pan_sm_execute(p_scb, p_msg->event, (tBTA_PAN_DATA*)p_msg);
       }
       break;
@@ -343,7 +343,7 @@ bool bta_pan_hdl_event(const BT_HDR_RIGID* p_msg) {
     /* all other events */
     default:
       p_scb = bta_pan_scb_by_handle(p_msg->layer_specific);
-      if (p_scb != NULL) {
+      if (p_scb != nullptr) {
         bta_pan_sm_execute(p_scb, p_msg->event, (tBTA_PAN_DATA*)p_msg);
       }
       break;

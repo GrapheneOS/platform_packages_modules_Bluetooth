@@ -43,8 +43,8 @@ static jmethodID method_onHandshake;
 static jmethodID method_onVirtualUnplug;
 static jmethodID method_onGetIdleTime;
 
-static const bthh_interface_t* sBluetoothHidInterface = NULL;
-static jobject mCallbacksObj = NULL;
+static const bthh_interface_t* sBluetoothHidInterface = nullptr;
+static jobject mCallbacksObj = nullptr;
 static jfieldID sCallbacksField;
 static std::shared_timed_mutex mCallbacks_mutex;
 
@@ -168,7 +168,7 @@ static void get_idle_time_callback(RawAddress bd_addr, tBLE_ADDR_TYPE addr_type,
 }
 
 static bthh_callbacks_t sBluetoothHidCallbacks = {
-        sizeof(sBluetoothHidCallbacks), connection_state_callback, NULL,
+        sizeof(sBluetoothHidCallbacks), connection_state_callback, nullptr,
         get_protocol_mode_callback,     get_idle_time_callback,    get_report_callback,
         virtual_unplug_callback,        handshake_callback};
 
@@ -176,25 +176,25 @@ static bthh_callbacks_t sBluetoothHidCallbacks = {
 static void initializeNative(JNIEnv* env, jobject object) {
   std::unique_lock<std::shared_timed_mutex> lock(mCallbacks_mutex);
   const bt_interface_t* btInf = getBluetoothInterface();
-  if (btInf == NULL) {
+  if (btInf == nullptr) {
     log::error("Bluetooth module is not loaded");
     return;
   }
 
-  if (sBluetoothHidInterface != NULL) {
+  if (sBluetoothHidInterface != nullptr) {
     log::warn("Cleaning up Bluetooth HID Interface before initializing...");
     sBluetoothHidInterface->cleanup();
-    sBluetoothHidInterface = NULL;
+    sBluetoothHidInterface = nullptr;
   }
 
-  if (mCallbacksObj != NULL) {
+  if (mCallbacksObj != nullptr) {
     log::warn("Cleaning up Bluetooth GID callback object");
     env->DeleteGlobalRef(mCallbacksObj);
-    mCallbacksObj = NULL;
+    mCallbacksObj = nullptr;
   }
 
   sBluetoothHidInterface = (bthh_interface_t*)btInf->get_profile_interface(BT_PROFILE_HIDHOST_ID);
-  if (sBluetoothHidInterface == NULL) {
+  if (sBluetoothHidInterface == nullptr) {
     log::error("Failed to get Bluetooth HID Interface");
     return;
   }
@@ -202,7 +202,7 @@ static void initializeNative(JNIEnv* env, jobject object) {
   BtStatus status = sBluetoothHidInterface->init(&sBluetoothHidCallbacks);
   if (!status) {
     log::error("Failed to initialize Bluetooth HID, status: {}", status);
-    sBluetoothHidInterface = NULL;
+    sBluetoothHidInterface = nullptr;
     return;
   }
 
@@ -216,21 +216,21 @@ static void cleanupNative(JNIEnv* env, jobject /* object */) {
   std::unique_lock<std::shared_timed_mutex> lock(mCallbacks_mutex);
   const bt_interface_t* btInf = getBluetoothInterface();
 
-  if (btInf == NULL) {
+  if (btInf == nullptr) {
     log::error("Bluetooth module is not loaded");
     return;
   }
 
-  if (sBluetoothHidInterface != NULL) {
+  if (sBluetoothHidInterface != nullptr) {
     log::warn("Cleaning up Bluetooth HID Interface...");
     sBluetoothHidInterface->cleanup();
-    sBluetoothHidInterface = NULL;
+    sBluetoothHidInterface = nullptr;
   }
 
-  if (mCallbacksObj != NULL) {
+  if (mCallbacksObj != nullptr) {
     log::warn("Cleaning up Bluetooth GID callback object");
     env->DeleteGlobalRef(mCallbacksObj);
-    mCallbacksObj = NULL;
+    mCallbacksObj = nullptr;
   }
 }
 
@@ -358,7 +358,7 @@ static jboolean setReportNative(JNIEnv* env, jobject /* object */, jbyteArray ad
   }
 
   jint rType = reportType;
-  const char* c_report = env->GetStringUTFChars(report, NULL);
+  const char* c_report = env->GetStringUTFChars(report, nullptr);
 
   RawAddress bd_addr = addressFromJByteArray(env, address);
   jboolean ret = JNI_TRUE;
@@ -383,7 +383,7 @@ static jboolean sendDataNative(JNIEnv* env, jobject /* object */, jbyteArray add
   }
 
   RawAddress bd_addr = addressFromJByteArray(env, address);
-  const char* c_report = env->GetStringUTFChars(report, NULL);
+  const char* c_report = env->GetStringUTFChars(report, nullptr);
 
   BtStatus status = sBluetoothHidInterface->send_data(bd_addr, (tBLE_ADDR_TYPE)address_type,
                                                       (tBT_TRANSPORT)transport, (char*)c_report);

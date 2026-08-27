@@ -118,7 +118,7 @@ tBTM_STATUS BTM_PmRegister(uint8_t mask, uint8_t* p_pm_id, tBTM_PM_STATUS_CBACK*
 
   if (pm_reg_db.mask == BTM_PM_REC_NOT_USED) {
     /* if register for notification, should provide callback routine */
-    if (p_cb == NULL) {
+    if (p_cb == nullptr) {
       return tBTM_STATUS::BTM_ILLEGAL_VALUE;
     }
     pm_reg_db.cback = p_cb;
@@ -325,7 +325,7 @@ tBTM_STATUS BTM_SetSsrParams(const RawAddress& remote_bda, uint16_t max_lat, uin
  *
  ******************************************************************************/
 void btm_pm_reset(void) {
-  tBTM_PM_STATUS_CBACK* cb = NULL;
+  tBTM_PM_STATUS_CBACK* cb = nullptr;
 
   /* clear the pending request for application */
   if ((pm_pend_id != BTM_PM_SET_ONLY_ID) && (pm_reg_db.mask & BTM_PM_REG_SET)) {
@@ -334,7 +334,7 @@ void btm_pm_reset(void) {
 
   pm_reg_db.mask = BTM_PM_REC_NOT_USED;
 
-  if (cb != NULL && pm_pend_link != 0) {
+  if (cb != nullptr && pm_pend_link != 0) {
     const RawAddress raw_address = pm_mode_db[pm_pend_link].bda_;
     (*cb)(raw_address, BTM_PM_STS_ERROR, static_cast<uint16_t>(tBTM_STATUS::BTM_DEV_RESET),
           HCI_SUCCESS);
@@ -356,7 +356,7 @@ void btm_pm_reset(void) {
  ******************************************************************************/
 static tBTM_PM_PWR_MD* btm_pm_compare_modes(const tBTM_PM_PWR_MD* p_md1,
                                             const tBTM_PM_PWR_MD* p_md2, tBTM_PM_PWR_MD* p_res) {
-  if (p_md1 == NULL) {
+  if (p_md1 == nullptr) {
     *p_res = *p_md2;
     p_res->mode &= ~BTM_PM_MD_FORCE;
 
@@ -364,7 +364,7 @@ static tBTM_PM_PWR_MD* btm_pm_compare_modes(const tBTM_PM_PWR_MD* p_md1,
   }
 
   if (p_md2->mode == BTM_PM_MD_ACTIVE || p_md1->mode == BTM_PM_MD_ACTIVE) {
-    return NULL;
+    return nullptr;
   }
 
   /* check if force bit is involved */
@@ -388,7 +388,7 @@ static tBTM_PM_PWR_MD* btm_pm_compare_modes(const tBTM_PM_PWR_MD* p_md1,
 
   /* the intersection is NULL */
   if (p_res->max < p_res->min) {
-    return NULL;
+    return nullptr;
   }
 
   if (p_res->mode == BTM_PM_MD_SNIFF) {
@@ -412,9 +412,9 @@ static tBTM_PM_PWR_MD* btm_pm_compare_modes(const tBTM_PM_PWR_MD* p_md1,
  ******************************************************************************/
 static tBTM_PM_MODE btm_pm_get_set_mode(uint8_t pm_id, tBTM_PM_MCB* p_cb,
                                         const tBTM_PM_PWR_MD* p_mode, tBTM_PM_PWR_MD* p_res) {
-  tBTM_PM_PWR_MD* p_md = NULL;
+  tBTM_PM_PWR_MD* p_md = nullptr;
 
-  if (p_mode != NULL && p_mode->mode & BTM_PM_MD_FORCE) {
+  if (p_mode != nullptr && p_mode->mode & BTM_PM_MD_FORCE) {
     *p_res = *p_mode;
     p_res->mode &= ~BTM_PM_MD_FORCE;
     return p_res->mode;
@@ -427,7 +427,7 @@ static tBTM_PM_MODE btm_pm_get_set_mode(uint8_t pm_id, tBTM_PM_MCB* p_cb,
       return BTM_PM_MD_ACTIVE;
     } else {
       /* if registered parties give conflicting information, stay active */
-      if ((btm_pm_compare_modes(p_md, &p_cb->req_mode, p_res)) == NULL) {
+      if ((btm_pm_compare_modes(p_md, &p_cb->req_mode, p_res)) == nullptr) {
         return BTM_PM_MD_ACTIVE;
       }
       p_md = p_res;
@@ -435,7 +435,7 @@ static tBTM_PM_MODE btm_pm_get_set_mode(uint8_t pm_id, tBTM_PM_MCB* p_cb,
   }
 
   /* if the resulting mode is NULL(nobody registers SET), use the requested mode */
-  if (p_md == NULL) {
+  if (p_md == nullptr) {
     if (p_mode) {
       *p_res = *((tBTM_PM_PWR_MD*)p_mode);
     } else {
@@ -444,7 +444,7 @@ static tBTM_PM_MODE btm_pm_get_set_mode(uint8_t pm_id, tBTM_PM_MCB* p_cb,
     }
   } else {
     /* if the command is from unregistered party, compare the resulting mode from registered party*/
-    if ((pm_id == BTM_PM_SET_ONLY_ID) && ((btm_pm_compare_modes(p_mode, p_md, p_res)) == NULL)) {
+    if ((pm_id == BTM_PM_SET_ONLY_ID) && ((btm_pm_compare_modes(p_mode, p_md, p_res)) == nullptr)) {
       return BTM_PM_MD_ACTIVE;
     }
   }
@@ -553,7 +553,7 @@ static void btm_pm_continue_pending_mode_changes() {
     if (entry.second.state & BTM_PM_STORED_MASK) {
       entry.second.state &= ~BTM_PM_STORED_MASK;
       log::info("Found another link requiring power mode change:{}", entry.second.bda_);
-      btm_pm_snd_md_req(entry.second.handle_, BTM_PM_SET_ONLY_ID, entry.second.handle_, NULL);
+      btm_pm_snd_md_req(entry.second.handle_, BTM_PM_SET_ONLY_ID, entry.second.handle_, nullptr);
       return;
     }
   }
@@ -648,11 +648,11 @@ void btm_pm_proc_mode_change(tHCI_STATUS hci_status, uint16_t hci_handle, tHCI_M
 
   /* new request has been made. - post a message to BTU task */
   if (old_state & BTM_PM_STORED_MASK) {
-    btm_pm_snd_md_req(hci_handle, BTM_PM_SET_ONLY_ID, hci_handle, NULL);
+    btm_pm_snd_md_req(hci_handle, BTM_PM_SET_ONLY_ID, hci_handle, nullptr);
   } else {
     for (auto& entry : pm_mode_db) {
       if (entry.second.chg_ind) {
-        btm_pm_snd_md_req(entry.second.handle_, BTM_PM_SET_ONLY_ID, entry.second.handle_, NULL);
+        btm_pm_snd_md_req(entry.second.handle_, BTM_PM_SET_ONLY_ID, entry.second.handle_, nullptr);
         break;
       }
     }

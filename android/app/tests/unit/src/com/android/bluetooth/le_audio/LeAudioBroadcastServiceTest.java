@@ -192,6 +192,7 @@ public class LeAudioBroadcastServiceTest extends BaseRealStorageManagerTest {
     private final BluetoothDevice mDevice1 = getTestDevice(0);
     private final BluetoothDevice mDevice2 = getTestDevice(1);
     private final BluetoothDevice mBroadcastDevice = getTestDevice("FF:FF:FF:FF:FF:FF");
+    private boolean mOriginalDualModeAudioState;
 
     private LeAudioService mService;
     private InOrder mInOrder;
@@ -208,6 +209,9 @@ public class LeAudioBroadcastServiceTest extends BaseRealStorageManagerTest {
 
     @Before
     public void setUp() throws Exception {
+        mOriginalDualModeAudioState = Util.isDualModeAudioEnabled();
+        Util.setDualModeAudioStateForTesting(false);
+
         final var context = InstrumentationRegistry.getInstrumentation().getContext();
 
         mInOrder = inOrder(mAdapterService);
@@ -266,7 +270,10 @@ public class LeAudioBroadcastServiceTest extends BaseRealStorageManagerTest {
 
     @After
     public void tearDown() throws Exception {
-        mService.cleanup();
+        Util.setDualModeAudioStateForTesting(mOriginalDualModeAudioState);
+        if (mService != null) {
+            mService.cleanup();
+        }
         MetricsLogger.setInstanceForTesting(null);
     }
 

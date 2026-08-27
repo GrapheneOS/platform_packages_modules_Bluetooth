@@ -356,7 +356,7 @@ static void a2dp_aac_encoder_update(A2dpCodecConfig* a2dp_codec_config, bool* p_
   }
 
   // Mark the end of setting the encoder's parameters
-  aac_error = aacEncEncode(a2dp_aac_encoder_cb.aac_handle, NULL, NULL, NULL, NULL);
+  aac_error = aacEncEncode(a2dp_aac_encoder_cb.aac_handle, nullptr, nullptr, nullptr, nullptr);
   if (aac_error != AACENC_OK) {
     log::error("Cannot complete setting the AAC parameters: AAC error 0x{:x}", aac_error);
     return;  // TODO: Return an error?

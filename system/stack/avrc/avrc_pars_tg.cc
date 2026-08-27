@@ -130,7 +130,7 @@ static tAVRC_STS avrc_pars_vendor_cmd(tAVRC_MSG_VENDOR* p_msg, tAVRC_COMMAND* p_
   if (p_msg->vendor_len == 0) {
     return AVRC_STS_NO_ERROR;
   }
-  if (p_msg->p_vendor_data == NULL) {
+  if (p_msg->p_vendor_data == nullptr) {
     return AVRC_STS_INTERNAL_ERR;
   }
 
@@ -494,7 +494,7 @@ static tAVRC_STS avrc_pars_browsing_cmd(tAVRC_MSG_BROWSE* p_msg, tAVRC_COMMAND* 
         status = AVRC_STS_BAD_RANGE;
       }
       STREAM_TO_UINT8(p_result->get_items.attr_count, p);
-      p_result->get_items.p_attr_list = NULL;
+      p_result->get_items.p_attr_list = nullptr;
       if (p_result->get_items.attr_count && p_buf &&
           (p_result->get_items.attr_count != AVRC_FOLDER_ITEM_COUNT_NONE)) {
         p_result->get_items.p_attr_list = (uint32_t*)p_buf;
@@ -537,7 +537,7 @@ static tAVRC_STS avrc_pars_browsing_cmd(tAVRC_MSG_BROWSE* p_msg, tAVRC_COMMAND* 
       BE_STREAM_TO_ARRAY(p, p_result->get_attrs.uid, AVRC_UID_SIZE);
       BE_STREAM_TO_UINT16(p_result->get_attrs.uid_counter, p);
       BE_STREAM_TO_UINT8(p_result->get_attrs.attr_count, p);
-      p_result->get_attrs.p_attr_list = NULL;
+      p_result->get_attrs.p_attr_list = nullptr;
       if (p_result->get_attrs.attr_count && p_buf) {
         p_result->get_attrs.p_attr_list = (uint32_t*)p_buf;
         count = p_result->get_attrs.attr_count;

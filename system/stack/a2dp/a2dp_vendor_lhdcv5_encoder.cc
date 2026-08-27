@@ -668,10 +668,10 @@ static void a2dp_lhdcv5_get_num_frame_iteration(uint8_t* num_of_iterations, uint
 
 static BT_HDR* bt_buf_new(void) {
   BT_HDR* p_buf = (BT_HDR*)osi_malloc(BT_DEFAULT_BUFFER_SIZE);
-  if (p_buf == NULL) {
+  if (p_buf == nullptr) {
     // LeoKu(C): should not happen
     log::error("bt_buf_new failed!");
-    return NULL;
+    return nullptr;
   }
 
   p_buf->offset = A2DP_LHDC_OFFSET;
@@ -732,7 +732,7 @@ static void a2dp_lhdcV5_encode_frames(uint8_t nb_frame) {
 
   while (nb_frame) {
     // create a temp output buffer
-    if ((p_buf = bt_buf_new()) == NULL) {
+    if ((p_buf = bt_buf_new()) == nullptr) {
       log::error("create buf error");
       return;
     }

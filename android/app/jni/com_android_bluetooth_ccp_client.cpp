@@ -505,7 +505,7 @@ static void joinCallsNative(JNIEnv* env, jobject /* object */, jbyteArray addres
   RawAddress bd_addr = addressFromJByteArray(env, address);
 
   jsize len = env->GetArrayLength(call_indexes);
-  jint* indices = env->GetIntArrayElements(call_indexes, 0);
+  jint* indices = env->GetIntArrayElements(call_indexes, nullptr);
   if (indices == nullptr) {
     log::error("Failed to get int array elements for call_indexes");
     return;

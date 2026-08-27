@@ -368,7 +368,7 @@ class GattServiceBinder(internal var gattService: GattService?) :
     override fun connectionParameterUpdate(
         callback: ILeConnectionCallback,
         device: BluetoothDevice,
-        connectionPriority: Int,
+        @BluetoothGatt.ConnectionPriority connectionPriority: Int,
         source: AttributionSource,
     ) {
         leConnectionOnGattThreadEnforceConnect(source) {

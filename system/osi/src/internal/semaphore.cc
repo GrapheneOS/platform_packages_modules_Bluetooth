@@ -43,7 +43,7 @@ semaphore_t* semaphore_new(unsigned int value) {
   if (ret->fd == INVALID_FD) {
     log::error("unable to allocate semaphore: {}", strerror(errno));
     osi_free(ret);
-    ret = NULL;
+    ret = nullptr;
   }
   return ret;
 }
@@ -60,7 +60,7 @@ void semaphore_free(semaphore_t* semaphore) {
 }
 
 void semaphore_wait(semaphore_t* semaphore) {
-  log::assert_that(semaphore != NULL, "assert failed: semaphore != NULL");
+  log::assert_that(semaphore != nullptr, "assert failed: semaphore != NULL");
   log::assert_that(semaphore->fd != INVALID_FD, "assert failed: semaphore->fd != INVALID_FD");
 
   struct pollfd poll_fd = {
@@ -105,7 +105,7 @@ void semaphore_wait(semaphore_t* semaphore) {
 }
 
 bool semaphore_try_wait(semaphore_t* semaphore) {
-  log::assert_that(semaphore != NULL, "assert failed: semaphore != NULL");
+  log::assert_that(semaphore != nullptr, "assert failed: semaphore != NULL");
   log::assert_that(semaphore->fd != INVALID_FD, "assert failed: semaphore->fd != INVALID_FD");
 
   eventfd_t value;
@@ -114,7 +114,7 @@ bool semaphore_try_wait(semaphore_t* semaphore) {
 }
 
 void semaphore_post(semaphore_t* semaphore) {
-  log::assert_that(semaphore != NULL, "assert failed: semaphore != NULL");
+  log::assert_that(semaphore != nullptr, "assert failed: semaphore != NULL");
   log::assert_that(semaphore->fd != INVALID_FD, "assert failed: semaphore->fd != INVALID_FD");
 
   if (eventfd_write(semaphore->fd, 1ULL) == -1) {
@@ -123,7 +123,7 @@ void semaphore_post(semaphore_t* semaphore) {
 }
 
 int semaphore_get_fd(const semaphore_t* semaphore) {
-  log::assert_that(semaphore != NULL, "assert failed: semaphore != NULL");
+  log::assert_that(semaphore != nullptr, "assert failed: semaphore != NULL");
   log::assert_that(semaphore->fd != INVALID_FD, "assert failed: semaphore->fd != INVALID_FD");
   return semaphore->fd;
 }

@@ -19,15 +19,17 @@ from collections.abc import Sequence
 import datetime
 import os
 import time
-from typing import Any
+from typing import Any, Callable
 
 from mobly import asserts
 from mobly import utils
 from mobly.controllers import android_device
 from mobly.controllers.android_device_lib import adb
+from mobly.controllers.android_device_lib import apk_utils
 from mobly.snippet import errors
 
 
+_SNIPPET_APP_PACKAGE = "com.google.snippet.bluetooth"
 _BLUETOOTH_OPERATION_TIME = datetime.timedelta(seconds=20)
 
 # https://developer.android.com/reference/android/bluetooth/BluetoothAdapter#STATE_OFF
@@ -105,6 +107,10 @@ def wait_for_disconnection(
 
 def enable_btsnoop(ad: android_device.AndroidDevice):
   """Enables BTSnoop log and restarts Bluetooth if it was enabled."""
+  if not ad.is_adb_root:
+    ad.log.info("Device is not rooted, skipping btsnoop enable")
+    return
+
   try:
     current_mode = ad.adb.shell("getprop persist.bluetooth.btsnooplogmode")
     if isinstance(current_mode, bytes):
@@ -167,6 +173,10 @@ def collect_snoop_log(
     ad: android_device.AndroidDevice, prefix: str, log_path: str
 ):
   """Pulls btsnoop log from device and tries to parse it."""
+  if not ad.is_adb_root:
+    ad.log.info("Device is not rooted, skipping btsnoop log collection")
+    return
+
   # Try to pull btsnoop_hci.log
   remote_path = "/data/misc/bluetooth/logs/btsnoop_hci.log"
   local_path = os.path.join(log_path, f"{prefix}_btsnoop_hci.log")
@@ -191,23 +201,29 @@ def install_snippet_apk(ad: android_device.AndroidDevice, user_params: dict):
   if getattr(ad, "snippet_installed", False):
     ad.log.info("Snippet APK already installed in this run, skipping")
     return
-  apk_paths = (
-      user_params.get("files", {}).get("snippet_apk", [])
-      if "files" in user_params
-      else user_params.get("mh_files", {}).get("snippet_apk", [])
-  )
+
+  files = user_params.get("files", {})
+  if not files:
+    files = user_params.get('mh_files', {})
+  # The key is "build_apk" when triggered from xTS runner
+  apk_paths = files.get("build_apk", [])
+  if not apk_paths:
+    # They key is "CtsBluetoothSnippet" when triggered atest
+    apk_paths = files.get("CtsBluetoothSnippet", [])
+
   apk_path = None
   if apk_paths:
     apk_path = apk_paths[0]
-  try:
-    if apk_path and os.path.exists(apk_path):
-      ad.log.info(f"Installing snippet APK from {apk_path}")
-      ad.adb.install(["-r", "-g", apk_path])
-      ad.snippet_installed = True
-    else:
-      ad.log.warning(f"Snippet APK not found at {apk_path}")
-  except adb.AdbError as e:
-    ad.log.error(f"Failed to install snippet APK: {e}")
+
+  if apk_path and os.path.exists(apk_path):
+    ad.log.info("Uninnstalling existing snippet APK if any")
+    apk_utils.uninstall(ad, _SNIPPET_APP_PACKAGE)
+
+    ad.log.info(f"Installing snippet APK from {apk_path}")
+    ad.adb.install(["-r", "-g", apk_path])
+    ad.snippet_installed = True
+  else:
+    ad.log.warning(f"Snippet APK not found at {apk_path}")
 
 
 def create_test_data(prefix: str, length: int) -> str:
@@ -293,7 +309,7 @@ def setup_device(
   unlock_device(ad)
 
   install_snippet_apk(ad, user_params)
-  ad.load_snippet("bt", "com.google.snippet.bluetooth")
+  ad.load_snippet("bt", _SNIPPET_APP_PACKAGE)
 
   # Start a new activity with an input box to
   # 1. Make sure the test app is running in the foreground, otherwise the
@@ -305,6 +321,13 @@ def setup_device(
 
   # Enable BTSnoop log if it is supported.
   enable_btsnoop(ad)
+
+
+def reset_bt_state(ad: android_device.AndroidDevice) -> None:
+  """Resets Bluetooth state on the device."""
+  disable_bluetooth(ad)
+  ad.bt.btEnable()
+  clear_bonded_devices(ad)
 
 
 def disable_bluetooth(ad: android_device.AndroidDevice) -> None:
@@ -319,3 +342,25 @@ def disable_bluetooth(ad: android_device.AndroidDevice) -> None:
         str(e),
     )
     ad.adb.shell("cmd bluetooth_manager disable")
+
+
+def wait_until_predicate_true(
+    predicate: Callable[[], bool],
+    timeout: datetime.timedelta = _BLUETOOTH_OPERATION_TIME,
+    interval: datetime.timedelta = datetime.timedelta(seconds=1),
+    custom_error_msg: str | None = None,
+) -> None:
+  """Waits until the predicate returns true or the timeout is reached."""
+  start_time = time.time()
+  while time.time() - start_time < timeout.total_seconds():
+    if predicate():
+      return
+    time.sleep(interval.total_seconds())
+  error_msg = (
+      "Timed out waiting for predicate to be true after"
+      f" {timeout.total_seconds()} seconds"
+  )
+  if custom_error_msg is not None:
+    error_msg += f": {custom_error_msg}"
+
+  asserts.fail(error_msg)

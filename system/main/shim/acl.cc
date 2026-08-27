@@ -1094,7 +1094,7 @@ struct shim::Acl::impl {
 
 #define DUMPSYS_TAG "shim::acl"
 void DumpsysAcl(int fd) {
-  const tACL_CB& acl_cb = btm_cb.acl_cb_;
+  const BtmLinkCb& acl_cb = btm_cb.acl_cb_;
 
   LOG_DUMPSYS_TITLE(fd, DUMPSYS_TAG);
 
@@ -1102,9 +1102,8 @@ void DumpsysAcl(int fd) {
     shim::Stack::GetInstance()->GetAcl()->DumpConnectionHistory(fd);
   }
 
-  for (int i = 0; i < MAX_L2CAP_LINKS; i++) {
-    const tACL_CONN& link = acl_cb.acl_db[i];
-    if (!link.in_use) {
+  for (const auto& link : acl_cb.links) {
+    if (!link.InUse()) {
       continue;
     }
 

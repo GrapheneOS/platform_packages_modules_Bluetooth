@@ -102,7 +102,7 @@ static bool is_connected(const btif_hf_client_cb_t* cb);
 /*******************************************************************************
  *  Static variables
  ******************************************************************************/
-static bthf_client_callbacks_t* bt_hf_client_callbacks = NULL;
+static bthf_client_callbacks_t* bt_hf_client_callbacks = nullptr;
 
 static const char* dump_hf_client_conn_state(uint16_t event) {
   switch (event) {
@@ -248,7 +248,7 @@ static btif_hf_client_cb_t* btif_hf_client_allocate_cb() {
     }
   }
   log::error("unable to allocate control block");
-  return NULL;
+  return nullptr;
 }
 
 /*****************************************************************************
@@ -289,7 +289,7 @@ static BtStatus init(bthf_client_callbacks_t* callbacks) {
  ******************************************************************************/
 static BtStatus connect_int(const RawAddress bd_addr, uint16_t /*uuid*/) {
   btif_hf_client_cb_t* cb = btif_hf_client_allocate_cb();
-  if (cb == NULL) {
+  if (cb == nullptr) {
     log::error("could not allocate block!");
     return BtifStatus(BUSY);
   }
@@ -328,7 +328,7 @@ static BtStatus disconnect(const RawAddress bd_addr) {
   CHECK_BTHF_CLIENT_INIT();
 
   btif_hf_client_cb_t* cb = btif_hf_client_get_cb_by_bda(bd_addr);
-  if (cb != NULL) {
+  if (cb != nullptr) {
     BTA_HfClientClose(cb->handle);
     return BtifStatus();
   } else {
@@ -355,7 +355,7 @@ static BtStatus connect_audio(const RawAddress bd_addr) {
 
   if ((get_default_hf_client_features() & BTA_HF_CLIENT_FEAT_CODEC) &&
       (cb->peer_feat & BTA_HF_CLIENT_PEER_CODEC)) {
-    BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_BCC, 0, 0, NULL);
+    BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_BCC, 0, 0, nullptr);
   } else {
     BTA_HfClientAudioOpen(cb->handle);
   }
@@ -363,7 +363,7 @@ static BtStatus connect_audio(const RawAddress bd_addr) {
   /* Inform the application that the audio connection has been initiated
    * successfully */
   btif_transfer_context(btif_in_hf_client_generic_evt, BTIF_HF_CLIENT_CB_AUDIO_CONNECTING,
-                        (char*)&bd_addr, sizeof(RawAddress), NULL);
+                        (char*)&bd_addr, sizeof(RawAddress), nullptr);
   return BtifStatus();
 }
 
@@ -406,7 +406,7 @@ static BtStatus start_voice_recognition(const RawAddress bd_addr) {
   CHECK_BTHF_CLIENT_SLC_CONNECTED(cb);
 
   if (cb->peer_feat & BTA_HF_CLIENT_PEER_FEAT_VREC) {
-    BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_BVRA, 1, 0, NULL);
+    BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_BVRA, 1, 0, nullptr);
     return BtifStatus();
   }
   return BtifStatus(UNSUPPORTED);
@@ -430,7 +430,7 @@ static BtStatus stop_voice_recognition(const RawAddress bd_addr) {
   CHECK_BTHF_CLIENT_SLC_CONNECTED(cb);
 
   if (cb->peer_feat & BTA_HF_CLIENT_PEER_FEAT_VREC) {
-    BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_BVRA, 0, 0, NULL);
+    BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_BVRA, 0, 0, nullptr);
     return BtifStatus();
   }
   return BtifStatus(UNSUPPORTED);
@@ -456,10 +456,10 @@ static BtStatus volume_control(const RawAddress bd_addr, bthf_client_volume_type
 
   switch (type) {
     case BTHF_CLIENT_VOLUME_TYPE_SPK:
-      BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_VGS, volume, 0, NULL);
+      BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_VGS, volume, 0, nullptr);
       break;
     case BTHF_CLIENT_VOLUME_TYPE_MIC:
-      BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_VGM, volume, 0, NULL);
+      BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_VGM, volume, 0, nullptr);
       break;
     default:
       return BtifStatus(UNSUPPORTED);
@@ -492,7 +492,7 @@ static BtStatus dial(const RawAddress bd_addr, const char* number) {
   if (number && *number != '\0') {
     BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_ATD, 0, 0, number);
   } else {
-    BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_BLDN, 0, 0, NULL);
+    BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_BLDN, 0, 0, nullptr);
   }
   return BtifStatus();
 }
@@ -514,7 +514,7 @@ static BtStatus dial_memory(const RawAddress bd_addr, int location) {
 
   CHECK_BTHF_CLIENT_SLC_CONNECTED(cb);
 
-  BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_ATD, location, 0, NULL);
+  BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_ATD, location, 0, nullptr);
   return BtifStatus();
 }
 
@@ -539,33 +539,33 @@ static BtStatus handle_call_action(const RawAddress bd_addr, bthf_client_call_ac
   switch (action) {
     case BTHF_CLIENT_CALL_ACTION_CHLD_0:
       if (cb->chld_feat & BTA_HF_CLIENT_CHLD_REL) {
-        BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_CHLD, 0, 0, NULL);
+        BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_CHLD, 0, 0, nullptr);
         break;
       }
       return BtifStatus(UNSUPPORTED);
     case BTHF_CLIENT_CALL_ACTION_CHLD_1:
       // CHLD 1 is mandatory for 3 way calling
       if (cb->peer_feat & BTA_HF_CLIENT_PEER_FEAT_3WAY) {
-        BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_CHLD, 1, 0, NULL);
+        BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_CHLD, 1, 0, nullptr);
         break;
       }
       return BtifStatus(UNSUPPORTED);
     case BTHF_CLIENT_CALL_ACTION_CHLD_2:
       // CHLD 2 is mandatory for 3 way calling
       if (cb->peer_feat & BTA_HF_CLIENT_PEER_FEAT_3WAY) {
-        BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_CHLD, 2, 0, NULL);
+        BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_CHLD, 2, 0, nullptr);
         break;
       }
       return BtifStatus(UNSUPPORTED);
     case BTHF_CLIENT_CALL_ACTION_CHLD_3:
       if (cb->chld_feat & BTA_HF_CLIENT_CHLD_MERGE) {
-        BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_CHLD, 3, 0, NULL);
+        BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_CHLD, 3, 0, nullptr);
         break;
       }
       return BtifStatus(UNSUPPORTED);
     case BTHF_CLIENT_CALL_ACTION_CHLD_4:
       if (cb->chld_feat & BTA_HF_CLIENT_CHLD_MERGE_DETACH) {
-        BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_CHLD, 4, 0, NULL);
+        BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_CHLD, 4, 0, nullptr);
         break;
       }
       return BtifStatus(UNSUPPORTED);
@@ -574,7 +574,7 @@ static BtStatus handle_call_action(const RawAddress bd_addr, bthf_client_call_ac
         if (idx < 1) {
           return BtifStatus(UNHANDLED);
         }
-        BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_CHLD, 1, idx, NULL);
+        BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_CHLD, 1, idx, nullptr);
         break;
       }
       return BtifStatus(UNSUPPORTED);
@@ -583,24 +583,24 @@ static BtStatus handle_call_action(const RawAddress bd_addr, bthf_client_call_ac
         if (idx < 1) {
           return BtifStatus(UNHANDLED);
         }
-        BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_CHLD, 2, idx, NULL);
+        BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_CHLD, 2, idx, nullptr);
         break;
       }
       return BtifStatus(UNSUPPORTED);
     case BTHF_CLIENT_CALL_ACTION_ATA:
-      BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_ATA, 0, 0, NULL);
+      BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_ATA, 0, 0, nullptr);
       break;
     case BTHF_CLIENT_CALL_ACTION_CHUP:
-      BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_CHUP, 0, 0, NULL);
+      BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_CHUP, 0, 0, nullptr);
       break;
     case BTHF_CLIENT_CALL_ACTION_BTRH_0:
-      BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_BTRH, 0, 0, NULL);
+      BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_BTRH, 0, 0, nullptr);
       break;
     case BTHF_CLIENT_CALL_ACTION_BTRH_1:
-      BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_BTRH, 1, 0, NULL);
+      BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_BTRH, 1, 0, nullptr);
       break;
     case BTHF_CLIENT_CALL_ACTION_BTRH_2:
-      BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_BTRH, 2, 0, NULL);
+      BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_BTRH, 2, 0, nullptr);
       break;
     default:
       return BtifStatus(UNHANDLED);
@@ -627,7 +627,7 @@ static BtStatus query_current_calls(const RawAddress bd_addr) {
   CHECK_BTHF_CLIENT_SLC_CONNECTED(cb);
 
   if (cb->peer_feat & BTA_HF_CLIENT_PEER_ECS) {
-    BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_CLCC, 0, 0, NULL);
+    BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_CLCC, 0, 0, nullptr);
     return BtifStatus();
   }
 
@@ -651,7 +651,7 @@ static BtStatus query_current_operator_name(const RawAddress bd_addr) {
 
   CHECK_BTHF_CLIENT_SLC_CONNECTED(cb);
 
-  BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_COPS, 0, 0, NULL);
+  BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_COPS, 0, 0, nullptr);
   return BtifStatus();
 }
 
@@ -672,7 +672,7 @@ static BtStatus retrieve_subscriber_info(const RawAddress bd_addr) {
 
   CHECK_BTHF_CLIENT_SLC_CONNECTED(cb);
 
-  BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_CNUM, 0, 0, NULL);
+  BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_CNUM, 0, 0, nullptr);
   return BtifStatus();
 }
 
@@ -693,7 +693,7 @@ static BtStatus send_dtmf(const RawAddress bd_addr, char code) {
 
   CHECK_BTHF_CLIENT_SLC_CONNECTED(cb);
 
-  BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_VTS, code, 0, NULL);
+  BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_VTS, code, 0, nullptr);
   return BtifStatus();
 }
 
@@ -715,7 +715,7 @@ static BtStatus request_last_voice_tag_number(const RawAddress bd_addr) {
   CHECK_BTHF_CLIENT_SLC_CONNECTED(cb);
 
   if (cb->peer_feat & BTA_HF_CLIENT_PEER_VTAG) {
-    BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_BINP, 1, 0, NULL);
+    BTA_HfClientSendAT(cb->handle, BTA_HF_CLIENT_AT_CMD_BINP, 1, 0, nullptr);
     return BtifStatus();
   }
   return BtifStatus(UNSUPPORTED);
@@ -736,7 +736,7 @@ static void cleanup(void) {
   btif_queue_cleanup(UUID_SERVCLASS_HF_HANDSFREE);
   if (bt_hf_client_callbacks) {
     btif_disable_service(BTA_HFP_HS_SERVICE_ID);
-    do_in_jni_thread(base::BindOnce([]() { bt_hf_client_callbacks = NULL; }));
+    do_in_jni_thread(base::BindOnce([]() { bt_hf_client_callbacks = nullptr; }));
   }
 }
 
@@ -758,7 +758,7 @@ static BtStatus send_at_cmd(const RawAddress bd_addr, int cmd, int val1, int val
 
   CHECK_BTHF_CLIENT_SLC_CONNECTED(cb);
 
-  log::verbose("Cmd {} val1 {} val2 {} arg {}", cmd, val1, val2, (arg != NULL) ? arg : "<null>");
+  log::verbose("Cmd {} val1 {} val2 {} arg {}", cmd, val1, val2, (arg != nullptr) ? arg : "<null>");
   BTA_HfClientSendAT(cb->handle, cmd, val1, val2, arg);
 
   return BtifStatus();
@@ -872,16 +872,16 @@ static void btif_hf_client_upstreams_evt(uint16_t event, char* p_param) {
     return;
   }
   btif_hf_client_cb_t* cb = btif_hf_client_get_cb_by_bda(p_data->bd_addr);
-  if (cb == NULL && event == BTA_HF_CLIENT_OPEN_EVT) {
+  if (cb == nullptr && event == BTA_HF_CLIENT_OPEN_EVT) {
     log::verbose("event BTA_HF_CLIENT_OPEN_EVT allocating block");
     cb = btif_hf_client_allocate_cb();
-    if (cb == NULL) {
+    if (cb == nullptr) {
       log::error("event BTA_HF_CLIENT_OPEN_EVT failed to allocate cb");
       return;
     }
     cb->handle = p_data->open.handle;
     cb->peer_bda = p_data->open.bd_addr;
-  } else if (cb == NULL) {
+  } else if (cb == nullptr) {
     log::error("event {} but not allocating block: cb not found", event);
     return;
   }
@@ -949,7 +949,7 @@ static void btif_hf_client_upstreams_evt(uint16_t event, char* p_param) {
        * due to race condition two btif_hf_client_cb is created. This creates
        * problem for successive connections
        */
-      while ((cb = btif_hf_client_get_cb_by_bda(p_data->bd_addr)) != NULL) {
+      while ((cb = btif_hf_client_get_cb_by_bda(p_data->bd_addr)) != nullptr) {
         cb->state = BTHF_CLIENT_CONNECTION_STATE_DISCONNECTED;
         cb->peer_bda = RawAddress::kAny;
         cb->peer_feat = 0;
@@ -1088,7 +1088,7 @@ static void bta_hf_client_evt(tBTA_HF_CLIENT_EVT event, tBTA_HF_CLIENT* p_data) 
   /* switch context to btif task context (copy full union size for convenience)
    */
   status = btif_transfer_context(btif_hf_client_upstreams_evt, (uint16_t)event, (char*)p_data,
-                                 sizeof(*p_data), NULL);
+                                 sizeof(*p_data), nullptr);
 
   /* catch any failed context transfers */
   ASSERTC(status, "context transfer failed", status);

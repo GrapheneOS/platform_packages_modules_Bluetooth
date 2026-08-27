@@ -723,7 +723,7 @@ void cleanup() {
 }
 
 bool fill_plc_stats(int* num_decoded_frames, double* packet_loss_ratio) {
-  if (msbc_info == NULL || num_decoded_frames == NULL || packet_loss_ratio == NULL) {
+  if (msbc_info == nullptr || num_decoded_frames == nullptr || packet_loss_ratio == nullptr) {
     return false;
   }
 
@@ -1176,7 +1176,7 @@ void cleanup() {
 }
 
 bool fill_plc_stats(int* num_decoded_frames, double* packet_loss_ratio) {
-  if (lc3_info == NULL || num_decoded_frames == NULL || packet_loss_ratio == NULL) {
+  if (lc3_info == nullptr || num_decoded_frames == nullptr || packet_loss_ratio == nullptr) {
     return false;
   }
 

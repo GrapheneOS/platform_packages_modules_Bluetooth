@@ -66,7 +66,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.CountDownLatch;
 
 /** Provides Bluetooth AVRCP Target profile as a service in the Bluetooth application. */
 public class AvrcpTargetService extends ProfileService {
@@ -110,7 +109,7 @@ public class AvrcpTargetService extends ProfileService {
 
     // Cover Art Service (Storage + BIP Server)
     private final AvrcpVersion mAvrcpVersion;
-    private Optional<AvrcpSession> mActiveSession = Optional.empty();
+    private volatile Optional<AvrcpSession> mActiveSession = Optional.empty();
     private boolean mReceiverRegistered = false;
     private final AudioManager mAudioManager;
     private final AvrcpBroadcastReceiver mReceiver;
@@ -287,26 +286,6 @@ public class AvrcpTargetService extends ProfileService {
     @Override
     protected IProfileServiceBinder initBinder() {
         return null;
-    }
-
-    void postAndWait(Runnable r) {
-        if (Looper.myLooper() == mLooper) {
-            throw new IllegalStateException("postAndWait called from the handler thread");
-        }
-        CountDownLatch latch = new CountDownLatch(1);
-        mHandler.post(
-                () -> {
-                    try {
-                        r.run();
-                    } finally {
-                        latch.countDown();
-                    }
-                });
-        try {
-            latch.await();
-        } catch (InterruptedException e) {
-            Log.e(TAG, "postAndWait: interrupted", e);
-        }
     }
 
     void postRunnable(Runnable r) {

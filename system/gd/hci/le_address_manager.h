@@ -76,6 +76,7 @@ public:
                                                   std::chrono::milliseconds maximum_rotation_time);
   AddressPolicy GetAddressPolicy();
   bool RotatingAddress();
+  bool ShouldOffloadAddressRotation() const;
   virtual void AckPause(LeAddressManagerCallback* callback);
   virtual void AckResume(LeAddressManagerCallback* callback);
   virtual AddressPolicy Register(LeAddressManagerCallback* callback);

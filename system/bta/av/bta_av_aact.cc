@@ -399,7 +399,7 @@ void bta_av_proc_stream_evt(uint8_t handle, const RawAddress& bd_addr, uint8_t e
     p_msg->bd_addr = bd_addr;
     p_msg->scb_index = scb_index;
 
-    if (p_data != NULL) {
+    if (p_data != nullptr) {
       memcpy(&p_msg->msg, p_data, sizeof(tAVDT_CTRL));
       /* copy config params to event message buffer */
       switch (event) {
@@ -436,7 +436,7 @@ void bta_av_proc_stream_evt(uint8_t handle, const RawAddress& bd_addr, uint8_t e
     }
 
     /* look up application event */
-    if ((p_data == NULL) || (p_data->hdr.err_code == 0)) {
+    if ((p_data == nullptr) || (p_data->hdr.err_code == 0)) {
       p_msg->hdr.event = bta_av_stream_evt_ok[event];
     } else {
       p_msg->hdr.event = bta_av_stream_evt_fail[event];
@@ -510,14 +510,14 @@ static void bta_av_a2dp_sdp_cback(bool found, tA2DP_Service* p_service,
                                   const RawAddress& peer_address) {
   log::debug("peer {} : found={}", peer_address, found);
 
-  tBTA_AV_SCB* p_scb = NULL;
+  tBTA_AV_SCB* p_scb = nullptr;
   if (peer_address != RawAddress::kEmpty) {
     p_scb = bta_av_addr_to_scb(peer_address);
   }
-  if (p_scb == NULL) {
+  if (p_scb == nullptr) {
     p_scb = bta_av_hndl_to_scb(bta_av_cb.handle);
   }
-  if (p_scb == NULL) {
+  if (p_scb == nullptr) {
     log::error("no scb found for SDP handle(0x{:x})", bta_av_cb.handle);
     return;
   }
@@ -538,7 +538,7 @@ static void bta_av_a2dp_sdp_cback(bool found, tA2DP_Service* p_service,
     log::error("BTA_AV_SDP_DISC_FAIL_EVT: peer_addr={}", p_scb->PeerAddress());
   }
   if (found) {
-    if (p_service != NULL) {
+    if (p_service != nullptr) {
       p_scb->SetAvdtpVersion(p_service->avdt_version);
       DEVICE_IOT_CONFIG_ADDR_SET_HEX_IF_GREATER(p_scb->PeerAddress(), IOT_CONF_KEY_A2DP_VERSION,
                                                 p_service->avdt_version, IOT_CONF_BYTE_NUM_2);
@@ -765,7 +765,7 @@ void bta_av_do_disc_a2dp(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
       /* report a new failure event  */
       p_scb->open_status = BTA_AV_FAIL_ROLE;
       log::error("BTA_AV_SDP_DISC_FAIL_EVT: peer_addr={}", p_scb->PeerAddress());
-      bta_av_ssm_execute(p_scb, BTA_AV_SDP_DISC_FAIL_EVT, NULL);
+      bta_av_ssm_execute(p_scb, BTA_AV_SDP_DISC_FAIL_EVT, nullptr);
       break;
 
     case BTA_AV_RS_OK:
@@ -857,7 +857,7 @@ void bta_av_cleanup(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* /* p_data */) {
   log::info("peer {}", p_scb->PeerAddress());
 
   /* free any buffers */
-  bta_av_free_sdb(p_scb, NULL);
+  bta_av_free_sdb(p_scb, nullptr);
   p_scb->SetAvdtpVersion(0);
 
   /* initialize some control block variables */
@@ -1024,7 +1024,7 @@ void bta_av_disconnect_req(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* /* p_data */) {
   } else {
     log::warn("conn_lcb=0x{:x} bta_handle=0x{:x} (hdi={}) no link", bta_av_cb.conn_lcb, p_scb->hndl,
               p_scb->hdi);
-    bta_av_ssm_execute(p_scb, BTA_AV_AVDT_DISCONNECT_EVT, NULL);
+    bta_av_ssm_execute(p_scb, BTA_AV_AVDT_DISCONNECT_EVT, nullptr);
   }
 }
 
@@ -1058,7 +1058,7 @@ void bta_av_security_rsp(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
     AVDT_SecurityRsp(p_scb->avdt_handle, p_scb->avdt_label, p_data->api_protect_rsp.error_code,
                      p_data->api_protect_rsp.p_data, p_data->api_protect_rsp.len);
   } else {
-    AVDT_SecurityRsp(p_scb->avdt_handle, p_scb->avdt_label, AVDT_ERR_NSC, NULL, 0);
+    AVDT_SecurityRsp(p_scb->avdt_handle, p_scb->avdt_label, AVDT_ERR_NSC, nullptr, 0);
   }
 }
 
@@ -1110,7 +1110,7 @@ void bta_av_setconfig_rsp(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
             p_scb->cur_psc_mask);
 
   if ((AVDT_TSEP_SNK == local_sep) && (p_data->ci_setconfig.err_code == AVDT_SUCCESS) &&
-      (p_scb->seps[p_scb->sep_idx].p_app_sink_data_cback != NULL)) {
+      (p_scb->seps[p_scb->sep_idx].p_app_sink_data_cback != nullptr)) {
     tBTA_AV_MEDIA av_sink_codec_info;
     av_sink_codec_info.avk_config.bd_addr = p_scb->PeerAddress();
     av_sink_codec_info.avk_config.codec_info = p_scb->cfg.codec_info;
@@ -1149,7 +1149,7 @@ void bta_av_setconfig_rsp(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
     if (interop_match_addr(INTEROP_AVDTP_SKIP_DISCOVER_AFTER_CONFIG, p_scb->PeerAddress())) {
       log::info("IOP workaround for {}: skip discover after set config", p_scb->PeerAddress());
     } else {
-      bta_av_discover_req(p_scb, NULL);
+      bta_av_discover_req(p_scb, nullptr);
     }
 
     // Set timer to initiate stream opening if peer doesn't
@@ -1240,7 +1240,7 @@ void bta_av_str_opened(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
     stack::l2cap::get_interface().L2CA_SetMediaStreamChannel(p_scb->l2c_cid, true);
 
     p = get_btm_client_interface().peer.BTM_ReadRemoteFeatures(p_scb->PeerAddress());
-    if (p != NULL) {
+    if (p != nullptr) {
       if (HCI_EDR_ACL_2MPS_SUPPORTED(p)) {
         open.edr |= BTA_AV_EDR_2MBPS;
       }
@@ -1262,7 +1262,7 @@ void bta_av_str_opened(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
     bta_av_data.open = open;
     (*bta_av_cb.p_cback)(tBTA_AV_EVT::OPEN, &bta_av_data);
     if (open.starting) {
-      bta_av_ssm_execute(p_scb, BTA_AV_AP_START_EVT, NULL);
+      bta_av_ssm_execute(p_scb, BTA_AV_AP_START_EVT, nullptr);
     }
   }
 
@@ -1298,7 +1298,7 @@ void bta_av_security_ind(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
     (*bta_av_cb.p_cback)(tBTA_AV_EVT::PROTECT_REQ, &bta_av_data);
   } else {
     /* app doesn't support security indication; respond with failure */
-    AVDT_SecurityRsp(p_scb->avdt_handle, p_scb->avdt_label, AVDT_ERR_NSC, NULL, 0);
+    AVDT_SecurityRsp(p_scb->avdt_handle, p_scb->avdt_label, AVDT_ERR_NSC, nullptr, 0);
   }
 }
 
@@ -1341,7 +1341,7 @@ void bta_av_do_close(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* /* p_data */) {
 
   /* stop stream if started */
   if (p_scb->co_started) {
-    bta_av_str_stopped(p_scb, NULL);
+    bta_av_str_stopped(p_scb, nullptr);
   }
   alarm_cancel(p_scb->link_signalling_timer);
 
@@ -1379,7 +1379,7 @@ void bta_av_do_close(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* /* p_data */) {
  ******************************************************************************/
 void bta_av_connect_req(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* /* p_data */) {
   log::debug("peer {} coll_mask=0x{:02x}", p_scb->PeerAddress(), p_scb->coll_mask);
-  bta_av_free_sdb(p_scb, NULL);
+  bta_av_free_sdb(p_scb, nullptr);
   if (p_scb->coll_mask & BTA_AV_COLL_INC_TMR) {
     /* SNK initiated L2C connection while SRC was doing SDP.    */
     /* Wait until timeout to check if SNK starts signalling.    */
@@ -1408,7 +1408,7 @@ void bta_av_sdp_failed(tBTA_AV_SCB* p_scb, [[maybe_unused]] tBTA_AV_DATA* p_data
     p_scb->open_status = BTA_AV_FAIL_SDP;
   }
 
-  bta_av_free_sdb(p_scb, NULL);
+  bta_av_free_sdb(p_scb, nullptr);
 }
 
 /**
@@ -1617,7 +1617,7 @@ void bta_av_save_caps(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
                p_scb->sep_info_idx, p_scb->wait);
     p_scb->wait &= ~(BTA_AV_WAIT_ACP_CAPS_ON | BTA_AV_WAIT_ACP_CAPS_STARTED);
     if (old_wait & BTA_AV_WAIT_ACP_CAPS_STARTED) {
-      bta_av_start_ok(p_scb, NULL);
+      bta_av_start_ok(p_scb, nullptr);
     }
   }
 }
@@ -1658,7 +1658,7 @@ void bta_av_cco_close(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* /* p_data */) {
  ******************************************************************************/
 void bta_av_open_failed(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
   bool is_av_opened = false;
-  tBTA_AV_SCB* p_opened_scb = NULL;
+  tBTA_AV_SCB* p_opened_scb = nullptr;
   uint8_t idx;
 
   log::error("peer_addr={}", p_scb->PeerAddress());
@@ -1765,7 +1765,7 @@ void bta_av_getcap_results(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
                p_scb->cur_psc_mask, p_scb->cfg.psc_mask, p_scb->peer_cap.psc_mask);
 
     if ((p_scb->uuid_int == UUID_SERVCLASS_AUDIO_SINK) &&
-        (p_scb->seps[p_scb->sep_idx].p_app_sink_data_cback != NULL)) {
+        (p_scb->seps[p_scb->sep_idx].p_app_sink_data_cback != nullptr)) {
       log::debug("configure decoder for Sink connection");
       tBTA_AV_MEDIA av_sink_codec_info = {
               .avk_config =
@@ -1895,7 +1895,7 @@ void bta_av_do_start(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
       if (p_data) {
         bta_av_set_use_latency_mode(p_scb, p_data->do_start.use_latency_mode);
       }
-      bta_av_start_ok(p_scb, NULL);
+      bta_av_start_ok(p_scb, nullptr);
     }
     return;
   }
@@ -2102,12 +2102,12 @@ void bta_av_reconfig(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
         stop.reconfig_stop = true;
         bta_av_str_stopped(p_scb, reinterpret_cast<tBTA_AV_DATA*>(&stop));
       } else {
-        bta_av_str_stopped(p_scb, NULL);
+        bta_av_str_stopped(p_scb, nullptr);
       }
       p_scb->started = false;
     } else {
       // Close->Configure->Open
-      bta_av_str_stopped(p_scb, NULL);
+      bta_av_str_stopped(p_scb, nullptr);
     }
     // Drop the buffers queued in L2CAP
     const uint16_t buffers_left =
@@ -2130,7 +2130,7 @@ void bta_av_reconfig(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
  *
  ******************************************************************************/
 void bta_av_data_path(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* /* p_data */) {
-  BT_HDR* p_buf = NULL;
+  BT_HDR* p_buf = nullptr;
   uint32_t timestamp;
   bool new_buf = false;
   uint8_t m_pt = 0x60;
@@ -2465,7 +2465,7 @@ void bta_av_start_failed(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
 
     if (err_code == AVDT_ERR_BAD_STATE) {
       /* START failed. Close connection. */
-      bta_av_ssm_execute(p_scb, BTA_AV_API_CLOSE_EVT, NULL);
+      bta_av_ssm_execute(p_scb, BTA_AV_API_CLOSE_EVT, nullptr);
     }
 
     notify_start_failed(p_scb);
@@ -2516,7 +2516,7 @@ void bta_av_str_closed(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
   } else {
     /* do stop if we were started */
     if (p_scb->co_started) {
-      bta_av_str_stopped(p_scb, NULL);
+      bta_av_str_stopped(p_scb, nullptr);
     }
 
     {
@@ -2583,7 +2583,7 @@ void bta_av_suspend_cfm(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
     log::error("suspend failed, closing connection");
 
     /* SUSPEND failed. Close connection. */
-    bta_av_ssm_execute(p_scb, BTA_AV_API_CLOSE_EVT, NULL);
+    bta_av_ssm_execute(p_scb, BTA_AV_API_CLOSE_EVT, nullptr);
   } else {
     /* only set started to false when suspend is successful */
     p_scb->started = false;
@@ -2636,7 +2636,7 @@ void bta_av_rcfg_str_ok(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
   log::debug("peer {} bta_handle:0x{:x} l2c_cid:{}", p_scb->PeerAddress(), p_scb->hndl,
              p_scb->l2c_cid);
 
-  if (p_data != NULL) {
+  if (p_data != nullptr) {
     // p_data could be NULL if the reconfig was triggered by the local device
     p_scb->stream_mtu = p_data->str_msg.msg.open_ind.peer_mtu - AVDT_MEDIA_HDR_SIZE;
     log::debug("l2c_cid: 0x{:x} stream_mtu: {}", p_scb->l2c_cid, p_scb->stream_mtu);
@@ -2656,7 +2656,7 @@ void bta_av_rcfg_str_ok(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
   stack::l2cap::get_interface().L2CA_SetMediaStreamChannel(p_scb->l2c_cid, true);
 
   /* rc listen */
-  bta_av_st_rc_timer(p_scb, NULL);
+  bta_av_st_rc_timer(p_scb, nullptr);
 
   /* Allow local suspend again */
   p_scb->suspending = false;
@@ -2708,7 +2708,7 @@ void bta_av_rcfg_failed(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
     };
     (*bta_av_cb.p_cback)(tBTA_AV_EVT::RECONFIG, &bta_av_data);
     /* go to closing state */
-    bta_av_ssm_execute(p_scb, BTA_AV_API_CLOSE_EVT, NULL);
+    bta_av_ssm_execute(p_scb, BTA_AV_API_CLOSE_EVT, nullptr);
   } else {
     /* open failed. try again */
     p_scb->num_recfg++;
@@ -2719,7 +2719,7 @@ void bta_av_rcfg_failed(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
     } else {
       log::warn("conn_lcb=0x{:x} bta_handle=0x{:x} (hdi={}) no link", bta_av_cb.conn_lcb,
                 p_scb->hndl, p_scb->hdi);
-      bta_av_connect_req(p_scb, NULL);
+      bta_av_connect_req(p_scb, nullptr);
     }
   }
 }
@@ -2741,7 +2741,7 @@ void bta_av_rcfg_connect(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* /* p_data */) {
   log::debug("num_recfg: {}", p_scb->num_recfg);
   if (p_scb->num_recfg > BTA_AV_RECONFIG_RETRY) {
     /* let bta_av_rcfg_failed report fail */
-    bta_av_rcfg_failed(p_scb, NULL);
+    bta_av_rcfg_failed(p_scb, nullptr);
   } else {
     AVDT_ConnectReq(p_scb->PeerAddress(), p_scb->hdi, &bta_av_proc_stream_evt);
   }
@@ -2774,7 +2774,7 @@ void bta_av_rcfg_discntd(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* /*p_data*/) {
     };
     (*bta_av_cb.p_cback)(tBTA_AV_EVT::RECONFIG, &bta_av_data);
     /* report close event & go to init state */
-    bta_av_ssm_execute(p_scb, BTA_AV_STR_DISC_FAIL_EVT, NULL);
+    bta_av_ssm_execute(p_scb, BTA_AV_STR_DISC_FAIL_EVT, nullptr);
   } else {
     AVDT_ConnectReq(p_scb->PeerAddress(), p_scb->hdi, &bta_av_proc_stream_evt);
   }
@@ -2812,7 +2812,7 @@ void bta_av_suspend_cont(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
       };
       (*bta_av_cb.p_cback)(tBTA_AV_EVT::RECONFIG, &bta_av_data);
       log::error("BTA_AV_STR_DISC_FAIL_EVT: peer_addr={}", p_scb->PeerAddress());
-      bta_av_ssm_execute(p_scb, BTA_AV_STR_DISC_FAIL_EVT, NULL);
+      bta_av_ssm_execute(p_scb, BTA_AV_STR_DISC_FAIL_EVT, nullptr);
     } else {
       /* drop the buffers queued in L2CAP */
       const uint16_t buffers_left = stack::l2cap::get_interface().L2CA_FlushChannel(
@@ -2884,7 +2884,7 @@ void bta_av_rcfg_cfm(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
     memcpy(p_scb->cfg.codec_info, p_data->str_msg.msg.reconfig_cfm.p_cfg->codec_info,
            AVDT_CODEC_SIZE);
     /* take the SSM back to OPEN state */
-    bta_av_ssm_execute(p_scb, BTA_AV_STR_OPEN_OK_EVT, NULL);
+    bta_av_ssm_execute(p_scb, BTA_AV_STR_OPEN_OK_EVT, nullptr);
   }
 }
 
@@ -2933,7 +2933,7 @@ void bta_av_rcfg_open(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* /* p_data */) {
  *
  ******************************************************************************/
 void bta_av_security_rej(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* /* p_data */) {
-  AVDT_SecurityRsp(p_scb->avdt_handle, p_scb->avdt_label, AVDT_ERR_BAD_STATE, NULL, 0);
+  AVDT_SecurityRsp(p_scb->avdt_handle, p_scb->avdt_label, AVDT_ERR_BAD_STATE, nullptr, 0);
 }
 
 /*******************************************************************************
@@ -3419,7 +3419,7 @@ void bta_av_api_set_peer_sep(tBTA_AV_DATA* p_data) {
  ******************************************************************************/
 static void bta_av_accept_open_timer_cback(void* data) {
   uint32_t hdi = PTR_TO_UINT(data);
-  tBTA_AV_SCB* p_scb = NULL;
+  tBTA_AV_SCB* p_scb = nullptr;
   if (hdi < BTA_AV_NUM_STRS) {
     p_scb = bta_av_cb.p_scb[hdi];
   }

@@ -122,10 +122,10 @@ void gatt_free(void) {
   int i;
   log::verbose("");
 
-  fixed_queue_free(gatt_cb.sign_op_queue, NULL);
-  gatt_cb.sign_op_queue = NULL;
-  fixed_queue_free(gatt_cb.srv_chg_clt_q, NULL);
-  gatt_cb.srv_chg_clt_q = NULL;
+  fixed_queue_free(gatt_cb.sign_op_queue, nullptr);
+  gatt_cb.sign_op_queue = nullptr;
+  fixed_queue_free(gatt_cb.srv_chg_clt_q, nullptr);
+  gatt_cb.srv_chg_clt_q = nullptr;
   for (i = 0; i < GATT_MAX_PHY_CHANNEL; i++) {
     gatt_cb.tcb[i].pending_enc_clcb = std::deque<tGATT_CLCB*>();
 
@@ -138,13 +138,13 @@ void gatt_free(void) {
     gatt_cb.tcb[i].cl_cmd_q.clear();
 
     alarm_free(gatt_cb.tcb[i].conf_timer);
-    gatt_cb.tcb[i].conf_timer = NULL;
+    gatt_cb.tcb[i].conf_timer = nullptr;
 
     alarm_free(gatt_cb.tcb[i].ind_ack_timer);
-    gatt_cb.tcb[i].ind_ack_timer = NULL;
+    gatt_cb.tcb[i].ind_ack_timer = nullptr;
 
-    fixed_queue_free(gatt_cb.tcb[i].sr_cmd.multi_rsp_q, NULL);
-    gatt_cb.tcb[i].sr_cmd.multi_rsp_q = NULL;
+    fixed_queue_free(gatt_cb.tcb[i].sr_cmd.multi_rsp_q, nullptr);
+    gatt_cb.tcb[i].sr_cmd.multi_rsp_q = nullptr;
 
     if (gatt_cb.tcb[i].eatt) {
       EattExtension::GetInstance()->FreeGattResources(gatt_cb.tcb[i].peer_bda);
@@ -507,7 +507,7 @@ void gatt_send_conn_cback(tGATT_TCB* p_tcb) {
 
 void gatt_consolidate(const RawAddress& identity_addr, const RawAddress& rpa) {
   tGATT_TCB* p_tcb = gatt_find_tcb_by_addr(rpa, BT_TRANSPORT_LE);
-  if (p_tcb == NULL) {
+  if (p_tcb == nullptr) {
     return;
   }
 
@@ -591,7 +591,7 @@ void gatt_add_a_bonded_dev_for_srv_chg(const RawAddress& bda) {
     req.srv_chg.cccd_value = 0;
   }
   if (gatt_cb.cb_info.p_srv_chg_callback) {
-    (*gatt_cb.cb_info.p_srv_chg_callback)(GATTS_SRV_CHG_CMD_ADD_CLIENT, &req, NULL);
+    (*gatt_cb.cb_info.p_srv_chg_callback)(GATTS_SRV_CHG_CMD_ADD_CLIENT, &req, nullptr);
   }
 }
 
@@ -664,7 +664,7 @@ void gatt_init_srv_chg(void) {
   }
 
   bool status =
-          (*gatt_cb.cb_info.p_srv_chg_callback)(GATTS_SRV_CHG_CMD_READ_NUM_CLIENTS, NULL, &rsp);
+          (*gatt_cb.cb_info.p_srv_chg_callback)(GATTS_SRV_CHG_CMD_READ_NUM_CLIENTS, nullptr, &rsp);
 
   if (!status || rsp.num_clients == 0) {
     return;
@@ -678,7 +678,7 @@ void gatt_init_srv_chg(void) {
       req.client_read_index = i;
       if ((*gatt_cb.cb_info.p_srv_chg_callback)(GATTS_SRV_CHG_CMD_READ_CLIENT, &req, &rsp)) {
         srv_chg_clt = rsp.srv_chg;
-        if (gatt_add_srv_chg_clt(&srv_chg_clt) == NULL) {
+        if (gatt_add_srv_chg_clt(&srv_chg_clt) == nullptr) {
           log::error("Unable to add a service change client");
         }
       }
@@ -690,7 +690,7 @@ void gatt_init_srv_chg(void) {
       status = (*gatt_cb.cb_info.p_srv_chg_callback)(GATTS_SRV_CHG_CMD_READ_CLIENT, &req, &rsp);
       if (status) {
         srv_chg_clt = rsp.srv_chg;
-        if (gatt_add_srv_chg_clt(&srv_chg_clt) == NULL) {
+        if (gatt_add_srv_chg_clt(&srv_chg_clt) == nullptr) {
           log::error("Unable to add a service change client");
           status = false;
         }

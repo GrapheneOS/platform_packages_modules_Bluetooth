@@ -110,7 +110,7 @@ public:
 #define BTM_CODEC_TYPE_MAX_RECORDS 32
   tBTM_BT_DYNAMIC_AUDIO_BUFFER_CB dynamic_audio_buffer_cb[BTM_CODEC_TYPE_MAX_RECORDS];
 
-  tACL_CB acl_cb_;
+  BtmLinkCb acl_cb_;
 
   std::shared_ptr<TimestampedStringCircularBuffer> history_{nullptr};
 

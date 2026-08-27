@@ -51,7 +51,7 @@ impl TryFrom<&[u8]> for SnoopHeader {
         let data_type = u32::from_be_bytes(data_type_bytes.try_into().unwrap());
 
         if id != SNOOP_MAGIC {
-            return Err(format!("Id is not 'btsnoop'."));
+            return Err("Id is not 'btsnoop'.".to_string());
         }
 
         if version != 1 {
@@ -63,7 +63,7 @@ impl TryFrom<&[u8]> for SnoopHeader {
             None => return Err(format!("Unsupported datalink type {}", data_type)),
         };
 
-        return Ok(SnoopHeader { _id: id, _version: version, datalink_type });
+        Ok(SnoopHeader { _id: id, _version: version, datalink_type })
     }
 }
 
@@ -348,10 +348,10 @@ pub struct LogParser {
     log_type: SnoopDatalinkType,
 }
 
-impl<'a> LogParser {
+impl LogParser {
     pub fn new(filepath: &str) -> std::io::Result<Self> {
         let mut fd: Box<dyn BufRead>;
-        if filepath.len() == 0 {
+        if filepath.is_empty() {
             fd = Box::new(BufReader::new(std::io::stdin()));
         } else {
             fd = Box::new(BufReader::new(File::open(filepath)?));
@@ -362,7 +362,7 @@ impl<'a> LogParser {
 
         match SnoopHeader::try_from(&buf[0..SNOOP_HEADER_SIZE]) {
             Ok(header) => Ok(Self { fd, log_type: header.datalink_type }),
-            Err(e) => Err(Error::new(ErrorKind::Other, e)),
+            Err(e) => Err(Error::other(e)),
         }
     }
 
@@ -535,7 +535,7 @@ impl NewIndex {
     }
 
     pub fn get_addr_str(&self) -> String {
-        String::from(format!(
+        format!(
             "[{:02X}:{:02X}:{:02X}:{:02X}:{:02X}:{:02X}]",
             self.bdaddr[0],
             self.bdaddr[1],
@@ -543,6 +543,6 @@ impl NewIndex {
             self.bdaddr[3],
             self.bdaddr[4],
             self.bdaddr[5]
-        ))
+        )
     }
 }

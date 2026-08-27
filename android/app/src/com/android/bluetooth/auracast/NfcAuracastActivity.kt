@@ -33,6 +33,7 @@ import android.nfc.NdefMessage
 import android.nfc.NfcAdapter
 import android.os.Bundle
 import android.util.Log
+import com.android.bluetooth.BluetoothStatsLog
 import com.android.bluetooth.R
 import com.android.bluetooth.flags.Flags
 
@@ -90,6 +91,11 @@ class NfcAuracastActivity : Activity() {
                             uri.schemeSpecificPart.startsWith(AuracastUtils.AURACAST_UUID_PREFIX)
                     ) {
                         Log.d(TAG, "Valid Auracast URI found. Processing intent.")
+                        logNfcEvent(
+                            BluetoothStatsLog
+                                .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__LE_AUDIO_BROADCAST_AURACAST_NFC_DISCOVERY,
+                            BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__START,
+                        )
                         processUri(uri.toString())
                         return
                     } else {
@@ -108,6 +114,11 @@ class NfcAuracastActivity : Activity() {
 
         if (streamName.isNullOrBlank()) {
             Log.d(TAG, "No broadcast name present!")
+            logNfcEvent(
+                BluetoothStatsLog
+                    .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__LE_AUDIO_BROADCAST_AURACAST_NFC_DISCOVERY,
+                BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__FAIL,
+            )
             return
         }
 
@@ -189,6 +200,11 @@ class NfcAuracastActivity : Activity() {
         if (deviceName == null) {
             // No device connected: Pass the testable 'nm' and null for the pending intent
             val message = context.getString(R.string.auracast_connect_device_message)
+            logNfcEvent(
+                BluetoothStatsLog
+                    .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__LE_AUDIO_BROADCAST_AURACAST_NFC_DISCOVERY,
+                BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__FAIL,
+            )
             AuracastUtils.showNotification(
                 context,
                 nm,
@@ -217,7 +233,23 @@ class NfcAuracastActivity : Activity() {
 
         val message =
             context.getString(R.string.auracast_listen_on_device_message, streamName, deviceName)
+        logNfcEvent(
+            BluetoothStatsLog
+                .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__LE_AUDIO_BROADCAST_AURACAST_NFC_DISCOVERY,
+            BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__SUCCESS,
+        )
         AuracastUtils.showNotification(context, nm, title, message, connectPending, isNfcTap = true)
+    }
+
+    private fun logNfcEvent(eventType: Int, state: Int) {
+        BluetoothStatsLog.write(
+            BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED,
+            eventType,
+            state,
+            android.os.Process.myUid(),
+            0, // Metric ID (optional/0 if not needed)
+            ByteArray(0), // Remote device info (optional)
+        )
     }
 
     companion object {

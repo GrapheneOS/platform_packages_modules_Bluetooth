@@ -85,7 +85,7 @@ static void init(const packet_fragmenter_callbacks_t* result_callbacks) {
 static void cleanup() { partial_iso_packets.clear(); }
 
 static void fragment_and_dispatch(BT_HDR* packet, uint16_t max_data_size) {
-  log::assert_that(packet != NULL, "assert failed: packet != NULL");
+  log::assert_that(packet != nullptr, "assert failed: packet != NULL");
 
   uint16_t event = packet->event & MSG_EVT_MASK;
 

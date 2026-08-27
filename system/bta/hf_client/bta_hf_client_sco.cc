@@ -157,7 +157,7 @@ static void bta_hf_client_esco_connreq_cback(tBTM_ESCO_EVT event, tBTM_ESCO_EVT_
   log::verbose("{}", event);
 
   tBTA_HF_CLIENT_CB* client_cb = bta_hf_client_find_cb_by_sco_handle(p_data->conn_evt.sco_inx);
-  if (client_cb == NULL) {
+  if (client_cb == nullptr) {
     log::error("wrong SCO handle to control block {}", p_data->conn_evt.sco_inx);
     return;
   }
@@ -185,7 +185,7 @@ static void bta_hf_client_sco_conn_cback(uint16_t sco_idx) {
   log::verbose("{}", sco_idx);
 
   tBTA_HF_CLIENT_CB* client_cb = bta_hf_client_find_cb_by_sco_handle(sco_idx);
-  if (client_cb == NULL) {
+  if (client_cb == nullptr) {
     log::error("wrong SCO handle to control block {}", sco_idx);
     return;
   }
@@ -211,7 +211,7 @@ static void bta_hf_client_sco_disc_cback(uint16_t sco_idx,
   log::verbose("sco_idx {}", sco_idx);
 
   tBTA_HF_CLIENT_CB* client_cb = bta_hf_client_find_cb_by_sco_handle(sco_idx);
-  if (client_cb == NULL) {
+  if (client_cb == nullptr) {
     log::error("wrong handle to control block {}", sco_idx);
     return;
   }
@@ -524,7 +524,7 @@ void bta_hf_client_sco_listen(tBTA_HF_CLIENT_DATA* p_data) {
   log::verbose("");
 
   tBTA_HF_CLIENT_CB* client_cb = bta_hf_client_find_cb_by_handle(p_data->hdr.layer_specific);
-  if (client_cb == NULL) {
+  if (client_cb == nullptr) {
     log::error("wrong handle to control block {}", p_data->hdr.layer_specific);
     return;
   }
@@ -562,7 +562,7 @@ void bta_hf_client_sco_conn_open(tBTA_HF_CLIENT_DATA* p_data) {
   log::verbose("");
 
   tBTA_HF_CLIENT_CB* client_cb = bta_hf_client_find_cb_by_handle(p_data->hdr.layer_specific);
-  if (client_cb == NULL) {
+  if (client_cb == nullptr) {
     log::error("wrong handle to control block {}", p_data->hdr.layer_specific);
     return;
   }
@@ -594,7 +594,7 @@ void bta_hf_client_sco_conn_close(tBTA_HF_CLIENT_DATA* p_data) {
   log::verbose("");
 
   tBTA_HF_CLIENT_CB* client_cb = bta_hf_client_find_cb_by_handle(p_data->hdr.layer_specific);
-  if (client_cb == NULL) {
+  if (client_cb == nullptr) {
     log::error("wrong handle to control block {}", p_data->hdr.layer_specific);
     return;
   }
@@ -631,7 +631,7 @@ void bta_hf_client_sco_open(tBTA_HF_CLIENT_DATA* p_data) {
   log::verbose("");
 
   tBTA_HF_CLIENT_CB* client_cb = bta_hf_client_find_cb_by_handle(p_data->hdr.layer_specific);
-  if (client_cb == NULL) {
+  if (client_cb == nullptr) {
     log::error("wrong handle to control block {}", p_data->hdr.layer_specific);
     return;
   }
@@ -651,7 +651,7 @@ void bta_hf_client_sco_open(tBTA_HF_CLIENT_DATA* p_data) {
  ******************************************************************************/
 void bta_hf_client_sco_close(tBTA_HF_CLIENT_DATA* p_data) {
   tBTA_HF_CLIENT_CB* client_cb = bta_hf_client_find_cb_by_handle(p_data->hdr.layer_specific);
-  if (client_cb == NULL) {
+  if (client_cb == nullptr) {
     log::error("wrong handle to control block {}", p_data->hdr.layer_specific);
     return;
   }

@@ -382,15 +382,15 @@ mod tests {
         let small_input = [0u8; CONNECT_COMPLETE_SIZE - 1];
         let large_input = [0u8; CONNECT_COMPLETE_SIZE + 1];
 
-        assert_eq!(false, ConnectionComplete::try_from(&small_input[0..]).is_ok());
-        assert_eq!(false, ConnectionComplete::try_from(&large_input[0..]).is_ok());
+        assert!(ConnectionComplete::try_from(&small_input[0..]).is_err());
+        assert!(ConnectionComplete::try_from(&large_input[0..]).is_err());
 
         // Size param in slice doesn't match.
         let mut size_no_match: Vec<u8> = vec![];
         size_no_match.extend(i16::to_ne_bytes((CONNECT_COMPLETE_SIZE - 1) as i16));
         size_no_match.extend([0u8; CONNECT_COMPLETE_SIZE - 2]);
 
-        assert_eq!(false, ConnectionComplete::try_from(size_no_match.as_slice()).is_ok());
+        assert!(ConnectionComplete::try_from(size_no_match.as_slice()).is_err());
 
         let valid_signal = bindings::sock_connect_signal_t {
             size: CONNECT_COMPLETE_SIZE as i16,
@@ -411,7 +411,7 @@ mod tests {
         };
 
         let result = ConnectionComplete::try_from(valid_raw_data);
-        assert_eq!(true, result.is_ok());
+        assert!(result.is_ok());
 
         if let Ok(cc) = result {
             assert_eq!(cc.size, CONNECT_COMPLETE_SIZE as u16);

@@ -70,7 +70,7 @@ static bool find_uuid_in_seq(uint8_t* p, uint32_t seq_len, const uint8_t* p_uuid
   while (p < p_end) {
     type = *p++;
     p = sdpu_get_len_from_type(p, p_end, type, &len);
-    if (p == NULL || (p + len) > p_end) {
+    if (p == nullptr || (p + len) > p_end) {
       log::warn("bad length");
       break;
     }
@@ -147,7 +147,7 @@ const tSDP_RECORD* sdp_db_service_search(const tSDP_RECORD* p_rec, const tSDP_UU
   }
 
   /* If here, no more records found */
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -172,7 +172,7 @@ tSDP_RECORD* sdp_db_find_record(uint32_t handle) {
   }
 
   /* Record with that handle not found. */
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************
@@ -200,7 +200,7 @@ const tSDP_ATTRIBUTE* sdp_db_find_attr_in_rec(const tSDP_RECORD* p_rec, uint16_t
   }
 
   /* No matching attribute found */
-  return NULL;
+  return nullptr;
 }
 
 /*******************************************************************************

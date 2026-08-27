@@ -87,7 +87,7 @@ const module_t* get_module(const char* name) {
 }
 
 bool module_init(const module_t* module) {
-  log::assert_that(module != NULL, "assert failed: module != NULL");
+  log::assert_that(module != nullptr, "assert failed: module != nullptr");
   log::assert_that(get_module_state(module) == MODULE_STATE_NONE,
                    "assert failed: get_module_state(module) == MODULE_STATE_NONE");
 
@@ -101,15 +101,15 @@ bool module_init(const module_t* module) {
 }
 
 bool module_start_up(const module_t* module) {
-  log::assert_that(module != NULL, "assert failed: module != NULL");
+  log::assert_that(module != nullptr, "assert failed: module != nullptr");
   // TODO(zachoverflow): remove module->init check once automagic order/call is
   // in place.
   // This hack is here so modules which don't require init don't have to have
   // useless calls
   // as we're converting the startup sequence.
-  log::assert_that(get_module_state(module) == MODULE_STATE_INITIALIZED || module->init == NULL,
+  log::assert_that(get_module_state(module) == MODULE_STATE_INITIALIZED || module->init == nullptr,
                    "assert failed: get_module_state(module) == "
-                   "MODULE_STATE_INITIALIZED || module->init == NULL");
+                   "MODULE_STATE_INITIALIZED || module->init == nullptr");
 
   log::info("Starting module \"{}\"", module->name);
   if (!call_lifecycle_function(module->start_up)) {
@@ -123,7 +123,7 @@ bool module_start_up(const module_t* module) {
 }
 
 void module_shut_down(const module_t* module) {
-  log::assert_that(module != NULL, "assert failed: module != NULL");
+  log::assert_that(module != nullptr, "assert failed: module != nullptr");
   module_state_t state = get_module_state(module);
   log::assert_that(state <= MODULE_STATE_STARTED, "assert failed: state <= MODULE_STATE_STARTED");
 
@@ -143,7 +143,7 @@ void module_shut_down(const module_t* module) {
 }
 
 void module_clean_up(const module_t* module) {
-  log::assert_that(module != NULL, "assert failed: module != NULL");
+  log::assert_that(module != nullptr, "assert failed: module != nullptr");
   module_state_t state = get_module_state(module);
   log::assert_that(state <= MODULE_STATE_INITIALIZED,
                    "assert failed: state <= MODULE_STATE_INITIALIZED");
