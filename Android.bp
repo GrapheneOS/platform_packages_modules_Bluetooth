@@ -113,6 +113,7 @@ cc_defaults {
 // appear as noise especially in the modernize-* range.
 bluetooth_tidy_checks = [
     "-*",
+    "android-*",
     "misc-*",
 
     // Memory Safety & Bug Prevention

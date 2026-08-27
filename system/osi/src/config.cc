@@ -91,7 +91,7 @@ std::unique_ptr<config_t> config_new(const char* filename) {
 
   std::unique_ptr<config_t> config = config_new_empty();
 
-  FILE* fp = fopen(filename, "rt");
+  FILE* fp = fopen(filename, "rte");
   if (!fp) {
     log::error("unable to open file '{}': {}", filename, strerror(errno));
     return nullptr;
@@ -287,13 +287,13 @@ bool config_save(const config_t& config, const std::string& filename) {
     goto error;
   }
 
-  dir_fd = open(directoryname.c_str(), O_RDONLY);
+  dir_fd = open(directoryname.c_str(), O_RDONLY | O_CLOEXEC);
   if (dir_fd < 0) {
     log::error("unable to open dir '{}': {}", directoryname, strerror(errno));
     goto error;
   }
 
-  fp = fopen(temp_filename.c_str(), "wt");
+  fp = fopen(temp_filename.c_str(), "wte");
   if (!fp) {
     log::error("unable to write to file '{}': {}", temp_filename, strerror(errno));
     goto error;
@@ -397,7 +397,7 @@ bool checksum_save(const std::string& checksum, const std::string& filename) {
     goto error2;
   }
 
-  dir_fd = open(directoryname.c_str(), O_RDONLY);
+  dir_fd = open(directoryname.c_str(), O_RDONLY | O_CLOEXEC);
   if (dir_fd < 0) {
     log::error("unable to open dir '{}': {}", directoryname, strerror(errno));
     goto error2;
@@ -412,7 +412,7 @@ bool checksum_save(const std::string& checksum, const std::string& filename) {
     goto error2;
   }
 
-  fp = fopen(temp_filename.c_str(), "rb");
+  fp = fopen(temp_filename.c_str(), "rbe");
   if (!fp) {
     log::error("unable to write to file '{}': {}", temp_filename, strerror(errno));
     goto error2;

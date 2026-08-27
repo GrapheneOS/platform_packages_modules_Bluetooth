@@ -87,7 +87,7 @@ static gatt::Database EMPTY_DB;
  *
  ******************************************************************************/
 static gatt::Database bta_gattc_load_db(const char* fname) {
-  FILE* fd = fopen(fname, "rb");
+  FILE* fd = fopen(fname, "rbe");
   if (!fd) {
     log::error("can't open GATT cache file {} for reading, error: {}", fname, strerror(errno));
     return EMPTY_DB;
@@ -179,7 +179,7 @@ gatt::Database bta_gattc_hash_load(const Octet16& hash) {
  *
  ******************************************************************************/
 static bool bta_gattc_store_db(const char* fname, const std::vector<StoredAttribute>& attr) {
-  FILE* fd = fopen(fname, "wb");
+  FILE* fd = fopen(fname, "wbe");
   if (!fd) {
     log::error("can't open GATT cache file for writing: {}", fname);
     return false;

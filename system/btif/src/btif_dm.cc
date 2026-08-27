@@ -4111,7 +4111,7 @@ bool btif_dm_proc_rmt_oob(const RawAddress& bd_addr, Octet16* p_c, Octet16* p_r,
     return false;
   }
 
-  FILE* fp = fopen(path, "rb");
+  FILE* fp = fopen(path, "rbe");
   if (fp == nullptr) {
     log::debug("failed to read OOB keys from {}", path);
     return false;

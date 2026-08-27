@@ -113,7 +113,7 @@ bool WriteToFile(const std::string& path, const std::string& data) {
     directory_path = ".";
   }
 
-  int dir_fd = open(directory_path.c_str(), O_RDONLY | O_DIRECTORY);
+  int dir_fd = open(directory_path.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
   if (dir_fd < 0) {
     log::error("unable to open dir '{}', error: {}", directory_path, strerror(errno));
     log::error("Current process UID: {}, GID: {}", getuid(), getgid());
@@ -127,7 +127,7 @@ bool WriteToFile(const std::string& path, const std::string& data) {
     return false;
   }
 
-  FILE* fp = std::fopen(temp_path.c_str(), "wt");
+  FILE* fp = std::fopen(temp_path.c_str(), "wte");
   if (!fp) {
     log::error("unable to open file '{}', error: {}", temp_path, strerror(errno));
     log::error("Current process UID: {}, GID: {}", getuid(), getgid());
