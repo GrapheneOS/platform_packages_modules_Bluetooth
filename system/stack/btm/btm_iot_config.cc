@@ -39,21 +39,20 @@ using namespace bluetooth;
  * Returns          void
  *
  *******************************************************************************/
-void btm_iot_save_remote_properties(tACL_CONN* p_acl_cb) {
+void btm_iot_save_remote_properties(BtmLink* link) {
   BD_NAME bd_name;
   bt_property_t prop_name;
   uint32_t cod = 0;
 
   // save remote name to iot conf file
-  if (BTM_GetRemoteDeviceName(p_acl_cb->link_spec.addrt.bda, bd_name)) {
+  if (BTM_GetRemoteDeviceName(link->link_spec.addrt.bda, bd_name)) {
     std::string name_str{(char*)bd_name};
-    DEVICE_IOT_CONFIG_ADDR_SET_STR(p_acl_cb->link_spec.addrt.bda, IOT_CONF_KEY_REMOTE_NAME,
-                                   name_str);
+    DEVICE_IOT_CONFIG_ADDR_SET_STR(link->link_spec.addrt.bda, IOT_CONF_KEY_REMOTE_NAME, name_str);
   }
 
   /* Try to retrieve cod from storage */
   BTIF_STORAGE_FILL_PROPERTY(&prop_name, BT_PROPERTY_CLASS_OF_DEVICE, sizeof(cod), &cod);
-  if (btif_storage_get_remote_device_property(p_acl_cb->link_spec.addrt.bda, &prop_name) ==
+  if (btif_storage_get_remote_device_property(link->link_spec.addrt.bda, &prop_name) ==
       BT_STATUS_SUCCESS) {
     log::verbose("cod retrieved from storage is 0x{:06x}", cod);
   }
@@ -62,20 +61,20 @@ void btm_iot_save_remote_properties(tACL_CONN* p_acl_cb) {
     cod = (0x1F) << 8;
   }
 
-  DEVICE_IOT_CONFIG_ADDR_SET_INT(p_acl_cb->link_spec.addrt.bda, IOT_CONF_KEY_DEVCLASS, (int)cod);
+  DEVICE_IOT_CONFIG_ADDR_SET_INT(link->link_spec.addrt.bda, IOT_CONF_KEY_DEVCLASS, (int)cod);
 
-  auto dev_info = get_btm_client_interface().peer.BTM_ReadDevInfo(p_acl_cb->link_spec.addrt.bda);
+  auto dev_info = get_btm_client_interface().peer.BTM_ReadDevInfo(link->link_spec.addrt.bda);
 
   // save remote dev type to iot conf file
-  DEVICE_IOT_CONFIG_ADDR_SET_INT(p_acl_cb->link_spec.addrt.bda, IOT_CONF_KEY_DEVTYPE,
+  DEVICE_IOT_CONFIG_ADDR_SET_INT(link->link_spec.addrt.bda, IOT_CONF_KEY_DEVTYPE,
                                  (int)dev_info.device_type);
 
   // save remote addr type to iot conf file
-  DEVICE_IOT_CONFIG_ADDR_SET_INT(p_acl_cb->link_spec.addrt.bda, IOT_CONF_KEY_ADDRTYPE,
+  DEVICE_IOT_CONFIG_ADDR_SET_INT(link->link_spec.addrt.bda, IOT_CONF_KEY_ADDRTYPE,
                                  (int)dev_info.addr_type);
 
   // save default recorded value to iot conf file
-  DEVICE_IOT_CONFIG_ADDR_SET_INT(p_acl_cb->link_spec.addrt.bda, IOT_CONF_KEY_RECORDED,
+  DEVICE_IOT_CONFIG_ADDR_SET_INT(link->link_spec.addrt.bda, IOT_CONF_KEY_RECORDED,
                                  IOT_CONF_VAL_RECORDED_DEFAULT);
 }
 
@@ -88,11 +87,11 @@ void btm_iot_save_remote_properties(tACL_CONN* p_acl_cb) {
  * Returns          void
  *
  *******************************************************************************/
-void btm_iot_save_remote_versions(tACL_CONN* p_acl_cb) {
-  DEVICE_IOT_CONFIG_ADDR_SET_INT(p_acl_cb->link_spec.addrt.bda, IOT_CONF_KEY_MANUFACTURER,
-                                 p_acl_cb->remote_version_info.manufacturer);
-  DEVICE_IOT_CONFIG_ADDR_SET_INT(p_acl_cb->link_spec.addrt.bda, IOT_CONF_KEY_LMPVER,
-                                 p_acl_cb->remote_version_info.lmp_version);
-  DEVICE_IOT_CONFIG_ADDR_SET_INT(p_acl_cb->link_spec.addrt.bda, IOT_CONF_KEY_LMPSUBVER,
-                                 p_acl_cb->remote_version_info.lmp_subversion);
+void btm_iot_save_remote_versions(BtmLink* link) {
+  DEVICE_IOT_CONFIG_ADDR_SET_INT(link->link_spec.addrt.bda, IOT_CONF_KEY_MANUFACTURER,
+                                 link->remote_version_info.manufacturer);
+  DEVICE_IOT_CONFIG_ADDR_SET_INT(link->link_spec.addrt.bda, IOT_CONF_KEY_LMPVER,
+                                 link->remote_version_info.lmp_version);
+  DEVICE_IOT_CONFIG_ADDR_SET_INT(link->link_spec.addrt.bda, IOT_CONF_KEY_LMPSUBVER,
+                                 link->remote_version_info.lmp_subversion);
 }

@@ -16,11 +16,14 @@
 
 #include "stack/acl/acl.h"
 
-void tACL_CONN::Reset() {
+#include <algorithm>
+#include <iterator>
+
+void BtmLink::Reset() {
   remote_version_received = false;
   peer_le_features = std::nullopt;
-  memset(peer_lmp_feature_pages, 0, sizeof(peer_lmp_feature_pages));
-  memset(peer_lmp_feature_valid, 0, sizeof(peer_lmp_feature_valid));
+  std::fill(std::begin(peer_lmp_feature_pages), std::end(peer_lmp_feature_pages), BD_FEATURES{});
+  std::fill(std::begin(peer_lmp_feature_valid), std::end(peer_lmp_feature_valid), false);
   active_addrt = {};
   link_spec = {};
   link_up_issued = false;
@@ -33,7 +36,7 @@ void tACL_CONN::Reset() {
   is_encrypted = false;
   link_role = HCI_ROLE_CENTRAL;
   switch_role_failed_attempts = 0;
-  memset(&remote_version_info, 0, sizeof(remote_version_info));
+  remote_version_info = {};
   rs_disc_pending = BTM_SEC_RS_NOT_PENDING;
   switch_role_state_ = BtmAclSwitchKeyState::kIdle;
   sca = 0;

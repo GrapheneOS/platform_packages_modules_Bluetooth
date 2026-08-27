@@ -1103,7 +1103,7 @@ void DumpsysAcl(int fd) {
   }
 
   for (int i = 0; i < MAX_L2CAP_LINKS; i++) {
-    const tACL_CONN& link = acl_cb.acl_db[i];
+    const BtmLink& link = acl_cb.acl_db[i];
     if (!link.in_use) {
       continue;
     }

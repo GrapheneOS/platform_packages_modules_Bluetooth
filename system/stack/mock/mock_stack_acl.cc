@@ -152,7 +152,7 @@ size_t acl_send_data_packet_br_edr(const RawAddress& bd_addr, BT_HDR* p_buf) {
   }
   return 0;
 }
-tACL_CONN* btm_acl_for_bda(const RawAddress& bd_addr, tBT_TRANSPORT transport) {
+BtmLink* btm_acl_for_bda(const RawAddress& bd_addr, tBT_TRANSPORT transport) {
   if (mock_stack_acl_instance) {
     return mock_stack_acl_instance->btm_acl_for_bda(bd_addr, transport);
   }

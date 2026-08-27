@@ -20,5 +20,5 @@
 
 #include "stack/acl/acl.h"
 
-void btm_iot_save_remote_properties(tACL_CONN* p_acl_cb);
-void btm_iot_save_remote_versions(tACL_CONN* p_acl_cb);
+void btm_iot_save_remote_properties(BtmLink* link);
+void btm_iot_save_remote_versions(BtmLink* link);

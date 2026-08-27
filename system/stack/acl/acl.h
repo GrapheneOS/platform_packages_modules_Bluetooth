@@ -154,7 +154,7 @@ struct tBTM_PM_MCB {
   uint16_t handle_;
 };
 
-struct tACL_CONN {
+struct BtmLink {
   AclLinkSpec link_spec;
   tBLE_BD_ADDR active_addrt;
 
@@ -240,7 +240,7 @@ private:
   friend void DumpsysAcl(int fd);
   friend struct StackAclBtmAcl;
 
-  tACL_CONN acl_db[MAX_L2CAP_LINKS];
+  BtmLink acl_db[MAX_L2CAP_LINKS];
   tBTM_ROLE_SWITCH_CMPL switch_role_ref_data;
   uint16_t btm_acl_pkt_types_supported = kDefaultPacketTypeMask;
   tHCI_STATUS acl_disc_reason = HCI_ERR_UNDEFINED;
@@ -269,7 +269,7 @@ public:
   }
 };
 
-tACL_CONN* btm_acl_for_bda(const RawAddress& bd_addr, tBT_TRANSPORT transport);
+BtmLink* btm_acl_for_bda(const RawAddress& bd_addr, tBT_TRANSPORT transport);
 
 void btm_acl_encrypt_change(uint16_t handle, uint8_t status, uint8_t encr_enable);
 

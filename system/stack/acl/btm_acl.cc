@@ -40,6 +40,7 @@
 #include <bluetooth/types/hci_role.h>
 #include <com_android_bluetooth_flags.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
@@ -95,14 +96,14 @@ using namespace bluetooth;
 using bluetooth::legacy::hci::GetInterface;
 
 struct StackAclBtmAcl {
-  tACL_CONN* acl_allocate_connection();
-  tACL_CONN* acl_get_connection_from_handle(uint16_t handle);
-  tACL_CONN* btm_bda_to_acl(const RawAddress& bda, tBT_TRANSPORT transport);
-  bool change_connection_packet_types(tACL_CONN& link, const uint16_t new_packet_type_bitmask);
-  void btm_establish_continue(tACL_CONN* p_acl_cb, bool locally_initiated = false);
+  BtmLink* acl_allocate_connection();
+  BtmLink* acl_get_connection_from_handle(uint16_t handle);
+  BtmLink* btm_bda_to_acl(const RawAddress& bda, tBT_TRANSPORT transport);
+  bool change_connection_packet_types(BtmLink& link, const uint16_t new_packet_type_bitmask);
+  void btm_establish_continue(BtmLink* link, bool locally_initiated = false);
   void btm_set_default_link_policy();
   void btm_acl_role_changed(tHCI_STATUS hci_status, const RawAddress& bd_addr, tHCI_ROLE new_role);
-  void hci_start_role_switch(tACL_CONN& p_acl);
+  void hci_start_role_switch(BtmLink& link);
   void set_default_packet_types_supported(uint16_t packet_types_supported) {
     btm_cb.acl_cb_.btm_acl_pkt_types_supported = packet_types_supported;
   }
@@ -135,38 +136,38 @@ constexpr uint16_t BTM_ACL_EXCEPTION_PKTS_MASK =
         (HCI_PKT_TYPES_MASK_NO_2_DH1 | HCI_PKT_TYPES_MASK_NO_3_DH1 | HCI_PKT_TYPES_MASK_NO_2_DH3 |
          HCI_PKT_TYPES_MASK_NO_3_DH3 | HCI_PKT_TYPES_MASK_NO_2_DH5 | HCI_PKT_TYPES_MASK_NO_3_DH5);
 
-static bool IsEprAvailable(const tACL_CONN& p_acl) {
-  if (!p_acl.peer_lmp_feature_valid[0]) {
+static bool IsEprAvailable(const BtmLink& link) {
+  if (!link.peer_lmp_feature_valid[0]) {
     log::warn("Checking incomplete feature page read");
     return false;
   }
-  return HCI_ATOMIC_ENCRYPT_SUPPORTED(p_acl.peer_lmp_feature_pages[0]) &&
+  return HCI_ATOMIC_ENCRYPT_SUPPORTED(link.peer_lmp_feature_pages[0]) &&
          bluetooth::shim::GetController()->SupportsEncryptionPause();
 }
 
 static void acl_write_automatic_flush_timeout(const RawAddress& bd_addr,
                                               uint16_t flush_timeout_in_ticks);
-static void btm_process_remote_ext_features(tACL_CONN* p_acl_cb, uint8_t max_page_number);
+static void btm_process_remote_ext_features(BtmLink* link, uint8_t max_page_number);
 static void btm_read_rssi_timeout(void* data);
-static void btm_set_link_policy(tACL_CONN* conn, const LinkPolicy& link_policy);
-static void btm_apply_link_policy(tACL_CONN* conn);
+static void btm_set_link_policy(BtmLink* link, const LinkPolicy& link_policy);
+static void btm_apply_link_policy(BtmLink* link);
 static void sanitize_link_policy(LinkPolicy& link_policy);
 
 namespace {
-void NotifyAclLinkUp(tACL_CONN& p_acl, bool locally_initiated) {
-  if (p_acl.link_up_issued) {
+void NotifyAclLinkUp(BtmLink& link, bool locally_initiated) {
+  if (link.link_up_issued) {
     log::info("Already notified BTA layer that the link is up");
     return;
   }
-  p_acl.link_up_issued = true;
-  BTA_dm_acl_up(p_acl.link_spec, p_acl.hci_handle, locally_initiated);
+  link.link_up_issued = true;
+  BTA_dm_acl_up(link.link_spec, link.hci_handle, locally_initiated);
 }
 
-void NotifyAclLinkDown(tACL_CONN& p_acl) {
+void NotifyAclLinkDown(BtmLink& link) {
   /* Only notify if link up has had a chance to be issued */
-  if (p_acl.link_up_issued) {
-    p_acl.link_up_issued = false;
-    BTA_dm_acl_down(p_acl.link_spec);
+  if (link.link_up_issued) {
+    link.link_up_issued = false;
+    BTA_dm_acl_down(link.link_spec);
   }
 }
 
@@ -175,33 +176,32 @@ void NotifyAclRoleSwitchComplete(const RawAddress& bda, tHCI_ROLE new_role,
   BTA_dm_report_role_change(bda, new_role, hci_status);
 }
 
-void NotifyAclFeaturesReadComplete(tACL_CONN& acl, uint8_t max_page_number) {
-  btm_process_remote_ext_features(&acl, max_page_number);
-  btm_set_link_policy(&acl, kLinkPolicyDefault);
+void NotifyAclFeaturesReadComplete(BtmLink& link, uint8_t max_page_number) {
+  btm_process_remote_ext_features(&link, max_page_number);
+  btm_set_link_policy(&link, kLinkPolicyDefault);
   int32_t flush_timeout = bluetooth::os::GetSystemPropertyUint32(PROPERTY_AUTO_FLUSH_TIMEOUT, 0);
   if (bluetooth::shim::GetController()->SupportsNonFlushablePb() && flush_timeout != 0) {
-    acl_write_automatic_flush_timeout(acl.link_spec.addrt.bda,
+    acl_write_automatic_flush_timeout(link.link_spec.addrt.bda,
                                       static_cast<uint16_t>(flush_timeout));
   }
-  BTA_dm_notify_remote_features_complete(acl.link_spec.addrt.bda);
+  BTA_dm_notify_remote_features_complete(link.link_spec.addrt.bda);
 }
 
 }  // namespace
 
-static void disconnect_acl(tACL_CONN& p_acl, tHCI_STATUS reason, std::string comment) {
-  log::info("Disconnecting peer:{} reason:{} comment:{}", p_acl.link_spec,
+static void disconnect_acl(BtmLink& link, tHCI_STATUS reason, std::string comment) {
+  log::info("Disconnecting peer:{} reason:{} comment:{}", link.link_spec,
             hci_error_code_text(reason), comment);
-  p_acl.disconnect_reason = reason;
+  link.disconnect_reason = reason;
 
-  return bluetooth::shim::ACL_Disconnect(p_acl.hci_handle, p_acl.is_transport_br_edr(), reason,
+  return bluetooth::shim::ACL_Disconnect(link.hci_handle, link.is_transport_br_edr(), reason,
                                          std::move(comment));
 }
 
-void StackAclBtmAcl::hci_start_role_switch(tACL_CONN& p_acl) {
-  GetInterface().StartRoleSwitch(p_acl.link_spec.addrt.bda,
-                                 static_cast<uint8_t>(p_acl.target_role_));
-  p_acl.switch_role_state_ = BtmAclSwitchKeyState::kInProgress;
-  p_acl.rs_disc_pending = BTM_SEC_RS_PENDING;
+void StackAclBtmAcl::hci_start_role_switch(BtmLink& link) {
+  GetInterface().StartRoleSwitch(link.link_spec.addrt.bda, static_cast<uint8_t>(link.target_role_));
+  link.switch_role_state_ = BtmAclSwitchKeyState::kInProgress;
+  link.rs_disc_pending = BTM_SEC_RS_PENDING;
 }
 
 /* 3 seconds timeout waiting for responses */
@@ -261,29 +261,29 @@ void BTM_acl_after_controller_started() {
  *                 nullptr if not found.
  *
  ******************************************************************************/
-tACL_CONN* StackAclBtmAcl::btm_bda_to_acl(const RawAddress& bda, tBT_TRANSPORT transport) {
-  tACL_CONN* p_acl = &btm_cb.acl_cb_.acl_db[0];
-  for (uint8_t index = 0; index < MAX_L2CAP_LINKS; index++, p_acl++) {
-    if (p_acl->in_use && p_acl->link_spec.addrt.bda == bda &&
-        p_acl->link_spec.transport == transport) {
-      return p_acl;
+BtmLink* StackAclBtmAcl::btm_bda_to_acl(const RawAddress& bda, tBT_TRANSPORT transport) {
+  BtmLink* link = &btm_cb.acl_cb_.acl_db[0];
+  for (uint8_t index = 0; index < MAX_L2CAP_LINKS; index++, link++) {
+    if (link->in_use && link->link_spec.addrt.bda == bda &&
+        link->link_spec.transport == transport) {
+      return link;
     }
   }
   return nullptr;
 }
 
 void StackAclBtmAcl::btm_acl_consolidate(const RawAddress& identity_addr, const RawAddress& rpa) {
-  tACL_CONN* p_acl = &btm_cb.acl_cb_.acl_db[0];
+  BtmLink* link = &btm_cb.acl_cb_.acl_db[0];
   tBLE_BD_ADDR addrt = {.type = BLE_ADDR_RANDOM, .bda = rpa};
 
-  for (uint8_t index = 0; index < MAX_L2CAP_LINKS; index++, p_acl++) {
-    if (!p_acl->in_use) {
+  for (uint8_t index = 0; index < MAX_L2CAP_LINKS; index++, link++) {
+    if (!link->in_use) {
       continue;
     }
 
-    if (p_acl->link_spec.addrt == addrt) {
+    if (link->link_spec.addrt == addrt) {
       log::info("consolidate {} -> {}", addrt, identity_addr);
-      p_acl->link_spec.addrt = {.type = BLE_ADDR_PUBLIC, .bda = identity_addr};
+      link->link_spec.addrt = {.type = BLE_ADDR_PUBLIC, .bda = identity_addr};
       return;
     }
   }
@@ -297,17 +297,17 @@ void btm_acl_consolidate(const RawAddress& identity_addr, const RawAddress& rpa)
  *
  * Function         btm_handle_to_acl_index
  *
- * Description      This function returns the FIRST acl_db entry for the passed
+ * Description      This function returns the FIRST links entry for the passed
  *                  hci_handle.
  *
- * Returns          index to the acl_db or MAX_L2CAP_LINKS.
+ * Returns          index to the links or MAX_L2CAP_LINKS.
  *
  ******************************************************************************/
 uint8_t btm_handle_to_acl_index(uint16_t hci_handle) {
-  tACL_CONN* p = &btm_cb.acl_cb_.acl_db[0];
+  BtmLink* link = &btm_cb.acl_cb_.acl_db[0];
   uint8_t xx;
-  for (xx = 0; xx < MAX_L2CAP_LINKS; xx++, p++) {
-    if ((p->in_use) && (p->hci_handle == hci_handle)) {
+  for (xx = 0; xx < MAX_L2CAP_LINKS; xx++, link++) {
+    if ((link->in_use) && (link->hci_handle == hci_handle)) {
       break;
     }
   }
@@ -316,7 +316,7 @@ uint8_t btm_handle_to_acl_index(uint16_t hci_handle) {
   return xx;
 }
 
-tACL_CONN* StackAclBtmAcl::acl_get_connection_from_handle(uint16_t hci_handle) {
+BtmLink* StackAclBtmAcl::acl_get_connection_from_handle(uint16_t hci_handle) {
   uint8_t index = btm_handle_to_acl_index(hci_handle);
   if (index >= MAX_L2CAP_LINKS) {
     return nullptr;
@@ -324,7 +324,7 @@ tACL_CONN* StackAclBtmAcl::acl_get_connection_from_handle(uint16_t hci_handle) {
   return &btm_cb.acl_cb_.acl_db[index];
 }
 
-static tACL_CONN* acl_get_connection_from_handle(uint16_t handle) {
+static BtmLink* acl_get_connection_from_handle(uint16_t handle) {
   return internal_.acl_get_connection_from_handle(handle);
 }
 
@@ -349,19 +349,19 @@ void btm_acl_process_sca_cmpl_pkt(uint8_t len, uint8_t* data) {
   STREAM_TO_UINT16(handle, data);
   STREAM_TO_UINT8(sca, data);
 
-  tACL_CONN* p_acl = internal_.acl_get_connection_from_handle(handle);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.acl_get_connection_from_handle(handle);
+  if (!link) {
     log::warn("Unable to find active acl");
     return;
   }
-  p_acl->sca = sca;
+  link->sca = sca;
 }
 
-tACL_CONN* StackAclBtmAcl::acl_allocate_connection() {
-  tACL_CONN* p_acl = &btm_cb.acl_cb_.acl_db[0];
-  for (uint8_t xx = 0; xx < MAX_L2CAP_LINKS; xx++, p_acl++) {
-    if (!p_acl->in_use) {
-      return p_acl;
+BtmLink* StackAclBtmAcl::acl_allocate_connection() {
+  BtmLink* link = &btm_cb.acl_cb_.acl_db[0];
+  for (uint8_t xx = 0; xx < MAX_L2CAP_LINKS; xx++, link++) {
+    if (!link->in_use) {
+      return link;
     }
   }
   return nullptr;
@@ -370,14 +370,14 @@ tACL_CONN* StackAclBtmAcl::acl_allocate_connection() {
 // locally_initiated must be specified only for BR/EDR
 void btm_acl_created(const AclLinkSpec& link_spec, uint16_t hci_handle, tHCI_ROLE link_role,
                      bool locally_initiated) {
-  tACL_CONN* p_acl = internal_.btm_bda_to_acl(link_spec.addrt.bda, link_spec.transport);
-  if (p_acl != (tACL_CONN*)nullptr) {
-    p_acl->hci_handle = hci_handle;
-    p_acl->link_role = link_role;
-    p_acl->link_spec = link_spec;
-    p_acl->peer_le_features = std::nullopt;
+  BtmLink* link = internal_.btm_bda_to_acl(link_spec.addrt.bda, link_spec.transport);
+  if (link) {
+    link->hci_handle = hci_handle;
+    link->link_role = link_role;
+    link->link_spec = link_spec;
+    link->peer_le_features = std::nullopt;
     if (link_spec.transport == BT_TRANSPORT_BR_EDR) {
-      btm_set_link_policy(p_acl, kLinkPolicyDefault);
+      btm_set_link_policy(link, kLinkPolicyDefault);
     }
     log::warn(
             "Unable to create duplicate acl when one already exists handle:{} role:{} link_spec:{}",
@@ -385,33 +385,33 @@ void btm_acl_created(const AclLinkSpec& link_spec, uint16_t hci_handle, tHCI_ROL
     return;
   }
 
-  p_acl = internal_.acl_allocate_connection();
-  if (p_acl == nullptr) {
+  link = internal_.acl_allocate_connection();
+  if (!link) {
     log::warn("Unable to find active acl");
     return;
   }
 
-  p_acl->in_use = true;
-  p_acl->hci_handle = hci_handle;
-  p_acl->link_role = link_role;
-  p_acl->link_up_issued = false;
-  p_acl->link_spec = link_spec;
-  p_acl->link_policy = kLinkPolicyDefault;
-  p_acl->peer_le_features = std::nullopt;
-  p_acl->sca = 0xFF;
-  p_acl->switch_role_failed_attempts = 0;
-  p_acl->switch_role_state_ = BtmAclSwitchKeyState::kIdle;
+  link->in_use = true;
+  link->hci_handle = hci_handle;
+  link->link_role = link_role;
+  link->link_up_issued = false;
+  link->link_spec = link_spec;
+  link->link_policy = kLinkPolicyDefault;
+  link->peer_le_features = std::nullopt;
+  link->sca = 0xFF;
+  link->switch_role_failed_attempts = 0;
+  link->switch_role_state_ = BtmAclSwitchKeyState::kIdle;
 
   log::info("Created new ACL connection peer:{} role:{} handle:0x{:04x}", link_spec,
-            RoleText(p_acl->link_role), hci_handle);
+            RoleText(link->link_role), hci_handle);
 
-  if (p_acl->is_transport_br_edr()) {
+  if (link->is_transport_br_edr()) {
     BTM_PM_OnConnected(hci_handle, link_spec.addrt.bda);
-    btm_set_link_policy(p_acl, kLinkPolicyDefault);
+    btm_set_link_policy(link, kLinkPolicyDefault);
   }
 
   // save remote properties to iot conf file
-  btm_iot_save_remote_properties(p_acl);
+  btm_iot_save_remote_properties(link);
 
   /* if BR/EDR do something more */
   if (link_spec.transport == BT_TRANSPORT_BR_EDR) {
@@ -419,13 +419,13 @@ void btm_acl_created(const AclLinkSpec& link_spec, uint16_t hci_handle, tHCI_ROL
   }
 
   if (link_spec.transport == BT_TRANSPORT_LE) {
-    btm_ble_get_acl_remote_addr(hci_handle, p_acl->active_addrt.bda, &p_acl->active_addrt.type);
+    btm_ble_get_acl_remote_addr(hci_handle, link->active_addrt.bda, &link->active_addrt.type);
 
     if (bluetooth::shim::GetController()->SupportsBlePeripheralInitiatedFeaturesExchange() ||
         link_role == HCI_ROLE_CENTRAL) {
-      btsnd_hcic_ble_read_remote_feat(p_acl->hci_handle);
+      btsnd_hcic_ble_read_remote_feat(link->hci_handle);
     } else {
-      internal_.btm_establish_continue(p_acl, locally_initiated);
+      internal_.btm_establish_continue(link, locally_initiated);
     }
   }
 }
@@ -447,23 +447,23 @@ void btm_acl_create_failed(const AclLinkSpec& link_spec, tHCI_STATUS hci_status,
  *
  ******************************************************************************/
 void btm_acl_removed(uint16_t handle) {
-  tACL_CONN* p_acl = internal_.acl_get_connection_from_handle(handle);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.acl_get_connection_from_handle(handle);
+  if (!link) {
     log::warn("Unable to find active acl");
     return;
   }
-  p_acl->in_use = false;
+  link->in_use = false;
   // Satisfy and clear the pending encryption queue for this ACL handle.
   if (com_android_bluetooth_flags_encrypt_post_pairing()) {
-    btm_sec_process_pending_enc_reqs(p_acl->active_addrt.bda, p_acl->is_transport_br_edr()
-                                                                      ? BT_TRANSPORT_BR_EDR
-                                                                      : BT_TRANSPORT_LE);
+    btm_sec_process_pending_enc_reqs(link->active_addrt.bda, link->is_transport_br_edr()
+                                                                     ? BT_TRANSPORT_BR_EDR
+                                                                     : BT_TRANSPORT_LE);
   }
-  NotifyAclLinkDown(*p_acl);
-  if (p_acl->is_transport_br_edr()) {
+  NotifyAclLinkDown(*link);
+  if (link->is_transport_br_edr()) {
     BTM_PM_OnDisconnected(handle);
   }
-  p_acl->Reset();
+  link->Reset();
 }
 
 /*******************************************************************************
@@ -477,7 +477,7 @@ void btm_acl_removed(uint16_t handle) {
  *
  ******************************************************************************/
 void btm_acl_device_down(void) {
-  tACL_CONN* p = &btm_cb.acl_cb_.acl_db[0];
+  BtmLink* p = &btm_cb.acl_cb_.acl_db[0];
   uint16_t xx;
   for (xx = 0; xx < MAX_L2CAP_LINKS; xx++, p++) {
     if (p->in_use) {
@@ -494,13 +494,13 @@ tBTM_STATUS BTM_GetRole(const RawAddress& remote_bd_addr, tBT_TRANSPORT transpor
   }
   *p_role = HCI_ROLE_UNKNOWN;
 
-  tACL_CONN* p_acl = internal_.btm_bda_to_acl(remote_bd_addr, transport);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.btm_bda_to_acl(remote_bd_addr, transport);
+  if (!link) {
     log::warn("Unable to find active acl. bd_addr: {}, transport: {}", remote_bd_addr,
               bt_transport_text(transport));
     return tBTM_STATUS::BTM_UNKNOWN_ADDR;
   }
-  *p_role = p_acl->link_role;
+  *p_role = link->link_role;
 
   log::verbose("{} transport: {}, role: {}", remote_bd_addr, bt_transport_text(transport),
                hci_role_text(*p_role));
@@ -531,13 +531,13 @@ tBTM_STATUS BTM_SwitchRole(const RawAddress& remote_bd_addr, tHCI_ROLE new_role)
     return tBTM_STATUS::BTM_MODE_UNSUPPORTED;
   }
 
-  tACL_CONN* p_acl = internal_.btm_bda_to_acl(remote_bd_addr, BT_TRANSPORT_BR_EDR);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.btm_bda_to_acl(remote_bd_addr, BT_TRANSPORT_BR_EDR);
+  if (!link) {
     log::warn("Unable to find active acl");
     return tBTM_STATUS::BTM_UNKNOWN_ADDR;
   }
 
-  if (p_acl->link_role == new_role) {
+  if (link->link_role == new_role) {
     log::info("Requested role is already in effect");
     return tBTM_STATUS::BTM_SUCCESS;
   }
@@ -552,7 +552,7 @@ tBTM_STATUS BTM_SwitchRole(const RawAddress& remote_bd_addr, tHCI_ROLE new_role)
     return tBTM_STATUS::BTM_NO_RESOURCES;
   }
 
-  if (p_acl->switch_role_state_ != BtmAclSwitchKeyState::kIdle) {
+  if (link->switch_role_state_ != BtmAclSwitchKeyState::kIdle) {
     log::info("Role switch is already progress");
     return tBTM_STATUS::BTM_BUSY;
   }
@@ -562,31 +562,31 @@ tBTM_STATUS BTM_SwitchRole(const RawAddress& remote_bd_addr, tHCI_ROLE new_role)
     return tBTM_STATUS::BTM_DEV_RESTRICT_LISTED;
   }
 
-  p_acl->target_role_ = new_role;
+  link->target_role_ = new_role;
 
   tBTM_PM_MODE pwr_mode;
-  if (!BTM_ReadPowerMode(p_acl->link_spec.addrt.bda, &pwr_mode)) {
+  if (!BTM_ReadPowerMode(link->link_spec.addrt.bda, &pwr_mode)) {
     log::warn("Unable to find device to read current power mode prior to role switch");
     return tBTM_STATUS::BTM_UNKNOWN_ADDR;
   };
 
   if (pwr_mode == BTM_PM_MD_SNIFF) {
-    if (!BTM_SetLinkPolicyActiveMode(p_acl->link_spec.addrt.bda)) {
+    if (!BTM_SetLinkPolicyActiveMode(link->link_spec.addrt.bda)) {
       log::warn("Unable to set link policy active before attempting switch");
       return tBTM_STATUS::BTM_WRONG_MODE;
     }
-    p_acl->switch_role_state_ = BtmAclSwitchKeyState::kModeChange;
+    link->switch_role_state_ = BtmAclSwitchKeyState::kModeChange;
   } else {
     /* some devices do not support switch while encryption is on */
-    if (p_acl->is_encrypted && !IsEprAvailable(*p_acl)) {
+    if (link->is_encrypted && !IsEprAvailable(*link)) {
       /* bypass turning off encryption if change link key is already doing it */
-      if (p_acl->encrypt_state_ != BtmAclEncryptState::kEncryptOff) {
-        btsnd_hcic_set_conn_encrypt(p_acl->hci_handle, false);
-        p_acl->encrypt_state_ = BtmAclEncryptState::kEncryptOff;
+      if (link->encrypt_state_ != BtmAclEncryptState::kEncryptOff) {
+        btsnd_hcic_set_conn_encrypt(link->hci_handle, false);
+        link->encrypt_state_ = BtmAclEncryptState::kEncryptOff;
       }
-      p_acl->switch_role_state_ = BtmAclSwitchKeyState::kEncryptionOff;
+      link->switch_role_state_ = BtmAclSwitchKeyState::kEncryptionOff;
     } else {
-      internal_.hci_start_role_switch(*p_acl);
+      internal_.hci_start_role_switch(*link);
     }
   }
 
@@ -606,8 +606,8 @@ tBTM_STATUS BTM_SwitchRole(const RawAddress& remote_bd_addr, tHCI_ROLE new_role)
  *
  ******************************************************************************/
 void btm_acl_encrypt_change(uint16_t handle, uint8_t /* status */, uint8_t encr_enable) {
-  tACL_CONN* p = internal_.acl_get_connection_from_handle(handle);
-  if (p == nullptr) {
+  BtmLink* link = internal_.acl_get_connection_from_handle(handle);
+  if (!link) {
     log::warn("Unable to find active acl");
     return;
   }
@@ -615,7 +615,7 @@ void btm_acl_encrypt_change(uint16_t handle, uint8_t /* status */, uint8_t encr_
   /* Common Criteria mode only: if we are trying to drop encryption on an
    * encrypted connection, drop the connection */
   if (bluetooth::os::ParameterProvider::IsCommonCriteriaMode()) {
-    if (p->is_encrypted && !encr_enable) {
+    if (link->is_encrypted && !encr_enable) {
       log::error("attempting to decrypt encrypted connection, disconnecting. handle: 0x{:x}",
                  handle);
 
@@ -626,35 +626,35 @@ void btm_acl_encrypt_change(uint16_t handle, uint8_t /* status */, uint8_t encr_
     }
   }
 
-  p->is_encrypted = encr_enable;
+  link->is_encrypted = encr_enable;
 
   /* Process Role Switch if active */
-  if (p->switch_role_state_ == BtmAclSwitchKeyState::kEncryptionOff) {
+  if (link->switch_role_state_ == BtmAclSwitchKeyState::kEncryptionOff) {
     /* if encryption turn off failed we still will try to switch role */
     if (encr_enable) {
-      p->encrypt_state_ = BtmAclEncryptState::kIdle;
-      p->switch_role_state_ = BtmAclSwitchKeyState::kIdle;
+      link->encrypt_state_ = BtmAclEncryptState::kIdle;
+      link->switch_role_state_ = BtmAclSwitchKeyState::kIdle;
     } else {
-      p->encrypt_state_ = BtmAclEncryptState::kTemporaryOff;
-      p->switch_role_state_ = BtmAclSwitchKeyState::kSwitching;
+      link->encrypt_state_ = BtmAclEncryptState::kTemporaryOff;
+      link->switch_role_state_ = BtmAclSwitchKeyState::kSwitching;
     }
-    internal_.hci_start_role_switch(*p);
-  } else if (p->switch_role_state_ == BtmAclSwitchKeyState::kEncryptionOn) {
+    internal_.hci_start_role_switch(*link);
+  } else if (link->switch_role_state_ == BtmAclSwitchKeyState::kEncryptionOn) {
     /* Finished enabling Encryption after role switch */
-    p->switch_role_state_ = BtmAclSwitchKeyState::kIdle;
-    p->encrypt_state_ = BtmAclEncryptState::kIdle;
+    link->switch_role_state_ = BtmAclSwitchKeyState::kIdle;
+    link->encrypt_state_ = BtmAclEncryptState::kIdle;
     /* Release any SCO requests that arrived during re-encryption */
-    btm_sco_chk_pend_rolechange(p->hci_handle);
+    btm_sco_chk_pend_rolechange(link->hci_handle);
     NotifyAclRoleSwitchComplete(btm_cb.acl_cb_.switch_role_ref_data.remote_bd_addr,
                                 btm_cb.acl_cb_.switch_role_ref_data.role,
                                 btm_cb.acl_cb_.switch_role_ref_data.hci_status);
 
     /* If a disconnect is pending, issue it now that role switch has completed
      */
-    if (p->rs_disc_pending == BTM_SEC_DISC_PENDING) {
-      disconnect_acl(*p, HCI_ERR_PEER_USER, "stack::acl::btm_acl::encrypt after role switch");
+    if (link->rs_disc_pending == BTM_SEC_DISC_PENDING) {
+      disconnect_acl(*link, HCI_ERR_PEER_USER, "stack::acl::btm_acl::encrypt after role switch");
     }
-    p->rs_disc_pending = BTM_SEC_RS_NOT_PENDING; /* reset flag */
+    link->rs_disc_pending = BTM_SEC_RS_NOT_PENDING; /* reset flag */
   }
 }
 
@@ -669,89 +669,89 @@ static void sanitize_link_policy(LinkPolicy& link_policy) {
   }
 }
 
-static void btm_set_link_policy(tACL_CONN* conn, const LinkPolicy& link_policy) {
-  conn->link_policy = link_policy;
-  btm_apply_link_policy(conn);
+static void btm_set_link_policy(BtmLink* link, const LinkPolicy& link_policy) {
+  link->link_policy = link_policy;
+  btm_apply_link_policy(link);
 }
 
-static void btm_apply_link_policy(tACL_CONN* conn) {
-  sanitize_link_policy(conn->link_policy);
-  if (conn->link_policy.role_switch &&
-      interop_match_addr(INTEROP_DISABLE_SNIFF, conn->link_spec.addrt.bda)) {
-    conn->link_policy.sniff_mode = false;
+static void btm_apply_link_policy(BtmLink* link) {
+  sanitize_link_policy(link->link_policy);
+  if (link->link_policy.role_switch &&
+      interop_match_addr(INTEROP_DISABLE_SNIFF, link->link_spec.addrt.bda)) {
+    link->link_policy.sniff_mode = false;
   }
-  btsnd_hcic_write_policy_set(conn->hci_handle, static_cast<uint16_t>(conn->link_policy));
+  btsnd_hcic_write_policy_set(link->hci_handle, static_cast<uint16_t>(link->link_policy));
 }
 
 bool BTM_is_sniff_allowed_for(const RawAddress& peer_addr) {
-  auto conn = internal_.btm_bda_to_acl(peer_addr, BT_TRANSPORT_BR_EDR);
-  if (!conn) {
+  auto link = internal_.btm_bda_to_acl(peer_addr, BT_TRANSPORT_BR_EDR);
+  if (!link) {
     log::warn("Unable to find active acl");
     return false;
   }
-  return conn->link_policy.sniff_mode;
+  return link->link_policy.sniff_mode;
 }
 
 void BTM_unblock_sniff_mode_for(const RawAddress& peer_addr) {
-  auto conn = internal_.btm_bda_to_acl(peer_addr, BT_TRANSPORT_BR_EDR);
-  if (!conn) {
+  auto link = internal_.btm_bda_to_acl(peer_addr, BT_TRANSPORT_BR_EDR);
+  if (!link) {
     log::warn("Unable to find active acl");
     return;
   }
-  conn->link_policy.sniff_mode = true;
-  btm_apply_link_policy(conn);
+  link->link_policy.sniff_mode = true;
+  btm_apply_link_policy(link);
 }
 
 void BTM_block_sniff_mode_for(const RawAddress& peer_addr) {
-  auto conn = internal_.btm_bda_to_acl(peer_addr, BT_TRANSPORT_BR_EDR);
-  if (!conn) {
+  auto link = internal_.btm_bda_to_acl(peer_addr, BT_TRANSPORT_BR_EDR);
+  if (!link) {
     log::warn("Unable to find active acl");
     return;
   }
-  conn->link_policy.sniff_mode = false;
-  btm_apply_link_policy(conn);
+  link->link_policy.sniff_mode = false;
+  btm_apply_link_policy(link);
 }
 
 void BTM_unblock_role_switch_for(const RawAddress& peer_addr) {
-  auto conn = internal_.btm_bda_to_acl(peer_addr, BT_TRANSPORT_BR_EDR);
-  if (!conn) {
+  auto link = internal_.btm_bda_to_acl(peer_addr, BT_TRANSPORT_BR_EDR);
+  if (!link) {
     log::warn("Unable to find active acl");
     return;
   }
-  conn->link_policy.role_switch = true;
-  btm_apply_link_policy(conn);
+  link->link_policy.role_switch = true;
+  btm_apply_link_policy(link);
 }
 
 void BTM_block_role_switch_for(const RawAddress& peer_addr) {
-  auto conn = internal_.btm_bda_to_acl(peer_addr, BT_TRANSPORT_BR_EDR);
-  if (!conn) {
+  auto link = internal_.btm_bda_to_acl(peer_addr, BT_TRANSPORT_BR_EDR);
+  if (!link) {
     log::warn("Unable to find active acl");
     return;
   }
-  conn->link_policy.role_switch = false;
-  btm_apply_link_policy(conn);
+  link->link_policy.role_switch = false;
+  btm_apply_link_policy(link);
 }
 
 void BTM_unblock_role_switch_and_sniff_mode_for(const RawAddress& peer_addr) {
-  auto conn = internal_.btm_bda_to_acl(peer_addr, BT_TRANSPORT_BR_EDR);
-  if (!conn) {
+  auto link = internal_.btm_bda_to_acl(peer_addr, BT_TRANSPORT_BR_EDR);
+  if (!link) {
     log::warn("Unable to find active acl");
     return;
   }
-  conn->link_policy.role_switch = true;
-  conn->link_policy.sniff_mode = true;
-  btm_apply_link_policy(conn);
+  link->link_policy.role_switch = true;
+  link->link_policy.sniff_mode = true;
+  btm_apply_link_policy(link);
 }
 
 void BTM_block_role_switch_and_sniff_mode_for(const RawAddress& peer_addr) {
-  auto conn = internal_.btm_bda_to_acl(peer_addr, BT_TRANSPORT_BR_EDR);
-  if (!conn) {
+  auto link = internal_.btm_bda_to_acl(peer_addr, BT_TRANSPORT_BR_EDR);
+  if (!link) {
     log::warn("Unable to find active acl");
     return;
   }
-  conn->link_policy.role_switch = false;
-  conn->link_policy.sniff_mode = false;
-  btm_apply_link_policy(conn);
+  link->link_policy.role_switch = false;
+  link->link_policy.sniff_mode = false;
+  btm_apply_link_policy(link);
 }
 
 void StackAclBtmAcl::btm_set_default_link_policy() {
@@ -762,19 +762,19 @@ void StackAclBtmAcl::btm_set_default_link_policy() {
 
 static void maybe_chain_more_commands_after_read_remote_version_complete(uint8_t /* status */,
                                                                          uint16_t handle) {
-  tACL_CONN* p_acl_cb = internal_.acl_get_connection_from_handle(handle);
-  if (p_acl_cb == nullptr) {
+  BtmLink* link = internal_.acl_get_connection_from_handle(handle);
+  if (!link) {
     log::warn("Received remote version complete for unknown device");
     return;
   }
 
-  switch (p_acl_cb->link_spec.transport) {
+  switch (link->link_spec.transport) {
     case BT_TRANSPORT_LE:
-      l2cble_notify_le_connection(p_acl_cb->link_spec.addrt.bda);
+      l2cble_notify_le_connection(link->link_spec.addrt.bda);
       if (!com_android_bluetooth_flags_fix_ppcp_behavior()) {
-        l2cble_use_preferred_conn_params(p_acl_cb->link_spec.addrt.bda);
+        l2cble_use_preferred_conn_params(link->link_spec.addrt.bda);
       }
-      bta_gattc_continue_discovery_if_needed(p_acl_cb->link_spec.addrt.bda, p_acl_cb->Handle());
+      bta_gattc_continue_discovery_if_needed(link->link_spec.addrt.bda, link->Handle());
       break;
     case BT_TRANSPORT_BR_EDR:
       /**
@@ -784,29 +784,29 @@ static void maybe_chain_more_commands_after_read_remote_version_complete(uint8_t
        */
       break;
     default:
-      log::error("Unable to determine transport for {}", p_acl_cb->link_spec);
+      log::error("Unable to determine transport for {}", link->link_spec);
   }
 
   // save remote versions to iot conf file
-  btm_iot_save_remote_versions(p_acl_cb);
+  btm_iot_save_remote_versions(link);
 }
 
 static void btm_process_remote_version_complete(uint8_t status, uint16_t handle,
                                                 uint8_t lmp_version, uint16_t manufacturer,
                                                 uint16_t lmp_subversion) {
-  tACL_CONN* p_acl_cb = internal_.acl_get_connection_from_handle(handle);
-  if (p_acl_cb == nullptr) {
+  BtmLink* link = internal_.acl_get_connection_from_handle(handle);
+  if (!link) {
     log::warn("Received remote version complete for unknown acl");
     return;
   }
-  p_acl_cb->remote_version_received = true;
+  link->remote_version_received = true;
 
   if (status == HCI_SUCCESS) {
-    p_acl_cb->remote_version_info.lmp_version = lmp_version;
-    p_acl_cb->remote_version_info.manufacturer = manufacturer;
-    p_acl_cb->remote_version_info.lmp_subversion = lmp_subversion;
-    p_acl_cb->remote_version_info.valid = true;
-    BTM_update_version_info(p_acl_cb->RemoteAddress(), p_acl_cb->remote_version_info);
+    link->remote_version_info.lmp_version = lmp_version;
+    link->remote_version_info.manufacturer = manufacturer;
+    link->remote_version_info.lmp_subversion = lmp_subversion;
+    link->remote_version_info.valid = true;
+    BTM_update_version_info(link->RemoteAddress(), link->remote_version_info);
 
     bluetooth::metrics::LogMetricRemoteVersionInfo(handle, status, lmp_version, manufacturer,
                                                    lmp_subversion);
@@ -841,22 +841,21 @@ void btm_read_remote_version_complete(tHCI_STATUS status, uint16_t handle, uint8
  * Returns          void
  *
  ******************************************************************************/
-void btm_process_remote_ext_features(tACL_CONN* p_acl_cb, uint8_t max_page_number) {
-  log::assert_that(p_acl_cb != nullptr, "assert failed: p_acl_cb != nullptr");
-  if (!p_acl_cb->peer_lmp_feature_valid[max_page_number]) {
+void btm_process_remote_ext_features(BtmLink* link, uint8_t max_page_number) {
+  log::assert_that(link != nullptr, "assert failed: link != nullptr");
+  if (!link->peer_lmp_feature_valid[max_page_number]) {
     log::warn("Checking remote features but remote feature read is incomplete");
   }
 
-  bool ssp_supported = HCI_SSP_HOST_SUPPORTED(p_acl_cb->peer_lmp_feature_pages[1]);
-  bool host_secure_connections_supported =
-          HCI_SC_HOST_SUPPORTED(p_acl_cb->peer_lmp_feature_pages[1]);
+  bool ssp_supported = HCI_SSP_HOST_SUPPORTED(link->peer_lmp_feature_pages[1]);
+  bool host_secure_connections_supported = HCI_SC_HOST_SUPPORTED(link->peer_lmp_feature_pages[1]);
   bool controller_secure_connections_supported =
-          HCI_SC_CTRLR_SUPPORTED(p_acl_cb->peer_lmp_feature_pages[2]);
-  bool role_switch_supported = HCI_SWITCH_SUPPORTED(p_acl_cb->peer_lmp_feature_pages[0]);
-  bool br_edr_supported = !HCI_BREDR_NOT_SPT_SUPPORTED(p_acl_cb->peer_lmp_feature_pages[0]);
-  bool le_supported = HCI_LE_SPT_SUPPORTED(p_acl_cb->peer_lmp_feature_pages[0]) &&
-                      HCI_LE_HOST_SUPPORTED(p_acl_cb->peer_lmp_feature_pages[1]);
-  btm_sec_set_peer_sec_caps(p_acl_cb->hci_handle, ssp_supported, host_secure_connections_supported,
+          HCI_SC_CTRLR_SUPPORTED(link->peer_lmp_feature_pages[2]);
+  bool role_switch_supported = HCI_SWITCH_SUPPORTED(link->peer_lmp_feature_pages[0]);
+  bool br_edr_supported = !HCI_BREDR_NOT_SPT_SUPPORTED(link->peer_lmp_feature_pages[0]);
+  bool le_supported = HCI_LE_SPT_SUPPORTED(link->peer_lmp_feature_pages[0]) &&
+                      HCI_LE_HOST_SUPPORTED(link->peer_lmp_feature_pages[1]);
+  btm_sec_set_peer_sec_caps(link->hci_handle, ssp_supported, host_secure_connections_supported,
                             controller_secure_connections_supported, role_switch_supported,
                             br_edr_supported, le_supported);
 }
@@ -872,34 +871,34 @@ void btm_process_remote_ext_features(tACL_CONN* p_acl_cb, uint8_t max_page_numbe
  * Returns          void
  *
  ******************************************************************************/
-void StackAclBtmAcl::btm_establish_continue(tACL_CONN* p_acl, bool locally_initiated) {
-  log::assert_that(p_acl != nullptr, "assert failed: p_acl != nullptr");
+void StackAclBtmAcl::btm_establish_continue(BtmLink* link, bool locally_initiated) {
+  log::assert_that(link != nullptr, "assert failed: link != nullptr");
 
-  if (p_acl->is_transport_br_edr()) {
+  if (link->is_transport_br_edr()) {
     /* For now there are a some devices that do not like sending */
     /* commands events and data at the same time. */
     /* Set the packet types to the default allowed by the device */
     const uint16_t default_packet_type_mask = btm_cb.acl_cb_.DefaultPacketTypes();
-    if (!internal_.change_connection_packet_types(*p_acl, default_packet_type_mask)) {
+    if (!internal_.change_connection_packet_types(*link, default_packet_type_mask)) {
       log::error("Unable to change connection packet type types:{:04x} address:{}",
-                 default_packet_type_mask, p_acl->RemoteAddress());
+                 default_packet_type_mask, link->RemoteAddress());
     }
-    btm_set_link_policy(p_acl, kLinkPolicyDefault);
-  } else if (p_acl->is_transport_ble()) {
-    btm_ble_connection_established(p_acl->link_spec.addrt.bda);
-    locally_initiated = p_acl->link_role == HCI_ROLE_CENTRAL ? true : false;
+    btm_set_link_policy(link, kLinkPolicyDefault);
+  } else if (link->is_transport_ble()) {
+    btm_ble_connection_established(link->link_spec.addrt.bda);
+    locally_initiated = link->link_role == HCI_ROLE_CENTRAL ? true : false;
   }
 
-  NotifyAclLinkUp(*p_acl, locally_initiated);
+  NotifyAclLinkUp(*link, locally_initiated);
 }
 
 void btm_establish_continue_from_address(const RawAddress& bda, tBT_TRANSPORT transport) {
-  tACL_CONN* p_acl = internal_.btm_bda_to_acl(bda, transport);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.btm_bda_to_acl(bda, transport);
+  if (!link) {
     log::warn("Unable to find active acl");
     return;
   }
-  internal_.btm_establish_continue(p_acl);
+  internal_.btm_establish_continue(link);
 }
 
 /*******************************************************************************
@@ -913,12 +912,12 @@ void btm_establish_continue_from_address(const RawAddress& bda, tBT_TRANSPORT tr
  ******************************************************************************/
 tBTM_STATUS BTM_GetLinkSuperTout(const RawAddress& remote_bda, uint16_t* p_timeout) {
   log::assert_that(p_timeout != nullptr, "assert failed: p_timeout != nullptr");
-  const tACL_CONN* p_acl = internal_.btm_bda_to_acl(remote_bda, BT_TRANSPORT_BR_EDR);
-  if (p_acl == nullptr) {
+  const BtmLink* link = internal_.btm_bda_to_acl(remote_bda, BT_TRANSPORT_BR_EDR);
+  if (!link) {
     log::warn("Unable to find active acl");
     return tBTM_STATUS::BTM_UNKNOWN_ADDR;
   }
-  *p_timeout = p_acl->link_super_tout;
+  *p_timeout = link->link_super_tout;
   return tBTM_STATUS::BTM_SUCCESS;
 }
 
@@ -932,22 +931,22 @@ tBTM_STATUS BTM_GetLinkSuperTout(const RawAddress& remote_bda, uint16_t* p_timeo
  *
  ******************************************************************************/
 tBTM_STATUS BTM_SetLinkSuperTout(const RawAddress& remote_bda, uint16_t timeout) {
-  tACL_CONN* p_acl = internal_.btm_bda_to_acl(remote_bda, BT_TRANSPORT_BR_EDR);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.btm_bda_to_acl(remote_bda, BT_TRANSPORT_BR_EDR);
+  if (!link) {
     log::warn("Unable to find active acl");
     return tBTM_STATUS::BTM_UNKNOWN_ADDR;
   }
 
   /* Only send if current role is Central; 2.0 spec requires this */
-  if (p_acl->link_role == HCI_ROLE_CENTRAL) {
+  if (link->link_role == HCI_ROLE_CENTRAL) {
     if (!bluetooth::shim::GetController()->IsSupported(
                 bluetooth::hci::OpCode::WRITE_LINK_SUPERVISION_TIMEOUT)) {
       log::warn("UNSUPPORTED by controller write link supervision timeout:{:.2f}ms bd_addr:{}",
                 supervision_timeout_to_seconds(timeout), remote_bda);
       return tBTM_STATUS::BTM_MODE_UNSUPPORTED;
     }
-    p_acl->link_super_tout = timeout;
-    btsnd_hcic_write_link_super_tout(p_acl->hci_handle, timeout);
+    link->link_super_tout = timeout;
+    btsnd_hcic_write_link_super_tout(link->hci_handle, timeout);
     log::debug("Set supervision timeout:{:.2f}ms bd_addr:{}",
                supervision_timeout_to_seconds(timeout), remote_bda);
     return tBTM_STATUS::BTM_CMD_STARTED;
@@ -963,11 +962,11 @@ bool BTM_IsAclConnectionUp(const RawAddress& remote_bda, tBT_TRANSPORT transport
 }
 
 bool BTM_IsAclConnectionUpAndHandleValid(const RawAddress& remote_bda, tBT_TRANSPORT transport) {
-  tACL_CONN* p_acl = internal_.btm_bda_to_acl(remote_bda, transport);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.btm_bda_to_acl(remote_bda, transport);
+  if (!link) {
     return false;
   }
-  return p_acl->hci_handle != HCI_INVALID_HANDLE;
+  return link->hci_handle != HCI_INVALID_HANDLE;
 }
 
 /*******************************************************************************
@@ -1007,10 +1006,9 @@ tHCI_REASON btm_get_acl_disc_reason_code(void) { return btm_cb.acl_cb_.get_disco
  *
  ******************************************************************************/
 uint16_t BTM_GetHCIConnHandle(const RawAddress& remote_bda, tBT_TRANSPORT transport) {
-  tACL_CONN* p;
-  p = internal_.btm_bda_to_acl(remote_bda, transport);
-  if (p != (tACL_CONN*)nullptr) {
-    return p->hci_handle;
+  BtmLink* link = internal_.btm_bda_to_acl(remote_bda, transport);
+  if (link) {
+    return link->hci_handle;
   }
 
   /* If here, no BD Addr found */
@@ -1027,19 +1025,18 @@ uint16_t BTM_GetHCIConnHandle(const RawAddress& remote_bda, tBT_TRANSPORT transp
  *
  ******************************************************************************/
 bool BTM_IsPhy2mSupported(const RawAddress& remote_bda, tBT_TRANSPORT transport) {
-  tACL_CONN* p;
   log::verbose("BTM_IsPhy2mSupported");
-  p = internal_.btm_bda_to_acl(remote_bda, transport);
-  if (p == (tACL_CONN*)nullptr) {
+  BtmLink* link = internal_.btm_bda_to_acl(remote_bda, transport);
+  if (!link) {
     log::verbose("BTM_IsPhy2mSupported: no connection");
     return false;
   }
 
-  if (!p->peer_le_features) {
+  if (!link->peer_le_features) {
     log::warn("Checking remote features but remote feature read is incomplete");
     return false;
   }
-  return HCI_LE_2M_PHY_SUPPORTED(*p->peer_le_features);
+  return HCI_LE_2M_PHY_SUPPORTED(*link->peer_le_features);
 }
 
 /*******************************************************************************
@@ -1052,19 +1049,18 @@ bool BTM_IsPhy2mSupported(const RawAddress& remote_bda, tBT_TRANSPORT transport)
  *
  ******************************************************************************/
 bool BTM_IsPhyHDTSupported(const RawAddress& remote_bda, tBT_TRANSPORT transport) {
-  tACL_CONN* p;
   log::verbose("BTM_IsPhyHDTSupported");
-  p = internal_.btm_bda_to_acl(remote_bda, transport);
-  if (p == (tACL_CONN*)nullptr) {
+  BtmLink* link = internal_.btm_bda_to_acl(remote_bda, transport);
+  if (!link) {
     log::verbose("BTM_IsPhyHDTSupported: no connection");
     return false;
   }
 
-  if (!p->peer_le_features) {
+  if (!link->peer_le_features) {
     log::warn("Checking remote features but remote feature read is incomplete");
     return false;
   }
-  return HCI_LE_HDT_PHY_SUPPORTED(*p->peer_le_features);
+  return HCI_LE_HDT_PHY_SUPPORTED(*link->peer_le_features);
 }
 
 /*******************************************************************************
@@ -1076,14 +1072,13 @@ bool BTM_IsPhyHDTSupported(const RawAddress& remote_bda, tBT_TRANSPORT transport
  *
  ******************************************************************************/
 void BTM_RequestPeerSCA(const RawAddress& remote_bda, tBT_TRANSPORT transport) {
-  tACL_CONN* p;
-  p = internal_.btm_bda_to_acl(remote_bda, transport);
-  if (p == (tACL_CONN*)nullptr) {
+  BtmLink* link = internal_.btm_bda_to_acl(remote_bda, transport);
+  if (!link) {
     log::warn("Unable to find active acl");
     return;
   }
 
-  btsnd_hcic_ble_req_peer_sca(p->hci_handle);
+  btsnd_hcic_ble_req_peer_sca(link->hci_handle);
 }
 
 /*******************************************************************************
@@ -1097,10 +1092,9 @@ void BTM_RequestPeerSCA(const RawAddress& remote_bda, tBT_TRANSPORT transport) {
  *
  ******************************************************************************/
 uint8_t BTM_GetPeerSCA(const RawAddress& remote_bda, tBT_TRANSPORT transport) {
-  tACL_CONN* p;
-  p = internal_.btm_bda_to_acl(remote_bda, transport);
-  if (p != (tACL_CONN*)nullptr) {
-    return p->sca;
+  BtmLink* link = internal_.btm_bda_to_acl(remote_bda, transport);
+  if (link) {
+    return link->sca;
   }
   log::warn("Unable to find active acl");
 
@@ -1123,14 +1117,14 @@ uint8_t BTM_GetPeerSCA(const RawAddress& remote_bda, tBT_TRANSPORT transport) {
  *
  *******************************************************************************/
 void btm_rejectlist_role_change_device(const RawAddress& bd_addr, uint8_t hci_status) {
-  tACL_CONN* p = internal_.btm_bda_to_acl(bd_addr, BT_TRANSPORT_BR_EDR);
+  BtmLink* link = internal_.btm_bda_to_acl(bd_addr, BT_TRANSPORT_BR_EDR);
 
-  if (!p) {
+  if (!link) {
     log::warn("Unable to find active acl");
     return;
   }
   if (hci_status == HCI_SUCCESS) {
-    p->switch_role_failed_attempts = 0;
+    link->switch_role_failed_attempts = 0;
     return;
   }
 
@@ -1142,16 +1136,16 @@ void btm_rejectlist_role_change_device(const RawAddress& bd_addr, uint8_t hci_st
   }
   const uint32_t cod = ((dev_class[0] << 16) | (dev_class[1] << 8) | dev_class[2]) & 0xffffff;
   if ((hci_status != HCI_SUCCESS) &&
-      (p->switch_role_state_ == BtmAclSwitchKeyState::kSwitching ||
-       p->switch_role_state_ == BtmAclSwitchKeyState::kInProgress) &&
+      (link->switch_role_state_ == BtmAclSwitchKeyState::kSwitching ||
+       link->switch_role_state_ == BtmAclSwitchKeyState::kInProgress) &&
       ((cod & cod_audio_device) == cod_audio_device) &&
       (!interop_match_addr(INTEROP_DYNAMIC_ROLE_SWITCH, bd_addr))) {
-    p->switch_role_failed_attempts++;
-    if (p->switch_role_failed_attempts == BTM_MAX_SW_ROLE_FAILED_ATTEMPTS) {
+    link->switch_role_failed_attempts++;
+    if (link->switch_role_failed_attempts == BTM_MAX_SW_ROLE_FAILED_ATTEMPTS) {
       log::warn(
               "Device {} rejectlisted for role switching - multiple role switch "
               "failed attempts: {}",
-              bd_addr, p->switch_role_failed_attempts);
+              bd_addr, link->switch_role_failed_attempts);
       interop_database_add(INTEROP_DYNAMIC_ROLE_SWITCH, bd_addr, 3);
     }
   }
@@ -1171,8 +1165,8 @@ void btm_rejectlist_role_change_device(const RawAddress& bd_addr, uint8_t hci_st
  ******************************************************************************/
 void StackAclBtmAcl::btm_acl_role_changed(tHCI_STATUS hci_status, const RawAddress& bd_addr,
                                           tHCI_ROLE new_role) {
-  tACL_CONN* p_acl = internal_.btm_bda_to_acl(bd_addr, BT_TRANSPORT_BR_EDR);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.btm_bda_to_acl(bd_addr, BT_TRANSPORT_BR_EDR);
+  if (!link) {
     log::error("Unable to find active acl for {}", bd_addr);
     return;
   }
@@ -1187,7 +1181,7 @@ void StackAclBtmAcl::btm_acl_role_changed(tHCI_STATUS hci_status, const RawAddre
     p_switch_role->remote_bd_addr = bd_addr;
 
     /* Update cached value */
-    p_acl->link_role = new_role;
+    link->link_role = new_role;
 
     /* Reload LSTO: link supervision timeout is reset in the LM after a role
      * switch */
@@ -1197,37 +1191,37 @@ void StackAclBtmAcl::btm_acl_role_changed(tHCI_STATUS hci_status, const RawAddre
       BTM_SetLinkSuperTout(bd_addr, link_supervision_timeout);
     }
   } else {
-    new_role = p_acl->link_role;
+    new_role = link->link_role;
   }
 
   /* if switching state is switching we need to turn encryption on */
   /* if idle, we did not change encryption */
-  if (p_acl->switch_role_state_ == BtmAclSwitchKeyState::kSwitching) {
-    if (p_acl->encrypt_state_ != BtmAclEncryptState::kEncryptOn) {
-      btsnd_hcic_set_conn_encrypt(p_acl->hci_handle, true);
-      p_acl->encrypt_state_ = BtmAclEncryptState::kEncryptOn;
+  if (link->switch_role_state_ == BtmAclSwitchKeyState::kSwitching) {
+    if (link->encrypt_state_ != BtmAclEncryptState::kEncryptOn) {
+      btsnd_hcic_set_conn_encrypt(link->hci_handle, true);
+      link->encrypt_state_ = BtmAclEncryptState::kEncryptOn;
     }
-    p_acl->switch_role_state_ = BtmAclSwitchKeyState::kEncryptionOn;
+    link->switch_role_state_ = BtmAclSwitchKeyState::kEncryptionOn;
     return;
   }
   /* Check if any SCO req is pending for role change */
-  btm_sco_chk_pend_rolechange(p_acl->hci_handle);
+  btm_sco_chk_pend_rolechange(link->hci_handle);
 
   /* Set the switch_role_state to IDLE since the reply received from HCI */
   /* regardless of its result either success or failed. */
-  if (p_acl->switch_role_state_ == BtmAclSwitchKeyState::kInProgress) {
-    p_acl->encrypt_state_ = BtmAclEncryptState::kIdle;
-    p_acl->switch_role_state_ = BtmAclSwitchKeyState::kIdle;
+  if (link->switch_role_state_ == BtmAclSwitchKeyState::kInProgress) {
+    link->encrypt_state_ = BtmAclEncryptState::kIdle;
+    link->switch_role_state_ = BtmAclSwitchKeyState::kIdle;
   }
 
   BTA_dm_report_role_change(bd_addr, new_role, hci_status);
   btm_sec_role_changed(hci_status, bd_addr, new_role);
 
   /* If a disconnect is pending, issue it now that role switch has completed */
-  if (p_acl->rs_disc_pending == BTM_SEC_DISC_PENDING) {
-    disconnect_acl(*p_acl, HCI_ERR_PEER_USER, "stack::acl::btm_acl::role after role switch");
+  if (link->rs_disc_pending == BTM_SEC_DISC_PENDING) {
+    disconnect_acl(*link, HCI_ERR_PEER_USER, "stack::acl::btm_acl::role after role switch");
   }
-  p_acl->rs_disc_pending = BTM_SEC_RS_NOT_PENDING; /* reset flag */
+  link->rs_disc_pending = BTM_SEC_RS_NOT_PENDING; /* reset flag */
 }
 
 void btm_acl_role_changed(tHCI_STATUS hci_status, const RawAddress& bd_addr, tHCI_ROLE new_role) {
@@ -1252,7 +1246,7 @@ void btm_acl_role_changed(tHCI_STATUS hci_status, const RawAddress& bd_addr, tHC
  * Returns          status of the operation
  *
  ******************************************************************************/
-bool StackAclBtmAcl::change_connection_packet_types(tACL_CONN& link,
+bool StackAclBtmAcl::change_connection_packet_types(BtmLink& link,
                                                     const uint16_t new_packet_type_mask) {
   // Start with the default configured packet types
   const uint16_t default_packet_type_mask = btm_cb.acl_cb_.DefaultPacketTypes();
@@ -1287,13 +1281,13 @@ bool StackAclBtmAcl::change_connection_packet_types(tACL_CONN& link,
 }
 
 void btm_set_packet_types_from_address(const RawAddress& bd_addr, uint16_t pkt_types) {
-  tACL_CONN* p_acl = internal_.btm_bda_to_acl(bd_addr, BT_TRANSPORT_BR_EDR);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.btm_bda_to_acl(bd_addr, BT_TRANSPORT_BR_EDR);
+  if (!link) {
     log::warn("Unable to find active acl");
     return;
   }
 
-  if (!internal_.change_connection_packet_types(*p_acl, pkt_types)) {
+  if (!internal_.change_connection_packet_types(*link, pkt_types)) {
     log::error("Unable to change connection packet type types:{:04x} address:{}", pkt_types,
                bd_addr);
   }
@@ -1308,11 +1302,11 @@ void btm_set_packet_types_from_address(const RawAddress& bd_addr, uint16_t pkt_t
  *
  ******************************************************************************/
 uint16_t BTM_GetMaxPacketSize(const RawAddress& addr) {
-  tACL_CONN* p = internal_.btm_bda_to_acl(addr, BT_TRANSPORT_BR_EDR);
+  BtmLink* link = internal_.btm_bda_to_acl(addr, BT_TRANSPORT_BR_EDR);
   uint16_t pkt_types = 0;
   uint16_t pkt_size = 0;
-  if (p != nullptr) {
-    pkt_types = p->pkt_types_mask;
+  if (link) {
+    pkt_types = link->pkt_types_mask;
   } else {
     /* Special case for when info for the local device is requested */
     if (addr == bluetooth::ToRawAddress(bluetooth::shim::GetController()->GetMacAddress())) {
@@ -1360,12 +1354,12 @@ uint16_t BTM_GetMaxPacketSize(const RawAddress& addr) {
  *
  ******************************************************************************/
 bool BTM_IsRemoteVersionReceived(const RawAddress& addr) {
-  const tACL_CONN* p_acl = internal_.btm_bda_to_acl(addr, BT_TRANSPORT_LE);
-  if (p_acl == nullptr) {
+  const BtmLink* link = internal_.btm_bda_to_acl(addr, BT_TRANSPORT_LE);
+  if (!link) {
     return false;
   }
 
-  return p_acl->remote_version_received;
+  return link->remote_version_received;
 }
 
 /*******************************************************************************
@@ -1377,30 +1371,30 @@ bool BTM_IsRemoteVersionReceived(const RawAddress& addr) {
  ******************************************************************************/
 bool BTM_ReadRemoteVersion(const RawAddress& addr, uint8_t* lmp_version, uint16_t* manufacturer,
                            uint16_t* lmp_sub_version) {
-  const tACL_CONN* p_acl = internal_.btm_bda_to_acl(addr, BT_TRANSPORT_BR_EDR);
-  if (p_acl == nullptr) {
-    p_acl = internal_.btm_bda_to_acl(addr, BT_TRANSPORT_LE);
-    if (p_acl == nullptr) {
+  const BtmLink* link = internal_.btm_bda_to_acl(addr, BT_TRANSPORT_BR_EDR);
+  if (!link) {
+    link = internal_.btm_bda_to_acl(addr, BT_TRANSPORT_LE);
+    if (!link) {
       log::warn("Unable to find active acl");
       return false;
     }
   }
 
-  if (!p_acl->remote_version_info.valid) {
+  if (!link->remote_version_info.valid) {
     log::warn("Remote version information is invalid");
     return false;
   }
 
   if (lmp_version) {
-    *lmp_version = p_acl->remote_version_info.lmp_version;
+    *lmp_version = link->remote_version_info.lmp_version;
   }
 
   if (manufacturer) {
-    *manufacturer = p_acl->remote_version_info.manufacturer;
+    *manufacturer = link->remote_version_info.manufacturer;
   }
 
   if (lmp_sub_version) {
-    *lmp_sub_version = p_acl->remote_version_info.lmp_subversion;
+    *lmp_sub_version = link->remote_version_info.lmp_subversion;
   }
 
   return true;
@@ -1414,13 +1408,13 @@ bool BTM_ReadRemoteVersion(const RawAddress& addr, uint8_t* lmp_version, uint16_
  *
  ******************************************************************************/
 uint8_t* BTM_ReadRemoteFeatures(const RawAddress& addr) {
-  tACL_CONN* p = internal_.btm_bda_to_acl(addr, BT_TRANSPORT_BR_EDR);
-  if (p == nullptr) {
+  BtmLink* link = internal_.btm_bda_to_acl(addr, BT_TRANSPORT_BR_EDR);
+  if (!link) {
     log::warn("Unable to find active acl");
     return nullptr;
   }
 
-  return p->peer_lmp_feature_pages[0].data();
+  return link->peer_lmp_feature_pages[0].data();
 }
 
 /*******************************************************************************
@@ -1436,7 +1430,7 @@ uint8_t* BTM_ReadRemoteFeatures(const RawAddress& addr) {
  *
  ******************************************************************************/
 tBTM_STATUS BTM_ReadRSSI(const RawAddress& remote_bda, tBTM_READ_RSSI_CB* p_cb) {
-  tACL_CONN* p = nullptr;
+  BtmLink* link = nullptr;
 
   /* If someone already waiting on the version, do not allow another */
   if (btm_cb.devcb.p_rssi_cmpl_cb) {
@@ -1445,19 +1439,19 @@ tBTM_STATUS BTM_ReadRSSI(const RawAddress& remote_bda, tBTM_READ_RSSI_CB* p_cb) 
 
   auto dev_info = get_btm_client_interface().peer.BTM_ReadDevInfo(remote_bda);
   if (dev_info.device_type & BT_DEVICE_TYPE_BLE) {
-    p = internal_.btm_bda_to_acl(remote_bda, BT_TRANSPORT_LE);
+    link = internal_.btm_bda_to_acl(remote_bda, BT_TRANSPORT_LE);
   }
 
-  if (p == nullptr && dev_info.device_type & BT_DEVICE_TYPE_BREDR) {
-    p = internal_.btm_bda_to_acl(remote_bda, BT_TRANSPORT_BR_EDR);
+  if (!link && dev_info.device_type & BT_DEVICE_TYPE_BREDR) {
+    link = internal_.btm_bda_to_acl(remote_bda, BT_TRANSPORT_BR_EDR);
   }
 
-  if (p) {
+  if (link) {
     btm_cb.devcb.p_rssi_cmpl_cb = p_cb;
     alarm_set_on_mloop(btm_cb.devcb.read_rssi_timer, BTM_DEV_REPLY_TIMEOUT_MS,
                        btm_read_rssi_timeout, nullptr);
 
-    btsnd_hcic_read_rssi(p->hci_handle);
+    btsnd_hcic_read_rssi(link->hci_handle);
     return tBTM_STATUS::BTM_CMD_STARTED;
   }
   log::warn("Unable to find active acl");
@@ -1510,9 +1504,9 @@ void btm_read_rssi_complete(bluetooth::hci::CommandCompleteView view) {
     if (read_rssi_complete.IsValid()) {
       if (read_rssi_complete.GetStatus() == bluetooth::hci::ErrorCode::SUCCESS) {
         uint16_t handle = read_rssi_complete.GetConnectionHandle();
-        tACL_CONN* p_acl_cb = internal_.acl_get_connection_from_handle(handle);
-        if (p_acl_cb != nullptr) {
-          address = p_acl_cb->link_spec.addrt.bda;
+        BtmLink* link = internal_.acl_get_connection_from_handle(handle);
+        if (link) {
+          address = link->link_spec.addrt.bda;
         }
         rssi = static_cast<int8_t>(read_rssi_complete.GetRssi());
       } else {
@@ -1551,9 +1545,9 @@ void btm_read_automatic_flush_timeout_complete(bluetooth::hci::CommandCompleteVi
     if (complete.IsValid()) {
       if (complete.GetStatus() == bluetooth::hci::ErrorCode::SUCCESS) {
         uint16_t handle = complete.GetConnectionHandle();
-        tACL_CONN* p_acl_cb = internal_.acl_get_connection_from_handle(handle);
-        if (p_acl_cb != nullptr) {
-          address = p_acl_cb->link_spec.addrt.bda;
+        BtmLink* link = internal_.acl_get_connection_from_handle(handle);
+        if (link) {
+          address = link->link_spec.addrt.bda;
         }
       }
     }
@@ -1572,53 +1566,53 @@ void btm_read_automatic_flush_timeout_complete(bluetooth::hci::CommandCompleteVi
  *
  ******************************************************************************/
 tBTM_STATUS btm_remove_acl(const RawAddress& bd_addr, tBT_TRANSPORT transport) {
-  tACL_CONN* p_acl = internal_.btm_bda_to_acl(bd_addr, transport);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.btm_bda_to_acl(bd_addr, transport);
+  if (!link) {
     log::warn("Unable to find active acl");
     return tBTM_STATUS::BTM_UNKNOWN_ADDR;
   }
 
-  if (p_acl->Handle() == HCI_INVALID_HANDLE) {
+  if (link->Handle() == HCI_INVALID_HANDLE) {
     log::warn("Cannot remove unknown acl bd_addr:{} transport:{}", bd_addr,
               bt_transport_text(transport));
     return tBTM_STATUS::BTM_UNKNOWN_ADDR;
   }
 
-  if (p_acl->rs_disc_pending == BTM_SEC_RS_PENDING) {
+  if (link->rs_disc_pending == BTM_SEC_RS_PENDING) {
     log::info("Delay disconnect until role switch is complete bd_addr:{} transport:{}", bd_addr,
               bt_transport_text(transport));
-    p_acl->rs_disc_pending = BTM_SEC_DISC_PENDING;
+    link->rs_disc_pending = BTM_SEC_DISC_PENDING;
     return tBTM_STATUS::BTM_SUCCESS;
   }
 
-  disconnect_acl(*p_acl, HCI_ERR_PEER_USER, "stack::acl::btm_acl::btm_remove_acl");
+  disconnect_acl(*link, HCI_ERR_PEER_USER, "stack::acl::btm_acl::btm_remove_acl");
   return tBTM_STATUS::BTM_SUCCESS;
 }
 
 void btm_cont_rswitch_from_handle(uint16_t hci_handle) {
-  tACL_CONN* p = internal_.acl_get_connection_from_handle(hci_handle);
-  if (p == nullptr) {
+  BtmLink* link = internal_.acl_get_connection_from_handle(hci_handle);
+  if (!link) {
     log::warn("Role switch received but with no active ACL");
     return;
   }
 
   /* Check to see if encryption needs to be turned off if pending
    change of link key or role switch */
-  if (p->switch_role_state_ == BtmAclSwitchKeyState::kModeChange) {
+  if (link->switch_role_state_ == BtmAclSwitchKeyState::kModeChange) {
     /* Must turn off Encryption first if necessary */
     /* Some devices do not support switch or change of link key while encryption is on */
-    if (p->is_encrypted && !IsEprAvailable(*p)) {
-      if (p->encrypt_state_ != BtmAclEncryptState::kEncryptOff) {
-        btsnd_hcic_set_conn_encrypt(p->hci_handle, false);
-        p->encrypt_state_ = BtmAclEncryptState::kEncryptOff;
+    if (link->is_encrypted && !IsEprAvailable(*link)) {
+      if (link->encrypt_state_ != BtmAclEncryptState::kEncryptOff) {
+        btsnd_hcic_set_conn_encrypt(link->hci_handle, false);
+        link->encrypt_state_ = BtmAclEncryptState::kEncryptOff;
       }
-      if (p->switch_role_state_ == BtmAclSwitchKeyState::kModeChange) {
-        p->switch_role_state_ = BtmAclSwitchKeyState::kEncryptionOff;
+      if (link->switch_role_state_ == BtmAclSwitchKeyState::kModeChange) {
+        link->switch_role_state_ = BtmAclSwitchKeyState::kEncryptionOff;
       }
     } else {
       /* Encryption not used or EPR supported, continue with switch and/or change of link key */
-      if (p->switch_role_state_ == BtmAclSwitchKeyState::kModeChange) {
-        internal_.hci_start_role_switch(*p);
+      if (link->switch_role_state_ == BtmAclSwitchKeyState::kModeChange) {
+        internal_.hci_start_role_switch(*link);
       }
     }
   }
@@ -1639,8 +1633,8 @@ void btm_acl_notif_conn_collision(const RawAddress& bda) {
 bool acl_refresh_remote_address(const RawAddress& identity_address,
                                 tBLE_ADDR_TYPE identity_address_type, const RawAddress& bda,
                                 tBLE_RAND_ADDR_TYPE rra_type, const RawAddress& rpa) {
-  tACL_CONN* p_acl = internal_.btm_bda_to_acl(bda, BT_TRANSPORT_LE);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.btm_bda_to_acl(bda, BT_TRANSPORT_LE);
+  if (!link) {
     log::warn("Unable to find active acl");
     return false;
   }
@@ -1648,29 +1642,29 @@ bool acl_refresh_remote_address(const RawAddress& identity_address,
   if (rra_type == BTM_BLE_ADDR_PSEUDO) {
     /* use identity address, resolvable_private_addr is empty */
     if (rpa.IsEmpty()) {
-      p_acl->active_addrt = {.type = identity_address_type, .bda = identity_address};
+      link->active_addrt = {.type = identity_address_type, .bda = identity_address};
     } else {
-      p_acl->active_addrt = {.type = BLE_ADDR_RANDOM, .bda = rpa};
+      link->active_addrt = {.type = BLE_ADDR_RANDOM, .bda = rpa};
     }
   } else {
-    p_acl->active_addrt = {.type = static_cast<tBLE_ADDR_TYPE>(rra_type), .bda = rpa};
+    link->active_addrt = {.type = static_cast<tBLE_ADDR_TYPE>(rra_type), .bda = rpa};
   }
 
-  log::info("Active address updated to {} for {}", p_acl->active_addrt, p_acl->link_spec.addrt);
+  log::info("Active address updated to {} for {}", link->active_addrt, link->link_spec.addrt);
   return true;
 }
 
 bool acl_peer_supports_ble_connection_parameters_request(const RawAddress& remote_bda) {
-  tACL_CONN* p_acl = internal_.btm_bda_to_acl(remote_bda, BT_TRANSPORT_LE);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.btm_bda_to_acl(remote_bda, BT_TRANSPORT_LE);
+  if (!link) {
     log::warn("Unable to find active acl");
     return false;
   }
-  if (!p_acl->peer_le_features) {
+  if (!link->peer_le_features) {
     log::warn("Checking remote features but remote feature read is incomplete");
     return false;
   }
-  return HCI_LE_CONN_PARAM_REQ_SUPPORTED(*p_acl->peer_le_features);
+  return HCI_LE_CONN_PARAM_REQ_SUPPORTED(*link->peer_le_features);
 }
 
 void acl_ble_connection_parameters_request(uint16_t handle, uint16_t conn_int_min,
@@ -1682,79 +1676,79 @@ void acl_ble_connection_parameters_request(uint16_t handle, uint16_t conn_int_mi
 }
 
 bool acl_peer_supports_sniff_subrating(const RawAddress& remote_bda) {
-  tACL_CONN* p_acl = internal_.btm_bda_to_acl(remote_bda, BT_TRANSPORT_BR_EDR);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.btm_bda_to_acl(remote_bda, BT_TRANSPORT_BR_EDR);
+  if (!link) {
     log::warn("Unable to find active acl");
     return false;
   }
-  if (!p_acl->peer_lmp_feature_valid[0]) {
+  if (!link->peer_lmp_feature_valid[0]) {
     log::warn("Checking remote features but remote feature read is incomplete");
   }
-  return HCI_SNIFF_SUB_RATE_SUPPORTED(p_acl->peer_lmp_feature_pages[0]);
+  return HCI_SNIFF_SUB_RATE_SUPPORTED(link->peer_lmp_feature_pages[0]);
 }
 
 bool acl_peer_supports_ble_connection_subrating(const RawAddress& remote_bda) {
-  tACL_CONN* p_acl = internal_.btm_bda_to_acl(remote_bda, BT_TRANSPORT_LE);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.btm_bda_to_acl(remote_bda, BT_TRANSPORT_LE);
+  if (!link) {
     log::warn("Unable to find active acl");
     return false;
   }
-  if (!p_acl->peer_le_features) {
+  if (!link->peer_le_features) {
     log::warn("Checking remote features but remote feature read is incomplete");
     return false;
   }
-  return HCI_LE_CONN_SUBRATING_SUPPORT(*p_acl->peer_le_features);
+  return HCI_LE_CONN_SUBRATING_SUPPORT(*link->peer_le_features);
 }
 
 bool acl_peer_supports_ble_connection_subrating_host(const RawAddress& remote_bda) {
-  tACL_CONN* p_acl = internal_.btm_bda_to_acl(remote_bda, BT_TRANSPORT_LE);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.btm_bda_to_acl(remote_bda, BT_TRANSPORT_LE);
+  if (!link) {
     log::warn("Unable to find active acl");
     return false;
   }
-  if (!p_acl->peer_le_features) {
+  if (!link->peer_le_features) {
     log::warn("Checking remote features but remote feature read is incomplete");
     return false;
   }
-  return HCI_LE_CONN_SUBRATING_HOST_SUPPORT(*p_acl->peer_le_features);
+  return HCI_LE_CONN_SUBRATING_HOST_SUPPORT(*link->peer_le_features);
 }
 
 bool acl_link_is_disconnecting(const RawAddress& remote_bda, tBT_TRANSPORT transport) {
-  tACL_CONN* p_acl = internal_.btm_bda_to_acl(remote_bda, transport);
-  if (p_acl != nullptr && p_acl->InUse() && p_acl->disconnect_reason != 0) {
-    log::warn("Link is in disconnecting, disconnect_reason:{}, bd_addr:{}",
-              p_acl->disconnect_reason, remote_bda);
+  BtmLink* link = internal_.btm_bda_to_acl(remote_bda, transport);
+  if (link && link->InUse() && link->disconnect_reason != 0) {
+    log::warn("Link is in disconnecting, disconnect_reason:{}, bd_addr:{}", link->disconnect_reason,
+              remote_bda);
     return true;
   }
   return false;
 }
 
 std::optional<bool> acl_peer_supports_cis_parameter_update(const RawAddress& remote_bda) {
-  tACL_CONN* p_acl = internal_.btm_bda_to_acl(remote_bda, BT_TRANSPORT_LE);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.btm_bda_to_acl(remote_bda, BT_TRANSPORT_LE);
+  if (!link) {
     log::debug("Unable to find active acl");
     return std::nullopt;
   }
-  if (!p_acl->peer_le_features) {
+  if (!link->peer_le_features) {
     log::debug("Checking remote features but remote feature read is incomplete");
     return std::nullopt;
   }
-  return HCI_LE_CIS_PARAMETER_UPDATE_SUPPORTED(*p_acl->peer_le_features) &&
-         HCI_LE_CIS_PARAMETER_UPDATE_HOST_SUPPORTED(*p_acl->peer_le_features);
+  return HCI_LE_CIS_PARAMETER_UPDATE_SUPPORTED(*link->peer_le_features) &&
+         HCI_LE_CIS_PARAMETER_UPDATE_HOST_SUPPORTED(*link->peer_le_features);
 }
 
 std::optional<bool> acl_peer_supports_cis_transport_latency_change(const RawAddress& remote_bda) {
-  tACL_CONN* p_acl = internal_.btm_bda_to_acl(remote_bda, BT_TRANSPORT_LE);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.btm_bda_to_acl(remote_bda, BT_TRANSPORT_LE);
+  if (!link) {
     log::debug("Unable to find active acl");
     return std::nullopt;
   }
-  if (!p_acl->peer_le_features) {
+  if (!link->peer_le_features) {
     log::debug("Checking remote features but remote feature read is incomplete");
     return std::nullopt;
   }
-  return HCI_LE_CIS_TRANSPORT_LATENCY_CHANGE_SUPPORTED(*p_acl->peer_le_features) &&
-         HCI_LE_CIS_TRANSPORT_LATENCY_CHANGE_HOST_SUPPORTED(*p_acl->peer_le_features);
+  return HCI_LE_CIS_TRANSPORT_LATENCY_CHANGE_SUPPORTED(*link->peer_le_features) &&
+         HCI_LE_CIS_TRANSPORT_LATENCY_CHANGE_HOST_SUPPORTED(*link->peer_le_features);
 }
 
 /*******************************************************************************
@@ -1790,28 +1784,28 @@ void BTM_ReadConnectionAddr(const RawAddress& remote_bda, RawAddress& local_conn
  *
  ******************************************************************************/
 bool BTM_IsBleConnection(uint16_t hci_handle) {
-  const tACL_CONN* p_acl = internal_.acl_get_connection_from_handle(hci_handle);
-  if (p_acl == nullptr) {
+  const BtmLink* link = internal_.acl_get_connection_from_handle(hci_handle);
+  if (!link) {
     return false;
   }
-  return p_acl->is_transport_ble();
+  return link->is_transport_ble();
 }
 
 const RawAddress acl_address_from_handle(uint16_t handle) {
-  tACL_CONN* p_acl = acl_get_connection_from_handle(handle);
-  if (p_acl == nullptr) {
+  BtmLink* link = acl_get_connection_from_handle(handle);
+  if (!link) {
     return RawAddress::kEmpty;
   }
-  return p_acl->link_spec.addrt.bda;
+  return link->link_spec.addrt.bda;
 }
 
 bool acl_is_switch_role_idle(const RawAddress& bd_addr, tBT_TRANSPORT transport) {
-  tACL_CONN* p_acl = internal_.btm_bda_to_acl(bd_addr, transport);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.btm_bda_to_acl(bd_addr, transport);
+  if (!link) {
     log::warn("Unable to find active acl");
     return false;
   }
-  return p_acl->switch_role_state_ == BtmAclSwitchKeyState::kIdle;
+  return link->switch_role_state_ == BtmAclSwitchKeyState::kIdle;
 }
 
 /*******************************************************************************
@@ -1845,59 +1839,59 @@ bool BTM_ReadRemoteConnectionAddr(const RawAddress& pseudo_addr, RawAddress& con
 }
 
 uint8_t acl_link_role_from_handle(uint16_t handle) {
-  tACL_CONN* p_acl = internal_.acl_get_connection_from_handle(handle);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.acl_get_connection_from_handle(handle);
+  if (!link) {
     return HCI_ROLE_UNKNOWN;
   }
-  return p_acl->link_role;
+  return link->link_role;
 }
 
 bool acl_peer_supports_ble_packet_extension(uint16_t hci_handle) {
-  tACL_CONN* p_acl = internal_.acl_get_connection_from_handle(hci_handle);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.acl_get_connection_from_handle(hci_handle);
+  if (!link) {
     return false;
   }
-  if (!p_acl->peer_le_features) {
+  if (!link->peer_le_features) {
     log::warn("Checking remote features but remote feature read is incomplete");
     return false;
   }
-  return HCI_LE_DATA_LEN_EXT_SUPPORTED(*p_acl->peer_le_features);
+  return HCI_LE_DATA_LEN_EXT_SUPPORTED(*link->peer_le_features);
 }
 
 bool acl_peer_supports_ble_2m_phy(uint16_t hci_handle) {
-  tACL_CONN* p_acl = internal_.acl_get_connection_from_handle(hci_handle);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.acl_get_connection_from_handle(hci_handle);
+  if (!link) {
     return false;
   }
-  if (!p_acl->peer_le_features) {
+  if (!link->peer_le_features) {
     log::warn("Checking remote features but remote feature read is incomplete");
     return false;
   }
-  return HCI_LE_2M_PHY_SUPPORTED(*p_acl->peer_le_features);
+  return HCI_LE_2M_PHY_SUPPORTED(*link->peer_le_features);
 }
 
 bool acl_peer_supports_ble_coded_phy(uint16_t hci_handle) {
-  tACL_CONN* p_acl = internal_.acl_get_connection_from_handle(hci_handle);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.acl_get_connection_from_handle(hci_handle);
+  if (!link) {
     return false;
   }
-  if (!p_acl->peer_le_features) {
+  if (!link->peer_le_features) {
     log::warn("Checking remote features but remote feature read is incomplete");
     return false;
   }
-  return HCI_LE_CODED_PHY_SUPPORTED(*p_acl->peer_le_features);
+  return HCI_LE_CODED_PHY_SUPPORTED(*link->peer_le_features);
 }
 
 bool acl_peer_supports_ble_hdt_phy(uint16_t hci_handle) {
-  tACL_CONN* p_acl = internal_.acl_get_connection_from_handle(hci_handle);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.acl_get_connection_from_handle(hci_handle);
+  if (!link) {
     return false;
   }
-  if (!p_acl->peer_le_features) {
+  if (!link->peer_le_features) {
     log::warn("Checking remote features but remote feature read is incomplete");
     return false;
   }
-  return HCI_LE_HDT_PHY_SUPPORTED(*p_acl->peer_le_features);
+  return HCI_LE_HDT_PHY_SUPPORTED(*link->peer_le_features);
 }
 
 void acl_set_disconnect_reason(tHCI_STATUS acl_disc_reason) {
@@ -1907,18 +1901,18 @@ void acl_set_disconnect_reason(tHCI_STATUS acl_disc_reason) {
 uint16_t acl_get_supported_packet_types() { return btm_cb.acl_cb_.DefaultPacketTypes(); }
 
 bool acl_set_peer_le_features_from_handle(uint16_t hci_handle, const uint8_t* p) {
-  tACL_CONN* p_acl = internal_.acl_get_connection_from_handle(hci_handle);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.acl_get_connection_from_handle(hci_handle);
+  if (!link) {
     return false;
   }
-  p_acl->peer_le_features = BD_FEATURES();
-  STREAM_TO_ARRAY(p_acl->peer_le_features->data(), p, BD_FEATURES_LEN);
+  link->peer_le_features = BD_FEATURES();
+  STREAM_TO_ARRAY(link->peer_le_features->data(), p, BD_FEATURES_LEN);
   log::debug("Completed le feature read request");
 
   /* save LE remote supported features to iot conf file */
   std::string key = IOT_CONF_KEY_RT_SUPP_FEATURES "_" + std::to_string(0);
 
-  DEVICE_IOT_CONFIG_ADDR_SET_BIN(p_acl->link_spec.addrt.bda, key, p_acl->peer_le_features->data(),
+  DEVICE_IOT_CONFIG_ADDR_SET_BIN(link->link_spec.addrt.bda, key, link->peer_le_features->data(),
                                  BD_FEATURES_LEN);
   return true;
 }
@@ -1934,13 +1928,13 @@ void on_acl_br_edr_connected(const RawAddress& bda, uint16_t handle, uint8_t enc
           android::sysprop::bluetooth::Core::getLinkSupervisionTimeout().value_or(8000);
   BTM_SetLinkSuperTout(bda, link_supervision_timeout);
 
-  tACL_CONN* p_acl = internal_.acl_get_connection_from_handle(handle);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.acl_get_connection_from_handle(handle);
+  if (!link) {
     log::warn("Unable to find active acl");
     return;
   }
 
-  p_acl->link_role = role;
+  link->link_role = role;
 
   /*
    * The legacy code path informs the upper layer via the BTA
@@ -1948,7 +1942,7 @@ void on_acl_br_edr_connected(const RawAddress& bda, uint16_t handle, uint8_t enc
    * The GD code path has ownership of the read_remote_ commands
    * and thus may inform the upper layers about the connection.
    */
-  NotifyAclLinkUp(*p_acl, locally_initiated);
+  NotifyAclLinkUp(*link, locally_initiated);
 }
 
 void on_acl_br_edr_failed(const RawAddress& bda, tHCI_STATUS status, bool locally_initiated) {
@@ -2027,8 +2021,8 @@ void acl_disconnect_after_role_switch(uint16_t conn_handle, tHCI_STATUS reason,
     reason = HCI_ERR_PEER_USER;
   }
 
-  tACL_CONN* p_acl = internal_.acl_get_connection_from_handle(conn_handle);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.acl_get_connection_from_handle(conn_handle);
+  if (!link) {
     log::error("Sending disconnect for unknown acl:{} PLEASE FIX", conn_handle);
     GetInterface().Disconnect(conn_handle, reason);
     return;
@@ -2036,52 +2030,52 @@ void acl_disconnect_after_role_switch(uint16_t conn_handle, tHCI_STATUS reason,
 
   /* If a role switch is in progress, delay the HCI Disconnect to avoid
    * controller problem */
-  if (p_acl->rs_disc_pending == BTM_SEC_RS_PENDING) {
+  if (link->rs_disc_pending == BTM_SEC_RS_PENDING) {
     log::info(
             "Role switch in progress - Set DISC Pending flag in "
             "btm_sec_send_hci_disconnect to delay disconnect");
-    p_acl->rs_disc_pending = BTM_SEC_DISC_PENDING;
+    link->rs_disc_pending = BTM_SEC_DISC_PENDING;
   } else {
     log::debug("Sending acl disconnect reason:{} [{}]", hci_error_code_text(reason), reason);
-    disconnect_acl(*p_acl, reason, std::move(comment));
+    disconnect_acl(*link, reason, std::move(comment));
   }
 }
 
 size_t acl_send_data_packet_br_edr(const RawAddress& bd_addr, BT_HDR* p_buf) {
-  tACL_CONN* p_acl = internal_.btm_bda_to_acl(bd_addr, BT_TRANSPORT_BR_EDR);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.btm_bda_to_acl(bd_addr, BT_TRANSPORT_BR_EDR);
+  if (!link) {
     log::warn("Acl br_edr data write for unknown device:{}", bd_addr);
     osi_free(p_buf);
     return 0;
   }
-  return bluetooth::shim::ACL_WriteData(p_acl->hci_handle, p_buf, false);
+  return bluetooth::shim::ACL_WriteData(link->hci_handle, p_buf, false);
 }
 
 size_t acl_send_data_packet_ble(const RawAddress& bd_addr, BT_HDR* p_buf) {
-  tACL_CONN* p_acl = internal_.btm_bda_to_acl(bd_addr, BT_TRANSPORT_LE);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.btm_bda_to_acl(bd_addr, BT_TRANSPORT_LE);
+  if (!link) {
     log::warn("Acl le data write for unknown device:{}", bd_addr);
     osi_free(p_buf);
     return 0;
   }
-  return bluetooth::shim::ACL_WriteData(p_acl->hci_handle, p_buf, true);
+  return bluetooth::shim::ACL_WriteData(link->hci_handle, p_buf, true);
 }
 
 static void acl_write_automatic_flush_timeout(const RawAddress& bd_addr,
                                               uint16_t flush_timeout_in_ticks) {
-  tACL_CONN* p_acl = internal_.btm_bda_to_acl(bd_addr, BT_TRANSPORT_BR_EDR);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.btm_bda_to_acl(bd_addr, BT_TRANSPORT_BR_EDR);
+  if (!link) {
     log::warn("Unable to find active acl");
     return;
   }
-  if (p_acl->flush_timeout_in_ticks == flush_timeout_in_ticks) {
+  if (link->flush_timeout_in_ticks == flush_timeout_in_ticks) {
     log::info("Ignoring since cached value is same as requested flush_timeout:{}",
               flush_timeout_in_ticks);
     return;
   }
   flush_timeout_in_ticks &= HCI_MAX_AUTOMATIC_FLUSH_TIMEOUT;
-  p_acl->flush_timeout_in_ticks = flush_timeout_in_ticks;
-  btsnd_hcic_write_auto_flush_tout(p_acl->hci_handle, flush_timeout_in_ticks);
+  link->flush_timeout_in_ticks = flush_timeout_in_ticks;
+  btsnd_hcic_write_auto_flush_tout(link->hci_handle, flush_timeout_in_ticks);
 }
 
 void acl_rcv_acl_data(BT_HDR* p_msg) {
@@ -2111,28 +2105,28 @@ void acl_packets_completed(uint16_t handle, uint16_t credits) {
 }
 
 void acl_process_supported_features(uint16_t handle, uint64_t features) {
-  tACL_CONN* p_acl = internal_.acl_get_connection_from_handle(handle);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.acl_get_connection_from_handle(handle);
+  if (!link) {
     log::warn("Unable to find active acl");
     return;
   }
   const uint8_t current_page_number = 0;
 
-  memcpy(p_acl->peer_lmp_feature_pages[current_page_number].data(), (uint8_t*)&features,
-         sizeof(uint64_t));
-  p_acl->peer_lmp_feature_valid[current_page_number] = true;
+  std::copy_n(reinterpret_cast<const uint8_t*>(&features), sizeof(uint64_t),
+              link->peer_lmp_feature_pages[current_page_number].data());
+  link->peer_lmp_feature_valid[current_page_number] = true;
 
   log::info("Copied supported feature pages handle:{} current_page_number:{} features:{}", handle,
             current_page_number,
-            bd_features_text(p_acl->peer_lmp_feature_pages[current_page_number]));
+            bd_features_text(link->peer_lmp_feature_pages[current_page_number]));
 
-  if ((HCI_LMP_EXTENDED_SUPPORTED(p_acl->peer_lmp_feature_pages[0])) &&
+  if ((HCI_LMP_EXTENDED_SUPPORTED(link->peer_lmp_feature_pages[0])) &&
       (bluetooth::shim::GetController()->IsSupported(
               bluetooth::hci::OpCode::READ_REMOTE_EXTENDED_FEATURES))) {
     log::info("Waiting for remote extended feature response to arrive");
   } else {
     log::debug("No more remote features outstanding so notify upper layer");
-    NotifyAclFeaturesReadComplete(*p_acl, current_page_number);
+    NotifyAclFeaturesReadComplete(*link, current_page_number);
   }
 }
 
@@ -2142,23 +2136,23 @@ void acl_process_extended_features(uint16_t handle, uint8_t current_page_number,
     log::warn("Unable to process current_page_number:{}", current_page_number);
     return;
   }
-  tACL_CONN* p_acl = internal_.acl_get_connection_from_handle(handle);
-  if (p_acl == nullptr) {
+  BtmLink* link = internal_.acl_get_connection_from_handle(handle);
+  if (!link) {
     log::warn("Unable to find active acl");
     return;
   }
-  memcpy(p_acl->peer_lmp_feature_pages[current_page_number].data(), (uint8_t*)&features,
-         sizeof(uint64_t));
-  p_acl->peer_lmp_feature_valid[current_page_number] = true;
+  std::copy_n(reinterpret_cast<const uint8_t*>(&features), sizeof(uint64_t),
+              link->peer_lmp_feature_pages[current_page_number].data());
+  link->peer_lmp_feature_valid[current_page_number] = true;
 
   log::info(
           "Copied extended feature pages handle:{} current_page_number:{} "
           "max_page_number:{} features:{}",
           handle, current_page_number, max_page_number,
-          bd_features_text(p_acl->peer_lmp_feature_pages[current_page_number]));
+          bd_features_text(link->peer_lmp_feature_pages[current_page_number]));
 
   if (max_page_number == 0 || max_page_number == current_page_number) {
-    NotifyAclFeaturesReadComplete(*p_acl, max_page_number);
+    NotifyAclFeaturesReadComplete(*link, max_page_number);
   }
 }
 
@@ -2170,13 +2164,13 @@ void ACL_UnregisterClient(struct acl_client_callback_s* /* callbacks */) {
   log::debug("UNIMPLEMENTED");
 }
 
-tACL_CONN* btm_acl_for_bda(const RawAddress& bd_addr, tBT_TRANSPORT transport) {
-  tACL_CONN* p_acl = internal_.btm_bda_to_acl(bd_addr, transport);
-  if (p_acl == nullptr) {
+BtmLink* btm_acl_for_bda(const RawAddress& bd_addr, tBT_TRANSPORT transport) {
+  BtmLink* link = internal_.btm_bda_to_acl(bd_addr, transport);
+  if (!link) {
     log::warn("Unable to find active acl");
     return nullptr;
   }
-  return p_acl;
+  return link;
 }
 
 /*******************************************************************************

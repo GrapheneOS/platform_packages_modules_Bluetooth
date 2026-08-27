@@ -399,16 +399,16 @@ void BleScannerInterfaceImpl::TransferSync(RawAddress address, uint16_t service_
     periodic_sync_transfer_addr_to_client_map_[address] = app_id;
   }
 
-  tACL_CONN* p_acl = btm_acl_for_bda(address, BT_TRANSPORT_LE);
-  if (p_acl == nullptr || !p_acl->peer_le_features ||
-      !HCI_LE_PERIODIC_ADVERTISING_SYNC_TRANSFER_RECIPIENT(*p_acl->peer_le_features)) {
+  BtmLink* link = btm_acl_for_bda(address, BT_TRANSPORT_LE);
+  if (!link || !link->peer_le_features ||
+      !HCI_LE_PERIODIC_ADVERTISING_SYNC_TRANSFER_RECIPIENT(*link->peer_le_features)) {
     log::error("[PAST] Remote doesn't support PAST");
     OnPeriodicSyncTransferred(pa_source, static_cast<uint8_t>(tBTM_STATUS::BTM_MODE_UNSUPPORTED),
                               FromRawAddress(address));
     return;
   }
 
-  scan_manager_->TransferSync(address, p_acl->Handle(), service_data, sync_handle, pa_source);
+  scan_manager_->TransferSync(address, link->Handle(), service_data, sync_handle, pa_source);
 }
 
 void BleScannerInterfaceImpl::TransferSetInfo(RawAddress address, uint16_t service_data,
@@ -417,16 +417,16 @@ void BleScannerInterfaceImpl::TransferSetInfo(RawAddress address, uint16_t servi
     periodic_sync_transfer_addr_to_client_map_[address] = app_id;
   }
 
-  tACL_CONN* p_acl = btm_acl_for_bda(address, BT_TRANSPORT_LE);
-  if (p_acl == nullptr || !p_acl->peer_le_features ||
-      !HCI_LE_PERIODIC_ADVERTISING_SYNC_TRANSFER_RECIPIENT(*p_acl->peer_le_features)) {
+  BtmLink* link = btm_acl_for_bda(address, BT_TRANSPORT_LE);
+  if (!link || !link->peer_le_features ||
+      !HCI_LE_PERIODIC_ADVERTISING_SYNC_TRANSFER_RECIPIENT(*link->peer_le_features)) {
     log::error("[PAST] Remote doesn't support PAST");
     OnPeriodicSyncTransferred(pa_source, static_cast<uint8_t>(tBTM_STATUS::BTM_MODE_UNSUPPORTED),
                               FromRawAddress(address));
     return;
   }
 
-  scan_manager_->TransferSetInfo(address, p_acl->Handle(), service_data, adv_handle, pa_source);
+  scan_manager_->TransferSetInfo(address, link->Handle(), service_data, adv_handle, pa_source);
 }
 
 void BleScannerInterfaceImpl::SyncTxParameters(RawAddress addr, uint8_t mode, uint16_t skip,
