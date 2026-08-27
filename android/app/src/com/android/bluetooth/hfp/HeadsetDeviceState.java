@@ -24,20 +24,20 @@ class HeadsetDeviceState extends HeadsetMessageObject {
      * <p>0 - no service, no home/roam network is available 1 - presence of service, home/roam
      * network available
      */
-    int mService;
+    private final int mService;
 
     /**
      * Roaming status indicator
      *
      * <p>0 - roaming is not active 1 - roaming is active
      */
-    int mRoam;
+    private final int mRoam;
 
     /** Signal strength indicator, value ranges from 0 to 5 */
-    int mSignal;
+    private final int mSignal;
 
     /** Battery charge indicator from AG, value ranges from 0 to 5 */
-    int mBatteryCharge;
+    private final int mBatteryCharge;
 
     HeadsetDeviceState(int service, int roam, int signal, int batteryCharge) {
         mService = service;
@@ -46,11 +46,24 @@ class HeadsetDeviceState extends HeadsetMessageObject {
         mBatteryCharge = batteryCharge;
     }
 
+    public int getService() {
+        return mService;
+    }
+
+    public int getRoam() {
+        return mRoam;
+    }
+
+    public int getSignal() {
+        return mSignal;
+    }
+
+    public int getBatteryCharge() {
+        return mBatteryCharge;
+    }
+
     @Override
     public void buildString(StringBuilder builder) {
-        if (builder == null) {
-            return;
-        }
         builder.append(this.getClass().getSimpleName())
                 .append("[hasCellularService=")
                 .append(mService)
