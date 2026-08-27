@@ -1120,8 +1120,9 @@ constructor(
             )
             val scanMode = currentBatchScanParams.scanMode
             val scanInterval =
-                Util.millsToUnit(BatchScanUtil.intervalMillis(adapterService, scanMode))
-            val scanWindow = Util.millsToUnit(BatchScanUtil.windowMillis(adapterService, scanMode))
+                ScanUtil.millsToUnit(BatchScanUtil.intervalMillis(adapterService, scanMode))
+            val scanWindow =
+                ScanUtil.millsToUnit(BatchScanUtil.windowMillis(adapterService, scanMode))
             Log.d(
                 TAG,
                 "$header Start BLE batch scan with scanIntervalMs=$scanInterval" +
