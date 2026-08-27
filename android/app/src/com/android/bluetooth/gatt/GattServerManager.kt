@@ -296,7 +296,7 @@ class GattServerManager(
             if (needRsp) {
                 handleMap.addRequestContext(entry.serverIf, connId, transId, handle)
             } else {
-                0
+                handleMap.getNextIdForCommand()
             }
 
         val app = serverMap.getById(entry.serverIf) ?: return
@@ -337,7 +337,7 @@ class GattServerManager(
             if (needRsp) {
                 handleMap.addRequestContext(entry.serverIf, connId, transId, handle)
             } else {
-                0
+                handleMap.getNextIdForCommand()
             }
 
         val app = serverMap.getById(entry.serverIf) ?: return

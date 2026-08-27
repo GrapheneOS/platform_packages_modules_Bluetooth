@@ -34,7 +34,7 @@ class HandleMap {
     val entries = CopyOnWriteArrayList<Entry>()
     private var lastCharacteristic = 0
 
-    private val nextRequestId = AtomicInteger(1)
+    private val nextRequestId = AtomicInteger(0)
     private val requestContextMap = ConcurrentHashMap<Int, RequestContext>()
 
     fun clear() {
@@ -150,6 +150,8 @@ class HandleMap {
         (entry.serverIf == serverIf) &&
             (entry.handle == serviceHandle || entry.serviceHandle == serviceHandle)
     }
+
+    fun getNextIdForCommand(): Int = nextRequestId.getAndIncrement()
 
     /*
      * Store a request context in this handle map and receive an integer identifier to that
