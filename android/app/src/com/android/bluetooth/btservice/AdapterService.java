@@ -29,8 +29,6 @@ import static android.bluetooth.BluetoothDevice.BOND_BONDING;
 import static android.bluetooth.BluetoothDevice.TRANSPORT_LE;
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED;
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN;
-import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
-import static android.bluetooth.BluetoothProfile.STATE_CONNECTING;
 import static android.bluetooth.BluetoothProfile.getProfileName;
 import static android.bluetooth.BluetoothUtils.RemoteExceptionIgnoringConsumer;
 import static android.bluetooth.BluetoothUtils.logRemoteException;
@@ -3473,7 +3471,6 @@ public class AdapterService extends Service {
         }
 
         mProfileManager.connectAllSupported(this, device);
-
         return BluetoothStatusCodes.SUCCESS;
     }
 
@@ -3497,27 +3494,8 @@ public class AdapterService extends Service {
             Log.e(TAG, "disconnectAllEnabledProfiles: Not all profile services bound");
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED;
         }
-        disconnectEnabledProfile(BluetoothProfile.HEADSET, device);
-        disconnectEnabledProfile(BluetoothProfile.HEADSET_CLIENT, device);
-        mProfileManager.disconnectA2dp(this, device);
-        disconnectEnabledProfile(BluetoothProfile.A2DP_SINK, device);
-        disconnectEnabledProfile(BluetoothProfile.MAP_CLIENT, device);
-        disconnectEnabledProfile(BluetoothProfile.MAP, device);
-        mProfileManager.disconnectHidDevice(device);
-        disconnectEnabledProfile(BluetoothProfile.HID_HOST, device);
-        disconnectEnabledProfile(BluetoothProfile.PAN, device);
-        disconnectEnabledProfile(BluetoothProfile.PBAP_CLIENT, device);
-        disconnectEnabledProfile(BluetoothProfile.PBAP, device);
-        disconnectEnabledProfile(BluetoothProfile.HEARING_AID, device);
-        disconnectEnabledProfile(BluetoothProfile.HAP_CLIENT, device);
-        disconnectEnabledProfile(BluetoothProfile.VOLUME_CONTROL, device);
-        disconnectEnabledProfile(BluetoothProfile.SAP, device);
-        disconnectEnabledProfile(BluetoothProfile.CSIP_SET_COORDINATOR, device);
-        disconnectEnabledProfile(BluetoothProfile.LE_AUDIO, device);
-        disconnectEnabledProfile(BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT, device);
-        disconnectEnabledProfile(BluetoothProfile.BATTERY, device);
-        disconnectEnabledProfile(BluetoothProfile.MCP_CLIENT, device);
-        disconnectEnabledProfile(BluetoothProfile.CCP_CLIENT, device);
+
+        mProfileManager.disconnectAllEnabled(this, device);
         return BluetoothStatusCodes.SUCCESS;
     }
 
@@ -3536,21 +3514,6 @@ public class AdapterService extends Service {
         return mNativeInterface.disconnectAcl(device, transport)
                 ? BluetoothStatusCodes.SUCCESS
                 : BluetoothStatusCodes.ERROR_UNKNOWN;
-    }
-
-    private void disconnectEnabledProfile(int id, BluetoothDevice device) {
-        mProfileManager
-                .findStartedConnectable(id)
-                .filter(
-                        profile -> {
-                            final int state = profile.getConnectionState(device);
-                            return state == STATE_CONNECTED || state == STATE_CONNECTING;
-                        })
-                .ifPresent(
-                        profile -> {
-                            Log.i(TAG, "Disconnecting " + profile);
-                            profile.disconnect(device);
-                        });
     }
 
     /**
