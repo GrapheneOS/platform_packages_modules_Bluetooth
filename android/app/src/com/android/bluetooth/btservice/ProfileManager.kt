@@ -444,8 +444,44 @@ class ProfileManager {
         Log.i(TAG, "connectAllSupported(): Connect $device to $connectedProfiles")
     }
 
+    /**
+     * Disconnect enabled A2DP profile.
+     *
+     * This function takes into account interop checks.
+     *
+     * @param adapterService To check for interop match
+     * @param device is the remote device with which to disconnect this profile
+     */
+    fun disconnectA2dp(adapterService: AdapterService, device: BluetoothDevice) {
+        val profile = a2dp ?: return
+        val state = profile.getConnectionState(device)
+        if (
+            state != BluetoothProfile.STATE_CONNECTED && state != BluetoothProfile.STATE_CONNECTING
+        ) {
+            return
+        }
+
+        if (shouldDelayA2dpDisconnection(adapterService, device)) {
+            val isCallActive = headset?.let { it.isInCall || it.isRinging } ?: false
+            if (isCallActive) {
+                Log.i(TAG, "Post a delayed message to disconnect A2DP profile")
+                adapterService.handler.postDelayed(
+                    {
+                        Log.i(TAG, "Disconnecting $profile")
+                        profile.disconnect(device)
+                    },
+                    400,
+                )
+                return
+            }
+        }
+
+        Log.i(TAG, "Disconnecting $profile")
+        profile.disconnect(device)
+    }
+
     /** Check if A2DP disconnection should be delayed for interop device. */
-    fun shouldDelayA2dpDisconnection(
+    private fun shouldDelayA2dpDisconnection(
         adapterService: AdapterService,
         device: BluetoothDevice,
     ): Boolean =

@@ -3499,7 +3499,7 @@ public class AdapterService extends Service {
         }
         disconnectEnabledProfile(BluetoothProfile.HEADSET, device);
         disconnectEnabledProfile(BluetoothProfile.HEADSET_CLIENT, device);
-        disconnectEnabledA2dpProfile(device);
+        mProfileManager.disconnectA2dp(this, device);
         disconnectEnabledProfile(BluetoothProfile.A2DP_SINK, device);
         disconnectEnabledProfile(BluetoothProfile.MAP_CLIENT, device);
         disconnectEnabledProfile(BluetoothProfile.MAP, device);
@@ -3548,43 +3548,6 @@ public class AdapterService extends Service {
                         })
                 .ifPresent(
                         profile -> {
-                            Log.i(TAG, "Disconnecting " + profile);
-                            profile.disconnect(device);
-                        });
-    }
-
-    /**
-     * Disconnect enabled A2DP profile.
-     *
-     * <p>This function takes into account interop checks.
-     *
-     * @param device is the remote device with which to disconnect this profile
-     */
-    private void disconnectEnabledA2dpProfile(BluetoothDevice device) {
-        mProfileManager
-                .getA2dp()
-                .filter(
-                        profile -> {
-                            final int state = profile.getConnectionState(device);
-                            return state == STATE_CONNECTED || state == STATE_CONNECTING;
-                        })
-                .ifPresent(
-                        profile -> {
-                            if (mProfileManager.shouldDelayA2dpDisconnection(this, device)) {
-                                final var headset = mProfileManager.getHeadset();
-                                if (headset.isPresent()
-                                        && (headset.get().isInCall()
-                                                || headset.get().isRinging())) {
-                                    Log.i(TAG, "Post a delayed message to disconnect A2DP profile");
-                                    mHandler.postDelayed(
-                                            () -> {
-                                                Log.i(TAG, "Disconnecting " + profile);
-                                                profile.disconnect(device);
-                                            },
-                                            400);
-                                    return;
-                                }
-                            }
                             Log.i(TAG, "Disconnecting " + profile);
                             profile.disconnect(device);
                         });
