@@ -42,7 +42,8 @@ class BtClassicRfcommInsecureTest(base_test.BaseTestClass):
 
   def setup_class(self):
     super().setup_class()
-    self.ads = self.register_controller(android_device)
+    self.ads = self.register_controller(android_device, min_number=2)
+    self.ads = self.ads[:2]
     self.dut = self.ads[0]  # Server
     self.ref = self.ads[1]  # Client
     cts_bluetooth_utils.setup_devices(self.ads, self.user_params)

@@ -37,6 +37,16 @@ _WAIT_GET_CONNECTED_DEVICES_TIMEOUT = datetime.timedelta(seconds=60)
 _STATE_CONNECTED = 2
 
 
+def _can_run_with_current_role(
+    host: android_device.AndroidDevice,
+    device: android_device.AndroidDevice,
+) -> bool:
+  return (
+      cts_bluetooth_utils.is_hid_host_profile_enabled(host)
+      and cts_bluetooth_utils.is_hid_device_profile_enabled(device)
+  )
+
+
 class BtHidTest(base_test.BaseTestClass):
   """Test class for Bluetooth HID Host and Device APIs."""
 
@@ -44,23 +54,53 @@ class BtHidTest(base_test.BaseTestClass):
   hid_host: android_device.AndroidDevice
   hid_device: android_device.AndroidDevice
   hid_event_cb: callback_handler_base.CallbackHandlerBase | None
+  run_with_role_switch: bool
 
   def setup_class(self):
     self.ads = self.register_controller(android_device, min_number=2)
+    self.ads = self.ads[:2]
     self.hid_host = self.ads[0]  # HID Host
-    self.hid_host.debug_tag = f'{self.hid_host.serial}-HID-Host'
     self.hid_device = self.ads[1]  # HID Device
-    self.hid_device.debug_tag = f'{self.hid_device.serial}-HID-Device'
 
     cts_bluetooth_utils.setup_devices(self.ads, self.user_params)
 
+    self.initial_hid_host, self.initial_hid_device, self.run_with_role_switch = (
+        cts_bluetooth_utils.calc_whether_to_run_test_twice_with_role_switch(
+            self.ads[0],
+            self.ads[1],
+            _can_run_with_current_role,
+            error_message=(
+                f"Given device {self.ads[0].serial} and "
+                f" {self.ads[1].serial}, it is impossible to operate one"
+                " device as HID Host and the other as HID Device due to"
+                " profile not enabled."
+            ),
+        )
+    )
+
   def setup_test(self):
     super().setup_test()
+    self.hid_host = self.initial_hid_host
+    self.hid_device = self.initial_hid_device
+    self.hid_host.debug_tag = f'{self.hid_host.serial}-HID-Host'
+    self.hid_device.debug_tag = f'{self.hid_device.serial}-HID-Device'
     self.hid_event_cb = None
     for ad in self.ads:
       cts_bluetooth_utils.reset_bt_state(ad)
 
   def test_bt_hid(self):
+    self._run_test_bt_hid()
+
+  def test_bt_hid_with_role_switch(self):
+    if not self.run_with_role_switch:
+      asserts.skip('No need to run again with role switch')
+
+    self.hid_host, self.hid_device = self.hid_device, self.hid_host
+    self.hid_host.debug_tag = f'{self.hid_host.serial}-HID-Host'
+    self.hid_device.debug_tag = f'{self.hid_device.serial}-HID-Device'
+    self._run_test_bt_hid()
+
+  def _run_test_bt_hid(self):
     """Test full interaction cycle between a Bluetooth HID Host and HID Device.
 
     Steps:
