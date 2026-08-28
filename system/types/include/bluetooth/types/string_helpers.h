@@ -128,5 +128,15 @@ inline std::string StringFormatTimeWithMilliseconds(
   return os.str();
 }
 
+inline std::string EpochMillisToString(uint64_t time_ms) {
+  constexpr char kTimeFormatString[] = "%Y-%m-%d %H:%M:%S";
+  constexpr unsigned MillisPerSecond = 1000;
+  time_t time_sec = time_ms / MillisPerSecond;
+  struct tm tm;
+  localtime_r(&time_sec, &tm);
+  std::string s = StringFormatTime(kTimeFormatString, tm);
+  return std::format("{}.{:03}", s, time_ms % MillisPerSecond);
+}
+
 }  // namespace common
 }  // namespace bluetooth

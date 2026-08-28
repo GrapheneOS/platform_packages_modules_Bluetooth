@@ -27,9 +27,6 @@ namespace audio {
 namespace hidl {
 namespace a2dp {
 
-// Check if new bluetooth_audio is running with offloading encoders
-bool is_hal_2_0_offloading();
-
 // Initialize BluetoothAudio HAL: openProvider
 bool init(bluetooth::common::MessageLoopThread* message_loop,
           bluetooth::audio::a2dp::StreamCallbacks const* stream_callbacks, bool offload_enabled,
@@ -39,7 +36,8 @@ bool init(bluetooth::common::MessageLoopThread* message_loop,
 void cleanup();
 
 // Set up the codec into BluetoothAudio HAL
-bool setup_codec(const ::bluetooth::audio::a2dp::ahal_codec_configuration& config);
+::bluetooth::audio::a2dp::SetupCodecStatus setup_codec(
+        const ::bluetooth::audio::a2dp::ahal_codec_configuration& config);
 
 // Send command to the BluetoothAudio HAL: StartSession, EndSession,
 // StreamStarted, StreamSuspended

@@ -544,19 +544,6 @@ extern tGATT_CB gatt_cb;
 void gatt_set_err_rsp(bool enable, uint8_t req_op_code, uint8_t err_status);
 #endif
 
-namespace {
-constexpr char kTimeFormatString[] = "%Y-%m-%d %H:%M:%S";
-
-constexpr unsigned MillisPerSecond = 1000;
-inline std::string EpochMillisToString(uint64_t time_ms) {
-  time_t time_sec = time_ms / MillisPerSecond;
-  struct tm tm;
-  localtime_r(&time_sec, &tm);
-  std::string s = bluetooth::common::StringFormatTime(kTimeFormatString, tm);
-  return std::format("{}.{:03}", s, time_ms % MillisPerSecond);
-}
-}  // namespace
-
 struct tTCB_STATE_HISTORY {
   RawAddress address;
   tBT_TRANSPORT transport;

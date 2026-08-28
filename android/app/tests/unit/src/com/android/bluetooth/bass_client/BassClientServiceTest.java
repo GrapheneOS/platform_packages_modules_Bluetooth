@@ -10600,6 +10600,56 @@ public class BassClientServiceTest extends BaseRealStorageManagerTest {
         }
     }
 
+    @Test(timeout = 5000)
+    public void testConcurrentSyncEstablishedAndStopSearching_noDeadlock() throws Exception {
+        prepareConnectedDeviceGroup();
+        startSearchingForSources();
+        onScanResult(mSourceDevice, TEST_BROADCAST_ID);
+        mBassClientService.addSource(mCurrentDevice, mBroadcastMetadata1, /* isGroupOp= */ false);
+
+        final int iterations = 50;
+        final java.util.concurrent.atomic.AtomicBoolean failed =
+                new java.util.concurrent.atomic.AtomicBoolean(false);
+        final java.util.concurrent.atomic.AtomicReference<Throwable> thrown =
+                new java.util.concurrent.atomic.AtomicReference<>();
+
+        Thread thread1 =
+                new Thread(
+                        () -> {
+                            try {
+                                for (int i = 0; i < iterations; i++) {
+                                    onSyncEstablished(mSourceDevice, TEST_SYNC_HANDLE);
+                                }
+                            } catch (Throwable t) {
+                                failed.set(true);
+                                thrown.set(t);
+                            }
+                        });
+
+        Thread thread2 =
+                new Thread(
+                        () -> {
+                            try {
+                                for (int i = 0; i < iterations; i++) {
+                                    mBassClientService.stopSearchingForSources();
+                                }
+                            } catch (Throwable t) {
+                                failed.set(true);
+                                thrown.set(t);
+                            }
+                        });
+
+        thread1.start();
+        thread2.start();
+
+        thread1.join();
+        thread2.join();
+
+        if (failed.get()) {
+            throw new AssertionError("Test failed with exception", thrown.get());
+        }
+    }
+
     private static BluetoothLeBroadcastReceiveState createEmptyReceiveState(int broadcastId) {
         BluetoothDevice emptyDevice = getRealDevice("00:00:00:00:00:00", ADDRESS_TYPE_PUBLIC);
         return new BluetoothLeBroadcastReceiveState(

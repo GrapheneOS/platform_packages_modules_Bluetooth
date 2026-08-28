@@ -34,8 +34,9 @@
 #include "device/include/interop.h"
 #include "include/bt_status.h"
 #include "include/hardware/bt_rc.h"
-#include "osi/mock/mock_osi_alarm.h"
-#include "osi/mock/mock_osi_list.h"
+#include "osi/include/alarm.h"
+#include "osi/include/allocator.h"
+#include "osi/include/list.h"
 #include "stack/include/main_thread.h"
 #include "test/common/mock_functions.h"
 
@@ -153,7 +154,10 @@ protected:
     reset_mock_function_count_map();
     set_thread(&jni_thread);
   }
-  void TearDown() override { release_thread(); }
+  void TearDown() override {
+    release_thread();
+    alarm_cleanup();
+  }
 
   bluetooth::common::MessageLoopThread jni_thread;
 };
@@ -1661,6 +1665,7 @@ TEST_F(BtifRcHandlerTest, vendor_cmd_timeout_handler_register_notification) {
                                                                                      &context);
 
   list_free(p_dev->rc_supported_event_list);
+  p_dev->rc_supported_event_list = nullptr;
 }
 
 TEST_F(BtifRcHandlerTest, vendor_cmd_timeout_handler_list_app_attr) {

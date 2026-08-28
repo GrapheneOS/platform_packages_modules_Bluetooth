@@ -66,9 +66,4 @@ private:
   void OpenNextSnoopLogFile();
   void CloseCurrentSnoopLogFile();
 };
-
-#ifdef __ANDROID__
-bool create_log_directories(const std::filesystem::path& dir);
-#endif  // __ANDROID__
-
 }  // namespace bluetooth::hal

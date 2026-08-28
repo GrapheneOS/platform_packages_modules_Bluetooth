@@ -1723,6 +1723,11 @@ public class LeAudioService extends ConnectableProfile {
             mIsBroadcastPausedFromOutside = true;
             mLeAudioBroadcasterNativeInterface.get().pauseBroadcast(broadcastId);
         } else if (isPaused(broadcastId)) {
+            Log.i(
+                    TAG,
+                    "pauseBroadcast: Broadcast is already paused, suspend native stack and"
+                            + " handover");
+            mLeAudioBroadcasterNativeInterface.get().pauseBroadcast(broadcastId);
             transitionFromBroadcastToUnicast();
         } else {
             Log.v(TAG, "pauseBroadcast: Broadcast is stopped, skip pause request");

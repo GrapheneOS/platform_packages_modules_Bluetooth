@@ -221,9 +221,10 @@ bool device_iot_config_get_bin(const std::string& section, const std::string& ke
 
   for (*length = 0; *value_str; value_str += 2, *length += 1) {
     errno = 0;
+    char byte_str[3] = {value_str[0], value_str[1], '\0'};
     char* endptr = nullptr;
-    value[*length] = strtoul(value_str, &endptr, 16);
-    if (value_str == endptr) {
+    value[*length] = strtoul(byte_str, &endptr, 16);
+    if (byte_str == endptr) {
       return false;
     }
     if (*endptr) {

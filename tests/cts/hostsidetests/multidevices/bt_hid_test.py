@@ -33,6 +33,19 @@ SNIPPET_PACKAGE = 'com.google.snippet.bluetooth'
 
 _WAIT_GET_CONNECTED_DEVICES_TIMEOUT = datetime.timedelta(seconds=60)
 
+# https://developer.android.com/reference/android/bluetooth/BluetoothProfile#STATE_CONNECTED
+_STATE_CONNECTED = 2
+
+
+def _can_run_with_current_role(
+    host: android_device.AndroidDevice,
+    device: android_device.AndroidDevice,
+) -> bool:
+  return (
+      cts_bluetooth_utils.is_hid_host_profile_enabled(host)
+      and cts_bluetooth_utils.is_hid_device_profile_enabled(device)
+  )
+
 
 class BtHidTest(base_test.BaseTestClass):
   """Test class for Bluetooth HID Host and Device APIs."""
@@ -41,23 +54,53 @@ class BtHidTest(base_test.BaseTestClass):
   hid_host: android_device.AndroidDevice
   hid_device: android_device.AndroidDevice
   hid_event_cb: callback_handler_base.CallbackHandlerBase | None
+  run_with_role_switch: bool
 
   def setup_class(self):
     self.ads = self.register_controller(android_device, min_number=2)
+    self.ads = self.ads[:2]
     self.hid_host = self.ads[0]  # HID Host
-    self.hid_host.debug_tag = f'{self.hid_host.serial}-HID-Host'
     self.hid_device = self.ads[1]  # HID Device
-    self.hid_device.debug_tag = f'{self.hid_device.serial}-HID-Device'
 
     cts_bluetooth_utils.setup_devices(self.ads, self.user_params)
 
+    self.initial_hid_host, self.initial_hid_device, self.run_with_role_switch = (
+        cts_bluetooth_utils.calc_whether_to_run_test_twice_with_role_switch(
+            self.ads[0],
+            self.ads[1],
+            _can_run_with_current_role,
+            error_message=(
+                f"Given device {self.ads[0].serial} and "
+                f" {self.ads[1].serial}, it is impossible to operate one"
+                " device as HID Host and the other as HID Device due to"
+                " profile not enabled."
+            ),
+        )
+    )
+
   def setup_test(self):
     super().setup_test()
+    self.hid_host = self.initial_hid_host
+    self.hid_device = self.initial_hid_device
+    self.hid_host.debug_tag = f'{self.hid_host.serial}-HID-Host'
+    self.hid_device.debug_tag = f'{self.hid_device.serial}-HID-Device'
     self.hid_event_cb = None
     for ad in self.ads:
       cts_bluetooth_utils.reset_bt_state(ad)
 
   def test_bt_hid(self):
+    self._run_test_bt_hid()
+
+  def test_bt_hid_with_role_switch(self):
+    if not self.run_with_role_switch:
+      asserts.skip('No need to run again with role switch')
+
+    self.hid_host, self.hid_device = self.hid_device, self.hid_host
+    self.hid_host.debug_tag = f'{self.hid_host.serial}-HID-Host'
+    self.hid_device.debug_tag = f'{self.hid_device.serial}-HID-Device'
+    self._run_test_bt_hid()
+
+  def _run_test_bt_hid(self):
     """Test full interaction cycle between a Bluetooth HID Host and HID Device.
 
     Steps:
@@ -121,20 +164,34 @@ class BtHidTest(base_test.BaseTestClass):
     self.hid_device.log.info('Checking connected devices on HID Device.')
 
     # Verify getConnectedDevices includes the HID Host
-    hid_host_address = self.hid_host.bt.btGetAddress()
-    cts_bluetooth_utils.wait_until_predicate_true(
-        predicate=lambda: any(
-            dev['address'].upper() == hid_host_address.upper()
-            for dev in self.hid_device.bt.hidDeviceGetConnectedDevices()
-        ),
-        timeout=_WAIT_GET_CONNECTED_DEVICES_TIMEOUT,
-        custom_error_msg=(
-            f'HID Host ({hid_host_address}) is not in the connected devices'
-            'list.'
-        ),
+    try:
+      hid_event_cb.waitForEvent(
+          'onConnectionStateChanged',
+          lambda event: event.data['state'] == _STATE_CONNECTED,
+          timeout=_WAIT_GET_CONNECTED_DEVICES_TIMEOUT.total_seconds(),
+      )
+    finally:
+      hid_host_address = self.hid_host.bt.btGetAddress()
+      self.hid_device.log.info('HID Host address: %s', hid_host_address)
+      hid_device_connected_addresses = (
+          self.hid_device.bt.hidDeviceGetConnectedDevices()
+      )
+      self.hid_device.log.info(
+          'HID Device connected addresses: %s',
+          hid_device_connected_addresses,
+      )
+    connected_device_found = False
+    for dev in hid_device_connected_addresses:
+      if dev['address'].upper() == hid_host_address.upper():
+        connected_device_found = True
+        break
+    asserts.assert_true(
+        connected_device_found,
+        f'HID Host ({hid_host_address}) is not in the connected device address'
+        f' list on HID device : {hid_device_connected_addresses}',
     )
     self.hid_host.log.info(
-        'HID Host explicit connect to %s', hid_device_address
+        'HID Host explicit connected to %s', hid_device_address
     )
 
     # Step 6. Test Send Report / Keystroke Transmission (Device -> Host).

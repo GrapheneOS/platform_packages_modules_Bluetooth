@@ -221,7 +221,6 @@ class LeConnectionManager(
         gattService.enforceGattThread()
         Log.d(TAG, "onConnUpdate(connId=$connId, ${Status(status)})")
         val info = resolveDispatchInfo(connId) ?: return
-        gattService.cachedPeripheralLatency[info.device] = latency
         callbackToApp {
             info.callback.onConnectionUpdated(info.device, interval, latency, timeout, status)
         }

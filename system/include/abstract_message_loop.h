@@ -33,6 +33,7 @@
 #include <base/threading/thread.h>
 #else
 #include <base/message_loop/message_loop.h>
+#include <base/message_loop/message_loop_current.h>
 #include <base/threading/thread.h>
 #endif
 
@@ -66,7 +67,7 @@ inline void set_message_loop_type_IO(base::Thread::Options& options) {
 class AbstractMessageLoop : public base::MessageLoop {
 public:
   static scoped_refptr<base::SingleThreadTaskRunner> current_task_runner() {
-    return base::MessageLoop::current()->task_runner();
+    return base::MessageLoopCurrent::Get()->task_runner();
   }
 };
 

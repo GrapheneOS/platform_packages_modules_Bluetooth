@@ -76,6 +76,9 @@ void btif_a2dp_source_cleanup(void);
 // Return true if the A2DP Source module is streaming.
 bool btif_a2dp_source_is_streaming(void);
 
+// Return true if the A2DP Source module is using hardware offload.
+bool btif_a2dp_source_is_hal_offloading(void);
+
 // Process a request to start the A2DP audio encoding task.
 void btif_a2dp_source_start_audio_req(void);
 

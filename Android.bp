@@ -80,6 +80,8 @@ cc_defaults {
         "-Werror=reorder-init-list",
         "-Werror=unused-variable",
         "-Wthread-safety",
+        // Bulk-suppressed; see b/477268523 for details
+        "-Wno-nontrivial-memcall",
     ],
 }
 
@@ -113,10 +115,14 @@ cc_defaults {
 // appear as noise especially in the modernize-* range.
 bluetooth_tidy_checks = [
     "-*",
+    "android-*",
     "misc-*",
 
     // Memory Safety & Bug Prevention
+    "bugprone-argument-comment",
     "bugprone-dangling-handle",
+    "bugprone-unchecked-optional-access",
+    "bugprone-unused-raii",
     "bugprone-use-after-move",
     "clang-analyzer-core.*",
     "clang-analyzer-cplusplus.NewDeleteLeaks",
@@ -129,6 +135,9 @@ bluetooth_tidy_checks = [
     // Performance
     "performance-for-range-copy",
     "performance-move-const-arg",
+    "performance-no-automatic-move",
+    "performance-noexcept-move-constructor",
+    "performance-prefer-single-char-overloads", // alias of performance-faster-string-find
     "performance-unnecessary-copy-initialization",
     "performance-unnecessary-value-param",
 

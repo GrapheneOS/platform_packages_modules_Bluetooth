@@ -667,19 +667,7 @@ tBT_TRANSPORT bta_dm_determine_discovery_transport(const RawAddress& bd_addr) {
 }  // namespace legacy
 }  // namespace bluetooth
 
-namespace {
-constexpr char kTimeFormatString[] = "%Y-%m-%d %H:%M:%S";
-
-constexpr unsigned MillisPerSecond = 1000;
-std::string EpochMillisToString(uint64_t time_ms) {
-  time_t time_sec = time_ms / MillisPerSecond;
-  struct tm tm;
-  localtime_r(&time_sec, &tm);
-  std::string s = bluetooth::common::StringFormatTime(kTimeFormatString, tm);
-  return std::format("{}.{:03}", s, time_ms % MillisPerSecond);
-}
-
-}  // namespace
+using bluetooth::common::EpochMillisToString;
 
 struct tDISCOVERY_STATE_HISTORY {
   const tBTA_DM_SERVICE_DISCOVERY_STATE state;

@@ -227,7 +227,7 @@ public:
   MOCK_METHOD((void), OnAudioSuspend, (), (override));
   MOCK_METHOD((void), OnAudioResume, (), (override));
   MOCK_METHOD((void), OnAudioMetadataUpdate,
-              (const std::vector<struct playback_track_metadata_v7> source_metadata,
+              (const std::vector<struct playback_track_metadata_v7>& source_metadata,
                DsaMode dsa_mode),
               (override));
 };
@@ -237,7 +237,7 @@ public:
   MOCK_METHOD((void), OnAudioSuspend, (), (override));
   MOCK_METHOD((void), OnAudioResume, (), (override));
   MOCK_METHOD((void), OnAudioMetadataUpdate,
-              (const std::vector<struct record_track_metadata_v7> sink_metadata), (override));
+              (const std::vector<struct record_track_metadata_v7>& sink_metadata), (override));
 };
 
 class LeAudioClientAudioTest : public ::testing::Test {

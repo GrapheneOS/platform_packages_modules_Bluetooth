@@ -292,7 +292,12 @@ class GattServerManager(
         )
         val entry = handleMap.getByHandle(handle) ?: return
 
-        val requestId = handleMap.addRequestContext(entry.serverIf, connId, transId, handle)
+        val requestId =
+            if (needRsp) {
+                handleMap.addRequestContext(entry.serverIf, connId, transId, handle)
+            } else {
+                handleMap.getNextIdForCommand()
+            }
 
         val app = serverMap.getById(entry.serverIf) ?: return
         callbackToApp {
@@ -328,7 +333,12 @@ class GattServerManager(
         )
         val entry = handleMap.getByHandle(handle) ?: return
 
-        val requestId = handleMap.addRequestContext(entry.serverIf, connId, transId, handle)
+        val requestId =
+            if (needRsp) {
+                handleMap.addRequestContext(entry.serverIf, connId, transId, handle)
+            } else {
+                handleMap.getNextIdForCommand()
+            }
 
         val app = serverMap.getById(entry.serverIf) ?: return
         callbackToApp {
@@ -454,6 +464,7 @@ class GattServerManager(
 
         val isTeardown = isTeardown()
         deleteServices(serverIf, isTeardown)
+        handleMap.deleteRequestContextsByServerIf(serverIf)
 
         serverMap.remove(serverIf, ContextMap.RemoveReason.REASON_UNREGISTER_SERVER)
         nativeInterface.gattServerUnregisterApp(serverIf)

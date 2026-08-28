@@ -243,9 +243,6 @@ PresentationPosition GetPresentationPosition() {
 // delay reports from AVDTP is based on 1/10 ms (100us)
 void set_remote_delay(uint16_t delay_report) { remote_delay_report_ = delay_report; }
 
-// Check if new bluetooth_audio is running with offloading encoders
-bool is_hal_offloading() { return false; }
-
 static StreamCallbacks null_stream_callbacks_;
 static StreamCallbacks const* stream_callbacks_ = &null_stream_callbacks_;
 
@@ -284,10 +281,9 @@ void cleanup() {
   }
 }
 
-// Set up the codec into BluetoothAudio HAL
-bool setup_codec(const ahal_codec_configuration& /* config */) {
+SetupCodecStatus setup_codec(const ahal_codec_configuration& /* config */) {
   // TODO: setup codec
-  return true;
+  return SetupCodecStatus::SOFTWARE_ENCODING;
 }
 
 void start_session() {

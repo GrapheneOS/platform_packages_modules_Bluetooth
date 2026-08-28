@@ -42,6 +42,16 @@ class HandleMap {
         requestContextMap.clear()
     }
 
+    /** Remove all contexts based on serverIf */
+    fun deleteRequestContextsByServerIf(serverIf: Int) {
+        val before = requestContextMap.size
+        requestContextMap.values.removeIf { it.serverIf == serverIf }
+        val removed = before - requestContextMap.size
+        if (removed > 0) {
+            Log.d(TAG, "deleteRequestContextsByServerIf(serverIf=$serverIf): removed $removed")
+        }
+    }
+
     data class Entry(
         val serverIf: Int,
         val handle: Int,
@@ -140,6 +150,8 @@ class HandleMap {
         (entry.serverIf == serverIf) &&
             (entry.handle == serviceHandle || entry.serviceHandle == serviceHandle)
     }
+
+    fun getNextIdForCommand(): Int = nextRequestId.getAndIncrement()
 
     /*
      * Store a request context in this handle map and receive an integer identifier to that

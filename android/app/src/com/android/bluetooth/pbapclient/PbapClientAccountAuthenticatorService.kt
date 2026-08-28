@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2016 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,27 +14,24 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth.pbapclient;
+package com.android.bluetooth.pbapclient
 
-import android.app.Service;
-import android.content.Intent;
-import android.os.IBinder;
+import android.app.Service
+import android.content.Intent
+import android.os.IBinder
 
 /**
  * A service to host out AccountManagerService compliant Authenticator
  *
- * <p>See PbapClientAccountAuthenticator for details.
+ * See PbapClientAccountAuthenticator for details.
  */
-public class PbapClientAccountAuthenticatorService extends Service {
-    private PbapClientAccountAuthenticator mAuthenticator;
+class PbapClientAccountAuthenticatorService : Service() {
+    private lateinit var authenticator: PbapClientAccountAuthenticator
 
-    @Override
-    public void onCreate() {
-        mAuthenticator = new PbapClientAccountAuthenticator(this);
+    override fun onCreate() {
+        super.onCreate()
+        authenticator = PbapClientAccountAuthenticator(this)
     }
 
-    @Override
-    public IBinder onBind(Intent intent) {
-        return mAuthenticator.getIBinder();
-    }
+    override fun onBind(intent: Intent?): IBinder? = authenticator.iBinder
 }

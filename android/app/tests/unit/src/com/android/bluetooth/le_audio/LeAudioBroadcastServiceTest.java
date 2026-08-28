@@ -1128,7 +1128,8 @@ public class LeAudioBroadcastServiceTest extends BaseRealStorageManagerTest {
                 .onBroadcastStartFailed(eq(BluetoothStatusCodes.ERROR_LOCAL_NOT_ENOUGH_RESOURCES));
     }
 
-    private void prepareHandoverStreamingBroadcast(int groupId, int broadcastId, byte[] code) {
+    private void prepareHandoverBroadcast(
+            int groupId, int broadcastId, byte[] code, boolean isStreaming) {
         synchronized (mService.mBroadcastCallbacks) {
             mService.mBroadcastCallbacks.register(mCallbacks);
         }
@@ -1218,13 +1219,24 @@ public class LeAudioBroadcastServiceTest extends BaseRealStorageManagerTest {
         mService.messageFromNative(create_event);
         mLooper.dispatchAll();
 
-        /* Switch to active streaming */
+        /* Switch to streaming or paused state */
         create_event = new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_BROADCAST_STATE);
         create_event.device = mBroadcastDevice;
         create_event.valueInt1 = broadcastId;
-        create_event.valueInt2 = LeAudioStackEvent.BROADCAST_STATE_STREAMING;
+        create_event.valueInt2 =
+                isStreaming
+                        ? LeAudioStackEvent.BROADCAST_STATE_STREAMING
+                        : LeAudioStackEvent.BROADCAST_STATE_PAUSED;
         mService.messageFromNative(create_event);
         mLooper.dispatchAll();
+    }
+
+    private void prepareHandoverStreamingBroadcast(int groupId, int broadcastId, byte[] code) {
+        prepareHandoverBroadcast(groupId, broadcastId, code, true);
+    }
+
+    private void prepareHandoverPausedBroadcast(int groupId, int broadcastId, byte[] code) {
+        prepareHandoverBroadcast(groupId, broadcastId, code, false);
     }
 
     @Test
@@ -1422,8 +1434,8 @@ public class LeAudioBroadcastServiceTest extends BaseRealStorageManagerTest {
 
         assertThat(mService.mBroadcastIdDeactivatedForUnicastTransition.isPresent()).isTrue();
 
-        /* Broadcast already paused, not call pause again by AudioMode handling */
-        verify(mLeAudioBroadcasterNativeInterface, never()).pauseBroadcast(eq(broadcastId));
+        /* Broadcast already paused, call pause to suspend native stack */
+        verify(mLeAudioBroadcasterNativeInterface).pauseBroadcast(eq(broadcastId));
 
         LeAudioStackEvent create_event =
                 new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_GROUP_STATUS_CHANGED);
@@ -1508,8 +1520,8 @@ public class LeAudioBroadcastServiceTest extends BaseRealStorageManagerTest {
 
         assertThat(mService.mBroadcastIdDeactivatedForUnicastTransition.isPresent()).isTrue();
 
-        /* Broadcast already paused, not call pause again by group change request */
-        verify(mLeAudioBroadcasterNativeInterface, never()).pauseBroadcast(eq(broadcastId));
+        /* Broadcast already paused, call pause to suspend native stack */
+        verify(mLeAudioBroadcasterNativeInterface).pauseBroadcast(eq(broadcastId));
 
         create_event = new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_GROUP_STATUS_CHANGED);
         create_event.valueInt1 = groupId;
@@ -2362,6 +2374,59 @@ public class LeAudioBroadcastServiceTest extends BaseRealStorageManagerTest {
         // 4. Audio Mode back to normal (First Time)
         mService.handleAudioModeChange(AudioManager.MODE_NORMAL);
         verify(mLeAudioNativeInterface).groupSetActive(eq(LE_AUDIO_GROUP_ID_INVALID));
+    }
+
+    @Test
+    public void testAudioModeDrivenBroadcastSwitch_whenBroadcastAlreadyPaused() {
+        int groupId = 1;
+        int broadcastId = 243;
+        byte[] code = {0x00, 0x01, 0x00, 0x02};
+        Set<BluetoothDevice> broadcastReceivers = new HashSet<>();
+
+        prepareHandoverPausedBroadcast(groupId, broadcastId, code);
+
+        broadcastReceivers.add(mDevice1);
+        mService.selectDefaultBroadcastToUnicastFallbackGroup(broadcastReceivers);
+
+        verify(mTbsService).clearInbandRingtoneSupport(eq(mDevice1));
+
+        /* Imitate setting device in call */
+        mService.handleAudioModeChange(AudioManager.MODE_IN_CALL);
+
+        assertThat(mService.mBroadcastIdDeactivatedForUnicastTransition.isPresent()).isTrue();
+
+        /* Check if native pauseBroadcast is called to suspend native stack */
+        verify(mLeAudioBroadcasterNativeInterface).pauseBroadcast(eq(broadcastId));
+
+        /* Check if unicast group activation was triggered immediately */
+        verify(mLeAudioNativeInterface).groupSetActive(eq(groupId));
+    }
+
+    @Test
+    public void testRecordingModeDrivenBroadcastSwitch_whenBroadcastAlreadyPaused() {
+        int groupId = 1;
+        int broadcastId = 243;
+        byte[] code = {0x00, 0x01, 0x00, 0x02};
+        Set<BluetoothDevice> broadcastReceivers = new HashSet<>();
+
+        prepareHandoverPausedBroadcast(groupId, broadcastId, code);
+
+        broadcastReceivers.add(mDevice1);
+        mService.selectDefaultBroadcastToUnicastFallbackGroup(broadcastReceivers);
+
+        AudioRecordingConfiguration config = mock(AudioRecordingConfiguration.class);
+        doReturn(100).when(config).getClientAudioSessionId();
+        List<AudioRecordingConfiguration> activeConfigs = List.of(config);
+
+        mService.handleRecordingModeChange(activeConfigs);
+
+        assertThat(mService.mBroadcastIdDeactivatedForUnicastTransition.isPresent()).isTrue();
+
+        /* Check if native pauseBroadcast is called to suspend native stack */
+        verify(mLeAudioBroadcasterNativeInterface).pauseBroadcast(eq(broadcastId));
+
+        /* Check if unicast group activation was triggered immediately */
+        verify(mLeAudioNativeInterface).groupSetActive(eq(groupId));
     }
 
     private void setupStreamingBroadcast(int broadcastId, int sessionId) {

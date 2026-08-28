@@ -152,6 +152,7 @@ class MceStateMachine extends StateMachine {
             "persist.bluetooth.pts.mapclient.excludedmessagetypes";
     private static final String SEND_MESSAGE_TYPE =
             "persist.bluetooth.pts.mapclient.sendmessagetype";
+    private static final String MAS_INSTANCE_ID = "persist.bluetooth.pts.mapclient.mas_instance_id";
 
     private final State mDisconnected = new Disconnected();
     private final State mConnecting = new Connecting();
@@ -572,8 +573,11 @@ class MceStateMachine extends StateMachine {
     }
 
     class Connecting extends State {
+        private SdpMasRecord mSdpMasRecord = null;
+
         @Override
         public void enter() {
+            mSdpMasRecord = null;
             Log.d(
                     TAG,
                     mDevice
@@ -595,20 +599,44 @@ class MceStateMachine extends StateMachine {
             switch (message.what) {
                 case MSG_MAS_SDP_DONE -> {
                     Log.i(TAG, mDevice + " [Connecting]: SDP Complete");
-                    if (mMasClient == null) {
-                        SdpMasRecord record = (SdpMasRecord) message.obj;
-                        if (record == null) {
-                            Log.e(TAG, mDevice + " [Connecting]: SDP record is null");
-                            return NOT_HANDLED;
+                    if (mSdpMasRecord != null) {
+                        Log.d(
+                                TAG,
+                                mDevice
+                                        + " [Connecting]: Already selected an SDP record, ignoring"
+                                        + " subsequent record");
+                        return HANDLED;
+                    }
+
+                    SdpMasRecord record = (SdpMasRecord) message.obj;
+                    if (record == null) {
+                        Log.e(TAG, mDevice + " [Connecting]: SDP record is null");
+                        return NOT_HANDLED;
+                    }
+
+                    if (Core.IsPtsModeEnabled()) {
+                        int selectedMasInstanceId = SystemProperties.getInt(MAS_INSTANCE_ID, -1);
+                        if (selectedMasInstanceId != -1
+                                && record.getMasInstanceId() != selectedMasInstanceId) {
+                            Log.i(
+                                    TAG,
+                                    mDevice
+                                            + " [Connecting]: PTS Mode: skipping SDP record"
+                                            + " that doesn't match target MAS Instance ID: "
+                                            + record.getMasInstanceId());
+                            return HANDLED;
                         }
+                    }
 
-                        Log.i(TAG, mDevice + " [Connecting]: SDP record=" + record);
+                    Log.i(TAG, mDevice + " [Connecting]: SDP record=" + record);
+                    mSdpMasRecord = record;
 
+                    if (mMasClient == null) {
                         mMasClient =
                                 new MasClient(
                                         mAdapterService, mDevice, MceStateMachine.this, record);
-                        setDefaultMessageType(record);
                     }
+                    setDefaultMessageType(record);
                 }
                 case MSG_MAS_SDP_UNSUCCESSFUL -> {
                     int sdpStatus = message.arg1;
@@ -668,7 +696,6 @@ class MceStateMachine extends StateMachine {
                 mDatabase = new MapClientContent(mAdapterService, callbacks, mDevice);
             }
             onConnectionStateChanged(mPreviousState, STATE_CONNECTED);
-            if (Core.IsPtsModeEnabled()) return;
 
             mMasClient.makeRequest(new RequestSetPath(FOLDER_TELECOM));
             mMasClient.makeRequest(new RequestSetPath(FOLDER_MSG));

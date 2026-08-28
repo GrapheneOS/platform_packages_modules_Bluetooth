@@ -49,16 +49,7 @@ using namespace bluetooth::shim;
 using namespace bluetooth::sniff_offload;
 
 namespace {
-constexpr char kTimeFormatString[] = "%Y-%m-%d %H:%M:%S";
-
-constexpr unsigned MillisPerSecond = 1000;
-std::string EpochMillisToString(uint64_t time_ms) {
-  time_t time_sec = time_ms / MillisPerSecond;
-  struct tm tm;
-  localtime_r(&time_sec, &tm);
-  std::string s = bluetooth::common::StringFormatTime(kTimeFormatString, tm);
-  return std::format("{}.{:03}", s, time_ms % MillisPerSecond);
-}
+using bluetooth::common::EpochMillisToString;
 
 struct SniffOffloadStartedState {
   bool is_started;

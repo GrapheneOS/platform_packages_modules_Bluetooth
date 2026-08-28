@@ -385,7 +385,7 @@ int btpan_tap_open() {
 
   /* open the clone device */
 
-  fd = open(clonedev, O_RDWR);
+  fd = open(clonedev, O_RDWR | O_CLOEXEC);
   if (fd < 0) {
     log::verbose("could not open {}, err:{}", clonedev, errno);
     return fd;

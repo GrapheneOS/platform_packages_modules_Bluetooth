@@ -37,15 +37,43 @@ TYPE_L2CAP = 3
 class BleCocInsecureClientServerTest(base_test.BaseTestClass):
   """Test class for Bluetooth LE CoC Insecure Client/Server Test."""
 
+  dut: android_device.AndroidDevice
+  ref: android_device.AndroidDevice
+  run_with_role_switch: bool
+
   def setup_class(self):
     super().setup_class()
-    self.ads = self.register_controller(android_device)
+    self.ads = self.register_controller(android_device, min_number=2)
+    self.ads = self.ads[:2]
     self.dut = self.ads[0]  # Server
     self.ref = self.ads[1]  # Client
     cts_bluetooth_utils.setup_devices(self.ads, self.user_params)
+    cts_bluetooth_utils.abort_class_if_any_device_le_not_supported(self.ads)
+
+    def is_server_supported(
+        dut: android_device.AndroidDevice,
+        ref: android_device.AndroidDevice,
+    ) -> bool:
+      del ref
+      return cts_bluetooth_utils.is_multi_advertisement_supported(dut)
+    self.initial_dut, self.initial_ref, self.run_with_role_switch = (
+        cts_bluetooth_utils.calc_whether_to_run_test_twice_with_role_switch(
+            self.ads[0],
+            self.ads[1],
+            is_server_supported,
+            error_message=(
+                f"Given device {self.ads[0].serial} and"
+                f" {self.ads[1].serial}, it is impossible to operate one"
+                " device as Server and the other as Client due to"
+                " Multiple Advertisement feature is not supported."
+            ),
+        )
+    )
 
   def setup_test(self):
     super().setup_test()
+    self.dut = self.initial_dut
+    self.ref = self.initial_ref
     for ad in self.ads:
       cts_bluetooth_utils.reset_bt_state(ad)
 
@@ -77,6 +105,15 @@ class BleCocInsecureClientServerTest(base_test.BaseTestClass):
     super().teardown_test()
 
   def test_ble_coc_insecure_client_server(self):
+    self._run_test_ble_coc_insecure_client_server()
+
+  def test_ble_coc_insecure_client_server_with_role_switch(self):
+    if not self.run_with_role_switch:
+      asserts.skip('No need to run again with role switch')
+    self.dut, self.ref = self.ref, self.dut
+    self._run_test_ble_coc_insecure_client_server()
+
+  def _run_test_ble_coc_insecure_client_server(self):
     """Verifies BLE CoC Insecure Client/Server data transfer.
 
     Steps:

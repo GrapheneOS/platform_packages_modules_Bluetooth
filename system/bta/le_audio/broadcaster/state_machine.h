@@ -28,7 +28,8 @@
 #include "bta_le_audio_broadcaster_api.h"
 #include "main/shim/le_advertising_manager.h"
 
-namespace {
+namespace bluetooth::le_audio::broadcaster {
+
 template <int S, typename StateT = uint8_t>
 class StateMachine {
 public:
@@ -45,8 +46,6 @@ protected:
 private:
   StateT state_;
 };
-} /* namespace */
-
 /* Broadcast Stream state machine possible states:
  * Stopped    - No broadcast Audio Stream is being transmitted.
  * Configuring- Configuration process was started.
@@ -82,8 +81,6 @@ private:
  *              The Broadcast Source may also transmit control parameters in
  *              control packets within the broadcast Audio Stream.
  */
-namespace bluetooth::le_audio {
-namespace broadcaster {
 
 class IBroadcastStateMachineCallbacks;
 
@@ -237,5 +234,4 @@ std::ostream& operator<<(
         std::ostream& os,
         const bluetooth::le_audio::broadcaster::BroadcastStateMachineConfig& machine);
 
-} /* namespace broadcaster */
-}  // namespace bluetooth::le_audio
+}  // namespace bluetooth::le_audio::broadcaster

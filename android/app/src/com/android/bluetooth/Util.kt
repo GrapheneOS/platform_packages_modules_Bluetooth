@@ -54,7 +54,6 @@ import java.time.format.DateTimeFormatter
 import java.util.UUID
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
 
@@ -74,8 +73,6 @@ object Util {
     @JvmField val BackgroundExecutor: ExecutorService = Executors.newSingleThreadExecutor()
 
     const val PAIRING_UI_PROPERTY = "bluetooth.pairing_ui_package.name"
-
-    private const val MICROS_PER_UNIT = 625
 
     private const val ENABLE_DUAL_MODE_AUDIO = "persist.bluetooth.enable_dual_mode_audio"
 
@@ -576,11 +573,6 @@ object Util {
         }
         return puuids
     }
-
-    /** Converts `milliseconds` to unit. Each unit is 0.625 millisecond. */
-    @JvmStatic
-    fun millsToUnit(milliseconds: Int) =
-        (TimeUnit.MILLISECONDS.toMicros(milliseconds.toLong()) / MICROS_PER_UNIT).toInt()
 
     private val DATE_TIME_FORMATTER =
         DateTimeFormatter.ofPattern("MM-dd HH:mm:ss.SSS").withZone(ZoneId.systemDefault())

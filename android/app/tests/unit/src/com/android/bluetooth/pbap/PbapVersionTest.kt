@@ -17,6 +17,8 @@
 package com.android.bluetooth.pbap
 
 import android.os.SystemProperties
+import android.platform.test.annotations.DisableFlags
+import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.flags.Flags
@@ -62,8 +64,8 @@ class PbapVersionTest {
     }
 
     @Test
+    @DisableFlags(Flags.FLAG_PBAP_VERSION_SELECTION)
     fun getCurrentSystemPropertiesValue_flagDisabled_returnsPbap12() {
-        setFlagsRule.disableFlags(Flags.FLAG_PBAP_VERSION_SELECTION)
         ExtendedMockito.doReturn(PbapVersion.PBAP_VERSION_1_1_STRING).`when` {
             SystemProperties.get(eq(PbapVersion.PBAP_VERSION_PROPERTY), anyString())
         }
@@ -73,8 +75,8 @@ class PbapVersionTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_PBAP_VERSION_SELECTION)
     fun getCurrentSystemPropertiesValue_flagEnabled_withPbap11_returnsPbap11() {
-        setFlagsRule.enableFlags(Flags.FLAG_PBAP_VERSION_SELECTION)
         ExtendedMockito.doReturn(PbapVersion.PBAP_VERSION_1_1_STRING).`when` {
             SystemProperties.get(eq(PbapVersion.PBAP_VERSION_PROPERTY), anyString())
         }
@@ -84,8 +86,8 @@ class PbapVersionTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_PBAP_VERSION_SELECTION)
     fun getCurrentSystemPropertiesValue_flagEnabled_withPbap12_returnsPbap12() {
-        setFlagsRule.enableFlags(Flags.FLAG_PBAP_VERSION_SELECTION)
         ExtendedMockito.doReturn(PbapVersion.PBAP_VERSION_1_2_STRING).`when` {
             SystemProperties.get(eq(PbapVersion.PBAP_VERSION_PROPERTY), anyString())
         }
@@ -95,8 +97,8 @@ class PbapVersionTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_PBAP_VERSION_SELECTION)
     fun getCurrentSystemPropertiesValue_flagEnabled_withInvalid_returnsPbap12() {
-        setFlagsRule.enableFlags(Flags.FLAG_PBAP_VERSION_SELECTION)
         ExtendedMockito.doReturn("invalid").`when` {
             SystemProperties.get(eq(PbapVersion.PBAP_VERSION_PROPERTY), anyString())
         }

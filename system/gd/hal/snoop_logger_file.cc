@@ -18,13 +18,6 @@
 
 #include <sys/stat.h>
 
-#ifdef __ANDROID__
-#include <private/android_filesystem_config.h>
-#include <unistd.h>
-
-#include <utility>
-#endif  // __ANDROID__
-
 #include "hal/snoop_logger.h"
 #include "hal/snoop_logger_common.h"
 
@@ -34,62 +27,6 @@ using bluetooth::os::fake_timer::fake_timerfd_get_clock;
 #endif
 
 namespace bluetooth::hal {
-
-#ifdef __ANDROID__
-
-// Return permission string in POSIX-style e.g. "rwxr-xr-x".
-static std::string get_permissions_string(std::filesystem::perms p) {
-  std::string str;
-  str.reserve(9);
-
-  using std::filesystem::perms;
-  auto add_bit = [&](char c, perms bit) { str += (p & bit) != perms::none ? c : '-'; };
-
-  add_bit('r', perms::owner_read);
-  add_bit('w', perms::owner_write);
-  add_bit('x', perms::owner_exec);
-  add_bit('r', perms::group_read);
-  add_bit('w', perms::group_write);
-  add_bit('x', perms::group_exec);
-  add_bit('r', perms::others_read);
-  add_bit('w', perms::others_write);
-  add_bit('x', perms::others_exec);
-
-  return str;
-}
-
-// The expected permissions and group for the created directory is like:
-//   drwxrwxr-x bluetooth bluetooth
-bool create_log_directories(const std::filesystem::path& dir) {
-  if (std::filesystem::exists(dir)) {
-    log::info("Directory {} already exists with permission {}", dir.string(),
-              get_permissions_string(std::filesystem::status(dir).permissions()));
-    return true;
-  }
-
-  log::info("Creating directory {}", dir.string());
-
-  mode_t prevmask = umask(0002);
-  bool created = std::filesystem::create_directories(dir);
-  umask(prevmask);
-
-  if (created && geteuid() != AID_BLUETOOTH) {
-    // If somehow the log directory is removed but now we're not running as AID_BLUETOOTH (e.g. HSUM
-    // mode may run Bluetooth process under a namespace), we should make sure the group is
-    // AID_BLUETOOTH so bluetooth users under any namespace can add/remove the files inside.
-    log::warn("Not running as AID_BLUETOOTH, changing directory group");
-    if (chown(dir.c_str(), geteuid(), AID_BLUETOOTH) < 0) {
-      log::error("Failed to chown, error: \"{}\"", strerror(errno));
-      if (std::error_code ec; !std::filesystem::remove(dir, ec)) {
-        log::error("Failed to remove directory: ", ec.message());
-      }
-      return false;
-    }
-  }
-  return created;
-}
-
-#endif  // __ANDROID__
 
 SnoopLoggerFile::SnoopLoggerFile(std::filesystem::path snoop_dir_path, bool is_filtered,
                                  int max_packet_count)
@@ -105,12 +42,6 @@ void SnoopLoggerFile::OpenNextSnoopLogFile() {
   CloseCurrentSnoopLogFile();
 
   auto last_file_path = AssembleFileName(snoop_dir_path_, false, is_filtered_, true);
-
-#ifdef __ANDROID__
-  if (!create_log_directories(snoop_dir_path_)) {
-    log::error("Could not recreate log directory");
-  }
-#endif  // __ANDROID__
 
   mode_t prevmask = umask(0);
   std::error_code ec;

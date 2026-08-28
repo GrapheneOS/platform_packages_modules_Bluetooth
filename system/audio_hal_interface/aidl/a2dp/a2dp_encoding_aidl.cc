@@ -31,7 +31,7 @@ namespace audio {
 namespace aidl {
 namespace a2dp {
 using ::bluetooth::audio::a2dp::ahal_codec_configuration;
-
+using ::bluetooth::audio::a2dp::SetupCodecStatus;
 using ::bluetooth::audio::a2dp::Status;
 using ::bluetooth::audio::a2dp::StreamCallbacks;
 using ::bluetooth::audio::aidl::a2dp::LatencyMode;
@@ -82,8 +82,6 @@ bool is_codec_offloaded(::bluetooth::a2dp::CodecId codec_id) {
 
 bool is_hal_enabled() { return active_hal_interface != nullptr; }
 
-}  // namespace
-
 // Check if new bluetooth_audio is running with offloading encoders
 bool is_hal_offloading() {
   if (!is_hal_enabled()) {
@@ -92,6 +90,7 @@ bool is_hal_offloading() {
   return active_hal_interface->GetTransportInstance()->GetSessionType() ==
          SessionType::A2DP_HARDWARE_OFFLOAD_ENCODING_DATAPATH;
 }
+}  // namespace
 
 // Initialize BluetoothAudio HAL: openProvider
 bool init(bluetooth::common::MessageLoopThread* /*message_loop*/,
@@ -108,7 +107,7 @@ bool init(bluetooth::common::MessageLoopThread* /*message_loop*/,
 
   if (offload_enabled && !capabilities_updated) {
     // Update legacy offloading capabilities only if ProviderInfo is not present.
-    if (!offload_v2_support) {
+    if (!cached_provider_info.has_value()) {
       UpdateOffloadingCapabilities(offloading_preference);
     }
     capabilities_updated = true;
@@ -213,10 +212,10 @@ void cleanup() {
 }
 
 // Set up the codec into BluetoothAudio HAL
-bool setup_codec(const ahal_codec_configuration& config) {
+SetupCodecStatus setup_codec(const ahal_codec_configuration& config) {
   if (!is_hal_enabled()) {
     log::error("BluetoothAudio HAL is not enabled");
-    return false;
+    return SetupCodecStatus::FAILURE;
   }
 
   if (is_codec_offloaded(config.codec_id)) {
@@ -258,7 +257,9 @@ bool setup_codec(const ahal_codec_configuration& config) {
       active_hal_interface = offloading_hal_interface;
     }
 
-    return active_hal_interface->UpdateAudioConfig(AudioConfiguration(a2dp_stream_configuration));
+    return active_hal_interface->UpdateAudioConfig(AudioConfiguration(a2dp_stream_configuration))
+                   ? SetupCodecStatus::OFFLOAD_ENCODING_V2
+                   : SetupCodecStatus::FAILURE;
   }
 
   // Fallback to legacy offloading path.
@@ -276,7 +277,9 @@ bool setup_codec(const ahal_codec_configuration& config) {
     }
 
     audio_config.set<AudioConfiguration::a2dpConfig>(codec_config);
-    return active_hal_interface->UpdateAudioConfig(audio_config);
+    return active_hal_interface->UpdateAudioConfig(audio_config)
+                   ? SetupCodecStatus::OFFLOAD_ENCODING_V1
+                   : SetupCodecStatus::FAILURE;
   }
 
   // Compute the PCM configuration for the software encoding session and
@@ -288,12 +291,14 @@ bool setup_codec(const ahal_codec_configuration& config) {
       active_hal_interface = software_hal_interface;
     }
     audio_config.set<AudioConfiguration::pcmConfig>(pcm_config);
-    return active_hal_interface->UpdateAudioConfig(audio_config);
+    return active_hal_interface->UpdateAudioConfig(audio_config)
+                   ? SetupCodecStatus::SOFTWARE_ENCODING
+                   : SetupCodecStatus::FAILURE;
   }
 
   log::error("The codec configuration cannot be set for either software or hardware sessions:\n{}",
              config.ToString());
-  return false;
+  return SetupCodecStatus::FAILURE;
 }
 
 void start_session() {

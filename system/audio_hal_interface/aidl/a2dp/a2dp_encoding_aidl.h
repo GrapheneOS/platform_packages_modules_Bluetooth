@@ -32,11 +32,6 @@ namespace aidl {
 namespace a2dp {
 
 /***
- * Check if new bluetooth_audio is running with offloading encoders
- ***/
-bool is_hal_offloading();
-
-/***
  * Initialize BluetoothAudio HAL: openProvider
  ***/
 bool init(bluetooth::common::MessageLoopThread* message_loop,
@@ -58,7 +53,8 @@ void cleanup();
 /***
  * Set up the codec into BluetoothAudio HAL
  ***/
-bool setup_codec(const ::bluetooth::audio::a2dp::ahal_codec_configuration& config);
+::bluetooth::audio::a2dp::SetupCodecStatus setup_codec(
+        const ::bluetooth::audio::a2dp::ahal_codec_configuration& config);
 
 /***
  * Send command to the BluetoothAudio HAL: StartSession, EndSession,

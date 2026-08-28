@@ -263,6 +263,32 @@ class HandleMapTest {
     }
 
     @Test
+    fun testDeleteRequestContextsByServerIf_removesOnlyMatchingRequests() {
+        val requestId1 = handleMap.addRequestContext(SERVER_IF_1, CONN_ID_1, TRANS_ID_1, HANDLE_1)
+        val requestId2 = handleMap.addRequestContext(SERVER_IF_1, CONN_ID_2, TRANS_ID_2, HANDLE_2)
+        val requestId3 = handleMap.addRequestContext(SERVER_IF_2, CONN_ID_1, TRANS_ID_1, HANDLE_1)
+
+        assertThat(handleMap.getRequestContext(SERVER_IF_1, requestId1)).isNotNull()
+        assertThat(handleMap.getRequestContext(SERVER_IF_1, requestId2)).isNotNull()
+        assertThat(handleMap.getRequestContext(SERVER_IF_2, requestId3)).isNotNull()
+
+        handleMap.deleteRequestContextsByServerIf(SERVER_IF_1)
+
+        assertThat(handleMap.getRequestContext(SERVER_IF_1, requestId1)).isNull()
+        assertThat(handleMap.getRequestContext(SERVER_IF_1, requestId2)).isNull()
+        assertThat(handleMap.getRequestContext(SERVER_IF_2, requestId3)).isNotNull()
+    }
+
+    @Test
+    fun testDeleteRequestContextsByServerIf_withNoMatchingServerIf_doesNothing() {
+        val requestId = handleMap.addRequestContext(SERVER_IF_1, CONN_ID_1, TRANS_ID_1, HANDLE_1)
+
+        handleMap.deleteRequestContextsByServerIf(SERVER_IF_2)
+
+        assertThat(handleMap.getRequestContext(SERVER_IF_1, requestId)).isNotNull()
+    }
+
+    @Test
     fun testPrintRequestContext() {
         val requestId = handleMap.addRequestContext(SERVER_IF_1, CONN_ID_1, TRANS_ID_1, HANDLE_1)
         val context = handleMap.getRequestContext(SERVER_IF_1, requestId)

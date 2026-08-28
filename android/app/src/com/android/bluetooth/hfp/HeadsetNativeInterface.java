@@ -219,10 +219,10 @@ public class HeadsetNativeInterface extends NativeInterface<HeadsetNativeCallbac
      */
     boolean notifyDeviceStatus(BluetoothDevice device, HeadsetDeviceState deviceState) {
         return notifyDeviceStatusNative(
-                deviceState.mService,
-                deviceState.mRoam,
-                deviceState.mSignal,
-                deviceState.mBatteryCharge,
+                deviceState.getService(),
+                deviceState.getRoam(),
+                deviceState.getSignal(),
+                deviceState.getBatteryCharge(),
                 getByteAddress(device));
     }
 

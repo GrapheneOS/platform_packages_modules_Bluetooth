@@ -25,7 +25,7 @@
 #include "btif/include/btif_uid.h"
 #include "btif_sock_l2cap_test.h"
 #include "btif_status.h"
-#include "osi/fake/fake_osi.h"
+#include "osi/include/alarm.h"
 #include "osi/include/osi.h"
 #include "stack/include/btm_client_interface.h"
 #include "test/common/mock_functions.h"
@@ -40,7 +40,6 @@ class BtifSockL2capTest : public ::testing::Test {
 protected:
   void SetUp() override {
     reset_mock_function_count_map();
-    fake_osi_ = std::make_unique<test::fake::FakeOsi>();
     get_btm_client_interface().ble.BTM_SetBleDataLength = [](const RawAddress&, uint16_t, bool) {
       return tBTM_STATUS::BTM_SUCCESS;
     };
@@ -60,10 +59,9 @@ protected:
     get_btm_client_interface().ble.BTM_SetBleDataLength = nullptr;
     get_btm_client_interface().peer.BTM_GetConnectedTransportAddress = nullptr;
     com_android_bluetooth_flags_reset_flags();
-    fake_osi_.reset();
+    alarm_cleanup();
   }
 
-  std::unique_ptr<test::fake::FakeOsi> fake_osi_;
   uid_set_t* uid_set_ = nullptr;
 };
 

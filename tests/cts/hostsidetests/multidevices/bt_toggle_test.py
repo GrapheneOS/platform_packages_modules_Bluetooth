@@ -44,7 +44,8 @@ class BtToggleTest(base_test.BaseTestClass):
   def setup_class(self):
     super().setup_class()
     # Register Android devices.
-    self.ads = self.register_controller(android_device)
+    self.ads = self.register_controller(android_device, min_number=1)
+    self.ads = self.ads[:1]
     self.dut = self.ads[0]
 
     cts_bluetooth_utils.setup_device(self.dut, self.user_params)

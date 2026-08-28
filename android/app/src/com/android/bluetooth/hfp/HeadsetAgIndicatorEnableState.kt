@@ -17,7 +17,7 @@
 package com.android.bluetooth.hfp
 
 /** An object that represents AG indicator enable states */
-data class HeadsetAgIndicatorEnableState(
+class HeadsetAgIndicatorEnableState(
     val service: Boolean,
     val roam: Boolean,
     val signal: Boolean,
@@ -44,8 +44,16 @@ data class HeadsetAgIndicatorEnableState(
     }
 
     override fun buildString(builder: StringBuilder) {
-        builder.append(
-            "${javaClass.simpleName}[service=$service, roam=$roam, signal=$signal, battery=$battery]"
-        )
+        builder
+            .append(javaClass.simpleName)
+            .append("[service=")
+            .append(service)
+            .append(", roam=")
+            .append(roam)
+            .append(", signal=")
+            .append(signal)
+            .append(", battery=")
+            .append(battery)
+            .append("]")
     }
 }

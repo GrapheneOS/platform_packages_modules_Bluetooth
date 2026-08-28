@@ -300,7 +300,7 @@ class GattServerManagerTest {
     }
 
     @Test
-    fun serverWriteCharacteristic_AppAndCharacteristicExist_requestSentToApp() {
+    fun serverWriteCharacteristic_needRspFalse_noRequestContextStored() {
         register(TRANSPORT_LE, SERVER_IF, gattServerCallback, onRegistered = true)
         onConnected(device, TRANSPORT_LE, SERVER_CONN_ID, SERVER_IF)
 
@@ -321,7 +321,7 @@ class GattServerManagerTest {
             data = data,
         )
 
-        // Transaction ID is mapped to a "request ID" which is an auto-increment starting at 0
+        // needRsp = false does not store a request context
         verify(gattServerCallback)
             .onCharacteristicWriteRequest(
                 eq(device),
@@ -333,10 +333,86 @@ class GattServerManagerTest {
                 eq(2), /* handle */
                 eq(data),
             )
+
+        // Verifying that sending a response with requestId 0 fails as no context exists
+        serverManager.sendResponse(
+            gattServerCallback,
+            device,
+            requestId = 0,
+            status = GATT_SUCCESS,
+            offset = 0,
+            value = data,
+        )
+        verify(nativeInterface, never())
+            .gattServerSendResponse(
+                any<Int>(),
+                any<Int>(),
+                any<Int>(),
+                any<Int>(),
+                any<Int>(),
+                any<Int>(),
+                any<ByteArray>(),
+                any<Int>(),
+            )
     }
 
     @Test
-    fun serverWriteDescriptor_AppAndDescriptorExist_requestSentToApp() {
+    fun serverWriteCharacteristic_needRspTrue_requestContextAddedAndCanRespond() {
+        register(TRANSPORT_LE, SERVER_IF, gattServerCallback, onRegistered = true)
+        onConnected(device, TRANSPORT_LE, SERVER_CONN_ID, SERVER_IF)
+
+        val service = createPrimaryService(SERVER_TEST_SERVICE_UUID, 1)
+        val characteristic = createCharacteristic(SERVER_TEST_CHAR_UUID, 2, 0, 0)
+        val serviceList = listOf(service, characteristic)
+        serverManager.onServiceAddedFromNative(GATT_SUCCESS, SERVER_IF, serviceList)
+        val data = byteArrayOf(5, 6)
+        serverManager.onServerWriteCharacteristicFromNative(
+            device,
+            SERVER_CONN_ID,
+            SERVER_REQUEST_TRANSACTION_ID,
+            handle = 2,
+            offset = 0,
+            length = 2,
+            needRsp = true,
+            isPrep = false,
+            data = data,
+        )
+
+        verify(gattServerCallback)
+            .onCharacteristicWriteRequest(
+                eq(device),
+                eq(0), /* requestId */
+                eq(0), /* offset */
+                eq(2), /* length */
+                eq(false), /* isPrepared */
+                eq(true), /* needRsp */
+                eq(2), /* handle */
+                eq(data),
+            )
+
+        serverManager.sendResponse(
+            gattServerCallback,
+            device,
+            requestId = 0,
+            status = GATT_SUCCESS,
+            offset = 0,
+            value = data,
+        )
+        verify(nativeInterface)
+            .gattServerSendResponse(
+                eq(SERVER_IF),
+                eq(SERVER_CONN_ID),
+                eq(SERVER_REQUEST_TRANSACTION_ID),
+                eq(GATT_SUCCESS),
+                eq(2),
+                eq(0),
+                eq(data),
+                eq(0),
+            )
+    }
+
+    @Test
+    fun serverWriteDescriptor_needRspFalse_noRequestContextStored() {
         register(TRANSPORT_LE, SERVER_IF, gattServerCallback, onRegistered = true)
         onConnected(device, TRANSPORT_LE, SERVER_CONN_ID, SERVER_IF)
 
@@ -358,7 +434,7 @@ class GattServerManagerTest {
             data = data,
         )
 
-        // Transaction ID is mapped to a "request ID" which is an auto-increment starting at 0
+        // needRsp = false does not store a request context
         verify(gattServerCallback)
             .onDescriptorWriteRequest(
                 eq(device),
@@ -369,6 +445,83 @@ class GattServerManagerTest {
                 eq(false), /* needRsp */
                 eq(2), /* handle */
                 eq(data),
+            )
+
+        // Verifying that sending a response with requestId 0 fails as no context exists
+        serverManager.sendResponse(
+            gattServerCallback,
+            device,
+            requestId = 0,
+            status = GATT_SUCCESS,
+            offset = 0,
+            value = data,
+        )
+        verify(nativeInterface, never())
+            .gattServerSendResponse(
+                any<Int>(),
+                any<Int>(),
+                any<Int>(),
+                any<Int>(),
+                any<Int>(),
+                any<Int>(),
+                any<ByteArray>(),
+                any<Int>(),
+            )
+    }
+
+    @Test
+    fun serverWriteDescriptor_needRspTrue_requestContextAddedAndCanRespond() {
+        register(TRANSPORT_LE, SERVER_IF, gattServerCallback, onRegistered = true)
+        onConnected(device, TRANSPORT_LE, SERVER_CONN_ID, SERVER_IF)
+
+        val service = createPrimaryService(SERVER_TEST_SERVICE_UUID, 1)
+        val characteristic = createCharacteristic(SERVER_TEST_CHAR_UUID, 2, 0, 0)
+        val descriptor = createDescriptor(SERVER_TEST_DESC_UUID, 3, 0)
+        val serviceList = listOf(service, characteristic, descriptor)
+        serverManager.onServiceAddedFromNative(GATT_SUCCESS, SERVER_IF, serviceList)
+        val data = byteArrayOf(5, 6)
+        serverManager.onServerWriteDescriptorFromNative(
+            device,
+            SERVER_CONN_ID,
+            SERVER_REQUEST_TRANSACTION_ID,
+            handle = 2,
+            offset = 0,
+            length = 2,
+            needRsp = true,
+            isPrep = false,
+            data = data,
+        )
+
+        verify(gattServerCallback)
+            .onDescriptorWriteRequest(
+                eq(device),
+                eq(0), /* requestId */
+                eq(0), /* offset */
+                eq(2), /* length */
+                eq(false), /* isPrepared */
+                eq(true), /* needRsp */
+                eq(2), /* handle */
+                eq(data),
+            )
+
+        serverManager.sendResponse(
+            gattServerCallback,
+            device,
+            requestId = 0,
+            status = GATT_SUCCESS,
+            offset = 0,
+            value = data,
+        )
+        verify(nativeInterface)
+            .gattServerSendResponse(
+                eq(SERVER_IF),
+                eq(SERVER_CONN_ID),
+                eq(SERVER_REQUEST_TRANSACTION_ID),
+                eq(GATT_SUCCESS),
+                eq(2),
+                eq(0),
+                eq(data),
+                eq(0),
             )
     }
 
@@ -626,7 +779,56 @@ class GattServerManagerTest {
                 any<Int>(),
                 any<Int>(),
                 any<Int>(),
-                eq(GATT_SUCCESS),
+                any<Int>(),
+                any<Int>(),
+                any<Int>(),
+                any<ByteArray>(),
+                any<Int>(),
+            )
+    }
+
+    @Test
+    fun unregisterServer_cleansUpPendingRequestContexts() {
+        register(TRANSPORT_LE, SERVER_IF, gattServerCallback, onRegistered = true)
+        onConnected(device, TRANSPORT_LE, SERVER_CONN_ID, SERVER_IF)
+
+        val service = createPrimaryService(SERVER_TEST_SERVICE_UUID, 1)
+        val characteristic = createCharacteristic(SERVER_TEST_CHAR_UUID, 2, 0, 0)
+        val serviceList = listOf(service, characteristic)
+        serverManager.onServiceAddedFromNative(GATT_SUCCESS, SERVER_IF, serviceList)
+        serverManager.onServerReadCharacteristicFromNative(
+            device,
+            SERVER_CONN_ID,
+            SERVER_REQUEST_TRANSACTION_ID,
+            handle = 2,
+            offset = 0,
+            isLong = false,
+        )
+
+        // Verify that requestId 0 was created
+        verify(gattServerCallback)
+            .onCharacteristicReadRequest(eq(device), eq(0), eq(0), eq(false), eq(2))
+
+        // Unregister server
+        serverManager.unregisterServer(gattServerCallback)
+        verify(nativeInterface).gattServerUnregisterApp(SERVER_IF)
+
+        // Verify sending response for the pending request fails because context was deleted
+        val data = byteArrayOf(5, 6)
+        serverManager.sendResponse(
+            gattServerCallback,
+            device,
+            requestId = 0,
+            status = GATT_SUCCESS,
+            offset = 0,
+            value = data,
+        )
+        verify(nativeInterface, never())
+            .gattServerSendResponse(
+                any<Int>(),
+                any<Int>(),
+                any<Int>(),
+                any<Int>(),
                 any<Int>(),
                 any<Int>(),
                 any<ByteArray>(),

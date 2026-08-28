@@ -53,18 +53,41 @@ class BleInsecureConnectionPriorityClientServerTest(base_test.BaseTestClass):
 
   dut: android_device.AndroidDevice
   ref: android_device.AndroidDevice
-  _keepalive_stop_event: threading.Event | None = None
-  _keepalive_thread: threading.Thread | None = None
+  run_with_role_switch: bool
 
   def setup_class(self):
     super().setup_class()
-    self.ads = self.register_controller(android_device)
+    self.ads = self.register_controller(android_device, min_number=2)
+    self.ads = self.ads[:2]
     self.dut = self.ads[0]  # Server
     self.ref = self.ads[1]  # Client
     cts_bluetooth_utils.setup_devices(self.ads, self.user_params)
+    cts_bluetooth_utils.abort_class_if_any_device_le_not_supported(self.ads)
+
+    def is_server_supported(
+        dut: android_device.AndroidDevice,
+        ref: android_device.AndroidDevice,
+    ) -> bool:
+      del ref
+      return cts_bluetooth_utils.is_multi_advertisement_supported(dut)
+    self.initial_dut, self.initial_ref, self.run_with_role_switch = (
+        cts_bluetooth_utils.calc_whether_to_run_test_twice_with_role_switch(
+            self.ads[0],
+            self.ads[1],
+            is_server_supported,
+            error_message=(
+                f"Given device {self.ads[0].serial} and"
+                f" {self.ads[1].serial}, it is impossible to operate one"
+                " device as Server and the other as Client due to"
+                " Multiple Advertisement feature is not supported."
+            ),
+        )
+    )
 
   def setup_test(self):
     super().setup_test()
+    self.dut = self.initial_dut
+    self.ref = self.initial_ref
     for ad in self.ads:
       cts_bluetooth_utils.reset_bt_state(ad)
 
@@ -96,6 +119,15 @@ class BleInsecureConnectionPriorityClientServerTest(base_test.BaseTestClass):
     super().teardown_test()
 
   def test_ble_insecure_connection_priority(self):
+    self._run_test_ble_insecure_connection_priority()
+
+  def test_ble_insecure_connection_priority_with_role_switch(self):
+    if not self.run_with_role_switch:
+      asserts.skip('No need to run again with role switch')
+    self.dut, self.ref = self.ref, self.dut
+    self._run_test_ble_insecure_connection_priority()
+
+  def _run_test_ble_insecure_connection_priority(self):
     """Verifies BLE Insecure Connection Priority changes.
 
     Steps:

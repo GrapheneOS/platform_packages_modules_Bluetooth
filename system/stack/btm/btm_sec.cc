@@ -3120,8 +3120,6 @@ void btm_sec_connected(const RawAddress& bda, uint16_t handle, tHCI_STATUS statu
             reinterpret_cast<char const*>(p_device->sec_bd_name));
 
     bit_shift = (handle == p_device->ble_hci_handle) ? 8 : 0;
-    /* Update the timestamp for this device */
-    p_device->timestamp = BtmSecurity::Get().dev_rec_count_++;
     if (p_device->sm4 & BTM_SM4_CONN_PEND) {
       if (BtmSecurity::Get().pairing_state_ != BTM_PAIR_STATE_IDLE &&
           BtmSecurity::Get().link_spec_.addrt.bda == p_device->bd_addr &&
@@ -3301,6 +3299,7 @@ void btm_sec_connected(const RawAddress& bda, uint16_t handle, tHCI_STATUS statu
                         (is_pair_flags_we_started_dd) ? 'T' : 'F', p_device->sec_rec.sec_flags));
   }
 
+  p_device->recency.bredr_conn_index = BtmSecurity::Get().GetRecencyIndex();
   p_device->hci_handle = handle;
   AclLinkSpec link_spec = {.addrt = {.type = BLE_ADDR_PUBLIC, .bda = bda},
                            .transport = BT_TRANSPORT_BR_EDR};

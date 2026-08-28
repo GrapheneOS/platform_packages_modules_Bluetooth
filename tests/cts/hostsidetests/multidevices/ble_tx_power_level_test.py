@@ -38,7 +38,8 @@ class BleTxPowerLevelTest(base_test.BaseTestClass):
   def setup_class(self):
     super().setup_class()
     # Register two Android devices.
-    self.ads = self.register_controller(android_device)
+    self.ads = self.register_controller(android_device, min_number=2)
+    self.ads = self.ads[:2]
     self.dut = self.ads[0]  # Advertiser
     self.ref = self.ads[1]  # Scanner
     cts_bluetooth_utils.setup_devices(self.ads, self.user_params)

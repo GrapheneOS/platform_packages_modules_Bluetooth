@@ -37,8 +37,8 @@ import android.os.SystemProperties
 import android.provider.Settings
 import android.util.Log
 import com.android.bluetooth.PermissionUtil.blockedByLocationOff
-import com.android.bluetooth.Util.millsToUnit
 import com.android.bluetooth.btservice.AdapterService
+import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
@@ -79,6 +79,8 @@ object ScanUtil {
     @JvmField val SCAN_MODE_SCREEN_OFF_LOW_POWER_INTERVAL = 10240.milliseconds.toJavaDuration()
     @JvmField val SCAN_MODE_SCREEN_OFF_BALANCED_WINDOW = 183.milliseconds.toJavaDuration()
     @JvmField val SCAN_MODE_SCREEN_OFF_BALANCED_INTERVAL = 730.milliseconds.toJavaDuration()
+
+    private const val MICROS_PER_UNIT = 625
 
     // Result types defined in bt stack
     const val SCAN_RESULT_TYPE_TRUNCATED = 1
@@ -142,6 +144,10 @@ object ScanUtil {
                 client.hasLocationPermission &&
                     !adapterService.blockedByLocationOff(client.userHandle)
         }
+
+    /** Converts `milliseconds` to unit. Each unit is 0.625 millisecond. */
+    fun millsToUnit(milliseconds: Int) =
+        (TimeUnit.MILLISECONDS.toMicros(milliseconds.toLong()) / MICROS_PER_UNIT).toInt()
 
     // Convert scanWindow and scanInterval from ms to LE scan units(0.625ms)
     fun scanWindow(adapterService: AdapterService, client: ScanClient?) =

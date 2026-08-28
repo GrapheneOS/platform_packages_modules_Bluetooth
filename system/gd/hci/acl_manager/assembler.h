@@ -35,7 +35,6 @@ namespace acl_manager {
 constexpr size_t kMaxQueuedPacketsPerConnection = 10;
 constexpr size_t kL2capBasicFrameHeaderSize = 4;
 
-namespace {
 // This is a helper class to keep the state of the assembler and expose PacketView<>::Append.
 class PacketViewForRecombination : public packet::PacketView<packet::kLittleEndian> {
 public:
@@ -58,14 +57,12 @@ private:
 // Per spec 5.1 Vol 2 Part B 5.3, ACL link shall carry L2CAP data. Therefore, an ACL packet shall
 // contain L2CAP PDU. This function returns the PDU size of the L2CAP starting packet, or
 // kL2capBasicFrameHeaderSize if it's invalid.
-size_t GetL2capPduSize(const packet::PacketView<packet::kLittleEndian>& pdu) {
+inline size_t GetL2capPduSize(const packet::PacketView<packet::kLittleEndian>& pdu) {
   if (pdu.size() < 2) {
     return kL2capBasicFrameHeaderSize;  // We need at least 4 bytes to send it to L2CAP
   }
   return (static_cast<size_t>(pdu[1]) << 8u) + pdu[0];
 }
-
-}  // namespace
 
 struct assembler {
   assembler(AddressWithType address_with_type, AclConnection::QueueDownEnd* down_end,

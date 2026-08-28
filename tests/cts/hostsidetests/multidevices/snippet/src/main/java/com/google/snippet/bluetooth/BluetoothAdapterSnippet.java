@@ -21,6 +21,7 @@ import android.annotation.SuppressLint;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothStatusCodes;
+import android.bluetooth.BluetoothManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -28,7 +29,9 @@ import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
+import java.util.Objects;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
@@ -87,7 +90,8 @@ public class BluetoothAdapterSnippet implements Snippet {
   private static final int DISMISS_DIALOG_TIMEOUT_MS = 30000;
   private final Context mContext;
   private final PackageManager mPackageManager;
-  private static final BluetoothAdapter mBluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
+  @NonNull
+  private final BluetoothAdapter mBluetoothAdapter;
   private static final EventCache EVENT_CACHE = EventCache.getInstance();
   private final JsonSerializer mJsonSerializer = new JsonSerializer();
   private static final ConcurrentHashMap<String, BluetoothDevice> mDiscoveryResults =
@@ -101,6 +105,10 @@ public class BluetoothAdapterSnippet implements Snippet {
     mReceivers = Collections.synchronizedMap(new HashMap<String, BroadcastReceiver>());
     Utils.adaptShellPermissionIfRequired(mContext);
     mPackageManager = mContext.getPackageManager();
+    BluetoothManager bluetoothManager = mContext.getSystemService(BluetoothManager.class);
+    Objects.requireNonNull(bluetoothManager, "Bluetooth manager is null but required by test");
+    mBluetoothAdapter = Objects.requireNonNull(bluetoothManager.getAdapter(),
+        "Bluetooth adapter is null but required by test");
   }
 
   /**
@@ -109,7 +117,7 @@ public class BluetoothAdapterSnippet implements Snippet {
    * @param deviceAddress
    * @return
    */
-  public static BluetoothDevice getKnownDeviceByAddress(String deviceAddress) {
+  public BluetoothDevice getKnownDeviceByAddress(String deviceAddress) {
     BluetoothDevice pairedDevice = getPairedDeviceByAddress(deviceAddress);
     if (pairedDevice != null) {
       return pairedDevice;
@@ -124,7 +132,7 @@ public class BluetoothAdapterSnippet implements Snippet {
             + " is paired or has been discovered. Cannot proceed.");
   }
 
-  private static BluetoothDevice getPairedDeviceByAddress(String deviceAddress) {
+  private BluetoothDevice getPairedDeviceByAddress(String deviceAddress) {
     for (BluetoothDevice device : mBluetoothAdapter.getBondedDevices()) {
       if (device.getAddress().equalsIgnoreCase(deviceAddress)) {
         return device;
@@ -195,10 +203,12 @@ public class BluetoothAdapterSnippet implements Snippet {
     }
     waitForStableBtState();
 
-    if (Build.VERSION.SDK_INT >= 33) {
-      // BluetoothAdapter#enable is removed from public SDK for 33 and above, so uses an
-      // intent instead.
-      Log.d("SDK version >= 33, using intent to enable Bluetooth");
+    if (!mBluetoothAdapter.enable()) {
+      if (Build.VERSION.SDK_INT < 33) {
+        throw new BluetoothAdapterSnippetException("Failed to start enabling bluetooth.");
+      }
+      // For SDK version 33 and above, fallback to using an intent to enable Bluetooth.
+      Log.d("SDK version >= 33, fall back to using intent to enable Bluetooth");
       UiDevice uiDevice = getUiDevice();
       Intent enableIntent = new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE);
       enableIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -217,8 +227,6 @@ public class BluetoothAdapterSnippet implements Snippet {
       } else {
         Log.e("Allow button not found!");
       }
-    } else if (!mBluetoothAdapter.enable()) {
-      throw new BluetoothAdapterSnippetException("Failed to start enabling bluetooth.");
     }
     if (!Utils.waitUntil(
         () -> mBluetoothAdapter.getState() == BluetoothAdapter.STATE_ON,
@@ -729,6 +737,17 @@ public class BluetoothAdapterSnippet implements Snippet {
     return mBluetoothAdapter.isLePeriodicAdvertisingSupported();
   }
 
+  @Rpc(description = "Returns true if BLE is supported on the device.")
+  public boolean btIsLeSupported() {
+    return mPackageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE);
+  }
+
+  @RpcMinSdk(Build.VERSION_CODES.LOLLIPOP)
+  @Rpc(description = "Returns true if offloaded filtering is supported.")
+  public boolean btIsOffloadedFilteringSupported() {
+    return mBluetoothAdapter.isOffloadedFilteringSupported();
+  }
+
   @RpcMinSdk(Build.VERSION_CODES.LOLLIPOP)
   @Rpc(description = "Returns true if multi-advertisement is supported.")
   public boolean btIsMultipleAdvertisementSupported() {
@@ -739,7 +758,7 @@ public class BluetoothAdapterSnippet implements Snippet {
    * Waits until the bluetooth adapter state has stabilized. We consider BT state stabilized if it
    * hasn't changed within 5 sec.
    */
-  private static void waitForStableBtState() throws BluetoothAdapterSnippetException {
+  private void waitForStableBtState() throws BluetoothAdapterSnippetException {
     long timeoutMs = System.currentTimeMillis() + TIMEOUT_TOGGLE_STATE_SEC * 1000;
     long continuousStateIntervalMs =
         System.currentTimeMillis() + BT_MATCHING_STATE_INTERVAL_SEC * 1000;

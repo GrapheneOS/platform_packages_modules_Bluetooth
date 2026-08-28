@@ -19,6 +19,7 @@ package com.android.bluetooth.btservice
 import android.app.NotificationManager
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED
 import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN
 import android.bluetooth.BluetoothStatusCodes
 import android.util.Log
@@ -370,37 +371,77 @@ class ProfileManager {
      * @return [BluetoothStatusCodes.SUCCESS]
      */
     fun connectAllEnabled(adapterService: AdapterService, device: BluetoothDevice): Int {
-        connectEnabled(adapterService, device, BluetoothProfile.CSIP_SET_COORDINATOR)
+        val connectedProfiles = mutableListOf<ConnectableProfile>()
+
+        fun connectIfEnabled(id: Int) {
+            val profile = started[id] as? ConnectableProfile ?: return
+            if (!adapterService.isProfileSupported(device, id)) {
+                return
+            }
+            if (profile.getConnectionPolicy(device) <= CONNECTION_POLICY_FORBIDDEN) {
+                return
+            }
+            profile.connect(device)
+            connectedProfiles.add(profile)
+        }
+
+        connectIfEnabled(BluetoothProfile.CSIP_SET_COORDINATOR)
         // Order matters, some devices do not accept A2DP connection before HFP connection
-        connectEnabled(adapterService, device, BluetoothProfile.HEADSET)
-        connectEnabled(adapterService, device, BluetoothProfile.HEADSET_CLIENT)
-        connectEnabled(adapterService, device, BluetoothProfile.A2DP)
-        connectEnabled(adapterService, device, BluetoothProfile.A2DP_SINK)
-        connectEnabled(adapterService, device, BluetoothProfile.MAP_CLIENT)
-        connectEnabled(adapterService, device, BluetoothProfile.HID_HOST)
-        connectEnabled(adapterService, device, BluetoothProfile.PAN)
-        connectEnabled(adapterService, device, BluetoothProfile.PBAP_CLIENT)
-        connectEnabled(adapterService, device, BluetoothProfile.HEARING_AID)
-        connectEnabled(adapterService, device, BluetoothProfile.HAP_CLIENT)
-        connectEnabled(adapterService, device, BluetoothProfile.VOLUME_CONTROL)
-        connectEnabled(adapterService, device, BluetoothProfile.LE_AUDIO)
-        connectEnabled(adapterService, device, BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT)
-        connectEnabled(adapterService, device, BluetoothProfile.BATTERY)
-        connectEnabled(adapterService, device, BluetoothProfile.MCP_CLIENT)
-        connectEnabled(adapterService, device, BluetoothProfile.CCP_CLIENT)
+        connectIfEnabled(BluetoothProfile.HEADSET)
+        connectIfEnabled(BluetoothProfile.HEADSET_CLIENT)
+        connectIfEnabled(BluetoothProfile.A2DP)
+        connectIfEnabled(BluetoothProfile.A2DP_SINK)
+        connectIfEnabled(BluetoothProfile.MAP_CLIENT)
+        connectIfEnabled(BluetoothProfile.HID_HOST)
+        connectIfEnabled(BluetoothProfile.PAN)
+        connectIfEnabled(BluetoothProfile.PBAP_CLIENT)
+        connectIfEnabled(BluetoothProfile.HEARING_AID)
+        connectIfEnabled(BluetoothProfile.HAP_CLIENT)
+        connectIfEnabled(BluetoothProfile.VOLUME_CONTROL)
+        connectIfEnabled(BluetoothProfile.LE_AUDIO)
+        connectIfEnabled(BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT)
+        connectIfEnabled(BluetoothProfile.BATTERY)
+        connectIfEnabled(BluetoothProfile.MCP_CLIENT)
+        connectIfEnabled(BluetoothProfile.CCP_CLIENT)
+
+        Log.i(TAG, "connectAllEnabled(): Connect $device to $connectedProfiles")
         return BluetoothStatusCodes.SUCCESS
     }
 
-    private fun connectEnabled(adapterService: AdapterService, device: BluetoothDevice, id: Int) {
-        val profile = started[id] as? ConnectableProfile ?: return
-        if (!adapterService.isProfileSupported(device, id)) {
-            return
+    /** All profile toggles are disabled, so connects all supported profiles */
+    fun connectAllSupported(adapterService: AdapterService, device: BluetoothDevice) {
+        val connectedProfiles = mutableListOf<ConnectableProfile>()
+
+        fun connectIfSupported(id: Int): Boolean {
+            val profile = started[id] as? ConnectableProfile ?: return false
+            if (!adapterService.isProfileSupported(device, id)) {
+                return false
+            }
+            profile.setConnectionPolicy(device, CONNECTION_POLICY_ALLOWED)
+            connectedProfiles.add(profile)
+            return true
         }
-        if (profile.getConnectionPolicy(device) <= CONNECTION_POLICY_FORBIDDEN) {
-            return
+
+        // Order matters, some devices do not accept A2DP connection before HFP connection
+        connectIfSupported(BluetoothProfile.HEADSET)
+        connectIfSupported(BluetoothProfile.HEADSET_CLIENT)
+        connectIfSupported(BluetoothProfile.A2DP)
+        connectIfSupported(BluetoothProfile.A2DP_SINK)
+        connectIfSupported(BluetoothProfile.MAP_CLIENT)
+        connectIfSupported(BluetoothProfile.HID_HOST)
+        connectIfSupported(BluetoothProfile.PAN)
+        connectIfSupported(BluetoothProfile.PBAP_CLIENT)
+        if (!connectIfSupported(BluetoothProfile.HAP_CLIENT)) {
+            connectIfSupported(BluetoothProfile.HEARING_AID)
         }
-        Log.i(TAG, "connectEnabled($profile)")
-        profile.connect(device)
+        connectIfSupported(BluetoothProfile.VOLUME_CONTROL)
+        connectIfSupported(BluetoothProfile.CSIP_SET_COORDINATOR)
+        connectIfSupported(BluetoothProfile.LE_AUDIO)
+        connectIfSupported(BluetoothProfile.BATTERY)
+        connectIfSupported(BluetoothProfile.MCP_CLIENT)
+        connectIfSupported(BluetoothProfile.CCP_CLIENT)
+
+        Log.i(TAG, "connectAllSupported(): Connect $device to $connectedProfiles")
     }
 
     fun dump(stringBuilder: StringBuilder) = registered.forEach { profile ->

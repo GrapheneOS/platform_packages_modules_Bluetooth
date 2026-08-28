@@ -735,15 +735,19 @@ public class BassClientService extends ConnectableProfile {
         @Override
         public void run() {
             Log.w(TAG, "PastResponseTimeout: timeout expired for broadcast: " + mBroadcastId);
+            boolean shouldStopSearching = false;
             synchronized (mPastResponseTimeouts) {
                 Map<Integer, PastResponseTimeout> timeouts = mPastResponseTimeouts.get(mSink);
                 if (timeouts != null) {
                     timeouts.remove(mSourceId);
-                    stopBackgroundSearching();
                     if (timeouts.isEmpty()) {
                         mPastResponseTimeouts.remove(mSink);
                     }
+                    shouldStopSearching = true;
                 }
+            }
+            if (shouldStopSearching) {
+                stopBackgroundSearching();
             }
         }
     }
@@ -2881,7 +2885,11 @@ public class BassClientService extends ConnectableProfile {
 
             if (broadcastId == LeAudioConstants.INVALID_BROADCAST_ID) {
                 Log.w(TAG, "onSyncEstablished unexpected call, no pending synchronization");
-                if (mSourceSyncRequestsQueue.isEmpty()) {
+                boolean shouldStopSearching = false;
+                synchronized (mSourceSyncRequestsQueue) {
+                    shouldStopSearching = mSourceSyncRequestsQueue.isEmpty();
+                }
+                if (shouldStopSearching) {
                     stopBackgroundSearching();
                 } else {
                     handleSelectSourceRequest();
@@ -2893,24 +2901,28 @@ public class BassClientService extends ConnectableProfile {
             if (status != ERROR_CODE_SUCCESS) {
                 Log.d(TAG, "onSyncEstablished failed for broadcast id: " + broadcastId);
                 boolean notifiedOfLost = false;
+                List<AddSourceData> sourcesToNotifyFailed = new ArrayList<>();
                 synchronized (mPendingSourcesToAdd) {
                     Iterator<AddSourceData> iterator = mPendingSourcesToAdd.iterator();
                     while (iterator.hasNext()) {
                         AddSourceData pendingSourcesToAdd = iterator.next();
                         if (pendingSourcesToAdd.sourceMetadata.getBroadcastId() == broadcastId) {
                             iterator.remove();
-                            if (!notifiedOfLost) {
-                                notifiedOfLost = true;
-                                if (mIsForegroundScan) {
-                                    mCallbacks.notifySourceLost(broadcastId);
-                                }
-                            }
-                            mCallbacks.notifySourceAddFailed(
-                                    pendingSourcesToAdd.sink,
-                                    pendingSourcesToAdd.sourceMetadata,
-                                    BluetoothStatusCodes.ERROR_LOCAL_NOT_ENOUGH_RESOURCES);
+                            sourcesToNotifyFailed.add(pendingSourcesToAdd);
                         }
                     }
+                }
+                for (AddSourceData pendingSourcesToAdd : sourcesToNotifyFailed) {
+                    if (!notifiedOfLost) {
+                        notifiedOfLost = true;
+                        if (mIsForegroundScan) {
+                            mCallbacks.notifySourceLost(broadcastId);
+                        }
+                    }
+                    mCallbacks.notifySourceAddFailed(
+                            pendingSourcesToAdd.sink,
+                            pendingSourcesToAdd.sourceMetadata,
+                            BluetoothStatusCodes.ERROR_LOCAL_NOT_ENOUGH_RESOURCES);
                 }
                 synchronized (mSourceSyncRequestsQueue) {
                     int failsCounter = mSyncFailureCounter.getOrDefault(broadcastId, 0) + 1;
@@ -2941,7 +2953,11 @@ public class BassClientService extends ConnectableProfile {
                     }
                 }
 
-                if (mSourceSyncRequestsQueue.isEmpty()) {
+                boolean shouldStopSearching = false;
+                synchronized (mSourceSyncRequestsQueue) {
+                    shouldStopSearching = mSourceSyncRequestsQueue.isEmpty();
+                }
+                if (shouldStopSearching) {
                     stopBackgroundSearching();
                 } else {
                     handleSelectSourceRequest();
@@ -2949,6 +2965,7 @@ public class BassClientService extends ConnectableProfile {
                 return;
             }
 
+            boolean shouldStopSearching = false;
             synchronized (mSourceSyncRequestsQueue) {
                 // updates syncHandle, advSid
                 // set other fields as invalid or null
@@ -2984,9 +3001,13 @@ public class BassClientService extends ConnectableProfile {
                 if (mSourceSyncRequestsQueue.isEmpty()) {
                     // It has to be checked and executed after addActiveSyncedSource but before
                     // mPastResponseTimeouts and mPendingSourcesToAdd clearing
-                    stopBackgroundSearching();
+                    shouldStopSearching = true;
                 }
             }
+            if (shouldStopSearching) {
+                stopBackgroundSearching();
+            }
+            List<Pair<BluetoothDevice, Integer>> pastTransfers = new ArrayList<>();
             synchronized (mPastResponseTimeouts) {
                 Iterator<Map.Entry<BluetoothDevice, Map<Integer, PastResponseTimeout>>> iterator =
                         mPastResponseTimeouts.entrySet().iterator();
@@ -3001,8 +3022,7 @@ public class BassClientService extends ConnectableProfile {
                             .ifPresent(
                                     timeoutEntry -> {
                                         int sourceId = timeoutEntry.getKey();
-                                        initiatePaSyncTransferToSink(
-                                                sinkDevice, syncHandle, sourceId);
+                                        pastTransfers.add(Pair.create(sinkDevice, sourceId));
                                         mHandler.removeCallbacks(timeoutEntry.getValue());
                                         timeouts.remove(sourceId);
                                         if (timeouts.isEmpty()) {
@@ -3011,8 +3031,11 @@ public class BassClientService extends ConnectableProfile {
                                     });
                 }
             }
+            for (Pair<BluetoothDevice, Integer> transfer : pastTransfers) {
+                initiatePaSyncTransferToSink(transfer.first, syncHandle, transfer.second);
+            }
+            List<AddSourceData> pendingSourcesToAdd = new ArrayList<>();
             synchronized (mPendingSourcesToAdd) {
-                List<AddSourceData> pendingSourcesToAdd = new ArrayList<>();
                 Iterator<AddSourceData> iterator = mPendingSourcesToAdd.iterator();
                 while (iterator.hasNext()) {
                     AddSourceData pendingSourceToAdd = iterator.next();
@@ -3035,12 +3058,12 @@ public class BassClientService extends ConnectableProfile {
                         iterator.remove();
                     }
                 }
-                for (AddSourceData addSourceData : pendingSourcesToAdd) {
-                    addSource(
-                            addSourceData.sink,
-                            addSourceData.sourceMetadata,
-                            addSourceData.isGroupOp);
-                }
+            }
+            for (AddSourceData addSourceData : pendingSourcesToAdd) {
+                addSource(
+                        addSourceData.sink,
+                        addSourceData.sourceMetadata,
+                        addSourceData.isGroupOp);
             }
             handleSelectSourceRequest();
         }
@@ -4158,11 +4181,17 @@ public class BassClientService extends ConnectableProfile {
                 Log.i(TAG, "Adding inactive broadcast: " + broadcastId);
                 // Check if not added already
                 if (isAddedToSelectSourceRequest(broadcastId, /* priorityImportant */ true)) {
-                    mPendingSourcesToAdd.add(new AddSourceData(device, sourceMetadata, isGroupOp));
+                    synchronized (mPendingSourcesToAdd) {
+                        mPendingSourcesToAdd.add(
+                                new AddSourceData(device, sourceMetadata, isGroupOp));
+                    }
                     // If the source has been synced before, try to re-sync
                     // with the source by previously cached scan result.
                 } else if (mCachedBroadcasts.containsKey(broadcastId)) {
-                    mPendingSourcesToAdd.add(new AddSourceData(device, sourceMetadata, isGroupOp));
+                    synchronized (mPendingSourcesToAdd) {
+                        mPendingSourcesToAdd.add(
+                                new AddSourceData(device, sourceMetadata, isGroupOp));
+                    }
                     addSelectSourceRequest(broadcastId, /* hasPriority */ true);
                 } else {
                     Log.w(TAG, "AddSource: broadcast not cached, broadcastId: " + broadcastId);
@@ -4350,8 +4379,8 @@ public class BassClientService extends ConnectableProfile {
         Runnable timeout =
                 () -> {
                     Log.w(TAG, "addSourceByUri: timeout expired for broadcast: " + broadcastName);
+                    boolean removed = false;
                     synchronized (mPendingSourcesToAddByUri) {
-                        boolean removed = false;
                         Iterator<PendingSourceToAddByUri> iterator =
                                 mPendingSourcesToAddByUri.iterator();
                         while (iterator.hasNext()) {
@@ -4363,20 +4392,20 @@ public class BassClientService extends ConnectableProfile {
                                 removed = true;
                             }
                         }
-                        if (removed) {
-                            stopBackgroundSearching();
-                            getAdapterService()
-                                    .getProfileManager()
-                                    .getLeAudio()
-                                    .ifPresent(
-                                            leAudio -> {
-                                                for (BluetoothDevice device :
-                                                        leAudio.getGroupDevices(sink)) {
-                                                    mPendingAuracastJoiningDevices.remove(device);
-                                                }
-                                            });
-                            showJoiningFailureNotification(sink, broadcastName);
-                        }
+                    }
+                    if (removed) {
+                        stopBackgroundSearching();
+                        getAdapterService()
+                                .getProfileManager()
+                                .getLeAudio()
+                                .ifPresent(
+                                        leAudio -> {
+                                            for (BluetoothDevice device :
+                                                    leAudio.getGroupDevices(sink)) {
+                                                mPendingAuracastJoiningDevices.remove(device);
+                                            }
+                                        });
+                        showJoiningFailureNotification(sink, broadcastName);
                     }
                 };
         mHandler.postDelayed(timeout, sAddSourceByUriTimeout.toMillis());

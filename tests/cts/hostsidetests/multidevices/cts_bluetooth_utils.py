@@ -31,6 +31,8 @@ from mobly.snippet import errors
 
 _SNIPPET_APP_PACKAGE = "com.google.snippet.bluetooth"
 _BLUETOOTH_OPERATION_TIME = datetime.timedelta(seconds=20)
+_HID_HOST_ENABLED = "bluetooth.profile.hid.host.enabled"
+_HID_DEVICE_ENABLED = "bluetooth.profile.hid.device.enabled"
 
 # https://developer.android.com/reference/android/bluetooth/BluetoothAdapter#STATE_OFF
 BLUETOOTH_ADAPTER_STATE_OFF = 10
@@ -220,7 +222,7 @@ def install_snippet_apk(ad: android_device.AndroidDevice, user_params: dict):
     apk_utils.uninstall(ad, _SNIPPET_APP_PACKAGE)
 
     ad.log.info(f"Installing snippet APK from {apk_path}")
-    ad.adb.install(["-r", "-g", apk_path])
+    apk_utils.install(ad, apk_path)
     ad.snippet_installed = True
   else:
     ad.log.warning(f"Snippet APK not found at {apk_path}")
@@ -311,6 +313,15 @@ def setup_device(
   install_snippet_apk(ad, user_params)
   ad.load_snippet("bt", _SNIPPET_APP_PACKAGE)
 
+  # There might be pop-up windows on the screen left from previous tests,
+  # which does not disappear even we disabled BT. Starting a new activity
+  # will not dismiss them, just hide them in the background. Returning to the
+  # home screen can dismiss them.
+  ad.adb.shell(
+      "am start -a android.intent.action.MAIN -c android.intent.category.HOME"
+      " -W"
+  )
+
   # Start a new activity with an input box to
   # 1. Make sure the test app is running in the foreground, otherwise the
   #    snippet might be killed by OEM customized system optimization. This MUST
@@ -321,6 +332,9 @@ def setup_device(
 
   # Enable BTSnoop log if it is supported.
   enable_btsnoop(ad)
+
+  # Enable BT.
+  ad.bt.btEnable()
 
 
 def reset_bt_state(ad: android_device.AndroidDevice) -> None:
@@ -344,23 +358,108 @@ def disable_bluetooth(ad: android_device.AndroidDevice) -> None:
     ad.adb.shell("cmd bluetooth_manager disable")
 
 
-def wait_until_predicate_true(
-    predicate: Callable[[], bool],
-    timeout: datetime.timedelta = _BLUETOOTH_OPERATION_TIME,
-    interval: datetime.timedelta = datetime.timedelta(seconds=1),
-    custom_error_msg: str | None = None,
-) -> None:
-  """Waits until the predicate returns true or the timeout is reached."""
-  start_time = time.time()
-  while time.time() - start_time < timeout.total_seconds():
-    if predicate():
-      return
-    time.sleep(interval.total_seconds())
-  error_msg = (
-      "Timed out waiting for predicate to be true after"
-      f" {timeout.total_seconds()} seconds"
+def abort_class_if_le_not_supported(ad: android_device.AndroidDevice) -> None:
+  """Aborts the test class if BLE is not supported on the device."""
+  asserts.abort_class_if(
+      not ad.bt.btIsLeSupported(),
+      f"BLE is not supported on device {ad.serial}",
   )
-  if custom_error_msg is not None:
-    error_msg += f": {custom_error_msg}"
 
-  asserts.fail(error_msg)
+
+def abort_class_if_any_device_le_not_supported(
+    ads: Sequence[android_device.AndroidDevice],
+) -> None:
+  """Aborts the test class if BLE is not supported on any of the devices."""
+  for ad in ads:
+    abort_class_if_le_not_supported(ad)
+
+
+def is_multi_advertisement_supported(ad: android_device.AndroidDevice) -> bool:
+  """Returns True if the device is a multi-profile device."""
+  return ad.bt.btIsMultipleAdvertisementSupported()
+
+
+def is_hid_host_profile_enabled(ad: android_device.AndroidDevice) -> bool:
+  """Returns True if the HID host profile is enabled on the device."""
+  return ad.adb.getprop(_HID_HOST_ENABLED).strip().lower() in ("true", "1")
+
+
+def is_hid_device_profile_enabled(ad: android_device.AndroidDevice) -> bool:
+  """Returns True if the HID device profile is enabled on the device."""
+  return ad.adb.getprop(_HID_DEVICE_ENABLED).strip().lower() in ("true", "1")
+
+
+def abort_class_if_offloaded_filtering_not_supported(
+    ad: android_device.AndroidDevice,
+) -> None:
+  """Aborts the test class if offloaded filtering is not supported on the device."""
+  asserts.abort_class_if(
+      not ad.bt.btIsOffloadedFilteringSupported(),
+      f"Offloaded filtering is not supported on device {ad.serial}",
+  )
+
+
+def abort_class_if_any_device_offloaded_filtering_not_supported(
+    ads: Sequence[android_device.AndroidDevice],
+) -> None:
+  """Aborts the test class if offloaded filtering is not supported on any of the devices."""
+  for ad in ads:
+    abort_class_if_offloaded_filtering_not_supported(ad)
+
+
+def get_fingerprint(
+    ad: android_device.AndroidDevice,
+) -> str:
+  """Returns the ro.build.fingerprint of the device."""
+  return ad.adb.getprop("ro.build.fingerprint")
+
+
+def calc_whether_to_run_test_twice_with_role_switch(
+    host: android_device.AndroidDevice,
+    device: android_device.AndroidDevice,
+    can_run_with_current_role: Callable[[
+        android_device.AndroidDevice, android_device.AndroidDevice
+    ], bool],
+    error_message: str,
+) -> tuple[android_device.AndroidDevice, android_device.AndroidDevice, bool]:
+  """Calculates whether a test needs to be run twice by reversing the roles.
+
+  When testing two heterogeneous devices (e.g., different fingerprints),
+  running a test in both directions (A as host / B as device, and B as host / A
+  as device) is required for test result report generation. If the devices are
+  homogeneous, running in both directions is redundant.
+
+  At the same time, whether to run twice should also consider the device
+  capabilities.
+
+  Args:
+    host: The initially assigned host device.
+    device: The initially assigned target device.
+    can_run_with_current_role: A callable that takes (host, device) and returns
+      True if they can fulfill their respective assigned roles for the test.
+    error_message: The error message to abort the test class with if the devices
+      cannot fulfill the required roles in either direction.
+
+  Returns:
+    A tuple containing:
+      - The device to be used as host/server for the first test run.
+      - The device to be used as device/client for the first test run.
+      - A boolean indicating whether the test should be run a second time with
+        the roles swapped.
+  """
+  fingerprint_same = (get_fingerprint(host) == get_fingerprint(device))
+
+  if fingerprint_same:
+    if not can_run_with_current_role(host, device):
+      asserts.abort_class(error_message)
+    return host, device, False
+
+  if can_run_with_current_role(host, device):
+    return host, device, can_run_with_current_role(device, host)
+
+  # Can not run with current role, thus switch role.
+  host, device = device, host
+  if can_run_with_current_role(host, device):
+    return host, device, False
+
+  asserts.abort_class(error_message)

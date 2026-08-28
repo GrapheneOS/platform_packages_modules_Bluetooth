@@ -38,6 +38,7 @@ import org.mockito.ArgumentCaptor
 import org.mockito.Mock
 import org.mockito.Mockito.clearInvocations
 import org.mockito.Mockito.doReturn
+import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
@@ -230,9 +231,15 @@ class DeviceDiscoveryTest {
         stateMachine.discoveryStateChangeCallback(AbstractionLayer.BT_DISCOVERY_STOPPED)
         testLooper.dispatchAll()
 
-        // Nothing should be changed, still not discovering fully
-        assertThat(stateMachine.isDiscovering())
-            .isTrue() // discoveringPackagesInTransition is not empty
+        // State machine should recover to StateIdle and clear discovering packages
+        assertThat(stateMachine.isDiscovering()).isFalse()
+
+        // Verify subsequent startDiscovery succeeds and is not ignored
+        assertThat(stateMachine.startDiscovery(attributionSource, pkgInfo)).isTrue()
+        testLooper.dispatchAll()
+        stateMachine.discoveryStateChangeCallback(AbstractionLayer.BT_DISCOVERY_STARTED)
+        testLooper.dispatchAll()
+        assertThat(stateMachine.isDiscovering()).isTrue()
     }
 
     @Test
@@ -263,6 +270,52 @@ class DeviceDiscoveryTest {
         stateMachine.discoveryStateChangeCallback(AbstractionLayer.BT_DISCOVERY_STOPPED)
         testLooper.dispatchAll()
 
+        assertThat(stateMachine.isDiscovering()).isFalse()
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_FIX_ADD_DISCOVERING_PKG)
+    fun startDiscovery_duringStateTransitionToCancel_isClearedOnFinished() {
+        val pkg1 = AttributionSource.Builder(1).setPackageName("com.pkg1").build()
+        val pkg2 = AttributionSource.Builder(2).setPackageName("com.pkg2").build()
+        val pkgInfo = DiscoveringPackageInfo(null, false)
+
+        doReturn(true).whenever(nativeInterface).startDiscovery()
+        doReturn(true).whenever(nativeInterface).cancelDiscovery()
+        doReturn(true).whenever(adapterService).isNativeAvailable
+
+        // Pkg1 discovers
+        assertThat(stateMachine.startDiscovery(pkg1, pkgInfo)).isTrue()
+        testLooper.dispatchAll()
+        stateMachine.discoveryStateChangeCallback(AbstractionLayer.BT_DISCOVERY_STARTED)
+        testLooper.dispatchAll()
+
+        // Pkg1 cancels -> StateTransitionToCancel
+        assertThat(stateMachine.cancelDiscovery(pkg1)).isTrue()
+        testLooper.dispatchAll()
+
+        // Pkg2 requests start while cancel is in transition
+        assertThat(stateMachine.startDiscovery(pkg2, pkgInfo)).isTrue()
+        testLooper.dispatchAll()
+
+        // Native cancel finishes: executeDiscoveryFinishedCb clears all packages
+        stateMachine.discoveryStateChangeCallback(AbstractionLayer.BT_DISCOVERY_STOPPED)
+        testLooper.dispatchAll()
+
+        // Verify discovery is finished and state machine is idle
+        assertThat(stateMachine.isDiscovering()).isFalse()
+        verify(nativeInterface, times(1)).startDiscovery()
+
+        // Apps re-initiate discovery after FINISHED
+        assertThat(stateMachine.startDiscovery(pkg2, pkgInfo)).isTrue()
+        testLooper.dispatchAll()
+        verify(nativeInterface, times(2)).startDiscovery()
+    }
+
+    @Test
+    fun duplicateDiscoveryStoppedCallback_inStateIdle_isSafelyIgnored() {
+        stateMachine.discoveryStateChangeCallback(AbstractionLayer.BT_DISCOVERY_STOPPED)
+        testLooper.dispatchAll()
         assertThat(stateMachine.isDiscovering()).isFalse()
     }
 }

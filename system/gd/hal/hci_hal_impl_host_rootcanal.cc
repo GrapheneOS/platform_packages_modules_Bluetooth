@@ -37,8 +37,7 @@
 using namespace std::chrono_literals;
 
 namespace {
-constexpr int INVALID_FD = -1;
-
+using bluetooth::hal::INVALID_FD;
 constexpr uint8_t kH4Command = 0x01;
 constexpr uint8_t kH4Acl = 0x02;
 constexpr uint8_t kH4Sco = 0x03;

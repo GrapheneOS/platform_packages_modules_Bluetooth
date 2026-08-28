@@ -29,6 +29,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <random>
 
 #include "ag/bta_ag_at.h"
 #include "bta/ag/bta_ag_int.h"
@@ -752,7 +753,10 @@ void bta_ag_rfc_acp_open(tBTA_AG_SCB* p_scb, const tBTA_AG_DATA& data) {
 
       if (ag_scb.conn_handle > 0) {
         if (com_android_bluetooth_flags_hfp_ag_rfc_race_condition_random_timer()) {
-          uint64_t delay_ms = rand() % BTA_AG_COLLISION_JITTER_MS + BTA_AG_COLLISION_MIN_DELAY_MS;
+          thread_local std::mt19937 generator(std::random_device{}());
+          std::uniform_int_distribution<uint64_t> distribution(0, BTA_AG_COLLISION_JITTER_MS - 1);
+          uint64_t delay_ms = distribution(generator) + BTA_AG_COLLISION_MIN_DELAY_MS;
+
           log::info("Starting random collision resolution timer: {}ms", delay_ms);
 
           p_scb->peer_addr = dev_addr;
