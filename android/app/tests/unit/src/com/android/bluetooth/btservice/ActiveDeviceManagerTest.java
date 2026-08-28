@@ -52,6 +52,7 @@ import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.os.Handler;
+import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
 
@@ -2934,6 +2935,7 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
      */
     @Test
     @EnableFlags(Flags.FLAG_ADM_USE_SET_ACTIVE_DEVICE_HELPERS)
+    @EnableFlags(Flags.FLAG_ADM_FIX_LE_ACTIVE_DEVICE_FALLBACK)
     public void fallbackNotTriggeredWhenDevicePendingActive_leAudioDeactivatingA2dpActivating() {
         // manually handle active device changes.
         doReturn(true).when(mHearingAidService).setActiveDevice(any());
@@ -3817,7 +3819,8 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
      * </pre>
      */
     @Test
-    public void hearingAidConnected_leAudioSetActive_ashaSetInactive() {
+    @DisableFlags(Flags.FLAG_ADM_USE_SET_ACTIVE_DEVICE_HELPERS)
+    public void hearingAidConnected_leAudioSetActive_ashaSetInactive_old() {
         leAudioConnected(mLeAudioDevice);
         mTestLooper.dispatchAll();
         verify(mLeAudioService).setActiveDevice(mLeAudioDevice);
@@ -3840,6 +3843,45 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
         // We expect HearingAidService#removeActiveDevice called twice: when LE Audio device
         // is set active, and when it becomes active
         verify(mHearingAidService, times(2)).removeActiveDevice(false);
+        verify(mLeAudioService).setActiveDevice(mLeAudioDevice);
+    }
+
+    /**
+     * Hearing Aid connected. LE Audio set active. ASHA set inactive.
+     *
+     * <pre>
+     * Steps:
+     * 1. Connect LE Audio device.
+     * 2. Connect Hearing Aid device.
+     * 3. Verify Hearing Aid service is called to setActiveDevice.
+     * 4. Verify LE Audio service removes active device.
+     * 5. Set LE Audio device as active.
+     * 6. Verify Hearing Aid service removes active device.
+     * </pre>
+     */
+    @Test
+    @EnableFlags(Flags.FLAG_ADM_USE_SET_ACTIVE_DEVICE_HELPERS)
+    public void hearingAidConnected_leAudioSetActive_ashaSetInactive() {
+        leAudioConnected(mLeAudioDevice);
+        mTestLooper.dispatchAll();
+        verify(mLeAudioService).setActiveDevice(mLeAudioDevice);
+
+        Mockito.clearInvocations(mLeAudioService);
+
+        hearingAidConnected(mHearingAidDevice);
+        mTestLooper.dispatchAll();
+        verify(mHearingAidService).setActiveDevice(mHearingAidDevice);
+        // We expect LeAudioService#removeActiveDevice called twice: when hearing aid is set active,
+        // and when it becomes active
+        verify(mLeAudioService, times(2)).removeActiveDevice(true);
+
+        Mockito.clearInvocations(mLeAudioService);
+        Mockito.clearInvocations(mHearingAidService);
+
+        doReturn(List.of(mHearingAidDevice)).when(mHearingAidService).getActiveDevices();
+        mActiveDeviceManager.setActiveDevice(mLeAudioDevice, BluetoothAdapter.ACTIVE_DEVICE_ALL);
+        mTestLooper.dispatchAll();
+        verify(mHearingAidService).removeActiveDevice(false);
         verify(mLeAudioService).setActiveDevice(mLeAudioDevice);
     }
 
@@ -4120,7 +4162,8 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
      * </pre>
      */
     @Test
-    public void setActiveDevice_hearingAid() {
+    @DisableFlags(Flags.FLAG_ADM_USE_SET_ACTIVE_DEVICE_HELPERS)
+    public void setActiveDevice_hearingAid_old() {
         // manually handle active device changes.
         doReturn(true).when(mHearingAidService).setActiveDevice(any());
         hearingAidConnected(mHearingAidDevice);
@@ -4134,6 +4177,43 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
 
         assertThat(mActiveDeviceManager.getHearingAidActiveDevices())
                 .doesNotContain(mHearingAidDevice);
+        Mockito.clearInvocations(mHearingAidService);
+
+        hearingAidActiveDeviceChanged(mHearingAidDevice);
+        mTestLooper.dispatchAll();
+        assertThat(mActiveDeviceManager.getHearingAidActiveDevices()).contains(mHearingAidDevice);
+    }
+
+    /**
+     * Set Hearing Aid device as active.
+     *
+     * <pre>
+     * Steps:
+     * 1. Connect Hearing Aid device.
+     * 2. Set active device to null.
+     * 3. Set Hearing Aid device as active.
+     * 4. Verify Hearing Aid service is called to setActiveDevice.
+     * 5. Verify ActiveDeviceManager does have Hearing Aid saved active already.
+     * 6. Hearing Aid active device changed.
+     * 7. Verify Hearing Aid is still saved as active device.
+     * </pre>
+     */
+    @Test
+    @EnableFlags(Flags.FLAG_ADM_USE_SET_ACTIVE_DEVICE_HELPERS)
+    public void setActiveDevice_hearingAid() {
+        // manually handle active device changes.
+        doReturn(true).when(mHearingAidService).setActiveDevice(any());
+        hearingAidConnected(mHearingAidDevice);
+        hearingAidActiveDeviceChanged(null);
+        mTestLooper.dispatchAll();
+        Mockito.clearInvocations(mHearingAidService);
+
+        mActiveDeviceManager.setActiveDevice(mHearingAidDevice, BluetoothAdapter.ACTIVE_DEVICE_ALL);
+        mTestLooper.dispatchAll();
+        verify(mHearingAidService).setActiveDevice(mHearingAidDevice);
+
+        // after successful Service call we expect new device to be set as active
+        assertThat(mActiveDeviceManager.getHearingAidActiveDevices()).contains(mHearingAidDevice);
         Mockito.clearInvocations(mHearingAidService);
 
         hearingAidActiveDeviceChanged(mHearingAidDevice);
@@ -4156,7 +4236,8 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
      * </pre>
      */
     @Test
-    public void setActiveDevice_a2dp() {
+    @DisableFlags(Flags.FLAG_ADM_USE_SET_ACTIVE_DEVICE_HELPERS)
+    public void setActiveDevice_a2dp_old() {
         // manually handle active device changes.
         doReturn(true).when(mA2dpService).setActiveDevice(any());
         a2dpConnected(mA2dpDevice, false);
@@ -4169,6 +4250,43 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
         verify(mA2dpService).setActiveDevice(mA2dpDevice);
 
         assertThat(mActiveDeviceManager.getA2dpActiveDevice()).isNotEqualTo(mA2dpDevice);
+        Mockito.clearInvocations(mA2dpService);
+
+        a2dpActiveDeviceChanged(mA2dpDevice);
+        mTestLooper.dispatchAll();
+        assertThat(mActiveDeviceManager.getA2dpActiveDevice()).isEqualTo(mA2dpDevice);
+    }
+
+    /**
+     * Set A2DP device as active.
+     *
+     * <pre>
+     * Steps:
+     * 1. Connect A2DP device.
+     * 2. Set active device to null.
+     * 3. Set A2DP device as active.
+     * 4. Verify A2DP service is called to setActiveDevice.
+     * 5. Verify ActiveDeviceManager does have A2DP saved active already.
+     * 6. A2DP active device changed.
+     * 7. Verify A2DP is still saved as active device.
+     * </pre>
+     */
+    @Test
+    @EnableFlags(Flags.FLAG_ADM_USE_SET_ACTIVE_DEVICE_HELPERS)
+    public void setActiveDevice_a2dp() {
+        // manually handle active device changes.
+        doReturn(true).when(mA2dpService).setActiveDevice(any());
+        a2dpConnected(mA2dpDevice, false);
+        a2dpActiveDeviceChanged(null);
+        mTestLooper.dispatchAll();
+        Mockito.clearInvocations(mA2dpService);
+
+        mActiveDeviceManager.setActiveDevice(mA2dpDevice, BluetoothAdapter.ACTIVE_DEVICE_ALL);
+        mTestLooper.dispatchAll();
+        verify(mA2dpService).setActiveDevice(mA2dpDevice);
+
+        // after successful Service call we expect new device to be set as active
+        assertThat(mActiveDeviceManager.getA2dpActiveDevice()).isEqualTo(mA2dpDevice);
         Mockito.clearInvocations(mA2dpService);
 
         a2dpActiveDeviceChanged(mA2dpDevice);
@@ -4191,7 +4309,8 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
      * </pre>
      */
     @Test
-    public void setActiveDevice_headset() {
+    @DisableFlags(Flags.FLAG_ADM_USE_SET_ACTIVE_DEVICE_HELPERS)
+    public void setActiveDevice_headset_old() {
         // manually handle active device changes.
         doReturn(true).when(mHeadsetService).setActiveDevice(any());
         headsetConnected(mHeadsetDevice, false);
@@ -4204,6 +4323,43 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
         verify(mHeadsetService).setActiveDevice(mHeadsetDevice);
 
         assertThat(mActiveDeviceManager.getHfpActiveDevice()).isNotEqualTo(mHeadsetDevice);
+        Mockito.clearInvocations(mHeadsetService);
+
+        headsetActiveDeviceChanged(mHeadsetDevice);
+        mTestLooper.dispatchAll();
+        assertThat(mActiveDeviceManager.getHfpActiveDevice()).isEqualTo(mHeadsetDevice);
+    }
+
+    /**
+     * Set Headset device as active.
+     *
+     * <pre>
+     * Steps:
+     * 1. Connect Headset device.
+     * 2. Set active device to null.
+     * 3. Set Headset device as active.
+     * 4. Verify Headset service is called to setActiveDevice.
+     * 5. Verify ActiveDeviceManager does have Headset saved active already.
+     * 6. Headset active device changed.
+     * 7. Verify Headset is still saved as active device.
+     * </pre>
+     */
+    @Test
+    @EnableFlags(Flags.FLAG_ADM_USE_SET_ACTIVE_DEVICE_HELPERS)
+    public void setActiveDevice_headset() {
+        // manually handle active device changes.
+        doReturn(true).when(mHeadsetService).setActiveDevice(any());
+        headsetConnected(mHeadsetDevice, false);
+        headsetActiveDeviceChanged(null);
+        mTestLooper.dispatchAll();
+        Mockito.clearInvocations(mHeadsetService);
+
+        mActiveDeviceManager.setActiveDevice(mHeadsetDevice, BluetoothAdapter.ACTIVE_DEVICE_ALL);
+        mTestLooper.dispatchAll();
+        verify(mHeadsetService).setActiveDevice(mHeadsetDevice);
+
+        // after successful Service call we expect new device to be set as active
+        assertThat(mActiveDeviceManager.getHfpActiveDevice()).isEqualTo(mHeadsetDevice);
         Mockito.clearInvocations(mHeadsetService);
 
         headsetActiveDeviceChanged(mHeadsetDevice);
@@ -4228,7 +4384,8 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
      * </pre>
      */
     @Test
-    public void setActiveDevice_a2dpHeadset() {
+    @DisableFlags(Flags.FLAG_ADM_USE_SET_ACTIVE_DEVICE_HELPERS)
+    public void setActiveDevice_a2dpHeadset_old() {
         // manually handle active device changes.
         doReturn(true).when(mA2dpService).setActiveDevice(any());
         doReturn(true).when(mHeadsetService).setActiveDevice(any());
@@ -4261,6 +4418,57 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
     }
 
     /**
+     * Set A2DP Headset device as active.
+     *
+     * <pre>
+     * Steps:
+     * 1. Connect A2DP Headset device.
+     * 2. Set active device to null.
+     * 3. Set A2DP Headset device as active.
+     * 4. Verify A2DP and Headset services are called to setActiveDevice.
+     * 5. Verify ActiveDeviceManager does have A2DP and Headset saved active already.
+     * 6. A2DP active device changed.
+     * 7. Verify A2DP is still saved as active device.
+     * 8. Headset active device changed.
+     * 9. Verify Headset is still saved as active device.
+     * </pre>
+     */
+    @Test
+    @EnableFlags(Flags.FLAG_ADM_USE_SET_ACTIVE_DEVICE_HELPERS)
+    public void setActiveDevice_a2dpHeadset() {
+        // manually handle active device changes.
+        doReturn(true).when(mA2dpService).setActiveDevice(any());
+        doReturn(true).when(mHeadsetService).setActiveDevice(any());
+        a2dpConnected(mA2dpHeadsetDevice, true);
+        a2dpActiveDeviceChanged(null);
+        headsetActiveDeviceChanged(null);
+        mTestLooper.dispatchAll();
+        Mockito.clearInvocations(mA2dpService, mHeadsetService);
+
+        mActiveDeviceManager.setActiveDevice(
+                mA2dpHeadsetDevice, BluetoothAdapter.ACTIVE_DEVICE_ALL);
+        mTestLooper.dispatchAll();
+        verify(mA2dpService).setActiveDevice(mA2dpHeadsetDevice);
+        verify(mHeadsetService).setActiveDevice(mA2dpHeadsetDevice);
+
+        assertThat(mActiveDeviceManager.getHfpActiveDevice()).isEqualTo(mA2dpHeadsetDevice);
+        assertThat(mActiveDeviceManager.getA2dpActiveDevice()).isEqualTo(mA2dpHeadsetDevice);
+        Mockito.clearInvocations(mA2dpService, mHeadsetService);
+
+        a2dpActiveDeviceChanged(mA2dpHeadsetDevice);
+        mTestLooper.dispatchAll();
+        assertThat(mActiveDeviceManager.getA2dpActiveDevice()).isEqualTo(mA2dpHeadsetDevice);
+        assertThat(mActiveDeviceManager.getHfpActiveDevice()).isEqualTo(mA2dpHeadsetDevice);
+
+        Mockito.clearInvocations(mA2dpService, mHeadsetService);
+
+        headsetActiveDeviceChanged(mA2dpHeadsetDevice);
+        mTestLooper.dispatchAll();
+        assertThat(mActiveDeviceManager.getHfpActiveDevice()).isEqualTo(mA2dpHeadsetDevice);
+        assertThat(mActiveDeviceManager.getA2dpActiveDevice()).isEqualTo(mA2dpHeadsetDevice);
+    }
+
+    /**
      * Set LE Audio device as active.
      *
      * <pre>
@@ -4275,7 +4483,8 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
      * </pre>
      */
     @Test
-    public void setActiveDevice_leAudio() {
+    @DisableFlags(Flags.FLAG_ADM_USE_SET_ACTIVE_DEVICE_HELPERS)
+    public void setActiveDevice_leAudio_old() {
         // manually handle active device changes.
         doReturn(true).when(mLeAudioService).setActiveDevice(any());
         leAudioConnected(mLeAudioDevice);
@@ -4288,6 +4497,42 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
         verify(mLeAudioService).setActiveDevice(mLeAudioDevice);
 
         assertThat(mActiveDeviceManager.getLeAudioActiveDevice()).isNotEqualTo(mLeAudioDevice);
+        Mockito.clearInvocations(mLeAudioService);
+
+        leAudioActiveDeviceChanged(mLeAudioDevice);
+        mTestLooper.dispatchAll();
+        assertThat(mActiveDeviceManager.getLeAudioActiveDevice()).isEqualTo(mLeAudioDevice);
+    }
+
+    /**
+     * Set LE Audio device as active.
+     *
+     * <pre>
+     * Steps:
+     * 1. Connect LE Audio device.
+     * 2. Set active device to null.
+     * 3. Set LE Audio device as active.
+     * 4. Verify LE Audio service is called to setActiveDevice.
+     * 5. Verify ActiveDeviceManager does have LE Audio saved active already.
+     * 6. LE Audio active device changed.
+     * 7. Verify LE Audio is still saved as active device.
+     * </pre>
+     */
+    @Test
+    @EnableFlags(Flags.FLAG_ADM_USE_SET_ACTIVE_DEVICE_HELPERS)
+    public void setActiveDevice_leAudio() {
+        // manually handle active device changes.
+        doReturn(true).when(mLeAudioService).setActiveDevice(any());
+        leAudioConnected(mLeAudioDevice);
+        leAudioActiveDeviceChanged(null);
+        mTestLooper.dispatchAll();
+        Mockito.clearInvocations(mLeAudioService);
+
+        mActiveDeviceManager.setActiveDevice(mLeAudioDevice, BluetoothAdapter.ACTIVE_DEVICE_ALL);
+        mTestLooper.dispatchAll();
+        verify(mLeAudioService).setActiveDevice(mLeAudioDevice);
+
+        assertThat(mActiveDeviceManager.getLeAudioActiveDevice()).isEqualTo(mLeAudioDevice);
         Mockito.clearInvocations(mLeAudioService);
 
         leAudioActiveDeviceChanged(mLeAudioDevice);
@@ -4315,7 +4560,8 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
      * </pre>
      */
     @Test
-    public void setActiveDevice_dualMode() {
+    @DisableFlags(Flags.FLAG_ADM_USE_SET_ACTIVE_DEVICE_HELPERS)
+    public void setActiveDevice_dualMode_old() {
         Util.setDualModeAudioStateForTesting(true);
         // manually handle active device changes.
         doReturn(true).when(mLeAudioService).setActiveDevice(any());
@@ -4361,6 +4607,92 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
         assertThat(mActiveDeviceManager.getA2dpActiveDevice()).isEqualTo(mDualModeAudioDevice);
         assertThat(mActiveDeviceManager.getLeAudioActiveDevice()).isEqualTo(mDualModeAudioDevice);
         assertThat(mActiveDeviceManager.getHfpActiveDevice()).isNotEqualTo(mDualModeAudioDevice);
+        verify(mLeAudioService, never()).removeActiveDevice(anyBoolean());
+        verify(mHeadsetService, never()).setActiveDevice(null);
+
+        Mockito.clearInvocations(mA2dpService, mHeadsetService, mLeAudioService);
+
+        headsetActiveDeviceChanged(mDualModeAudioDevice);
+        mTestLooper.dispatchAll();
+        assertThat(mActiveDeviceManager.getA2dpActiveDevice()).isEqualTo(mDualModeAudioDevice);
+        assertThat(mActiveDeviceManager.getLeAudioActiveDevice()).isEqualTo(mDualModeAudioDevice);
+        assertThat(mActiveDeviceManager.getHfpActiveDevice()).isEqualTo(mDualModeAudioDevice);
+        verify(mLeAudioService, never()).removeActiveDevice(false);
+        verify(mA2dpService, never()).removeActiveDevice(anyBoolean());
+    }
+
+    /**
+     * Set Dual Mode device as active.
+     *
+     * <pre>
+     * Steps:
+     * 1. Enable dual mode audio.
+     * 2. Connect Dual Mode device (LE Audio, A2DP, Headset).
+     * 3. Set active device to null.
+     * 4. Set Dual Mode device as active.
+     * 5. Verify all services are called to setActiveDevice.
+     * 6. Verify ActiveDeviceManager does have classic profile active devices saved active already.
+     * 7. LE Audio active device changed.
+     * 8. Verify ActiveDeviceManager has LE Audio active device.
+     * 9. A2DP active device changed.
+     * 10. Verify ActiveDeviceManager has A2DP active device.
+     * 11. Headset active device changed.
+     * 12. Verify ActiveDeviceManager has Headset active device.
+     * </pre>
+     */
+    @Test
+    @EnableFlags(Flags.FLAG_ADM_USE_SET_ACTIVE_DEVICE_HELPERS)
+    public void setActiveDevice_dualMode() {
+        Util.setDualModeAudioStateForTesting(true);
+        // manually handle active device changes.
+        doReturn(true).when(mLeAudioService).setActiveDevice(any());
+        doReturn(true).when(mHeadsetService).setActiveDevice(any());
+        doReturn(true).when(mA2dpService).setActiveDevice(any());
+        leAudioConnected(mDualModeAudioDevice);
+        a2dpConnected(mDualModeAudioDevice, true);
+        leAudioActiveDeviceChanged(null);
+        a2dpActiveDeviceChanged(null);
+        headsetActiveDeviceChanged(null);
+        mTestLooper.dispatchAll();
+        Mockito.clearInvocations(mA2dpService, mHeadsetService, mLeAudioService);
+
+        doReturn(CONNECTION_POLICY_ALLOWED)
+                .when(mHeadsetService)
+                .getConnectionPolicy(mDualModeAudioDevice);
+
+        mActiveDeviceManager.setActiveDevice(
+                mDualModeAudioDevice, BluetoothAdapter.ACTIVE_DEVICE_ALL);
+        mTestLooper.dispatchAll();
+        // after successful Service call we expect new device to be set as active
+        verify(mLeAudioService).setActiveDevice(mDualModeAudioDevice);
+        verify(mA2dpService).setActiveDevice(mDualModeAudioDevice);
+        verify(mHeadsetService).setActiveDevice(mDualModeAudioDevice);
+
+        // after successful Service call we expect new device to be set as active, but only for
+        // classic profiles
+        assertThat(mActiveDeviceManager.getLeAudioActiveDevice())
+                .isNotEqualTo(mDualModeAudioDevice);
+        assertThat(mActiveDeviceManager.getHfpActiveDevice()).isEqualTo(mDualModeAudioDevice);
+        assertThat(mActiveDeviceManager.getA2dpActiveDevice()).isEqualTo(mDualModeAudioDevice);
+        Mockito.clearInvocations(mA2dpService, mHeadsetService, mLeAudioService);
+
+        leAudioActiveDeviceChanged(mDualModeAudioDevice);
+        mTestLooper.dispatchAll();
+        // After LE Audio is reported active, device should be now active for all profiles.
+        assertThat(mActiveDeviceManager.getLeAudioActiveDevice()).isEqualTo(mDualModeAudioDevice);
+        assertThat(mActiveDeviceManager.getHfpActiveDevice()).isEqualTo(mDualModeAudioDevice);
+        assertThat(mActiveDeviceManager.getA2dpActiveDevice()).isEqualTo(mDualModeAudioDevice);
+        verify(mA2dpService, never()).removeActiveDevice(anyBoolean());
+        verify(mHeadsetService, never()).setActiveDevice(null);
+
+        Mockito.clearInvocations(mA2dpService, mHeadsetService, mLeAudioService);
+
+        a2dpActiveDeviceChanged(mDualModeAudioDevice);
+        mTestLooper.dispatchAll();
+        // After Classic profiles are confirmed active, LE Audio should not be cleared
+        assertThat(mActiveDeviceManager.getA2dpActiveDevice()).isEqualTo(mDualModeAudioDevice);
+        assertThat(mActiveDeviceManager.getLeAudioActiveDevice()).isEqualTo(mDualModeAudioDevice);
+        assertThat(mActiveDeviceManager.getHfpActiveDevice()).isEqualTo(mDualModeAudioDevice);
         verify(mLeAudioService, never()).removeActiveDevice(anyBoolean());
         verify(mHeadsetService, never()).setActiveDevice(null);
 
@@ -4528,6 +4860,8 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
      * </pre>
      */
     @Test
+    @EnableFlags(Flags.FLAG_ADM_USE_SET_ACTIVE_DEVICE_HELPERS)
+    @EnableFlags(Flags.FLAG_ADM_FIX_LE_ACTIVE_DEVICE_FALLBACK)
     public void setActiveDevice_leAudioToHfp() {
         // manually handle active device changes.
         doReturn(true).when(mA2dpService).setActiveDevice(any());
@@ -4578,7 +4912,9 @@ public class ActiveDeviceManagerTest extends BaseRealStorageManagerTest {
                 mA2dpHeadsetDevice, BluetoothAdapter.ACTIVE_DEVICE_PHONE_CALL);
         mTestLooper.dispatchAll();
         verify(mHeadsetService).setActiveDevice(mA2dpHeadsetDevice);
-        verify(mLeAudioService).removeActiveDevice(true);
+        // We expect mLeAudioService.removeActiveDevice() calls twice: when A2DP and HFP is set
+        // active
+        verify(mLeAudioService, times(2)).removeActiveDevice(true);
 
         doReturn(mA2dpHeadsetDevice).when(mA2dpService).getFallbackDevice();
         doReturn(mA2dpHeadsetDevice).when(mHeadsetService).getFallbackDevice();

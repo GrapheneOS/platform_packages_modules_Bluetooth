@@ -330,21 +330,18 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                  * A2DP offloader vendor specific command while ISO Data path is set.
                  * Proper solutions should be delivered in b/312396770
                  */
-                if (leAudio.isPresent()) {
-                    List<BluetoothDevice> activeLeAudioDevices = leAudio.get().getActiveDevices();
-                    if (activeLeAudioDevices.get(0) != null) {
-                        if (Flags.admUseSetActiveDeviceHelpers()) {
-                            setLeAudioActiveDevice(null, false);
-                        } else {
+                if (Flags.admUseSetActiveDeviceHelpers()) {
+                    setLeAudioActiveDevice(null, /* stopAudio= */ false);
+                    setHearingAidActiveDevice(null, /* stopAudio= */ false);
+                    setA2dpActiveDevice(device, /* stopAudio= */ false);
+                } else {
+                    if (leAudio.isPresent()) {
+                        List<BluetoothDevice> activeLeAudioDevices =
+                                leAudio.get().getActiveDevices();
+                        if (activeLeAudioDevices.get(0) != null) {
                             leAudio.get().removeActiveDevice(true);
                         }
                     }
-                }
-                if (Flags.admUseSetActiveDeviceHelpers()) {
-                    setA2dpActiveDevice(device, /* stopAudio= */ false);
-                    setLeAudioActiveDevice(null, /* stopAudio= */ false);
-                    setHearingAidActiveDevice(null, /* stopAudio= */ false);
-                } else {
                     a2dp.get().setActiveDevice(device);
                 }
             }
