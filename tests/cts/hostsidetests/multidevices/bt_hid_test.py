@@ -33,6 +33,9 @@ SNIPPET_PACKAGE = 'com.google.snippet.bluetooth'
 
 _WAIT_GET_CONNECTED_DEVICES_TIMEOUT = datetime.timedelta(seconds=60)
 
+# https://developer.android.com/reference/android/bluetooth/BluetoothProfile#STATE_CONNECTED
+_STATE_CONNECTED = 2
+
 
 class BtHidTest(base_test.BaseTestClass):
   """Test class for Bluetooth HID Host and Device APIs."""
@@ -121,20 +124,34 @@ class BtHidTest(base_test.BaseTestClass):
     self.hid_device.log.info('Checking connected devices on HID Device.')
 
     # Verify getConnectedDevices includes the HID Host
-    hid_host_address = self.hid_host.bt.btGetAddress()
-    cts_bluetooth_utils.wait_until_predicate_true(
-        predicate=lambda: any(
-            dev['address'].upper() == hid_host_address.upper()
-            for dev in self.hid_device.bt.hidDeviceGetConnectedDevices()
-        ),
-        timeout=_WAIT_GET_CONNECTED_DEVICES_TIMEOUT,
-        custom_error_msg=(
-            f'HID Host ({hid_host_address}) is not in the connected devices'
-            'list.'
-        ),
+    try:
+      hid_event_cb.waitForEvent(
+          'onConnectionStateChanged',
+          lambda event: event.data['state'] == _STATE_CONNECTED,
+          timeout=_WAIT_GET_CONNECTED_DEVICES_TIMEOUT.total_seconds(),
+      )
+    finally:
+      hid_host_address = self.hid_host.bt.btGetAddress()
+      self.hid_device.log.info('HID Host address: %s', hid_host_address)
+      hid_device_connected_addresses = (
+          self.hid_device.bt.hidDeviceGetConnectedDevices()
+      )
+      self.hid_device.log.info(
+          'HID Device connected addresses: %s',
+          hid_device_connected_addresses,
+      )
+    connected_device_found = False
+    for dev in hid_device_connected_addresses:
+      if dev['address'].upper() == hid_host_address.upper():
+        connected_device_found = True
+        break
+    asserts.assert_true(
+        connected_device_found,
+        f'HID Host ({hid_host_address}) is not in the connected device address'
+        f' list on HID device : {hid_device_connected_addresses}',
     )
     self.hid_host.log.info(
-        'HID Host explicit connect to %s', hid_device_address
+        'HID Host explicit connected to %s', hid_device_address
     )
 
     # Step 6. Test Send Report / Keystroke Transmission (Device -> Host).

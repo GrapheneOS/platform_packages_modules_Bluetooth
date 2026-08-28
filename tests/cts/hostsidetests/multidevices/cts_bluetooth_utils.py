@@ -220,7 +220,7 @@ def install_snippet_apk(ad: android_device.AndroidDevice, user_params: dict):
     apk_utils.uninstall(ad, _SNIPPET_APP_PACKAGE)
 
     ad.log.info(f"Installing snippet APK from {apk_path}")
-    ad.adb.install(["-r", "-g", apk_path])
+    apk_utils.install(ad, apk_path)
     ad.snippet_installed = True
   else:
     ad.log.warning(f"Snippet APK not found at {apk_path}")
@@ -342,25 +342,3 @@ def disable_bluetooth(ad: android_device.AndroidDevice) -> None:
         str(e),
     )
     ad.adb.shell("cmd bluetooth_manager disable")
-
-
-def wait_until_predicate_true(
-    predicate: Callable[[], bool],
-    timeout: datetime.timedelta = _BLUETOOTH_OPERATION_TIME,
-    interval: datetime.timedelta = datetime.timedelta(seconds=1),
-    custom_error_msg: str | None = None,
-) -> None:
-  """Waits until the predicate returns true or the timeout is reached."""
-  start_time = time.time()
-  while time.time() - start_time < timeout.total_seconds():
-    if predicate():
-      return
-    time.sleep(interval.total_seconds())
-  error_msg = (
-      "Timed out waiting for predicate to be true after"
-      f" {timeout.total_seconds()} seconds"
-  )
-  if custom_error_msg is not None:
-    error_msg += f": {custom_error_msg}"
-
-  asserts.fail(error_msg)

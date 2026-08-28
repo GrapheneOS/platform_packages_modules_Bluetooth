@@ -195,10 +195,12 @@ public class BluetoothAdapterSnippet implements Snippet {
     }
     waitForStableBtState();
 
-    if (Build.VERSION.SDK_INT >= 33) {
-      // BluetoothAdapter#enable is removed from public SDK for 33 and above, so uses an
-      // intent instead.
-      Log.d("SDK version >= 33, using intent to enable Bluetooth");
+    if (!mBluetoothAdapter.enable()) {
+      if (Build.VERSION.SDK_INT < 33) {
+        throw new BluetoothAdapterSnippetException("Failed to start enabling bluetooth.");
+      }
+      // For SDK version 33 and above, fallback to using an intent to enable Bluetooth.
+      Log.d("SDK version >= 33, fall back to using intent to enable Bluetooth");
       UiDevice uiDevice = getUiDevice();
       Intent enableIntent = new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE);
       enableIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -217,8 +219,6 @@ public class BluetoothAdapterSnippet implements Snippet {
       } else {
         Log.e("Allow button not found!");
       }
-    } else if (!mBluetoothAdapter.enable()) {
-      throw new BluetoothAdapterSnippetException("Failed to start enabling bluetooth.");
     }
     if (!Utils.waitUntil(
         () -> mBluetoothAdapter.getState() == BluetoothAdapter.STATE_ON,
