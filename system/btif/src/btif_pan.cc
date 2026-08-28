@@ -286,7 +286,7 @@ static int tap_if_up(const char* devname, const RawAddress& addr) {
   struct ifreq ifr;
   int sk, err;
 
-  sk = socket(AF_INET, SOCK_DGRAM, 0);
+  sk = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
   if (sk < 0) {
     return -1;
   }
@@ -349,7 +349,7 @@ static int tap_if_down(const char* devname) {
   struct ifreq ifr;
   int sk;
 
-  sk = socket(AF_INET, SOCK_DGRAM, 0);
+  sk = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
   if (sk < 0) {
     return -1;
   }
