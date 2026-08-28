@@ -110,21 +110,16 @@ TEST_F(BtifStorageTest, test_uuid_split_zero_limit) {
 TEST_F(BtifStorageTest, get_remote_addr_type_success) {
   mock_config_ints_[kTestRawAddress.ToString() + "_AddrType"] = BLE_ADDR_RANDOM;
 
-  tBLE_ADDR_TYPE addr_type = BLE_ADDR_PUBLIC;
-  EXPECT_EQ(btif_storage_get_remote_addr_type(kTestRawAddress, &addr_type), BT_STATUS_SUCCESS);
-  EXPECT_EQ(addr_type, BLE_ADDR_RANDOM);
+  auto addr_type = btif_storage_get_remote_addr_type(kTestRawAddress);
+  ASSERT_TRUE(addr_type.has_value());
+  EXPECT_EQ(addr_type.value(), BLE_ADDR_RANDOM);
 }
 
-TEST_F(BtifStorageTest, get_remote_addr_type_not_found_does_not_modify_output) {
+TEST_F(BtifStorageTest, get_remote_addr_type_not_found) {
   // When config does not contain the key, btif_storage_get_remote_addr_type should
-  // return BT_STATUS_FAIL and leave the output variable untouched.
-  tBLE_ADDR_TYPE addr_type = BLE_ADDR_RANDOM;
-  EXPECT_EQ(btif_storage_get_remote_addr_type(kTestRawAddress, &addr_type), BT_STATUS_FAIL);
-  EXPECT_EQ(addr_type, BLE_ADDR_RANDOM);
-
-  addr_type = BLE_ADDR_PUBLIC_ID;
-  EXPECT_EQ(btif_storage_get_remote_addr_type(kTestRawAddress, &addr_type), BT_STATUS_FAIL);
-  EXPECT_EQ(addr_type, BLE_ADDR_PUBLIC_ID);
+  // return std::nullopt.
+  auto addr_type = btif_storage_get_remote_addr_type(kTestRawAddress);
+  EXPECT_FALSE(addr_type.has_value());
 }
 
 TEST_F(BtifStorageTest, set_and_get_remote_addr_type) {
@@ -138,9 +133,9 @@ TEST_F(BtifStorageTest, set_and_get_remote_addr_type) {
   for (const auto& expected_type : test_addr_types) {
     EXPECT_EQ(btif_storage_set_remote_addr_type(kTestRawAddress, expected_type), BT_STATUS_SUCCESS);
 
-    tBLE_ADDR_TYPE addr_type = BLE_ADDR_ANONYMOUS;
-    EXPECT_EQ(btif_storage_get_remote_addr_type(kTestRawAddress, &addr_type), BT_STATUS_SUCCESS);
-    EXPECT_EQ(addr_type, expected_type);
+    auto addr_type = btif_storage_get_remote_addr_type(kTestRawAddress);
+    ASSERT_TRUE(addr_type.has_value());
+    EXPECT_EQ(addr_type.value(), expected_type);
   }
 }
 

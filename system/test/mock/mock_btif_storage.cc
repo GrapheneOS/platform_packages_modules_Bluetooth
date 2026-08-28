@@ -107,7 +107,7 @@ std::optional<PairingType> btif_storage_get_bredr_pairing_type::return_value = s
 bt_status_t btif_storage_get_ble_local_key::return_value = BT_STATUS_SUCCESS;
 Octet16 btif_storage_get_gatt_cl_db_hash::return_value = {};
 uint8_t btif_storage_get_gatt_cl_supp_feat::return_value = 0;
-bt_status_t btif_storage_get_remote_addr_type::return_value = BT_STATUS_SUCCESS;
+std::optional<tBLE_ADDR_TYPE> btif_storage_get_remote_addr_type::return_value = std::nullopt;
 bt_status_t btif_storage_get_remote_device_property::return_value = BT_STATUS_SUCCESS;
 uint8_t btif_storage_get_sr_supp_feat::return_value = 0;
 bool btif_storage_get_stored_remote_name::return_value = false;
@@ -208,9 +208,9 @@ uint8_t btif_storage_get_gatt_cl_supp_feat(const RawAddress& addr) {
   inc_func_call_count(__func__);
   return test::mock::btif_storage::btif_storage_get_gatt_cl_supp_feat(addr);
 }
-bt_status_t btif_storage_get_remote_addr_type(const RawAddress& addr, tBLE_ADDR_TYPE* addr_type) {
+std::optional<tBLE_ADDR_TYPE> btif_storage_get_remote_addr_type(const RawAddress& addr) {
   inc_func_call_count(__func__);
-  return test::mock::btif_storage::btif_storage_get_remote_addr_type(addr, addr_type);
+  return test::mock::btif_storage::btif_storage_get_remote_addr_type(addr);
 }
 bt_status_t btif_storage_get_remote_device_property(const RawAddress& addr,
                                                     bt_property_t* property) {
