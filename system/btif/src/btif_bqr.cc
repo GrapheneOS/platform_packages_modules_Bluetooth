@@ -36,6 +36,7 @@
 #include "common/postable_context.h"
 #include "common/time_util.h"
 #include "hardware/bluetooth.h"
+#include "hci/controller.h"
 #include "hci/hci_interface.h"
 #include "hci/hci_packets.h"
 #include "internal_include/bt_trace.h"
@@ -68,6 +69,10 @@ static uint16_t BtSchedulingTraceCounter = 0;
 
 // Must match the value of BqrCommon.BQR_COMMON_LEN in BluetoothQualityReport.java exactly.
 static const int kBqrCommonLength = 85;
+
+// ErrorType enum value corresponding to ERROR_TYPE_BQR_ROOT_INFLAMMATION in
+// frameworks/proto_logging/stats/atoms/bluetooth/bluetooth_extension_atoms.proto
+constexpr uint32_t kErrorTypeBqrRootInflammation = 1;
 
 class BluetoothQualityReportInterfaceImpl;
 static std::unique_ptr<BluetoothQualityReportInterface> bluetoothQualityReportInstance;
@@ -729,10 +734,30 @@ static void CategorizeBqrEvent(uint8_t length, const uint8_t* p_bqr_event) {
       AddLinkQualityEventToQueue(length, p_bqr_event);
       break;
 
-    // The Root Inflammation and Log Dump related event should be handled and
-    // intercepted already.
+    case QUALITY_REPORT_ID_ROOT_INFLAMMATION: {
+      if (length < 3) {
+        log::warn("Root Inflammation payload too short: {}", length);
+        return;
+      }
+      uint8_t error_code = p_bqr_event[1];
+      uint8_t vendor_error_code = p_bqr_event[2];
+
+      uint16_t manufacturer_id = 0;
+      uint16_t firmware_version = 0;
+      if (auto* controller = bluetooth::shim::GetController()) {
+        auto version_info = controller->GetLocalVersionInformation();
+        manufacturer_id = version_info.manufacturer_name_;
+        firmware_version = version_info.lmp_subversion_;
+      }
+
+      bluetooth::metrics::LogBluetoothControllerError(kErrorTypeBqrRootInflammation, error_code,
+                                                      vendor_error_code, manufacturer_id,
+                                                      firmware_version);
+      break;
+    }
+
+    // The Log Dump related event should be handled and intercepted already.
     case QUALITY_REPORT_ID_VENDOR_SPECIFIC_QUALITY:
-    case QUALITY_REPORT_ID_ROOT_INFLAMMATION:
     case QUALITY_REPORT_ID_LMP_LL_MESSAGE_TRACE:
     case QUALITY_REPORT_ID_BT_SCHEDULING_TRACE:
     case QUALITY_REPORT_ID_CONTROLLER_DBG_INFO:
@@ -1155,6 +1180,7 @@ static void vendor_specific_event_callback(
     case QUALITY_REPORT_ID_A2DP_AUDIO_CHOPPY:
     case QUALITY_REPORT_ID_SCO_VOICE_CHOPPY:
     case QUALITY_REPORT_ID_CONNECT_FAIL:
+    case QUALITY_REPORT_ID_ROOT_INFLAMMATION:
     case QUALITY_REPORT_ID_ENERGY_MONITOR:
     case QUALITY_REPORT_ID_RF_STATS:
       CategorizeBqrEvent(bytes.size(), bytes.data());

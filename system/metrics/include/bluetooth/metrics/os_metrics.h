@@ -418,6 +418,18 @@ void LogBluetoothControllerError(uint16_t opcode, uint8_t status, uint16_t manuf
                                  uint16_t firmware_version);
 
 /**
+ * Log Bluetooth controller error event with hardware error context
+ *
+ * @param error_type ErrorType enum value
+ * @param error_code Standard Bluetooth error code
+ * @param vendor_error_code Vendor-specific error code
+ * @param manufacturer_id Bluetooth SIG manufacturer ID
+ * @param firmware_version LMP subversion / firmware version
+ */
+void LogBluetoothControllerError(uint32_t error_type, uint8_t error_code, uint8_t vendor_error_code,
+                                 uint16_t manufacturer_id, uint16_t firmware_version);
+
+/**
  * Maps an 8-bit HCI error status code to the BluetoothControllerErrorReported ErrorType atom enum
  * value.
  *

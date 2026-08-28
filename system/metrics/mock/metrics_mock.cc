@@ -374,4 +374,12 @@ void LogBluetoothControllerError(uint16_t opcode, uint8_t status, uint16_t manuf
   }
 }
 
+void LogBluetoothControllerError(uint32_t error_type, uint8_t error_code, uint8_t vendor_error_code,
+                                 uint16_t manufacturer_id, uint16_t firmware_version) {
+  if (metricsInstance) {
+    metricsInstance->LogBluetoothControllerError(error_type, error_code, vendor_error_code,
+                                                 manufacturer_id, firmware_version);
+  }
+}
+
 }  // namespace bluetooth::metrics
