@@ -648,19 +648,23 @@ std::optional<btav_a2dp_hal_provider_info_t> get_provider_info() {
 
   btav_a2dp_hal_provider_info_t codecs_info;
 
-  for (auto& codec_info : source_provider_info->codecInfos) {
-    auto source_codec = convertCodecInfo(codec_info);
-    if (source_codec.has_value()) {
-      log::debug("provider source codec: {}", source_codec.value().ToString());
-      codecs_info.source_codecs.push_back(source_codec.value());
+  if (source_provider_info.has_value()) {
+    for (auto& codec_info : source_provider_info->codecInfos) {
+      auto source_codec = convertCodecInfo(codec_info);
+      if (source_codec.has_value()) {
+        log::debug("provider source codec: {}", source_codec.value().ToString());
+        codecs_info.source_codecs.push_back(source_codec.value());
+      }
     }
   }
 
-  for (auto& codec_info : sink_provider_info->codecInfos) {
-    auto sink_codec = convertCodecInfo(codec_info);
-    if (sink_codec.has_value()) {
-      log::debug("provider sink codec: {}", sink_codec.value().ToString());
-      codecs_info.sink_codecs.push_back(sink_codec.value());
+  if (sink_provider_info.has_value()) {
+    for (auto& codec_info : sink_provider_info->codecInfos) {
+      auto sink_codec = convertCodecInfo(codec_info);
+      if (sink_codec.has_value()) {
+        log::debug("provider sink codec: {}", sink_codec.value().ToString());
+        codecs_info.sink_codecs.push_back(sink_codec.value());
+      }
     }
   }
 
