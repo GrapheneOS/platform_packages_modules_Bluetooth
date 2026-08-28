@@ -444,6 +444,16 @@ class ProfileManager {
         Log.i(TAG, "connectAllSupported(): Connect $device to $connectedProfiles")
     }
 
+    /** Check if A2DP disconnection should be delayed for interop device. */
+    fun shouldDelayA2dpDisconnection(
+        adapterService: AdapterService,
+        device: BluetoothDevice,
+    ): Boolean =
+        adapterService.interopMatchDevice(
+            InteropUtil.InteropFeature.INTEROP_A2DP_DELAY_DISCONNECT,
+            device,
+        )
+
     // HidDevice as a weird situation of being 'connectable' without implementing the whole feature
     // of other connectable profiles such as connectionPolicy.
     fun disconnectHidDevice(device: BluetoothDevice) {

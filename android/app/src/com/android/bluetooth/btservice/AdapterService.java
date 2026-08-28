@@ -3570,7 +3570,7 @@ public class AdapterService extends Service {
                         })
                 .ifPresent(
                         profile -> {
-                            if (shouldDelayA2dpDisconnection(device)) {
+                            if (mProfileManager.shouldDelayA2dpDisconnection(this, device)) {
                                 final var headset = mProfileManager.getHeadset();
                                 if (headset.isPresent()
                                         && (headset.get().isInCall()
@@ -3588,15 +3588,6 @@ public class AdapterService extends Service {
                             Log.i(TAG, "Disconnecting " + profile);
                             profile.disconnect(device);
                         });
-    }
-
-    /** Check if A2DP disconnection should be delayed for interop device. */
-    private boolean shouldDelayA2dpDisconnection(@NonNull BluetoothDevice device) {
-        requireNonNull(device);
-        boolean matched =
-                interopMatchDevice(
-                        InteropUtil.InteropFeature.INTEROP_A2DP_DELAY_DISCONNECT, device);
-        return matched;
     }
 
     /**
