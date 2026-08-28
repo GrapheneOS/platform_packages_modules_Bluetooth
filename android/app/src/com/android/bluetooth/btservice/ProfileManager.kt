@@ -444,6 +444,19 @@ class ProfileManager {
         Log.i(TAG, "connectAllSupported(): Connect $device to $connectedProfiles")
     }
 
+    // HidDevice as a weird situation of being 'connectable' without implementing the whole feature
+    // of other connectable profiles such as connectionPolicy.
+    fun disconnectHidDevice(device: BluetoothDevice) {
+        val profile = hidDevice ?: return
+        val state = profile.getConnectionState(device)
+        if (
+            state == BluetoothProfile.STATE_CONNECTED || state == BluetoothProfile.STATE_CONNECTING
+        ) {
+            Log.i(TAG, "Disconnecting $profile")
+            profile.disconnect(device)
+        }
+    }
+
     fun dump(stringBuilder: StringBuilder) = registered.forEach { profile ->
         profile.dump(stringBuilder)
         stringBuilder.append("\n")
