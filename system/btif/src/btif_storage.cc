@@ -1411,14 +1411,14 @@ bt_status_t btif_in_fetch_bonded_ble_device(const std::string& bdstr, int add,
   }
 
   if ((device_type & BT_DEVICE_TYPE_BLE) == BT_DEVICE_TYPE_BLE || btif_has_ble_keys(bdstr)) {
-    tBLE_ADDR_TYPE addr_type;
     bool device_added = false;
     bool key_found = false;
 
     log::verbose("Found a LE device: {}", addr);
 
-    if (btif_storage_get_remote_addr_type(addr, &addr_type) != BT_STATUS_SUCCESS) {
-      addr_type = BLE_ADDR_PUBLIC;
+    auto maybe_addr_type = btif_storage_get_remote_addr_type(addr);
+    tBLE_ADDR_TYPE addr_type = maybe_addr_type.value_or(BLE_ADDR_PUBLIC);
+    if (!maybe_addr_type.has_value()) {
       btif_storage_set_remote_addr_type(addr, BLE_ADDR_PUBLIC);
     }
 
@@ -1484,17 +1484,16 @@ static bool btif_has_ble_keys(const std::string& bdstr) {
  *
  * Description      BTIF storage API - Fetches the remote addr type
  *
- * Returns          BT_STATUS_SUCCESS if the fetch was successful,
- *                  BT_STATUS_FAIL otherwise
+ * Returns          std::optional<tBLE_ADDR_TYPE> if the fetch was successful,
+ *                  std::nullopt otherwise
  *
  ******************************************************************************/
-bt_status_t btif_storage_get_remote_addr_type(const RawAddress& addr, tBLE_ADDR_TYPE* addr_type) {
+std::optional<tBLE_ADDR_TYPE> btif_storage_get_remote_addr_type(const RawAddress& addr) {
   int val = BLE_ADDR_ANONYMOUS;
   if (!btif_config_get_int(addr.ToString(), BTIF_STORAGE_KEY_ADDR_TYPE, &val)) {
-    return BT_STATUS_FAIL;
+    return std::nullopt;
   }
-  *addr_type = static_cast<tBLE_ADDR_TYPE>(val);
-  return BT_STATUS_SUCCESS;
+  return static_cast<tBLE_ADDR_TYPE>(val);
 }
 
 /** Stores information about GATT server supported features */

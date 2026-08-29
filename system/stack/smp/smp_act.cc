@@ -26,9 +26,6 @@
 
 #include <cstring>
 
-#include "btif/include/btif_common.h"
-#include "btif/include/core_callbacks.h"
-#include "btif/include/stack_manager.h"
 #include "crypto_toolbox/crypto_toolbox.h"
 #include "device/include/interop.h"
 #include "internal_include/bt_target.h"
@@ -1169,8 +1166,7 @@ void smp_proc_srk_info(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
   };
 
   /* get peer CSRK */
-  maybe_non_aligned_memcpy(le_key.pcsrk_key.csrk.data(), p_data->p_data,
-                           le_key.pcsrk_key.csrk.size());
+  memcpy(le_key.pcsrk_key.csrk.data(), p_data->p_data, le_key.pcsrk_key.csrk.size());
 
   /* initialize the peer counter */
   le_key.pcsrk_key.counter = 0;

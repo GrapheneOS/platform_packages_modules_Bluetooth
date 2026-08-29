@@ -240,11 +240,9 @@ static void alarm_set_internal(alarm_t* alarm, uint64_t period_ms, alarm_callbac
 }
 
 void alarm_cancel(alarm_t* alarm) {
+  log::assert_that(alarms != nullptr, "assert failed: alarms != NULL");
   if (!alarm) {
     log::warn("alarm is null");
-    return;
-  }
-  if (!alarms) {
     return;
   }
 

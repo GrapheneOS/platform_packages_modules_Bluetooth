@@ -45,6 +45,7 @@
 #include "include/hardware/bluetooth.h"
 #include "include/hardware/bluetooth_headset_interface.h"
 #include "include/hardware/bt_av.h"
+#include "metrics_mock.h"
 #include "osi/include/alarm.h"
 #include "osi/include/allocator.h"
 #include "packet/base_packet_builder.h"
@@ -90,6 +91,7 @@ using bluetooth::hci::BqrLinkQualityEventBuilder;
 using bluetooth::hci::BqrLmpLlMessageTraceEventBuilder;
 using bluetooth::hci::BqrLogDumpEventBuilder;
 using bluetooth::hci::BqrPacketType;
+using bluetooth::hci::BqrRootInflammationEventBuilder;
 using bluetooth::hci::CommandBuilder;
 using bluetooth::hci::CommandCompleteBuilder;
 using bluetooth::hci::CommandCompleteView;
@@ -220,6 +222,8 @@ class BtifCoreTest : public ::testing::Test {
 protected:
   void SetUp() override {
     callback_map_.clear();
+    metrics_ = std::make_shared<NiceMock<bluetooth::metrics::MockMetrics>>();
+    bluetooth::metrics::MockMetrics::SetInstance(metrics_);
     bluetooth::hci::testing::mock_controller_ =
             std::make_unique<bluetooth::hci::testing::MockController>();
     bluetooth::testing::set_hal_cbacks(&callbacks);
@@ -242,11 +246,14 @@ protected:
     ASSERT_EQ(std::future_status::ready, future.wait_for(timeout_time));
     reset_mock_btm_client_interface();
     bluetooth::hci::testing::mock_controller_.reset();
+    bluetooth::metrics::MockMetrics::SetInstance(nullptr);
+    metrics_.reset();
     callback_map_.erase("callback_thread_event");
     alarm_cleanup();
   }
 
   NiceMock<MockSecurityClientInterface> mock_btm_security_;
+  std::shared_ptr<NiceMock<bluetooth::metrics::MockMetrics>> metrics_;
 };
 
 class BtifCoreWithControllerTest : public BtifCoreTest {
@@ -899,6 +906,38 @@ TEST_F(BtifCoreWithVendorSupportTest, send_lmp_ll_trace) {
           BuilderToView(BqrLmpLlMessageTraceEventBuilder::Create(0x123, std::move(payload)))));
   EXPECT_TRUE(view.IsValid());
   vse_callback_(view);
+}
+
+TEST_F(BtifCoreWithVendorSupportTest, send_root_inflammation) {
+  bluetooth::hci::LocalVersionInformation version_info{};
+  version_info.manufacturer_name_ = 0x000F;
+  version_info.lmp_subversion_ = 0x1234;
+  EXPECT_CALL(*bluetooth::hci::testing::mock_controller_, GetLocalVersionInformation())
+          .WillRepeatedly(Return(version_info));
+
+  EXPECT_CALL(*metrics_, LogBluetoothControllerError(1, 0x01, 0x02, 0x000F, 0x1234)).Times(1);
+  auto payload = std::make_unique<RawBuilder>();
+  auto view = VendorSpecificEventView::Create(EventView::Create(
+          BuilderToView(BqrRootInflammationEventBuilder::Create(0x01, 0x02, std::move(payload)))));
+  EXPECT_TRUE(view.IsValid());
+  vse_callback_(view);
+}
+
+TEST_F(BtifCoreWithVendorSupportTest, send_root_inflammation_payload_too_short) {
+  EXPECT_CALL(*metrics_, LogBluetoothControllerError(testing::_, testing::_, testing::_, testing::_,
+                                                     testing::_))
+          .Times(0);
+  auto payload = std::make_unique<RawBuilder>();
+  payload->AddOctets({0x01});
+  auto view = VendorSpecificEventView::Create(EventView::Create(BuilderToView(
+          BqrEventBuilder::Create(QualityReportId::ROOT_INFLAMMATION, std::move(payload)))));
+  EXPECT_TRUE(view.IsValid());
+  vse_callback_(view);
+}
+
+TEST_F(BtifCoreTest, metrics_mock_log_controller_error_forwarding) {
+  EXPECT_CALL(*metrics_, LogBluetoothControllerError(1, 0x05, 0x06, 0x1234, 0x5678)).Times(1);
+  bluetooth::metrics::LogBluetoothControllerError(1, 0x05, 0x06, 0x1234, 0x5678);
 }
 
 class BtifCoreVseWithSocketTest : public BtifCoreWithVendorSupportTest {

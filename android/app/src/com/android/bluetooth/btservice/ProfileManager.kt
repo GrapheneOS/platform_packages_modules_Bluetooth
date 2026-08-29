@@ -444,6 +444,106 @@ class ProfileManager {
         Log.i(TAG, "connectAllSupported(): Connect $device to $connectedProfiles")
     }
 
+    fun disconnectAllEnabled(adapterService: AdapterService, device: BluetoothDevice) {
+        val disconnectedProfiles = mutableListOf<ConnectableProfile>()
+
+        fun disconnectIfConnected(id: Int) {
+            val profile = started[id] as? ConnectableProfile ?: return
+            val state = profile.getConnectionState(device)
+            if (
+                state != BluetoothProfile.STATE_CONNECTED &&
+                    state != BluetoothProfile.STATE_CONNECTING
+            ) {
+                return
+            }
+            profile.disconnect(device)
+            disconnectedProfiles.add(profile)
+        }
+
+        disconnectIfConnected(BluetoothProfile.HEADSET)
+        disconnectIfConnected(BluetoothProfile.HEADSET_CLIENT)
+        disconnectA2dp(adapterService, device)
+        disconnectIfConnected(BluetoothProfile.A2DP_SINK)
+        disconnectIfConnected(BluetoothProfile.MAP_CLIENT)
+        disconnectIfConnected(BluetoothProfile.MAP)
+        disconnectHidDevice(device)
+        disconnectIfConnected(BluetoothProfile.HID_HOST)
+        disconnectIfConnected(BluetoothProfile.PAN)
+        disconnectIfConnected(BluetoothProfile.PBAP_CLIENT)
+        disconnectIfConnected(BluetoothProfile.PBAP)
+        disconnectIfConnected(BluetoothProfile.HEARING_AID)
+        disconnectIfConnected(BluetoothProfile.HAP_CLIENT)
+        disconnectIfConnected(BluetoothProfile.VOLUME_CONTROL)
+        disconnectIfConnected(BluetoothProfile.SAP)
+        disconnectIfConnected(BluetoothProfile.CSIP_SET_COORDINATOR)
+        disconnectIfConnected(BluetoothProfile.LE_AUDIO)
+        disconnectIfConnected(BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT)
+        disconnectIfConnected(BluetoothProfile.BATTERY)
+        disconnectIfConnected(BluetoothProfile.MCP_CLIENT)
+        disconnectIfConnected(BluetoothProfile.CCP_CLIENT)
+
+        Log.i(TAG, "disconnectAllEnabled(): Disconnect $device from $disconnectedProfiles")
+    }
+
+    /**
+     * Disconnect enabled A2DP profile.
+     *
+     * This function takes into account interop checks.
+     *
+     * @param adapterService To check for interop match
+     * @param device is the remote device with which to disconnect this profile
+     */
+    private fun disconnectA2dp(adapterService: AdapterService, device: BluetoothDevice) {
+        val profile = a2dp ?: return
+        val state = profile.getConnectionState(device)
+        if (
+            state != BluetoothProfile.STATE_CONNECTED && state != BluetoothProfile.STATE_CONNECTING
+        ) {
+            return
+        }
+
+        if (shouldDelayA2dpDisconnection(adapterService, device)) {
+            val isCallActive = headset?.let { it.isInCall || it.isRinging } ?: false
+            if (isCallActive) {
+                Log.i(TAG, "Post a delayed message to disconnect A2DP profile")
+                adapterService.handler.postDelayed(
+                    {
+                        Log.i(TAG, "Disconnecting $profile")
+                        profile.disconnect(device)
+                    },
+                    400,
+                )
+                return
+            }
+        }
+
+        Log.i(TAG, "Disconnecting $profile")
+        profile.disconnect(device)
+    }
+
+    /** Check if A2DP disconnection should be delayed for interop device. */
+    private fun shouldDelayA2dpDisconnection(
+        adapterService: AdapterService,
+        device: BluetoothDevice,
+    ): Boolean =
+        adapterService.interopMatchDevice(
+            InteropUtil.InteropFeature.INTEROP_A2DP_DELAY_DISCONNECT,
+            device,
+        )
+
+    // HidDevice as a weird situation of being 'connectable' without implementing the whole feature
+    // of other connectable profiles such as connectionPolicy.
+    private fun disconnectHidDevice(device: BluetoothDevice) {
+        val profile = hidDevice ?: return
+        val state = profile.getConnectionState(device)
+        if (
+            state == BluetoothProfile.STATE_CONNECTED || state == BluetoothProfile.STATE_CONNECTING
+        ) {
+            Log.i(TAG, "Disconnecting $profile")
+            profile.disconnect(device)
+        }
+    }
+
     fun dump(stringBuilder: StringBuilder) = registered.forEach { profile ->
         profile.dump(stringBuilder)
         stringBuilder.append("\n")

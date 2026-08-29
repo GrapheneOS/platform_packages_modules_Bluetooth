@@ -245,4 +245,8 @@ void LogGattOffloadSessionStateChanged(
 void LogBluetoothControllerError(uint16_t /*opcode*/, uint8_t /*status*/,
                                  uint16_t /*manufacturer_id*/, uint16_t /*firmware_version*/) {}
 
+void LogBluetoothControllerError(uint32_t /*error_type*/, uint8_t /*error_code*/,
+                                 uint8_t /*vendor_error_code*/, uint16_t /*manufacturer_id*/,
+                                 uint16_t /*firmware_version*/) {}
+
 }  // namespace bluetooth::metrics

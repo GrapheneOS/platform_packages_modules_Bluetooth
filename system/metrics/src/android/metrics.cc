@@ -699,4 +699,18 @@ void LogBluetoothControllerError(uint16_t opcode, uint8_t status, uint16_t manuf
   }
 }
 
+void LogBluetoothControllerError(uint32_t error_type, uint8_t error_code, uint8_t vendor_error_code,
+                                 uint16_t manufacturer_id, uint16_t firmware_version) {
+  int ret =
+          stats_write(BLUETOOTH_CONTROLLER_ERROR_REPORTED, static_cast<int32_t>(error_type),
+                      static_cast<int32_t>(error_code), static_cast<int32_t>(vendor_error_code),
+                      static_cast<int32_t>(manufacturer_id), static_cast<int32_t>(firmware_version),
+                      0,  // command_opcode
+                      0   // metric_id
+          );
+  if (ret < 0) {
+    log::warn("Failed to log Bluetooth controller error, error {}", ret);
+  }
+}
+
 }  // namespace bluetooth::metrics

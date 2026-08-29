@@ -1032,11 +1032,18 @@ static void btif_dm_cb_create_bond(const RawAddress bd_addr, tBT_TRANSPORT trans
   tBLE_ADDR_TYPE addr_type = BLE_ADDR_PUBLIC;
   std::string addrstr = bd_addr.ToString();
   const char* bdstr = addrstr.c_str();
+  auto get_remote_addr_type = [&]() {
+    if (auto maybe_addr_type = btif_storage_get_remote_addr_type(bd_addr)) {
+      addr_type = *maybe_addr_type;
+      return true;
+    }
+    return false;
+  };
   if (transport == BT_TRANSPORT_LE) {
     if (!btif_config_get_int(bdstr, BTIF_STORAGE_KEY_DEV_TYPE, &device_type)) {
       btif_config_set_int(bdstr, BTIF_STORAGE_KEY_DEV_TYPE, BT_DEVICE_TYPE_BLE);
     }
-    if (btif_storage_get_remote_addr_type(bd_addr, &addr_type) != BT_STATUS_SUCCESS) {
+    if (!get_remote_addr_type()) {
       // Try to read address type. OOB pairing might have set it earlier, but
       // didn't store it, it defaults to BLE_ADDR_PUBLIC
       auto dev_info = get_btm_client_interface().peer.BTM_ReadDevInfo(bd_addr);
@@ -1046,8 +1053,7 @@ static void btif_dm_cb_create_bond(const RawAddress bd_addr, tBT_TRANSPORT trans
     }
   }
   if ((btif_config_get_int(bdstr, BTIF_STORAGE_KEY_DEV_TYPE, &device_type) &&
-       btif_storage_get_remote_addr_type(bd_addr, &addr_type) == BT_STATUS_SUCCESS &&
-       (device_type & BT_DEVICE_TYPE_BLE) == BT_DEVICE_TYPE_BLE) ||
+       get_remote_addr_type() && (device_type & BT_DEVICE_TYPE_BLE) == BT_DEVICE_TYPE_BLE) ||
       (transport == BT_TRANSPORT_LE)) {
     BTA_DmAddBleDevice(bd_addr, addr_type, static_cast<tBT_DEVICE_TYPE>(device_type));
   }
@@ -1076,12 +1082,12 @@ static void btif_dm_cb_create_bond_le(const RawAddress bd_addr, tBLE_ADDR_TYPE a
   pairing_cb.is_local_initiated = true;
 
   // Store address type if not already stored
-  tBLE_ADDR_TYPE stored_addr_type;
-  if (btif_storage_get_remote_addr_type(bd_addr, &stored_addr_type) != BT_STATUS_SUCCESS) {
+  auto stored_addr_type = btif_storage_get_remote_addr_type(bd_addr);
+  if (!stored_addr_type.has_value()) {
     btif_storage_set_remote_addr_type(bd_addr, addr_type);
-  } else if (stored_addr_type != addr_type) {
+  } else if (*stored_addr_type != addr_type) {
     log::warn("Address type does not match for {}, stored: {}, requested:{}", bd_addr,
-              AddressTypeText(stored_addr_type), AddressTypeText(addr_type));
+              AddressTypeText(*stored_addr_type), AddressTypeText(addr_type));
   }
 }
 
@@ -4257,9 +4263,8 @@ static void btif_dm_ble_auth_cmpl_evt(tBTA_DM_AUTH_CMPL* p_auth_cmpl) {
   if (p_auth_cmpl->success) {
     status = BT_STATUS_SUCCESS;
     state = BT_BOND_STATE_BONDED;
-    tBLE_ADDR_TYPE addr_type;
 
-    if (btif_storage_get_remote_addr_type(bd_addr, &addr_type) != BT_STATUS_SUCCESS) {
+    if (!btif_storage_get_remote_addr_type(bd_addr).has_value()) {
       btif_storage_set_remote_addr_type(bd_addr, p_auth_cmpl->addr_type);
     }
 

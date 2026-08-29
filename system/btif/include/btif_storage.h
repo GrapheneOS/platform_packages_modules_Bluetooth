@@ -27,6 +27,7 @@
 #include <bluetooth/types/uuid.h>
 #include <hardware/bluetooth.h>
 
+#include <optional>
 #include <string>
 
 #include "internal_include/bt_target.h"
@@ -268,7 +269,7 @@ bt_status_t btif_storage_add_ble_local_key(const Octet16& key, uint8_t key_type)
 bt_status_t btif_storage_remove_ble_bonding_keys(const RawAddress& addr);
 bt_status_t btif_storage_get_ble_local_key(uint8_t key_type, Octet16* key_value);
 
-bt_status_t btif_storage_get_remote_addr_type(const RawAddress& addr, tBLE_ADDR_TYPE* addr_type);
+std::optional<tBLE_ADDR_TYPE> btif_storage_get_remote_addr_type(const RawAddress& addr);
 
 bt_status_t btif_storage_set_remote_addr_type(const RawAddress& addr, tBLE_ADDR_TYPE addr_type);
 

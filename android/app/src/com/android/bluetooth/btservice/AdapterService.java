@@ -29,8 +29,6 @@ import static android.bluetooth.BluetoothDevice.BOND_BONDING;
 import static android.bluetooth.BluetoothDevice.TRANSPORT_LE;
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED;
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN;
-import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
-import static android.bluetooth.BluetoothProfile.STATE_CONNECTING;
 import static android.bluetooth.BluetoothProfile.getProfileName;
 import static android.bluetooth.BluetoothUtils.RemoteExceptionIgnoringConsumer;
 import static android.bluetooth.BluetoothUtils.logRemoteException;
@@ -3473,7 +3471,6 @@ public class AdapterService extends Service {
         }
 
         mProfileManager.connectAllSupported(this, device);
-
         return BluetoothStatusCodes.SUCCESS;
     }
 
@@ -3497,27 +3494,8 @@ public class AdapterService extends Service {
             Log.e(TAG, "disconnectAllEnabledProfiles: Not all profile services bound");
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED;
         }
-        disconnectEnabledProfile(BluetoothProfile.HEADSET, device);
-        disconnectEnabledProfile(BluetoothProfile.HEADSET_CLIENT, device);
-        disconnectEnabledA2dpProfile(device);
-        disconnectEnabledProfile(BluetoothProfile.A2DP_SINK, device);
-        disconnectEnabledProfile(BluetoothProfile.MAP_CLIENT, device);
-        disconnectEnabledProfile(BluetoothProfile.MAP, device);
-        disconnectHidDevice(device);
-        disconnectEnabledProfile(BluetoothProfile.HID_HOST, device);
-        disconnectEnabledProfile(BluetoothProfile.PAN, device);
-        disconnectEnabledProfile(BluetoothProfile.PBAP_CLIENT, device);
-        disconnectEnabledProfile(BluetoothProfile.PBAP, device);
-        disconnectEnabledProfile(BluetoothProfile.HEARING_AID, device);
-        disconnectEnabledProfile(BluetoothProfile.HAP_CLIENT, device);
-        disconnectEnabledProfile(BluetoothProfile.VOLUME_CONTROL, device);
-        disconnectEnabledProfile(BluetoothProfile.SAP, device);
-        disconnectEnabledProfile(BluetoothProfile.CSIP_SET_COORDINATOR, device);
-        disconnectEnabledProfile(BluetoothProfile.LE_AUDIO, device);
-        disconnectEnabledProfile(BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT, device);
-        disconnectEnabledProfile(BluetoothProfile.BATTERY, device);
-        disconnectEnabledProfile(BluetoothProfile.MCP_CLIENT, device);
-        disconnectEnabledProfile(BluetoothProfile.CCP_CLIENT, device);
+
+        mProfileManager.disconnectAllEnabled(this, device);
         return BluetoothStatusCodes.SUCCESS;
     }
 
@@ -3536,84 +3514,6 @@ public class AdapterService extends Service {
         return mNativeInterface.disconnectAcl(device, transport)
                 ? BluetoothStatusCodes.SUCCESS
                 : BluetoothStatusCodes.ERROR_UNKNOWN;
-    }
-
-    private void disconnectEnabledProfile(int id, BluetoothDevice device) {
-        mProfileManager
-                .findStartedConnectable(id)
-                .filter(
-                        profile -> {
-                            final int state = profile.getConnectionState(device);
-                            return state == STATE_CONNECTED || state == STATE_CONNECTING;
-                        })
-                .ifPresent(
-                        profile -> {
-                            Log.i(TAG, "Disconnecting " + profile);
-                            profile.disconnect(device);
-                        });
-    }
-
-    // HidDevice as a weird situation of being 'connectable' without implementing the whole feature
-    // of other connectable profiles such as connectionPolicy.
-    private void disconnectHidDevice(BluetoothDevice device) {
-        mProfileManager
-                .getHidDevice()
-                .filter(
-                        profile -> {
-                            final int state = profile.getConnectionState(device);
-                            return state == STATE_CONNECTED || state == STATE_CONNECTING;
-                        })
-                .ifPresent(
-                        profile -> {
-                            Log.i(TAG, "Disconnecting " + profile);
-                            profile.disconnect(device);
-                        });
-    }
-
-    /**
-     * Disconnect enabled A2DP profile.
-     *
-     * <p>This function takes into account interop checks.
-     *
-     * @param device is the remote device with which to disconnect this profile
-     */
-    private void disconnectEnabledA2dpProfile(BluetoothDevice device) {
-        mProfileManager
-                .getA2dp()
-                .filter(
-                        profile -> {
-                            final int state = profile.getConnectionState(device);
-                            return state == STATE_CONNECTED || state == STATE_CONNECTING;
-                        })
-                .ifPresent(
-                        profile -> {
-                            if (shouldDelayA2dpDisconnection(device)) {
-                                final var headset = mProfileManager.getHeadset();
-                                if (headset.isPresent()
-                                        && (headset.get().isInCall()
-                                                || headset.get().isRinging())) {
-                                    Log.i(TAG, "Post a delayed message to disconnect A2DP profile");
-                                    mHandler.postDelayed(
-                                            () -> {
-                                                Log.i(TAG, "Disconnecting " + profile);
-                                                profile.disconnect(device);
-                                            },
-                                            400);
-                                    return;
-                                }
-                            }
-                            Log.i(TAG, "Disconnecting " + profile);
-                            profile.disconnect(device);
-                        });
-    }
-
-    /** Check if A2DP disconnection should be delayed for interop device. */
-    private boolean shouldDelayA2dpDisconnection(@NonNull BluetoothDevice device) {
-        requireNonNull(device);
-        boolean matched =
-                interopMatchDevice(
-                        InteropUtil.InteropFeature.INTEROP_A2DP_DELAY_DISCONNECT, device);
-        return matched;
     }
 
     /**
