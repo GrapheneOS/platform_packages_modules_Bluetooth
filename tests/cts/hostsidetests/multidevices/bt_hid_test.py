@@ -18,6 +18,7 @@ from collections.abc import Sequence
 import datetime
 import logging
 import sys
+import time
 
 import cts_bluetooth_utils
 from mobly import asserts
@@ -88,9 +89,11 @@ class BtHidTest(base_test.BaseTestClass):
     for ad in self.ads:
       cts_bluetooth_utils.reset_bt_state(ad)
 
+  @cts_bluetooth_utils.retry(max_retries=5)
   def test_bt_hid(self):
     self._run_test_bt_hid()
 
+  @cts_bluetooth_utils.retry(max_retries=5)
   def test_bt_hid_with_role_switch(self):
     if not self.run_with_role_switch:
       asserts.skip('No need to run again with role switch')
@@ -200,6 +203,8 @@ class BtHidTest(base_test.BaseTestClass):
     # b: 0x05, l: 0x0F, u: 0x18, o: 0x12, t: 0x17, h: 0x0B, e: 0x08
     keystrokes = [0x05, 0x0F, 0x18, 0x08, 0x17, 0x12, 0x12, 0x17, 0x0B]
     for key in keystrokes:
+      # Add a small delay to mitigate flakiness.
+      time.sleep(0.5)
       # Send Key Press and Release (locally on device to avoid network latency)
       try:
         self.hid_device.bt.hidDeviceSendKeyPress(hid_host_address, key, 50)

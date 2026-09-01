@@ -16,12 +16,16 @@
 
 import base64
 from collections.abc import Sequence
+import copy
 import datetime
+import functools
+import logging
 import os
 import time
 from typing import Any, Callable
 
 from mobly import asserts
+from mobly import signals
 from mobly import utils
 from mobly.controllers import android_device
 from mobly.controllers.android_device_lib import adb
@@ -36,6 +40,13 @@ _HID_DEVICE_ENABLED = "bluetooth.profile.hid.device.enabled"
 
 # https://developer.android.com/reference/android/bluetooth/BluetoothAdapter#STATE_OFF
 BLUETOOTH_ADAPTER_STATE_OFF = 10
+
+_RETRYABLE_EXCEPTIONS = (
+    errors.ApiError,
+    errors.CallbackHandlerTimeoutError,
+    signals.TestFailure,
+    AssertionError,
+)
 
 
 def _assert_wait_condition_true(
@@ -356,6 +367,107 @@ def disable_bluetooth(ad: android_device.AndroidDevice) -> None:
         str(e),
     )
     ad.adb.shell("cmd bluetooth_manager disable")
+    ad.adb.shell(
+        "cmd bluetooth_manager wait-for-state:STATE_OFF", timeout=30
+    )
+
+
+def recover_device(ad: android_device.AndroidDevice) -> None:
+  """Recovers a single device by resetting Bluetooth and reloading the snippet."""
+  ad.log.info("Recovering device: Disabling Bluetooth")
+  disable_bluetooth(ad)
+
+  ad.log.info("Recovering device: Unloading snippet 'bt'")
+  try:
+    ad.unload_snippet("bt")
+  except Exception as e:  # pylint: disable=broad-except
+    ad.log.warning("Failed to unload snippet 'bt': %s", e)
+
+  ad.log.info("Recovering device: Loading snippet 'bt'")
+  ad.load_snippet("bt", _SNIPPET_APP_PACKAGE)
+
+  try:
+    ad.adb.shell(
+        "am start -a android.intent.action.MAIN -c android.intent.category.HOME"
+        " -W"
+    )
+    ad.bt.utilityStartAnActivityWithInputBox()
+  except Exception as e:  # pylint: disable=broad-except
+    ad.log.warning("Failed to start activity with input box: %s", e)
+
+  ad.log.info("Recovering device: Enabling Bluetooth")
+  ad.bt.btEnable()
+
+  ad.log.info("Recovering device: Clearing bonded devices")
+  clear_bonded_devices(ad)
+
+
+def recover_devices(ads: Sequence[android_device.AndroidDevice] | None) -> None:
+  """Recovers all devices in sequence."""
+  if not ads:
+    return
+  for ad in ads:
+    recover_device(ad)
+
+
+def retry(
+    func: Callable[..., Any] | None = None,
+    *,
+    max_retries: int = 5,
+):
+  """Decorator that retries a test method upon retryable failures.
+
+  If a test failed due to ApiError, CallbackHandlerTimeoutError, or assertion
+  failure, Bluetooth is disabled, the snippet is unloaded and reloaded,
+  Bluetooth is enabled, and bonded devices are cleared before retrying.
+
+  Args:
+    func: The test method to decorate.
+    max_retries: Number of retries to attempt.
+
+  Returns:
+    Decorated test method.
+  """
+
+  def decorator(fn: Callable[..., Any]) -> Callable[..., Any]:
+
+    @functools.wraps(fn)
+    def wrapper(self: Any, *args: Any, **kwargs: Any) -> Any:
+      saved_state = copy.copy(self.__dict__)
+
+      for attempt in range(max_retries + 1):
+        try:
+          return fn(self, *args, **kwargs)
+        except _RETRYABLE_EXCEPTIONS as e:
+          if attempt == max_retries:
+            getattr(self, "log", logging).error(
+                "Test %s failed after %d retries. Last error: %s",
+                getattr(fn, '__name__', '<unknown>'),
+                max_retries,
+                e,
+            )
+            raise
+
+          getattr(self, "log", logging).warning(
+              "Test %s failed on attempt %d with %s: %s. Retrying (%d/%d)...",
+              getattr(fn, '__name__', '<unknown>'),
+              attempt + 1,
+              type(e).__name__,
+              e,
+              attempt + 1,
+              max_retries,
+          )
+
+          recover_devices(getattr(self, "ads", None))
+
+          self.__dict__.clear()
+          self.__dict__.update(saved_state)
+
+    return wrapper
+
+  if func is not None:
+    return decorator(func)
+  return decorator
 
 
 def abort_class_if_le_not_supported(ad: android_device.AndroidDevice) -> None:

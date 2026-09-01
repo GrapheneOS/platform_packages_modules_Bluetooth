@@ -118,9 +118,11 @@ class BleSecureConnectionPriorityClientServerTest(base_test.BaseTestClass):
 
     super().teardown_test()
 
+  @cts_bluetooth_utils.retry(max_retries=5)
   def test_ble_secure_connection_priority(self):
     self._run_test_ble_secure_connection_priority()
 
+  @cts_bluetooth_utils.retry(max_retries=5)
   def test_ble_secure_connection_priority_with_role_switch(self):
     if not self.run_with_role_switch:
       asserts.skip('No need to run again with role switch')

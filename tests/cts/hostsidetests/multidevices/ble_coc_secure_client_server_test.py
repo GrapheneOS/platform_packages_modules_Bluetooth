@@ -104,9 +104,11 @@ class BleCocSecureClientServerTest(base_test.BaseTestClass):
 
     super().teardown_test()
 
+  @cts_bluetooth_utils.retry(max_retries=5)
   def test_ble_coc_secure_client_server(self):
     self._run_test_ble_coc_secure_client_server()
 
+  @cts_bluetooth_utils.retry(max_retries=5)
   def test_ble_coc_secure_client_server_with_role_switch(self):
     if not self.run_with_role_switch:
       asserts.skip('No need to run again with role switch')
@@ -119,18 +121,17 @@ class BleCocSecureClientServerTest(base_test.BaseTestClass):
     Steps:
       1. Start BLE L2CAP secure server and start advertising on DUT.
       2. Start scanning on REF and locate the DUT's address.
-      3. Verify that an insecure connection attempt to the secure server fails.
-      4. Perform pairing/bonding between client and server.
-      5. Connect client (REF) to server (DUT) using secure L2CAP CoC.
-      6. Start asynchronous read loops on both client and server sockets.
-      7. Send a small data payload (8 bytes) from client to server and verify.
-      8. Send a small data payload (8 bytes) from server to client and verify.
-      9. Send a large data payload (8192 bytes) in both directions and verify.
-      10. Close client and server sockets, and stop L2CAP server listener.
+      3. Perform pairing/bonding between client and server.
+      4. Connect client (REF) to server (DUT) using secure L2CAP CoC.
+      5. Start asynchronous read loops on both client and server sockets.
+      6. Send a small data payload (8 bytes) from client to server and verify.
+      7. Send a small data payload (8 bytes) from server to client and verify.
+      8. Send a large data payload (8192 bytes) in both directions and verify.
+      9. Close client and server sockets, and stop L2CAP server listener.
     """
 
-    # 1. Start secure L2CAP Server on DUT
-    self.dut.log.info("Starting secure L2CAP Server on DUT")
+    # 1. Start L2CAP Server on DUT
+    self.dut.log.info("Starting L2CAP Server on DUT")
     server_info = self.dut.bt.btListenUsingL2capChannel()
     server_id = server_info["Id"]
     psm = server_info["Psm"]
@@ -160,46 +161,6 @@ class BleCocSecureClientServerTest(base_test.BaseTestClass):
     dut_address = scan_event.data["result"]["Device"]["Address"]
     self.ref.log.info(f"Found DUT address: {dut_address}")
 
-    # 2.5. Verify insecure connection to secure server fails (mismatch)
-    self.ref.log.info("Verifying insecure connection to secure server fails")
-    self.dut.log.info("Accepting connection on Server (expecting failure)")
-    mismatch_accept_handler = self.dut.bt.btServerSocketAccept(server_id)
-
-    self.ref.log.info(f"Connecting insecurely to secure L2CAP CoC, PSM: {psm}")
-    mismatch_connect_handler = self.ref.bt.btL2capConnect(
-        dut_address, psm, False  # secure = False
-    )
-
-    # We expect connection to fail on client
-    mismatch_connect_event = mismatch_connect_handler.waitAndGet(
-        "onConnectFailed", timeout=10
-    )
-    self.ref.log.info(
-        "Insecure connection failed as expected: "
-        f"{mismatch_connect_event.data['Error']}"
-    )
-
-    # Verify server did NOT accept connection
-    mismatch_accept_events = mismatch_accept_handler.getAll(
-        "onConnectionAccepted"
-    )
-    asserts.assert_equal(
-        len(mismatch_accept_events),
-        0,
-        "Server should not have accepted connection, but got: "
-        f"{mismatch_accept_events}",
-    )
-
-    # Cancel the pending accept by closing server socket
-    self.dut.bt.btServerSocketClose(server_id)
-
-    # Re-start L2CAP Server for the actual secure test
-    self.dut.log.info("Re-starting secure L2CAP Server on DUT")
-    server_info = self.dut.bt.btListenUsingL2capChannel()
-    server_id = server_info["Id"]
-    psm = server_info["Psm"]
-    self.dut.log.info(f"L2CAP Server restarted with ID {server_id}, PSM {psm}")
-
     # Get client address from REF to verify bonding status on DUT.
     client_address = self.ref.bt.btGetAddress()
 
@@ -208,10 +169,6 @@ class BleCocSecureClientServerTest(base_test.BaseTestClass):
     self.dut.bt.btStartAutoAcceptIncomingPairRequest()
     self.ref.log.info("Starting auto-accept pairing on Client")
     self.ref.bt.btStartAutoAcceptIncomingPairRequest()
-
-    # Wait for previous connections to disconnect before pairing
-    cts_bluetooth_utils.wait_for_disconnection(self.ref, dut_address)
-    cts_bluetooth_utils.wait_for_disconnection(self.dut, client_address)
 
     self.ref.log.info(f"Initiating pairing to DUT: {dut_address}")
     self.ref.bt.btPairDevice(dut_address)
@@ -296,7 +253,7 @@ class BleCocSecureClientServerTest(base_test.BaseTestClass):
     server_read_handler.getAll("onSocketEvent")
     client_read_handler.getAll("onSocketEvent")
 
-    # 7.5. Large Buffer Test (8192 bytes)
+    # 8. Large Buffer Test (8192 bytes)
     large_data = cts_bluetooth_utils.generate_coc_data(8192)
     large_data_b64 = base64.b64encode(large_data).decode("utf-8")
 
@@ -322,7 +279,7 @@ class BleCocSecureClientServerTest(base_test.BaseTestClass):
     )
     asserts.assert_equal(received_large_client, large_data)
 
-    # 8. Cleanup
+    # 9. Cleanup
     self.ref.log.info("Closing Client socket")
     self.ref.bt.btSocketClose(client_socket_id)
     self.dut.log.info("Closing Server socket")

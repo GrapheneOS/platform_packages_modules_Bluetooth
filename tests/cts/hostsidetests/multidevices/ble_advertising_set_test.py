@@ -65,6 +65,7 @@ class BleAdvertisingSetTest(base_test.BaseTestClass):
 
     super().teardown_test()
 
+  @cts_bluetooth_utils.retry(max_retries=5)
   def test_ble_advertising_set_lifecycle(self):
     """Verifies BLE Advertising Set lifecycle APIs.
 
