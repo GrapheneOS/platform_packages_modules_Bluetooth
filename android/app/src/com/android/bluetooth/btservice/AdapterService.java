@@ -723,7 +723,7 @@ public class AdapterService extends Service {
         return mServiceDiscovery;
     }
 
-    BluetoothStorageManager getStorage() {
+    public BluetoothStorageManager getStorage() {
         return mStorage;
     }
 

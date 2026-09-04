@@ -61,6 +61,7 @@ import android.provider.Settings;
 import android.util.Log;
 import android.util.proto.ProtoOutputStream;
 
+import com.android.bluetooth.BluetoothMetricsProto.BluetoothCarKitInformation;
 import com.android.bluetooth.BluetoothMetricsProto.BluetoothRemoteDeviceInformation;
 import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.BtRestrictedStatsLog;
@@ -70,6 +71,7 @@ import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.btservice.RemoteDevices;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.le_audio.LeAudioConstants;
+import com.android.bluetooth.storage.CarKitInfo;
 import com.android.internal.annotations.VisibleForTesting;
 
 import com.google.common.hash.BloomFilter;
@@ -555,7 +557,87 @@ public class MetricsLogger {
                 BluetoothRemoteDeviceInformation.ALLOWLISTED_DIS_MODEL_HASH_FIELD_NUMBER,
                 validateAndHashDisString(disModel));
 
+        // write CarKit Information
+        CarKitInfo carKitInfo = mAdapterService.getStorage().getCarKitInfo(device);
+        if (carKitInfo != null && hasAnyCarKitField(carKitInfo)) {
+            long carkitToken =
+                    proto.start(
+                            ProtoOutputStream.FIELD_TYPE_MESSAGE
+                                    | ProtoOutputStream.FIELD_COUNT_SINGLE
+                                    | BluetoothRemoteDeviceInformation
+                                            .CARKIT_INFORMATION_FIELD_NUMBER);
+
+            if (!carKitInfo.getManufacturerName().isEmpty()) {
+                writeFieldIfNotNull(
+                        proto,
+                        ProtoOutputStream.FIELD_TYPE_STRING,
+                        ProtoOutputStream.FIELD_COUNT_SINGLE,
+                        BluetoothCarKitInformation.CAR_MANUFACTURER_NAME_FIELD_NUMBER,
+                        carKitInfo.getManufacturerName());
+            }
+            if (!carKitInfo.getModelName().isEmpty()) {
+                writeFieldIfNotNull(
+                        proto,
+                        ProtoOutputStream.FIELD_TYPE_STRING,
+                        ProtoOutputStream.FIELD_COUNT_SINGLE,
+                        BluetoothCarKitInformation.CAR_MODEL_NAME_FIELD_NUMBER,
+                        carKitInfo.getModelName());
+            }
+            if (!carKitInfo.getModelYear().isEmpty()) {
+                writeFieldIfNotNull(
+                        proto,
+                        ProtoOutputStream.FIELD_TYPE_STRING,
+                        ProtoOutputStream.FIELD_COUNT_SINGLE,
+                        BluetoothCarKitInformation.CAR_MODEL_YEAR_FIELD_NUMBER,
+                        carKitInfo.getModelYear());
+            }
+            if (!carKitInfo.getHeadUnitManufacturerName().isEmpty()) {
+                writeFieldIfNotNull(
+                        proto,
+                        ProtoOutputStream.FIELD_TYPE_STRING,
+                        ProtoOutputStream.FIELD_COUNT_SINGLE,
+                        BluetoothCarKitInformation.HEAD_UNIT_MANUFACTURER_NAME_FIELD_NUMBER,
+                        carKitInfo.getHeadUnitManufacturerName());
+            }
+            if (!carKitInfo.getHeadUnitModelName().isEmpty()) {
+                writeFieldIfNotNull(
+                        proto,
+                        ProtoOutputStream.FIELD_TYPE_STRING,
+                        ProtoOutputStream.FIELD_COUNT_SINGLE,
+                        BluetoothCarKitInformation.HEAD_UNIT_MODEL_NAME_FIELD_NUMBER,
+                        carKitInfo.getHeadUnitModelName());
+            }
+            if (!carKitInfo.getHeadUnitBuild().isEmpty()) {
+                writeFieldIfNotNull(
+                        proto,
+                        ProtoOutputStream.FIELD_TYPE_STRING,
+                        ProtoOutputStream.FIELD_COUNT_SINGLE,
+                        BluetoothCarKitInformation.HEAD_UNIT_BUILD_FIELD_NUMBER,
+                        carKitInfo.getHeadUnitBuild());
+            }
+            if (!carKitInfo.getHeadUnitSoftwareVersion().isEmpty()) {
+                writeFieldIfNotNull(
+                        proto,
+                        ProtoOutputStream.FIELD_TYPE_STRING,
+                        ProtoOutputStream.FIELD_COUNT_SINGLE,
+                        BluetoothCarKitInformation.HEAD_UNIT_SOFTWARE_VERSION_FIELD_NUMBER,
+                        carKitInfo.getHeadUnitSoftwareVersion());
+            }
+
+            proto.end(carkitToken);
+        }
+
         return proto.getBytes();
+    }
+
+    private static boolean hasAnyCarKitField(CarKitInfo carKitInfo) {
+        return !carKitInfo.getManufacturerName().isEmpty()
+                || !carKitInfo.getModelName().isEmpty()
+                || !carKitInfo.getModelYear().isEmpty()
+                || !carKitInfo.getHeadUnitManufacturerName().isEmpty()
+                || !carKitInfo.getHeadUnitModelName().isEmpty()
+                || !carKitInfo.getHeadUnitBuild().isEmpty()
+                || !carKitInfo.getHeadUnitSoftwareVersion().isEmpty();
     }
 
     private int getDeviceTypeMetaData(BluetoothDevice device) {
