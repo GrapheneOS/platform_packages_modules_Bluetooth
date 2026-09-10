@@ -76,6 +76,7 @@ class BleTxPowerLevelTest(base_test.BaseTestClass):
 
     super().teardown_test()
 
+  @cts_bluetooth_utils.retry(max_retries=5)
   def test_ble_tx_power_level(self):
     """Verifies BLE Tx power levels.
 

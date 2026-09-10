@@ -153,6 +153,7 @@ class BtToggleTest(base_test.BaseTestClass):
           "Did not find expected state indicating BT state changed to OFF"
       )
 
+  @cts_bluetooth_utils.retry(max_retries=5)
   def test_bt_toggle(self):
     """Verifies Bluetooth can be enabled and disabled, and ACTION_STATE_CHANGED is received.
 

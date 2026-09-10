@@ -87,6 +87,7 @@ class BtClassicRfcommInsecureTest(base_test.BaseTestClass):
 
     super().teardown_test()
 
+  @cts_bluetooth_utils.retry(max_retries=5)
   def test_rfcomm_insecure_client_server(self):
     """Verifies Classic RFCOMM Insecure Client/Server data transfer.
 

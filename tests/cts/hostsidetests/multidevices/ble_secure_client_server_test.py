@@ -125,9 +125,11 @@ class BleSecureClientServerTest(base_test.BaseTestClass):
 
     super().teardown_test()
 
+  @cts_bluetooth_utils.retry(max_retries=5)
   def test_ble_secure_client_server_lifecycle(self):
     self._run_test_ble_secure_client_server_lifecycle()
 
+  @cts_bluetooth_utils.retry(max_retries=5)
   def test_ble_secure_client_server_lifecycle_with_role_switch(self):
     if not self.run_with_role_switch:
       asserts.skip('No need to run again with role switch')

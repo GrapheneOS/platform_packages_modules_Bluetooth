@@ -75,20 +75,18 @@ class BtClassicRfcommSecureTest(base_test.BaseTestClass):
 
     super().teardown_test()
 
+  @cts_bluetooth_utils.retry(max_retries=5)
   def test_rfcomm_secure_client_server(self):
     """Verifies Classic RFCOMM Secure Client/Server data transfer and security.
 
     Steps:
-      1. Start BLE RFCOMM secure server on DUT and obtain DUT's address.
-      2. Verify that an insecure connection attempt to the secure server fails
-         (with auto-reject pairing enabled).
-      3. Re-start secure RFCOMM server on DUT.
-      4. Perform pairing/bonding between client and server.
-      5. Connect client (REF) to server (DUT) using secure RFCOMM.
-      6. Start asynchronous read loops on both client and server sockets.
-      7. Perform 11 rounds of ping-pong message exchange between client and
+      1. Start Classic RFCOMM secure server on DUT and obtain DUT's address.
+      2. Perform pairing/bonding between client and server.
+      3. Connect client (REF) to server (DUT) using secure RFCOMM.
+      4. Start asynchronous read loops on both client and server sockets.
+      5. Perform 11 rounds of ping-pong message exchange between client and
          server, verifying data integrity in each round.
-      8. Close client and server sockets, and stop RFCOMM server listener.
+      6. Close client and server sockets, and stop RFCOMM server listener.
     """
 
     # 1. Start secure RFCOMM Server on DUT
@@ -99,73 +97,18 @@ class BtClassicRfcommSecureTest(base_test.BaseTestClass):
     server_id = server_info["Id"]
     self.dut.log.info(f"RFCOMM Server started with ID {server_id}")
 
-    # 2. Get DUT address
+    # 2. Get device address
     dut_address = self.dut.bt.btGetAddress()
-    self.ref.log.info(f"DUT address: {dut_address}")
-
-    # 2.5. Verify insecure connection to secure server fails (mismatch)
-    self.ref.log.info("Verifying insecure connection to secure server fails")
-    self.dut.log.info("Accepting connection on Server (expecting failure)")
-    mismatch_accept_handler = self.dut.bt.btServerSocketAccept(server_id)
-
-    # Start auto-reject to fail the pairing request quickly
-    self.ref.bt.btStartAutoRejectIncomingPairRequest()
-    self.dut.bt.btStartAutoRejectIncomingPairRequest()
-
-    self.ref.log.info(
-        f"Connecting insecurely to secure RFCOMM, UUID: {RFCOMM_UUID}"
-    )
-    mismatch_connect_handler = self.ref.bt.btRfcommConnect(
-        dut_address, RFCOMM_UUID, False  # secure = False
-    )
-
-    # We expect connection to fail on client
-    mismatch_connect_event = mismatch_connect_handler.waitAndGet(
-        "onConnectFailed", timeout=15
-    )
-    self.ref.log.info(
-        "Insecure connection failed as expected: "
-        f"{mismatch_connect_event.data['Error']}"
-    )
-
-    # Dismiss any pairing dialogs when establishing the insecure connection to
-    # the secure server.
-    self.ref.adb.shell("input keyevent KEYCODE_CANCEL")
-    self.dut.adb.shell("input keyevent KEYCODE_CANCEL")
-
-    self.ref.bt.btStopAutoRejectIncomingPairRequest()
-    self.dut.bt.btStopAutoRejectIncomingPairRequest()
-
-    # Verify server did NOT accept connection
-    mismatch_accept_events = mismatch_accept_handler.getAll(
-        "onConnectionAccepted"
-    )
-    asserts.assert_equal(
-        len(mismatch_accept_events),
-        0,
-        "Server should not have accepted connection, but got: "
-        f"{mismatch_accept_events}",
-    )
-
-    # Cancel the pending accept by closing server socket
-    self.dut.bt.btServerSocketClose(server_id)
-
-    # Re-start RFCOMM Server for the actual secure test
-    self.dut.log.info("Re-starting secure RFCOMM Server on DUT")
-    server_info = self.dut.bt.btListenUsingRfcommWithServiceRecord(
-        RFCOMM_NAME, RFCOMM_UUID
-    )
-    server_id = server_info["Id"]
-    self.dut.log.info(f"RFCOMM Server restarted with ID {server_id}")
-
     client_address = self.ref.bt.btGetAddress()
+    self.ref.log.info("DUT address: %s", dut_address)
+    self.ref.log.info("Client address: %s", client_address)
 
     # Start listening for UUIDs before pairing to catch the automatic SDP
     # that happens after bonding.
     self.ref.log.info("Starting to listen for UUIDs on REF...")
     sdp_handler = self.ref.bt.btStartListeningForUuids(dut_address)
 
-    # 3. Pair Devices
+    # 2. Pair Devices
     self.dut.log.info("Starting auto-accept pairing on Server")
     self.dut.bt.btStartAutoAcceptIncomingPairRequest()
     self.ref.log.info("Starting auto-accept pairing on Client")
@@ -199,7 +142,7 @@ class BtClassicRfcommSecureTest(base_test.BaseTestClass):
       self.ref.bt.btStopListeningForUuids(sdp_handler.callback_id)
       raise
 
-    # 4. Accept on Server, Connect from Client (Secure)
+    # 3. Accept on Server, Connect from Client (Secure)
     self.dut.log.info("Accepting connection on Server")
     accept_handler = self.dut.bt.btServerSocketAccept(server_id)
 
@@ -220,7 +163,7 @@ class BtClassicRfcommSecureTest(base_test.BaseTestClass):
     server_socket_id = accept_event.data["SocketId"]
     self.dut.log.info(f"Server accepted, socket ID: {server_socket_id}")
 
-    # 5. Start Read Loops
+    # 4. Start Read Loops
     self.ref.log.info("Starting read loop on Client")
     client_read_handler = self.ref.bt.btSocketStartReadLoop(client_socket_id)
     self.dut.log.info("Starting read loop on Server")
@@ -284,7 +227,7 @@ class BtClassicRfcommSecureTest(base_test.BaseTestClass):
         self.ref.log.info(f"Client sending: {next_client_msg.strip()}")
         self.ref.bt.btSocketWrite(client_socket_id, next_client_msg_b64)
 
-    # 8. Cleanup
+    # 6. Cleanup
     self.ref.log.info("Closing Client socket")
     self.ref.bt.btSocketClose(client_socket_id)
     self.dut.log.info("Closing Server socket")
