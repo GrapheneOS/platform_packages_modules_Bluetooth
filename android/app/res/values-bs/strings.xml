@@ -139,7 +139,7 @@
     <string name="auracast_notification_title" msgid="3101708313009368939">"Dostupan je prenos zvuka <xliff:g id="STREAM_NAME">%1$s</xliff:g>"</string>
     <string name="auracast_notification_subtext" msgid="4696155233480316395">"LE Audio"</string>
     <string name="auracast_connect_device_message" msgid="4461776363082532493">"Povežite LE Audio uređaj da počnete slušati"</string>
-    <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"Slušajte prenos zvuka usluge <xliff:g id="STREAM_NAME">%1$s</xliff:g> na uređaju <xliff:g id="DEVICE_NAME">%2$s</xliff:g>"</string>
+    <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"Slušajte prenos zvuka <xliff:g id="STREAM_NAME">%1$s</xliff:g> na uređaju <xliff:g id="DEVICE_NAME">%2$s</xliff:g>"</string>
     <string name="auracast_multiple_notification_title" msgid="2349651456460128518">"Dostupni su otvoreni prenosi zvuka"</string>
     <string name="auracast_multiple_listen_on_device_message" msgid="746802855378674404">"Odaberite prenos zvuka da slušate na uređaju <xliff:g id="DEVICE_NAME">%1$s</xliff:g>"</string>
     <string name="auracast_connect_action" msgid="7157544449029291355">"Poveži"</string>

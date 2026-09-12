@@ -136,7 +136,7 @@
     <string name="bluetooth_enabled_auto_on_message" msgid="2790514825041114851">"هرزمان خواستید می‌توانید این تنظیم را در «تنظیمات» تغییر دهید"</string>
     <string name="bluetooth_notification_group" msgid="7251886707585872194">"تغییر خودکار وضعیت بلوتوث"</string>
     <string name="auracast_notification_channel" msgid="5159181425358316696">"Auracast"</string>
-    <string name="auracast_notification_title" msgid="3101708313009368939">"جاری‌سازی <xliff:g id="STREAM_NAME">%1$s</xliff:g> صوتی دردسترس است"</string>
+    <string name="auracast_notification_title" msgid="3101708313009368939">"جاری‌سازی صوتی <xliff:g id="STREAM_NAME">%1$s</xliff:g> دردسترس است"</string>
     <string name="auracast_notification_subtext" msgid="4696155233480316395">"LE Audio"</string>
     <string name="auracast_connect_device_message" msgid="4461776363082532493">"‏برای شروع گوش دادن، دستگاه LE Audio را متصل کنید"</string>
     <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"به جاری‌سازی صوتی <xliff:g id="STREAM_NAME">%1$s</xliff:g> در <xliff:g id="DEVICE_NAME">%2$s</xliff:g> گوش کنید"</string>

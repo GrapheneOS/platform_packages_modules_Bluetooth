@@ -136,7 +136,7 @@
     <string name="bluetooth_enabled_auto_on_message" msgid="2790514825041114851">"Этот параметр можно в любой момент изменить в настройках."</string>
     <string name="bluetooth_notification_group" msgid="7251886707585872194">"Автоматическое изменение состояния Bluetooth"</string>
     <string name="auracast_notification_channel" msgid="5159181425358316696">"Auracast"</string>
-    <string name="auracast_notification_title" msgid="3101708313009368939">"Аудиопоток \"<xliff:g id="STREAM_NAME">%1$s</xliff:g>\" доступен"</string>
+    <string name="auracast_notification_title" msgid="3101708313009368939">"Доступен аудиопоток \"<xliff:g id="STREAM_NAME">%1$s</xliff:g>\""</string>
     <string name="auracast_notification_subtext" msgid="4696155233480316395">"LE Audio"</string>
     <string name="auracast_connect_device_message" msgid="4461776363082532493">"Чтобы начать слушать, подключите устройство с поддержкой LE Audio."</string>
     <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"Слушайте аудиопоток \"<xliff:g id="STREAM_NAME">%1$s</xliff:g>\" на устройстве \"<xliff:g id="DEVICE_NAME">%2$s</xliff:g>\"."</string>
