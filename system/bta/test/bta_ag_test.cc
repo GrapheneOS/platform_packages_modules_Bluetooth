@@ -1223,6 +1223,47 @@ TEST_F(BtaAgCmdResultTest, bta_ag_end_call_res) {
   alarm_free(p_scb->ring_timer);
 }
 
+TEST_F(BtaAgCmdResultTest, bta_ag_end_call_res_when_sco_open_and_managed_by_audio) {
+  bta_ag_set_is_sco_managed_by_audio(true);
+  bta_ag_cb.sco.state = BTA_AG_SCO_OPEN_ST;
+  bta_ag_cb.sco.p_curr_scb = p_scb;
+  p_scb->call_ind = BTA_AG_CALL_ACTIVE;
+
+  const tBTA_AG_DATA data = {.api_result = {.result = BTA_AG_END_CALL_RES}};
+  p_scb->ring_timer = alarm_new("bta_ag.scb_ring_timer");
+
+  bta_ag_result(p_scb, data);
+
+  ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
+  ASSERT_EQ(p_scb->post_sco, BTA_AG_POST_SCO_NONE);
+  ASSERT_EQ(p_scb->call_ind, BTA_AG_CALL_INACTIVE);
+  ASSERT_EQ(p_scb->callsetup_ind, BTA_AG_CALLSETUP_NONE);
+  alarm_free(p_scb->ring_timer);
+
+  bta_ag_cb.sco.state = BTA_AG_SCO_SHUTDOWN_ST;
+  bta_ag_cb.sco.p_curr_scb = nullptr;
+  bta_ag_set_is_sco_managed_by_audio(false);
+}
+
+TEST_F(BtaAgCmdResultTest, bta_ag_end_call_res_when_sco_open_and_not_managed_by_audio) {
+  bta_ag_set_is_sco_managed_by_audio(false);
+  bta_ag_cb.sco.state = BTA_AG_SCO_OPEN_ST;
+  bta_ag_cb.sco.p_curr_scb = p_scb;
+  p_scb->call_ind = BTA_AG_CALL_ACTIVE;
+
+  const tBTA_AG_DATA data = {.api_result = {.result = BTA_AG_END_CALL_RES}};
+  p_scb->ring_timer = alarm_new("bta_ag.scb_ring_timer");
+
+  bta_ag_result(p_scb, data);
+
+  ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
+  ASSERT_EQ(p_scb->post_sco, BTA_AG_POST_SCO_CALL_END);
+  alarm_free(p_scb->ring_timer);
+
+  bta_ag_cb.sco.state = BTA_AG_SCO_SHUTDOWN_ST;
+  bta_ag_cb.sco.p_curr_scb = nullptr;
+}
+
 TEST_F(BtaAgCmdResultTest, bta_ag_inband_ring_res) {
   const tBTA_AG_DATA data = {
           .api_result = {.result = BTA_AG_INBAND_RING_RES, .data = {.state = true}}};
