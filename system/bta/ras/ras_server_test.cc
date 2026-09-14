@@ -25,6 +25,7 @@
 #include "include/hardware/bluetooth.h"
 #include "internal_include/stack_config.h"
 #include "log/include/bluetooth/log.h"
+#include "stack/btm/btm_device_record.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/main_thread.h"
 #include "stack/mock/mock_stack_security_client_interface.h"
@@ -744,6 +745,77 @@ TEST_F(RasServerTest, WriteDescriptorInsufKeySize) {
           1, 1, test_address_, GetDescriptorHandle(kRasRangingDataReadyCharacteristic), 0, false,
           false, (uint8_t*)&ccc_value, sizeof(uint16_t));
   EXPECT_EQ(GATT_INSUF_KEY_SIZE, captured_status);
+}
+
+TEST_F(RasServerTest, PushProcedureDataWithPseudoAddress) {
+  RawAddress identity_address = RawAddress::FromString("AA:BB:CC:DD:EE:11").value();
+  BtmDevice device;
+  device.ble.pseudo_addr = test_address_;
+  device.ble.SetAddressType(BLE_ADDR_RANDOM);
+
+  EXPECT_CALL(btm_interface_, FindDevice(identity_address)).WillRepeatedly(Return(&device));
+
+  std::vector<uint8_t> data = {0x01, 0x02, 0x03, 0x04};
+  uint16_t procedure_counter = 0x1234;
+
+  // Enable Real-time notifications for test_address_
+  uint16_t ccc_value = GATT_CLT_CONFIG_NOTIFICATION;
+  captured_gatt_callback_->p_req_cb->write_descriptor_cb(
+          1, 1, test_address_, GetDescriptorHandle(kRasRealTimeRangingDataCharacteristic), 0, false,
+          false, (uint8_t*)&ccc_value, sizeof(uint16_t));
+
+  // Expect a notification
+  EXPECT_CALL(mock_gatt_server_interface_, HandleValueNotification(test_conn_id_, _, _)).Times(1);
+
+  GetRasServer()->PushProcedureData(identity_address, procedure_counter, true, data);
+}
+
+TEST_F(RasServerTest, PushProcedureDataWithEmptyPseudoAddress) {
+  RawAddress identity_address = test_address_;
+  BtmDevice device;
+  device.ble.pseudo_addr = RawAddress::kEmpty;
+  device.ble.SetAddressType(BLE_ADDR_PUBLIC);
+
+  EXPECT_CALL(btm_interface_, FindDevice(identity_address)).WillRepeatedly(Return(&device));
+
+  std::vector<uint8_t> data = {0x01, 0x02, 0x03, 0x04};
+  uint16_t procedure_counter = 0x1234;
+
+  // Enable Real-time notifications for test_address_
+  uint16_t ccc_value = GATT_CLT_CONFIG_NOTIFICATION;
+  captured_gatt_callback_->p_req_cb->write_descriptor_cb(
+          1, 1, test_address_, GetDescriptorHandle(kRasRealTimeRangingDataCharacteristic), 0, false,
+          false, (uint8_t*)&ccc_value, sizeof(uint16_t));
+
+  // Expect a notification
+  EXPECT_CALL(mock_gatt_server_interface_, HandleValueNotification(test_conn_id_, _, _)).Times(1);
+
+  GetRasServer()->PushProcedureData(identity_address, procedure_counter, true, data);
+}
+
+TEST_F(RasServerTest, HandleVendorSpecificReplyCompleteWithPseudoAddress) {
+  RawAddress identity_address = RawAddress::FromString("AA:BB:CC:DD:EE:11").value();
+  BtmDevice device;
+  device.ble.pseudo_addr = test_address_;
+  device.ble.SetAddressType(BLE_ADDR_RANDOM);
+
+  EXPECT_CALL(btm_interface_, FindDevice(identity_address)).WillRepeatedly(Return(&device));
+
+  std::vector<uint8_t> value1 = {0x0A, 0x0B, 0x0C};
+  std::vector<uint8_t> value2 = {0x0D, 0x0E, 0x0F};
+
+  EXPECT_CALL(mock_ras_server_callbacks_, OnVendorSpecificReply(test_address_, _)).Times(1);
+
+  captured_gatt_callback_->p_req_cb->write_characteristic_cb(
+          test_conn_id_, 1, test_address_, GetCharacteristicHandle(kVendorSpecificCharacteristic1),
+          0, false, false, value1.data(), value1.size());
+
+  captured_gatt_callback_->p_req_cb->write_characteristic_cb(
+          test_conn_id_, 2, test_address_, GetCharacteristicHandle(kVendorSpecificCharacteristic2),
+          0, false, false, value2.data(), value2.size());
+
+  EXPECT_CALL(mock_gatt_server_interface_, SendRsp(test_conn_id_, _, GATT_SUCCESS, _)).Times(1);
+  GetRasServer()->HandleVendorSpecificReplyComplete(identity_address, true);
 }
 
 }  // namespace bluetooth::ras

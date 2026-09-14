@@ -615,4 +615,59 @@ TEST_F(RasClientTestNoInit, TakNotEncryptedGattAuthReqNoMitm) {
                                       GATT_CONN_TIMEOUT);
 }
 
+TEST_F(RasClientTestNoInit, ConnectWithPseudoAddress) {
+  RawAddress identity_address = RawAddress::FromString("11:22:33:44:55:66").value();
+  RawAddress pseudo_address = RawAddress::FromString("AA:BB:CC:DD:EE:FF").value();
+  BtmDevice device;
+  device.ble.pseudo_addr = pseudo_address;
+  device.ble.SetAddressType(BLE_ADDR_RANDOM);
+
+  EXPECT_CALL(btm_interface_, FindDevice(identity_address)).WillRepeatedly(Return(&device));
+
+  // AppRegister should be triggered when Initialize
+  EXPECT_CALL(mock_gatt_interface_, AppRegister(_, _, _))
+          .WillOnce(DoAll(SaveArg<1>(&captured_gatt_callback_), Return(5)));
+  GetRasClient()->Initialize();
+  ASSERT_NE(captured_gatt_callback_, nullptr);
+  GetRasClient()->RegisterCallbacks(&mock_ras_client_callbacks_);
+
+  // Open should be triggered with pseudo_address when connect
+  EXPECT_CALL(mock_gatt_interface_, Open(_, pseudo_address, BTM_BLE_OPPORTUNISTIC)).Times(1);
+  GetRasClient()->Connect(identity_address);
+
+  // Clean up
+  EXPECT_CALL(mock_ras_client_callbacks_,
+              OnDisconnected(identity_address, RasDisconnectReason::GATT_DISCONNECT))
+          .Times(1);
+  captured_gatt_callback_->p_close_cb(test_conn_id_, GATT_SUCCESS, 0, pseudo_address,
+                                      BT_TRANSPORT_LE, GATT_CONN_TIMEOUT);
+}
+
+TEST_F(RasClientTestNoInit, ConnectWithEmptyPseudoAddress) {
+  RawAddress identity_address = RawAddress::FromString("11:22:33:44:55:66").value();
+  BtmDevice device;
+  device.ble.pseudo_addr = RawAddress::kEmpty;
+  device.ble.SetAddressType(BLE_ADDR_PUBLIC);
+
+  EXPECT_CALL(btm_interface_, FindDevice(identity_address)).WillRepeatedly(Return(&device));
+
+  // AppRegister should be triggered when Initialize
+  EXPECT_CALL(mock_gatt_interface_, AppRegister(_, _, _))
+          .WillOnce(DoAll(SaveArg<1>(&captured_gatt_callback_), Return(5)));
+  GetRasClient()->Initialize();
+  ASSERT_NE(captured_gatt_callback_, nullptr);
+  GetRasClient()->RegisterCallbacks(&mock_ras_client_callbacks_);
+
+  // Open should be triggered with identity_address when pseudo_addr is empty
+  EXPECT_CALL(mock_gatt_interface_, Open(_, identity_address, BTM_BLE_OPPORTUNISTIC)).Times(1);
+  GetRasClient()->Connect(identity_address);
+
+  // Clean up
+  EXPECT_CALL(mock_ras_client_callbacks_,
+              OnDisconnected(identity_address, RasDisconnectReason::GATT_DISCONNECT))
+          .Times(1);
+  captured_gatt_callback_->p_close_cb(test_conn_id_, GATT_SUCCESS, 0, identity_address,
+                                      BT_TRANSPORT_LE, GATT_CONN_TIMEOUT);
+}
+
 }  // namespace bluetooth::ras
