@@ -136,7 +136,7 @@
     <string name="bluetooth_enabled_auto_on_message" msgid="2790514825041114851">"คุณเปลี่ยนตัวเลือกนี้ได้ทุกเมื่อในการตั้งค่า"</string>
     <string name="bluetooth_notification_group" msgid="7251886707585872194">"การเปลี่ยนสถานะ \"อัตโนมัติ\" ของบลูทูธ"</string>
     <string name="auracast_notification_channel" msgid="5159181425358316696">"Auracast"</string>
-    <string name="auracast_notification_title" msgid="3101708313009368939">"สตรีมเสียง <xliff:g id="STREAM_NAME">%1$s</xliff:g> รายการพร้อมใช้งาน"</string>
+    <string name="auracast_notification_title" msgid="3101708313009368939">"สตรีมเสียง <xliff:g id="STREAM_NAME">%1$s</xliff:g> พร้อมใช้งาน"</string>
     <string name="auracast_notification_subtext" msgid="4696155233480316395">"LE Audio"</string>
     <string name="auracast_connect_device_message" msgid="4461776363082532493">"เชื่อมต่ออุปกรณ์ LE Audio เพื่อเริ่มฟัง"</string>
     <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"ฟังสตรีมเสียง <xliff:g id="STREAM_NAME">%1$s</xliff:g> ใน <xliff:g id="DEVICE_NAME">%2$s</xliff:g>"</string>

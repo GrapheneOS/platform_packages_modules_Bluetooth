@@ -136,7 +136,7 @@
     <string name="bluetooth_enabled_auto_on_message" msgid="2790514825041114851">"আপুনি ছেটিঙত যিকোনো সময়তে এইটো সলনি কৰিব পাৰে"</string>
     <string name="bluetooth_notification_group" msgid="7251886707585872194">"ব্লুটুথৰ স্বয়ংক্ৰিয় স্থিতি সলনি হোৱা"</string>
     <string name="auracast_notification_channel" msgid="5159181425358316696">"Auracast"</string>
-    <string name="auracast_notification_title" msgid="3101708313009368939">"<xliff:g id="STREAM_NAME">%1$s</xliff:g> টা অডিঅ’ ষ্ট্ৰীম উপলব্ধ"</string>
+    <string name="auracast_notification_title" msgid="3101708313009368939">"<xliff:g id="STREAM_NAME">%1$s</xliff:g>ৰ অডিঅ’ ষ্ট্ৰীম উপলব্ধ"</string>
     <string name="auracast_notification_subtext" msgid="4696155233480316395">"LE অডিঅ’"</string>
     <string name="auracast_connect_device_message" msgid="4461776363082532493">"শুনা আৰম্ভ কৰিবলৈ এটা LE অডিঅ’ ডিভাইচ সংযোগ কৰক"</string>
     <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"আপোনাৰ <xliff:g id="DEVICE_NAME">%2$s</xliff:g>ত <xliff:g id="STREAM_NAME">%1$s</xliff:g>ৰ অডিঅ’ ষ্ট্ৰীম শুনক"</string>

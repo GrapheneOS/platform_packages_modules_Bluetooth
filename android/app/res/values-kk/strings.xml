@@ -141,7 +141,7 @@
     <string name="auracast_connect_device_message" msgid="4461776363082532493">"Тыңдауды бастау үшін LE Audio құрылғысын қосыңыз."</string>
     <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"<xliff:g id="STREAM_NAME">%1$s</xliff:g> аудио трансляциясын <xliff:g id="DEVICE_NAME">%2$s</xliff:g> құрылғысынан тыңдаңыз."</string>
     <string name="auracast_multiple_notification_title" msgid="2349651456460128518">"Қолжетімді ашық аудио трансляциялар"</string>
-    <string name="auracast_multiple_listen_on_device_message" msgid="746802855378674404">"<xliff:g id="DEVICE_NAME">%1$s</xliff:g> құрылғысында тыңдау үшін аудио трансляциясын таңдаңыз."</string>
+    <string name="auracast_multiple_listen_on_device_message" msgid="746802855378674404">"<xliff:g id="DEVICE_NAME">%1$s</xliff:g> құрылғысында тыңдайтын аудио трансляцияны таңдаңыз."</string>
     <string name="auracast_connect_action" msgid="7157544449029291355">"Қосылу"</string>
     <string name="auracast_connection_failed_message" msgid="6490085541428198952">"<xliff:g id="DEVICE_NAME">%2$s</xliff:g> құрылғысындағы <xliff:g id="STREAM_NAME">%1$s</xliff:g> аудио трансляциясына қосылу мүмкін болмады."</string>
     <string name="auracast_poor_quality_toast" msgid="5636961387582469837">"Сигнал әлсіз болғандықтан, аудио трансляция ажыратылды."</string>
