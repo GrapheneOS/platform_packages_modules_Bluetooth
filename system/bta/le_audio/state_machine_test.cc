@@ -1046,12 +1046,19 @@ protected:
     SyncOnMainLoop();
   }
 
-  void InjectStreamingStateFroActiveAses_andWait(LeAudioDeviceGroup* group, LeAudioDevice* device) {
+  void InjectStreamingStateFroActiveAses_andWait(
+          LeAudioDeviceGroup* group, LeAudioDevice* device,
+          uint8_t directions = types::kLeAudioDirectionBoth) {
     for (auto& ase : device->ases_) {
       if (!ase.active) {
         continue;
       }
-      log::info("ID : {},  status {}", ase.id, bluetooth::common::ToString(ase.state));
+      if (!(ase.direction & directions)) {
+        continue;
+      }
+      log::info("ID : {},  state {}, directions {}, directions to stream: {}", ase.id,
+                bluetooth::common::ToString(ase.state), ase.direction, directions);
+
       client_parser::ascs::ase_transient_state_params params;
 
       InjectAseStateNotification(&ase, device, group, ascs::kAseStateStreaming, &params);
@@ -1059,12 +1066,19 @@ protected:
     SyncOnMainLoop();
   }
 
-  void InjectEnablingStateFroActiveAses_andWait(LeAudioDeviceGroup* group, LeAudioDevice* device) {
+  void InjectEnablingStateFroActiveAses_andWait(LeAudioDeviceGroup* group, LeAudioDevice* device,
+                                                uint8_t directions = types::kLeAudioDirectionBoth) {
     for (auto& ase : device->ases_) {
       if (!ase.active) {
         continue;
       }
-      log::info("ID : {},  status {}", ase.id, bluetooth::common::ToString(ase.state));
+
+      if (!(ase.direction & directions)) {
+        continue;
+      }
+
+      log::info("ID : {}, directions: {} state {}, directions to enable: {}", ase.id, ase.direction,
+                bluetooth::common::ToString(ase.state), directions);
       client_parser::ascs::ase_transient_state_params enable_params;
 
       InjectAseStateNotification(&ase, device, group, ascs::kAseStateEnabling, &enable_params);
@@ -1927,6 +1941,14 @@ protected:
       default:
         break;
     };
+  }
+
+  void ClearEnableHandler(void) {
+    ON_CALL(ase_ctp_handler, AseCtpEnableHandler)
+            .WillByDefault(Invoke(
+                    [/*this*/](LeAudioDevice* /*device*/, const std::vector<uint8_t>& /*value*/,
+                               GATT_WRITE_OP_CB /*cb*/,
+                               void* /*cb_data*/) { log::info("Enable Handler is empty"); }));
   }
 
   void PrepareEnableHandler(
@@ -10132,7 +10154,7 @@ TEST_F(StateMachineTest, StartStreamBidirectional_enableOnlyRemoteSinkFirst) {
   }
   ASSERT_EQ(expected_devices_written, num_devices);
 
-  // validate group status. Times 2 is only because this unitest does not support mainloop.
+  // validate group status.
   EXPECT_CALL(mock_callbacks_,
               StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING));
 
@@ -10288,9 +10310,12 @@ TEST_F(StateMachineTest, StartStreamBidirectional_DisableAndEnableSink) {
   }
   ASSERT_EQ(expected_devices_written, num_devices);
 
-  // validate group status. Times 2 is only because this unitest does not support mainloop.
+  // validate group status.
   EXPECT_CALL(mock_callbacks_,
               StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING));
+
+  EXPECT_CALL(*mock_iso_manager_, CreateCig(_, _, _)).Times(1);
+  EXPECT_CALL(*mock_iso_manager_, EstablishCis(_)).Times(1);
 
   log::info("Start the configuration and stream LIVE content");
   StartStream_onMainloop(group, context_type,
@@ -10298,6 +10323,7 @@ TEST_F(StateMachineTest, StartStreamBidirectional_DisableAndEnableSink) {
                           .source = types::AudioContexts(context_type)});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  Mock::VerifyAndClearExpectations(mock_iso_manager_);
   VerifyAllTheCisesAreAssigned(group);
 
   log::debug("Make sure both directions are configured");
@@ -10311,6 +10337,7 @@ TEST_F(StateMachineTest, StartStreamBidirectional_DisableAndEnableSink) {
   ASSERT_EQ(group->GetActiveEnabledDirections(), bluetooth::le_audio::types::kLeAudioDirectionBoth);
 
   log::debug("Disable Remote Sink");
+  EXPECT_CALL(*mock_iso_manager_, DisconnectCis(_, _)).Times(0);
   EXPECT_CALL(mock_callbacks_,
               StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING))
           .Times(0);
@@ -10319,12 +10346,15 @@ TEST_F(StateMachineTest, StartStreamBidirectional_DisableAndEnableSink) {
   DisableStreamDirection_onMainloop(group, bluetooth::le_audio::types::kLeAudioDirectionSink);
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  Mock::VerifyAndClearExpectations(mock_iso_manager_);
 
   log::debug("Make sure there are Active QOS Configured ASES in Remote Sink Direction");
   ASSERT_EQ(group->GetActiveQoSConfiguredDirections(),
             bluetooth::le_audio::types::kLeAudioDirectionSink);
   log::debug("Enable Remote Sink");
 
+  EXPECT_CALL(*mock_iso_manager_, EstablishCis(_)).Times(0);
+  EXPECT_CALL(*mock_iso_manager_, SetupIsoDataPath(_, _)).Times(0);
   EXPECT_CALL(mock_callbacks_,
               StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING))
           .Times(1);
@@ -10333,6 +10363,7 @@ TEST_F(StateMachineTest, StartStreamBidirectional_DisableAndEnableSink) {
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
   Mock::VerifyAndClearExpectations(&gatt_queue);
+  Mock::VerifyAndClearExpectations(mock_iso_manager_);
 }
 
 TEST_F(StateMachineTest, StartStreamBidirectional_DisableAndEnableSource) {
@@ -10383,9 +10414,12 @@ TEST_F(StateMachineTest, StartStreamBidirectional_DisableAndEnableSource) {
   }
   ASSERT_EQ(expected_devices_written, num_devices);
 
-  // validate group status. Times 2 is only because this unitest does not support mainloop.
+  // validate group status.
   EXPECT_CALL(mock_callbacks_,
               StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING));
+
+  EXPECT_CALL(*mock_iso_manager_, CreateCig(_, _, _)).Times(1);
+  EXPECT_CALL(*mock_iso_manager_, EstablishCis(_)).Times(1);
 
   log::info("Start the configuration and stream LIVE content");
   StartStream_onMainloop(group, context_type,
@@ -10393,6 +10427,7 @@ TEST_F(StateMachineTest, StartStreamBidirectional_DisableAndEnableSource) {
                           .source = types::AudioContexts(context_type)});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  Mock::VerifyAndClearExpectations(mock_iso_manager_);
   VerifyAllTheCisesAreAssigned(group);
 
   log::debug("Make sure both directions are configured");
@@ -10404,6 +10439,7 @@ TEST_F(StateMachineTest, StartStreamBidirectional_DisableAndEnableSource) {
 
   log::debug("Make sure all directions are enabled");
   ASSERT_EQ(group->GetActiveEnabledDirections(), bluetooth::le_audio::types::kLeAudioDirectionBoth);
+  EXPECT_CALL(*mock_iso_manager_, DisconnectCis(_, _)).Times(0);
 
   log::debug("Disable Remote Sink");
   EXPECT_CALL(mock_callbacks_,
@@ -10414,11 +10450,14 @@ TEST_F(StateMachineTest, StartStreamBidirectional_DisableAndEnableSource) {
   DisableStreamDirection_onMainloop(group, bluetooth::le_audio::types::kLeAudioDirectionSource);
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  Mock::VerifyAndClearExpectations(mock_iso_manager_);
 
   log::debug("Make sure there are Active QOS Configured ASES in Remote Source Direction");
   ASSERT_EQ(group->GetActiveQoSConfiguredDirections(),
             bluetooth::le_audio::types::kLeAudioDirectionSource);
   log::debug("Enable Remote Source");
+  EXPECT_CALL(*mock_iso_manager_, EstablishCis(_)).Times(0);
+  EXPECT_CALL(*mock_iso_manager_, SetupIsoDataPath(_, _)).Times(0);
   EXPECT_CALL(mock_callbacks_,
               StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING))
           .Times(1);
@@ -10427,6 +10466,7 @@ TEST_F(StateMachineTest, StartStreamBidirectional_DisableAndEnableSource) {
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
   Mock::VerifyAndClearExpectations(&gatt_queue);
+  Mock::VerifyAndClearExpectations(mock_iso_manager_);
 }
 
 TEST_F(StateMachineTest, StartStreamBidirectional_DisableAndReleaseSource) {
@@ -10477,7 +10517,7 @@ TEST_F(StateMachineTest, StartStreamBidirectional_DisableAndReleaseSource) {
   }
   ASSERT_EQ(expected_devices_written, num_devices);
 
-  // validate group status. Times 2 is only because this unitest does not support mainloop.
+  // validate group status.
   EXPECT_CALL(mock_callbacks_,
               StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING));
 
@@ -10661,7 +10701,7 @@ TEST_F(StateMachineTest, StartStreamBidirectional_QuickDisableAndEnableSource) {
   }
   ASSERT_EQ(expected_devices_written, num_devices);
 
-  // validate group status. Times 2 is only because this unitest does not support mainloop.
+  // validate group status.
   EXPECT_CALL(mock_callbacks_,
               StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING));
 
@@ -10692,6 +10732,452 @@ TEST_F(StateMachineTest, StartStreamBidirectional_QuickDisableAndEnableSource) {
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
   Mock::VerifyAndClearExpectations(&gatt_queue);
+}
+
+TEST_F(StateMachineTest, StartStreamBidirectional_DisableBothDirections) {
+  const auto context_type = kContextTypeLive;
+  const auto leaudio_group_id = 6;
+  const auto num_devices = 2;
+  enabled_directions_ = bluetooth::le_audio::types::kLeAudioDirectionBoth;
+
+  /* Scenario:
+   * 1. Start Streaming bidirectional scenario for Live
+   * 2. Disable Both Direction
+   */
+
+  // Prepare multiple fake connected devices in a group
+  auto* group = PrepareSingleTestDeviceGroup(leaudio_group_id, context_type, num_devices);
+  ASSERT_EQ(group->Size(), num_devices);
+
+  PrepareConfigureCodecHandler(group, 0, true);
+  PrepareConfigureQosHandler(group);
+  PrepareEnableHandler(group);
+  PrepareDisableHandler(group);
+  PrepareReleaseHandler(group);
+  PrepareReceiverStartReadyHandler(group);
+  PrepareReceiverStopReady(group);
+
+  InjectInitialIdleNotification(group);
+
+  auto* leAudioDevice = group->GetFirstDevice();
+  LeAudioDevice* firstDevice = leAudioDevice;
+  LeAudioDevice* secondDevice = group->GetNextDevice(firstDevice);
+  ASSERT_NE(firstDevice, nullptr);
+  ASSERT_NE(secondDevice, nullptr);
+
+  auto expected_devices_written = 0;
+  while (leAudioDevice) {
+    /* Three Writes:
+     * 1. Codec configure
+     * 2: Codec QoS
+     * 3: Enabling Both Directions;
+     * 4. Receiver Start Ready
+     * 5. Disable Source
+     * 6. ReceiverStopReady
+     * 7. Disable Sink
+     */
+    EXPECT_CALL(gatt_queue,
+                WriteCharacteristic(leAudioDevice->conn_id_, leAudioDevice->ctp_hdls_.val_hdl, _,
+                                    GATT_WRITE_NO_RSP, _, _))
+            .Times(7);
+    expected_devices_written++;
+    leAudioDevice = group->GetNextDevice(leAudioDevice);
+  }
+  ASSERT_EQ(expected_devices_written, num_devices);
+
+  // validate group status.
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING));
+
+  EXPECT_CALL(*mock_iso_manager_, CreateCig(_, _, _)).Times(1);
+  EXPECT_CALL(*mock_iso_manager_, EstablishCis(_)).Times(1);
+  EXPECT_CALL(*mock_iso_manager_, SetupIsoDataPath(_, _)).Times(4);
+  EXPECT_CALL(*mock_iso_manager_, RemoveIsoDataPath(_, _)).Times(0);
+
+  log::info("Start the configuration and stream LIVE content");
+  StartStream_onMainloop(group, context_type,
+                         {.sink = types::AudioContexts(context_type),
+                          .source = types::AudioContexts(context_type)});
+
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  Mock::VerifyAndClearExpectations(mock_iso_manager_);
+  VerifyAllTheCisesAreAssigned(group);
+
+  log::debug("Make sure both directions are configured");
+  auto group_config = group->GetCachedConfiguration(group->GetConfigurationContextType());
+  ASSERT_NE(group_config, nullptr);
+  auto [sink_is_enabled, source_is_enabled] = group_config->getDirections();
+  ASSERT_TRUE(sink_is_enabled);
+  ASSERT_TRUE(source_is_enabled);
+
+  log::debug("Make sure all directions are enabled");
+  ASSERT_EQ(group->GetActiveEnabledDirections(), bluetooth::le_audio::types::kLeAudioDirectionBoth);
+
+  log::debug("Disable Remote Source");
+  EXPECT_CALL(*mock_iso_manager_, DisconnectCis(_, _)).Times(0);
+  EXPECT_CALL(*mock_iso_manager_, RemoveIsoDataPath(_, _)).Times(0);
+
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING))
+          .Times(0);
+
+  log::debug("Simulate Sink and Source are disabled on Audio Hal side");
+  enabled_directions_ = 0;
+  DisableStreamDirection_onMainloop(group, bluetooth::le_audio::types::kLeAudioDirectionSource);
+
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  Mock::VerifyAndClearExpectations(mock_iso_manager_);
+
+  log::debug("Disable Remote Sink");
+  EXPECT_CALL(*mock_iso_manager_, DisconnectCis(_, _)).Times(0);
+  EXPECT_CALL(*mock_iso_manager_, RemoveIsoDataPath(_, _)).Times(0);
+
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING))
+          .Times(0);
+
+  DisableStreamDirection_onMainloop(group, bluetooth::le_audio::types::kLeAudioDirectionSink);
+
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  Mock::VerifyAndClearExpectations(mock_iso_manager_);
+
+  log::debug("Make sure there are Active QOS Configured ASES in Both Directions");
+  ASSERT_EQ(group->GetActiveQoSConfiguredDirections(),
+            bluetooth::le_audio::types::kLeAudioDirectionBoth);
+
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  Mock::VerifyAndClearExpectations(&gatt_queue);
+  Mock::VerifyAndClearExpectations(mock_iso_manager_);
+
+  log::info(
+          "Verify GROUP is in QoS Configured state and each of the device have Active ASEs and CIS "
+          "exists");
+  ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED);
+  int num_of_active_ases_found = 0;
+  for (const auto& ase : firstDevice->ases_) {
+    if (ase.active) {
+      num_of_active_ases_found++;
+      ASSERT_TRUE(ase.cis_state == types::CisState::CONNECTED);
+    }
+  }
+  ASSERT_EQ(num_of_active_ases_found, 2);
+
+  num_of_active_ases_found = 0;
+  for (const auto& ase : secondDevice->ases_) {
+    if (ase.active) {
+      num_of_active_ases_found++;
+      ASSERT_TRUE(ase.cis_state == types::CisState::CONNECTED);
+    }
+  }
+  ASSERT_EQ(num_of_active_ases_found, 2);
+}
+
+TEST_F(StateMachineTest, StartStreamBidirectional_DisableAndEnableBothDirections) {
+  const auto context_type = kContextTypeLive;
+  const auto leaudio_group_id = 6;
+  const auto num_devices = 2;
+  enabled_directions_ = bluetooth::le_audio::types::kLeAudioDirectionBoth;
+
+  /* Scenario:
+   * 1. Start Streaming bidirectional scenario for Live
+   * 2. Disable Remote Source Direction
+   * 3. Enable Remote Source Direction - BUT Simulate remote did not yet response.
+   * 4. Disable Remote Sink Direction and Simulate this ASE moves to QoS Configured state
+   * 5. Now Simulate Remote Response for Enable Source Direction.
+   */
+
+  // Prepare multiple fake connected devices in a group
+  auto* group = PrepareSingleTestDeviceGroup(leaudio_group_id, context_type, num_devices);
+  ASSERT_EQ(group->Size(), num_devices);
+
+  PrepareConfigureCodecHandler(group, 0, true);
+  PrepareConfigureQosHandler(group);
+  PrepareEnableHandler(group);
+  PrepareDisableHandler(group);
+  PrepareReleaseHandler(group);
+  PrepareReceiverStartReadyHandler(group);
+  PrepareReceiverStopReady(group);
+
+  InjectInitialIdleNotification(group);
+
+  auto* leAudioDevice = group->GetFirstDevice();
+  LeAudioDevice* firstDevice = leAudioDevice;
+  LeAudioDevice* secondDevice = group->GetNextDevice(leAudioDevice);
+  ASSERT_NE(firstDevice, nullptr);
+  ASSERT_NE(secondDevice, nullptr);
+
+  auto expected_devices_written = 0;
+  while (leAudioDevice) {
+    /* Three Writes:
+     * 1. Codec configure
+     * 2: Codec QoS
+     * 3: Enabling Both Directions;
+     * 4. Receiver Start Ready
+     * 5. Disable Source
+     * 6. ReceiverStopReady
+     * 7. Enable Source
+     * 8. Disable Sink
+     * 9. ReceiverStartReady
+     */
+    EXPECT_CALL(gatt_queue,
+                WriteCharacteristic(leAudioDevice->conn_id_, leAudioDevice->ctp_hdls_.val_hdl, _,
+                                    GATT_WRITE_NO_RSP, _, _))
+            .Times(9);
+    expected_devices_written++;
+    leAudioDevice = group->GetNextDevice(leAudioDevice);
+  }
+  ASSERT_EQ(expected_devices_written, num_devices);
+
+  // validate group status.
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING));
+
+  EXPECT_CALL(*mock_iso_manager_, CreateCig(_, _, _)).Times(1);
+  EXPECT_CALL(*mock_iso_manager_, EstablishCis(_)).Times(1);
+  EXPECT_CALL(*mock_iso_manager_, SetupIsoDataPath(_, _)).Times(4);
+  EXPECT_CALL(*mock_iso_manager_, RemoveIsoDataPath(_, _)).Times(0);
+
+  log::info("Start the configuration and stream LIVE content");
+  StartStream_onMainloop(group, context_type,
+                         {.sink = types::AudioContexts(context_type),
+                          .source = types::AudioContexts(context_type)});
+
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  Mock::VerifyAndClearExpectations(mock_iso_manager_);
+  VerifyAllTheCisesAreAssigned(group);
+
+  log::debug("Make sure both directions are configured");
+  auto group_config = group->GetCachedConfiguration(group->GetConfigurationContextType());
+  ASSERT_NE(group_config, nullptr);
+  auto [sink_is_enabled, source_is_enabled] = group_config->getDirections();
+  ASSERT_TRUE(sink_is_enabled);
+  ASSERT_TRUE(source_is_enabled);
+
+  log::debug("Make sure all directions are enabled");
+  ASSERT_EQ(group->GetActiveEnabledDirections(), bluetooth::le_audio::types::kLeAudioDirectionBoth);
+
+  log::debug("Disable Remote Source");
+  EXPECT_CALL(*mock_iso_manager_, DisconnectCis(_, _)).Times(0);
+  EXPECT_CALL(*mock_iso_manager_, RemoveIsoDataPath(_, _)).Times(0);
+
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING))
+          .Times(0);
+
+  log::debug("Simulate Sink and Source are disabled on Audio Hal side");
+  enabled_directions_ = 0;
+  DisableStreamDirection_onMainloop(group, bluetooth::le_audio::types::kLeAudioDirectionSource);
+
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  Mock::VerifyAndClearExpectations(mock_iso_manager_);
+
+  log::debug("Enable Remote Source - keep remote not responding");
+  ClearEnableHandler();
+  EXPECT_CALL(*mock_iso_manager_, EstablishCis(_)).Times(0);
+  EXPECT_CALL(*mock_iso_manager_, SetupIsoDataPath(_, _)).Times(0);
+  EXPECT_CALL(*mock_iso_manager_, RemoveIsoDataPath(_, _)).Times(0);
+
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING))
+          .Times(0);
+  enabled_directions_ = bluetooth::le_audio::types::kLeAudioDirectionSource;
+  EnableStreamDirection_onMainloop(group, bluetooth::le_audio::types::kLeAudioDirectionSource);
+
+  log::debug("Disable Remote Sink");
+  EXPECT_CALL(*mock_iso_manager_, DisconnectCis(_, _)).Times(0);
+  EXPECT_CALL(*mock_iso_manager_, SetupIsoDataPath(_, _)).Times(0);
+  EXPECT_CALL(*mock_iso_manager_, RemoveIsoDataPath(_, _)).Times(0);
+
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING))
+          .Times(0);
+
+  DisableStreamDirection_onMainloop(group, bluetooth::le_audio::types::kLeAudioDirectionSink);
+
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  Mock::VerifyAndClearExpectations(mock_iso_manager_);
+
+  log::debug("Make sure there are Active QOS Configured ASES in Both Directions");
+  ASSERT_EQ(group->GetActiveQoSConfiguredDirections(),
+            bluetooth::le_audio::types::kLeAudioDirectionBoth);
+
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  Mock::VerifyAndClearExpectations(mock_iso_manager_);
+
+  log::debug("Inject Enabling state for Source direction");
+
+  EXPECT_CALL(*mock_iso_manager_, EstablishCis(_)).Times(0);
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING))
+          .Times(1);
+
+  InjectEnablingStateFroActiveAses_andWait(group, firstDevice, types::kLeAudioDirectionSource);
+  InjectEnablingStateFroActiveAses_andWait(group, secondDevice, types::kLeAudioDirectionSource);
+
+  Mock::VerifyAndClearExpectations(&gatt_queue);
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+}
+
+TEST_F(StateMachineTest, StartStreamBidirectional_DisableBothEnableSinkOnly) {
+  const auto context_type = kContextTypeLive;
+  const auto leaudio_group_id = 6;
+  const auto num_devices = 2;
+  enabled_directions_ = bluetooth::le_audio::types::kLeAudioDirectionBoth;
+
+  /* Scenario:
+   * 1. Start Streaming bidirectional scenario for Live
+   * 2. Disable both directions
+   * 3. Enable Remote Sink only
+   */
+
+  // Prepare multiple fake connected devices in a group
+  auto* group = PrepareSingleTestDeviceGroup(leaudio_group_id, context_type, num_devices);
+  ASSERT_EQ(group->Size(), num_devices);
+
+  PrepareConfigureCodecHandler(group, 0, true);
+  PrepareConfigureQosHandler(group);
+  PrepareEnableHandler(group);
+  PrepareDisableHandler(group);
+  PrepareReleaseHandler(group);
+  PrepareReceiverStartReadyHandler(group);
+  PrepareReceiverStopReady(group);
+
+  InjectInitialIdleNotification(group);
+
+  auto* leAudioDevice = group->GetFirstDevice();
+  LeAudioDevice* firstDevice = leAudioDevice;
+  LeAudioDevice* secondDevice = group->GetNextDevice(leAudioDevice);
+  ASSERT_NE(firstDevice, nullptr);
+  ASSERT_NE(secondDevice, nullptr);
+
+  auto expected_devices_written = 0;
+  while (leAudioDevice) {
+    /* Three Writes:
+     * 1. Codec configure
+     * 2: Codec QoS
+     * 3: Enabling Both Directions;
+     * 4. Receiver Start Ready
+     * 5. Disable Source
+     * 6. ReceiverStopReady
+     * 7. Disable Sink
+     * 8. Enable Sink
+     */
+    EXPECT_CALL(gatt_queue,
+                WriteCharacteristic(leAudioDevice->conn_id_, leAudioDevice->ctp_hdls_.val_hdl, _,
+                                    GATT_WRITE_NO_RSP, _, _))
+            .Times(8);
+    expected_devices_written++;
+    leAudioDevice = group->GetNextDevice(leAudioDevice);
+  }
+  ASSERT_EQ(expected_devices_written, num_devices);
+
+  // validate group status.
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING));
+
+  EXPECT_CALL(*mock_iso_manager_, CreateCig(_, _, _)).Times(1);
+  EXPECT_CALL(*mock_iso_manager_, EstablishCis(_)).Times(1);
+  EXPECT_CALL(*mock_iso_manager_, SetupIsoDataPath(_, _)).Times(4);
+  EXPECT_CALL(*mock_iso_manager_, RemoveIsoDataPath(_, _)).Times(0);
+
+  log::info("Start the configuration and stream LIVE content");
+  StartStream_onMainloop(group, context_type,
+                         {.sink = types::AudioContexts(context_type),
+                          .source = types::AudioContexts(context_type)});
+
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  Mock::VerifyAndClearExpectations(mock_iso_manager_);
+  VerifyAllTheCisesAreAssigned(group);
+
+  log::debug("Make sure both directions are configured");
+  auto group_config = group->GetCachedConfiguration(group->GetConfigurationContextType());
+  ASSERT_NE(group_config, nullptr);
+  auto [sink_is_enabled, source_is_enabled] = group_config->getDirections();
+  ASSERT_TRUE(sink_is_enabled);
+  ASSERT_TRUE(source_is_enabled);
+
+  log::debug("Make sure all directions are enabled");
+  ASSERT_EQ(group->GetActiveEnabledDirections(), bluetooth::le_audio::types::kLeAudioDirectionBoth);
+
+  log::debug("Disable Remote Source");
+  EXPECT_CALL(*mock_iso_manager_, DisconnectCis(_, _)).Times(0);
+  EXPECT_CALL(*mock_iso_manager_, SetupIsoDataPath(_, _)).Times(0);
+  EXPECT_CALL(*mock_iso_manager_, RemoveIsoDataPath(_, _)).Times(0);
+
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING))
+          .Times(0);
+
+  log::debug("Simulate Sink and Source are disabled on Audio Hal side");
+  enabled_directions_ = 0;
+  DisableStreamDirection_onMainloop(group, bluetooth::le_audio::types::kLeAudioDirectionSource);
+
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  Mock::VerifyAndClearExpectations(mock_iso_manager_);
+
+  log::debug("Disable Remote Sink");
+  EXPECT_CALL(*mock_iso_manager_, DisconnectCis(_, _)).Times(0);
+  EXPECT_CALL(*mock_iso_manager_, SetupIsoDataPath(_, _)).Times(0);
+  EXPECT_CALL(*mock_iso_manager_, RemoveIsoDataPath(_, _)).Times(0);
+
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING))
+          .Times(0);
+  DisableStreamDirection_onMainloop(group, bluetooth::le_audio::types::kLeAudioDirectionSink);
+
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  Mock::VerifyAndClearExpectations(mock_iso_manager_);
+
+  log::debug("Make sure there are Active QOS Configured ASES in Both Directions");
+  ASSERT_EQ(group->GetActiveQoSConfiguredDirections(),
+            bluetooth::le_audio::types::kLeAudioDirectionBoth);
+
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  Mock::VerifyAndClearExpectations(mock_iso_manager_);
+
+  log::debug("Enable Remote Sink");
+
+  PrepareEnableHandler(group, 0, /*inject enabling*/ true, /* inject_streaming */ false);
+
+  EXPECT_CALL(*mock_iso_manager_, EstablishCis(_)).Times(0);
+  EXPECT_CALL(*mock_iso_manager_, SetupIsoDataPath(_, _)).Times(0);
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING))
+          .Times(0);
+  enabled_directions_ = bluetooth::le_audio::types::kLeAudioDirectionSink;
+  EnableStreamDirection_onMainloop(group, bluetooth::le_audio::types::kLeAudioDirectionSink);
+
+  Mock::VerifyAndClearExpectations(mock_iso_manager_);
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+
+  log::debug("Verify Sink ASEs are in the Enabling state");
+
+  int num_of_active_ases_found = 0;
+  for (const auto& ase : firstDevice->ases_) {
+    if (ase.active && ase.direction == types::kLeAudioDirectionSink) {
+      num_of_active_ases_found++;
+      ASSERT_TRUE(ase.cis_state == types::CisState::CONNECTED);
+      ASSERT_TRUE(ase.state == types::AseState::BTA_LE_AUDIO_ASE_STATE_ENABLING);
+    }
+  }
+  ASSERT_EQ(num_of_active_ases_found, 1);
+
+  num_of_active_ases_found = 0;
+  for (const auto& ase : secondDevice->ases_) {
+    if (ase.active && ase.direction == types::kLeAudioDirectionSink) {
+      num_of_active_ases_found++;
+      ASSERT_TRUE(ase.cis_state == types::CisState::CONNECTED);
+      ASSERT_TRUE(ase.state == types::AseState::BTA_LE_AUDIO_ASE_STATE_ENABLING);
+    }
+  }
+  ASSERT_EQ(num_of_active_ases_found, 1);
+
+  log::debug("Inject STREAMING state on SINK Ases");
+  InjectStreamingStateFroActiveAses_andWait(group, firstDevice, types::kLeAudioDirectionSink);
+  InjectStreamingStateFroActiveAses_andWait(group, secondDevice, types::kLeAudioDirectionSink);
+
+  Mock::VerifyAndClearExpectations(&gatt_queue);
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
 }
 
 TEST_F(StateMachineTest, StartStreamAfterConfigure) {

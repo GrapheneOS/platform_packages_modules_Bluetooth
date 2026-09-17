@@ -2269,7 +2269,9 @@ private:
     return true;
   }
 
-  static bool CisCreate(LeAudioDeviceGroup* group) {
+  enum class CisCreateResult { OK, FAILED, SOME_ALREADY_CONNECTED };
+
+  static CisCreateResult CisCreate(LeAudioDeviceGroup* group) {
     LeAudioDevice* leAudioDevice = group->GetFirstActiveDevice();
     struct ase* ase;
     std::vector<EXT_CIS_CREATE_CFG> conn_pairs;
@@ -2280,13 +2282,20 @@ private:
     if (group->cig.GetState() != CigState::CREATED) {
       log::error("CIG is not created for group_id {}", group->group_id_);
       group->PrintDebugState();
-      return false;
+      return CisCreateResult::FAILED;
     }
+
+    bool any_already_connected = false;
 
     do {
       ase = leAudioDevice->GetFirstActiveAse();
       log::assert_that(ase, "shouldn't be called without an active ASE");
       do {
+        if (ase->cis_state == CisState::CONNECTED) {
+          any_already_connected = true;
+          continue;
+        }
+
         /* First is ase pair is Sink, second Source */
         auto ases_pair = leAudioDevice->GetAsesByCisConnHdl(ase->cis_conn_hdl);
 
@@ -2309,6 +2318,12 @@ private:
       } while ((ase = leAudioDevice->GetNextActiveAse(ase)));
     } while ((leAudioDevice = group->GetNextActiveDevice(leAudioDevice)));
 
+    if (conn_pairs.empty()) {
+      log::info("Required CISes for group_id {} are {}.", group->group_id_,
+                any_already_connected ? "some already connected" : "connecting");
+      return any_already_connected ? CisCreateResult::SOME_ALREADY_CONNECTED : CisCreateResult::OK;
+    }
+
     uint8_t config_id = kDefaultConfigId;
     if (group->IsIsoParameterUpdateSupported()) {
       auto entry = ConfigIdManager::GetInstance()->AcquireConfigEntry(group);
@@ -2320,7 +2335,7 @@ private:
     IsoManager::GetInstance()->EstablishCis(
             {.config_id = config_id, .conn_pairs = std::move(conn_pairs)});
 
-    return true;
+    return any_already_connected ? CisCreateResult::SOME_ALREADY_CONNECTED : CisCreateResult::OK;
   }
 
   static void PrepareIsoDataPath(int group_id, LeAudioDevice* leAudioDevice, struct ase* ase) {
@@ -4073,6 +4088,17 @@ private:
     }
   }
 
+  void PrepareAndSendReceiverStartReadyToTheGroup(LeAudioDeviceGroup* group) {
+    auto* leAudioDevice = group->GetFirstActiveDevice();
+    log::assert_that(leAudioDevice, "Shouldn't be called without an active device.");
+
+    for (; leAudioDevice; leAudioDevice = group->GetNextActiveDevice(leAudioDevice)) {
+      if (auto* ase = leAudioDevice->GetFirstActiveAse()) {
+        PrepareAndSendReceiverStartReady(leAudioDevice, ase);
+      }
+    }
+  }
+
   void PrepareAndSendReceiverStartReady(LeAudioDevice* leAudioDevice, struct ase* ase) {
     std::vector<uint8_t> ids;
     std::vector<uint8_t> value;
@@ -4083,6 +4109,10 @@ private:
     do {
       if (ase->direction == bluetooth::le_audio::types::kLeAudioDirectionSource) {
         if (ase->expected_state != AseState::BTA_LE_AUDIO_ASE_STATE_ENABLING) {
+          continue;
+        }
+        /* CIS needs to be connected to send Receiver Start Ready */
+        if (ase->cis_state != CisState::CONNECTED) {
           continue;
         }
         stream << "ASE_ID " << +ase->id << ",";
@@ -4543,9 +4573,16 @@ private:
     }
 
     /* Try to create CISes for the group */
-    if (!CisCreate(group)) {
+    auto cis_create_result = CisCreate(group);
+    if (cis_create_result == CisCreateResult::FAILED) {
       state_machine_callbacks_->OnStateMachineInvalidStatusCb(
               group->group_id_, StateMachineInvalidStatus::FAILED_TO_CREATE_CIS);
+      return;
+    }
+
+    if (cis_create_result == CisCreateResult::SOME_ALREADY_CONNECTED) {
+      PrepareAndSendReceiverStartReadyToTheGroup(group);
+      return;
     }
   }
 
