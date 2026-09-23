@@ -139,9 +139,9 @@
     <string name="auracast_notification_title" msgid="3101708313009368939">"Flux audio <xliff:g id="STREAM_NAME">%1$s</xliff:g> accessible"</string>
     <string name="auracast_notification_subtext" msgid="4696155233480316395">"LE Audio"</string>
     <string name="auracast_connect_device_message" msgid="4461776363082532493">"Connectez un appareil LE Audio pour commencer à écouter du contenu"</string>
-    <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"Écoutez le flux audio <xliff:g id="STREAM_NAME">%1$s</xliff:g> sur votre <xliff:g id="DEVICE_NAME">%2$s</xliff:g>"</string>
+    <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"Écoutez le flux audio <xliff:g id="STREAM_NAME">%1$s</xliff:g> sur votre appareil (<xliff:g id="DEVICE_NAME">%2$s</xliff:g>)"</string>
     <string name="auracast_multiple_notification_title" msgid="2349651456460128518">"Flux audio ouverts accessibles"</string>
-    <string name="auracast_multiple_listen_on_device_message" msgid="746802855378674404">"Sélectionnez un flux audio à écouter sur votre <xliff:g id="DEVICE_NAME">%1$s</xliff:g>"</string>
+    <string name="auracast_multiple_listen_on_device_message" msgid="746802855378674404">"Sélectionnez un flux audio à écouter sur votre appareil (<xliff:g id="DEVICE_NAME">%1$s</xliff:g>)"</string>
     <string name="auracast_connect_action" msgid="7157544449029291355">"Connecter"</string>
     <string name="auracast_connection_failed_message" msgid="6490085541428198952">"Échec de la connexion au flux audio <xliff:g id="STREAM_NAME">%1$s</xliff:g> sur votre <xliff:g id="DEVICE_NAME">%2$s</xliff:g>."</string>
     <string name="auracast_poor_quality_toast" msgid="5636961387582469837">"Flux audio déconnecté en raison d\'un signal trop faible"</string>
