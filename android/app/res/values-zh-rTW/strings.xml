@@ -139,7 +139,7 @@
     <string name="auracast_notification_title" msgid="3101708313009368939">"偵測到「<xliff:g id="STREAM_NAME">%1$s</xliff:g>」音訊串流"</string>
     <string name="auracast_notification_subtext" msgid="4696155233480316395">"LE Audio"</string>
     <string name="auracast_connect_device_message" msgid="4461776363082532493">"連線至 LE Audio 裝置即可開始聆聽"</string>
-    <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"聆聽「<xliff:g id="DEVICE_NAME">%2$s</xliff:g>」上的「<xliff:g id="STREAM_NAME">%1$s</xliff:g>」音訊串流"</string>
+    <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"在「<xliff:g id="DEVICE_NAME">%2$s</xliff:g>」上聆聽「<xliff:g id="STREAM_NAME">%1$s</xliff:g>」音訊串流"</string>
     <string name="auracast_multiple_notification_title" msgid="2349651456460128518">"有可用的公開音訊串流"</string>
     <string name="auracast_multiple_listen_on_device_message" msgid="746802855378674404">"選取要在「<xliff:g id="DEVICE_NAME">%1$s</xliff:g>」聆聽的音訊串流"</string>
     <string name="auracast_connect_action" msgid="7157544449029291355">"連線"</string>
