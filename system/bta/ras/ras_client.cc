@@ -726,6 +726,12 @@ public:
   }
 
   void ResolveAddress(tBLE_BD_ADDR& ble_bd_addr, const RawAddress& address) {
+    const BtmDevice* p_device = btm_find_dev(address);
+    if (p_device != nullptr) {
+      ble_bd_addr.bda = p_device->ble.pseudo_addr.IsEmpty() ? address : p_device->ble.pseudo_addr;
+      ble_bd_addr.type = p_device->ble.AddressType();
+      return;
+    }
     ble_bd_addr.bda = address;
     ble_bd_addr.type = BLE_ADDR_RANDOM;
     maybe_resolve_address(&ble_bd_addr.bda, &ble_bd_addr.type);
