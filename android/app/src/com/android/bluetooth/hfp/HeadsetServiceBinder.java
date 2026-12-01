@@ -116,7 +116,12 @@ class HeadsetServiceBinder extends IBluetoothHeadset.Stub implements IProfileSer
         if (Flags.enforceBluetoothPrivilegedForHeadset()) {
             if (CompatChanges.isChangeEnabled(
                     ChangeIds.ENFORCE_BLUETOOTH_PRIVILEGED_FOR_HEADSET, source.getUid())) {
-                service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+                try {
+                    service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+                } catch (SecurityException e) {
+                    /* see android.bluetooth.BluetoothHeadset#disconnect */
+                    Util.enforceBluetoothPrivilegedAndroidAutoOrThrow(service, e);
+                }
             }
         }
         return service.disconnect(device);
