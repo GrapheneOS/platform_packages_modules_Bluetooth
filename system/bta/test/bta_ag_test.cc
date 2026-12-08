@@ -36,6 +36,7 @@
 #include "btif_status.h"
 #include "hci/controller_mock.h"
 #include "osi/fake/fake_osi.h"
+#include "osi/include/allocator.h"
 #include "osi/mock/mock_osi_alarm.h"
 #include "stack/include/btm_status.h"
 #include "stack/include/main_thread.h"
@@ -236,6 +237,28 @@ TEST_F(BtaAgActTest, bta_ag_silence_ringer_null_timer) {
   bta_ag_silence_ringer(p_scb, tBTA_AG_DATA::kEmpty);
 
   ASSERT_EQ(0, get_func_call_count("alarm_cancel"));
+}
+
+TEST_F(BtaAgActTest, free_db_cancels_service_search) {
+  static const tSDP_DISCOVERY_DB* cancelled_db;
+  cancelled_db = nullptr;
+  auto sdp_api = const_cast<bluetooth::legacy::stack::sdp::tSdpApi*>(
+          bluetooth::legacy::stack::sdp::get_legacy_stack_sdp_api());
+  auto original_cancel = sdp_api->SDP_CancelServiceSearch;
+  sdp_api->SDP_CancelServiceSearch = [](const tSDP_DISCOVERY_DB* p_db) -> bool {
+    cancelled_db = p_db;
+    return true;
+  };
+
+  tBTA_AG_SCB* p_scb = &bta_ag_cb.scb[0];
+  p_scb->p_disc_db = (tSDP_DISCOVERY_DB*)osi_malloc(sizeof(tSDP_DISCOVERY_DB));
+  const tSDP_DISCOVERY_DB* p_db = p_scb->p_disc_db;
+
+  bta_ag_free_db(p_scb, tBTA_AG_DATA::kEmpty);
+  sdp_api->SDP_CancelServiceSearch = original_cancel;
+
+  ASSERT_EQ(cancelled_db, p_db);
+  ASSERT_EQ(p_scb->p_disc_db, nullptr);
 }
 
 class BtaAgCmdTest : public BtaAgTest {

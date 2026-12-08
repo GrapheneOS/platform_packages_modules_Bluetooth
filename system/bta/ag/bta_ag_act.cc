@@ -1117,12 +1117,7 @@ static void bta_ag_collision_timer_cback(void* data) {
 
 void bta_ag_handle_collision(tBTA_AG_SCB* p_scb, const tBTA_AG_DATA& /* data */) {
   /* Cancel SDP if it had been started. */
-  if (p_scb->p_disc_db) {
-    if (!get_legacy_stack_sdp_api()->SDP_CancelServiceSearch(p_scb->p_disc_db)) {
-      log::warn("Unable to cancel SDP service discovery search peer:{}", p_scb->peer_addr);
-    }
-    bta_ag_free_db(p_scb, tBTA_AG_DATA::kEmpty);
-  }
+  bta_ag_free_db(p_scb, tBTA_AG_DATA::kEmpty);
 
   /* reopen registered servers */
   /* Collision may be detected before or after we close servers. */
