@@ -318,6 +318,15 @@ void sdp_disconnect(tCONN_CB* p_ccb, tSDP_REASON reason) {
   log::verbose("SDP - disconnect  CID: 0x{:x}, cbb.con_state: {}", ccb.connection_id,
                sdp_state_text(ccb.con_state));
 
+  /* A CCB waiting to reuse the L2CAP channel of another CCB doesn't own the channel. Release it
+   * without disconnecting the channel so that it's never started later on. Callers of
+   * SDP_CancelServiceSearch() free the discovery database once it returns. */
+  if (ccb.con_state == tSDP_STATE::CONN_PEND) {
+    sdpu_callback(ccb, reason);
+    sdpu_release_ccb(ccb);
+    return;
+  }
+
   /* Check if we have a connection ID */
   if (ccb.connection_id != 0) {
     ccb.disconnect_reason = reason;

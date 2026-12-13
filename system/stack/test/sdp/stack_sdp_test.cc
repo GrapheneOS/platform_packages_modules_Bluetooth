@@ -546,7 +546,7 @@ TEST_F(StackSdpInitTest, sdp_cancel_pending_conn) {
                               uint16_t /* sec_level */) -> uint16_t {
             return L2CA_ConnectReqWithSecurity_cid;
           }));
-  EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_DisconnectReq(_)).WillOnce(Return(true));
+  EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_DisconnectReq(_)).Times(0);
 
   ASSERT_TRUE(SDP_ServiceSearchRequest(addr, sdp_db, nullptr));
   const int cid = L2CA_ConnectReqWithSecurity_cid;
@@ -560,10 +560,76 @@ TEST_F(StackSdpInitTest, sdp_cancel_pending_conn) {
   ASSERT_NE(p_ccb2, p_ccb1);
   ASSERT_EQ(p_ccb2->con_state, tSDP_STATE::CONN_PEND);
 
-  // Cancel CCB that is pending connection, expect both CCBs to be idle
+  // Cancel CCB that is pending connection, expect it to be released without disconnecting the
+  // L2CAP channel being set up for the other CCB
   sdp_disconnect(p_ccb2, tSDP_STATUS::SDP_CANCEL);
+  ASSERT_EQ(p_ccb1->con_state, tSDP_STATE::CONN_SETUP);
+  ASSERT_EQ(p_ccb2->con_state, tSDP_STATE::IDLE);
+}
+
+static int sdp_cancel_cb_count;
+static tSDP_STATUS sdp_cancel_cb_status;
+
+TEST_F(StackSdpInitTest, sdp_cancel_pending_conn_while_connected) {
+  // The canceled search must never be started, so there's a single L2CAP connection and request
+  EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_ConnectReqWithSecurity(_, _, _))
+          .WillOnce(Invoke([](uint16_t /* psm */, const RawAddress& /* p_bd_addr */,
+                              uint16_t /* sec_level */) -> uint16_t {
+            return L2CA_ConnectReqWithSecurity_cid;
+          }));
+  EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_DataWrite(_, _))
+          .WillOnce(Invoke([](uint16_t /* cid */, BT_HDR* data) -> tL2CAP_DW_RESULT {
+            osi_free(data);
+            return tL2CAP_DW_RESULT::SUCCESS;
+          }));
+  // The only disconnect is for the 1st search completing after the 2nd search is canceled
+  ::testing::MockFunction<void()> cancel_done;
+  {
+    ::testing::InSequence seq;
+    EXPECT_CALL(cancel_done, Call());
+    EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_DisconnectReq(L2CA_ConnectReqWithSecurity_cid))
+            .WillOnce(Return(true));
+  }
+
+  ASSERT_TRUE(SDP_InitDiscoveryDb(sdp_db, BT_DEFAULT_BUFFER_SIZE, 0, nullptr, 0, nullptr));
+  ASSERT_TRUE(SDP_ServiceSearchAttributeRequest(addr, sdp_db, nullptr));
+  const int cid = L2CA_ConnectReqWithSecurity_cid;
+  tCONN_CB* p_ccb1 = find_ccb(cid, tSDP_STATE::CONN_SETUP);
+  ASSERT_NE(p_ccb1, nullptr);
+
+  tL2CAP_CFG_INFO cfg{};
+  sdp_cb.reg_info.pL2CA_ConfigCfm_Cb(cid, 0, &cfg);
+  ASSERT_EQ(p_ccb1->con_state, tSDP_STATE::CONNECTED);
+
+  // Queue a 2nd search for the same device behind the 1st one
+  tSDP_DISCOVERY_DB* sdp_db2 = (tSDP_DISCOVERY_DB*)osi_malloc(BT_DEFAULT_BUFFER_SIZE);
+  ASSERT_TRUE(SDP_InitDiscoveryDb(sdp_db2, BT_DEFAULT_BUFFER_SIZE, 0, nullptr, 0, nullptr));
+  sdp_cancel_cb_count = 0;
+  ASSERT_TRUE(SDP_ServiceSearchAttributeRequest(
+          addr, sdp_db2, [](const RawAddress& /* bd_addr */, tSDP_STATUS status) {
+            sdp_cancel_cb_count++;
+            sdp_cancel_cb_status = status;
+          }));
+  tCONN_CB* p_ccb2 = find_ccb(cid, tSDP_STATE::CONN_PEND);
+  ASSERT_NE(p_ccb2, nullptr);
+  ASSERT_NE(p_ccb2, p_ccb1);
+
+  // Cancel the queued search and release the database as clients do. The CCB must be released
+  // without disturbing the search using the L2CAP channel.
+  ASSERT_TRUE(SDP_CancelServiceSearch(sdp_db2));
+  cancel_done.Call();
+  osi_free(sdp_db2);
+  ASSERT_EQ(sdp_cancel_cb_count, 1);
+  ASSERT_EQ(sdp_cancel_cb_status, tSDP_STATUS::SDP_CANCEL);
+  ASSERT_EQ(p_ccb1->con_state, tSDP_STATE::CONNECTED);
+  ASSERT_EQ(p_ccb2->con_state, tSDP_STATE::IDLE);
+
+  // Complete the 1st search and make sure the canceled search isn't started afterwards
+  sdp_disconnect(p_ccb1, tSDP_STATUS::SDP_SUCCESS);
+  sdp_cb.reg_info.pL2CA_DisconnectCfm_Cb(cid, tL2CAP_CONN::OK);
   ASSERT_EQ(p_ccb1->con_state, tSDP_STATE::IDLE);
   ASSERT_EQ(p_ccb2->con_state, tSDP_STATE::IDLE);
+  ASSERT_EQ(sdp_cancel_cb_count, 1);
 }
 
 TEST_F(StackSdpInitTest, write_read_max_attr_len_slicing) {
