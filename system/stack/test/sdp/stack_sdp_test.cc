@@ -632,6 +632,52 @@ TEST_F(StackSdpInitTest, sdp_cancel_pending_conn_while_connected) {
   ASSERT_EQ(sdp_cancel_cb_count, 1);
 }
 
+TEST_F(StackSdpInitTest, sdp_cancel_connected_reports_once) {
+  EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_ConnectReqWithSecurity(_, _, _))
+          .WillOnce(Invoke([](uint16_t /* psm */, const RawAddress& /* p_bd_addr */,
+                              uint16_t /* sec_level */) -> uint16_t {
+            return L2CA_ConnectReqWithSecurity_cid;
+          }));
+  EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_DataWrite(_, _))
+          .WillOnce(Invoke([](uint16_t /* cid */, BT_HDR* data) -> tL2CAP_DW_RESULT {
+            osi_free(data);
+            return tL2CAP_DW_RESULT::SUCCESS;
+          }));
+  EXPECT_CALL(mock_stack_l2cap_interface_, L2CA_DisconnectReq(_)).WillOnce(Return(true));
+
+  tSDP_DISCOVERY_DB* sdp_db2 = (tSDP_DISCOVERY_DB*)osi_malloc(BT_DEFAULT_BUFFER_SIZE);
+  ASSERT_TRUE(SDP_InitDiscoveryDb(sdp_db2, BT_DEFAULT_BUFFER_SIZE, 0, nullptr, 0, nullptr));
+  sdp_cancel_cb_count = 0;
+  ASSERT_TRUE(SDP_ServiceSearchAttributeRequest(
+          addr, sdp_db2, [](const RawAddress& /* bd_addr */, tSDP_STATUS status) {
+            sdp_cancel_cb_count++;
+            sdp_cancel_cb_status = status;
+          }));
+  const int cid = L2CA_ConnectReqWithSecurity_cid;
+  tCONN_CB* p_ccb = find_ccb(cid, tSDP_STATE::CONN_SETUP);
+  ASSERT_NE(p_ccb, nullptr);
+
+  tL2CAP_CFG_INFO cfg{};
+  sdp_cb.reg_info.pL2CA_ConfigCfm_Cb(cid, 0, &cfg);
+  ASSERT_EQ(p_ccb->con_state, tSDP_STATE::CONNECTED);
+
+  // Cancel the search and release the database as clients do. The search is reported as canceled
+  // right away and the CCB no longer references the callback or database while it waits for the
+  // L2CAP channel to disconnect.
+  ASSERT_TRUE(SDP_CancelServiceSearch(sdp_db2));
+  osi_free(sdp_db2);
+  ASSERT_EQ(sdp_cancel_cb_count, 1);
+  ASSERT_EQ(sdp_cancel_cb_status, tSDP_STATUS::SDP_CANCEL);
+  ASSERT_EQ(p_ccb->con_state, tSDP_STATE::CONNECTED);
+  ASSERT_EQ(p_ccb->p_db, nullptr);
+  ASSERT_EQ(p_ccb->p_cb, nullptr);
+
+  // The callback isn't called again once the L2CAP channel is disconnected
+  sdp_cb.reg_info.pL2CA_DisconnectCfm_Cb(cid, tL2CAP_CONN::OK);
+  ASSERT_EQ(p_ccb->con_state, tSDP_STATE::IDLE);
+  ASSERT_EQ(sdp_cancel_cb_count, 1);
+}
+
 TEST_F(StackSdpInitTest, write_read_max_attr_len_slicing) {
   uint32_t handle = SDP_CreateRecord();
   ASSERT_NE(handle, 0u);

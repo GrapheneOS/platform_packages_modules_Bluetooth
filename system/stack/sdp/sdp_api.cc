@@ -135,6 +135,19 @@ bool SDP_CancelServiceSearch(const tSDP_DISCOVERY_DB* p_db) {
 
   sdp_disconnect(p_ccb, tSDP_STATUS::SDP_CANCEL);
   p_ccb->disc_state = SDP_DISC_WAIT_CANCEL;
+
+  /* The CCB is kept until the L2CAP channel is disconnected in these states. Report the search as
+   * canceled now and drop the callback and database. Callers are free to release the database and
+   * start another search with the same callback once this returns. */
+  if (p_ccb->con_state == tSDP_STATE::CFG_SETUP || p_ccb->con_state == tSDP_STATE::CONNECTED) {
+    sdpu_callback(*p_ccb, tSDP_STATUS::SDP_CANCEL);
+    p_ccb->p_cb = nullptr;
+    p_ccb->complete_callback.Reset();
+    p_ccb->p_db = nullptr;
+    /* A search started from here on is queued behind this CCB. Restart the inactivity timer so it
+     * can't expire and fail that search before the L2CAP disconnect timeout. */
+    alarm_set_on_mloop(p_ccb->sdp_conn_timer, SDP_INACT_TIMEOUT_MS, sdp_conn_timer_timeout, p_ccb);
+  }
   return true;
 }
 
