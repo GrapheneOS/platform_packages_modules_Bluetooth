@@ -99,6 +99,11 @@ static const tBTA_AG_SDP_CBACK bta_ag_sdp_cback_tbl[] = {bta_ag_sdp_cback_1, bta
  ******************************************************************************/
 static void bta_ag_sdp_cback(tSDP_STATUS status, uint8_t idx) {
   log::verbose("status:0x{:x}", status);
+  /* The AG code cancels a search and releases the database itself. Another search can be started
+   * for the scb before a posted result is handled, which would be taken as the result of that. */
+  if (status == tSDP_STATUS::SDP_CANCEL) {
+    return;
+  }
   tBTA_AG_SCB* p_scb = bta_ag_scb_by_idx(idx);
   if (p_scb) {
     uint16_t event;

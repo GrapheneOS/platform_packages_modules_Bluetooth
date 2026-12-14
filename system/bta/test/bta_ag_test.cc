@@ -23,6 +23,7 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <future>
 #include <memory>
 #include <string>
 
@@ -778,6 +779,98 @@ TEST_F_WITH_FLAGS(BtaAgRfcTest, rfc_acp_open__collision_timer,
 
   alarm_free(p_scb_incoming->collision_timer);
   alarm_free(p_scb_incoming->ring_timer);
+}
+
+static tSDP_DISC_CMPL_CB* sdp_disc_callback;
+static int sdp_disc_count;
+static int sdp_cancel_count;
+
+class BtaAgSdpTest : public BtaAgTest {
+protected:
+  void SetUp() override {
+    BtaAgTest::SetUp();
+    test::mock::osi_alarm::alarm_set_on_mloop = {};
+    sdp_api_ = const_cast<bluetooth::legacy::stack::sdp::tSdpApi*>(
+            bluetooth::legacy::stack::sdp::get_legacy_stack_sdp_api());
+    original_sdp_api_ = *sdp_api_;
+    sdp_api_->SDP_InitDiscoveryDb = [](tSDP_DISCOVERY_DB*, uint32_t, uint16_t,
+                                       const bluetooth::Uuid*, uint16_t,
+                                       const uint16_t*) -> bool { return true; };
+    sdp_api_->SDP_ServiceSearchAttributeRequest = [](const RawAddress&, tSDP_DISCOVERY_DB*,
+                                                     tSDP_DISC_CMPL_CB* callback) -> bool {
+      sdp_disc_callback = callback;
+      sdp_disc_count++;
+      return true;
+    };
+    // The search is reported as canceled before returning
+    sdp_api_->SDP_CancelServiceSearch = [](const tSDP_DISCOVERY_DB*) -> bool {
+      sdp_cancel_count++;
+      sdp_disc_callback(RawAddress::kEmpty, tSDP_STATUS::SDP_CANCEL);
+      return true;
+    };
+  }
+  void TearDown() override {
+    sdp_disc_callback = nullptr;
+    sdp_disc_count = 0;
+    sdp_cancel_count = 0;
+    *sdp_api_ = original_sdp_api_;
+    BtaAgTest::TearDown();
+  }
+
+  // Wait for the tasks posted to the main thread to be handled
+  void sync_main_thread() {
+    std::promise<void> promise;
+    auto future = promise.get_future();
+    post_on_bt_main([&promise]() { promise.set_value(); });
+    future.wait();
+  }
+
+  bluetooth::legacy::stack::sdp::tSdpApi* sdp_api_ = nullptr;
+  bluetooth::legacy::stack::sdp::tSdpApi original_sdp_api_;
+};
+
+TEST_F(BtaAgSdpTest, sdp_cback__cancel_result_ignored) {
+  tBTA_AG_SCB* p_scb = &bta_ag_cb.scb[0];
+  p_scb->in_use = true;
+  p_scb->peer_addr = addr;
+  p_scb->reg_services = BTA_HFP_SERVICE_MASK;
+  p_scb->open_services = BTA_HFP_SERVICE_MASK;
+  p_scb->serv_handle[BTA_AG_HFP] = 100;
+  p_scb->role = BTA_AG_INT;
+
+  // Run on the main thread so that nothing posted to it is handled until this is done
+  tSDP_DISCOVERY_DB* p_disc_db = nullptr;
+  bool collision_released_db = false;
+  post_on_bt_main([p_scb, &p_disc_db, &collision_released_db]() {
+    // Outgoing connection starts discovery
+    p_scb->state = BTA_AG_OPENING_ST;
+    bta_ag_do_disc(p_scb, p_scb->open_services);
+
+    // Collision cancels discovery and releases the database
+    bta_ag_sm_execute(p_scb, BTA_AG_COLLISION_EVT, tBTA_AG_DATA::kEmpty);
+    collision_released_db = p_scb->p_disc_db == nullptr;
+
+    // Outgoing connection is resumed and starts another discovery
+    p_scb->state = BTA_AG_OPENING_ST;
+    bta_ag_do_disc(p_scb, p_scb->open_services);
+    p_disc_db = p_scb->p_disc_db;
+  });
+  // The 2nd wait is for anything posted by the above
+  sync_main_thread();
+  sync_main_thread();
+
+  ASSERT_TRUE(collision_released_db);
+  ASSERT_EQ(sdp_cancel_count, 1);
+  ASSERT_EQ(sdp_disc_count, 2);
+
+  // Result of the canceled discovery must not release the database still in use by SDP
+  ASSERT_NE(p_disc_db, nullptr);
+  ASSERT_EQ(p_scb->p_disc_db, p_disc_db);
+
+  // Result of the current discovery is handled
+  sdp_disc_callback(addr, tSDP_STATUS::SDP_CONN_FAILED);
+  sync_main_thread();
+  ASSERT_EQ(p_scb->p_disc_db, nullptr);
 }
 
 TEST_F(BtaAgCmdAtHfpCbackTest, bta_ag_chld_evt_test) {
