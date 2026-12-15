@@ -367,6 +367,8 @@ void bta_ag_rfc_fail(tBTA_AG_SCB* p_scb, const tBTA_AG_DATA& /* data */) {
   log::info("reset p_scb with index={}", bta_ag_scb_to_idx(p_scb));
   RawAddress peer_addr = p_scb->peer_addr;
 
+  bta_ag_free_db(p_scb, tBTA_AG_DATA::kEmpty);
+
   for (uint8_t i = 0; i < BTA_AG_NUM_IDX; i++) {
     if (p_scb->serv_handle[i] != 0) {
       log::info("SCB idx {}: Removing server on serv_handle[{}] = {}", bta_ag_scb_to_idx(p_scb), i,
@@ -415,6 +417,8 @@ void bta_ag_rfc_close(tBTA_AG_SCB* p_scb, const tBTA_AG_DATA& /* data */) {
   tBTA_AG_CLOSE close = {};
   tBTA_SERVICE_MASK services;
   int i, num_active_conn = 0;
+
+  bta_ag_free_db(p_scb, tBTA_AG_DATA::kEmpty);
 
   /* reinitialize stuff */
   p_scb->clip[0] = 0;
