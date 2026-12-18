@@ -28,6 +28,7 @@
 #include <format>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "osi/include/alarm.h"
 #include "osi/include/allocator.h"
@@ -422,4 +423,128 @@ TEST_F(GattClTest, test_gatt_cl_send_next_cmd_inq_l2cap_failure) {
 
   // Function returns false because the queue is now empty and there's no more commands to send
   EXPECT_FALSE(result);
+}
+
+namespace {
+struct MtuReport {
+  tCONN_ID conn_id;
+  uint16_t mtu;
+  tGATT_STATUS status;
+};
+std::vector<MtuReport> mtu_reports;
+void record_mtu_changed(tCONN_ID conn_id, uint16_t mtu, tGATT_STATUS status) {
+  mtu_reports.push_back({conn_id, mtu, status});
+}
+stack::tGATT_REQ_CBACK server_req_cb = {
+        .read_characteristic_cb = stack::tGATT_REQ_CBACK::do_nothing,
+        .read_descriptor_cb = stack::tGATT_REQ_CBACK::do_nothing,
+        .write_characteristic_cb = stack::tGATT_REQ_CBACK::do_nothing,
+        .write_descriptor_cb = stack::tGATT_REQ_CBACK::do_nothing,
+        .exec_write_cb = stack::tGATT_REQ_CBACK::do_nothing,
+        .conf_cb = stack::tGATT_REQ_CBACK::do_nothing,
+};
+}  // namespace
+
+class GattMtuNotifyTest : public ::testing::Test {
+protected:
+  static constexpr AppId kServerApp = 1;
+  static constexpr AppId kClientApp = 2;
+
+  void SetUp() override {
+    com_android_bluetooth_flags_reset_flags();
+    bluetooth::testing::stack::l2cap::set_interface(&mock_stack_l2cap_interface_);
+    gatt_cb.cl_rcb_map.clear();
+    mtu_reports.clear();
+    AddReg(kServerApp, &server_req_cb);
+    AddReg(kClientApp, nullptr);
+    tcb_.tcb_idx = 0;
+    tcb_.att_lcid = L2CAP_ATT_CID;
+    tcb_.transport = BT_TRANSPORT_LE;
+    tcb_.payload_size = GATT_DEF_BLE_MTU_SIZE;
+  }
+  void TearDown() override {
+    bluetooth::testing::stack::l2cap::reset_interface();
+    gatt_cb.cl_rcb_map.clear();
+    com_android_bluetooth_flags_reset_flags();
+  }
+  void AddReg(AppId app_id, stack::tGATT_REQ_CBACK* req_cb) {
+    auto p_reg = std::make_unique<tGATT_REG>();
+    p_reg->in_use = true;
+    p_reg->app_id = app_id;
+    p_reg->app_cb.p_req_cb = req_cb;
+    p_reg->app_cb.p_mtu_changed_cb = record_mtu_changed;
+    gatt_cb.cl_rcb_map.emplace(app_id, std::move(p_reg));
+  }
+  ::testing::NiceMock<bluetooth::testing::stack::l2cap::Mock> mock_stack_l2cap_interface_;
+  tGATT_TCB tcb_{};
+};
+
+TEST_F(GattMtuNotifyTest, server_not_holding_link_notified_once_per_change) {
+  set_com_android_bluetooth_flags_report_mtu_change_to_gatt_servers(true);
+  tcb_.payload_size = 247;
+
+  gatt_notify_mtu_changed(&tcb_, GATT_SUCCESS);
+  gatt_notify_mtu_changed(&tcb_, GATT_SUCCESS);
+
+  ASSERT_EQ(mtu_reports.size(), 1u);
+  EXPECT_EQ(mtu_reports[0].conn_id, gatt_create_conn_id(0, kServerApp));
+  EXPECT_EQ(mtu_reports[0].mtu, 247);
+  EXPECT_EQ(mtu_reports[0].status, GATT_SUCCESS);
+}
+
+TEST_F(GattMtuNotifyTest, server_not_holding_link_not_notified_of_failure) {
+  set_com_android_bluetooth_flags_report_mtu_change_to_gatt_servers(true);
+
+  gatt_notify_mtu_changed(&tcb_, GATT_REQ_NOT_SUPPORTED);
+
+  EXPECT_TRUE(mtu_reports.empty());
+}
+
+TEST_F(GattMtuNotifyTest, server_already_reported_not_notified_of_failure) {
+  set_com_android_bluetooth_flags_report_mtu_change_to_gatt_servers(true);
+  tcb_.payload_size = 247;
+  gatt_notify_mtu_changed(&tcb_, GATT_SUCCESS);
+  mtu_reports.clear();
+
+  gatt_notify_mtu_changed(&tcb_, GATT_ERROR);
+
+  EXPECT_TRUE(mtu_reports.empty());
+}
+
+TEST_F(GattMtuNotifyTest, waiting_server_notified_of_failure) {
+  set_com_android_bluetooth_flags_report_mtu_change_to_gatt_servers(true);
+  tcb_.reported_mtu[kServerApp] = 0;
+
+  gatt_notify_mtu_changed(&tcb_, GATT_REQ_NOT_SUPPORTED);
+
+  ASSERT_EQ(mtu_reports.size(), 1u);
+  EXPECT_EQ(mtu_reports[0].mtu, GATT_DEF_BLE_MTU_SIZE);
+  EXPECT_EQ(mtu_reports[0].status, GATT_REQ_NOT_SUPPORTED);
+}
+
+TEST_F(GattMtuNotifyTest, server_not_holding_link_not_notified_when_flag_off) {
+  set_com_android_bluetooth_flags_report_mtu_change_to_gatt_servers(false);
+  tcb_.payload_size = 247;
+
+  gatt_notify_mtu_changed(&tcb_, GATT_SUCCESS);
+
+  EXPECT_TRUE(mtu_reports.empty());
+}
+
+TEST_F(GattMtuNotifyTest, peer_mtu_request_notifies_server_but_not_idle_client) {
+  set_com_android_bluetooth_flags_report_mtu_change_to_gatt_servers(true);
+  EXPECT_CALL(mock_stack_l2cap_interface_,
+              L2CA_SendFixedChnlData(L2CAP_ATT_CID, ::testing::_, ::testing::_))
+          .WillOnce([](uint16_t, const RawAddress&, BT_HDR* p_buf) {
+            osi_free(p_buf);
+            return tL2CAP_DW_RESULT::SUCCESS;
+          });
+  uint8_t req[] = {0xf7, 0x00};
+
+  gatt_server_handle_client_req(tcb_, L2CAP_ATT_CID, GATT_REQ_MTU, sizeof(req), req);
+
+  EXPECT_EQ(tcb_.payload_size, 247);
+  ASSERT_EQ(mtu_reports.size(), 1u);
+  EXPECT_EQ(mtu_reports[0].conn_id, gatt_create_conn_id(0, kServerApp));
+  EXPECT_EQ(mtu_reports[0].mtu, 247);
 }

@@ -217,3 +217,13 @@ flag {
     description: "Support new BAS 1.1 characteristics"
     bug: "550501701"
 }
+
+flag {
+    name: "report_mtu_change_to_gatt_servers"
+    namespace: "bluetooth"
+    description: "Report ATT MTU changes to GATT server apps that do not hold the link"
+    bug: "0"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}

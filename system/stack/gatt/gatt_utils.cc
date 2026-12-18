@@ -1727,8 +1727,16 @@ void gatt_notify_mtu_changed(tGATT_TCB* p_tcb, tGATT_STATUS status) {
     }
 
     auto it = p_tcb->reported_mtu.find(app_id);
+    bool holds_link = p_tcb->app_hold_link.contains(app_id);
+    bool waiting = it != p_tcb->reported_mtu.end() && it->second == 0;
+    bool is_server = com_android_bluetooth_flags_report_mtu_change_to_gatt_servers() &&
+                     p_reg->app_cb.p_req_cb != nullptr;
     // Notify apps that expressed interest in link, or which subscribed to be reported earlier.
-    if (!p_tcb->app_hold_link.contains(app_id) && it == p_tcb->reported_mtu.end()) {
+    if (!holds_link && it == p_tcb->reported_mtu.end() && !is_server) {
+      continue;
+    }
+
+    if (is_server && !holds_link && !waiting && status != GATT_SUCCESS) {
       continue;
     }
 
