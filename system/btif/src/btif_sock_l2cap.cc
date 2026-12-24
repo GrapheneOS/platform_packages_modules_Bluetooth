@@ -1136,11 +1136,21 @@ static bool btsock_l2cap_read_signaled_on_connected_socket(int fd, int flags, ui
     ssize_t count;
     OSI_NO_INTR(count = recv(fd, get_l2cap_sdu_start_ptr(buffer), size,
                              MSG_NOSIGNAL | MSG_DONTWAIT | MSG_TRUNC));
-    if (count > sock->tx_mtu) {
+    if (count < 0 && errno == ECONNRESET) {
+      /* The app closed the socket without reading everything it received. This is
+       * only reported once and the data it wrote before can still be read. */
+      OSI_NO_INTR(count = recv(fd, get_l2cap_sdu_start_ptr(buffer), size,
+                               MSG_NOSIGNAL | MSG_DONTWAIT | MSG_TRUNC));
+    }
+    if (count < 0) {
+      osi_free(buffer);
+      return false;
+    }
+    if (count > size) {
       /* This can't happen thanks to check in BluetoothSocket.java but leave
        * this in case this socket is ever used anywhere else*/
       log::info("recv more than MTU. Data will be lost: {}", count);
-      count = sock->tx_mtu;
+      count = size;
     }
 
     /* When multiple packets smaller than MTU are flushed to the socket, the
