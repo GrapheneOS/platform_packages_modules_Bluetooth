@@ -22,6 +22,7 @@
 #include <sys/socket.h>
 
 #include <algorithm>
+#include <vector>
 
 #include "btif/include/core_callbacks.h"
 #include "hci/controller_mock.h"
@@ -372,6 +373,37 @@ TEST_F(StackL2capChannelTest, l2c_lcc_proc_pdu__NextSegment) {
   p_buf->len = 32;
 
   l2c_lcc_proc_pdu(&ccb_, p_buf);
+}
+
+TEST_F(StackL2capChannelTest, l2c_lcc_get_next_xmit_sdu_seg__MaxSizeSdu) {
+  constexpr uint16_t kSduSize = L2CAP_SDU_LENGTH_LE_MAX;
+  // The last segment starts less than L2CAP_MIN_OFFSET bytes before the end of the SDU
+  ccb_.peer_conn_cfg.mps = L2CAP_LE_MIN_MPS;
+  ccb_.xmit_hold_q = fixed_queue_new(SIZE_MAX);
+
+  BT_HDR* p_buf = (BT_HDR*)osi_calloc(sizeof(BT_HDR) + L2CAP_MIN_OFFSET + kSduSize);
+  p_buf->offset = L2CAP_MIN_OFFSET;
+  p_buf->len = kSduSize;
+  std::vector<uint8_t> sdu(kSduSize);
+  for (size_t i = 0; i < sdu.size(); i++) {
+    sdu[i] = i % 251 + 1;
+  }
+  std::copy(sdu.begin(), sdu.end(), ToPacketData<uint8_t>(p_buf));
+  fixed_queue_enqueue(ccb_.xmit_hold_q, p_buf);
+
+  std::vector<uint8_t> sent;
+  bool last_piece_of_sdu = false;
+  while (!last_piece_of_sdu) {
+    size_t header_size = L2CAP_PKT_OVERHEAD + (sent.empty() ? L2CAP_LCC_SDU_LENGTH : 0);
+    BT_HDR* p_pdu = l2c_lcc_get_next_xmit_sdu_seg(&ccb_, &last_piece_of_sdu);
+    const uint8_t* p = ToPacketData<uint8_t>(p_pdu);
+    sent.insert(sent.end(), p + header_size, p + p_pdu->len);
+    osi_free(p_pdu);
+  }
+
+  EXPECT_TRUE(sent == sdu);
+  EXPECT_TRUE(fixed_queue_is_empty(ccb_.xmit_hold_q));
+  fixed_queue_free(ccb_.xmit_hold_q, osi_free);
 }
 
 TEST_F(StackL2capChannelTest, l2c_link_init) {

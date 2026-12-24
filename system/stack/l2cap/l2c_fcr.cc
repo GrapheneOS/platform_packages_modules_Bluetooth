@@ -1522,6 +1522,13 @@ BT_HDR* l2c_lcc_get_next_xmit_sdu_seg(tL2C_CCB* p_ccb, bool* last_piece_of_sdu) 
   BT_HDR* p_buf = (BT_HDR*)fixed_queue_try_peek_first(p_ccb->xmit_hold_q);
   bool first_pdu = (p_buf->event == 0) ? true : false;
 
+  /* The end of a large SDU can be out of reach for the 16-bit offset. Drop the
+   * headroom, since PDUs are always copied to a new buffer. */
+  if (p_buf->offset + p_buf->len > UINT16_MAX) {
+    memmove(p_buf->data, p_buf->data + p_buf->offset, p_buf->len);
+    p_buf->offset = 0;
+  }
+
   uint16_t no_of_bytes_to_send =
           std::min(p_buf->len, (uint16_t)(first_pdu ? (max_pdu - L2CAP_LCC_SDU_LENGTH) : max_pdu));
   bool last_pdu = (no_of_bytes_to_send == p_buf->len);
