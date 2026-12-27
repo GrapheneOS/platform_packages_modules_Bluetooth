@@ -250,6 +250,15 @@ public class HeadsetServiceTest extends BaseRealStorageManagerTest {
         testOkToAcceptConnectionCase(mCurrentDevice, badBondState, badPriorityValue, false);
     }
 
+    @Test
+    public void testOkToAcceptConnectionAutoConnectDisabled() {
+        mCurrentDevice = getTestDevice(0);
+        doReturn(false).when(mAdapterService).isAutoConnectAllowed(mCurrentDevice);
+
+        assertThat(mHeadsetService.okToAcceptConnection(mCurrentDevice, false)).isFalse();
+        assertThat(mHeadsetService.okToAcceptConnection(mCurrentDevice, true)).isTrue();
+    }
+
     /**
      * Test to verify that {@link HeadsetService#connect(BluetoothDevice)} returns true when the
      * device was not connected and number of connected devices is less than {@link

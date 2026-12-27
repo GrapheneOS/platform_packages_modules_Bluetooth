@@ -2623,6 +2623,10 @@ public class HeadsetService extends ConnectableProfile {
      * @return true if the connection is acceptable
      */
     public boolean okToAcceptConnection(BluetoothDevice device, boolean isOutgoingRequest) {
+        if (!isOutgoingRequest && !getAdapterService().isAutoConnectAllowed(device)) {
+            Log.w(TAG, "okToAcceptConnection: incoming connection rejected, auto-connect disabled");
+            return false;
+        }
         // Check if this is an incoming connection in Quiet mode.
         if (!Flags.limitQuietModeToAutoconnect() && getAdapterService().isQuietModeEnabled()) {
             Log.w(TAG, "okToAcceptConnection: return false as quiet mode enabled");

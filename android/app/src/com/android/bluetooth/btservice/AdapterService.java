@@ -168,6 +168,7 @@ import java.io.File;
 import java.io.FileDescriptor;
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Paths;
 import java.time.Duration;
 import java.time.Instant;
@@ -2093,6 +2094,16 @@ public class AdapterService extends Service {
      */
     public byte[] getMetadata(BluetoothDevice device, int key) {
         return mStorage.getCustomMetadata(device, key);
+    }
+
+    /** Returns whether automatic connections to the given device are allowed. */
+    public boolean isAutoConnectAllowed(BluetoothDevice device) {
+        byte[] value =
+                mStorage.getCustomMetadata(
+                        device, BluetoothDevice.METADATA_AUTO_CONNECT_ALLOWED);
+        return value == null
+                || value.length == 0
+                || Boolean.parseBoolean(new String(value, StandardCharsets.UTF_8));
     }
 
     /** Update Adapter Properties when BT profiles connection state changes. */

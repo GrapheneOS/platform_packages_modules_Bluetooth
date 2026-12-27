@@ -262,6 +262,15 @@ public class A2dpServiceTest extends BaseRealStorageManagerTest {
         testOkToConnectCase(mDevice, badBondState, badPriorityValue, false);
     }
 
+    /** Test okToConnect on auto connect settings */
+    @Test
+    public void testOkToConnectAutoConnectDisabled() {
+        doReturn(false).when(mAdapterService).isAutoConnectAllowed(mDevice);
+
+        assertThat(mA2dpService.okToConnect(mDevice, false)).isFalse();
+        assertThat(mA2dpService.okToConnect(mDevice, true)).isTrue();
+    }
+
     /** Test that an outgoing connection to device that does not have A2DP Sink UUID is rejected */
     @Test
     public void testOutgoingConnectMissingAudioSinkUuid() {

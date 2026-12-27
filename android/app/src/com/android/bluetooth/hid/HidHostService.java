@@ -628,12 +628,15 @@ public class HidHostService extends ConnectableProfile {
      * @return true if the connection is being retained, otherwise false
      */
     private boolean processConnection(BluetoothDevice device, int transport) {
-        if (!okToConnect(device)) {
+        boolean autoConnectAllowed = getAdapterService().isAutoConnectAllowed(device);
+        // Direct outgoing connections pass through STATE_CONNECTING and do not reach this method.
+        if (!autoConnectAllowed || !okToConnect(device)) {
             Log.w(
                     TAG,
                     "processConnection: Incoming HID connection rejected."
                             + (" device=" + device)
-                            + (" connectionPolicy=" + getConnectionPolicy(device)));
+                            + (" connectionPolicy=" + getConnectionPolicy(device))
+                            + (" autoConnectAllowed=" + autoConnectAllowed));
 
             nativeDisconnect(device, transport, RECONNECT_NOT_ALLOWED);
             return false;
@@ -662,6 +665,10 @@ public class HidHostService extends ConnectableProfile {
 
             switch (suspendState) {
                 case AWAKE -> {
+                    if (!getAdapterService().isAutoConnectAllowed(device)) {
+                        Log.i(TAG, "Skip automatic reconnect to=" + device);
+                        continue;
+                    }
                     if (getConnectionState(device) == STATE_DISCONNECTED) {
                         nativeConnect(device, transport, false);
                     }

@@ -76,6 +76,7 @@ class AdapterSuspendTest {
         doReturn(adapterNativeInterface).whenever(adapterService).native
         doReturn(advertiseManager).whenever(gattService).advertiseManager
         doReturn(remoteDevices).whenever(adapterService).remoteDevices
+        doReturn(true).whenever(adapterService).isAutoConnectAllowed(any())
         adapterService.mockProfiles(gattService, hidHostService)
 
         testLooper = TestLooper()
@@ -131,6 +132,20 @@ class AdapterSuspendTest {
         // Verify we initiate reconnection attempt on resume.
         adapterSuspend.handleResume()
         verify(adapterService).connectAllEnabledProfiles(bluetoothDevice)
+    }
+
+    @Test
+    fun testAudioReconnectAutoConnectDisabled() {
+        val nullDevices = listOf(null, null)
+        val activeDevices = listOf(bluetoothDevice)
+        doReturn(nullDevices).whenever(adapterService).getActiveDevices(BluetoothProfile.A2DP)
+        doReturn(activeDevices).whenever(adapterService).getActiveDevices(BluetoothProfile.LE_AUDIO)
+        doReturn(false).whenever(adapterService).isAutoConnectAllowed(bluetoothDevice)
+
+        adapterSuspend.handleSuspend(true)
+        adapterSuspend.handleResume()
+
+        verify(adapterService, never()).connectAllEnabledProfiles(bluetoothDevice)
     }
 
     @Test
