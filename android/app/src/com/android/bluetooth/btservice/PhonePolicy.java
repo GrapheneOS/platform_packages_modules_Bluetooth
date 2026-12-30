@@ -351,7 +351,8 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         BluetoothDevice mostRecentlyActiveA2dpDevice = mStorage.getMostRecentlyActiveA2dpDevice();
         final List<BluetoothDevice> mostRecentlyConnectedHfpDevices =
                 mStorage.getMostRecentlyActiveHfpDevices();
-        if (mostRecentlyActiveA2dpDevice != null) {
+        if (mostRecentlyActiveA2dpDevice != null
+                && isAutoConnectAllowed(mostRecentlyActiveA2dpDevice)) {
             // IOP Fix: b/489452506. This is primarily for some specific devices that do not allow
             // the phone side to proactively initiate a connection. Therefore, the auto-reconnection
             // behavior is disabled for this type of devices. (e.g. Tesla Vehicles)
@@ -406,8 +407,19 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         }
     }
 
+    private boolean isAutoConnectAllowed(BluetoothDevice device) {
+        if (mAdapterService.isAutoConnectAllowed(device)) {
+            return true;
+        }
+        Log.d(TAG, "Skipping auto-connect for " + device + ": auto-connect is disabled");
+        return false;
+    }
+
     private void autoConnectA2dp(BluetoothDevice device) {
         String log = "autoConnectA2dp(" + device + "): ";
+        if (!isAutoConnectAllowed(device)) {
+            return;
+        }
         final var a2dp = mAdapterService.getProfileManager().getA2dp();
         if (a2dp.isEmpty()) {
             Log.w(TAG, log + "Failed to connect, A2DP service is null");
@@ -424,6 +436,9 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
 
     private void autoConnectHeadset(BluetoothDevice device) {
         String log = "autoConnectHeadset(" + device + "): ";
+        if (!isAutoConnectAllowed(device)) {
+            return;
+        }
         final var headset = mAdapterService.getProfileManager().getHeadset();
         if (headset.isEmpty()) {
             Log.w(TAG, log + "Failed to connect, HFP service is null");
@@ -440,6 +455,9 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
 
     private void autoConnectLeAudio(BluetoothDevice device) {
         String log = "autoConnectLeAudio(" + device + "): ";
+        if (!isAutoConnectAllowed(device)) {
+            return;
+        }
         final var leAudio = mAdapterService.getProfileManager().getLeAudio();
         if (leAudio.isEmpty()) {
             Log.w(TAG, log + "Failed to connect, LE_AUDIO service is null");
@@ -456,6 +474,9 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
 
     private void autoConnectHidHost(BluetoothDevice device) {
         String log = "autoConnectHidHost(" + device + "): ";
+        if (!isAutoConnectAllowed(device)) {
+            return;
+        }
         final var hidHost = mAdapterService.getProfileManager().getHidHost();
         if (hidHost.isEmpty()) {
             Log.w(TAG, log + "Failed to connect, HID service is null");
@@ -472,6 +493,9 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
 
     private void connectOtherProfile(BluetoothDevice device) {
         String log = "connectOtherProfile(" + device + "): ";
+        if (!isAutoConnectAllowed(device)) {
+            return;
+        }
         if (!Flags.limitQuietModeToAutoconnect() && mAdapterService.isQuietModeEnabled()) {
             Log.d(TAG, log + "Skip connect to other profile because quiet mode is enabled");
             return;
@@ -495,6 +519,9 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
     // invoked and there are no current bluetooth connections no new profiles will be connected.
     private void processConnectOtherProfiles(BluetoothDevice device) {
         String log = "processConnectOtherProfiles(" + device + "): ";
+        if (!isAutoConnectAllowed(device)) {
+            return;
+        }
         int currentState = mAdapterService.getState();
         if (currentState != State.ON) {
             Log.w(TAG, log + "Bluetooth is " + BluetoothAdapter.nameForState(currentState));
@@ -661,6 +688,10 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         int bondState = mAdapterService.getBondState(device);
         if (bondState == BluetoothDevice.BOND_NONE) {
             Log.d(TAG, log + "Device in BOND_NONE state, won't auto connect allowed profiles");
+            return;
+        }
+
+        if (!isAutoConnectAllowed(device)) {
             return;
         }
 

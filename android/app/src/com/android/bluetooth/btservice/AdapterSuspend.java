@@ -325,6 +325,10 @@ public class AdapterSuspend {
                     .getLeAudio()
                     .ifPresent(leAudio -> leAudio.setSystemSuspended(false));
             for (BluetoothDevice device : mLastActiveAudioDevices) {
+                if (!mAdapterService.isAutoConnectAllowed(device)) {
+                    Log.i(TAG, "Skip automatic reconnect to=" + device);
+                    continue;
+                }
                 Log.i(TAG, "Reconnect to=" + device);
                 mAdapterService.connectAllEnabledProfiles(device);
             }

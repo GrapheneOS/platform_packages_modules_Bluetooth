@@ -783,6 +783,7 @@ public final class BluetoothDevice implements Parcelable, Attributable {
                 METADATA_GTBS_CCCD,
                 METADATA_EXCLUSIVE_MANAGER,
                 METADATA_ZOOMED_IN_ICON,
+                METADATA_AUTO_CONNECT_ALLOWED,
             })
     @Retention(RetentionPolicy.SOURCE)
     public @interface MetadataKey {}
@@ -967,11 +968,17 @@ public final class BluetoothDevice implements Parcelable, Attributable {
      */
     @SystemApi public static final int METADATA_ZOOMED_IN_ICON = 30;
 
+    /**
+     * Whether this device may be connected automatically. Data type should be a {@link String}
+     * representation of a {@link Boolean}. If unset, auto-connect is allowed.
+     */
+    @SystemApi public static final int METADATA_AUTO_CONNECT_ALLOWED = 31;
+
     // DO NOT UPDATE ADDITIONAL METADATA_FOO
     // Instead, look into adding proper setter/getter
 
     // Need to update this value after adding new Metadata
-    private static final int METADATA_MAX_KEY = METADATA_ZOOMED_IN_ICON;
+    private static final int METADATA_MAX_KEY = METADATA_AUTO_CONNECT_ALLOWED;
 
     /**
      * Device type which is used in METADATA_DEVICE_TYPE Indicates this Bluetooth device is a

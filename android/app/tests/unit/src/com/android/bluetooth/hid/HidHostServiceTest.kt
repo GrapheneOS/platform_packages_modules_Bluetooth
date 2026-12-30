@@ -26,6 +26,7 @@ import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED
 import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN
 import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN
 import android.bluetooth.BluetoothProfile.STATE_CONNECTED
+import android.bluetooth.BluetoothProfile.STATE_CONNECTING
 import android.bluetooth.BluetoothProfile.STATE_DISCONNECTED
 import android.bluetooth.BluetoothUuid
 import android.os.ParcelUuid
@@ -78,6 +79,7 @@ class HidHostServiceTest {
         looper = TestLooper()
         service = HidHostService(adapterService, nativeInterface, looper.looper)
         service.isAvailable = true
+        doReturn(true).whenever(adapterService).isAutoConnectAllowed(any())
     }
 
     @After
@@ -233,6 +235,21 @@ class HidHostServiceTest {
     }
 
     @Test
+    fun suspend_awakeDisconnectedAutoConnectDisabled() {
+        setupPeerWithUuids(BluetoothUuid.HOGP)
+        val order = inOrder(nativeInterface)
+
+        connectDevice(order, TRANSPORT_LE)
+        disconnectDevice(order, TRANSPORT_LE)
+        doReturn(false).whenever(adapterService).isAutoConnectAllowed(device)
+        service.onSuspendStateChange(AWAKE)
+
+        order
+            .verify(nativeInterface, never())
+            .connectHid(eq(device.getByteAddress()), any(), eq(TRANSPORT_LE), eq(false))
+    }
+
+    @Test
     fun suspend_connectedBredr() {
         setupPeerWithUuids(BluetoothUuid.HID)
         val order = inOrder(nativeInterface)
@@ -335,6 +352,66 @@ class HidHostServiceTest {
             .verify(nativeInterface)
             .disconnectHid(any(), any(), eq(TRANSPORT_BREDR), eq(RECONNECT_NOT_ALLOWED))
         inOrder.verify(nativeInterface).connectHid(any(), any(), eq(TRANSPORT_LE), eq(true))
+    }
+
+    @Test
+    fun onConnectStateChanged_incomingAutoConnectDisabled_disconnects() {
+        setupPeerWithUuids(BluetoothUuid.HOGP)
+        doReturn(false).whenever(adapterService).isAutoConnectAllowed(device)
+
+        service.onConnectStateChanged(
+            device.getByteAddress(),
+            ADDRESS_TYPE_PUBLIC,
+            TRANSPORT_LE,
+            HidHostService.STATE_ACCEPTING,
+            0,
+        )
+        TestUtils.syncHandler(looper, 3)
+        service.onConnectStateChanged(
+            device.getByteAddress(),
+            ADDRESS_TYPE_PUBLIC,
+            TRANSPORT_LE,
+            STATE_CONNECTED,
+            0,
+        )
+        TestUtils.syncHandler(looper, 3)
+
+        verify(nativeInterface)
+            .disconnectHid(
+                eq(device.getByteAddress()),
+                any(),
+                eq(TRANSPORT_LE),
+                eq(RECONNECT_NOT_ALLOWED),
+            )
+    }
+
+    @Test
+    fun onConnectStateChanged_manualAutoConnectDisabled_doesNotDisconnect() {
+        setupPeerWithUuids(BluetoothUuid.HOGP)
+        doReturn(false).whenever(adapterService).isAutoConnectAllowed(device)
+
+        service.connect(device)
+        looper.dispatchNext()
+        service.onConnectStateChanged(
+            device.getByteAddress(),
+            ADDRESS_TYPE_PUBLIC,
+            TRANSPORT_LE,
+            STATE_CONNECTING,
+            0,
+        )
+        TestUtils.syncHandler(looper, 3)
+        service.onConnectStateChanged(
+            device.getByteAddress(),
+            ADDRESS_TYPE_PUBLIC,
+            TRANSPORT_LE,
+            STATE_CONNECTED,
+            0,
+        )
+        TestUtils.syncHandler(looper, 3)
+
+        verify(nativeInterface).connectHid(any(), any(), any(), eq(true))
+        verify(nativeInterface, never()).disconnectHid(any(), any(), any(), any())
+        assertThat(service.getConnectionState(device)).isEqualTo(STATE_CONNECTED)
     }
 
     @Test

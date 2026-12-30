@@ -24,6 +24,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
+import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mock
 import org.mockito.kotlin.doAnswer
@@ -55,6 +56,7 @@ abstract class BaseRealStorageManagerTest {
             .whenever(adapterService)
             .getDatabasePath(anyString())
         doReturn(adapterService).whenever(adapterService).createDeviceProtectedStorageContext()
+        doReturn(true).whenever(adapterService).isAutoConnectAllowed(any())
 
         storage = spy(BluetoothStorageManager(adapterService, testDispatcher))
         mStorage = storage

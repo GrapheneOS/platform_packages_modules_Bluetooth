@@ -325,6 +325,11 @@ public class A2dpService extends ConnectableProfile {
      */
     public boolean okToConnect(BluetoothDevice device, boolean isOutgoingRequest) {
         Log.i(TAG, "okToConnect: device " + device + " isOutgoingRequest: " + isOutgoingRequest);
+        // Check if device is on auto-connect mode
+        if (!isOutgoingRequest && !getAdapterService().isAutoConnectAllowed(device)) {
+            Log.w(TAG, "okToConnect: incoming connection rejected, auto-connect is disabled");
+            return false;
+        }
         // Check if this is an incoming connection in Quiet mode.
         if (!Flags.limitQuietModeToAutoconnect()
                 && getAdapterService().isQuietModeEnabled()

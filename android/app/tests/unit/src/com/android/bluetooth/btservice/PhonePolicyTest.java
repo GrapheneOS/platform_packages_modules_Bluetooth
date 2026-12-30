@@ -520,6 +520,32 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
     }
 
     @Test
+    public void autoConnect_whenDisabled_doesNotConnect() {
+        doReturn(Set.of(mDevice1)).when(mAdapterService).getBondedDevices();
+        mStorage.onDeviceConnected(mDevice1, BluetoothProfile.HEADSET);
+        doReturn(CONNECTION_POLICY_ALLOWED).when(mHeadsetService).getConnectionPolicy(eq(mDevice1));
+        doReturn(false).when(mAdapterService).isAutoConnectAllowed(mDevice1);
+
+        mPhonePolicy.autoConnect();
+
+        verify(mHeadsetService, never()).connect(any());
+    }
+
+    @Test
+    public void autoConnect_whenLatestA2dpDisabled_stillConnectsOtherHfpDevices() {
+        doReturn(Set.of(mDevice1, mDevice2)).when(mAdapterService).getBondedDevices();
+        mStorage.onDeviceConnected(mDevice1, BluetoothProfile.A2DP);
+        mStorage.onDeviceConnected(mDevice2, BluetoothProfile.HEADSET);
+        doReturn(CONNECTION_POLICY_ALLOWED).when(mHeadsetService).getConnectionPolicy(eq(mDevice2));
+        doReturn(false).when(mAdapterService).isAutoConnectAllowed(mDevice1);
+
+        mPhonePolicy.autoConnect();
+
+        verify(mHeadsetService).connect(eq(mDevice2));
+        verify(mHeadsetService, never()).connect(eq(mDevice1));
+    }
+
+    @Test
     public void autoConnect_whenMultiHfp_startConnection() {
         Set<BluetoothDevice> devices = Set.of(mDevice1, mDevice2, mDevice3);
         doReturn(devices).when(mAdapterService).getBondedDevices();
